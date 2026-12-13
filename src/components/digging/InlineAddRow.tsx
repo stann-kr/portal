@@ -37,7 +37,7 @@ interface InlineAddRowProps {
 }
 
 const CELL_INPUT =
-  "h-11 w-full min-w-0 rounded-sm bg-transparent px-1 text-body outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50";
+  "h-11 w-full min-w-0 rounded-sm bg-transparent px-1 text-body outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50";
 
 export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
   const [expanded, setExpanded] = useState(false);

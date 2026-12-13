@@ -10,7 +10,7 @@ import { createCreationOperationId } from "@/lib/creation-operation";
 import { cn } from "@/lib/utils";
 
 const MENU_ITEM_CLASS =
-  "flex h-9 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui outline-none data-[highlighted]:bg-muted";
+  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui outline-none data-[highlighted]:bg-muted";
 
 /** 휴지통 이동 요청. 응답을 잃은 재시도는 같은 operation ID를, 새 version은 새 ID를 쓴다. */
 function useTrashNote(noteId: string, version: number) {
@@ -82,7 +82,7 @@ export function DeleteNoteButton({
               disabled={isPending}
               className={cn(
                 "flex shrink-0 items-center justify-center text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=open]:bg-muted data-[state=open]:text-foreground",
-                size === "touch" ? "size-11 rounded-touch" : "size-8 rounded-md",
+                size === "touch" ? "size-11 rounded-touch" : "size-11 rounded-md fine-hover:size-8",
               )}
             >
               <Ellipsis className={size === "touch" ? "size-[18px]" : "size-4"} strokeWidth={1.6} aria-hidden="true" />
@@ -155,7 +155,7 @@ export function DeleteNoteButton({
         onClick={(event) => trashConfirm.request(event.currentTarget)}
         disabled={isPending}
         aria-expanded={trashConfirm.isOpen}
-        className="flex size-8 items-center justify-center rounded-md text-secondary-foreground transition-colors hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        className="flex size-11 items-center justify-center rounded-md fine-hover:size-8 text-secondary-foreground transition-colors hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         title="휴지통으로 이동"
         aria-label="노트를 휴지통으로 이동"
       >

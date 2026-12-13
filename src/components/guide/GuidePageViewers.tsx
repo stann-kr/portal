@@ -163,7 +163,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
                     <Link
                       href={`/dashboard/admin/students/${encodeURIComponent(student.studentId)}?tab=overview`}
                       aria-label={`${student.name} 학생 상세`}
-                      className="inline-flex min-h-11 shrink-0 items-center text-xs text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:min-h-0"
+                      className="inline-flex min-h-11 shrink-0 items-center text-xs text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:fine-hover:min-h-0 touch:min-w-11"
                     >
                       학생 상세
                     </Link>

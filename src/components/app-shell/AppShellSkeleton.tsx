@@ -22,19 +22,19 @@ export function AppShellSkeleton() {
         className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 border-r border-border bg-sidebar px-3 py-4 md:flex"
       >
         {/* 상표는 계정과 무관해 실제와 같게 그린다. 커뮤니티↔대시보드처럼 셸이 바뀌는 이동에서 덜 깜빡인다. */}
-        <div className="flex items-center gap-2.5 px-2 py-1">
+        <div className="flex shrink-0 items-center gap-2.5 px-2 py-1 touch:min-h-11">
           <PortalLogoMark size={24} className="shrink-0" />
           <PortalWordmark className="text-sm" />
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden touch:gap-2">
           {["w-16", "w-12", "w-20", "w-14", "w-16", "w-12"].map((width, index) => (
-            <div key={index} className="flex h-8 items-center gap-2.5 px-2">
+            <div key={index} className="flex h-8 shrink-0 items-center gap-2.5 px-2 touch:h-11">
               <SkeletonBar className="size-4" />
               <SkeletonBar className={`h-3 ${width}`} />
             </div>
           ))}
         </div>
-        <div className="mt-auto flex items-center gap-2.5 border-t border-border p-2">
+        <div className="mt-auto flex shrink-0 items-center gap-2.5 border-t border-border p-2">
           <SkeletonCircle className="size-7" />
           <SkeletonBar className="h-3 w-16" />
         </div>

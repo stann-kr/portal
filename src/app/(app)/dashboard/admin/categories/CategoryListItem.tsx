@@ -133,7 +133,7 @@ export function CategoryListItem({ category }: { category: Category }) {
             {category.description ? <> · {category.description}</> : null}
           </span>
         </span>
-        <span className="flex shrink-0 gap-1">
+        <span className="flex shrink-0 gap-1 touch:gap-2">
           <Button
             ref={editTriggerRef}
             type="button"
@@ -141,7 +141,7 @@ export function CategoryListItem({ category }: { category: Category }) {
             size="sm"
             onClick={() => setEditing(true)}
             aria-label={`${category.name} 채널 수정`}
-            className="h-11 rounded-touch px-3 text-ui md:h-7 md:rounded-md md:px-2.5 md:text-xs"
+            className="h-11 rounded-touch px-3 text-ui md:fine-hover:h-7 md:rounded-md md:px-2.5 md:text-xs"
           >
             수정
           </Button>
@@ -153,7 +153,7 @@ export function CategoryListItem({ category }: { category: Category }) {
             disabled={isDeleting}
             aria-expanded={deleteConfirm.isOpen}
             aria-label={`${category.name} 채널 삭제`}
-            className="h-11 rounded-touch px-3 text-ui text-destructive hover:bg-destructive-muted hover:text-destructive md:h-7 md:rounded-md md:px-2.5 md:text-xs"
+            className="h-11 rounded-touch px-3 text-ui text-destructive hover:bg-destructive-muted hover:text-destructive md:fine-hover:h-7 md:rounded-md md:px-2.5 md:text-xs"
           >
             삭제
           </Button>

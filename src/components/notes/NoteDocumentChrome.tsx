@@ -17,7 +17,7 @@ export function NoteDocumentStrip({ start, children }: { start: ReactNode; child
   return (
     <div className="sticky top-0 z-20 hidden h-[52px] items-center justify-between gap-3 border-b border-muted bg-background px-6 md:flex">
       <div className="flex min-w-0 items-center">{start}</div>
-      <div className="flex shrink-0 items-center gap-1">{children}</div>
+      <div className="flex shrink-0 items-center gap-1 touch:gap-2">{children}</div>
     </div>
   );
 }
@@ -28,7 +28,7 @@ export function NoteBreadcrumb({ parent, current }: { parent: { href: string; la
     <nav aria-label="위치" className="flex min-w-0 items-center gap-1.5 text-ui">
       <Link
         href={parent.href}
-        className="shrink-0 rounded-sm text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="shrink-0 rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {parent.label}
       </Link>
@@ -82,11 +82,11 @@ export function NoteDocumentTitle({ children }: { children: ReactNode }) {
 
 /** 제목 입력(textarea)의 글자. 읽기 화면 제목과 같은 크기다. */
 export const NOTE_TITLE_FIELD_CLASS =
-  "w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[26px] font-semibold leading-[34px] tracking-display text-foreground placeholder:text-muted-foreground focus:outline-none md:text-4xl md:leading-[44px] md:tracking-[-0.025em]";
+  "w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[26px] touch:min-h-11 font-semibold leading-[34px] tracking-display text-foreground placeholder:text-muted-foreground focus:outline-none md:text-4xl md:leading-[44px] md:tracking-[-0.025em]";
 
 /** 새 노트의 날짜 입력(NoteNew 보드는 native 날짜 칸, 노트 문서는 `NoteDateField` 글자 표시). */
 export const NOTE_DATE_INPUT_CLASS =
-  "h-9 rounded-md border border-input bg-background px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:h-[30px] md:text-xs";
+  "h-9 rounded-md border border-input bg-background px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 touch:min-h-11 md:fine-hover:h-[30px] md:fine-hover:text-xs";
 
 /** 속성 줄 묶음과 아래 구분선. */
 /** 그룹 노트 문서의 머리 안내 줄(제목 위). 누가 함께 보고 고치는지 알린다. */
@@ -125,7 +125,7 @@ export function NoteProperty({
 }) {
   const Label = htmlFor ? "label" : "span";
   return (
-    <div className={cn("flex min-w-0 items-center text-body md:text-ui", tall ? "min-h-11 md:min-h-9" : "min-h-9 md:min-h-8")}>
+    <div className={cn("flex min-w-0 items-center text-body md:text-ui", tall ? "min-h-11 md:fine-hover:min-h-9" : "min-h-9 md:min-h-8")}>
       <Label htmlFor={htmlFor} className="inline-flex w-[88px] shrink-0 items-center gap-2 text-muted-foreground md:w-24">
         <Icon className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
         {label}

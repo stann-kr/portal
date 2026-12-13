@@ -40,7 +40,7 @@ export function useConfirmAction<T = true>() {
 export type ConfirmActionState<T = true> = ReturnType<typeof useConfirmAction<T>>;
 
 // 좁은 화면은 줄을 채우는 44px 터치 대상(문구가 길면 다음 줄로 넘겨 전체 폭), 넓은 화면은 32px 기본 버튼.
-const PANEL_BUTTON_CLASS = "h-11 flex-auto rounded-touch text-body md:h-8 md:flex-none md:rounded-md md:text-ui";
+const PANEL_BUTTON_CLASS = "h-11 flex-auto rounded-touch text-body md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui";
 
 /**
  * 확인 문구와 취소·확인 버튼(캔버스 AdminOps·CalendarDialogs·NoteHistory의 확인 줄).

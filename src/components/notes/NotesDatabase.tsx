@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, List, Plus, Table2 } from "lucide-react";
 import { assertAccountOwnerMayPersist } from "@/lib/account-terminal-lock";
@@ -102,7 +103,7 @@ function SortableHeader({ column, sort, onSort, className }: {
         type="button"
         onClick={() => onSort(column)}
         className={cn(
-          "-mx-1 inline-flex h-7 max-w-full items-center gap-1 rounded-sm px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "-mx-1 inline-flex h-7 max-w-full touch:min-h-11 touch:min-w-11 items-center gap-1 rounded-sm px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           state !== "none" && "font-medium text-foreground",
         )}
       >
@@ -153,7 +154,7 @@ function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
             <td className="truncate px-2 text-ui text-secondary-foreground">{row.authorName ?? "—"}</td>
             {showViews ? (
               <td className="truncate px-2 text-ui text-muted-foreground" data-testid="note-viewed">
-                {row.viewedLabel ?? <span className="text-muted-foreground/70">아직 안 봄</span>}
+                {row.viewedLabel ?? <span className="text-muted-foreground">아직 안 봄</span>}
               </td>
             ) : null}
           </tr>
@@ -201,6 +202,7 @@ export function NotesDatabase({
   const [adding, setAdding] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const [scope, setScope] = useState<NotesScope>("all");
@@ -244,8 +246,8 @@ export function NotesDatabase({
     }));
   };
 
-  const handleQuickKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
+  const handleQuickKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       cancelAdding(true);
       return;
@@ -262,7 +264,7 @@ export function NotesDatabase({
       aria-pressed={view === mode}
       onClick={() => setView(mode)}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-7 items-center gap-1.5 touch:min-h-11 touch:min-w-11 rounded-md px-2.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         view === mode ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
       )}
     >
@@ -280,7 +282,7 @@ export function NotesDatabase({
       aria-pressed={scope === value}
       onClick={() => setScope(value)}
       className={cn(
-        "inline-flex h-11 items-center rounded-touch px-3 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:rounded-md md:px-2.5",
+        "inline-flex h-11 items-center justify-center rounded-touch px-3 text-ui transition-colors touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 md:rounded-md md:px-2.5",
         scope === value ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
       )}
     >
@@ -296,7 +298,7 @@ export function NotesDatabase({
           {viewButton("list", "목록", List)}
         </div>
         {scopeFilter ? (
-          <div role="group" aria-label="노트 범위" className="flex items-center gap-1 max-md:w-full">
+          <div role="group" aria-label="노트 범위" className="flex items-center gap-1 touch:gap-2 max-md:w-full">
             {scopeButton("all", "전체")}
             {scopeButton("personal", "내 노트")}
             {scopeButton("group", "그룹 노트")}
@@ -336,23 +338,33 @@ export function NotesDatabase({
         )}
 
         {adding ? (
-          <form onSubmit={submitQuickNote} className="flex h-11 items-center gap-2 border-b border-muted md:px-2">
+          <form
+            onSubmit={submitQuickNote}
+            onKeyDown={handleQuickKeyDown}
+            onBlur={(event) => {
+              if (draftTitle.trim()) return;
+              const next = event.relatedTarget;
+              if (next && (next === inputRef.current || next === submitRef.current)) return;
+              cancelAdding(false);
+            }}
+            className="flex min-h-11 items-center gap-2 border-b border-muted py-1 md:px-2"
+          >
             <Plus className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
             <input
               ref={inputRef}
               type="text"
               value={draftTitle}
               onChange={(event) => setDraftTitle(event.target.value)}
-              onKeyDown={handleQuickKeyDown}
-              onBlur={() => { if (!draftTitle.trim()) cancelAdding(false); }}
               maxLength={PRIVATE_NOTE_MAX_TITLE_LENGTH}
               aria-label="새 노트 제목"
               aria-describedby="quick-note-hint"
-              placeholder="제목 입력 후 Enter"
-              className="h-9 min-w-0 flex-1 rounded-sm bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none md:text-ui"
+              placeholder="새 노트 제목"
+              className="h-11 min-w-0 flex-1 rounded-sm bg-transparent px-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:h-9 md:fine-hover:text-ui"
             />
-            <span id="quick-note-hint" className="hidden shrink-0 text-xs text-muted-foreground md:inline">Enter로 작성 · Esc로 취소</span>
-            <button type="submit" className="sr-only">작성 화면 열기</button>
+            <span id="quick-note-hint" className="sr-only shrink-0 text-xs text-muted-foreground @min-[460px]:not-sr-only">Enter로 작성 · Esc로 취소</span>
+            <Button ref={submitRef} type="submit" variant="outline" onMouseDown={(event) => event.preventDefault()}>
+              작성
+            </Button>
           </form>
         ) : (
           <button
@@ -391,7 +403,7 @@ function SortSelect({ id, sort, onChange, compact = false, className }: {
         value={formatNotesSortValue(sort)}
         onChange={(event) => onChange(parseNotesSort(event.target.value) ?? DEFAULT_NOTES_SORT)}
         className={cn(
-          "appearance-none bg-background text-ui text-secondary-foreground transition-colors field-sizing-content hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "appearance-none bg-background text-ui text-secondary-foreground touch:min-h-11 touch:text-base transition-colors field-sizing-content hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           compact
             ? "h-11 rounded-touch pl-[30px] pr-2"
             : "h-8 rounded-md border border-border pl-8 pr-2.5 hover:bg-muted",

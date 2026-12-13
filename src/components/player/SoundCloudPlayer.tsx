@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { OriginalLink } from "./OriginalLink";
+import { PlaybackError } from "./OriginalLink";
 import type { MediaSeekRequest, PlaybackController, PlaybackPositionReader } from "./VideoPlayer";
 
 type SoundCloudWidget = {
@@ -27,6 +26,8 @@ type SoundCloudPlayerProps = {
   url: string;
   seekRequest?: MediaSeekRequest;
   onPositionReaderChange?: (reader: PlaybackPositionReader | null) => void;
+  onPlaybackError?: () => void;
+  onPlaybackReady?: () => void;
   /** iframe 이름. 기본은 ‘SoundCloud 플레이어’(과제·커뮤니티 트랙 공용). */
   title?: string;
   /** playlist는 세트의 곡 목록이 보이도록 위젯을 높게 연다. */
@@ -43,7 +44,7 @@ function readSoundCloudApi(): SoundCloudApi | undefined {
 // widget이 응답하지 않으면 피드백 입력을 막지 않도록 짧게 포기한다.
 const POSITION_READ_TIMEOUT_MS = 1_500;
 
-function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "SoundCloud 플레이어", variant = "track", onRetry, onPlayingChange, onControllerChange }: SoundCloudPlayerProps & { onRetry: () => void }) {
+function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "SoundCloud 플레이어", variant = "track", onRetry, onPlaybackError, onPlaybackReady, onPlayingChange, onControllerChange }: SoundCloudPlayerProps & { onRetry: () => void }) {
   const onPlayingChangeRef = useRef(onPlayingChange);
   useEffect(() => { onPlayingChangeRef.current = onPlayingChange; }, [onPlayingChange]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -53,6 +54,14 @@ function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "So
   const pendingPlayRef = useRef(true);
   const [sdkReady, setSdkReady] = useState(false);
   const [error, setError] = useState(false);
+
+  // SDK 로드 실패, 위젯 오류, 시간 초과를 같은 실패로 전파한다. 재시도만으로는 복구되지 않는다.
+  useEffect(() => {
+    if (!error) return;
+    readyRef.current = false;
+    pendingSeekRef.current = null;
+    onPlaybackError?.();
+  }, [error, onPlaybackError]);
 
   const applySeek = useCallback(() => {
     const widget = widgetRef.current;
@@ -76,6 +85,7 @@ function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "So
       if (!active) return;
       readyRef.current = true;
       setError(false);
+      onPlaybackReady?.();
       applySeek();
     });
     widget.bind(api.Widget.Events.ERROR, () => {
@@ -98,7 +108,7 @@ function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "So
       for (const [event] of playbackEvents) if (event) widget.unbind(event);
       widget.pause();
     };
-  }, [applySeek, sdkReady]);
+  }, [applySeek, onPlaybackReady, sdkReady]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -171,10 +181,7 @@ function SoundCloudEmbed({ url, seekRequest, onPositionReaderChange, title = "So
       hidden={error}
       className={cn(variant === "playlist" ? "h-[352px]" : "h-[166px]", "w-full md:rounded-lg")}
     />
-    {error && <div role="alert" className="flex min-h-[166px] flex-col items-start justify-center gap-3 bg-sidebar px-5 py-4 text-ui md:rounded-lg md:border md:border-border md:px-4">
-      <p>SoundCloud에 연결하지 못했습니다. 다시 불러오거나 <OriginalLink url={url} />에서 재생해 주세요.</p>
-      <Button type="button" variant="outline" onClick={onRetry}>플레이어 다시 불러오기</Button>
-    </div>}
+    {error && <PlaybackError url={url} onRetry={onRetry} />}
   </>;
 }
 

@@ -223,7 +223,7 @@ export function InstructorLessonPanel({
       onMouseDown={keepEditorFocus}
       onClick={() => tag(label)}
       className={cn(
-        "shrink-0 rounded-full border border-border bg-background px-3 text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "shrink-0 rounded-full border border-border bg-background px-3 text-ui touch:min-h-11 touch:min-w-11 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -309,7 +309,7 @@ export function InstructorLessonPanel({
 
         <section aria-labelledby={`${headingId}-tags`} className="flex flex-col gap-2">
           <h3 id={`${headingId}-tags`} className="text-xs font-medium text-muted-foreground">빠른 태그 · 지금 쓰는 줄 앞에 붙습니다</h3>
-          <div className="flex flex-wrap gap-1.5">{tagButtons("h-[30px]")}</div>
+          <div className="flex flex-wrap gap-1.5 touch:gap-2">{tagButtons("h-[30px]")}</div>
         </section>
 
         <section aria-labelledby={`${headingId}-set`} className="flex flex-col gap-1.5">
@@ -454,7 +454,7 @@ export function InstructorLessonPanel({
                   aria-selected={memoTab === key}
                   title={label}
                   onClick={() => setMemoTab(key)}
-                  className="min-h-8 truncate rounded-sm px-2 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
+                  className="min-h-8 truncate rounded-sm px-2 touch:min-h-11 touch:min-w-11 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
                 >
                   {label}
                 </button>
@@ -516,7 +516,7 @@ export function InstructorLessonPanel({
           open ? "hidden" : "flex",
         )}
       >
-        <div className="scroll-row flex gap-1.5">{tagButtons("h-8")}</div>
+        <div className="scroll-row flex gap-1.5 touch:gap-2">{tagButtons("h-8")}</div>
         <div className="flex items-center gap-2">
           <button
             type="button"

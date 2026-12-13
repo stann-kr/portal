@@ -136,7 +136,7 @@ export default async function AdminAllNotesPage({
               href={selectedStudentId
                 ? `/dashboard/notes/trash?studentId=${encodeURIComponent(selectedStudentId)}&returnTo=${encodeURIComponent(returnTo)}`
                 : `/dashboard/notes/trash?returnTo=${encodeURIComponent(returnTo)}`}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:text-xs"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8 md:text-xs"
             >
               <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
               {selectedStudentId && selectedLabel ? `${selectedLabel} 휴지통` : "휴지통"}

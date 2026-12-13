@@ -50,7 +50,7 @@ export async function GuidePageScreen({ pageId, session }: { pageId: string; ses
                 {isAdmin && page.updatedByName ? ` · ${page.updatedByName}` : null}
               </p>
               {isAdmin ? (
-                <div className="flex flex-wrap items-start gap-1">
+                <div className="flex flex-wrap items-start gap-1 touch:w-full touch:gap-2">
                   {viewers ? <GuidePageViewers pageTitle={page.title} initial={viewers} /> : null}
                   <Link href={`${guidePagePath(page.id)}/edit`} className={buttonClassName({ variant: "outline" })}>
                     <PencilLine className="size-3.5" strokeWidth={1.6} aria-hidden="true" />

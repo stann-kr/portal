@@ -60,14 +60,14 @@ export function AccountErasureCleanupControl() {
         aria-describedby={`${descriptionId} ${statusId}`}
         onClick={(event) => confirm.request(event.currentTarget)}
       >
-        지금 정리
+        식별자 익명화
       </Button>
       {confirm.isOpen ? (
         <ConfirmPanel
           confirm={confirm}
-          message="기한이 지난 계정 식별자를 복구할 수 없게 정리합니다."
-          confirmLabel="정리 확인"
-          pendingLabel="정리 중"
+          message="삭제 후 30일이 지난 계정의 식별자를 최대 10건 익명화할까요? 되돌릴 수 없습니다."
+          confirmLabel="식별자 익명화 확인"
+          pendingLabel="익명화 중"
           pending={isPending}
           onConfirm={run}
           className={OPERATION_CONFIRM_CLASS}

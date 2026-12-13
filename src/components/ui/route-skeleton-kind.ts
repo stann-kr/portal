@@ -7,6 +7,11 @@ export type RouteSkeletonKind =
   | "work-queue"
   | "today"
   | "student-detail"
+  | "assignment-list"
+  | "student-assignments"
+  | "digging-list"
+  | "archived-students"
+  | "memos"
   | "record-list"
   | "record-list-narrow"
   | "history"
@@ -31,6 +36,9 @@ const ID = "[^/]+";
 /** 더 구체적인 주소가 먼저 온다. 첫 번째로 맞는 규칙을 쓴다. */
 const ROUTE_SKELETON_RULES: ReadonlyArray<[pattern: RegExp, kind: RouteSkeletonKind]> = [
   [/^\/dashboard\/admin\/students\/new$/u, "form-narrow"],
+  [/^\/dashboard\/admin\/students\/archived$/u, "archived-students"],
+  [/^\/dashboard\/admin\/assignments$/u, "assignment-list"],
+  [/^\/dashboard\/admin\/digging$/u, "digging-list"],
   [new RegExp(`^/dashboard/admin/students/${ID}/notes/new$`, "u"), "editor"],
   [new RegExp(`^/dashboard/admin/students/${ID}/notes$`, "u"), "record-list"],
   [/^\/dashboard\/admin\/notes$/u, "record-list"],
@@ -39,7 +47,7 @@ const ROUTE_SKELETON_RULES: ReadonlyArray<[pattern: RegExp, kind: RouteSkeletonK
   [new RegExp(`^/dashboard/admin/students/${ID}(?:/.*)?$`, "u"), "student-detail"],
   [/^\/dashboard\/admin\/(?:operations|calendar-sync)$/u, "form"],
   [/^\/dashboard\/admin\/categories$/u, "form-wide"],
-  [/^\/dashboard\/admin\/memos$/u, "record-list"],
+  [/^\/dashboard\/admin\/memos$/u, "memos"],
   [/^\/dashboard\/admin(?:\/.*)?$/u, "work-queue"],
   [new RegExp(`^/dashboard/student/assignments/(?:analysis/)?${ID}$`, "u"), "assignment"],
   [/^\/dashboard\/student\/digging$/u, "board"],
@@ -83,7 +91,8 @@ function resolveSectionSkeletonKind(path: string, search: URLSearchParams): Rout
   }
   if (path === "/dashboard/student" && section === "workspace") {
     const view = search.get("view");
-    return view === "assignments" || view === "curriculum" ? "record-list-narrow" : "calendar";
+    if (view === "assignments") return "student-assignments";
+    return view === "curriculum" ? "record-list-narrow" : "calendar";
   }
   return null;
 }

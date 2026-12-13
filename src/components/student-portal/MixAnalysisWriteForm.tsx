@@ -14,7 +14,6 @@ import { Plus, Star, X } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { VideoPlayer, type PlaybackPositionReader } from "@/components/player/VideoPlayer";
-import { mediaSourceLabel } from "@/components/player/media-source";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,7 +33,6 @@ import {
   MIX_ANALYSIS_MEMO_MAX_LENGTH,
   MIX_ANALYSIS_ONE_LINER_MAX_LENGTH,
   formatAnalysisClock,
-  mediaUrlAt,
   mixAnalysisToDraft,
   parseStoredMixAnalysis,
   type MixAnalysisDraft,
@@ -206,6 +204,7 @@ export function MixAnalysisWriteForm({
   const handlePositionReaderChange = useCallback((reader: PlaybackPositionReader | null) => {
     positionReaderRef.current = reader;
   }, []);
+  const handlePlaybackReady = useCallback(() => setBlockedUrl(null), []);
   const handlePlaybackError = useCallback(() => setBlockedUrl(playableUrl), [playableUrl]);
 
   // 새 줄을 만든 뒤 그 줄 메모 칸으로 옮겨 바로 쓰게 한다.
@@ -321,16 +320,9 @@ export function MixAnalysisWriteForm({
                 url={playableUrl}
                 onPositionReaderChange={handlePositionReaderChange}
                 onPlaybackError={handlePlaybackError}
-                errorNotice={(
-                  <p role="status" className="px-5 text-ui leading-5 text-secondary-foreground md:px-0">
-                    올린 사람이 다른 사이트에서 재생하지 못하게 막아 둔 영상입니다.{" "}
-                    <a href={mediaUrlAt(playableUrl, 0)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-[3px] hover:text-foreground">
-                      {mediaSourceLabel(playableUrl)}에서 열기
-                    </a>
-                    {" "}· 시점은 직접 적어 주세요.
-                  </p>
-                )}
+                onPlaybackReady={handlePlaybackReady}
               />
+              {playbackBlocked ? <p className="px-5 text-xs text-muted-foreground md:hidden">재생을 복구할 때까지 시점은 직접 적어 주세요.</p> : null}
             </div>
           ) : null}
           <div className="hidden md:flex md:flex-col md:gap-1 @min-[900px]:flex-row @min-[900px]:flex-wrap @min-[900px]:items-center @min-[900px]:gap-2.5">
@@ -346,7 +338,7 @@ export function MixAnalysisWriteForm({
               {addNowLabel}
             </Button>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <span>⌥M · 들으면서 누르면 그 시점이 적힌 줄이 생깁니다</span>
+              <span>{playbackBlocked ? "재생을 복구할 때까지 시점은 직접 적어 주세요." : "⌥M · 들으면서 누르면 그 시점이 적힌 줄이 생깁니다"}</span>
               {playableUrl && !editingLink ? (
                 <>
                   <span aria-hidden="true" className="text-faint @min-[900px]:hidden">·</span>

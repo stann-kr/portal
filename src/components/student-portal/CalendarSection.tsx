@@ -533,6 +533,7 @@ export function CalendarSection({
   const moreLinks = workspaceRole === "admin" ? [
     noteCreateHref ? { href: noteCreateHref, label: "새 노트", Icon: NotebookPen } : null,
     noteListHref ? { href: noteListHref, label: allStudents ? "전체 노트" : "노트 목록", Icon: FileText } : null,
+    allNotesHref && allNotesHref !== noteListHref ? { href: allNotesHref, label: "전체 노트", Icon: FileText } : null,
     diggingBoardHref ? { href: diggingBoardHref, label: "디깅 보드", Icon: Music } : null,
   ].filter((link): link is NonNullable<typeof link> => link !== null) : [];
 
@@ -547,41 +548,55 @@ export function CalendarSection({
           activationMode="manual"
           // 주 보기가 화면 영역을 채울 때 달력 말고 나머지 높이를 재는 기준(UnifiedCalendar weekFillHeight).
           data-calendar-page=""
-          className={cn("flex flex-col", isCalendarFamily && "pb-8 md:gap-5 md:px-[clamp(20px,3vw,40px)] md:pb-10 md:pt-8")}
+          className={cn("flex flex-col", isCalendarFamily && "@container/calendar pb-8 md:gap-5 md:px-[clamp(20px,3vw,40px)] md:pb-10 md:pt-8")}
         >
           {isCalendarFamily ? (
             <>
-              {/* 머리: 제목 · 보기 세그먼트 · (관리자) 학생 선택 · 주 버튼 */}
-              <header className="flex flex-wrap items-center justify-between gap-4 px-5 pt-3 md:px-0 md:pt-0">
-                <div className={cn("flex w-full min-w-0 flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-center", workspaceRole === "admin" ? "md:gap-4" : "md:gap-x-5 md:gap-y-2")}>
+              {/* 학생 선택과 보기의 시각·키보드 순서를 맞춘다. 좁은 관리자 본문에서는 레슨 예약을 제목 줄에 둔다. */}
+              <header className={cn(
+                "flex flex-wrap items-center justify-between gap-4 px-5 pt-3 md:px-0 md:pt-0",
+                workspaceRole === "admin" && "md:@max-[920px]/calendar:grid md:@max-[920px]/calendar:grid-cols-[minmax(0,1fr)_auto]",
+              )}>
+                <div className={cn(
+                  "flex w-full min-w-0 flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-center",
+                  workspaceRole === "admin" ? "md:gap-4 md:@max-[920px]/calendar:contents" : "md:gap-x-5 md:gap-y-2",
+                )}>
                   <h1 className="sr-only text-2xl font-semibold tracking-display md:not-sr-only">{pageTitle}</h1>
-                  <TabsList aria-label="보기" className="flex w-full md:inline-flex md:w-auto">
-                    {SEGMENTS.map(({ value, label }) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        className={value === "week" ? "hidden md:inline-flex" : undefined}
-                        {...(value === "month" || value === "week"
-                          ? { id: `${calendarPanelId}-tab-${value}`, "aria-controls": calendarPanelId }
-                          : {})}
-                      >
-                        {label}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                  {workspaceRole === "admin" && headerSlot ? <div className="-order-1 min-w-0 md:order-none">{headerSlot}</div> : null}
+                  <div className={cn(
+                    "flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-x-4",
+                    workspaceRole === "admin" && "md:@max-[920px]/calendar:col-span-2 md:@max-[920px]/calendar:row-start-2",
+                  )}>
+                    {workspaceRole === "admin" && headerSlot ? <div className="min-w-0">{headerSlot}</div> : null}
+                    <TabsList aria-label="보기" className="flex w-full md:inline-flex md:w-auto">
+                      {SEGMENTS.map(({ value, label }) => (
+                        <TabsTrigger
+                          key={value}
+                          value={value}
+                          className={value === "week" ? "hidden md:inline-flex" : undefined}
+                          {...(value === "month" || value === "week"
+                            ? { id: `${calendarPanelId}-tab-${value}`, "aria-controls": calendarPanelId }
+                            : {})}
+                        >
+                          {label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </div>
                 </div>
 
                 {allNotesHref ? (
                   <Link
                     href={allNotesHref}
-                    className="order-last inline-flex h-11 items-center gap-1.5 rounded-md px-1 text-ui text-secondary-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:order-none md:ml-auto md:h-8"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-md px-1 text-ui text-secondary-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
                   >
                     <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                     전체 노트 보기
                   </Link>
                 ) : null}
-                <div ref={createAreaRef} className="hidden items-center gap-1 md:flex">
+                <div ref={createAreaRef} className={cn(
+                  "hidden items-center gap-1 md:flex touch:gap-2",
+                  workspaceRole === "admin" && "md:@max-[920px]/calendar:col-start-2 md:@max-[920px]/calendar:row-start-1",
+                )}>
                   {canShowCreateMenu ? (
                     <CreateEntryDropdown
                       studentId={studentId}
@@ -614,7 +629,7 @@ export function CalendarSection({
                         <DropdownMenu.Content align="end" sideOffset={6} className="portal-menu z-50 w-48 rounded-lg border border-border bg-background p-1 shadow-floating">
                           {moreLinks.map(({ href, label, Icon }) => (
                             <DropdownMenu.Item key={href} asChild>
-                              <Link href={href} className="flex h-9 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted">
+                              <Link href={href} className="flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted">
                                 <Icon className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
                                 {label}
                               </Link>

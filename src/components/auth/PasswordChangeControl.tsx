@@ -45,7 +45,7 @@ export type PasswordChangeVariant = "change" | "required";
 
 // 대화상자 하단 버튼: 좁은 화면(아래 시트)은 줄을 채우는 44px, 넓은 화면은 오른쪽 정렬 32px(캔버스 AccountDialogs).
 const DIALOG_FOOTER_CLASS = "flex flex-wrap gap-2 md:justify-end";
-const DIALOG_BUTTON_CLASS = "h-11 flex-auto rounded-touch text-body md:h-8 md:flex-none md:rounded-md md:text-ui";
+const DIALOG_BUTTON_CLASS = "h-11 flex-auto rounded-touch text-body md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui";
 
 /** 입력에 연결할 설명 id를 오류 먼저, 도움말 다음 순서로 잇는다. */
 function describedBy(...ids: (string | null)[]): string | undefined {

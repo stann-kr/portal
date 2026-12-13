@@ -43,7 +43,7 @@ type Column = {
 };
 
 const ICON_BUTTON_CLASS =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:size-8 md:rounded-md";
+  "flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:fine-hover:size-8 md:rounded-md";
 
 function readOptions(raw: string | null | undefined): string {
   if (!raw) return "";
@@ -222,7 +222,7 @@ export function ColumnManager({
                   </div>
                 </form>
               ) : (
-              <div className="flex min-h-11 items-center justify-between gap-2 md:min-h-8">
+              <div className="flex min-h-11 items-center justify-between gap-2 md:fine-hover:min-h-8">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate text-body font-medium">{col.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
@@ -267,7 +267,7 @@ export function ColumnManager({
                   onClick={(event) => columnDeleteConfirm.request(event.currentTarget, col.id)}
                   disabled={col.isDefault || isPending}
                   aria-expanded={col.isDefault ? undefined : columnDeleteConfirm.value === col.id}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:size-8 md:rounded-md"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:fine-hover:size-8 md:rounded-md"
                   aria-label={`${col.name} 컬럼 삭제`}
                 >
                   <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
@@ -314,7 +314,7 @@ export function ColumnManager({
               value={newType}
               onChange={(e) => setNewType(e.target.value as DiggingColumnType)}
               disabled={isPending}
-              className="h-11 shrink-0 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:h-9 md:rounded-md md:text-sm"
+              className="h-11 shrink-0 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
             >
               {(Object.entries(COLUMN_TYPE_LABELS) as [DiggingColumnType, string][]).map(
                 ([v, l]) => (

@@ -130,7 +130,7 @@ export function NoteFullForm({
               <NoteProperty icon={FolderOpen} label="저장 위치" tall>
                 <div role="radiogroup" aria-label="저장 위치" className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {([["personal", personalLabel], ["group", `${formatGroupLabel(group.name)} 노트`]] as const).map(([value, label]) => (
-                    <label key={value} className="inline-flex min-h-11 cursor-pointer items-center gap-2 md:min-h-8">
+                    <label key={value} className="inline-flex min-h-11 cursor-pointer items-center gap-2 md:fine-hover:min-h-8">
                       <input
                         type="radio"
                         name="note-location"
@@ -183,7 +183,7 @@ export function NoteFullForm({
                       aria-disabled={busy}
                       tabIndex={busy ? -1 : undefined}
                       className={cn(
-                        "-ml-1 hidden h-8 shrink-0 items-center gap-1.5 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex",
+                        "-ml-1 hidden h-8 shrink-0 items-center touch:min-h-11 gap-1.5 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex",
                         busy && "pointer-events-none opacity-50",
                       )}
                       onClick={(event) => {
@@ -201,7 +201,7 @@ export function NoteFullForm({
                         <Link
                           href={trashHref}
                           aria-label="휴지통"
-                          className="-mr-2 inline-flex size-11 items-center justify-center gap-1.5 rounded-touch text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mr-0 md:h-8 md:w-auto md:rounded-md md:px-2.5"
+                          className="-mr-2 inline-flex size-11 items-center justify-center gap-1.5 rounded-touch text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mr-0 md:fine-hover:h-8 md:w-auto md:rounded-md md:px-2.5"
                         >
                           <Trash2 className="size-[18px] md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
                           <span className="hidden md:inline">휴지통</span>

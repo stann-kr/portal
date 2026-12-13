@@ -8,6 +8,8 @@
  */
 "use client";
 
+import { cn } from "@/lib/utils";
+
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Bookmark, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,8 @@ interface TimelineFeedbackProps {
   actorId: string;
   feedbackList: FeedbackItem[];
   isAdmin: boolean;
+  /** 원본 시점 링크를 지원하는 경우에만 제공처를 표시한다. */
+  originalSource?: string;
   /** VideoPlayer의 특정 시점 이동 콜백 */
   onSeek?: (seconds: number) => void;
   onRefresh?: () => void | Promise<void>;
@@ -288,7 +292,7 @@ function FeedbackForm({
                   type="button"
                   onClick={fillCurrentPosition}
                   disabled={!draft.loaded || isPending || readingPosition}
-                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-secondary-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:h-auto"
+                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-secondary-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                 >
                   현재 위치
                 </button>
@@ -298,7 +302,7 @@ function FeedbackForm({
                     onClick={fillRangeEnd}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
-                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:h-auto"
+                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                   >
                     여기까지
                   </button>
@@ -368,7 +372,7 @@ function FeedbackForm({
                     type="button"
                     onClick={() => pickMark(seconds)}
                     aria-label={`${formatTimestamp(seconds)} 시점으로 피드백 쓰기`}
-                    className="inline-flex h-8 items-center px-2 font-mono text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-8 items-center px-2 font-mono touch:min-h-11 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {formatTimestamp(seconds)}
                   </button>
@@ -376,7 +380,7 @@ function FeedbackForm({
                     type="button"
                     onClick={() => marks.remove(seconds)}
                     aria-label={`${formatTimestamp(seconds)} 찍어 둔 시점 지우기`}
-                    className="inline-flex size-8 items-center justify-center rounded-sm hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex size-11 items-center justify-center rounded-sm hover:bg-highlight/15 fine-hover:size-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="size-3" strokeWidth={1.8} aria-hidden="true" />
                   </button>
@@ -408,6 +412,7 @@ export function TimelineFeedback({
   feedbackList,
   isAdmin,
   onSeek,
+  originalSource,
   onRefresh,
   readPlaybackPosition,
   allowTimeMarker = true,
@@ -455,13 +460,15 @@ export function TimelineFeedback({
         <p>변경은 저장됐지만 피드백 목록을 새로 불러오지 못했습니다.</p>
         <Button type="button" variant="outline" onClick={() => startTransition(refreshAfterChange)} pending={isPending}>목록 다시 불러오기</Button>
       </div>}
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
         <h2 id={headingId} className="text-ui font-semibold text-secondary-foreground">
           {overall ? "전체 피드백" : "Stann의 피드백"}{" "}
           <span className="font-mono font-normal text-muted-foreground">{feedbackList.length}</span>
         </h2>
-        {onSeek && feedbackList.some((fb) => fb.timeMarker !== null) ? (
-          <span className="text-xs text-muted-foreground md:hidden">누르면 그 위치부터 재생</span>
+        {feedbackList.some((fb) => fb.timeMarker !== null) ? (
+          <span className={cn("text-xs text-muted-foreground", onSeek && !originalSource && "md:hidden")}>
+            {originalSource ? `시점을 누르면 ${originalSource}에서 열립니다.` : onSeek ? "누르면 그 위치부터 재생" : "지금은 시점으로 이동할 수 없습니다."}
+          </span>
         ) : null}
       </div>
 
@@ -495,8 +502,9 @@ export function TimelineFeedback({
                   <button
                     type="button"
                     onClick={() => { if (fb.timeMarker !== null) onSeek?.(fb.timeMarker); }}
-                    aria-label={`${describeTimeRange(fb.timeMarker, fb.timeMarkerEnd ?? null, formatTimestamp)} 위치로 이동`}
-                    className="relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden"
+                    disabled={!onSeek}
+                    aria-label={`${describeTimeRange(fb.timeMarker, fb.timeMarkerEnd ?? null, formatTimestamp)} ${originalSource ? `위치를 ${originalSource}에서 열기` : "위치로 이동"}`}
+                    className="relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden disabled:bg-muted disabled:text-muted-foreground md:after:hidden"
                   >
                     {formatTimeRange(fb.timeMarker, fb.timeMarkerEnd ?? null, formatTimestamp)}
                   </button>
@@ -569,7 +577,7 @@ export function TimelineFeedback({
             assignmentId={assignmentId}
             actorId={actorId}
             onSuccess={refreshAfterChange}
-            onSeek={onSeek}
+            onSeek={originalSource ? undefined : onSeek}
             readPlaybackPosition={allowTimeMarker && !overall ? readPlaybackPosition : undefined}
             allowTimeMarker={allowTimeMarker && !overall}
             overall={overall}

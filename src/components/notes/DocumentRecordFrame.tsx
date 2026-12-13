@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import type { ReactNode } from "react";
-import { ChevronLeft, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** 이력 행 오른쪽 위 칸(복원 버튼·상태). 복원 버튼은 확인 영역이 행 전체 폭에 열리도록 이 칸에 직접 놓인다. */
@@ -50,7 +50,7 @@ export function RecordPageFrame({
       <header className="flex flex-col gap-7">
         <Link
           href={back.href}
-          className="-ml-1 inline-flex h-11 items-center gap-1.5 self-start rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+          className="-ml-1 inline-flex h-11 items-center gap-1.5 self-start rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           {back.label}
@@ -127,13 +127,14 @@ export function RecordDetails({ summary, children, onOpen }: {
 }) {
   return (
     <details
-      className={RECORD_FULL_ROW}
+      className={cn(RECORD_FULL_ROW, "group/record")}
       onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined}
       // hydration 전에 이미 펼친 경우에도 내용을 받는다.
       ref={onOpen ? (element) => { if (element?.open) onOpen(); } : undefined}
     >
-      <summary className="w-fit cursor-pointer rounded-sm text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {summary}
+      <summary className="flex w-full cursor-pointer list-none items-center gap-2 rounded-sm text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:min-h-11 [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 shrink-0 group-open/record:rotate-180" strokeWidth={1.6} aria-hidden="true" />
+        <span>{summary}</span>
       </summary>
       <div className="mt-2.5 flex flex-col gap-2 rounded-touch bg-sidebar px-4 py-3.5 text-body text-secondary-foreground">
         {children}
@@ -162,25 +163,28 @@ export function TrashRecordItem({
   expired: boolean;
   actions: ReactNode;
 }) {
+  const label = (
+    <>
+      <span className="break-words text-md font-medium text-foreground group-hover:underline">{title}</span>
+      <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        {meta}
+        {badge ? (
+          <span className="inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-[11px] font-medium text-secondary-foreground">{badge}</span>
+        ) : null}
+      </span>
+    </>
+  );
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-muted px-1 py-4">
       <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
         {href ? (
           <Link
             href={href}
-            className="self-start rounded-sm text-md font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex min-h-11 flex-col justify-center gap-1 rounded-sm underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {title}
+            {label}
           </Link>
-        ) : (
-          <span className="self-start text-md font-medium text-foreground">{title}</span>
-        )}
-        <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          {meta}
-          {badge ? (
-            <span className="inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-[11px] font-medium text-secondary-foreground">{badge}</span>
-          ) : null}
-        </span>
+        ) : label}
         <span className={cn("text-xs", expired ? "text-warning" : "text-secondary-foreground")}>{state}</span>
       </div>
       {actions}

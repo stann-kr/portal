@@ -57,3 +57,16 @@ export function LessonRecipientChoice({
     </div>
   );
 }
+
+/** 빠른 만들기·레슨 예약의 저장 직전에 같은 선택 결과를 읽어 준다. */
+export function LessonRecipientSummary({ student, group }: {
+  student?: string;
+  group: QuickCreateGroupChoice | null;
+}) {
+  if (!group && !student) return null;
+  return (
+    <p className="break-words text-ui text-secondary-foreground">
+      레슨 대상 · {group?.label ?? student} ({group?.members.length ?? 1}명)
+    </p>
+  );
+}

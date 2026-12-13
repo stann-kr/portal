@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { groupItemsBySpannedDay } from "./MobileMonthView";
-import { crowdedWeekGroups, weekColumnCapacity } from "./week-event-groups";
+import { crowdedWeekGroups, weekColumnCapacity, WEEK_TOUCH_MIN_HEIGHT } from "./week-event-groups";
 
 const base = {
   space: { studentId: "s1", label: "김학생" },
@@ -52,6 +52,16 @@ test("주간의 5분 연속 일정은 칩 최소 높이를 포함해 묶되 종�
   assert.deepEqual(groups.map((group) => group.items), [short]);
   assert.equal(groups[0].end.toISOString(), "2026-12-15T03:20:00.000Z");
   assert.deepEqual(crowdedWeekGroups(midnight, "2026-12-15", 1), []);
+});
+
+test("터치에서 반시간 간격의 짧은 일정은 44px 영역이 겹칠 때만 묶고 실제 시각을 유지한다", () => {
+  const items = [appointment("첫 곡", 13, 10), appointment("둘째 곡", 13.5, 10)];
+  assert.equal(WEEK_TOUCH_MIN_HEIGHT - 1, 44, "FullCalendar의 아래 여백 1px를 제외한 조작 영역");
+  assert.deepEqual(crowdedWeekGroups(items, "2026-12-15", 1), [], "마우스는 기존 표시 높이");
+  const groups = crowdedWeekGroups(items, "2026-12-15", 1, WEEK_TOUCH_MIN_HEIGHT);
+  assert.deepEqual(groups.map((group) => group.items), [items]);
+  assert.equal(groups[0].end.toISOString(), "2026-12-15T04:40:00.000Z");
+  assert.deepEqual(crowdedWeekGroups(items, "2026-12-15", 2, WEEK_TOUCH_MIN_HEIGHT), []);
 });
 
 test("좁은 화면 월 보기는 여러 날 일정을 기간의 날마다 놓고 종일 종료일은 포함하지 않는다", () => {

@@ -49,7 +49,15 @@ export function buttonClassName({
     touch: "h-12 rounded-touch px-4 text-md",
   };
 
-  return cn(baseClass, variants[variant], sizes[size], variant === "ghost" && size === "default" && "px-2.5", className);
+  return cn(
+    baseClass,
+    variants[variant],
+    sizes[size],
+    variant === "ghost" && size === "default" && "px-2.5",
+    "touch:min-w-11",
+    size === "touch" || (variant === "default" && (size === "default" || size === "lg")) ? "touch:min-h-12" : "touch:min-h-11",
+    className,
+  );
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(

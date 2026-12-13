@@ -50,7 +50,7 @@ import { cn } from "@/lib/utils";
 
 const FIELD_LABEL = "flex flex-col gap-1.5 text-xs text-secondary-foreground";
 const TEXTAREA_CLASS =
-  "min-h-20 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body";
+  "min-h-20 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 const FORM_CLASS = "flex flex-col gap-4 rounded-lg border border-border p-4";
 // 168px 날짜 칸에서도 모바일 16px 글자와 브라우저의 달력 버튼을 함께 보인다.
 const RECURRENCE_DATE_CLASS = "font-mono max-md:@max-[184px]:px-1 max-md:@max-[184px]:tracking-tight";
@@ -238,7 +238,7 @@ function AlsoStudentsField({
   const others = options.filter((option) => option.id !== studentId);
   if (others.length === 0) return null;
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]);
-  const rowClass = "flex min-h-11 items-center gap-2 text-md md:min-h-7 md:text-body";
+  const rowClass = "flex min-h-11 items-center gap-2 text-md md:fine-hover:min-h-7 md:text-body";
   const boxClass = "size-4 shrink-0 accent-[var(--color-foreground)]";
   // 그룹 멤버 중 고를 수 있는 학생(활성 학생 목록에 있는 학생)만 그룹 전체에 넣는다.
   const partners = group ? others.filter((option) => group.memberIds.includes(option.id)) : [];
@@ -251,7 +251,7 @@ function AlsoStudentsField({
           <div
             role="radiogroup"
             aria-labelledby={`${idPrefix}-recipients`}
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-1.5 touch:gap-2"
             onKeyDown={(event) => {
               // 두 칸뿐이라 방향키는 다른 쪽을 고르고 그 칸으로 옮긴다.
               if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -273,7 +273,7 @@ function AlsoStudentsField({
                 tabIndex={(choice.value ? groupAll : !groupAll) ? 0 : -1}
                 data-group-all={String(choice.value)}
                 onClick={() => onChange(choice.value ? partners.map((option) => option.id) : [])}
-                className="h-11 rounded-touch border border-border px-3 text-ui text-secondary-foreground aria-checked:border-foreground aria-checked:bg-selected aria-checked:text-foreground md:h-8 md:rounded-md"
+                className="h-11 rounded-touch border border-border px-3 text-ui text-secondary-foreground aria-checked:border-foreground aria-checked:bg-selected aria-checked:text-foreground md:fine-hover:h-8 md:rounded-md"
               >
                 {choice.label}
               </button>
@@ -309,6 +309,21 @@ function AlsoStudentsField({
   );
 }
 
+/** 현재 화면의 학생과 실제로 추가 선택한 학생만 센다. 부분 선택에는 그룹 이름을 붙이지 않는다. */
+function AssignmentRecipients({ studentId, options, group, selected }: {
+  studentId: string;
+  options: StudentOption[];
+  group: AssignmentLessonGroup | null;
+  selected: readonly string[];
+}) {
+  const recipients = options.filter((option) => option.id === studentId || selected.includes(option.id));
+  if (!recipients.some((option) => option.id === studentId)) return null;
+  const partners = group ? options.filter((option) => group.memberIds.includes(option.id)) : [];
+  const all = group && partners.length > 1 && recipients.length === partners.length && recipients.every((option) => group.memberIds.includes(option.id));
+  const label = all ? group.name : recipients.map((option) => option.name).join(" · ");
+  return <p className="break-words text-ui text-secondary-foreground">받는 학생 · {label} ({recipients.length}명)</p>;
+}
+
 function FormActions({ isPending, submitLabel, submitDisabled = false, onCancel }: { isPending: boolean; submitLabel: string; submitDisabled?: boolean; onCancel: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -328,7 +343,7 @@ function FormActions({ isPending, submitLabel, submitDisabled = false, onCancel 
  */
 function NoDueToggle({ idPrefix, checked, onChange, disabled }: { idPrefix: string; checked: boolean; onChange: (next: boolean) => void; disabled: boolean }) {
   return (
-    <label htmlFor={`${idPrefix}-no-due`} className="flex min-h-11 w-fit items-center gap-2 text-md md:min-h-7 md:text-body">
+    <label htmlFor={`${idPrefix}-no-due`} className="flex min-h-11 w-fit items-center gap-2 text-md md:fine-hover:min-h-7 md:text-body">
       <input
         id={`${idPrefix}-no-due`}
         type="checkbox"
@@ -475,6 +490,7 @@ export function AssignmentTaskForm({
       )}
       {staleDraft ? <p role="alert" className="text-ui text-destructive">{STALE_EDIT_DRAFT}</p> : state.error ? <p role="alert" className="text-ui text-destructive">{state.error}</p> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
+      {task ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={task ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 과제 내기` : "과제 내기"} onCancel={cancel} />
     </form>
   );
@@ -636,7 +652,7 @@ export function AssignmentRecurrenceForm({
             value={intervalWeeks}
             onChange={(event) => setIntervalWeeks(event.target.value)}
             disabled={isPending}
-            className="h-11 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-8 md:rounded-md md:text-ui"
+            className="h-11 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:rounded-md md:fine-hover:text-ui"
           >
             {Array.from({ length: RECURRENCE_MAX_INTERVAL_WEEKS }, (_, index) => index + 1).map((weeks) => (
               <option key={weeks} value={weeks}>{weeks === 1 ? "매주" : `${weeks}주마다`}</option>
@@ -697,6 +713,7 @@ export function AssignmentRecurrenceForm({
       )}
       {staleDraft ? <p role="alert" className="text-ui text-destructive">{STALE_EDIT_DRAFT}</p> : state.error ? <p role="alert" className="text-ui text-destructive">{state.error}</p> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
+      {recurrence ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={recurrence ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 정기 과제 만들기` : "정기 과제 만들기"} onCancel={cancel} />
     </form>
   );

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { SoundCloudPlayer } from "./SoundCloudPlayer";
 import { isSoundCloudUrl } from "./media-source";
-import { OriginalLink } from "./OriginalLink";
+import { PlaybackError } from "./OriginalLink";
 
 // Keep the installed player's public types: v3 uses src and an HTML media ref.
 const ReactPlayer = dynamic(() => import("react-player"), { ssr: false });
@@ -30,8 +30,8 @@ type VideoPlayerProps = {
   onPositionReaderChange?: (reader: PlaybackPositionReader | null) => void;
   /** 영상을 재생하지 못했을 때(올린 사람이 다른 사이트 재생을 막은 YouTube 영상 등). 시점을 원본에서 열도록 바꿀 때 쓴다. */
   onPlaybackError?: () => void;
-  /** 재생 실패 안내를 화면에 맞게 바꾼다. 없으면 기본 안내(원본에서 재생)를 보인다. */
-  errorNotice?: ReactNode;
+  /** 최초 준비 또는 재시도 후 실제로 재생할 수 있게 됐을 때만 알린다. */
+  onPlaybackReady?: () => void;
   /** 재생·멈춤이 바뀔 때(이어 듣기 플레이어가 주인을 정할 때 쓴다). */
   onPlayingChange?: (playing: boolean) => void;
   onControllerChange?: (controller: PlaybackController | null) => void;
@@ -41,7 +41,7 @@ function finiteSeconds(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError, errorNotice, onPlayingChange, onControllerChange }: VideoPlayerProps) {
+function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError, onPlaybackReady, onPlayingChange, onControllerChange, onRetry }: VideoPlayerProps & { onRetry: () => void }) {
   const playerRef = useRef<HTMLVideoElement>(null);
   const readyRef = useRef(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -67,6 +67,8 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
 
   const handleReady = () => {
     readyRef.current = true;
+    setError(false);
+    onPlaybackReady?.();
     applySeek();
   };
 
@@ -110,7 +112,13 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
-        onError={() => { setError(true); setPlaying(false); onPlaybackError?.(); }}
+        onError={() => {
+          readyRef.current = false;
+          pendingSeekRef.current = null;
+          setError(true);
+          setPlaying(false);
+          onPlaybackError?.();
+        }}
         width="100%"
         height="100%"
         controls
@@ -118,18 +126,17 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
         className="absolute inset-0"
       />
     </div>
-    {error && (errorNotice ?? <p role="alert" className="px-5 text-ui text-destructive md:px-0">
-      미디어를 불러오지 못했습니다. <OriginalLink url={url} />에서 재생해 주세요.
-    </p>)}
+    {error && <PlaybackError url={url} onRetry={onRetry} />}
   </>;
 }
 
-export function VideoPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError, errorNotice, onPlayingChange, onControllerChange }: VideoPlayerProps) {
+export function VideoPlayer(props: VideoPlayerProps) {
+  const [attempt, setAttempt] = useState(0);
   return (
     <div className="flex flex-col gap-3">
-      {isSoundCloudUrl(url)
-        ? <SoundCloudPlayer key={url} url={url} seekRequest={seekRequest} onPositionReaderChange={onPositionReaderChange} onPlayingChange={onPlayingChange} onControllerChange={onControllerChange} />
-        : <MediaPlayer key={url} url={url} seekRequest={seekRequest} onPositionReaderChange={onPositionReaderChange} onPlaybackError={onPlaybackError} errorNotice={errorNotice} onPlayingChange={onPlayingChange} onControllerChange={onControllerChange} />}
+      {isSoundCloudUrl(props.url)
+        ? <SoundCloudPlayer key={props.url} {...props} />
+        : <MediaPlayer key={`${props.url}:${attempt}`} {...props} onRetry={() => setAttempt((value) => value + 1)} />}
     </div>
   );
 }

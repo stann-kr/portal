@@ -75,17 +75,17 @@ export default function LessonInfoPage() {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground [word-break:keep-all]">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-muted bg-background/90 px-4 backdrop-blur md:h-[60px] md:px-12">
-        <Link href="/lesson" className="inline-flex items-center gap-2.5">
+        <Link href="/lesson" className="inline-flex items-center gap-2.5 touch:min-h-11">
           <PortalLogoMark size={24} className="shrink-0" />
           <span className="text-[15px] font-semibold">
             Stann Lumo<span className="hidden font-normal text-muted-foreground md:inline"> · DJ 레슨</span>
           </span>
         </Link>
         <nav aria-label="레슨 안내" className="flex items-center gap-1 text-ui">
-          <a href="#course" className="hidden px-2.5 py-2 text-secondary-foreground hover:text-foreground md:inline">과정·비용</a>
-          <a href="#curriculum" className="hidden px-2.5 py-2 text-secondary-foreground hover:text-foreground md:inline">커리큘럼</a>
-          <Link href="/login" className="hidden px-2.5 py-2 text-secondary-foreground hover:text-foreground md:inline">레슨생 로그인</Link>
-          <a href="#contact" className="ml-2 inline-flex h-9 items-center rounded-md bg-primary px-3.5 font-medium text-primary-foreground">상담 문의</a>
+          <a href="#course" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">과정·비용</a>
+          <a href="#curriculum" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">커리큘럼</a>
+          <Link href="/login" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">레슨생 로그인</Link>
+          <a href="#contact" className="ml-2 inline-flex h-9 items-center rounded-md bg-primary touch:min-h-11 px-3.5 font-medium text-primary-foreground">상담 문의</a>
         </nav>
       </header>
 
@@ -225,7 +225,7 @@ export default function LessonInfoPage() {
       <footer className="border-t border-muted px-5 pb-10 pt-6 md:px-12">
         <div className="mx-auto flex max-w-[880px] flex-wrap justify-between gap-3 text-ui text-muted-foreground">
           <span>Stann Lumo · 이태원 파우스트 탄즈바</span>
-          <Link href="/login" className="text-secondary-foreground hover:text-foreground">레슨생 로그인</Link>
+          <Link href="/login" className="inline-flex items-center text-secondary-foreground touch:min-h-11 hover:text-foreground">레슨생 로그인</Link>
         </div>
       </footer>
     </div>

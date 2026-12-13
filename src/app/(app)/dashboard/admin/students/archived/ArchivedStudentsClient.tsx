@@ -66,7 +66,7 @@ export function ArchivedStudentsClient({ students }: { students: ArchivedStudent
   const countLabel = `${students.length}명`;
 
   return (
-    <div className="flex max-w-[1080px] flex-col gap-1 md:mx-auto md:gap-6">
+    <div className="@container flex max-w-[1080px] flex-col gap-1 md:mx-auto md:gap-6">
       <header className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
         <Link
           href={ADMIN_STUDENTS_HREF}
@@ -106,7 +106,7 @@ export function ArchivedStudentsClient({ students }: { students: ArchivedStudent
           <p className="border-t border-border py-4 text-body text-muted-foreground">수강 종료한 학생이 없습니다.</p>
         ) : (
           <>
-            <ul className="flex flex-col border-t border-border md:hidden" aria-label="수강 종료한 학생">
+            <ul className="flex flex-col border-t border-border @min-[560px]:hidden" aria-label="수강 종료한 학생">
               {students.map((student) => (
                 <li key={student.id} className="flex items-center gap-3 border-b border-muted py-2.5">
                   <Link
@@ -140,7 +140,7 @@ export function ArchivedStudentsClient({ students }: { students: ArchivedStudent
               ))}
             </ul>
 
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto @min-[560px]:block">
               <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-body">
                 <thead>
                   <tr className="border-b border-border">
@@ -160,15 +160,13 @@ export function ArchivedStudentsClient({ students }: { students: ArchivedStudent
                           >
                             {initialOf(student.name)}
                           </span>
-                          <span className="flex min-w-0 flex-col">
-                            <Link
-                              href={archivedDetailHref(student.id)}
-                              className="truncate rounded-sm font-medium text-foreground underline decoration-faint underline-offset-[3px] hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              {student.name}
-                            </Link>
+                          <Link
+                            href={archivedDetailHref(student.id)}
+                            className="flex min-w-0 flex-col justify-center rounded-sm text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span className="truncate font-medium underline decoration-faint underline-offset-[3px] hover:decoration-foreground">{student.name}</span>
                             <span className="truncate text-xs text-muted-foreground">{student.email}</span>
-                          </span>
+                          </Link>
                         </span>
                       </td>
                       <td className="px-2 font-mono text-xs tabular-nums text-secondary-foreground">{student.archivedLabel}</td>

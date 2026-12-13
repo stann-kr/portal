@@ -60,7 +60,7 @@ function CreatedStudent({
           학생 상세로 이동
         </Link>
         <Button type="button" variant="ghost" className={PAGE_BUTTON_CLASS} onClick={onCreateAnother}>
-          다른 학생 추가
+          다른 수강생 추가
         </Button>
       </div>
     </section>
@@ -141,7 +141,7 @@ function NewStudentForm({ onCreated }: { onCreated: (created: NonNullable<Create
           취소
         </Link>
         <Button type="submit" disabled={isPending} className={`${PAGE_BUTTON_CLASS} md:px-4`}>
-          {isPending ? "생성 중..." : "계정 생성"}
+          {isPending ? "초대 중..." : "계정 만들고 초대"}
         </Button>
       </div>
     </form>
@@ -157,7 +157,7 @@ export default function NewStudentPage() {
       <div className="flex max-w-[560px] flex-col gap-7 md:mx-auto">
         <Link
           href={STUDENTS_HREF}
-          className="-ml-1 hidden h-8 items-center gap-1.5 self-start rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+          className="-ml-1 hidden h-8 items-center gap-1.5 self-start touch:min-h-11 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           학생 목록으로 돌아가기
@@ -174,7 +174,7 @@ export default function NewStudentPage() {
         ) : (
           <>
             <header className="flex flex-col gap-1.5">
-              <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">학생 계정 생성</h1>
+              <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">수강생 추가</h1>
               <p className="text-body text-secondary-foreground">새 수강생 계정을 만들고 가입 링크를 이메일로 보냅니다.</p>
             </header>
             <NewStudentForm key={formKey} onCreated={setCreated} />

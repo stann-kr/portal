@@ -25,7 +25,7 @@ import { FeedbackEditForm } from "./FeedbackEditForm";
 import { FEEDBACK_CONTENT_MAX_LENGTH } from "@/lib/feedback-content";
 
 const CHIP_CLASS =
-  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden";
+  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden";
 
 export function MixAnalysisRating({ analysis }: { analysis: MixAnalysis }) {
   const stars = analysis.rating === null ? null : "★".repeat(analysis.rating) + "☆".repeat(5 - analysis.rating);
@@ -256,7 +256,7 @@ export function MixAnalysisEntries({
   analysis,
   feedbackList,
   isAdmin,
-  seekMode,
+  originalSource,
   onSeek,
   onChanged,
 }: {
@@ -265,17 +265,17 @@ export function MixAnalysisEntries({
   analysis: MixAnalysis;
   feedbackList: FeedbackItem[];
   isAdmin: boolean;
-  /** play: 플레이어가 그 위치부터 재생, original: 임베드가 막혀 YouTube를 그 위치로 연다, null: 누를 수 없다. */
-  seekMode: "play" | "original" | null;
+  /** 원본 시점 링크를 지원하는 경우에만 제공처를 표시한다. */
+  originalSource?: string;
   onSeek?: (seconds: number) => void;
   onChanged: () => void;
 }) {
   const [writingAt, setWritingAt] = useState<number | null>(null);
   const { byEntry } = splitFeedbackByEntry(analysis.entries, feedbackList);
-  const opensOriginal = seekMode === "original";
-  const seekHint = seekMode === "original"
-    ? "시점을 누르면 YouTube에서 그 위치로 열립니다"
-    : seekMode === "play" ? "시점을 누르면 그 위치부터 재생" : null;
+  const seekHint = originalSource
+    ? `시점을 누르면 ${originalSource}에서 그 위치로 열립니다.`
+    : onSeek ? "시점을 누르면 그 위치부터 재생" : "지금은 시점으로 이동할 수 없습니다.";
+
 
   return (
     <section aria-labelledby="analysis-entries-heading" className="flex flex-col">
@@ -299,11 +299,11 @@ export function MixAnalysisEntries({
                 <div className="flex items-start gap-3">
                   {entry.at === null ? (
                     <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-2 text-xs text-muted-foreground">메모</span>
-                  ) : onSeek && seekMode ? (
+                  ) : onSeek ? (
                     <button
                       type="button"
                       onClick={() => { if (entry.at !== null) onSeek(entry.at); }}
-                      aria-label={opensOriginal ? `${clock} 위치를 YouTube에서 열기` : `${clock}부터 재생`}
+                      aria-label={originalSource ? `${clock} 위치를 ${originalSource}에서 열기` : `${clock}부터 재생`}
                       className={CHIP_CLASS}
                     >
                       {clock}
@@ -318,7 +318,7 @@ export function MixAnalysisEntries({
                       onClick={() => setWritingAt(writingAt === entry.at ? null : entry.at)}
                       aria-expanded={writingAt === entry.at}
                       aria-label={`${clock} 메모에 피드백 쓰기`}
-                      className="relative inline-flex h-6 shrink-0 items-center rounded-sm px-1.5 text-xs text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:after:hidden"
+                      className="relative inline-flex h-6 shrink-0 items-center rounded-sm px-1.5 text-xs text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden"
                     >
                       피드백
                     </button>

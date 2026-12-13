@@ -11,10 +11,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
-import { Bell, Hash, MessageSquare, Music2, Plus, RotateCcw, Search, Settings2, Trash2 } from "lucide-react";
+import { Bell, Hash, MessageSquare, Music2, Plus, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { DocumentSearchInput } from "@/components/ui/document-search-input";
 import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { getCategories } from "@/lib/actions/categories";
 import { getCommunityPostPage } from "@/lib/actions/posts";
@@ -24,8 +24,8 @@ import { AnnouncementList } from "@/components/community/AnnouncementList";
 import { MixsetFeedbackCard } from "@/components/community/MixsetFeedbackCard";
 import { COMMUNITY_BOARD_LABELS, CommunityPostRow } from "@/components/community/CommunityPostRow";
 import { resolveCommunityBoardType, type CommunityBoardType } from "@/lib/community-location";
-import { DOCUMENT_SEARCH_MAX_QUERY_LENGTH } from "@/lib/document-search";
 import { communitySearchHref, communitySearchSummary, type CommunitySearchScope } from "@/lib/community-search";
+import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 
@@ -78,7 +78,7 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
         if (!active) onSelect();
       }}
       className={cn(
-        "flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:h-9",
+        "flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
         active
           ? "font-medium text-foreground shadow-[inset_0_-2px_0_currentColor]"
           : "text-secondary-foreground hover:text-foreground",
@@ -326,7 +326,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
         </header>
 
         {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <nav aria-label="게시판" className="scroll-row -mx-5 flex items-center gap-5 border-b border-muted px-5 text-body md:mx-0 md:flex-wrap md:gap-x-5 md:gap-y-1 md:overflow-visible md:border-border md:px-0">
+        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-5 border-b border-muted px-5 text-body touch:gap-3 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-x-5 md:fine-hover:gap-y-1 md:fine-hover:overflow-visible md:border-border md:px-0">
           {BOARD_LINKS.map((tab) => (
             <BoardLink
               key={tab}
@@ -351,11 +351,10 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
           {categories.length === 0 && activeTab === "GENERAL" ? (
             <BoardLink href={communityHref("GENERAL", "")} active onSelect={() => undefined}>자유</BoardLink>
           ) : null}
-        </nav>
+        </ActiveTabRow>
 
         {/* 게시물 찾기: Q&A 검색과 같은 GET form. 지금 게시판·채널 안에서 제목·본문을 찾는다. */}
         <SoftGetForm
-          key={search?.query ?? ""}
           action="/community"
           role="search"
           aria-label="게시물 검색"
@@ -363,29 +362,18 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
         >
           <input type="hidden" name="boardType" value={activeTab} />
           {activeTab === "GENERAL" && activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
-          <label htmlFor="community-search" className="relative flex min-w-0 flex-1 items-center md:flex-none">
-            <span className="sr-only">게시물 찾기</span>
-            <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            <Input
-              id="community-search"
-              name="q"
-              type="search"
-              enterKeyHint="search"
-              defaultValue={search?.query ?? ""}
-              maxLength={DOCUMENT_SEARCH_MAX_QUERY_LENGTH}
-              placeholder="제목·본문 찾기"
-              aria-describedby="community-search-scope"
-              className="pl-10 md:h-8 md:w-60 md:pl-8 md:text-ui"
-            />
-          </label>
+          <DocumentSearchInput
+            id="community-search"
+            name="q"
+            label="게시물 찾기"
+            query={search?.query ?? ""}
+            placeholder="제목·본문 찾기"
+            clearHref={communityHref(activeTab, activeCategory)}
+            className="md:w-60"
+          />
           <span id="community-search-scope" className="sr-only">
             {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
           </span>
-          {search ? (
-            <Link href={communityHref(activeTab, activeCategory)} className="text-ui text-secondary-foreground underline underline-offset-4 hover:text-foreground">
-              검색 초기화
-            </Link>
-          ) : null}
         </SoftGetForm>
 
         {/* 게시물 목록 */}
@@ -400,7 +388,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                 {search.posts.length === 0 && search.scope !== "all" ? (
                   <Link
                     href={communitySearchHref({ boardType: activeTab, category: activeCategory, query: search.query, scope: "all" })}
-                    className="text-foreground underline underline-offset-4"
+                    className="inline-flex items-center text-foreground underline underline-offset-4 touch:min-h-11"
                   >
                     전체에서 찾기
                   </Link>

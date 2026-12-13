@@ -6,7 +6,8 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // 주간 시간축은 시간당 48px이다. 짧은 칩도 이 높이를 차지하므로 실제 종료와 배치용 끝을 구분한다.
 export const WEEK_EVENT_MIN_HEIGHT = 15;
-const MIN_DISPLAY_DURATION = HOUR * WEEK_EVENT_MIN_HEIGHT / 48;
+// FullCalendar는 시간 칸 아래에 1px 여백을 남긴다. 44px 실제 버튼과 여백을 함께 확보한다.
+export const WEEK_TOUCH_MIN_HEIGHT = 44 + 1;
 
 /** FullCalendar의 시간축과 양옆 여백을 뺀 실제 요일 칸을 잰다. */
 export function weekColumnCapacity(width: number) {
@@ -24,7 +25,13 @@ export type WeekEventGroup = {
  * 겹침이 끊기는 시각마다 새 구간을 시작한다. 한 구간에 항목이 많아도 동시에 필요한
  * 열 수가 허용치 이하면 원래 칩과 끌기 동작을 유지한다. 종일 항목은 별도 줄이다.
  */
-export function crowdedWeekGroups(items: readonly UnifiedItem[], day: string, capacity: number): WeekEventGroup[] {
+export function crowdedWeekGroups(
+  items: readonly UnifiedItem[],
+  day: string,
+  capacity: number,
+  minHeight = WEEK_EVENT_MIN_HEIGHT,
+): WeekEventGroup[] {
+  const minDisplayDuration = HOUR * minHeight / 48;
   const weekStart = Date.parse(`${weekStartKey(day)}T00:00:00+09:00`);
   const weekEnd = weekStart + 7 * DAY;
   const intervals = items.filter((item) => !isUnifiedItemAllDay(item)).map((item) => {
@@ -61,7 +68,7 @@ export function crowdedWeekGroups(items: readonly UnifiedItem[], day: string, ca
     end = Math.max(end, interval.end);
     // 자정을 넘는 일정의 마지막 칸도 최소 높이를 갖지만, 다음 날의 별도 열까지 밀지는 않는다.
     const lastDay = weekStart + Math.floor((interval.end - 1 - weekStart) / DAY) * DAY;
-    const minEnd = Math.max(lastDay, interval.start) + MIN_DISPLAY_DURATION;
+    const minEnd = Math.max(lastDay, interval.start) + minDisplayDuration;
     const visualEnd = Math.min(lastDay + DAY, Math.max(interval.end, minEnd));
     displayEnd = Math.max(displayEnd, visualEnd);
     // 용량을 넘은 뒤에는 다시 셀 필요가 없다. 끝과 다음 시작이 맞닿기만 하면 한 열을 재사용한다.

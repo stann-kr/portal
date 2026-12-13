@@ -53,15 +53,18 @@ export function ChoiceGroup<T extends string>({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex min-w-0 flex-col gap-2", options.length === 4 && variant === "segment" && "@container")}>
       <span id={labelId} className={labelHidden ? "sr-only" : "text-body font-medium text-secondary-foreground md:text-ui"}>{label}</span>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
         className={cn(
           variant === "segment"
-            ? "inline-flex h-11 max-w-full gap-0.5 self-start rounded-touch bg-muted p-0.5 md:h-8 md:rounded-md"
-            : "flex flex-wrap gap-1.5",
+            ? cn(
+              "inline-flex min-h-12 max-w-full gap-0.5 self-start rounded-touch bg-muted p-0.5 md:fine-hover:min-h-8 md:rounded-md",
+              options.length === 4 && "@max-[344px]:grid @max-[344px]:w-full @max-[344px]:grid-cols-2",
+            )
+            : "flex flex-wrap gap-2 fine-hover:gap-1.5",
         )}
       >
         {options.map((option, index) => {
@@ -85,11 +88,11 @@ export function ChoiceGroup<T extends string>({
                 "whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:opacity-50",
                 variant === "segment"
                   ? cn(
-                    "h-10 rounded-md px-3 text-body md:h-7 md:rounded-sm md:px-3.5 md:text-ui",
+                    "min-h-11 min-w-0 whitespace-normal [overflow-wrap:anywhere] touch:min-w-11 rounded-md px-3 text-body md:fine-hover:min-h-7 md:rounded-sm md:px-3.5 md:text-ui",
                     checked ? "bg-background font-medium text-foreground shadow-segment" : "text-secondary-foreground hover:text-foreground",
                   )
                   : cn(
-                    "h-11 rounded-full px-3.5 text-ui md:h-[30px] md:px-3 md:text-xs",
+                    "h-11 touch:min-w-11 rounded-full px-3.5 text-ui md:fine-hover:h-[30px] md:px-3 md:text-xs",
                     checked ? "bg-primary text-primary-foreground" : "bg-muted text-secondary-foreground hover:text-foreground",
                   ),
               )}

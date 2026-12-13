@@ -39,15 +39,15 @@ export const metadata = { title: "과제" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ROW_CLASS = cn(
   LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:px-1 md:py-0",
+  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:px-1 @min-[680px]:py-0",
 );
 
 function RowStudent({ children }: { children: string }) {
-  return <span className="truncate text-ui text-secondary-foreground md:order-first md:w-20 md:shrink-0">{children}</span>;
+  return <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-20 @min-[680px]:shrink-0">{children}</span>;
 }
 
 function RowTitle({ children }: { children: string }) {
-  return <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{children}</span>;
+  return <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{children}</span>;
 }
 
 /** 아직 안 낸 과제의 상태: 마감 지남 · 오늘/내일 마감(KST 날짜 기준) · 진행 중 · 마감 없음. */
@@ -97,7 +97,7 @@ export default async function AdminAssignmentsPage({
       <MobileTopBar title="과제" action={compose} />
       {/* 학생이 제출하거나 다른 화면에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />
-      <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
+      <div className="@container flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
         <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="hidden text-xs text-muted-foreground md:block">{selectedLabel ?? "전체 학생"}</p>
@@ -140,7 +140,7 @@ export default async function AdminAssignmentsPage({
                       <RowTitle>{submission.title}</RowTitle>
                       <RowStudent>{label(submission.studentId)}</RowStudent>
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
-                      <span className="shrink-0 text-ui text-foreground underline underline-offset-4 max-md:hidden">제출 보고 피드백</span>
+                      <span className="shrink-0 text-ui text-foreground underline underline-offset-4 @max-[680px]:sr-only">제출 보고 피드백</span>
                     </Link>
                   </li>
                 );
@@ -165,7 +165,7 @@ export default async function AdminAssignmentsPage({
                 studentId: task.studentId,
                 studentLabel: label(task.studentId),
                 title: task.title,
-                dueLabel: task.dueAt ? `${formatKstDot(task.dueAt, { weekday: true, referenceTime })} 마감` : "마감 없음",
+                dueLabel: task.dueAt ? `${formatKstDot(task.dueAt, { weekday: true, referenceTime })} 마감` : null,
                 status: openTaskStatus(task.dueAt, referenceTime),
                 recurring: task.recurrenceId !== null,
                 href: `${buildAdminStudentDetailHref(task.studentId, "assignments")}#${assignmentTaskAnchorId(task.id)}`,

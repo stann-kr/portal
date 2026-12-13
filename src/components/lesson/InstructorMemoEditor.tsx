@@ -264,7 +264,7 @@ export function InstructorMemoEditor({
                     type="button"
                     onClick={() => setPreview(revision)}
                     aria-pressed={preview?.id === revision.id}
-                    className="flex min-h-9 w-full items-center rounded-sm px-2 text-left text-ui hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                    className="flex min-h-9 w-full items-center touch:min-h-11 rounded-sm px-2 text-left text-ui hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
                   >
                     {formatKst(revision.savedAt, REVISION_TIME)}
                   </button>

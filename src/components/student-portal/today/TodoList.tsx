@@ -2,10 +2,11 @@ import Link from "next/link";
 import { formatKstDot, formatKstShortDate } from "@/lib/kst-format";
 import { assignmentTaskHref } from "@/lib/student-space-routes";
 import { getAssignmentTaskDueAt, type StudentTodoEntry, type StudentTodoStatus } from "@/lib/student-today";
+import { UnifiedItemDot } from "@/components/ui/unified-item-type";
 import { cn } from "@/lib/utils";
 import { LEDGER_ROW_CLASS } from "./HomeSection";
 
-/** 할 일 제목: 항목 이름 대신 지금 확인할 일을 문장으로 적는다(Main 보드). */
+/** 항목 제목 아래에 놓는 상태 안내. */
 const TODO_TITLES: Record<StudentTodoStatus, string> = {
   taskOverdue: "마감이 지난 과제",
   taskDue: "제출할 과제",
@@ -16,17 +17,18 @@ const TODO_TITLES: Record<StudentTodoStatus, string> = {
 };
 
 function describeTodo({ item, status }: StudentTodoEntry, referenceTime: Date): string {
-  if (item.type !== "ASSIGNMENT") return item.title;
+  const label = TODO_TITLES[status];
+  if (item.type !== "ASSIGNMENT") return label;
   if (status === "taskDue" || status === "taskOverdue") {
     const dueAt = getAssignmentTaskDueAt(item);
-    return dueAt ? `${item.title} · ${formatKstDot(dueAt, { weekday: true, time: true, referenceTime })} 마감` : item.title;
+    return dueAt ? `${label} · ${formatKstDot(dueAt, { weekday: true, time: true, referenceTime })} 마감` : `${label} · 마감 없음`;
   }
   const date = formatKstShortDate(item.date, "", referenceTime);
-  if (!date) return item.title;
-  return status === "feedbackWaiting" ? `${item.title} · ${date} 제출` : `${item.title} · ${date}`;
+  if (!date) return label;
+  return status === "feedbackWaiting" ? `${label} · ${date} 제출` : `${label} · ${date}`;
 }
 
-/** 할 일: 빈 체크 칸 · 확인할 일 · 항목 이름과 날짜. 낼 과제는 과제 화면, 제출은 과제 상세, 질문은 Q&A 스레드로 연결한다. */
+/** 할 일: 유형 점 · 항목 제목 · 상태와 날짜. 낼 과제는 과제 화면, 제출은 과제 상세, 질문은 Q&A 스레드로 연결한다. */
 export function TodoList({
   entries,
   referenceTime,
@@ -50,13 +52,10 @@ export function TodoList({
         return (
           <li key={`${item.type}-${item.id}`}>
             <Link href={href} className={cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:px-1 md:py-3")}>
-              <span
-                aria-hidden="true"
-                className="mt-[3px] size-4 shrink-0 rounded-sm border-[1.5px] border-faint md:size-3.5"
-              />
+              <UnifiedItemDot item={item} className="mt-2" />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-md md:text-body">{TODO_TITLES[status]}</span>
-                <span className="truncate text-ui leading-[18px] text-muted-foreground md:text-xs">
+                <span className="break-words text-md md:text-body">{item.title}</span>
+                <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">
                   {describeTodo(entry, referenceTime)}
                 </span>
               </span>

@@ -9,7 +9,7 @@ const ROW_VARIANT_CLASS = {
   // 오늘: 44px(좁은 화면 48px) 행과 아래 선
   today: cn(LEDGER_ROW_CLASS, "min-h-12 py-2.5 md:h-11 md:min-h-0 md:py-0 md:px-1"),
   // 다가오는 일정: 선 없는 40px 행(좁은 화면은 터치 높이 48px)
-  upcoming: "min-h-12 py-2.5 md:h-10 md:min-h-0 md:py-0 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:px-1",
+  upcoming: "min-h-12 py-2.5 md:h-10 md:min-h-0 md:py-0 touch:min-h-11 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:px-1",
 } as const;
 
 /** 일정 한 줄: 시각 · 유형 색 점 · 제목 · 유형 이름. 노트는 문서로, 일정은 캘린더로 연결한다. */

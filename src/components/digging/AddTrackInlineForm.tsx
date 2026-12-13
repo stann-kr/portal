@@ -172,7 +172,7 @@ export function AddTrackInlineForm({
                   onChange={(e) => setValue(col.id, e.target.value)}
                   rows={3}
                   disabled={isPending}
-                  className="w-full resize-none rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm"
+                  className="w-full resize-none rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:fine-hover:text-sm"
                 />
               )}
 
@@ -193,7 +193,7 @@ export function AddTrackInlineForm({
                   value={(val as string) ?? ""}
                   onChange={(e) => setValue(col.id, e.target.value)}
                   disabled={isPending}
-                  className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:h-9 md:rounded-md md:text-sm"
+                  className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
                 >
                   <option value="">선택</option>
                   {options.map((o) => (

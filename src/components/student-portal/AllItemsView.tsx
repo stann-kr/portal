@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ArrowDownUp, ChevronDown, Search } from "lucide-react";
 import {
   getUnifiedItemKey,
@@ -53,30 +53,21 @@ function TypeLabel({ item }: { item: UnifiedItem }) {
   );
 }
 
-function SortSelect({ sort, onChange, variant }: { sort: UnifiedItemSort; onChange: (sort: UnifiedItemSort) => void; variant: "toolbar" | "touch" }) {
+function SortSelect({ sort, onChange }: { sort: UnifiedItemSort; onChange: (sort: UnifiedItemSort) => void }) {
   return (
-    <label className={cn("relative flex items-center", variant === "touch" && "-mr-2")}>
+    <label className="relative -mr-2 flex items-center md:mr-0">
       <span className="sr-only">정렬</span>
-      {variant === "touch" ? (
-        <ArrowDownUp className="pointer-events-none absolute left-2 size-3.5 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
-      ) : null}
+      <ArrowDownUp className="pointer-events-none absolute left-2 size-3.5 text-secondary-foreground md:hidden" strokeWidth={1.6} aria-hidden="true" />
       <select
         value={sort}
         onChange={(event) => onChange(resolveUnifiedItemSort(event.target.value))}
-        className={cn(
-          "appearance-none bg-background text-secondary-foreground field-sizing-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          variant === "touch"
-            ? "h-11 rounded-touch pl-7 pr-2 text-base"
-            : "h-8 rounded-md border border-border pl-2.5 pr-7 text-ui",
-        )}
+        className="h-11 appearance-none rounded-touch bg-background pl-7 pr-2 text-base text-secondary-foreground field-sizing-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-md md:border md:border-border md:pl-2.5 md:pr-7 md:fine-hover:h-8 md:fine-hover:text-ui"
       >
         {(Object.entries(UNIFIED_ITEM_SORT_LABELS) as [UnifiedItemSort, string][]).map(([value, label]) => (
           <option key={value} value={value}>{label}</option>
         ))}
       </select>
-      {variant === "touch" ? null : (
-        <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
-      )}
+      <ChevronDown className="pointer-events-none absolute right-2 hidden size-3.5 text-secondary-foreground md:block" strokeWidth={1.6} aria-hidden="true" />
     </label>
   );
 }
@@ -99,6 +90,9 @@ export function AllItemsView({
   );
   const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const typeHintId = useId();
+  const [showTypeHint, setShowTypeHint] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<UnifiedItemSort>("date-desc");
 
@@ -106,15 +100,20 @@ export function AllItemsView({
   const [appliedInitialType, setAppliedInitialType] = useState(initialType);
   if (appliedInitialType !== initialType) {
     setAppliedInitialType(initialType);
+    setShowTypeHint(false);
     if (initialType) setActiveTypes(new Set([initialType]));
   }
 
   const toggleType = (type: UnifiedItemType) => {
+    if (activeTypes.size === 1 && activeTypes.has(type)) {
+      setShowTypeHint(true);
+      return;
+    }
+    setShowTypeHint(false);
     if (initialType) onInitialTypeCleared?.();
     setActiveTypes((prev) => {
       const next = new Set(prev);
       if (next.has(type)) {
-        if (next.size === 1) return prev; // 최소 1개 유지
         next.delete(type);
       } else {
         next.add(type);
@@ -143,12 +142,24 @@ export function AllItemsView({
 
   return (
     <div className="flex flex-col md:gap-5">
-      {/* 유형 · 검색 · 정렬. 좁은 화면은 검색이 먼저, 유형은 가로로 넘긴다. */}
-      <div className="flex flex-col gap-1 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-b md:border-border md:px-0 md:pb-3 md:pt-0">
+      {/* 검색 → 유형 → 정렬 순서로 Tab과 화면의 순서를 맞춘다. */}
+      <div className="flex flex-col gap-2 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:gap-3 md:border-b md:border-border md:px-0 md:pb-3 md:pt-0">
+        <label className="relative flex min-w-0 items-center md:w-[220px]">
+          <span className="sr-only">제목 검색</span>
+          <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
+          <Input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="제목 검색"
+            className="pl-10 pr-3.5 md:h-8 md:pl-8 md:pr-3 md:text-ui"
+          />
+        </label>
         <div
           role="group"
           aria-label="유형"
-          className="order-2 -mr-5 flex gap-1 pr-5 scroll-row md:order-1 md:mr-0 md:flex-wrap md:overflow-visible md:pr-0"
+          className="-mr-5 flex gap-1 pr-5 scroll-row touch:gap-2 md:mr-0 md:flex-wrap md:overflow-visible md:pr-0"
         >
           {UNIFIED_ITEM_TYPES.map((type) => {
             const active = activeTypes.has(type);
@@ -158,7 +169,8 @@ export function AllItemsView({
                 type="button"
                 onClick={() => toggleType(type)}
                 aria-pressed={active}
-                className="flex h-11 shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7"
+                aria-describedby={active && activeTypes.size === 1 ? typeHintId : undefined}
+                className="flex h-11 shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 touch:min-w-11"
               >
                 <span
                   className={cn(
@@ -177,28 +189,14 @@ export function AllItemsView({
           })}
         </div>
 
-        <div className="order-1 flex items-center gap-2 md:order-2">
-          <label className="relative flex min-w-0 flex-1 items-center md:w-[220px] md:flex-none">
-            <span className="sr-only">제목 검색</span>
-            <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="제목 검색"
-              className="pl-10 pr-3.5 md:h-8 md:pl-8 md:pr-3 md:text-ui"
-            />
-          </label>
-          <div className="hidden md:block">
-            <SortSelect sort={sort} onChange={setSort} variant="toolbar" />
-          </div>
+        <div className="flex h-11 items-center justify-between border-b border-border md:ml-auto md:h-auto md:border-0">
+          <p className="text-ui text-muted-foreground md:hidden" aria-live="polite">{countLabel}</p>
+          <SortSelect sort={sort} onChange={setSort} />
         </div>
       </div>
-
-      {/* 개수(좁은 화면은 정렬과 한 줄) */}
-      <div className="mx-5 flex h-11 items-center justify-between border-b border-border md:hidden">
-        <p className="text-ui text-muted-foreground" aria-live="polite">{countLabel}</p>
-        <SortSelect sort={sort} onChange={setSort} variant="touch" />
+      <span id={typeHintId} className="sr-only">최소 한 유형은 켜 두세요.</span>
+      <div role="status" className={showTypeHint ? "mx-5 py-2 text-ui text-secondary-foreground md:mx-0 md:py-0" : "sr-only"}>
+        {showTypeHint ? "최소 한 유형은 켜 두세요." : null}
       </div>
       <p className="hidden text-xs text-muted-foreground md:block" aria-live="polite">{countLabel}</p>
 
@@ -208,8 +206,11 @@ export function AllItemsView({
           {normalizedQuery ? (
             <button
               type="button"
-              onClick={() => setQuery("")}
-              className="text-xs font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+              className="text-xs font-medium text-foreground underline-offset-4 touch:min-h-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               검색어 지우기
             </button>
@@ -246,7 +247,7 @@ export function AllItemsView({
                       aria-label={describeUnifiedItemRow(item, formatLedgerDate(item, { withYear: true }), showSpaceContext)}
                       onClick={() => openItem(item)}
                       className={cn(
-                        "w-full rounded-sm text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "w-full rounded-sm text-left touch:min-h-11 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         showStudentChip ? "flex min-w-0 items-center gap-2" : "block truncate",
                       )}
                     >

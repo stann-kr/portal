@@ -317,7 +317,7 @@ function ThreadDetailContent({
           aria-disabled={isReplyFormBusy}
           tabIndex={isReplyFormBusy ? -1 : undefined}
           className={cn(
-            "shrink-0 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "shrink-0 inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isReplyFormBusy && "pointer-events-none opacity-50",
           )}
           onClick={(event) => {
@@ -349,7 +349,7 @@ function ThreadDetailContent({
               {isAdmin ? (
                 <>
                   {studentHref ? (
-                    <Link href={studentHref} className="rounded-sm text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link href={studentHref} className="inline-flex items-center rounded-sm touch:min-h-11 touch:min-w-11 text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       {studentName}
                     </Link>
                   ) : studentName}
@@ -366,7 +366,7 @@ function ThreadDetailContent({
           </p>
           {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
         </div>
-        <div className="hidden shrink-0 items-center gap-1 md:flex">
+        <div className="hidden shrink-0 items-center gap-1 touch:gap-2 md:flex">
           <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
           <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>
             변경 이력
@@ -415,7 +415,7 @@ function ThreadDetailContent({
       {!isTrashed ? (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-end gap-2 md:justify-start",
+            "flex w-full flex-wrap items-center justify-end gap-2 md:justify-start",
             !studentCanClose && !studentCanReopen && "md:hidden",
           )}
         >
@@ -438,7 +438,7 @@ function ThreadDetailContent({
       {isAdmin && !isTrashed ? (
         <div role="group" aria-label="스레드 상태 변경" className="flex flex-wrap items-center gap-3">
           <span aria-hidden="true" className="text-ui text-secondary-foreground">상태 변경</span>
-          <div className="inline-flex h-11 items-center gap-0.5 rounded-md bg-muted p-0.5 md:h-8">
+          <div className="inline-flex h-12 items-center gap-0.5 rounded-md bg-muted p-0.5 md:fine-hover:h-8">
             {STATUS_OPTIONS.map((option) => {
               const isCurrent = currentStatus === option;
               return (
@@ -449,7 +449,7 @@ function ThreadDetailContent({
                   disabled={!loaded || isCurrent || isPending || isReplyFormBusy}
                   aria-pressed={isCurrent}
                   className={cn(
-                    "h-10 rounded-sm px-3 text-ui transition-colors md:h-7 duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:cursor-default",
+                    "h-11 rounded-sm px-3 text-ui transition-colors touch:min-w-11 md:fine-hover:h-7 duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:cursor-default",
                     isCurrent
                       ? "bg-background font-medium text-foreground shadow-segment"
                       : "text-secondary-foreground hover:text-foreground disabled:opacity-50",
@@ -479,7 +479,7 @@ function ThreadDetailContent({
                   type="button"
                   onClick={() => setEditingReplyId(reply.id)}
                   aria-label={`${editLabel} 고치기`}
-                  className="inline-flex h-11 items-center rounded-sm px-2 text-xs text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7"
+                  className="inline-flex h-11 items-center rounded-sm px-2 text-xs text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7"
                 >
                   고치기
                 </button>

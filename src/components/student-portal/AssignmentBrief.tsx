@@ -17,11 +17,11 @@ export function AssignmentBrief({
   className?: string;
 }) {
   return (
-    <details open={open} className={cn("group rounded-lg border border-border px-3.5 py-3", className)}>
-      <summary className="cursor-pointer text-ui font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details open={open} className={cn("group rounded-lg border border-border", className)}>
+      <summary className="min-h-11 cursor-pointer rounded-lg px-3.5 py-3 text-ui font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         Stann의 과제 설명
       </summary>
-      <RichTextContent html={html} className="mt-2 text-body leading-[22px] text-secondary-foreground" />
+      <RichTextContent html={html} className="-mt-1 px-3.5 pb-3 text-body leading-[22px] text-secondary-foreground" />
     </details>
   );
 }

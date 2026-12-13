@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Trash2 } from "lucide-react";
+import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { buttonClassName } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { reorderGuidePages } from "@/lib/actions/guide";
@@ -13,11 +14,11 @@ import { GuideNewPageButton } from "./GuideNewPageButton";
 export type GuideNavPage = { id: string; title: string };
 
 const ORDER_BUTTON =
-  "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
+  "inline-flex size-11 shrink-0 fine-hover:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
 
 /**
  * 가이드 페이지 목록. 넓은 화면은 왼쪽 열, 좁은 화면은 본문 위 가로 줄이다.
- * 관리자는 넓은 화면 목록에서 위·아래로 순서를 바꾸고 새 페이지를 만든다. 순서는 서버에 한 번에 저장한다.
+ * 관리자는 좁은 본문에서는 목록을 펼쳐 위·아래로 순서를 바꾸고 새 페이지를 만든다. 순서는 서버에 한 번에 저장한다.
  */
 export function GuidePageNav({
   pages,
@@ -29,6 +30,8 @@ export function GuidePageNav({
   canManage: boolean;
 }) {
   const router = useProgressRouter();
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
   const [order, setOrder] = useState(pages);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -64,49 +67,57 @@ export function GuidePageNav({
 
   return (
     <>
-      <nav aria-label="가이드 페이지" className="-mx-5 overflow-x-auto px-5 md:hidden">
-        <ul className="flex gap-1.5 pb-1">
-          {order.map((page) => (
-            <li key={page.id} className="shrink-0">
-              <Link
-                href={guidePagePath(page.id)}
-                aria-current={page.id === currentId ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-11 items-center rounded-touch border px-3.5 text-body",
-                  page.id === currentId
-                    ? "border-foreground bg-foreground text-primary-foreground"
-                    : "border-border text-secondary-foreground",
-                )}
-              >
-                {page.title}
-              </Link>
-            </li>
-          ))}
-          {canManage ? (
-            <li className="shrink-0">
-              <Link
-                href="/dashboard/guide/trash"
-                className="inline-flex h-11 items-center gap-1.5 rounded-touch border border-dashed border-border px-3.5 text-body text-secondary-foreground"
-              >
-                <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                휴지통
-              </Link>
-            </li>
-          ) : null}
-        </ul>
-      </nav>
-
-      <aside className="hidden w-[220px] shrink-0 md:block">
-        <nav aria-label="가이드 페이지" className="sticky top-6 flex flex-col gap-3">
-          <p className="px-2 text-xs font-medium text-muted-foreground">가이드</p>
-          <ol className="flex flex-col gap-0.5" aria-busy={isPending}>
-            {order.map((page, index) => (
-              <li key={page.id} className="group flex items-center gap-0.5">
+      {!canManage ? (
+        <ActiveTabRow active={currentId} label="가이드 페이지" className="-mx-5 overflow-x-auto px-5 @min-[748px]/guide:hidden">
+          <ul className="flex gap-2 pb-1">
+            {order.map((page) => (
+              <li key={page.id} className="shrink-0">
                 <Link
                   href={guidePagePath(page.id)}
                   aria-current={page.id === currentId ? "page" : undefined}
                   className={cn(
-                    "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-11 min-w-11 max-w-[80cqw] items-center justify-center rounded-touch border px-3.5 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    page.id === currentId ? "border-foreground bg-foreground text-primary-foreground" : "border-border text-secondary-foreground",
+                  )}
+                >
+                  <span className="truncate">{page.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </ActiveTabRow>
+      ) : null}
+
+      <aside className={cn("min-w-0 shrink-0 @min-[748px]/guide:block @min-[748px]/guide:w-[220px]", !canManage && "hidden")}>
+        {canManage ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded((open) => !open)}
+            className="flex min-h-11 w-full items-center justify-between rounded-md border border-border px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
+          >
+            가이드 목차
+            <ChevronDown className={cn("size-4", expanded && "rotate-180")} aria-hidden="true" />
+          </button>
+        ) : null}
+        <nav
+          id={listId}
+          aria-label="가이드 페이지"
+          className={cn(
+            "mt-2 flex-col gap-3 @min-[748px]/guide:sticky @min-[748px]/guide:top-6 @min-[748px]/guide:mt-0 @min-[748px]/guide:flex @min-[748px]/guide:max-h-[calc(100dvh-3rem)] @min-[748px]/guide:overflow-y-auto",
+            expanded ? "flex" : "hidden",
+          )}
+        >
+          <p className="hidden px-2 text-xs font-medium text-muted-foreground @min-[748px]/guide:block">가이드</p>
+          <ol className="flex flex-col gap-0.5" aria-busy={isPending}>
+            {order.map((page, index) => (
+              <li key={page.id} className="group flex items-center gap-0.5 touch:gap-2">
+                <Link
+                  href={guidePagePath(page.id)}
+                  aria-current={page.id === currentId ? "page" : undefined}
+                  className={cn(
+                    "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-ui touch:min-h-11 touch:leading-8 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     page.id === currentId
                       ? "bg-selected font-medium text-foreground"
                       : "text-secondary-foreground hover:bg-muted hover:text-foreground",
@@ -115,7 +126,7 @@ export function GuidePageNav({
                   {page.title}
                 </Link>
                 {canManage ? (
-                  <span className="flex shrink-0 items-center">
+                  <span className="flex shrink-0 items-center touch:gap-2">
                     <button
                       type="button"
                       className={ORDER_BUTTON}
