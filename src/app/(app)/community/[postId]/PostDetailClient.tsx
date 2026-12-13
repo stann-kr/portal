@@ -32,6 +32,7 @@ import { PostEditForm } from "@/components/community/PostEditForm";
 import { PostTrashActions } from "@/components/community/PostTrashActions";
 import { PostReadersPanel, PostReadersToggle } from "@/components/community/PostReaders";
 import { recordPostRead, type PostReadSummary } from "@/lib/actions/postReads";
+import { markMyPostMentionsRead } from "@/lib/actions/mentions";
 import { ADMIN_TRASHED_DETAIL_NOTE } from "@/lib/trash-restore";
 import { COMMUNITY_BOARD_LABELS, communityAuthorName, communityPreview } from "@/components/community/CommunityPostRow";
 import { MobileMoreMenu, type MobileMoreMenuItem } from "@/components/ui/mobile-more-menu";
@@ -56,6 +57,8 @@ interface PostDetailClientProps {
   returnTo: string;
   /** 관리자에게만 오는 읽은 학생 요약(캔버스 PostReaders). 학생에게는 null이다. */
   readSummary?: PostReadSummary | null;
+  /** 이 글·댓글이 나를 부르고 아직 확인하지 않은 멘션 수. 있으면 열면서 읽음으로 남긴다. */
+  unreadMentionCount?: number;
 }
 
 export function PostDetailClient({
@@ -68,6 +71,7 @@ export function PostDetailClient({
   isAdmin,
   returnTo,
   readSummary = null,
+  unreadMentionCount = 0,
 }: PostDetailClientProps) {
   const commentList = initialCommentList;
   const [isPending, startTransition] = useTransition();
@@ -91,6 +95,11 @@ export function PostDetailClient({
     if (!recordsRead) return;
     recordPostRead(postId).catch(() => undefined);
   }, [postId, recordsRead]);
+  // 이 글·댓글이 나를 불렀으면 열면서 읽음으로 남긴다(홈 카드 "보기"·알림을 눌러 연 경우, 업무함 줄).
+  useEffect(() => {
+    if (unreadMentionCount <= 0) return;
+    markMyPostMentionsRead(postId).catch(() => undefined);
+  }, [postId, unreadMentionCount]);
   const positionReaderRef = useRef<PlaybackPositionReader | null>(null);
   // 원 댓글이 지워진 답글을 "새 댓글로 남기기"로 옮길 아래 댓글 입력.
   const commentFormRef = useRef<CommentFormHandle>(null);
@@ -378,7 +387,7 @@ export function PostDetailClient({
           mixsetLinkUrl={mixsetMedia?.kind === "link" ? mixsetMedia.url : null}
         />
       ) : (
-        <RichTextContent html={post.contentHtml} className="border-b border-border pb-5 text-base leading-7 md:pb-8" />
+        <RichTextContent html={post.contentHtml} viewerId={currentUserId} className="border-b border-border pb-5 text-base leading-7 md:pb-8" />
       )}
 
       {/* 댓글 + 답글 묶음 */}
@@ -393,7 +402,7 @@ export function PostDetailClient({
         onDelete={handleDeleteComment}
         onSeek={mixsetMedia ? seekTo : undefined}
         onSaved={refreshComments}
-        onMoveToNewComment={canComment && currentUserId ? (text) => commentFormRef.current?.appendText(text) ?? false : undefined}
+        onMoveToNewComment={canComment && currentUserId ? (text, mentions) => commentFormRef.current?.appendText(text, mentions) ?? false : undefined}
       />
 
       {/* 댓글 입력: 좁은 화면은 화면 아래에 붙는다(게시물 영역 안에서만). */}

@@ -355,6 +355,9 @@ export async function archiveStudent(
       params: [ARCHIVED_ACCOUNT_STATUS, nowSeconds, student.id, ACTIVE_ACCOUNT_STATUS],
     },
     DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+    // 이 학생을 부른 커뮤니티 멘션 기록(0045). 수강을 마치면 홈 카드를 볼 수 없고 복원해도 지난 멘션을 되살리지 않는다.
+    // 글·댓글 안의 이름(칩)은 그대로 남는다. 이 학생이 남을 부른 기록은 받은 사람의 카드라 그대로 둔다.
+    { query: "DELETE FROM community_mentions WHERE mentioned_id = ?", params: [student.id] },
     // 읽은 뒤 지난 시각으로 옮긴 레슨은 지우지 않는다(남은 DELETED 표시는 다음 동기화가 로컬 내용으로 되돌린다).
     ...upcomingIds.flatMap((lessonId) => [
       markLinksDeletedStatement("LESSON", lessonId, student.id, now),

@@ -1416,6 +1416,43 @@ export const comments = sqliteTable(
 );
 
 /**
+ * 커뮤니티 멘션(@부르기, 0045, 2026-12-13 사용자 결정, 캔버스 Mentions1213). 글 본문(comment_id 없음)이나 댓글·답글이
+ * 부른 사람마다 한 줄이다. 같은 글·댓글에서 여러 번 불러도 한 줄이라 알림은 한 번만 간다(comment_id가 NULL이면
+ * 일반 unique가 동작하지 않아 글 본문·댓글을 부분 unique index 두 개로 나눈다). read_at은 학생 홈 카드 "보기"·"확인",
+ * 관리자 업무함 줄을 연 시각이다. 글 영구 삭제·댓글 삭제·계정 삭제는 cascade로, 휴지통 글(deleted_at)은 조회에서 뺀다.
+ * 글·댓글을 고쳐 멘션을 빼면 그 줄도 지운다.
+ */
+export const communityMentions = sqliteTable(
+  "community_mentions",
+  {
+    id: text("id").primaryKey(),
+    mentionedId: text("mentioned_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    authorId: text("author_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    postId: text("post_id")
+      .references(() => posts.id, { onDelete: "cascade" })
+      .notNull(),
+    commentId: text("comment_id").references(() => comments.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    readAt: integer("read_at", { mode: "timestamp" }),
+  },
+  (table) => [
+    uniqueIndex("community_mentions_post_unique")
+      .on(table.postId, table.mentionedId)
+      .where(sql`${table.commentId} IS NULL`),
+    uniqueIndex("community_mentions_comment_unique")
+      .on(table.commentId, table.mentionedId)
+      .where(sql`${table.commentId} IS NOT NULL`),
+    index("community_mentions_mentioned_idx").on(table.mentionedId, table.readAt),
+    index("community_mentions_post_idx").on(table.postId),
+    check("community_mentions_self_check", sql`${table.mentionedId} <> ${table.authorId}`),
+  ],
+);
+
+/**
  * 학생이 커뮤니티 게시물을 처음 연 기록(0034). 학생마다 게시물당 한 줄이고 처음 연 시각만 남긴다.
  * 관리자만 읽는다(2026-11-23 사용자 결정 "학생들은 보여주지 않고 나한테만"). 글쓴이·관리자가 연 것은 남기지 않는다.
  * 게시물 영구 삭제와 계정 삭제 때 함께 지워진다.
@@ -2400,7 +2437,7 @@ export const pushMutedCategories = sqliteTable(
     primaryKey({ columns: [table.profileId, table.category] }),
     check(
       "push_muted_categories_category_check",
-      sql`${table.category} IN ('feedback', 'assignment', 'lesson', 'qna', 'announcement', 'community_post', 'community_comment')`,
+      sql`${table.category} IN ('feedback', 'assignment', 'lesson', 'qna', 'announcement', 'community_post', 'community_comment', 'mention')`,
     ),
   ],
 );

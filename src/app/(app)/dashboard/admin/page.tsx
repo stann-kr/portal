@@ -28,6 +28,8 @@ import {
 } from "@/lib/portal-location";
 import { getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 
+import { getMyUnreadMentions } from "@/lib/actions/mentions";
+
 export const metadata = { title: "Stann 포탈" };
 
 export default async function AdminPortalPage({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
@@ -63,7 +65,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
   const upcomingStudentIds = students
     .filter((student) => isUpcoming(student.nextLessonDate))
     .map((student) => student.id);
-  const [initialCalendar, qnaThreads, pendingAssignments, lessonNoteIds, lessonGroups, archivedStudentCount] = await Promise.all([
+  const [initialCalendar, qnaThreads, pendingAssignments, lessonNoteIds, lessonGroups, archivedStudentCount, mentions] = await Promise.all([
     !loadCalendar
       ? Promise.resolve(null)
       : initialStudentId === ALL_STUDENTS_SCOPE
@@ -84,6 +86,8 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
     ]).then(([personal, group]) => ({ ...personal, ...group })),
     getLessonGroups(),
     getArchivedStudentCount(),
+    // 업무함 "멘션" 줄: 아직 열지 않은, Stann을 부른 커뮤니티 글·댓글.
+    getMyUnreadMentions(),
   ]);
   // iCal 구독 일정이 DB 다음 레슨보다 이르면 바꾸고, 새로 7일 안에 들어온 학생의 수업 노트 링크도 함께 읽는다.
   // 기다리지 않는 promise로 넘겨 화면이 뜬 뒤 합친다. 실패하면 DB 데이터 그대로 둔다.
@@ -127,6 +131,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       archivedStudentCount={archivedStudentCount}
       adminId={adminId}
       qnaThreads={qnaThreads}
+      mentions={mentions}
       pendingAssignments={pendingAssignments}
       lessonNoteIds={lessonNoteIds}
       lateRoster={lateRoster}

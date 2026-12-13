@@ -1,0 +1,227 @@
+/**
+ * 커뮤니티 멘션 기록(0045 `community_mentions`, 캔버스 Mentions1213) — 서버 action에서만 부른다.
+ *
+ * - 부를 수 있는 사람: 수강 중이고 가입한 학생(activeSignedUpStudent)과 관리자(Stann). 나 자신은 없다.
+ * - 서버는 넘어온 id를 다시 확인한다. 글 본문 HTML의 멘션 표식도 같은 기준으로 맞춰(rewriteMentionSpans)
+ *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(나중에 수강을 마친 학생 등)은
+ *   글자를 그대로 두되 새로 기록·알림하지 않는다.
+ * - 글·댓글을 고치면 새로 불린 사람의 줄만 더하고(알림 대상), 빠진 사람의 줄은 지운다.
+ */
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import type { DrizzleDb } from "@/db/client";
+import { comments, communityMentions, posts, profiles } from "@/db/schema";
+import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
+import {
+  commentEditableText,
+  commentHtmlWithMentions,
+  MENTION_ID_PATTERN,
+  MENTION_MAX_PER_TARGET,
+  mentionExcerpt,
+  mentionIdsInHtml,
+  sortMentionCandidates,
+  type MentionCandidate,
+  type PickedMention,
+} from "@/lib/mentions";
+import { rewriteMentionSpans } from "@/lib/sanitize-html";
+
+/** D1 bind 상한(100)보다 작게 나눠 읽는다. */
+const ID_CHUNK = 90;
+/** 학생 홈 카드·업무함 줄에 보이는 최대 수. */
+export const MENTION_INBOX_LIMIT = 20;
+
+const mentionableProfile = or(
+  and(eq(profiles.role, "admin"), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)),
+  activeSignedUpStudent,
+);
+
+function profileName(row: { displayName: string | null; email: string }): string {
+  return row.displayName?.trim() || row.email.split("@")[0] || "이름 없음";
+}
+
+/** 이 사람이 부를 수 있는 사람(이름순). */
+export async function listMentionCandidates(db: DrizzleDb, viewerId: string): Promise<MentionCandidate[]> {
+  const rows = await db
+    .select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email, role: profiles.role })
+    .from(profiles)
+    .where(and(ne(profiles.id, viewerId), mentionableProfile));
+  return sortMentionCandidates(rows.map((row) => ({
+    id: row.id,
+    name: profileName(row),
+    role: row.role === "admin" ? "admin" as const : "student" as const,
+  })));
+}
+
+/** 넘어온 id 중 actor가 지금 부를 수 있는 사람(id → 서버 이름). 모양이 틀린 id·나 자신은 뺀다. */
+export async function resolveMentionTargets(db: DrizzleDb, ids: readonly string[], actorId: string): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids)].filter((id) => MENTION_ID_PATTERN.test(id) && id !== actorId).slice(0, MENTION_MAX_PER_TARGET);
+  const resolved = new Map<string, string>();
+  for (let start = 0; start < wanted.length; start += ID_CHUNK) {
+    const rows = await db
+      .select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email })
+      .from(profiles)
+      .where(and(inArray(profiles.id, wanted.slice(start, start + ID_CHUNK)), mentionableProfile));
+    for (const row of rows) resolved.set(row.id, profileName(row));
+  }
+  return resolved;
+}
+
+/**
+ * 정화한 글 본문의 멘션 표식을 맞춘다. 부를 수 있는 사람은 서버 이름으로, 앞서 저장된 본문에 있던 사람(kept)은
+ * 글자 그대로 두고, 그 밖의 표식(위조·나 자신·새로 넣은 수강 종료 학생)은 표식을 걷어 글자만 남긴다.
+ */
+export async function reconcilePostMentions(
+  db: DrizzleDb,
+  sanitizedHtml: string,
+  actorId: string,
+  previousHtml: string | null,
+): Promise<{ html: string; targets: Map<string, string> }> {
+  const ids = mentionIdsInHtml(sanitizedHtml);
+  if (ids.length === 0) return { html: sanitizedHtml, targets: new Map() };
+  const targets = await resolveMentionTargets(db, ids, actorId);
+  const kept = new Set(previousHtml ? mentionIdsInHtml(previousHtml) : []);
+  const html = rewriteMentionSpans(sanitizedHtml, (id, label) => {
+    const name = targets.get(id);
+    if (name !== undefined) return name;
+    return kept.has(id) ? label : null;
+  });
+  // 한도를 넘긴 사람(resolveMentionTargets가 자른 뒤)은 표식이 없으니 기록도 없다.
+  return { html, targets };
+}
+
+/**
+ * 댓글 평문 → 저장 HTML. 고른 사람(id) 중 부를 수 있는 사람은 서버 이름으로, 고치기 전 댓글에 있던 사람은
+ * 그때 이름으로 표식을 만든다. 그 밖의 id는 버린다(글자는 평문 그대로 남는다).
+ */
+export async function buildCommentMentionHtml(
+  db: DrizzleDb,
+  content: string,
+  requestedIds: readonly string[],
+  actorId: string,
+  previousHtml: string | null,
+): Promise<{ html: string; targets: Map<string, string> }> {
+  const targets = await resolveMentionTargets(db, requestedIds, actorId);
+  const previous = previousHtml ? commentEditableText(previousHtml).mentions : [];
+  const picked: PickedMention[] = [];
+  for (const id of new Set(requestedIds)) {
+    const name = targets.get(id) ?? (id !== actorId ? previous.find((mention) => mention.id === id)?.name : undefined);
+    if (name) picked.push({ id, name });
+  }
+  const html = commentHtmlWithMentions(content, picked);
+  // 표식이 실제로 남은 사람만 기록한다(입력에서 "@이름"을 지운 사람은 빠진다).
+  const present = new Set(mentionIdsInHtml(html));
+  return { html, targets: new Map([...targets].filter(([id]) => present.has(id))) };
+}
+
+/**
+ * 한 글 본문(commentId null) 또는 댓글의 멘션 기록을 저장 HTML에 맞춘다. 새로 불린 사람(부를 수 있는 사람 중 줄이 없던 사람)의
+ * id를 돌려준다(알림 대상). 저장 HTML에서 빠진 사람의 줄은 지운다. 남아 있지만 지금 부를 수 없는 사람의 줄은 그대로 둔다.
+ */
+export async function syncMentionRecords(
+  db: DrizzleDb,
+  input: { postId: string; commentId: string | null; authorId: string; html: string; targets: ReadonlyMap<string, string>; now?: Date },
+): Promise<string[]> {
+  const present = new Set(mentionIdsInHtml(input.html));
+  const targetCondition = input.commentId === null
+    ? and(eq(communityMentions.postId, input.postId), isNull(communityMentions.commentId))
+    : and(eq(communityMentions.postId, input.postId), eq(communityMentions.commentId, input.commentId));
+  const existing = await db
+    .select({ id: communityMentions.id, mentionedId: communityMentions.mentionedId })
+    .from(communityMentions)
+    .where(targetCondition);
+  const removed = existing.filter((row) => !present.has(row.mentionedId)).map((row) => row.id);
+  for (let start = 0; start < removed.length; start += ID_CHUNK) {
+    await db.delete(communityMentions).where(inArray(communityMentions.id, removed.slice(start, start + ID_CHUNK)));
+  }
+  const had = new Set(existing.map((row) => row.mentionedId));
+  // 본문에 나오는 순서대로(알림 받는 사람 순서도 같다).
+  const fresh = [...present].filter((id) => input.targets.has(id) && !had.has(id) && id !== input.authorId);
+  if (fresh.length === 0) return [];
+  const createdAt = input.now ?? new Date();
+  const inserted: string[] = [];
+  // 한 줄에 칸 7개라 bind 상한 아래로 묶는다.
+  for (let start = 0; start < fresh.length; start += 12) {
+    const rows = await db
+      .insert(communityMentions)
+      .values(fresh.slice(start, start + 12).map((mentionedId) => ({
+        id: crypto.randomUUID(),
+        mentionedId,
+        authorId: input.authorId,
+        postId: input.postId,
+        commentId: input.commentId,
+        createdAt,
+        readAt: null,
+      })))
+      // 동시에 같은 사람을 넣으면(재시도) 부분 unique가 한 줄만 남긴다.
+      .onConflictDoNothing()
+      .returning({ mentionedId: communityMentions.mentionedId });
+    inserted.push(...rows.map((row) => row.mentionedId));
+  }
+  return inserted;
+}
+
+export type MentionInboxItem = {
+  id: string;
+  postId: string;
+  commentId: string | null;
+  postTitle: string;
+  authorName: string;
+  excerpt: string;
+  createdAt: Date;
+};
+
+const mentionAuthor = alias(profiles, "mention_author");
+
+/** 아직 확인하지 않은, 나를 부른 멘션(최신 위). 휴지통 글과 지운 댓글의 멘션은 없다. */
+export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit = MENTION_INBOX_LIMIT): Promise<MentionInboxItem[]> {
+  const rows = await db
+    .select({
+      id: communityMentions.id,
+      postId: communityMentions.postId,
+      commentId: communityMentions.commentId,
+      postTitle: posts.title,
+      authorDisplayName: mentionAuthor.displayName,
+      authorEmail: mentionAuthor.email,
+      // 본문은 앞부분만 읽는다(글 본문은 수백 KB일 수 있다).
+      postHead: sql<string>`substr(${posts.contentHtml}, 1, 4000)`,
+      commentHtml: comments.contentHtml,
+      createdAt: communityMentions.createdAt,
+    })
+    .from(communityMentions)
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
+    .leftJoin(comments, eq(comments.id, communityMentions.commentId))
+    .where(and(eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)))
+    // 같은 초에 생긴 줄은 나중에 넣은 줄이 위(rowid).
+    .orderBy(desc(communityMentions.createdAt), desc(sql`community_mentions.rowid`))
+    .limit(limit);
+  return rows
+    // 댓글 멘션인데 댓글이 없으면(지우는 중) 보이지 않는다. cascade가 곧 줄을 지운다.
+    .filter((row) => row.commentId === null || row.commentHtml !== null)
+    .map((row) => ({
+      id: row.id,
+      postId: row.postId,
+      commentId: row.commentId,
+      postTitle: row.postTitle,
+      authorName: profileName({ displayName: row.authorDisplayName, email: row.authorEmail }),
+      excerpt: mentionExcerpt(row.commentHtml ?? row.postHead),
+      createdAt: row.createdAt,
+    }));
+}
+
+/** 내 멘션 하나를 읽음으로(처음 한 번). 남의 멘션은 바꾸지 않는다. */
+export async function markMentionRead(db: DrizzleDb, profileId: string, mentionId: string, now = new Date()): Promise<void> {
+  await db
+    .update(communityMentions)
+    .set({ readAt: now })
+    .where(and(eq(communityMentions.id, mentionId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+}
+
+/** 게시물을 열면 그 글·댓글에서 나를 부른 멘션을 모두 읽음으로. */
+export async function markPostMentionsRead(db: DrizzleDb, profileId: string, postId: string, now = new Date()): Promise<void> {
+  await db
+    .update(communityMentions)
+    .set({ readAt: now })
+    .where(and(eq(communityMentions.postId, postId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+}

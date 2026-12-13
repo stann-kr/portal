@@ -4,6 +4,7 @@
  * 고치는 중인 내용은 이 기기에 남고(local draft) 저장 중에는 이탈을 막는다. "취소"는 보관본까지 버리고,
  * Esc는 칸만 닫고 보관본을 남긴다(다시 열면 되살아난다. 한글 조합 중 Esc는 무시).
  * 서버는 고치기 시작할 때 본 내용과 지금 내용이 같을 때만 바꾼다(updateComment).
+ * 멘션은 "@이름"으로 되살아나고 @로 사람을 더 부를 수 있다(캔버스 Mentions1213 ①). 새로 부른 사람에게만 알림이 간다.
  */
 "use client";
 
@@ -11,14 +12,22 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { updateComment } from "@/lib/actions/comments";
-import { COMMENT_MAX_LENGTH, commentPlainText } from "@/lib/community-comment";
+import { COMMENT_MAX_LENGTH } from "@/lib/community-comment";
+import { activeMentionIds, commentEditableText, prunePickedMentions, type PickedMention } from "@/lib/mentions";
+import { useCommentMentionInput } from "@/components/community/useCommentMentionInput";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
 import { cn } from "@/lib/utils";
 
-type EditDraft = { content: string; expectedHtml: string };
+type EditDraft = { content: string; expectedHtml: string; mentions?: PickedMention[] };
+
+function readDraftMentions(value: unknown): PickedMention[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is PickedMention =>
+    typeof item === "object" && item !== null && typeof item.id === "string" && typeof item.name === "string");
+}
 
 export function CommentEditForm({
   actorId,
@@ -41,15 +50,21 @@ export function CommentEditForm({
   const fieldId = useId();
   // 고치기 시작할 때 본 내용. 보관본을 되살리면 보관본이 본 내용을 써서, 그 사이 바뀐 댓글을 모르고 덮지 않는다.
   const [expectedHtml, setExpectedHtml] = useState(comment.contentHtml);
-  const initialText = commentPlainText(comment.contentHtml);
+  const initial = commentEditableText(comment.contentHtml);
+  const initialText = initial.text;
   const [content, setContent] = useState(initialText);
+  const [mentions, setMentions] = useState<PickedMention[]>(initial.mentions);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draft = useFormDraft<EditDraft>(
     createDocumentDraftKey("community-comment", actorId, `edit:${comment.id}`),
     (saved) => {
-      if (typeof saved.content === "string") setContent(saved.content);
+      if (typeof saved.content === "string") {
+        setContent(saved.content);
+        const savedMentions = readDraftMentions(saved.mentions);
+        setMentions(prunePickedMentions(saved.content, [...savedMentions, ...initial.mentions]));
+      }
       if (typeof saved.expectedHtml === "string") setExpectedHtml(saved.expectedHtml);
     },
   );
@@ -66,12 +81,23 @@ export function CommentEditForm({
     node.setSelectionRange(node.value.length, node.value.length);
   }, [draft.loaded]);
 
-  const change = (next: string) => {
+  const change = (next: string, nextMentions: readonly PickedMention[] = mentions) => {
     setContent(next);
     setError(null);
+    const picked = prunePickedMentions(next, nextMentions);
     if (next === initialText) draft.clear({ reason: "empty" });
-    else draft.save({ content: next, expectedHtml });
+    else draft.save({ content: next, expectedHtml, ...(picked.length > 0 ? { mentions: picked } : {}) });
   };
+  const mentionInput = useCommentMentionInput({
+    fieldRef: textareaRef,
+    value: content,
+    mentions,
+    disabled: !draft.loaded || isPending,
+    onChange: (text, nextMentions) => {
+      setMentions(nextMentions);
+      change(text, nextMentions);
+    },
+  });
 
   const cancel = () => {
     draft.clear({ reason: "discard" });
@@ -102,7 +128,7 @@ export function CommentEditForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (isPending || !draft.loaded || !draft.canSubmit || !content.trim() || tooLong) return;
-        const submitted = { content, expectedHtml };
+        const submitted = { content, expectedHtml, mentionIds: activeMentionIds(content, mentions) };
         setError(null);
         startTransition(async () => {
           try {
@@ -111,7 +137,7 @@ export function CommentEditForm({
               setError(result.error);
               return;
             }
-            draft.clear({ reason: "submitted", submittedData: submitted });
+            draft.clear({ reason: "submitted", submittedData: { content, expectedHtml } });
             onSaved();
           } catch {
             setError("댓글을 고치지 못했습니다. 다시 시도해 주세요.");
@@ -120,16 +146,25 @@ export function CommentEditForm({
       }}
     >
       <label htmlFor={fieldId} className="sr-only">{label} 내용</label>
+      <div className="relative">
+      {mentionInput.list()}
       <textarea
         ref={textareaRef}
         id={fieldId}
         rows={3}
         value={content}
         disabled={!draft.loaded || isPending}
-        onChange={(event) => change(event.target.value)}
+        onChange={(event) => {
+          change(event.target.value);
+          mentionInput.sync(event.target.value);
+        }}
+        onSelect={() => mentionInput.sync()}
+        onKeyDown={(event) => { mentionInput.handleKeyDown(event); }}
+        {...mentionInput.fieldProps}
         aria-invalid={error || tooLong ? true : undefined}
         className="w-full resize-y rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm"
       />
+      </div>
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
       {tooLong ? (
         <p role="alert" className="text-ui text-destructive">

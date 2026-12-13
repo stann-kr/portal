@@ -26,6 +26,10 @@ import { buildQnaListHref } from "@/lib/qna-routes";
 import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
+import { markMyMentionRead } from "@/lib/actions/mentions";
+import type { MentionInboxItem } from "@/lib/mention-records";
+import { mentionHref } from "@/lib/mentions";
+import { initialOf } from "@/components/qna/qna-display";
 import {
   LEDGER_ADD_ROW_CLASS,
   LEDGER_HEADER_LINK_CLASS,
@@ -88,9 +92,62 @@ function QueueRowStudent({ children }: { children: ReactNode }) {
   );
 }
 
+/** 업무함 "멘션" 구역(캔버스 Mentions1213 ④): Stann을 부른 글·댓글. 줄을 열면 읽음이 되고 목록에서 사라진다. */
+function MentionQueue({ mentions }: { mentions: MentionInboxItem[] }) {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const visible = mentions.filter((mention) => !opened.has(mention.id));
+  if (visible.length === 0) return null;
+  return (
+    <LedgerSection labelledBy="mention-queue-heading">
+      <LedgerSectionHeader
+        id="mention-queue-heading"
+        title="멘션"
+        count={<span className="font-mono font-normal text-muted-foreground">{visible.length}</span>}
+      />
+      <ul>
+        {visible.map((mention) => (
+          <li key={mention.id}>
+            <Link
+              href={mentionHref(mention)}
+              onClick={() => {
+                setOpened((current) => new Set(current).add(mention.id));
+                void markMyMentionRead(mention.id).catch(() => undefined);
+              }}
+              className={cn(LEDGER_ROW_CLASS, "flex min-h-12 items-center gap-3 py-2 md:px-1")}
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-secondary-foreground"
+              >
+                {initialOf(mention.authorName)}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-body">
+                  <b className="font-semibold">{mention.authorName}</b> · ‘{mention.postTitle}’ {mention.commentId ? "댓글" : "글"}
+                </span>
+                {mention.excerpt ? <span className="truncate text-ui text-muted-foreground">{mention.excerpt}</span> : null}
+              </span>
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatMentionTime(mention.createdAt)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </LedgerSection>
+  );
+}
+
+/** 오늘(KST)이면 "18:24", 아니면 "12.13". */
+function formatMentionTime(date: Date): string {
+  const sameDay = kstTodayKey(date) === kstTodayKey(new Date());
+  return sameDay
+    ? formatKst(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    : formatKstDot(date);
+}
+
 export function AdminWorkQueueSection({
   students,
   threads,
+  mentions = [],
   pendingAssignments,
   referenceTime,
   onOpenSchedule,
@@ -101,6 +158,8 @@ export function AdminWorkQueueSection({
 }: {
   students: StudentRosterStat[];
   threads: AdminQueueThread[];
+  /** 아직 열지 않은, Stann을 부른 커뮤니티 멘션(최신 위). */
+  mentions?: MentionInboxItem[];
   pendingAssignments: PendingFeedbackAssignment[];
   referenceTime: Date;
   onOpenSchedule: () => void;
@@ -258,6 +317,8 @@ export function AdminWorkQueueSection({
             ))}
           </dl>
         </header>
+
+        <MentionQueue mentions={mentions} />
 
         <div className="flex flex-col gap-7 md:flex-row md:flex-wrap md:gap-x-14 md:gap-y-10">
           <LedgerSection labelledBy="open-qna-heading" className="md:flex-[1_1_400px]">
