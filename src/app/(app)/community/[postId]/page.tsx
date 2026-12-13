@@ -15,6 +15,8 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { redirect } from "next/navigation";
 import { buttonClassName } from "@/components/ui/button";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
+import { countMyUnreadPostMentions, getMentionCandidates } from "@/lib/actions/mentions";
+import { MentionCandidatesProvider } from "@/components/community/MentionCandidates";
 
 export const metadata = { title: "게시물" };
 
@@ -34,11 +36,14 @@ export default async function PostDetailPage({
   // 남이 휴지통으로 보낸 게시물은 오류 화면이 아니라 아래 "찾을 수 없습니다" 안내로 보인다.
   const isAdmin = session.user.role === "admin";
   // 읽은 학생 요약은 관리자에게만 읽어 보낸다(2026-11-23 사용자 결정).
-  const [post, comments, categories, readSummary] = await Promise.all([
+  // 멘션 후보(수강 중 학생·Stann, 나는 빼고)는 글 고치기·댓글·답글 입력의 @ 목록에 쓴다.
+  const [post, comments, categories, readSummary, mentionCandidates, unreadMentionCount] = await Promise.all([
     missingWhenAccessDenied(getPostIncludingTrash(postId)),
     missingWhenAccessDenied(getCommentsByPost(postId)),
     getCategories(),
     isAdmin ? getPostReadSummary(postId) : Promise.resolve(null),
+    getMentionCandidates(),
+    countMyUnreadPostMentions(postId),
   ]);
   const commentList = comments ?? [];
 
@@ -63,6 +68,7 @@ export default async function PostDetailPage({
       <div className="flex max-w-[760px] flex-1 flex-col md:block md:mx-auto">
         {/* 앱으로 돌아오면(알림을 누른 경우 포함) 그 사이 달린 댓글·답글을 받는다. 주기 재조회는 하지 않는다. */}
         <RouteAutoRefresh intervalMs={null} />
+        <MentionCandidatesProvider candidates={post.deletedAt ? null : mentionCandidates}>
         <PostDetailClient
           postId={postId}
           post={post}
@@ -73,7 +79,9 @@ export default async function PostDetailPage({
           isAdmin={isAdmin}
           returnTo={returnTo}
           readSummary={readSummary}
+          unreadMentionCount={post.deletedAt ? 0 : unreadMentionCount}
         />
+        </MentionCandidatesProvider>
       </div>
     </div>
   );

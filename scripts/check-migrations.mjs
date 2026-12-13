@@ -70,6 +70,7 @@ import { validateTimestampRangesUpgrade } from "./migration-check/timestamp-rang
 import { validateAssignmentNoDueUpgrade } from "./migration-check/assignment-no-due.mjs";
 import { validateDatedInstructorMemosUpgrade } from "./migration-check/dated-instructor-memos.mjs";
 import { validateNoteViewsUpgrade } from "./migration-check/note-views.mjs";
+import { validateCommunityMentionsUpgrade } from "./migration-check/community-mentions.mjs";
 import { validateListQueryIndexesUpgrade } from "./migration-check/list-query-indexes.mjs";
 import {
   validateAccountPrivacyAtomicSource,
@@ -248,6 +249,8 @@ async function main() {
   console.log("PASS populated 0042 → 0043 instructor_memos memo_date (one per student·date, not with a note), student memo unique narrowed to undated rows, other tables/triggers and rows preserved");
   await validateNoteViewsUpgrade(migrationFiles);
   console.log("PASS populated 0043 → 0044 note_views (one per note·student, last viewed time), cascades with note and profile, other tables/triggers and rows preserved");
+  await validateCommunityMentionsUpgrade(migrationFiles);
+  console.log("PASS populated 0044 → 0045 community_mentions (one per post body/comment·person via partial uniques, no self, cascades with profile·post·comment), push_muted_categories rebuilt with 'mention' keeping rows, other tables/triggers and rows preserved");
 }
 
 try {

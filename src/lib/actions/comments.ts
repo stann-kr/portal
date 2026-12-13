@@ -20,16 +20,16 @@ import { publicAuthorName } from "@/lib/public-author-name";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { runAfterResponse } from "@/lib/after-response";
+import { COMMENT_MENTIONS_FIELD, mentionExcerpt, parseMentionIdsField } from "@/lib/mentions";
+import { buildCommentMentionHtml, syncMentionRecords } from "@/lib/mention-records";
 
 // 댓글은 짧은 일반 글이라 문서 본문(800 KiB)보다 훨씬 작게 막는다. 글자 수는 code point로 센다(입력 칸과 같은 상수).
+// 저장 HTML은 `<p>` 하나에 escape한 평문이고, 고른 사람의 "@이름" 자리만 멘션 표식(`<span data-mention-id>`)이다
+// (buildCommentMentionHtml, src/lib/mentions.ts). 멘션이 없으면 예전과 같은 모양이다.
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+/** form·요청의 멘션 id 목록. 모양이 틀리면 멘션 없이 저장한다(서버가 id를 다시 확인한다). */
+function requestedMentionIds(value: unknown): string[] {
+  return parseMentionIdsField(value) ?? [];
 }
 
 // ───────────────────────────────────────────────
@@ -93,10 +93,20 @@ async function notifyCommentAdded(
   session: Awaited<ReturnType<typeof requireAuth>>,
   reply: { rootId: string; rootAuthorId: string; replyToId: string | null } | null,
   commentId: string,
+  mention: { ids: readonly string[]; contentHtml: string } = { ids: [], contentHtml: "" },
 ): Promise<void> {
   try {
     const actorId = session.user.id;
     const authorName = session.user.name ?? null;
+    // 이 댓글이 새로 부른 사람은 댓글·답글 알림 대신 멘션 알림 하나만 받는다.
+    const mentioned = new Set(mention.ids.filter((id) => id !== actorId));
+    if (mentioned.size > 0) {
+      await notifyPush(
+        { kind: "profiles", profileIds: [...mentioned] },
+        pushMessages.mentioned({ postId, commentId, authorName, excerpt: mentionExcerpt(mention.contentHtml) }),
+        { excludeProfileId: actorId },
+      );
+    }
     const replyAuthorIds = reply ? [reply.rootAuthorId] : [];
     if (reply?.replyToId && reply.replyToId !== reply.rootId) {
       // 같은 묶음의 답글일 때만 그 작성자를 더한다. 지워졌거나 다른 묶음이면 원 댓글 작성자에게만 간다.
@@ -107,7 +117,7 @@ async function notifyCommentAdded(
         .limit(1);
       if (target) replyAuthorIds.push(target.authorId);
     }
-    const replyRecipients = [...new Set(replyAuthorIds)].filter((id) => id !== actorId);
+    const replyRecipients = [...new Set(replyAuthorIds)].filter((id) => id !== actorId && !mentioned.has(id));
     if (replyRecipients.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: replyRecipients },
@@ -115,7 +125,7 @@ async function notifyCommentAdded(
         { excludeProfileId: actorId },
       );
     }
-    if (post.authorId !== actorId && !replyRecipients.includes(post.authorId)) {
+    if (post.authorId !== actorId && !replyRecipients.includes(post.authorId) && !mentioned.has(post.authorId)) {
       await notifyPush(
         { kind: "profiles", profileIds: [post.authorId] },
         pushMessages.commentAdded({ postId, commentId, authorName, title: post.title, toPostAuthor: true }),
@@ -128,7 +138,7 @@ async function notifyCommentAdded(
       .where(eq(comments.postId, postId));
     const others = participants
       .map((row) => row.authorId)
-      .filter((id) => id !== post.authorId && id !== actorId && !replyRecipients.includes(id));
+      .filter((id) => id !== post.authorId && id !== actorId && !replyRecipients.includes(id) && !mentioned.has(id));
     if (others.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: others },
@@ -174,7 +184,19 @@ export async function createComment(
   const replyToId = requestedParentId !== null && typeof rawReplyToId === "string" && rawReplyToId.trim() ? rawReplyToId.trim() : null;
 
   const db = createDb();
-  const contentHtml = `<p>${escapeHtml(content)}</p>`;
+  let contentHtml: string;
+  let mentionTargets: Map<string, string>;
+  try {
+    ({ html: contentHtml, targets: mentionTargets } = await buildCommentMentionHtml(
+      db,
+      content,
+      requestedMentionIds(formData.get(COMMENT_MENTIONS_FIELD)),
+      session.user.id!,
+      null,
+    ));
+  } catch {
+    return { error: "댓글을 저장하지 못했습니다. 다시 시도해 주세요." };
+  }
   // 답글은 원 댓글 하나로 모은다(답글의 답글도 그 원 댓글 묶음). 원 댓글이 없으면(지워짐·다른 게시물) 달지 않는다.
   // 원 댓글은 예전과 같은 식별자 규칙, 답글은 원 댓글까지 묶어 같은 작업 재전송만 같은 답글로 회수한다.
   const deriveCommentId = (rootId: string | null) => deriveCreationResourceId(
@@ -260,10 +282,20 @@ export async function createComment(
       ) {
         return { error: "이 댓글은 수정 전 내용으로 이미 저장되었거나 상태가 바뀌었습니다. 목록을 확인한 뒤 내용을 편집해 새 댓글로 등록해 주세요." };
       }
+      // 같은 작업 재전송: 앞 요청이 멘션 기록 전에 끝났으면 여기서 남기고 그 사람에게만 알린다.
+      const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
+      if (mentioned.length > 0) {
+        await notifyPush(
+          { kind: "profiles", profileIds: mentioned },
+          pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+          { excludeProfileId: session.user.id },
+        );
+      }
     } else {
-      // 받는 사람을 찾는 조회(답글 대상·참여자)까지 응답 뒤로 미뤄 댓글 저장 응답을 늦추지 않는다.
+      // 멘션 기록은 응답 전에 남긴다(불린 사람의 홈 카드·업무함 줄). 알림 받는 사람 조회는 응답 뒤로 미룬다.
+      const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
       const replyTarget = root ? { rootId: root.id, rootAuthorId: root.authorId, replyToId } : null;
-      await runAfterResponse(() => notifyCommentAdded(db, postId, activePost, session, replyTarget, commentId));
+      await runAfterResponse(() => notifyCommentAdded(db, postId, activePost, session, replyTarget, commentId, { ids: mentioned, contentHtml }));
     }
   } catch {
     return { error: "댓글을 저장하지 못했습니다. 다시 시도해 주세요." };
@@ -316,7 +348,7 @@ const COMMENT_CHANGED_ERROR = "다른 곳에서 이 댓글이 먼저 바뀌었�
 export async function updateComment(
   commentId: string,
   postId: string,
-  input: { content: string; expectedHtml: string },
+  input: { content: string; expectedHtml: string; mentionIds?: readonly string[] },
 ): Promise<UpdateCommentResult> {
   const session = await requireAuth();
   const content = typeof input?.content === "string" ? input.content.trim() : "";
@@ -325,8 +357,15 @@ export async function updateComment(
   if (typeof commentId !== "string" || !commentId || typeof postId !== "string" || !postId || typeof input?.expectedHtml !== "string") {
     return { error: COMMENT_CHANGED_ERROR, changed: true };
   }
-  const contentHtml = `<p>${escapeHtml(content)}</p>`;
   const db = createDb();
+  // 고치기 전 댓글에 있던 사람은 지금 부를 수 없어도(수강 종료) 그때 이름 그대로 남는다. 새로 넣은 사람만 다시 확인한다.
+  const { html: contentHtml, targets: mentionTargets } = await buildCommentMentionHtml(
+    db,
+    content,
+    Array.isArray(input.mentionIds) ? requestedMentionIds(JSON.stringify(input.mentionIds)) : [],
+    session.user.id!,
+    input.expectedHtml,
+  );
   const [activePost] = await db
     .select({ id: posts.id })
     .from(posts)
@@ -354,6 +393,19 @@ export async function updateComment(
     if (current?.contentHtml === contentHtml) return { success: true, contentHtml };
     revalidatePath(`/community/${postId}`);
     return { error: COMMENT_CHANGED_ERROR, changed: true };
+  }
+  // 고쳐서 새로 부른 사람에게만 알린다. 뺀 사람의 줄은 지운다(홈 카드·업무함 줄도 사라진다).
+  try {
+    const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
+    if (mentioned.length > 0) {
+      await notifyPush(
+        { kind: "profiles", profileIds: mentioned },
+        pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+        { excludeProfileId: session.user.id },
+      );
+    }
+  } catch {
+    // 멘션 기록이 실패해도 고친 내용은 저장됐다.
   }
   revalidatePath(`/community/${postId}`);
   return { success: true, contentHtml };

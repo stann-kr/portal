@@ -6,6 +6,8 @@ import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { NewPostForm, type PostBoardType } from "@/components/community/NewPostForm";
 import { safeReturnPath } from "@/lib/safe-return-path";
+import { getMentionCandidates } from "@/lib/actions/mentions";
+import { MentionCandidatesProvider } from "@/components/community/MentionCandidates";
 
 const BOARD_TYPES: readonly PostBoardType[] = ["ANNOUNCEMENT", "GENERAL", "FEEDBACK"];
 
@@ -27,8 +29,11 @@ export default async function NewPostPage({
       ? requestedBoardType
       : "GENERAL";
   const returnTo = safeReturnPath(query.returnTo, "/community");
+  // 글 본문 편집기의 @ 목록(수강 중 학생·Stann, 나는 빼고).
+  const mentionCandidates = await getMentionCandidates();
 
   return (
+    <MentionCandidatesProvider candidates={mentionCandidates}>
     <NewPostForm
       actorId={session.user.id}
       isAdmin={session.user.role === "admin"}
@@ -36,5 +41,6 @@ export default async function NewPostPage({
       defaultCategory={query.category ?? "general"}
       returnTo={returnTo}
     />
+    </MentionCandidatesProvider>
   );
 }

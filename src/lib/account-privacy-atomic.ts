@@ -733,6 +733,8 @@ function accountDeletionStatements(input: {
     { query: "DELETE FROM assignment_drafts WHERE owner_id = ?", params: [actorId] },
     // 글 없이 받은 알림의 받은·읽은 기록(0037). 관리자가 보낸 알림이면 알림 자체도 지운다(받은 기록은 cascade).
     { query: "DELETE FROM push_notice_recipients WHERE student_id = ?", params: [actorId] },
+    // 커뮤니티 멘션(0045): 이 계정을 부른 기록과 이 계정이 부른 기록. 글·댓글 삭제의 cascade에 기대지 않고 명시적으로 지운다.
+    { query: "DELETE FROM community_mentions WHERE mentioned_id = ? OR author_id = ?", params: [actorId, actorId] },
     { query: "DELETE FROM push_notices WHERE author_id = ?", params: [actorId] },
     { query: "DELETE FROM posts WHERE author_id = ?", params: [actorId] },
     { query: "DELETE FROM qna_threads WHERE student_id = ?", params: [actorId] },

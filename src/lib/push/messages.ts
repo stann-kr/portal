@@ -17,6 +17,7 @@ export const PUSH_CATEGORIES = [
   "announcement",
   "community_post",
   "community_comment",
+  "mention",
 ] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
@@ -214,6 +215,20 @@ export const pushMessages = {
       body: `${person(input.authorName, "누군가")}님 답글: ${quoted(input.title, "내 댓글")}`,
       url: communityCommentHref(input.postId, input.commentId),
       tag: `comment:${input.postId}`,
+    };
+  },
+  /**
+   * 글 본문·댓글·답글이 나를 불렀다(커뮤니티 멘션). 내용은 그 글·댓글의 앞부분이고 누르면 그 댓글 자리(또는 글)로 연다.
+   * 같은 댓글 알림 대신 이 알림 하나만 간다(notifyCommentAdded).
+   */
+  mentioned(input: { postId: string; commentId: string | null; authorName: string | null; excerpt: string }): PushMessage {
+    const body = input.excerpt.trim();
+    return {
+      category: "mention",
+      title: `${person(input.authorName, "누군가")}님이 회원님을 불렀어요`,
+      body: body.length > 0 ? body : "커뮤니티에서 회원님을 불렀어요.",
+      url: input.commentId ? communityCommentHref(input.postId, input.commentId) : `/community/${encodeURIComponent(input.postId)}`,
+      tag: input.commentId ? `mention:${input.commentId}` : `mention:post:${input.postId}`,
     };
   },
   test(): PushMessage {

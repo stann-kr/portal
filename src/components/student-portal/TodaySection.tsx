@@ -30,6 +30,8 @@ import {
   LedgerSectionHeader,
 } from "./today/HomeSection";
 import { PushNoticeCards } from "./today/PushNoticeCards";
+import { MentionCards } from "./today/MentionCards";
+import type { MentionInboxItem } from "@/lib/mention-records";
 import { QuickActions } from "./today/QuickActions";
 import { RecentNotesList } from "./today/RecentNotesList";
 import { TodoList } from "./today/TodoList";
@@ -76,6 +78,7 @@ export function TodaySection({
   lessonGroup = null,
   pushNotices = [],
   openedNoticeId = null,
+  mentions = [],
 }: {
   announcements: Post[];
   unifiedItems: UnifiedItem[];
@@ -89,6 +92,8 @@ export function TodaySection({
   pushNotices?: StudentPushNotice[];
   /** 휴대폰 알림을 눌러 연 알림 id(?notice=). */
   openedNoticeId?: string | null;
+  /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(최신 위). 짧은 알림 카드와 같은 자리에 보인다. */
+  mentions?: MentionInboxItem[];
 }) {
   const todayKey = toKstDayKey(referenceTime);
   const summary = getStudentTodaySummary(unifiedItems, referenceTime);
@@ -234,6 +239,7 @@ export function TodaySection({
           <QuickActions newNoteHref={newNoteHref} returnTo={TODAY_PATH} />
         </header>
         <PushNoticeCards notices={pushNotices} openedNoticeId={openedNoticeId} />
+        <MentionCards mentions={mentions} />
 
         <div className="flex flex-col gap-7 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-12">
           <div className={cn(COLUMN_CLASS, "md:flex-[2_1_480px]")}>

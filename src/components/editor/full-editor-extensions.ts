@@ -27,6 +27,7 @@ import { common, createLowlight } from "lowlight";
 import { GuideBlockId } from "./guide-block-id-extension";
 import { LessonTimestamp } from "./lesson-timestamp-extension";
 import { Indent } from "./indent-extension";
+import { MentionNode } from "./mention-extension";
 
 export type FullEditorCollaborator = { name: string; colorIndex: number };
 
@@ -166,6 +167,8 @@ export function createFullEditorExtensions({
     LessonTimestamp,
     // Tab·Shift+Tab 들여쓰기(문단·제목 data-indent), 초점이 편집기 밖으로 나가지 않게
     Indent,
+    // 커뮤니티 멘션 표식(한 덩어리 글자). 어느 편집기든 저장된 표식을 그대로 지킨다.
+    MentionNode,
     ...(preserveBlockIds ? [GuideBlockId] : []),
     ...(collaboration
       ? [

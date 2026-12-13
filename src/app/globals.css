@@ -291,6 +291,23 @@
 :where(.ProseMirror, .rich-text) [data-text-align="center"] { text-align: center; }
 :where(.ProseMirror, .rich-text) [data-text-align="right"] { text-align: right; }
 :where(.ProseMirror, .rich-text) [data-text-align="justify"] { text-align: justify; }
+/* 커뮤니티 멘션 칩(캔버스 Mentions1213 ②③): 파란 글자에 옅은 바탕, 나를 부른 멘션은 진한 바탕에 흰 글자.
+   눌러도 아무 데로 가지 않는다. */
+:where(.ProseMirror, .rich-text) [data-mention-id] {
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--color-accent);
+  color: var(--color-highlight);
+  font-weight: 500;
+  white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+:where(.ProseMirror, .rich-text) [data-mention-self] {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
 /* 문단·제목 들여쓰기(편집기 Tab, 1~6단계). 한 단계 = 1.5em. */
 :where(.ProseMirror, .rich-text) [data-indent="1"] { margin-inline-start: 1.5em; }
 :where(.ProseMirror, .rich-text) [data-indent="2"] { margin-inline-start: 3em; }
