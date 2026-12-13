@@ -80,7 +80,7 @@ const HIGHLIGHT_MS = 1500;
 
 const ASSIGNMENT_LIST_HREF = STUDENT_LEGACY_REDIRECTS.assignments;
 const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body";
+  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 
 const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
   open: "neutral",
@@ -353,7 +353,7 @@ function TaskRow({
           {submission ? (
             <Link
               href={assignmentDetailHref(submission.id)}
-              className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+              className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
             >
               {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"}
             </Link>
@@ -532,7 +532,9 @@ export function AssignmentView({
             ))}
           </ul>
         </section>
-      ) : null}
+      ) : (
+        <p className="text-body text-muted-foreground">아직 배정된 과제가 없습니다.</p>
+      )}
 
       <FreeSubmissionForm actorId={actorId} idPrefix="assignment" inputRef={inputRef} onDone={refresh} />
 
@@ -552,7 +554,7 @@ export function AssignmentView({
       ) : (
         <section aria-labelledby="assignment-list-heading" className="flex flex-col">
           <div className="flex h-11 items-center justify-between border-b border-border md:h-auto md:items-baseline md:pb-2">
-            <h2 id="assignment-list-heading" className="text-ui font-semibold text-secondary-foreground">자유 제출</h2>
+            <h2 id="assignment-list-heading" className="text-ui font-semibold text-secondary-foreground">자유 제출 내역</h2>
             <span className="text-xs text-muted-foreground">최신순</span>
           </div>
           <ul>

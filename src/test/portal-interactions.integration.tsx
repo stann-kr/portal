@@ -336,7 +336,6 @@ mock.module("@/components/admin-portal/AdminWorkQueueSection", { namedExports: {
   AdminWorkQueueSection: (props: RecordedWorkQueueProps) => { lastWorkQueueProps = props; return null; },
 } });
 for (const [folder, name] of [
-  ["student-portal", "AllItemsView"],
   ["admin-portal", "StudentManagementSection"],
   ["qna", "QnaSlideForm"],
 ]) {
@@ -1613,6 +1612,29 @@ test("portal deep links render their section, view and selected student before h
   });
 });
 
+test("전체 보기는 검색 → 유형 → 정렬 한 벌로 이동하고 마지막 유형 해제는 알린 뒤 선택과 주소를 유지한다", async (context) => {
+  const { AllItemsView } = await import("@/components/student-portal/AllItemsView");
+  let cleared = 0;
+  await render(context, <AllItemsView items={[]} returnTo="/dashboard/student" showSpaceContext={false} initialType="NOTE" onInitialTypeCleared={() => { cleared++; }} />);
+  const controls = [...browser.document.querySelectorAll('input[type="search"], [aria-label="유형"] button, select')];
+  assert.equal(controls[0]?.tagName, "INPUT");
+  assert.equal(controls.at(-1)?.tagName, "SELECT");
+  assert.ok(controls.slice(1, -1).every((item) => item.tagName === "BUTTON"));
+  const active = browser.document.querySelector('[aria-label="유형"] button[aria-pressed="true"]') as unknown as HTMLButtonElement;
+  const description = active.getAttribute("aria-describedby");
+  assert.match(browser.document.getElementById(description!)?.textContent ?? "", /최소 한 유형/u);
+  await act(async () => { active.click(); });
+  assert.equal(cleared, 0);
+  assert.equal(active.getAttribute("aria-pressed"), "true");
+  assert.match(browser.document.querySelector('[role="status"]')?.textContent ?? "", /최소 한 유형/u);
+  const other = browser.document.querySelector('[aria-label="유형"] button[aria-pressed="false"]') as unknown as HTMLButtonElement;
+  await act(async () => { other.click(); });
+  assert.equal(cleared, 1);
+  assert.equal(active.hasAttribute("aria-describedby"), false);
+  assert.equal(other.getAttribute("aria-pressed"), "true");
+  assert.equal(browser.document.querySelector('[role="status"]')?.textContent, "");
+});
+
 test("노트는 제목 폭이 부족하면 같은 정렬·열람값을 가진 목록으로 접고 학생에게는 열람을 보내지 않는다", async (context) => {
   const { NotesDatabase } = await import("@/components/notes/NotesDatabase");
   const { AllNotesTable } = await import("@/components/notes/AllNotesTable");
@@ -1648,6 +1670,19 @@ test("노트는 제목 폭이 부족하면 같은 정렬·열람값을 가진 �
   await act(async () => root.render(<NotesDatabase key="student" {...props} ownerId="student-notes" rows={rows} />));
   assert.ok(tableFrame()?.classList.contains("@min-[640px]:block"));
   assert.doesNotMatch(browser.document.body.textContent ?? "", /열람|학생 안 봄/u);
+  await press("새 노트");
+  const title = browser.document.querySelector('input[aria-label="새 노트 제목"]')!;
+  const open = button("작성");
+  assert.ok(browser.document.activeElement === title, "제목에 첫 초점을 둔다");
+  assert.equal(open.classList.contains("sr-only"), false);
+  assert.equal(open.closest("form")?.querySelectorAll('button[type="submit"]').length, 1);
+  const enter = new browser.KeyboardEvent("keydown", { key: "Enter", isComposing: true, cancelable: true, bubbles: true });
+  await act(async () => { title.dispatchEvent(enter); });
+  assert.equal(enter.defaultPrevented, true);
+  await act(async () => { open.focus(); });
+  assert.ok(browser.document.activeElement === open, "빈 제목으로도 작성 버튼에 Tab 이동할 수 있다");
+  await act(async () => { open.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  assert.ok(browser.document.activeElement === button("새 노트"), "Esc로 접으면 연 버튼으로 돌아간다");
   await act(async () => root.render(<AllNotesTable rows={adminRows.map((row) => ({ ...row, studentLabel: "김학생", kindLabel: "레슨" }))} returnTo="/notes" />));
   assert.ok(tableFrame()?.classList.contains("@min-[750px]:block"));
   assert.ok(compact()?.classList.contains("@min-[750px]:hidden"));
@@ -2484,6 +2519,9 @@ test("digging board add row: Enter right after pasting a link fills title·artis
     { id: "link", name: "링크", columnType: "link" as const, options: null, isDefault: true, sortOrder: 2 },
   ];
   await render(context, <DiggingBoard initialColumns={columns} initialTracks={[]} />);
+  assert.ok(button("첫 트랙 추가"));
+  assert.equal(browser.document.querySelector('input[type="search"]'), null);
+  assert.equal(browser.document.getElementById("digging-date-from"), null);
   await press("링크를 붙여넣어 트랙 추가");
   const link = () => browser.document.querySelector('table input[aria-label="링크"]') as unknown as HTMLInputElement;
   const keydown = async (target: HTMLElement, init: { key: string; isComposing?: boolean }) => {
@@ -2504,6 +2542,17 @@ test("digging board add row: Enter right after pasting a link fills title·artis
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0].values, { title: "Midnight Drive", artist: "Lane 8", link: "https://soundcloud.com/lane8/midnight-drive" });
   assert.doesNotMatch(browser.document.body.textContent ?? "", /칸을 하나 이상 채워 주세요/u);
+  const searches = browser.document.querySelectorAll('input[type="search"]');
+  assert.equal(searches.length, 1, "트랙을 추가하면 검색 입력 한 벌만 나타난다");
+  await fill("digging-date-from", "2099-01-01");
+  await act(async () => {
+    setter?.call(searches[0], "없는 제목");
+    searches[0]!.dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+  await press("필터 초기화");
+  assert.ok(browser.document.activeElement === searches[0], "초기화한 뒤 검색 칸으로 돌아간다");
+  assert.equal((searches[0] as unknown as HTMLInputElement).value, "");
+  assert.equal((browser.document.getElementById("digging-date-from") as unknown as HTMLInputElement).value, "");
 });
 
 test("이전 초안 보관함은 실시간 편집으로 옮겨 간 문서 종류의 기기 초안만 보이고, 지금 폼이 쓰는 댓글 초안은 옛 초안으로 보이지 않는다", async (context) => {
@@ -2520,6 +2569,7 @@ test("이전 초안 보관함은 실시간 편집으로 옮겨 간 문서 종류
   await render(context, <LegacyDraftArchive actorId="student-archive" serverDrafts={[]} />);
   await settle();
   const text = browser.document.body.textContent ?? "";
+  assert.match(text, /계정 메뉴의 ‘이 기기의 초안’/u);
   assert.match(text, /옛 노트 초안/u, "실시간 편집으로 옮겨 간 노트의 기기 초안은 보관함에 보인다");
   assert.doesNotMatch(text, /지금 쓰는 댓글/u, "댓글 폼이 지금 되살리는 초안은 보관함에 보이지 않는다");
 });
@@ -2724,6 +2774,50 @@ test("SoundCloud queues seconds as widget milliseconds and releases its listener
   assert.equal(pauses, 1);
   await act(async () => ready());
   assert.equal(seeks.length, 2);
+});
+
+test("과제의 재생 실패는 지원되는 원본 시점만 열고 재시도 후 실제 READY에서만 내장 재생을 되살린다", async (context) => {
+  const listeners = new Map<string, () => void>();
+  const seeks: number[] = [];
+  const widget = {
+    bind: (event: string, callback: () => void) => listeners.set(event, callback),
+    unbind: (event: string) => listeners.delete(event),
+    seekTo: (at: number) => seeks.push(at),
+    play() {}, pause() {},
+  };
+  Object.defineProperty(browser, "SC", { configurable: true, value: { Widget: Object.assign(() => widget, { Events: { READY: "ready", ERROR: "error" } }) } });
+  const opened: string[] = [];
+  const originalOpen = browser.open;
+  browser.open = (url) => { opened.push(String(url)); return null; };
+  context.after(() => { Reflect.deleteProperty(browser, "SC"); browser.open = originalOpen; });
+  const detail = (url: string) => (
+    <AssignmentDetailClient
+      assignmentId="test-player" actorId="student-player" mediaUrl={url} textHtml={null} savedAt={new Date()}
+      analysis={null} task={null} feedbackList={[{ id: "fb", content: "이 부분", timeMarker: 75, createdAt: null }]}
+      isAdmin={false} title="피드백 시점" submittedLabel="제출" submittedLabelShort="제출"
+      breadcrumb={{ href: "/dashboard/student", label: "과제" }} returnTo="/dashboard/student"
+    />
+  );
+  const root = await render(context, detail("https://soundcloud.com/artist/track"));
+  const clock = () => browser.document.querySelector('button[aria-label*="위치"]') as unknown as HTMLButtonElement;
+  await act(async () => { listeners.get("error")!(); });
+  assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /재생할 수 없습니다/u);
+  assert.ok(clock().getAttribute("aria-label")?.includes("SoundCloud에서 열기"));
+  await act(async () => { clock().click(); });
+  assert.deepEqual(opened, ["https://soundcloud.com/artist/track#t=1:15"]);
+  await press("플레이어 다시 불러오기");
+  assert.ok(clock().getAttribute("aria-label")?.includes("SoundCloud에서 열기"));
+  await act(async () => { listeners.get("ready")!(); });
+  assert.ok(clock().getAttribute("aria-label")?.includes("위치로 이동"));
+  await act(async () => { clock().click(); });
+  assert.deepEqual(seeks, [75_000]);
+  await act(async () => root.render(detail("https://example.test/audio")));
+  const video = browser.document.querySelector("video")!;
+  await act(async () => { video.dispatchEvent(new browser.Event("error")); });
+  assert.equal(clock().disabled, true);
+  assert.match(browser.document.body.textContent ?? "", /지금은 시점으로 이동할 수 없습니다/u);
+  await act(async () => { clock().click(); });
+  assert.equal(opened.length, 1);
 });
 
 test("준비 전에 멈춘 플레이어는 준비가 끝나도 예약된 재생을 시작하지 않는다", async (context) => {
@@ -3770,12 +3864,14 @@ test("그룹 멤버 학생의 과제 내기는 \"받는 학생\"으로 그룹 �
   await settle();
   const radio = (label: string) => [...browser.document.querySelectorAll('[role="radio"]')].find((element) => element.textContent === label) as unknown as HTMLElement;
   assert.equal(radio("김학생만").getAttribute("aria-checked"), "true");
+  assert.match(browser.document.body.textContent ?? "", /받는 학생 · 김학생 \(1명\)/u);
   await act(async () => { radio("화요일반 전체 (2명)").click(); });
   await settle();
   assert.equal(radio("화요일반 전체 (2명)").getAttribute("aria-checked"), "true");
   assert.equal((browser.document.getElementById("task-new-also-s-2") as unknown as HTMLInputElement).checked, true);
   assert.equal((browser.document.getElementById("task-new-also-s-3") as unknown as HTMLInputElement).checked, false);
   assert.match(browser.document.body.textContent ?? "", /김학생 · 이학생에게 각각 들어갑니다/u);
+  assert.ok(browser.document.body.textContent?.includes("받는 학생 · 화요일반 (2명)"));
   await fill("task-new-title", "8마디 전환");
   await fill("task-new-due-date", "2026-12-01");
   await press("2명에게 과제 내기");
@@ -3972,6 +4068,36 @@ test("정기 과제 고치기도 고치던 내용을 이 기기에 보관해 되
   assert.equal(inputValue("title"), "주간 믹스 고침");
   await press("저장");
   assert.deepEqual(sent, [{ version: "2", title: "주간 믹스 고침" }]);
+});
+
+test("자유 제출은 빈 폼의 두 입력에 오류를 연결하고 링크로 돌아가며 공백만 입력하면 오류를 유지한다", async (context) => {
+  browser.localStorage.clear();
+  await render(context, <AssignmentView actorId="student-empty" initialAssignments={[]} />);
+  await settle();
+  assert.match(browser.document.body.textContent ?? "", /배정된 과제가 없습니다/u);
+  assert.equal(browser.document.getElementById("assignment-heading")?.textContent, "자유 제출");
+  await press("제출");
+  const link = browser.document.getElementById("assignment-media-url")!;
+  const text = browser.document.getElementById("assignment-text")!;
+  assert.ok(browser.document.activeElement === link, "링크에 초점을 둔다");
+  for (const field of [link, text]) {
+    assert.equal(field.getAttribute("aria-invalid"), "true");
+    assert.ok(field.getAttribute("aria-describedby")?.includes("assignment-empty-error"));
+  }
+  const setText = async (value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(text, value);
+      text.dispatchEvent(new browser.Event("input", { bubbles: true }));
+    });
+  };
+  await setText("  ");
+  assert.ok(browser.document.getElementById("assignment-empty-error"));
+  await setText("연습 기록");
+  assert.equal(browser.document.getElementById("assignment-empty-error"), null);
+  assert.equal(link.hasAttribute("aria-invalid"), false);
+  assert.equal(text.getAttribute("aria-describedby"), "assignment-text-help");
+  await setText("");
 });
 
 test("assignment errors retain the URL and a failed refresh retries without resubmission", async (context) => {
@@ -4625,14 +4751,14 @@ test("creating a student shows the signup link once and starts a fresh form for 
   assert.equal(browser.document.querySelector('input[name="password"]'), null, "the admin never sets the student's password");
   await fill("displayName", "민지");
   await fill("email", "minji@example.com");
-  await press("계정 생성");
+  await press("계정 만들고 초대");
   assert.deepEqual(submitted, [["민지", "minji@example.com", "null"]]);
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/invite#student-9.secret-value");
   assert.match(browser.document.body.textContent ?? "", /minji@example\.com로 가입 링크를 보냈습니다/u, "메일을 보냈다고 알리고 링크도 남긴다");
   assert.equal(browser.document.activeElement?.id, "created-student-heading");
   const detail = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "학생 상세로 이동");
   assert.equal(detail?.getAttribute("href"), "/dashboard/admin/students/student-9?tab=overview");
-  await press("다른 학생 추가");
+  await press("다른 수강생 추가");
   assert.equal(browser.document.querySelector("code"), null, "the link is not shown again");
   assert.equal((browser.document.getElementById("displayName") as InstanceType<typeof browser.HTMLInputElement> | null)?.value, "");
 });

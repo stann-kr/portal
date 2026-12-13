@@ -1,11 +1,8 @@
-import Link from "next/link";
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { DocumentSearchInput } from "@/components/ui/document-search-input";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 import type { PrivateNoteListItem } from "./PrivateNoteList";
 
 import {
-  DOCUMENT_SEARCH_MAX_QUERY_LENGTH,
   getDocumentSearchExcerpt,
   getDocumentSearchWords,
   getSearchableDocumentText,
@@ -33,33 +30,23 @@ export function NoteSearch({ action, query, hiddenFields, clearHref = action }: 
   query: string;
   /** 검색과 함께 지킬 다른 주소 값(전체 노트의 학생 필터 등). GET form은 action의 query를 버리므로 따로 싣는다. */
   hiddenFields?: Readonly<Record<string, string>>;
-  /** "검색 초기화" 주소. 다른 필터를 지키려면 넘긴다. */
+  /** "검색어 지우기" 주소. 다른 필터를 지키려면 넘긴다. */
   clearHref?: string;
 }) {
   return (
-    <SoftGetForm key={query} action={action} role="search" aria-label="노트 검색" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-md:w-full">
+    <SoftGetForm action={action} role="search" aria-label="노트 검색" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-md:w-full">
       {hiddenFields
         ? Object.entries(hiddenFields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)
         : null}
-      <label htmlFor="note-search" className="sr-only">제목·본문 검색</label>
-      <div className="relative flex min-w-0 flex-1 items-center md:w-[260px] md:flex-none">
-        <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-        <Input
-          id="note-search"
-          name="q"
-          type="search"
-          defaultValue={query}
-          maxLength={DOCUMENT_SEARCH_MAX_QUERY_LENGTH}
-          placeholder="제목·본문 검색"
-          aria-describedby="note-search-scope"
-          className="pl-10 pr-3.5 md:h-8 md:pl-8 md:pr-3 md:text-ui"
-        />
-      </div>
-      {query ? (
-        <Link href={clearHref} className="shrink-0 whitespace-nowrap rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          검색 초기화
-        </Link>
-      ) : null}
+      <DocumentSearchInput
+        id="note-search"
+        name="q"
+        label="제목·본문 검색"
+        query={query}
+        placeholder="제목·본문 검색"
+        clearHref={clearHref}
+        className="md:w-[260px]"
+      />
     </SoftGetForm>
   );
 }

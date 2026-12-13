@@ -55,7 +55,7 @@ export function NotesStudentFilter({
             const search = params.toString();
             router.push(search ? `${action}?${search}` : action);
           }}
-          className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:text-ui"
+          className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {students.map((student) => (

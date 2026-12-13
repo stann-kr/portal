@@ -38,7 +38,7 @@ export function CalendarTypeFilter({
     <div
       role="group"
       aria-label="캘린더 항목 필터"
-      className={cn(touch ? "scroll-row flex gap-1" : "flex flex-wrap gap-1", className)}
+      className={cn(touch ? "scroll-row flex gap-1" : "flex flex-wrap gap-1", "touch:gap-2", className)}
     >
       {presetActive ? (
         <button
@@ -48,7 +48,7 @@ export function CalendarTypeFilter({
           className={cn(
             touch ? "flex h-11 shrink-0 items-center" : pill,
             !touch && "bg-accent font-medium text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           {touch ? <span className={cn(pill, "bg-accent font-medium text-accent-foreground")}>노트 + 레슨 · 해제</span> : "노트 + 레슨 보기 · 해제"}
@@ -77,7 +77,7 @@ export function CalendarTypeFilter({
             aria-label={`${label} ${active ? "숨기기" : "표시하기"}`}
             className={cn(
               touch ? "flex h-11 shrink-0 items-center rounded-full" : face,
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             )}
           >
             {touch ? <span className={face}>{content}</span> : content}

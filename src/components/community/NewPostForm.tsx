@@ -223,7 +223,7 @@ function NewPostFormContent({
             aria-disabled={isFormBusy}
             tabIndex={isFormBusy ? -1 : undefined}
             className={cn(
-              "text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isFormBusy && "pointer-events-none opacity-50",
             )}
             onClick={(event) => {

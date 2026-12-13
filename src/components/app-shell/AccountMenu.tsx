@@ -17,7 +17,7 @@ type MenuChoice = "drafts" | "notifications" | "password" | "delete" | "logout";
 
 // 데스크톱 36px 행, 메뉴 서랍(좁은 화면)에서는 누르는 곳 44px.
 const ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:h-9";
+  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9";
 
 /**
  * 사이드바 아래 계정 줄의 … 메뉴(AccountDialogs·NotificationSettings 보드): 맨 위 화면 모드(시스템·라이트·다크), 이 기기의 초안, 이전 초안 보관함, 알림 설정, 비밀번호 변경, (학생) 계정 삭제, 로그아웃.
@@ -79,7 +79,7 @@ export function AccountMenu({
             aria-busy={logout.pending || undefined}
             className={cn(
               "flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-selected data-[state=open]:text-foreground",
-              size === "touch" ? "size-11 rounded-touch" : "size-8 rounded-md",
+              size === "touch" ? "size-11 rounded-touch" : "size-11 rounded-md fine-hover:size-8",
             )}
           >
             {/* 메뉴가 닫힌 뒤에도 로그아웃을 기다리는 중임을 같은 자리의 회전 표시로 보인다. */}
@@ -98,7 +98,7 @@ export function AccountMenu({
             collisionPadding={12}
             onCloseAutoFocus={handleCloseAutoFocus}
             style={{ zIndex: "var(--z-dropdown)" }}
-            className="portal-menu w-56 rounded-lg border border-border bg-background p-1 shadow-floating"
+            className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-1 shadow-floating"
           >
             <ThemeModeMenuGroup size={size} />
             <DropdownMenu.Separator className="mx-0 my-1 h-px bg-muted" />

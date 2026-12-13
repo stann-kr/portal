@@ -112,6 +112,14 @@
   color: var(--color-muted-foreground);
 }
 
+@media (hover: none), (pointer: coarse), (pointer: none) {
+  .fc-notion .fc-daygrid-event .calendar-chip,
+  .fc-notion .fc-daygrid-more-link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 .fc-notion .fc-daygrid-more-link:hover {
   background-color: var(--color-muted);
   color: var(--color-foreground);

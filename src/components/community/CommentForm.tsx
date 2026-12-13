@@ -386,7 +386,7 @@ export function CommentForm({
             disabled={controlsDisabled}
             aria-invalid={timeError ? true : undefined}
             aria-describedby={timeDescribedBy}
-            className="w-[8.5rem] font-mono placeholder:text-faint md:h-8"
+            className="w-[8.5rem] font-mono placeholder:text-muted-foreground md:h-8"
           />
           {readPlaybackPosition ? (
             <button

@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { useState, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type FullCalendar from "@fullcalendar/react";
 import type {
   DateSelectArg,
@@ -32,7 +32,7 @@ import { renderCalendarEventContent } from "@/components/calendar/CalendarEventC
 import { MobileMonthView } from "@/components/calendar/MobileMonthView";
 import { CalendarAgendaRow } from "@/components/calendar/CalendarAgendaRow";
 import { formatDayHeading, getItemDateKey, todayKey } from "@/components/calendar/calendar-dates";
-import { crowdedWeekGroups, weekColumnCapacity, WEEK_EVENT_MIN_HEIGHT } from "@/components/calendar/week-event-groups";
+import { crowdedWeekGroups, weekColumnCapacity, WEEK_EVENT_MIN_HEIGHT, WEEK_TOUCH_MIN_HEIGHT } from "@/components/calendar/week-event-groups";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CalendarQuickCreate,
@@ -134,6 +134,14 @@ interface UnifiedCalendarProps extends UnifiedItemChangeHandlers {
 }
 
 type PendingMove = { request: CalendarMoveRequest; saved: boolean };
+
+// fine-hover와 같은 조건이다. FullCalendar의 표시 높이와 겹침 계산에 같은 값을 전달한다.
+const FINE_HOVER = "(hover: hover) and (pointer: fine)";
+function subscribeWeekPointer(onChange: () => void) {
+  const query = window.matchMedia(FINE_HOVER);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
 function isTouchEvent(event: Event | null | undefined): boolean {
   if (!event) return false;
@@ -434,6 +442,11 @@ export function UnifiedCalendar({
   const selectedKey = panelOpen && selectedItem ? getUnifiedItemKey(selectedItem) : null;
 
   // 주간 시간축과 여백을 뺀 실제 칸의 폭을 쓴다. 종일·이동 중인 원본 항목은 그대로 보존한다.
+  const weekMinHeight = useSyncExternalStore(
+    subscribeWeekPointer,
+    () => window.matchMedia(FINE_HOVER).matches ? WEEK_EVENT_MIN_HEIGHT : WEEK_TOUCH_MIN_HEIGHT,
+    () => WEEK_EVENT_MIN_HEIGHT,
+  );
   const [weekCapacity, setWeekCapacity] = useState<number | null>(null);
   // 열린 동안 목록이 갱신되면 삭제된 항목이나 옛 제목을 다시 노출하지 않는다.
   const [openGroup, setOpenGroup] = useState<ReadonlySet<string> | null>(null);
@@ -443,7 +456,7 @@ export function UnifiedCalendar({
   const groupTrigger = useRef<HTMLElement | null>(null);
   const groupChoice = useRef<UnifiedItem | null>(null);
   const groups = view === "timeGridWeek" && weekCapacity !== null
-    ? crowdedWeekGroups(visibleItems, activeDate, weekCapacity)
+    ? crowdedWeekGroups(visibleItems, activeDate, weekCapacity, weekMinHeight)
     : [];
   const groupedKeys = new Set(groups.flatMap((group) => group.items.map(getUnifiedItemKey)));
 
@@ -721,7 +734,7 @@ export function UnifiedCalendar({
         : null;
   // 월 7칸 × 100px를 확보하지 못하면 점 달력과 같은 날의 목록을 보인다.
   const gridDisplay = view === "timeGridWeek" ? "md:block" : "md:@min-[700px]:block";
-  const iconButton = "inline-flex size-8 items-center justify-center rounded-md text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+  const iconButton = "inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground fine-hover:size-8 transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
 
   return (
     <div
@@ -750,7 +763,7 @@ export function UnifiedCalendar({
     >
       {/* 기간 줄: 제목 · 이전/오늘/다음 · 유형 필터 */}
       <div className={cn("hidden flex-wrap items-center justify-between gap-3", view === "timeGridWeek" ? "md:flex" : "md:@min-[700px]:flex")}>
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 touch:gap-2">
           <h2 className="mr-3 min-w-0 truncate text-lg/[26px] font-semibold tracking-title" data-calendar-title aria-live="polite">
             {period.title || <SkeletonBar className="my-[3px] h-5 w-36" />}
           </h2>
@@ -849,7 +862,7 @@ export function UnifiedCalendar({
           initialView={view}
           initialDate={activeDate}
           slotEventOverlap={false}
-          eventMinHeight={WEEK_EVENT_MIN_HEIGHT}
+          eventMinHeight={weekMinHeight}
           defaultTimedEventDuration="01:00:00"
           headerToolbar={false}
           timeZone={CALENDAR_TIME_ZONE}

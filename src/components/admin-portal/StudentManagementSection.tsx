@@ -29,7 +29,7 @@ const STUDENT_LIST_HREF = "/dashboard/admin?section=students";
 const ARCHIVED_STUDENTS_HREF = "/dashboard/admin/students/archived";
 
 const MENU_ITEM_CLASS =
-  "flex h-9 w-full cursor-default select-none items-center rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted";
+  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted";
 
 function studentName(student: StudentRosterStat): string {
   return student.displayName?.trim() || "이름 미등록";
@@ -78,7 +78,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
         <button
           type="button"
           aria-label={`${name} 메뉴`}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-md fine-hover:size-8 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
         >
           <Ellipsis className="size-4" strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -89,7 +89,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
           sideOffset={4}
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu w-48 rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-48 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-floating"
         >
           {groups.map((links, index) => (
             <DropdownMenu.Group key={index}>
@@ -109,7 +109,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
 
 /** 처리할 일 숫자. 0이 아니면 그 학생의 해당 탭(과제·Q&A)으로 가는 링크다(캔버스 AdminUx1123 ③). */
 const COUNT_LINK_CLASS =
-  "-mx-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 font-mono text-xs tabular-nums text-foreground underline-offset-4 hover:bg-muted hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 rounded-md px-1.5 font-mono text-xs tabular-nums text-foreground underline-offset-4 hover:bg-muted hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function PendingFeedback({ studentId, name, count }: { studentId: string; name: string; count: number }) {
   const dot = (
@@ -186,7 +186,7 @@ function ArchivedStudentsLink({ count }: { count: number }) {
   return (
     <Link
       href={ARCHIVED_STUDENTS_HREF}
-      className="flex h-12 items-center justify-between border-b border-muted text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:inline-flex md:h-10 md:self-start md:justify-start md:gap-1.5 md:rounded-md md:border-0 md:text-ui md:underline md:underline-offset-4"
+      className="flex h-12 items-center justify-between border-b border-muted text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:inline-flex md:h-10 touch:min-h-11 md:self-start md:justify-start md:gap-1.5 md:rounded-md md:border-0 md:text-ui md:underline md:underline-offset-4"
     >
       <span>
         수강 종료한 학생 <span className="font-mono tabular-nums">{count}</span>명
@@ -229,7 +229,7 @@ export function StudentManagementSection({
 
   return (
     <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto">
+      <div className="@container flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto">
         {/* 안내가 없을 때도 자리를 두어 그룹 저장·해제 결과가 읽히게 한다. */}
         <p
           ref={noticeRef}
@@ -247,8 +247,8 @@ export function StudentManagementSection({
             <p className="text-body text-secondary-foreground">{countLabel}</p>
           </div>
           {students.length > 0 ? (
-            <div className="flex w-full items-center gap-2 md:w-auto">
-              <label className="relative flex w-full items-center md:w-[220px]">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
+              <label className="relative flex min-w-0 flex-1 items-center md:w-[220px] md:flex-auto">
                 <span className="sr-only">이름·이메일 검색</span>
                 <Search
                   className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5"
@@ -300,7 +300,7 @@ export function StudentManagementSection({
               </p>
             ) : (
               <>
-                <div className="flex flex-col border-t border-border md:hidden">
+                <div className={cn("flex flex-col border-t border-border", showCurriculum ? "@min-[860px]:hidden" : "@min-[700px]:hidden")}>
                   {blocks.map((block) => (
                     <section key={block.group?.id ?? "solo"} aria-label={block.group ? `그룹 ${block.group.name}` : "그룹 없는 수강생"}>
                       {block.group ? (
@@ -312,7 +312,7 @@ export function StudentManagementSection({
                             type="button"
                             onClick={() => setDialog({ open: true, group: block.group })}
                             aria-label={`${block.group.name} 그룹 관리`}
-                            className="ml-auto h-11 rounded-md px-2 text-xs text-secondary-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="ml-auto h-11 min-w-11 rounded-md px-2 text-xs text-secondary-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             관리
                           </button>
@@ -320,45 +320,29 @@ export function StudentManagementSection({
                       ) : null}
                       <ul className="flex flex-col" aria-label={block.group ? `${block.group.name} 멤버` : "수강생 목록"}>
                         {block.members.map((student) => (
-                          <li key={student.id}>
+                          <li key={student.id} className={cn("flex items-center gap-2 border-b border-muted", block.group && "pl-4")}>
                             <Link
                               href={buildAdminStudentDetailHref(student.id, "overview")}
-                              className={cn(
-                                "flex items-center gap-3 border-b border-muted py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                                block.group && "pl-4",
-                              )}
+                              className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
-                              <span
-                                aria-hidden="true"
-                                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-selected text-ui font-semibold text-secondary-foreground"
-                              >
-                                {studentInitial(student)}
-                              </span>
-                              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <span className="flex items-center gap-2">
-                                  <span className="truncate text-md font-medium">{studentName(student)}</span>
-                                  {student.pendingFeedbackCount > 0 ? (
-                                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-secondary-foreground">
-                                      <span className="size-1.5 rounded-full bg-item-qna" aria-hidden="true" />
-                                      피드백 대기
-                                    </span>
-                                  ) : null}
-                                  {student.openQnaCount > 0 ? (
-                                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-secondary-foreground">
-                                      미답변 질문 <span className="font-mono tabular-nums">{student.openQnaCount}</span>
-                                    </span>
-                                  ) : null}
-                                </span>
-                                {/* 커리큘럼을 숨기면 진도 대신 넓은 화면 표처럼 이메일을 둘째 줄에 둔다. */}
-                                <span className="truncate text-ui leading-[18px] text-muted-foreground">
-                                  {showCurriculum ? student.currentModule || "진도 미지정" : student.email}
+                              <span className="flex min-w-0 items-center gap-2">
+                                <span className="min-w-0 flex-1 truncate text-md font-medium">{studentName(student)}</span>
+                                <span className="shrink-0 text-xs text-muted-foreground">
+                                  다음 레슨 <span className="font-mono tabular-nums text-foreground">{nextLessonLabel(student)}</span>
                                 </span>
                               </span>
-                              <span className="flex shrink-0 flex-col items-end gap-0.5">
-                                <span className="text-[11px] text-muted-foreground">다음 레슨</span>
-                                <span className="font-mono text-xs tabular-nums">{nextLessonLabel(student)}</span>
+                              <span className="flex flex-wrap items-center gap-x-3 text-ui text-secondary-foreground">
+                                <span className="inline-flex items-center gap-1">
+                                  {student.pendingFeedbackCount > 0 ? <span className="size-1.5 rounded-full bg-item-qna" aria-hidden="true" /> : null}
+                                  피드백 대기 <span className="font-mono tabular-nums">{student.pendingFeedbackCount}</span>
+                                </span>
+                                <span>미답변 질문 <span className="font-mono tabular-nums">{student.openQnaCount}</span></span>
+                              </span>
+                              <span className="truncate text-xs text-muted-foreground">
+                                {showCurriculum ? student.currentModule || "진도 미지정" : student.email}
                               </span>
                             </Link>
+                            <StudentRowMenu student={student} />
                           </li>
                         ))}
                       </ul>
@@ -366,7 +350,7 @@ export function StudentManagementSection({
                   ))}
                 </div>
 
-                <div className="hidden overflow-x-auto md:block">
+                <div className={cn("hidden", showCurriculum ? "@min-[860px]:block" : "@min-[700px]:block")}>
                   <table className={cn("w-full table-fixed border-collapse text-left text-body", showCurriculum ? "min-w-[860px]" : "min-w-[700px]")}>
                     <thead>
                       <tr className="border-b border-border">
@@ -399,7 +383,7 @@ export function StudentManagementSection({
                                 type="button"
                                 onClick={() => setDialog({ open: true, group: block.group })}
                                 aria-label={`${block.group.name} 그룹 관리`}
-                                className="h-7 rounded-md px-2 text-xs text-secondary-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="h-7 rounded-md px-2 text-xs text-secondary-foreground underline touch:min-h-11 touch:min-w-11 underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 관리
                               </button>
@@ -411,7 +395,7 @@ export function StudentManagementSection({
                             <td className={cn("h-14 px-2", block.group && "pl-7")}>
                               <Link
                                 href={buildAdminStudentDetailHref(student.id, "overview")}
-                                className="flex min-w-0 items-center gap-3 rounded-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex min-w-0 items-center gap-3 rounded-md text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <span
                                   aria-hidden="true"

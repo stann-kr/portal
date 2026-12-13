@@ -98,7 +98,7 @@ function SidebarNav({
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
 
   return (
-    <nav aria-label="주요 메뉴" className={cn("flex flex-col gap-0.5", variant === "drawer" && "mt-3")}>
+    <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
       {visibleNavItems(role, { guideHidden }).map(({ id, label, href, Icon }) => {
         const active = id === activeId;
         return (
@@ -108,9 +108,9 @@ function SidebarNav({
             aria-current={active ? "page" : undefined}
             onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
             className={cn(
-              "flex items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+              "flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
               variant === "desktop"
-                ? "h-8 gap-2.5 rounded-md px-2 text-sm"
+                ? "h-11 gap-2.5 rounded-md px-2 text-sm fine-hover:h-8"
                 : "h-11 gap-3 rounded-touch px-3 text-md",
               active
                 ? cn("font-medium text-foreground", variant === "desktop" ? "bg-selected" : "bg-muted")
@@ -154,7 +154,7 @@ function AccountRow({
   return (
     <div
       className={cn(
-        "mt-auto flex items-center",
+        "mt-auto flex shrink-0 items-center",
         variant === "desktop" ? "gap-2.5 border-t border-border p-2" : "gap-3 border-t border-muted pl-2 pt-3",
       )}
     >
@@ -184,7 +184,7 @@ function Brand({ size, role, onNavigate }: { size: "desktop" | "drawer"; role: A
       onClick={onNavigate}
       className={cn(
         "flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        size === "desktop" ? "px-2 py-1" : "h-[3.25rem] pl-2",
+        size === "desktop" ? "shrink-0 px-2 py-1 touch:min-h-11" : "h-[3.25rem] pl-2",
       )}
     >
       <PortalLogoMark size={size === "desktop" ? 24 : 28} className="shrink-0" />

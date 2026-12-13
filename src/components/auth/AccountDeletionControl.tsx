@@ -77,7 +77,7 @@ const DEFAULT_ACCOUNT_DELETION_DEPENDENCIES: AccountDeletionControlDependencies 
 // 좁은 화면 시트는 긴 버튼 문구가 잘리지 않게 전체 폭 44px 버튼을 쌓고, 위험 행동을 위에 둔다.
 const LABEL_CLASS = "text-body text-secondary-foreground md:text-xs";
 const FOOTER_CLASS = "flex flex-col-reverse gap-2 md:flex-row md:justify-end";
-const FOOTER_BUTTON_CLASS = "h-11 w-full rounded-touch text-body md:h-8 md:w-auto md:rounded-md md:text-ui";
+const FOOTER_BUTTON_CLASS = "h-11 w-full rounded-touch text-body md:fine-hover:h-8 md:w-auto md:rounded-md md:text-ui";
 
 export function AccountDeletionControl({
   ownerId,

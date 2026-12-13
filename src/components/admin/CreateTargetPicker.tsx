@@ -59,7 +59,7 @@ export function CreateTargetPicker({
         <header className="flex flex-col gap-3">
           <Link
             href={back.href}
-            className="hidden w-fit items-center gap-1 rounded-sm text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="hidden w-fit items-center gap-1 touch:min-h-11 rounded-sm text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
           >
             <ChevronLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             {back.label}

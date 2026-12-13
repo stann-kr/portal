@@ -721,7 +721,7 @@ export function OverviewTab({
       {guideAccess ? (
         <LedgerSection labelledBy="guide-access-heading">
           <LedgerSectionHeader id="guide-access-heading" title="가이드" />
-          <GuideAccessControl studentId={studentId} initial={guideAccess} />
+          <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
         </LedgerSection>
       ) : null}
       </div>

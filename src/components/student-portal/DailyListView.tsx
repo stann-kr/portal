@@ -219,12 +219,12 @@ export function DailyListView({
               const heading = `${yearOf(dateKey) !== currentYear ? `${yearOf(dateKey)}년 ` : ""}${formatDayHeading(dateKey)}`;
               return (
                 <section key={dateKey} data-day={dateKey} aria-labelledby={`day-${dateKey}`} className="flex scroll-mt-4 flex-col">
-                  <div className="flex h-10 items-center justify-between gap-3 border-b border-border">
+                  <div className="flex h-10 items-center justify-between gap-3 touch:h-12 border-b border-border">
                     <h2
                       id={`day-${dateKey}`}
                       aria-current={dateKey === selectedDate ? "date" : undefined}
                       tabIndex={-1}
-                      className="flex items-center gap-2 text-ui font-semibold text-foreground aria-[current=date]:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex items-center gap-2 text-ui font-semibold text-foreground touch:min-h-11 aria-[current=date]:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {relative ? (
                         <span
@@ -244,7 +244,7 @@ export function DailyListView({
                         type="button"
                         onClick={(event) => openQuickCreate(dateKey, event.currentTarget)}
                         aria-label={`${heading}에 추가`}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 touch:min-h-11 touch:min-w-11 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                       >
                         <Plus className="size-3" strokeWidth={1.8} aria-hidden="true" />
                         추가

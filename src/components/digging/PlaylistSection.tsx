@@ -57,7 +57,7 @@ const TEXTAREA_CLASS =
 const ROW_ACTION_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
 const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center gap-1.5 rounded-touch px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:h-8 md:rounded-md";
+  "inline-flex h-11 items-center gap-1.5 rounded-touch px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8 md:rounded-md";
 
 /** 서버 목록과 같은 순서: 디깅한 날 최근 순, 같은 날은 최근 등록순. */
 function sortPlaylists(playlists: DiggingPlaylist[]): DiggingPlaylist[] {

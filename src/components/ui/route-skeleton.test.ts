@@ -70,6 +70,7 @@ test("내용을 그리는 화면의 loading.tsx 스켈레톤 모양은 첫 진�
 
 test("스켈레톤은 status·busy로 한 번 알리고 막대는 화면 읽기에서 숨긴다", () => {
   const kinds: RouteSkeletonKind[] = [
+    "assignment-list", "student-assignments", "digging-list", "archived-students", "memos",
     "generic", "work-queue", "today", "student-detail", "record-list", "record-list-narrow", "history", "thread-list",
     "document", "editor", "form", "form-narrow", "form-wide", "board", "assignment", "calendar", "calendar-admin", "guide-index", "guide-page", "auth", "privacy", "lesson-info",
   ];
@@ -108,6 +109,22 @@ test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 
   assert.equal(source.match(/\{children\}/gu)?.length, 2, "AppShell→AuthenticatedShell→AppSidebar 한 경로로만 전달");
 });
 
+test("같은 목록 모양을 쓰더라도 업무함·학생 상세·노트와 다른 화면 이름을 알린다", () => {
+  for (const [path, label] of [
+    ["/dashboard/admin/assignments", "과제를 불러오는 중"],
+    ["/dashboard/admin/digging", "디깅 기록을 불러오는 중"],
+    ["/dashboard/admin/students/archived", "수강 종료한 학생을 불러오는 중"],
+    ["/dashboard/admin/memos", "메모를 불러오는 중"],
+    ["/dashboard/student?section=workspace&view=assignments", "과제를 불러오는 중"],
+  ] as const) {
+    const url = new URL(path, "https://portal.test");
+    const kind = resolveRouteSkeletonKind(url.pathname, url.search);
+    assert.ok(renderToStaticMarkup(React.createElement(RouteSkeleton, { kind })).includes(`aria-label="${label}"`), path);
+  }
+  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/students/archived/abc"), "student-detail");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/assignments/new"), "record-list-narrow");
+});
+
 test("주소 대응 대표 사례", () => {
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin"), "work-queue");
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin/students/abc/digging"), "student-detail");
@@ -123,7 +140,7 @@ test("포탈 첫 화면은 ?section=·?view=까지 보고 모양을 고른다(�
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin", "section=students"), "record-list-narrow");
   assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=today"), "today");
   assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=workspace"), "calendar");
-  assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=workspace&view=assignments"), "record-list-narrow");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=workspace&view=assignments"), "student-assignments");
   assert.equal(resolveRouteSkeletonKind("/dashboard/guide"), "guide-page", "가이드 첫 화면은 첫 페이지를 바로 그린다");
   for (const path of ["src/app/(app)/dashboard/admin/loading.tsx", "src/app/(app)/dashboard/student/loading.tsx"]) {
     assert.match(readFileSync(join(root, path), "utf8"), /<SectionRouteSkeleton \/>/u, path);

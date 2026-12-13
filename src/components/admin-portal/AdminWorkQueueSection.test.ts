@@ -86,7 +86,10 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
   });
   await render();
   const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-  const ackButton = (title: string) => container.querySelector(`button[aria-label="${title} 확인함으로 표시"]`) as HTMLButtonElement | null;
+  const ackButton = (title: string) => {
+    const name = pending.find((row) => row.taskTitle === title)?.studentName;
+    return container.querySelector(`button[aria-label="${name} ${title} 확인함으로 표시"]`) as HTMLButtonElement | null;
+  };
   const rowLinks = () => [...container.querySelectorAll('a[href*="/dashboard/student/assignments/"]')].map((link) => link.getAttribute("href"));
 
   assert.deepEqual(rowLinks(), [
@@ -234,7 +237,10 @@ test("업무함 확인: 앞 행 저장이 늦게 실패해도 다른 행의 되�
     }));
   });
   const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-  const ackButton = (title: string) => container.querySelector(`button[aria-label="${title} 확인함으로 표시"]`) as HTMLButtonElement | null;
+  const ackButton = (title: string) => {
+    const name = pending.find((row) => row.taskTitle === title)?.studentName;
+    return container.querySelector(`button[aria-label="${name} ${title} 확인함으로 표시"]`) as HTMLButtonElement | null;
+  };
   const undoButton = () => [...container.querySelectorAll("button")].find((button) => button.textContent === "되돌리기");
   const alertText = () => container.querySelector('[role="alert"]')?.textContent ?? "";
 

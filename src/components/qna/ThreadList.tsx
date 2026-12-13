@@ -9,15 +9,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, MessageCircle, Search } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import type { QnaStatus } from "@/db/schema";
 import { QNA_FILTER_TABS, type QnaFilterTab } from "@/lib/qna-status";
 import { buildQnaFilterHref, buildQnaSearchHref, buildQnaStudentHref } from "@/lib/qna-routes";
-import { DOCUMENT_SEARCH_MAX_QUERY_LENGTH } from "@/lib/document-search";
-import { Input } from "@/components/ui/input";
+import { DocumentSearchInput } from "@/components/ui/document-search-input";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
 import { formatKstMonthDay } from "@/lib/kst-format";
 import { QnaStatusLabel } from "./qna-display";
@@ -29,6 +29,7 @@ type Thread = {
   status: QnaStatus;
   createdAt: Date | null | undefined;
   studentName: string | null | undefined;
+  studentArchived?: boolean;
   studentEmail: string | null | undefined;
   searchPreview?: string;
 };
@@ -93,14 +94,15 @@ export function ThreadList({
   const isTabs = variant === "tabs";
 
   const statusFilter = (
-    <div
-      role="group"
-      aria-label="Q&A 상태 필터"
+    <ActiveTabRow
+      group
+      active={current}
+      label="Q&A 상태 필터"
       className={cn(
         "flex",
         isTabs
-          ? "scroll-row -mx-5 gap-5 border-b border-muted px-5 text-body md:mx-0 md:gap-5 md:overflow-visible md:border-0 md:px-0 md:text-ui"
-          : "flex-wrap gap-1",
+          ? "scroll-row -mx-5 gap-5 border-b border-muted px-5 text-body touch:gap-3 md:mx-0 md:fine-hover:gap-5 md:overflow-visible md:border-0 md:px-0 md:text-ui"
+          : "flex-wrap gap-1 touch:gap-2",
       )}
     >
       {QNA_FILTER_TABS.map(({ id, label }) => {
@@ -112,10 +114,10 @@ export function ThreadList({
             onClick={() => selectFilter(id)}
             aria-pressed={isActive}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+              "inline-flex shrink-0 items-center gap-1 whitespace-nowrap touch:min-h-11 touch:min-w-11 touch:justify-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
               isTabs
                 ? cn(
-                  "h-11 md:h-8",
+                  "h-11 md:fine-hover:h-8",
                   isActive
                     ? "font-medium text-foreground shadow-[inset_0_-2px_0_currentColor]"
                     : "text-secondary-foreground hover:text-foreground",
@@ -131,7 +133,7 @@ export function ThreadList({
           </button>
         );
       })}
-    </div>
+    </ActiveTabRow>
   );
 
   const studentSelect = studentFilter ? (
@@ -143,7 +145,7 @@ export function ThreadList({
           key={studentFilter.selected ?? ""}
           defaultValue={studentFilter.selected ?? ""}
           onChange={(event) => router.push(buildQnaStudentHref(listHref, event.target.value || null))}
-          className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:text-ui"
+          className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {studentFilter.options.map((option) => (
@@ -157,7 +159,6 @@ export function ThreadList({
 
   const search = (
     <SoftGetForm
-      key={query}
       action={formAction}
       role="search"
       aria-label="Q&A 검색"
@@ -166,25 +167,16 @@ export function ThreadList({
       {[...listUrl.searchParams].filter(([key]) => key !== "qnaQuery").map(([name, value], index) => (
         <input key={`${name}:${index}`} type="hidden" name={name} value={value} />
       ))}
-      <label htmlFor="qna-search" className="relative flex min-w-0 flex-1 items-center md:flex-none">
-        <span className="sr-only">제목·질문·답변 검색</span>
-        <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-        <Input
-          id="qna-search"
-          name="qnaQuery"
-          type="search"
-          enterKeyHint="search"
-          defaultValue={query}
-          maxLength={DOCUMENT_SEARCH_MAX_QUERY_LENGTH}
-          placeholder={isTabs ? "대화 내용 검색" : "기억나는 대화 내용을 입력하세요"}
-          aria-describedby="qna-search-scope"
-          className={cn("pl-10 md:h-8 md:pl-8 md:text-ui", isTabs ? "md:w-60" : "md:w-70")}
-        />
-      </label>
+      <DocumentSearchInput
+        id="qna-search"
+        name="qnaQuery"
+        label="제목·질문·답변 검색"
+        query={query}
+        placeholder={isTabs ? "대화 내용 검색" : "기억나는 대화 내용을 입력하세요"}
+        clearHref={buildQnaSearchHref(listHref, "")}
+        className={isTabs ? "md:w-60" : "md:w-70"}
+      />
       <span id="qna-search-scope" className="sr-only">전체 기간의 대화를 검색합니다. 띄어 쓴 단어를 제목·질문·답변에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.</span>
-      {query ? (
-        <Link href={buildQnaSearchHref(listHref, "")} className="text-ui text-secondary-foreground underline underline-offset-4 hover:text-foreground">검색 초기화</Link>
-      ) : null}
     </SoftGetForm>
   );
 
@@ -194,7 +186,7 @@ export function ThreadList({
         <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-b md:border-border md:pb-3">
           {statusFilter}
           {studentSelect ? (
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-3">
+            <div className="flex min-w-0 flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3">
               {studentSelect}
               {search}
             </div>
@@ -236,7 +228,8 @@ export function ThreadList({
         <ul className={cn("flex flex-col", isTabs ? "mt-4 border-t border-border md:mt-6 md:border-t-0" : "mt-4 border-t border-border")}>
           {filteredThreads.map((thread) => {
             const date = formatKstMonthDay(thread.createdAt, "날짜 미정");
-            const student = thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "이름 미등록";
+            const studentName = thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "이름 미등록";
+            const student = isAdmin && thread.studentArchived ? `${studentName} · 수강 종료` : studentName;
             const twoLine = isAdmin || Boolean(thread.searchPreview);
 
             return (

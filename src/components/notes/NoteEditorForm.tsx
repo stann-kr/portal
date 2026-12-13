@@ -597,7 +597,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       className={documentLayout
         ? NOTE_TITLE_FIELD_CLASS
         : cn(
-          "w-full resize-none overflow-hidden border-0 bg-transparent p-0 font-semibold text-foreground placeholder:text-faint focus:outline-none",
+          "w-full resize-none overflow-hidden border-0 bg-transparent p-0 font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none",
           panelLayout ? "text-2xl tracking-display" : "text-xl tracking-title",
         )}
     />

@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import { TabPendingMark } from "@/components/ui/tab-pending-mark";
+import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
 import {
   buildAdminStudentDetailHref,
@@ -38,9 +39,10 @@ const COUNT_LABELS: Partial<Record<StudentDetailTab, string>> = {
 
 export function StudentDetailTabs({ studentId, activeTab, counts, className }: StudentDetailTabsProps) {
   return (
-    <nav
-      aria-label="학생 상세"
-      className={cn("scroll-row flex gap-5 overflow-x-auto border-b border-border text-body md:gap-6", className)}
+    <ActiveTabRow
+      active={activeTab}
+      label="학생 상세"
+      className={cn("scroll-row flex gap-5 overflow-x-auto border-b border-border text-body touch:gap-3 md:fine-hover:gap-6", className)}
     >
       {TABS.map(({ key, label }) => {
         const isActive = activeTab === key;
@@ -52,7 +54,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
             aria-current={isActive ? "page" : undefined}
             // 밑줄은 막대(after)로 긋는다. 둥근 모서리에 안쪽 그림자로 그으면 탭이 소수점 위치에 놓일 때 양옆에 이음선이 보인다.
             className={cn(
-              "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-auto md:py-2",
+              "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-auto md:py-2",
               isActive
                 ? "font-medium text-foreground after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-foreground"
                 : "text-secondary-foreground hover:text-foreground",
@@ -70,6 +72,6 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
           </Link>
         );
       })}
-    </nav>
+    </ActiveTabRow>
   );
 }

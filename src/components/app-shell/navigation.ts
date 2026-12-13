@@ -183,6 +183,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   const { pathname, searchParams } = location;
   const navLabel = (id: string | null) => APP_NAV_ITEMS[role].find((item) => item.id === id)?.label ?? "Portal";
 
+  if (pathname === "/dashboard/drafts") return { title: "이전 초안 보관함" };
   if (pathname.startsWith("/dashboard/qna")) {
     const back = { href: "/dashboard/qna", label: "Q&A 목록으로" };
     if (pathname === "/dashboard/qna") return { title: "Q&A", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };

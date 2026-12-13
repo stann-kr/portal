@@ -27,7 +27,7 @@ import {
 } from "@/lib/calendar-quick-create";
 import { cn } from "@/lib/utils";
 import { formatDayLong } from "./calendar-dates";
-import { findStudentLessonGroup, LessonRecipientChoice, memberGroupLessonTagFor } from "./LessonRecipientChoice";
+import { findStudentLessonGroup, LessonRecipientChoice, LessonRecipientSummary, memberGroupLessonTagFor } from "./LessonRecipientChoice";
 import { tagMemberGroupLesson } from "@/lib/group-lesson-items";
 import { LESSON_WITH_GROUP_FIELD } from "@/lib/lesson-group-rules";
 
@@ -296,7 +296,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
   const caption = [formatKstDateLabel(defaults.dateKey), defaults.spanLabel, options.canCreateLesson && !studentChoices ? options.spaceLabel : null]
     .filter(Boolean)
     .join(" · ");
-  const timeInput = "h-11 w-full rounded-touch border border-input bg-background px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:text-xs";
+  const timeInput = "h-11 w-full rounded-touch border border-input bg-background px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs";
 
   const form = (
     <form
@@ -338,7 +338,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             required
             aria-required="true"
             aria-invalid={error !== null && !target ? true : undefined}
-            className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:text-xs"
+            className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs"
           >
             <option value="">{groupChoices.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
             {groupChoices.length > 0 ? (
@@ -366,7 +366,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
         <div
           role="radiogroup"
           aria-label="만들 항목"
-          className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:h-8 md:rounded-md"
+          className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:fine-hover:h-8 md:rounded-md"
           onKeyDown={(event) => {
             // 라디오 묶음 규칙: 화살표로 고르고, 탭 정지는 선택된 항목 하나만 둔다.
             const step = event.key === "ArrowRight" || event.key === "ArrowDown"
@@ -418,7 +418,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           maxLength={maxTitle}
           placeholder={kind === "note" ? "새 노트 제목" : "일정 제목"}
           aria-label={kind === "note" ? "노트 제목" : "일정 제목"}
-          className="h-[52px] w-full rounded-none border-0 border-b-[1.5px] border-foreground bg-transparent px-0.5 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none md:h-9 md:border-b md:border-border md:text-md md:focus:border-foreground"
+          className="h-[52px] w-full rounded-none border-0 border-b-[1.5px] border-foreground bg-transparent px-0.5 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none md:fine-hover:h-9 md:border-b md:border-border md:fine-hover:text-md md:focus:border-foreground"
         />
       ) : null}
 
@@ -466,7 +466,10 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
         <p id={errorId} role="alert" className="text-ui text-destructive md:text-xs">{error}</p>
       ) : null}
 
-      <div className="flex items-center justify-end gap-1.5">
+      {kind === "lesson" ? (
+        <LessonRecipientSummary student={target?.label} group={chosenGroup ?? (lessonWithGroup ? memberGroup : null)} />
+      ) : null}
+      <div className="flex items-center justify-end gap-1.5 touch:gap-2">
         <Button type="button" variant="ghost" className="hidden h-[30px] px-2.5 text-xs md:inline-flex" onClick={onClose} disabled={pending}>
           취소
         </Button>

@@ -147,7 +147,7 @@ html[data-mini-player="on"] .h-app {
     bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 3.75rem);
   }
   html[data-mini-player="on"][data-editor-dock] .lesson-recording-dock-above-bar {
-    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 10.5rem);
+    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 3.5rem + var(--lesson-live-height));
   }
 }
 

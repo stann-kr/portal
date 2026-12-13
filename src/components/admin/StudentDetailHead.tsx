@@ -40,7 +40,7 @@ export function StudentDetailHead({
       <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
         <Link
           href="/dashboard/admin?section=students"
-          className="rounded-sm text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           학생
         </Link>

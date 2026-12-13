@@ -103,7 +103,7 @@ export function CamelotPicker({
       aria-pressed={value === key}
       onClick={() => choose(key)}
       className={cn(
-        "h-8 rounded-sm font-mono text-xs font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "h-8 rounded-sm font-mono text-xs font-medium touch:min-h-11 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         value === key ? "bg-accent text-accent-foreground" : "bg-muted text-foreground hover:bg-selected",
       )}
     >
@@ -135,10 +135,10 @@ export function CamelotPicker({
           "flex w-full items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
           variant === "table"
             ? "h-11 rounded-sm px-1 font-mono text-ui hover:bg-sidebar"
-            : "h-11 rounded-touch border border-input bg-background px-3 font-mono text-base md:h-9 md:rounded-md md:text-sm",
+            : "h-11 rounded-touch border border-input bg-background px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm",
         )}
       >
-        {value || <span className={cn("font-sans", variant === "table" ? "text-faint" : "text-muted-foreground")}>키 선택</span>}
+        {value || <span className="font-sans text-muted-foreground">키 선택</span>}
       </button>
 
       {open && (
@@ -147,15 +147,15 @@ export function CamelotPicker({
           role="group"
           aria-label={`${ariaLabel} 고르기`}
           className={cn(
-            "flex w-64 flex-col gap-1 rounded-lg border border-border bg-background p-3 shadow-floating",
+            "flex w-64 flex-col gap-1 rounded-lg touch:max-h-[70dvh] touch:gap-2 touch:overflow-y-auto border border-border bg-background p-3 shadow-floating",
             floating ? "fixed" : "absolute left-0 top-full mt-1",
           )}
           style={{ zIndex: "var(--z-dropdown)" }}
         >
-          <div className="grid grid-cols-6 gap-1">
+          <div className="grid grid-cols-6 gap-1 touch:grid-cols-4 touch:gap-2">
             {CAMELOT_KEYS.filter((k) => k.endsWith("A")).map(keyButton)}
           </div>
-          <div className="grid grid-cols-6 gap-1">
+          <div className="grid grid-cols-6 gap-1 touch:grid-cols-4 touch:gap-2">
             {CAMELOT_KEYS.filter((k) => k.endsWith("B")).map(keyButton)}
           </div>
           {value && (
@@ -163,7 +163,7 @@ export function CamelotPicker({
               type="button"
               disabled={disabled}
               onClick={() => choose("")}
-              className="mt-1 h-8 rounded-md text-ui text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1 h-8 rounded-md text-ui touch:min-h-11 text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               초기화
             </button>

@@ -53,7 +53,7 @@ const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
 
 /** 줄 안의 글자 버튼(완료·다시 열기). 휴대폰에서는 44px 높이. */
 const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8";
+  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 const ROW_CLASS = "flex flex-col gap-3 border-b border-muted py-3 md:px-1";
 const ICON_BUTTON_CLASS = "-my-1 shrink-0 max-md:size-11";
 
@@ -183,7 +183,7 @@ export function AdminAssignmentsPanel({
                       </span>
                     </span>
                     <StatusDot tone={paused ? "neutral" : "info"} label={paused ? "멈춤" : "진행 중"} />
-                    <span className="flex shrink-0 items-center gap-1">
+                    <span className="flex shrink-0 items-center gap-1 touch:gap-2">
                       <Button
                         type="button"
                         variant="outline"
@@ -282,11 +282,11 @@ export function AdminAssignmentsPanel({
                       </span>
                     </span>
                     <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
-                    <span className="flex shrink-0 items-center gap-1">
+                    <span className="flex shrink-0 items-center gap-1 touch:gap-2">
                       {task.submission ? (
                         <Link
                           href={`/dashboard/student/assignments/${encodeURIComponent(task.submission.id)}?returnTo=${encodeURIComponent(returnTo)}`}
-                          className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+                          className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
                         >
                           {task.submission.feedbackCount > 0 ? "제출·피드백 보기" : "제출 보고 피드백"}
                         </Link>

@@ -65,8 +65,8 @@ export function AttachmentField({
             className={cn(
               "inline-flex max-w-full items-center",
               isComposer
-                ? "h-11 gap-1.5 rounded-touch border border-border pl-3 text-ui md:h-7 md:rounded-md md:pl-2.5 md:pr-0.5 md:text-xs"
-                : "h-11 gap-0.5 rounded-touch bg-muted pl-3 text-ui md:h-8 md:gap-1 md:rounded-md md:pl-2.5 md:pr-1 md:text-xs",
+                ? "h-11 gap-1.5 rounded-touch border border-border pl-3 text-ui md:fine-hover:h-7 md:rounded-md md:pl-2.5 md:pr-0.5 md:text-xs"
+                : "h-11 gap-0.5 rounded-touch bg-muted pl-3 text-ui md:fine-hover:h-8 md:gap-1 md:rounded-md md:pl-2.5 md:pr-1 md:text-xs",
             )}
           >
             <Paperclip
@@ -86,7 +86,7 @@ export function AttachmentField({
               }}
               disabled={disabled}
               aria-label="첨부 제거"
-              className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:size-6 md:rounded-sm"
+              className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:size-6 md:rounded-sm"
             >
               <X className="size-3.5 md:size-3" strokeWidth={1.8} aria-hidden="true" />
             </button>

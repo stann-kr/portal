@@ -21,7 +21,7 @@ import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 import { cn } from "@/lib/utils";
 
 const CHIP_CLASS = cn(
-  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
+  "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 rounded-full border border-border px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
   "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
   "aria-[current=true]:border-foreground aria-[current=true]:bg-foreground aria-[current=true]:text-background",
 );
@@ -49,8 +49,8 @@ function EntryRow({
         {showDate ? (
           <span className="w-18 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{formatMemoDate(entry.date)}</span>
         ) : null}
-        <span className="shrink-0 text-ui font-medium">{label}</span>
-        <span className="line-clamp-1 min-w-0 text-ui text-muted-foreground">{memoExcerpt(entry.contentHtml) || "내용 없음"}</span>
+        <span className="max-w-[38%] shrink-0 truncate text-ui font-medium">{label}</span>
+        <span className="line-clamp-2 min-w-0 break-words text-ui @min-[600px]:line-clamp-1 text-muted-foreground">{memoExcerpt(entry.contentHtml) || "내용 없음"}</span>
       </Link>
     </li>
   );
@@ -84,14 +84,14 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
   );
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="@container flex flex-col gap-7">
       <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
         <p className="text-ui text-secondary-foreground">
           <span className="font-medium text-foreground">{formatMemoDate(date)}</span>
           {date === today ? " · 오늘" : null}
           <span className="text-muted-foreground"> · 레슨 {lessonStudents.length}명 · 메모 {dayEntries.length}</span>
         </p>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 touch:gap-2">
           <Link href={href({ date: shiftMemoDateKey(date, -1) })} aria-label="전날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
             <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </Link>
@@ -104,7 +104,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
               onChange={(event) => {
                 if (dayNumberFromKey(event.target.value) !== null) router.push(href({ date: event.target.value }));
               }}
-              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Link href={href({ date: shiftMemoDateKey(date, 1) })} aria-label="다음 날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
@@ -120,7 +120,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
         {students.length === 0 ? (
           <p className="text-body text-muted-foreground">수강 중인 학생이 없습니다.</p>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 touch:gap-2">
             {lessonStudents.map(chip)}
             {lessonStudents.length > 0 && otherStudents.length > 0 ? (
               <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
@@ -138,7 +138,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
             </h2>
             <Link
               href={buildAdminStudentDetailHref(selected.id, "overview")}
-              className="text-xs text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="inline-flex items-center text-xs text-secondary-foreground underline-offset-4 touch:min-h-11 hover:text-foreground hover:underline"
             >
               학생 상세
             </Link>
@@ -158,7 +158,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
         <p className="text-body text-muted-foreground">학생을 고르면 이 날짜 메모를 바로 씁니다.</p>
       ) : null}
 
-      <div className="grid gap-7 md:grid-cols-2">
+      <div className="grid gap-7 @min-[600px]:grid-cols-2">
         <LedgerSection labelledBy="admin-memo-day-heading">
           <LedgerSectionHeader id="admin-memo-day-heading" title="이 날 남긴 메모" count={dayEntries.length} />
           {dayEntries.length === 0 ? (

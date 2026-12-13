@@ -212,11 +212,16 @@ const THREAD_SELECT = {
 } as const;
 
 export async function getQnaThreads(query = "") {
+  return (await getQnaThreadList(query)).threads;
+}
+
+export async function getQnaThreadList(query = "") {
   const session = await requireAuth();
   const isAdmin = session.user.role === "admin";
   const db = createDb();
   const threads = await db
-    .select(THREAD_SELECT)
+    // 전체 대화에는 수강 종료 후에도 기록이 남는다. 표시용 상태는 관리자에게만 읽는다.
+    .select({ ...THREAD_SELECT, ...(isAdmin ? { studentStatus: profiles.accountStatus } : {}) })
     .from(qnaThreads)
     .leftJoin(profiles, eq(qnaThreads.studentId, profiles.id))
     .where(
@@ -228,7 +233,24 @@ export async function getQnaThreads(query = "") {
           ),
     )
     .orderBy(desc(qnaThreads.updatedAt));
-  return searchQnaThreads(db, threads, query, isAdmin ? null : session.user.id!);
+  const rows = threads.map(({ studentStatus, ...thread }) => ({
+    ...thread,
+    ...(isAdmin ? { studentArchived: studentStatus === "ARCHIVED" } : {}),
+  }));
+  // 선택한 학생의 검색 결과가 없어도 필터를 남긴다. 이미 권한을 확인한 기록에서 이름만 모은다.
+  const names = new Map<string, string>();
+  if (isAdmin) {
+    for (const row of rows) {
+      if (!row.studentId || names.has(row.studentId)) continue;
+      const name = row.studentName?.trim() || row.studentEmail?.split("@")[0] || "이름 미등록";
+      names.set(row.studentId, row.studentArchived ? `${name} · 수강 종료` : name);
+    }
+  }
+  const studentOptions = [...names].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label, "ko"));
+  return {
+    threads: await searchQnaThreads(db, rows, query, isAdmin ? null : session.user.id!),
+    studentOptions,
+  };
 }
 
 /**

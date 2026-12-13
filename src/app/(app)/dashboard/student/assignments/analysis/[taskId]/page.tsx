@@ -52,10 +52,11 @@ export default async function MixAnalysisWritePage({
       <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
         <MobileTopBar title="믹스셋 분석" back={back} />
         <div className="flex max-w-[880px] flex-col items-start gap-2 md:mx-auto">
+          <h1 className="text-mobile-title font-semibold tracking-display md:text-display">분석을 열 수 없습니다</h1>
           <p className="text-body text-secondary-foreground">{unavailable}</p>
           <Link
             href={task?.submission ? detailHref(task.submission.id, backHref) : backHref}
-            className="inline-flex min-h-11 items-center text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:min-h-0"
+            className="inline-flex min-h-11 items-center text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:fine-hover:min-h-0"
           >
             {task?.submission ? "피드백 보기" : backHref === LIST_HREF ? "과제 목록으로 돌아가기" : "이전 화면으로 돌아가기"}
           </Link>
@@ -75,7 +76,7 @@ export default async function MixAnalysisWritePage({
       <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
         <Link
           href={LIST_HREF}
-          className="shrink-0 rounded-sm text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           과제
         </Link>

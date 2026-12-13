@@ -58,13 +58,13 @@ export function MediaCleanupControl() {
         aria-describedby={`${descriptionId} ${statusId}`}
         onClick={(event) => confirm.request(event.currentTarget)}
       >
-        지금 정리
+        미디어 정리
       </Button>
       {confirm.isOpen ? (
         <ConfirmPanel
           confirm={confirm}
-          message="삭제 대기 파일을 실제로 정리합니다."
-          confirmLabel="정리 확인"
+          message="만료된 미제출 파일과 삭제 대기 파일을 최대 10건 정리할까요?"
+          confirmLabel="미디어 정리 확인"
           pendingLabel="정리 중"
           pending={isPending}
           onConfirm={runCleanup}

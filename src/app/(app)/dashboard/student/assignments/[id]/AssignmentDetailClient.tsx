@@ -11,6 +11,7 @@ import {
   type MediaSeekRequest,
   type PlaybackPositionReader,
 } from "@/components/player/VideoPlayer";
+import { parseLessonRecording } from "@/components/lesson/lesson-timestamps";
 import { mediaSourceLabel } from "@/components/player/media-source";
 import { TimelineFeedback, type FeedbackItem } from "@/components/feedback/TimelineFeedback";
 import { AssignmentDeleteAction } from "@/components/student-portal/AssignmentDeleteAction";
@@ -204,11 +205,18 @@ export function AssignmentDetailClient({
     [canDelete, mediaUrl, requestDelete],
   );
 
-  // 올린 사람이 다른 사이트 재생을 막은 영상이면, 분석의 시점은 원본 사이트를 그 위치로 연다.
-  const [playbackBlocked, setPlaybackBlocked] = useState(false);
-  const handlePlaybackError = useCallback(() => setPlaybackBlocked(true), []);
-  const handleSeek = (seconds: number) => {
-    if (analysis && playbackBlocked && mediaUrl) {
+  // 실패한 링크만 표시한다. 준비 신호가 오기 전에는 원본이 시점 이동을 지원할 때만 연다.
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
+  const playbackBlocked = mediaUrl !== null && blockedUrl === mediaUrl;
+  const handlePlaybackError = useCallback(() => {
+    setBlockedUrl(mediaUrl);
+    setSeekRequest(undefined);
+  }, [mediaUrl]);
+  const handlePlaybackReady = useCallback(() => setBlockedUrl(null), []);
+  const original = playbackBlocked ? parseLessonRecording(mediaUrl) : null;
+  const originalSource = original ? mediaSourceLabel(original.url) : undefined;
+  const handleSeek = !mediaUrl || (playbackBlocked && !original) ? undefined : (seconds: number) => {
+    if (original) {
       window.open(mediaUrlAt(mediaUrl, seconds), "_blank", "noopener,noreferrer");
       return;
     }
@@ -244,7 +252,7 @@ export function AssignmentDetailClient({
               href={mediaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-1 rounded-sm text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-auto"
+              className="inline-flex h-11 items-center gap-1 rounded-sm text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
             >
               원본 열기
               <ExternalLink className="size-3 md:hidden" strokeWidth={1.8} aria-hidden="true" />
@@ -331,7 +339,7 @@ export function AssignmentDetailClient({
       <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
         <Link
           href={breadcrumb.href}
-          className="shrink-0 rounded-sm text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {breadcrumb.label}
         </Link>
@@ -352,15 +360,8 @@ export function AssignmentDetailClient({
               url={mediaUrl}
               seekRequest={seekRequest}
               onPositionReaderChange={handlePositionReaderChange}
-              onPlaybackError={analysis ? handlePlaybackError : undefined}
-              errorNotice={analysis ? (
-                <p role="status" className="px-5 text-ui leading-5 text-secondary-foreground md:px-0">
-                  올린 사람이 다른 사이트에서 재생하지 못하게 막아 둔 영상입니다.{" "}
-                  <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-[3px] hover:text-foreground">
-                    {mediaSourceLabel(mediaUrl)}에서 열기
-                  </a>
-                </p>
-              ) : undefined}
+              onPlaybackError={handlePlaybackError}
+              onPlaybackReady={handlePlaybackReady}
             />
           </div>
         ) : null}
@@ -378,8 +379,8 @@ export function AssignmentDetailClient({
                 analysis={analysis}
                 feedbackList={feedbackList}
                 isAdmin={isAdmin}
-                seekMode={mediaUrl ? (playbackBlocked ? "original" : "play") : null}
-                onSeek={mediaUrl ? handleSeek : undefined}
+                originalSource={originalSource}
+                onSeek={handleSeek}
                 onChanged={() => router.refresh()}
               />
               {editHint}
@@ -388,7 +389,8 @@ export function AssignmentDetailClient({
                 actorId={actorId}
                 feedbackList={analysisFeedback.rest}
                 isAdmin={isAdmin}
-                onSeek={mediaUrl ? handleSeek : undefined}
+                originalSource={originalSource}
+                onSeek={handleSeek}
                 variant="overall"
               />
             </>
@@ -403,8 +405,9 @@ export function AssignmentDetailClient({
                 actorId={actorId}
                 feedbackList={feedbackList}
                 isAdmin={isAdmin}
-                onSeek={mediaUrl ? handleSeek : undefined}
-                readPlaybackPosition={isAdmin && mediaUrl ? readPlaybackPosition : undefined}
+                originalSource={originalSource}
+                onSeek={handleSeek}
+                readPlaybackPosition={isAdmin && mediaUrl && !playbackBlocked ? readPlaybackPosition : undefined}
                 allowTimeMarker={Boolean(mediaUrl)}
               />
             </>

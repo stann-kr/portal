@@ -30,7 +30,7 @@ export default async function AdminCategoriesPage() {
       <div className="flex max-w-[1040px] flex-col gap-6 md:gap-7 md:mx-auto">
         <Link
           href="/community"
-          className="-ml-1 hidden h-8 items-center gap-1.5 self-start rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+          className="-ml-1 hidden h-8 items-center gap-1.5 self-start touch:min-h-11 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           커뮤니티로 돌아가기

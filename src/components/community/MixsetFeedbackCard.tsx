@@ -103,7 +103,7 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
     setLinkOpen(true);
   };
 
-  const buttonClass = "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:size-9";
+  const buttonClass = "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:fine-hover:size-9";
 
   return (
     <li className="flex flex-wrap items-start gap-3 border-b border-muted py-3.5 md:gap-3.5 md:px-1 md:py-4">
@@ -147,11 +147,11 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Link
           href={`/community/${post.id}?returnTo=${encodeURIComponent(returnTo)}`}
-          className="self-start text-md font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex min-w-0 flex-col justify-center gap-1 rounded-sm touch:min-h-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {post.title}
+          <span className="break-words text-md font-medium text-foreground group-hover:underline">{post.title}</span>
+          {preview ? <span className="truncate text-ui text-secondary-foreground">{preview}</span> : null}
         </Link>
-        {preview ? <p className="truncate text-ui text-secondary-foreground">{preview}</p> : null}
         <p className="text-xs text-muted-foreground">
           {meta}
           {media ? null : " · 재생할 매체 없음"}

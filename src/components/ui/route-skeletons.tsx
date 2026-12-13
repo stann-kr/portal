@@ -40,6 +40,11 @@ const ROUTE_SKELETON_LABELS: Record<RouteSkeletonKind, string> = {
   "work-queue": "업무함을 불러오는 중",
   today: "오늘 할 일을 불러오는 중",
   "student-detail": "학생 정보를 불러오는 중",
+  "assignment-list": "과제를 불러오는 중",
+  "student-assignments": "과제를 불러오는 중",
+  "digging-list": "디깅 기록을 불러오는 중",
+  "archived-students": "수강 종료한 학생을 불러오는 중",
+  memos: "메모를 불러오는 중",
   "record-list": "노트 목록을 불러오는 중",
   "record-list-narrow": "목록을 불러오는 중",
   history: "기록을 불러오는 중",
@@ -380,8 +385,8 @@ function GuideIndexSkeleton({ label }: { label: string }) {
 /** 가이드 문서: 넓은 화면의 왼쪽 목차와 본문. */
 function GuidePageSkeleton({ label }: { label: string }) {
   return (
-    <Frame label={label} top="compact" width={1120} gap="gap-5 md:flex-row md:gap-12">
-      <div className="hidden w-[220px] shrink-0 flex-col gap-3 md:flex">
+    <Frame label={label} top="compact" width={1120} padding={cn(FRAME_PADDING, "@container/guide")} gap="gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12">
+      <div className="hidden w-[220px] shrink-0 flex-col gap-3 @min-[748px]/guide:flex">
         {["w-[80%]", "w-[64%]", "w-[72%]", "w-[56%]", "w-[76%]", "w-[60%]"].map((width, index) => (
           <SkeletonBar key={index} className={cn("h-3", width)} />
         ))}
@@ -469,8 +474,13 @@ export function RouteSkeleton({ kind, label }: { kind: RouteSkeletonKind; label?
       return <WorkQueueSkeleton label={text} sections={2} />;
     case "student-detail":
       return <StudentDetailSkeleton label={text} />;
+    case "assignment-list":
+    case "digging-list":
+    case "archived-students":
+    case "memos":
     case "record-list":
       return <RecordListSkeleton label={text} width={1080} />;
+    case "student-assignments":
     case "record-list-narrow":
       return <RecordListSkeleton label={text} width={880} />;
     case "history":

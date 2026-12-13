@@ -94,7 +94,7 @@ export function DatedInstructorMemos({
   const quickDates = [...new Set([today, ...lessonDates])].sort((left, right) => (left < right ? 1 : -1));
 
   return (
-    <section aria-labelledby="dated-memo-heading" className="mt-8 flex max-w-[880px] flex-col gap-3">
+    <section aria-labelledby="dated-memo-heading" className="@container mt-8 flex max-w-[880px] flex-col gap-3">
       <h2 id="dated-memo-heading" className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
         <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
         날짜별 메모
@@ -102,7 +102,7 @@ export function DatedInstructorMemos({
       </h2>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 touch:gap-2">
           <Button type="button" size="icon" variant="ghost" aria-label="전날" onClick={() => open(shiftMemoDateKey(date, -1))}>
             <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </Button>
@@ -113,14 +113,14 @@ export function DatedInstructorMemos({
               type="date"
               value={date}
               onChange={(event) => open(event.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" size="icon" variant="ghost" aria-label="다음 날" onClick={() => open(shiftMemoDateKey(date, 1))}>
             <ChevronRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </Button>
         </div>
-        <div role="group" aria-label="빠른 날짜" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="빠른 날짜" className="flex flex-wrap gap-1.5 touch:gap-2">
           {quickDates.map((key) => (
             <button
               key={key}
@@ -128,7 +128,7 @@ export function DatedInstructorMemos({
               onClick={() => open(key)}
               aria-pressed={key === date}
               className={cn(
-                "inline-flex h-8 items-center gap-1 rounded-full border border-border px-3 text-xs tabular-nums text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-8 items-center gap-1 rounded-full touch:min-h-11 touch:min-w-11 border border-border px-3 text-xs tabular-nums text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 "aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background",
               )}
             >
@@ -175,7 +175,7 @@ export function DatedInstructorMemos({
                 <span className="w-[5.5rem] shrink-0 text-xs font-medium tabular-nums text-secondary-foreground">
                   {formatMemoDate(item.date)}
                 </span>
-                <span className="line-clamp-1 min-w-0 text-ui text-muted-foreground">{memoExcerpt(item.contentHtml) || "내용 없음"}</span>
+                <span className="line-clamp-2 min-w-0 break-words text-ui @min-[600px]:line-clamp-1 text-muted-foreground">{memoExcerpt(item.contentHtml) || "내용 없음"}</span>
               </button>
             </li>
           ))}

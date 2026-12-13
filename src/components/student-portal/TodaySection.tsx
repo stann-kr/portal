@@ -53,10 +53,10 @@ const ANNOUNCEMENTS_HREF = "/community?boardType=ANNOUNCEMENT";
  * 좁은 화면은 한 줄(오늘 → 할 일 → 최근 노트 → 다가오는 일정 → 공지), 넓은 화면은 두 열(Main·MobileHome 보드).
  * 좁은 화면에서는 두 열 묶음을 풀어(`contents`) 문서 순서 그대로 한 줄로 놓는다.
  */
-const COLUMN_CLASS = "contents md:flex md:min-w-0 md:flex-col md:gap-10";
+const COLUMN_CLASS = "contents @min-[816px]:flex @min-[816px]:min-w-0 @min-[816px]:flex-col @min-[816px]:gap-10";
 
 type Layout = "narrow" | "wide";
-const LAYOUT_ONLY_CLASS: Record<Layout, string> = { narrow: "md:hidden", wide: "max-md:hidden" };
+const LAYOUT_ONLY_CLASS: Record<Layout, string> = { narrow: "@min-[816px]:hidden", wide: "@max-[816px]:hidden" };
 
 /** 다음 레슨이 그룹 멤버 모두 같은 시각이면 "그룹레슨 · 그룹 이름 · 이학생님과 함께", 아니면 null. */
 export function formatGroupLessonLabel(group: StudentHomeLessonGroup, lessonDate: Date): string | null {
@@ -210,7 +210,7 @@ export function TodaySection({
 
   return (
     <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto">
+      <div className="@container flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto">
         <PushPromptBanner ownerId={pushOwnerId} isAdmin={false} />
         <header className="flex flex-col gap-1.5 md:gap-2">
           <p className="font-mono text-xs text-muted-foreground">{formatDay(referenceTime)}</p>
@@ -241,8 +241,8 @@ export function TodaySection({
         <PushNoticeCards notices={pushNotices} openedNoticeId={openedNoticeId} />
         <MentionCards mentions={mentions} />
 
-        <div className="flex flex-col gap-7 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-12">
-          <div className={cn(COLUMN_CLASS, "md:flex-[2_1_480px]")}>
+        <div className="flex flex-col gap-7 @min-[816px]:flex-row @min-[816px]:items-start @min-[816px]:gap-x-14">
+          <div className={cn(COLUMN_CLASS, "@min-[816px]:flex-[2_1_480px]")}>
             <LedgerSection labelledBy="today-agenda-heading">
               <LedgerSectionHeader
                 id="today-agenda-heading"
@@ -296,7 +296,7 @@ export function TodaySection({
             </LedgerSection>
           </div>
 
-          <div className={cn(COLUMN_CLASS, "md:flex-[1_1_280px]")}>
+          <div className={cn(COLUMN_CLASS, "@min-[816px]:flex-[1_1_280px]")}>
             {renderTodo("wide")}
             {renderUpcoming("narrow")}
 

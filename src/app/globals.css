@@ -8,6 +8,12 @@
 
 /* 화면이 넓어도 주 입력 장치가 터치라면 행 동작과 터치 영역을 그대로 둔다. */
 @custom-variant fine-hover (@media (hover: hover) and (pointer: fine));
+/* fine-hover의 나머지 경우. 뷰포트와 무관하게 손가락으로 누를 수 있는 크기를 확보한다. */
+@custom-variant touch {
+  @media (hover: none), (pointer: coarse), (pointer: none) {
+    @slot;
+  }
+}
 
 @theme {
   /* Quiet Ledger: 흰 바탕·먹색 글자·1px 선. 강조 파랑은 오늘·선택·초점에만 쓴다(캔버스 Tokens 보드). */
@@ -655,12 +661,12 @@
     bottom: calc(var(--keyboard-inset, 0px) + 3rem);
     padding-bottom: 0.5rem;
   }
-  /* 수업 녹음 칸도 서식 줄 위로, 수업 막대가 있는 관리자 노트는 그 막대(7.5rem) 위로 올린다. */
+  /* 수업 녹음 칸도 서식 줄 위로, 수업 막대가 있는 관리자 노트는 실측한 막대 위로 올린다. */
   html[data-editor-dock] .lesson-recording-dock {
     bottom: calc(var(--keyboard-inset, 0px) + 3.75rem);
   }
   html[data-editor-dock] .lesson-recording-dock-above-bar {
-    bottom: calc(var(--keyboard-inset, 0px) + 10.5rem);
+    bottom: calc(var(--keyboard-inset, 0px) + 3.5rem + var(--lesson-live-height));
   }
 }
 

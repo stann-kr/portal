@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { QnaListContextLink, QnaListTopBar } from "@/components/qna/QnaListContextLink";
-import { getQnaThreads } from "@/lib/actions/qna";
+import { getQnaThreadList } from "@/lib/actions/qna";
 import { ThreadList } from "@/components/qna/ThreadList";
 import type { QnaStatus } from "@/db/schema";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -18,17 +18,7 @@ import { buildQnaListHref, resolveQnaFilter } from "@/lib/qna-routes";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search";
 import { firstSearchValue } from "@/lib/portal-location";
 
-/** 받은 질문에 나온 학생(이름순). 이름이 없으면 이메일 앞부분. */
-function buildQnaStudentOptions(threads: ReadonlyArray<{ studentId: string | null | undefined; studentName: string | null | undefined; studentEmail: string | null | undefined }>) {
-  const options = new Map<string, string>();
-  for (const thread of threads) {
-    if (!thread.studentId || options.has(thread.studentId)) continue;
-    options.set(thread.studentId, thread.studentName?.trim() || thread.studentEmail?.split("@")[0] || "이름 미등록");
-  }
-  return [...options].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label, "ko"));
-}
-
-type RawThread = Awaited<ReturnType<typeof getQnaThreads>>[number];
+type RawThread = Awaited<ReturnType<typeof getQnaThreadList>>["threads"][number];
 
 type QnaThreadItem = {
   id: string;
@@ -39,6 +29,7 @@ type QnaThreadItem = {
   studentId: string | null | undefined;
   studentName: string | null | undefined;
   studentEmail: string | null | undefined;
+  studentArchived?: boolean;
   searchPreview?: string;
 };
 
@@ -60,9 +51,8 @@ export default async function QnaPage({
   );
   const filter = resolveQnaFilter(query.qnaStatus);
   const search = normalizeDocumentSearchQuery(query.qnaQuery);
-  const rawThreads = await getQnaThreads(search);
-  // 관리자 학생 필터: 받은 질문의 학생만 고를 수 있고, 목록에 없는 값은 전체로 돌아간다.
-  const studentOptions = isAdmin ? buildQnaStudentOptions(rawThreads) : [];
+  const { threads: rawThreads, studentOptions } = await getQnaThreadList(search);
+  // 관리자 학생 필터는 검색 결과와 독립적으로 받은 질문에 등장한 학생만 허용한다.
   const requestedStudent = isAdmin ? firstSearchValue(query.qnaStudent) : null;
   const student = studentOptions.some((option) => option.id === requestedStudent) ? requestedStudent : null;
   const listHref = buildQnaListHref(parentReturnTo, filter, search, student);

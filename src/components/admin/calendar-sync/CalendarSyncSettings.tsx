@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import type { CalendarSyncOverview } from "@/lib/actions/calendarSync";
 import { googleOAuthResultMessage, type GoogleOAuthResult } from "@/lib/calendar-sync/google-oauth-result";
@@ -22,15 +22,9 @@ export function CalendarSyncSettings({
   result: GoogleOAuthResult | null;
 }) {
   const { availability, connections, students, groups } = overview;
-  const encryptionNoticeId = useId();
-  const googleNoticeId = useId();
+  const unavailableId = useId();
   const [banner, setBanner] = useState(result);
   const googleEnabled = availability.encryptionConfigured && availability.googleConfigured;
-  const googleOffReason = [
-    !availability.encryptionConfigured ? encryptionNoticeId : null,
-    !availability.googleConfigured ? googleNoticeId : null,
-  ].filter(Boolean).join(" ");
-
   useEffect(() => {
     // callback 결과는 한 번만 보이고, 새로고침·공유 주소에는 남기지 않는다.
     const url = new URL(window.location.href);
@@ -55,25 +49,28 @@ export function CalendarSyncSettings({
             type="button"
             aria-label="알림 닫기"
             onClick={() => setBanner(null)}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-7"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:size-7"
           >
             <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
       ) : null}
 
-      {!availability.encryptionConfigured || !availability.googleConfigured ? (
-        <div className="flex flex-col gap-2">
-          {!availability.encryptionConfigured ? (
-            <p id={encryptionNoticeId} className={cn(NOTICE_CLASS, "border-warning-border bg-warning-muted text-foreground")}>
-              {CALENDAR_SYNC_MESSAGES.encryptionMissing}
-            </p>
-          ) : null}
-          {!availability.googleConfigured ? (
-            <p id={googleNoticeId} className={cn(NOTICE_CLASS, "border-warning-border bg-warning-muted text-foreground")}>
-              {CALENDAR_SYNC_MESSAGES.googleMissing}
-            </p>
-          ) : null}
+      {!googleEnabled ? (
+        <div className={cn(NOTICE_CLASS, "border-warning-border bg-warning-muted text-foreground")}>
+          <p id={unavailableId}>
+            서버 설정이 필요해 {availability.encryptionConfigured ? "Google" : "Google·iCloud"} 캘린더를 연결할 수 없습니다.
+          </p>
+          <details className="group">
+            <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 rounded-sm text-ui touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+              필요한 서버 설정
+            </summary>
+            <div className="flex flex-col gap-1 break-words text-ui [overflow-wrap:anywhere]">
+              {!availability.encryptionConfigured ? <p>{CALENDAR_SYNC_MESSAGES.encryptionMissing}</p> : null}
+              {!availability.googleConfigured ? <p>{CALENDAR_SYNC_MESSAGES.googleMissing}</p> : null}
+            </div>
+          </details>
         </div>
       ) : null}
 
@@ -95,7 +92,7 @@ export function CalendarSyncSettings({
                 Google 계정 연결
               </a>
             ) : (
-              <Button type="button" disabled aria-describedby={googleOffReason || undefined} className={cn(ACTION_BUTTON_CLASS, "w-full md:w-auto")}>
+              <Button type="button" disabled aria-describedby={unavailableId} className={cn(ACTION_BUTTON_CLASS, "w-full md:w-auto")}>
                 Google 계정 연결
               </Button>
             )}
@@ -103,7 +100,7 @@ export function CalendarSyncSettings({
         </div>
         <ICloudConnectForm
           disabled={!availability.encryptionConfigured}
-          describedBy={!availability.encryptionConfigured ? encryptionNoticeId : undefined}
+          describedBy={!availability.encryptionConfigured ? unavailableId : undefined}
         />
       </section>
 

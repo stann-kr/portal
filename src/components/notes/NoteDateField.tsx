@@ -27,7 +27,7 @@ export function NoteDateField({
   disabled?: boolean;
 }) {
   return (
-    <span className="relative -mx-1.5 inline-flex min-h-11 items-center md:min-h-0">
+    <span className="relative -mx-1.5 inline-flex min-h-11 items-center md:fine-hover:min-h-0">
       <input
         id={id}
         name={name}

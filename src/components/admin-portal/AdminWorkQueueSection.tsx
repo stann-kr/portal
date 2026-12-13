@@ -403,9 +403,9 @@ export function AdminWorkQueueSection({
                           else ackButtons.current.delete(assignment.id);
                         }}
                         type="button"
-                        aria-label={`${title} 확인함으로 표시`}
+                        aria-label={`${displayStudent(assignment)} ${title} 확인함으로 표시`}
                         onClick={() => acknowledge(assignment, title)}
-                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:mr-1 md:h-7"
+                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:mr-1 md:fine-hover:h-7"
                       >
                         <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
                         확인

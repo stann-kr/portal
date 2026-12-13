@@ -398,7 +398,7 @@ function QuestionList({
           <div className="flex min-w-0 flex-col gap-1">
             <Link
               href={questionHref(question.threadId)}
-              className="truncate rounded-sm text-body font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="truncate rounded-sm text-body font-medium text-foreground underline-offset-2 touch:min-h-11 touch:leading-[44px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {question.threadTitle}
             </Link>

@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
+import { BookOpen, ChevronDown, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
 import { PostChannelMove, type PostChannelOption } from "@/components/community/PostChannelMove";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
@@ -87,6 +87,7 @@ export function PostDetailClient({
   const [seekAnnouncement, setSeekAnnouncement] = useState({ text: "", nonce: 0 });
   const playerRegionRef = useRef<HTMLElement>(null);
   const [readersOpen, setReadersOpen] = useState(false);
+  const channelTriggerRef = useRef<HTMLButtonElement>(null);
   const [movingChannel, setMovingChannel] = useState(false);
   // 학생이 남의 게시물을 열면 처음 한 번 읽음으로 남긴다(서버가 글쓴이·관리자·휴지통을 다시 거른다).
   // 기록 실패는 읽기 화면에 영향을 주지 않는다.
@@ -224,7 +225,7 @@ export function PostDetailClient({
       <MobileTopBar title={boardLabel} back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
       <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
-        <Link href={returnTo} className="text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">커뮤니티</Link>
+        <Link href={returnTo} className="inline-flex items-center text-secondary-foreground touch:min-h-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">커뮤니티</Link>
         <span aria-hidden="true" className="text-faint">/</span>
         <span className="text-secondary-foreground">{boardLabel}</span>
       </nav>
@@ -239,13 +240,15 @@ export function PostDetailClient({
                 {canMoveChannel ? (
                   <button
                     type="button"
+                    ref={channelTriggerRef}
                     onClick={() => setMovingChannel((value) => !value)}
                     disabled={isBusy}
                     aria-expanded={movingChannel}
                     aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
-                    className="rounded-sm text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex items-center gap-1 rounded-sm text-secondary-foreground underline-offset-4 touch:min-h-11 touch:min-w-11 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     # {channelName ?? post.category}
+                    <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
                   </button>
                 ) : (
                   <span className="text-secondary-foreground"># {channelName ?? post.category}</span>
@@ -306,7 +309,10 @@ export function PostDetailClient({
           version={post.version}
           currentSlug={post.category}
           channels={channels}
-          onClose={() => setMovingChannel(false)}
+          onClose={() => {
+            setMovingChannel(false);
+            channelTriggerRef.current?.focus({ preventScroll: true });
+          }}
         />
       ) : null}
 

@@ -27,8 +27,8 @@ export function GuideShell({ pages, canManage, children }: { pages: readonly Gui
   const pathname = usePathname() ?? GUIDE_ROOT;
   if (pages.length === 0 || isGuideEditPath(pathname)) return <>{children}</>;
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1120px] flex-col gap-5 md:flex-row md:gap-12 md:mx-auto">
+    <div className="@container/guide px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+      <div className="flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto">
         <GuidePageNav pages={pages} currentId={currentGuidePageId(pathname, pages)} canManage={canManage} />
         <div className="flex min-w-0 max-w-[760px] flex-1 flex-col">{children}</div>
       </div>

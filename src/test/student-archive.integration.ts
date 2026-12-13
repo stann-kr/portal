@@ -466,7 +466,18 @@ test("업무함 질문은 열린 질문만, 수강 중인 학생 것만 관리�
   await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date() }).where(eq(profiles.id, "student-a"));
   assert.deepEqual((await qnaActions.getOpenQnaThreadsForWorkQueue()).map((thread) => thread.id), ["qna-c-open"], "수강 종료한 학생 질문은 뺀다");
 
+  const history = await qnaActions.getQnaThreads();
+  assert.equal(history.find((row) => row.id === "qna-a")?.studentArchived, true);
+  assert.equal(history.find((row) => row.id === "qna-c-open")?.studentArchived, false);
+  assert.equal(history.some((row) => "studentStatus" in row), false);
+  const filtered = await qnaActions.getQnaThreadList("일치하지 않는 검색어");
+  assert.deepEqual(filtered.threads, []);
+  assert.match(filtered.studentOptions.find((option) => option.id === "student-a")?.label ?? "", /수강 종료/u);
   activeSession = createSession("student-c", "student");
+  const { threads: mine, studentOptions } = await qnaActions.getQnaThreadList();
+  assert.deepEqual(studentOptions, []);
+  assert.ok(mine.length > 0);
+  assert.ok(mine.every((row) => row.studentId === "student-c" && !("studentArchived" in row) && !("studentStatus" in row)));
   await assert.rejects(qnaActions.getOpenQnaThreadsForWorkQueue(), /Admin only/);
 });
 

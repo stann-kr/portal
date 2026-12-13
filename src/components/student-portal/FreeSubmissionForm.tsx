@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DraftStatus } from "@/components/editor/DraftStatus";
@@ -37,7 +37,7 @@ type FreeSubmissionDraft = { mediaUrl: string; text: string };
 type StoredFreeSubmissionDraft = FreeSubmissionDraft & { operationId?: string };
 
 const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body";
+  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 
 interface FreeSubmissionFormProps {
   /** 지금 학생(작성자) ID. 초안을 계정별로 격리한다. */
@@ -66,6 +66,8 @@ export function FreeSubmissionForm({
   onCancel,
   className,
 }: FreeSubmissionFormProps) {
+  const fallbackRef = useRef<HTMLInputElement>(null);
+  const linkRef = inputRef ?? fallbackRef;
   const editing = submission !== null;
   const initial: FreeSubmissionDraft = {
     mediaUrl: submission?.mediaUrl ?? "",
@@ -81,6 +83,7 @@ export function FreeSubmissionForm({
   const applyDraft = (saved: StoredFreeSubmissionDraft) => {
     setMediaUrl(typeof saved.mediaUrl === "string" ? saved.mediaUrl : initial.mediaUrl);
     setText(typeof saved.text === "string" ? saved.text : initial.text);
+    setEmptyError(false);
     setOperationId(parseCreationOperationId(saved.operationId) ?? createCreationOperationId());
     setShowResult(false);
   };
@@ -144,7 +147,7 @@ export function FreeSubmissionForm({
   const saveDraft = (next: FreeSubmissionDraft) => {
     dismissStaleNotice();
     setShowResult(false);
-    setEmptyError(false);
+    if (next.mediaUrl.trim() || next.text.trim()) setEmptyError(false);
     setSubmitted(false);
     const nextOperationId = createCreationOperationId();
     setOperationId(nextOperationId);
@@ -153,6 +156,7 @@ export function FreeSubmissionForm({
   };
   const mediaId = `${idPrefix}-media-url`;
   const textId = `${idPrefix}-text`;
+  const errorId = `${idPrefix}-empty-error`;
   const headingId = `${idPrefix}-heading`;
   const disabled = !draft.loaded || isPending;
   const error = emptyError ? FREE_SUBMISSION_EMPTY_ERROR : showResult ? state.error : undefined;
@@ -177,6 +181,7 @@ export function FreeSubmissionForm({
         if (!mediaUrl.trim() && !text.trim()) {
           event.preventDefault();
           setEmptyError(true);
+          linkRef.current?.focus();
           return;
         }
         draft.flush();
@@ -187,7 +192,7 @@ export function FreeSubmissionForm({
       {editing ? null : <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />}
       <div className="flex flex-col gap-0.5">
         <h2 id={headingId} className="text-ui font-semibold text-secondary-foreground">
-          {editing ? "제출 수정" : "새 제출"}
+          {editing ? "제출 수정" : "자유 제출"}
         </h2>
         <p className="text-xs leading-[18px] text-muted-foreground md:leading-4">
           링크나 글 중 하나 이상을 넣어 주세요.{editing ? "" : " 받은 과제와 별도로 자유롭게 제출합니다."}
@@ -197,7 +202,7 @@ export function FreeSubmissionForm({
       <div className="flex flex-col gap-1.5">
         <label htmlFor={mediaId} className="text-xs text-muted-foreground">링크 (선택)</label>
         <Input
-          ref={inputRef}
+          ref={linkRef}
           id={mediaId}
           name="mediaUrl"
           type="url"
@@ -210,7 +215,8 @@ export function FreeSubmissionForm({
             saveDraft({ mediaUrl: event.target.value, text });
           }}
           disabled={disabled}
-          aria-describedby={`${mediaId}-help`}
+          aria-invalid={emptyError || undefined}
+          aria-describedby={`${mediaId}-help${emptyError ? ` ${errorId}` : ""}`}
           className="h-12 px-3.5 md:h-10 md:px-3"
         />
         <p id={`${mediaId}-help`} className="text-xs leading-[18px] text-muted-foreground md:leading-4">
@@ -231,7 +237,8 @@ export function FreeSubmissionForm({
           maxLength={ASSIGNMENT_TEXT_MAX_LENGTH}
           placeholder="연습한 내용, 느낀 점, 질문을 적어 주세요."
           disabled={disabled}
-          aria-describedby={`${textId}-help`}
+          aria-invalid={emptyError || undefined}
+          aria-describedby={`${textId}-help${emptyError ? ` ${errorId}` : ""}`}
           className={TEXTAREA_CLASS}
         />
         <p id={`${textId}-help`} className="text-xs text-muted-foreground">
@@ -254,7 +261,7 @@ export function FreeSubmissionForm({
           </Button>
         ) : null}
       </div>
-      {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
+      {error ? <p id={emptyError ? errorId : undefined} role="alert" className="text-ui text-destructive">{error}</p> : null}
       {submitted && !editing ? <p role="status" className="text-ui text-success">제출했습니다.</p> : null}
       <DraftStatus
         {...draft}

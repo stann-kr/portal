@@ -29,6 +29,7 @@ import { formatAnalysisClock } from "@/lib/mix-analysis";
 import { getRequestNow } from "@/lib/request-time";
 import { formatTimestamp } from "@/lib/utils/format";
 import { formatTimeRange } from "@/lib/time-range";
+import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
 import { ArchivedRecordRow } from "./ArchivedRecordRow";
 import { ArchivedStudentBanner } from "./ArchivedStudentBanner";
@@ -86,7 +87,7 @@ function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
 }
 
 const BREADCRUMB_LINK_CLASS =
-  "rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center rounded-sm text-muted-foreground touch:min-h-11 touch:min-w-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function AssignmentBody({ record }: { record: ArchivedAssignmentRecord }) {
   return (
@@ -188,7 +189,7 @@ export default async function ArchivedStudentDetailPage({
         </header>
 
         <div className="flex flex-col">
-          <nav aria-label="기록" className="scroll-row flex gap-5 overflow-x-auto border-b border-border text-body">
+          <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto border-b border-border text-body">
             {TABS.map(({ key, label }) => {
               const isActive = key === activeTab;
               return (
@@ -197,7 +198,7 @@ export default async function ArchivedStudentDetailPage({
                   href={buildArchivedStudentHref(student.id, key)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-9",
+                    "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
                     isActive
                       ? "font-medium text-foreground after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -213,7 +214,7 @@ export default async function ArchivedStudentDetailPage({
                 </Link>
               );
             })}
-          </nav>
+          </ActiveTabRow>
 
           {records.tab === "digging" ? (
             records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (

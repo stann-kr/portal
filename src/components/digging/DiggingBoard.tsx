@@ -197,7 +197,7 @@ function EditableCell({
 
   // 표 칸은 글자처럼 보이다가 누르면 바로 고친다. 카드 칸은 터치 높이 44와 16px 글자(확대 방지)를 쓴다.
   const fieldClass = cn(
-    "w-full min-w-0 bg-transparent outline-none placeholder:text-faint transition-colors duration-[var(--duration-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none",
+    "w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground transition-colors duration-[var(--duration-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none",
     table ? "h-11 rounded-sm px-1 hover:bg-sidebar focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] rounded-touch px-2 text-base hover:bg-sidebar",
     emphasis ? cn("font-medium text-foreground", !table && "font-semibold") : table ? "text-secondary-foreground" : "text-foreground",
   );
@@ -228,13 +228,13 @@ function EditableCell({
   if (columnType === "select") {
     // 보이는 것은 칩, 실제 조작은 칸 높이(44)를 덮는 투명한 기본 select가 맡는다.
     return withStatus(
-      <span className="relative inline-flex h-11 max-w-full items-center rounded-sm has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring">
+      <span className="relative inline-flex h-11 max-w-full items-center rounded-sm touch:min-w-11 has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring">
         <span
           aria-hidden="true"
           className={cn(
             "inline-flex max-w-full items-center truncate rounded-sm px-2",
             table ? "h-[22px] text-xs" : "h-6 text-ui",
-            text ? selectChipClass(text) : "text-faint",
+            text ? selectChipClass(text) : "text-muted-foreground",
           )}
         >
           {text || "—"}
@@ -382,6 +382,7 @@ export function DiggingBoard({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [rangeOpen, setRangeOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [collapsedDates, setCollapsedDates] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
@@ -529,23 +530,52 @@ export function DiggingBoard({
 
   const columnCount = columns.length + (readonly ? 0 : 1);
   const tableMinWidth = Math.max(860, columns.length * 120 + (readonly ? 0 : 56));
-  const emptyMessage = tracks.length === 0
+  const hasTracks = tracks.length > 0;
+  const showFilters = hasTracks || searching || Boolean(dateFrom || dateTo);
+  const emptyMessage = !hasTracks
     ? "아직 추가된 트랙이 없습니다."
     : searching && rangeTrackCount > 0 ? `‘${searchQuery.trim()}’에 맞는 트랙이 없습니다.` : "선택한 기간에 트랙이 없습니다.";
+
+  const empty = (
+    <div className="flex flex-col items-center gap-3 text-ui text-muted-foreground">
+      <p>{emptyMessage}</p>
+      {showFilters ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setDateFrom("");
+            setDateTo("");
+            setSearchQuery("");
+            setRangeOpen(false);
+            searchRef.current?.focus();
+          }}
+        >
+          필터 초기화
+        </Button>
+      ) : !readonly ? (
+        <Button type="button" onClick={() => setAddOpen(true)}>
+          <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+          첫 트랙 추가
+        </Button>
+      ) : null}
+    </div>
+  );
 
   // 트랙 글자 검색: 날짜 필터 옆. 입력하는 대로 거르고 "12곡 중 3곡"을 보인다. 좁은 화면은 16px 글자(확대 방지).
   const trackSearch = (
     <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
-      <label className="flex h-11 items-center gap-2 rounded-touch border border-border px-2.5 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring md:h-8 md:w-60 md:rounded-md">
+      <label className="flex h-11 items-center gap-2 rounded-touch border border-border px-2.5 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring md:fine-hover:h-8 md:w-60 md:rounded-md">
         <Search className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         <span className="sr-only">트랙 찾기</span>
         <input
+          ref={searchRef}
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="제목·아티스트·메모로 찾기"
           enterKeyHint="search"
-          className="min-w-0 flex-1 border-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-body"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent text-base touch:min-h-11 text-foreground outline-none placeholder:text-muted-foreground md:fine-hover:text-body"
         />
       </label>
       <span role="status" className="text-xs text-muted-foreground empty:hidden md:whitespace-nowrap">
@@ -622,42 +652,46 @@ export function DiggingBoard({
     <div className="@container flex flex-col gap-3 md:gap-6">
       {mobileTopBar && !readonly ? <MobileTopBar title="디깅 보드" back={mobileBack} actions={topBarActions} /> : null}
 
-      {/* 머리: 넓은 화면은 제목(왼쪽)과 기간·컬럼·트랙 추가(오른쪽)가 한 줄, 좁은 화면은 기간 입력만 보인다. */}
+      {/* 검색과 기간은 한 벌만 그려 폭이 바뀌어도 값과 초점을 보존한다. */}
       <div className="relative flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4">
         {heading ? <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">{heading}</div> : null}
-        {!readonly ? (
-          <div className="hidden min-w-0 flex-wrap gap-2 md:flex md:items-center">
-            {trackSearch}
-            <Button
-              ref={rangeTriggerRef}
-              type="button"
-              variant="outline"
-              aria-expanded={rangeOpen}
-              aria-controls={rangeId}
-              onClick={() => setRangeOpen((open) => !open)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && rangeOpen) {
-                  event.preventDefault();
-                  setRangeOpen(false);
-                }
-              }}
-              className="px-2.5 text-secondary-foreground"
-            >
-              <CalendarRange className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-              {rangeLabel}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setManageOpen(true)} className="px-2.5 text-secondary-foreground">
-              컬럼
-            </Button>
-            <Button type="button" onClick={() => setAddOpen(true)}>
-              <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-              트랙 추가
-            </Button>
-          </div>
-        ) : null}
-        {/* 넓은 화면 학생 보기는 도구 줄 안에 검색을 둔다. 좁은 화면·관리자 보기는 기간 입력 앞에 둔다. */}
-        <div className={cn(!readonly && "md:hidden")}>{trackSearch}</div>
-        {dateRange}
+        <div className="flex min-w-0 flex-col gap-3 md:ml-auto md:flex-row md:flex-wrap md:items-end md:gap-2">
+          {showFilters ? trackSearch : null}
+          {!readonly ? (
+            <div className="hidden flex-wrap items-center gap-2 md:flex">
+              {showFilters ? (
+                <Button
+                  ref={rangeTriggerRef}
+                  type="button"
+                  variant="outline"
+                  aria-expanded={rangeOpen}
+                  aria-controls={rangeId}
+                  onClick={() => setRangeOpen((open) => !open)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && rangeOpen) {
+                      event.preventDefault();
+                      setRangeOpen(false);
+                    }
+                  }}
+                  className="px-2.5 text-secondary-foreground"
+                >
+                  <CalendarRange className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                  {rangeLabel}
+                </Button>
+              ) : null}
+              <Button type="button" variant="outline" onClick={() => setManageOpen(true)} className="px-2.5 text-secondary-foreground">
+                컬럼
+              </Button>
+              {hasTracks ? (
+                <Button type="button" onClick={() => setAddOpen(true)}>
+                  <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                  트랙 추가
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {showFilters ? dateRange : null}
+        </div>
       </div>
 
       {!readonly ? (
@@ -674,7 +708,7 @@ export function DiggingBoard({
       {/* 학생은 표의 최소 폭과 마우스 조건을 모두 만족할 때만 표로 고친다. 관리자 읽기 보기는 기존 배치다. */}
       <div className={cn("flex flex-col gap-3", readonly ? "md:hidden" : "@min-[860px]:fine-hover:hidden")}>
         {groupedTracks.length === 0 ? (
-          <p className="rounded-lg border border-muted px-4 py-12 text-center text-ui text-muted-foreground">{emptyMessage}</p>
+          <div className="rounded-lg border border-muted px-4 py-12 text-center">{empty}</div>
         ) : (
           groupedTracks.map(([date, dateRows]) => {
             const collapsed = collapsedDates.has(date);
@@ -797,7 +831,7 @@ export function DiggingBoard({
             <tbody>
               <tr>
                 <td colSpan={columnCount} className="px-2 py-16 text-center text-ui text-muted-foreground">
-                  {emptyMessage}
+                  {empty}
                 </td>
               </tr>
             </tbody>

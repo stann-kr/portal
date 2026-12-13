@@ -7,6 +7,12 @@ const at = (url: string) => {
   return { pathname: parsed.pathname, searchParams: parsed.searchParams };
 };
 
+test("이전 초안 보관함은 두 역할 모두 같은 이름으로 연다", () => {
+  for (const role of ["student", "admin"] as const) {
+    assert.deepEqual(resolveMobileTopBar(role, at("/dashboard/drafts")), { title: "이전 초안 보관함" });
+  }
+});
+
 test("학생 사이드바는 워크스페이스 보기와 상세 화면을 상위 메뉴로 표시한다", () => {
   assert.equal(resolveActiveNavItem("student", at("/dashboard/student")), "today");
   assert.equal(resolveActiveNavItem("student", at("/dashboard/student?section=workspace&view=daily")), "calendar");

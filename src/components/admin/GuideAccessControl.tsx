@@ -34,7 +34,7 @@ export function describeGuideAccess(setting: GuideAccessSetting, pageCount: numb
  * 세 칸 중 하나를 고르거나 페이지를 체크하면 바로 저장한다. 저장은 누른 순서대로 하나씩 보내고,
  * 하나라도 실패하면 서버에 저장된 값으로 화면을 되돌린다.
  */
-export function GuideAccessControl({ studentId, initial }: { studentId: string; initial: StudentGuideAccessView }) {
+export function GuideAccessControl({ studentId, studentName, initial }: { studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
   const [setting, setSetting] = useState<GuideAccessSetting>(initial.setting);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(initial.pageIds));
   const [pages, setPages] = useState(initial.pages);
@@ -112,6 +112,7 @@ export function GuideAccessControl({ studentId, initial }: { studentId: string; 
   return (
     <div className="mt-3 flex flex-col gap-3 md:mt-4 md:gap-4">
       <AccountStatusRow label="열람">{describeGuideAccess(setting, pages.length, openCount)}</AccountStatusRow>
+      {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고르면 바로 저장됩니다.</p> : null}
       <ChoiceGroup label="가이드 열람" labelHidden options={SETTING_OPTIONS} value={setting} onChange={changeSetting} variant="segment" />
       {hint ? <p className="text-xs leading-[18px] text-muted-foreground">{hint}</p> : null}
       {setting === "SELECTED" && pages.length > 0 ? (
@@ -123,7 +124,7 @@ export function GuideAccessControl({ studentId, initial }: { studentId: string; 
               <label
                 key={page.id}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2.5 border-b border-muted py-1.5 text-body md:min-h-8 md:text-ui",
+                  "flex min-h-11 cursor-pointer items-center gap-2.5 border-b border-muted py-1.5 text-body md:fine-hover:min-h-8 md:text-ui",
                   checked ? "text-foreground" : "text-secondary-foreground",
                 )}
               >

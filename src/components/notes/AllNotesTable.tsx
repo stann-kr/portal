@@ -17,7 +17,7 @@ export type AllNotesTableRow = NotesDatabaseRow & {
 };
 
 function ViewedText({ label }: { label: string | null }) {
-  return label ? <>{label}</> : <span className="text-muted-foreground/70">아직 안 봄</span>;
+  return label ? <>{label}</> : <span className="text-muted-foreground">아직 안 봄</span>;
 }
 
 export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[]; returnTo: string; now?: number }) {

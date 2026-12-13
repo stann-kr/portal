@@ -227,7 +227,7 @@ export function CommentThreads({
   };
 
   const replyButton = (rootId: string, sourceId: string, mention: PickedMention | null, rootName: string, sourceName: string, kind: "댓글" | "답글") => (
-    <div className="mt-0.5 flex h-6 items-center md:h-auto">
+    <div className="mt-0.5 flex h-6 items-center touch:h-11 md:h-auto">
       <button
         type="button"
         onClick={(event) => openReply(event.currentTarget, {
@@ -239,7 +239,7 @@ export function CommentThreads({
         })}
         aria-expanded={replyTarget?.sourceId === sourceId}
         aria-label={`${sourceName} ${kind}에 답글`}
-        className="-my-2.5 -ml-2 h-11 rounded-touch px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:font-semibold aria-expanded:text-foreground motion-reduce:transition-none md:my-0 md:-ml-1.5 md:h-7 md:rounded-md md:px-1.5 md:text-xs md:hover:bg-muted md:aria-expanded:bg-muted md:aria-expanded:font-normal"
+        className="-ml-2 h-11 rounded-touch fine-hover:-my-2.5 touch:min-w-11 px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:font-semibold aria-expanded:text-foreground motion-reduce:transition-none md:fine-hover:my-0 md:-ml-1.5 md:fine-hover:h-7 md:rounded-md md:px-1.5 md:text-xs md:hover:bg-muted md:aria-expanded:bg-muted md:aria-expanded:font-normal"
       >
         답글
       </button>

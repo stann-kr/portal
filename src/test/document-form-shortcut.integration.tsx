@@ -249,7 +249,13 @@ mock.module("@/lib/actions/categories", {
 });
 mock.module("@/lib/actions/qna", {
   namedExports: {
-    getQnaThreads: async (query = "") => { qnaSearchCalls.push(query); return qnaPageData; },
+    getQnaThreadList: async (query = "") => {
+      qnaSearchCalls.push(query);
+      return {
+        threads: qnaPageData,
+        studentOptions: notePageRole === "admin" ? [{ id: "student-1", label: "학생" }, { id: "student-2", label: "다른 학생 · 수강 종료" }] : [],
+      };
+    },
     getTrashedQnaThreads: async () => qnaTrashPageData,
     createQnaReply: async (...args: Parameters<typeof saveQnaReply>) => {
       actionCalls.qnaReply += 1;
@@ -647,7 +653,7 @@ test("Q&A 검색은 본문 미리보기·빈 결과에서도 검색과 상태·�
     assert.equal(back.searchParams.get("qnaQuery"), "EQ 리듬");
     assert.equal(back.searchParams.get("qnaStatus"), "ANSWERED");
     assert.equal(back.searchParams.get("returnTo"), parent);
-    const clear = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent === "검색 초기화")!;
+    const clear = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.getAttribute("aria-label") === "검색어 지우기")!;
     const clearUrl = new URL(clear.href, "https://portal.test");
     assert.equal(clearUrl.searchParams.has("qnaQuery"), false);
     assert.equal(clearUrl.searchParams.get("qnaStatus"), "ANSWERED");
@@ -655,6 +661,14 @@ test("Q&A 검색은 본문 미리보기·빈 결과에서도 검색과 상태·�
     await harness.rerender(await page("없는 내용"));
     assert.match(harness.container.textContent ?? "", /검색 조건에 맞는 대화가 없습니다/u);
     assert.equal(harness.container.querySelector<HTMLInputElement>('input[name="qnaQuery"][type="search"]')?.value, "없는 내용");
+    if (role === "admin") {
+      await harness.rerender(await QnaPage({ searchParams: Promise.resolve({ qnaQuery: "결과 없음", qnaStatus: "ANSWERED", qnaStudent: "student-1" }) }));
+      const reset = harness.container.querySelector<HTMLAnchorElement>('a[aria-label="검색어 지우기"]')!;
+      const resetUrl = new URL(reset.href, "https://portal.test");
+      assert.equal(resetUrl.searchParams.get("qnaStudent"), "student-1");
+      assert.equal(resetUrl.searchParams.get("qnaStatus"), "ANSWERED");
+      assert.equal(resetUrl.searchParams.has("qnaQuery"), false);
+    }
     await harness.rerender(await page(""));
     assert.equal(harness.container.querySelector<HTMLInputElement>('input[name="qnaQuery"][type="search"]')?.value, "");
   }
