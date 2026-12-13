@@ -6,6 +6,9 @@
 @import "../components/player/player.css";
 @import "../components/student-portal/unified-calendar.css";
 
+/* 화면이 넓어도 주 입력 장치가 터치라면 행 동작과 터치 영역을 그대로 둔다. */
+@custom-variant fine-hover (@media (hover: hover) and (pointer: fine));
+
 @theme {
   /* Quiet Ledger: 흰 바탕·먹색 글자·1px 선. 강조 파랑은 오늘·선택·초점에만 쓴다(캔버스 Tokens 보드). */
   --font-sans: var(--font-plex-sans), "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;

@@ -12,6 +12,8 @@ type ChipProps = {
   movable?: unknown;
   timeLabel?: unknown;
   timeRangeLabel?: unknown;
+  overlapCount?: number;
+  accessibleName?: string;
   /** 관리자 일정 "전체 학생"에서만 채우는 학생 이름. */
   studentLabel?: unknown;
 };
@@ -22,6 +24,14 @@ function isUnifiedItemType(value: unknown): value is UnifiedItemType {
 
 function CalendarEventChip({ arg }: { arg: EventContentArg }) {
   const props = arg.event.extendedProps as ChipProps;
+  if (props.overlapCount) {
+    return (
+      <span aria-hidden="true" className="calendar-chip calendar-chip-overlap">
+        <span>겹친 일정</span>
+        <strong>{props.overlapCount}개</strong>
+      </span>
+    );
+  }
   const itemType = isUnifiedItemType(props.itemType) ? props.itemType : null;
   const timeLabel = typeof props.timeLabel === "string" ? props.timeLabel : null;
   const timeRange = typeof props.timeRangeLabel === "string" ? props.timeRangeLabel : timeLabel;
@@ -34,7 +44,7 @@ function CalendarEventChip({ arg }: { arg: EventContentArg }) {
   // 주 보기의 시간 블록: 첫 줄에 점과 시간 범위, 둘째 줄에 제목.
   if (arg.view.type.startsWith("timeGrid") && !arg.event.allDay) {
     return (
-      <span className="calendar-chip calendar-chip-block" data-movable={movable}>
+      <span className="calendar-chip calendar-chip-block" data-movable={movable} aria-hidden={props.accessibleName ? true : undefined}>
         <span className="calendar-chip-line">
           {dot}
           {timeRange ? <span className="calendar-chip-time">{timeRange}</span> : null}
@@ -46,7 +56,7 @@ function CalendarEventChip({ arg }: { arg: EventContentArg }) {
   }
 
   return (
-    <span className="calendar-chip" data-movable={movable}>
+    <span className="calendar-chip" data-movable={movable} aria-hidden={props.accessibleName ? true : undefined}>
       {dot}
       {timeLabel && !arg.event.allDay ? <span className="calendar-chip-time">{timeLabel}</span> : null}
       {studentChip}
@@ -61,5 +71,11 @@ function CalendarEventChip({ arg }: { arg: EventContentArg }) {
  */
 export function renderCalendarEventContent(arg: EventContentArg) {
   if (arg.isMirror && !isUnifiedItemType((arg.event.extendedProps as ChipProps).itemType)) return true;
-  return <CalendarEventChip arg={arg} />;
+  const { accessibleName } = arg.event.extendedProps as ChipProps;
+  return (
+    <>
+      {accessibleName ? <span className="sr-only">{accessibleName}</span> : null}
+      <CalendarEventChip arg={arg} />
+    </>
+  );
 }

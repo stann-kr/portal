@@ -18,10 +18,10 @@ import { Input } from "@/components/ui/input";
 import { AddTrackDialog } from "./AddTrackDialog";
 import { ColumnManager } from "./ColumnManager";
 import { InlineAddRow } from "./InlineAddRow";
+import { createTrackEdits, useTrackCell, type TrackEdits } from "./useTrackCell";
 import { StarRating } from "./StarRating";
 import { CamelotPicker } from "./CamelotPicker";
 import {
-  updateDiggingTrackValue,
   deleteDiggingTrack,
   restoreDiggingTrack,
   type DeletedDiggingTrack,
@@ -112,6 +112,7 @@ function EditableCell({
   columnName,
   columnType,
   value: initialValue,
+  edits,
   options,
   readonly,
   variant,
@@ -123,22 +124,16 @@ function EditableCell({
   columnName: string;
   columnType: DiggingColumnType;
   value: unknown;
+  edits: TrackEdits;
   options?: string | null;
   readonly?: boolean;
   variant: CellVariant;
   /** 트랙명처럼 행을 대표하는 값 */
   emphasis?: boolean;
   /** 저장이 확정된 값을 보드의 트랙 상태에도 반영한다(링크 열기·설명 이름이 새 값을 쓴다). */
-  onSaved?: (trackId: string, columnId: string, value: unknown) => void;
+  onSaved: (trackId: string, columnId: string, value: unknown) => void;
 }) {
-  const [value, setValue] = useState(initialValue);
-  const savedValueRef = useRef(initialValue);
-  // 마지막으로 저장을 요청한 값(응답을 기다리는 것 포함)과 그 순번. 진행 중에 다시 고른 값을 확정된 값과만 비교하면
-  // "9A 저장 중 → 원래 값 8A"가 같은 값으로 보여 보내지 않게 되고, 화면(8A)과 서버(9A)가 어긋난다.
-  const requestedValueRef = useRef(initialValue);
-  const requestSeqRef = useRef(0);
-  const [isPending, startTransition] = useTransition();
-  const [saveStatus, setSaveStatus] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+  const { value, saved, setValue, save, isPending, status } = useTrackCell(edits, trackId, columnId, initialValue, onSaved);
   const [editingLink, setEditingLink] = useState(false);
   const linkInputRef = useRef<HTMLInputElement>(null);
   const linkEditButtonRef = useRef<HTMLButtonElement>(null);
@@ -146,35 +141,6 @@ function EditableCell({
   useEffect(() => {
     if (editingLink) linkInputRef.current?.focus();
   }, [editingLink]);
-
-  const save = useCallback(
-    (newVal: unknown) => {
-      // 포커스만 이동한 경우 같은 값을 다시 저장하지 않는다.
-      if (String(newVal ?? "") === String(requestedValueRef.current ?? "")) {
-        setValue(newVal);
-        return;
-      }
-      const seq = ++requestSeqRef.current;
-      requestedValueRef.current = newVal;
-      setValue(newVal);
-      setSaveStatus(null);
-      startTransition(async () => {
-        try {
-          await updateDiggingTrackValue(trackId, columnId, newVal);
-          savedValueRef.current = newVal;
-          onSaved?.(trackId, columnId, newVal);
-          if (seq === requestSeqRef.current) setSaveStatus({ kind: "success", message: `${columnName} 저장됨` });
-        } catch {
-          // 더 새 요청이 있으면 그 결과가 화면을 정한다. 마지막 요청이 실패했을 때만 확정된 값으로 되돌린다.
-          if (seq !== requestSeqRef.current) return;
-          requestedValueRef.current = savedValueRef.current;
-          setValue(savedValueRef.current);
-          setSaveStatus({ kind: "error", message: `${columnName}을 저장하지 못했습니다. 다시 시도해 주세요.` });
-        }
-      });
-    },
-    [columnId, columnName, onSaved, trackId],
-  );
 
   const parsedOptions = parseStoredDiggingOptions(options ?? null) ?? [];
   const text = typeof value === "string" ? value : value === null || value === undefined ? "" : String(value);
@@ -184,13 +150,13 @@ function EditableCell({
       {control}
       {/* 저장을 기다리는 동안 칸 오른쪽 위에 작은 회전 표시를 둔다. */}
       {isPending ? <ButtonSpinner className="pointer-events-none absolute right-1 top-1 size-3 text-muted-foreground" /> : null}
-      {saveStatus ? (
+      {status ? (
         <p
-          className={saveStatus.kind === "error" ? "mt-1 text-xs text-destructive" : "sr-only"}
-          role={saveStatus.kind === "error" ? "alert" : "status"}
+          className={status === "error" ? "mt-1 text-xs text-destructive" : "sr-only"}
+          role={status === "error" ? "alert" : "status"}
           aria-live="polite"
         >
-          {saveStatus.message}
+          {status === "error" ? `${columnName}을 저장하지 못했습니다. 다시 시도해 주세요.` : `${columnName} 저장됨`}
         </p>
       ) : null}
     </div>
@@ -345,7 +311,7 @@ function EditableCell({
             onBlur={(e) => { save(e.target.value); closeEditor(false); }}
             onKeyDown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
-              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(savedValueRef.current); closeEditor(true); }
+              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
             className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-floating outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
             style={{ zIndex: "var(--z-dropdown)" }}
@@ -403,6 +369,7 @@ export function DiggingBoard({
   // 컬럼은 서버가 소유하고 변경 뒤 router.refresh로 다시 받는다. 트랙은 편집 중 상태를 유지한다.
   const columns = initialColumns;
   const router = useRouter();
+  const [edits] = useState(createTrackEdits);
   const ownTracksState = useState<Track[]>(initialTracks);
   const [tracks, setTracks] = tracksState ?? ownTracksState;
   const handleCellSaved = useCallback((trackId: string, columnId: string, value: unknown) => {
@@ -652,14 +619,14 @@ export function DiggingBoard({
   );
 
   return (
-    <div className="flex flex-col gap-3 md:gap-6">
+    <div className="@container flex flex-col gap-3 md:gap-6">
       {mobileTopBar && !readonly ? <MobileTopBar title="디깅 보드" back={mobileBack} actions={topBarActions} /> : null}
 
       {/* 머리: 넓은 화면은 제목(왼쪽)과 기간·컬럼·트랙 추가(오른쪽)가 한 줄, 좁은 화면은 기간 입력만 보인다. */}
       <div className="relative flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4">
         {heading ? <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">{heading}</div> : null}
         {!readonly ? (
-          <div className="hidden gap-2 md:flex md:items-center">
+          <div className="hidden min-w-0 flex-wrap gap-2 md:flex md:items-center">
             {trackSearch}
             <Button
               ref={rangeTriggerRef}
@@ -704,8 +671,8 @@ export function DiggingBoard({
       {mutationError ? <p className="text-ui text-destructive" role="alert">{mutationError}</p> : null}
       <UndoToast ref={undoButtonRef} toast={undoToast} onUndo={undoTrackDelete} onDismiss={() => setUndoToast(null)} />
 
-      {/* 좁은 화면: 날짜 묶음별 트랙 카드 */}
-      <div className="flex flex-col gap-3 md:hidden">
+      {/* 학생은 표의 최소 폭과 마우스 조건을 모두 만족할 때만 표로 고친다. 관리자 읽기 보기는 기존 배치다. */}
+      <div className={cn("flex flex-col gap-3", readonly ? "md:hidden" : "@min-[860px]:fine-hover:hidden")}>
         {groupedTracks.length === 0 ? (
           <p className="rounded-lg border border-muted px-4 py-12 text-center text-ui text-muted-foreground">{emptyMessage}</p>
         ) : (
@@ -758,6 +725,7 @@ export function DiggingBoard({
                                   value={track.values[column.id]}
                                   options={column.options}
                                   readonly={readonly}
+                                  edits={edits}
                                   variant="card"
                                   onSaved={handleCellSaved}
                                   emphasis={column.id === trackLabelColumn?.id}
@@ -803,7 +771,7 @@ export function DiggingBoard({
 
       {/* 넓은 화면: 날짜 묶음(rowgroup)별 표. relative: 표 안의 absolute 요소(머리칸의 sr-only 글자 등)가
           이 스크롤 칸 기준으로 놓여야 잘리고, 페이지 전체를 가로로 넓히지 않는다. */}
-      <div className="relative hidden overflow-x-auto md:block">
+      <div className={cn("relative hidden overflow-x-auto", readonly ? "md:block" : "@min-[860px]:fine-hover:block")}>
         <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMinWidth }}>
           <thead>
             <tr className="border-b border-border">
@@ -864,6 +832,7 @@ export function DiggingBoard({
                                 value={track.values[column.id]}
                                 options={column.options}
                                 readonly={readonly}
+                                edits={edits}
                                 variant="table"
                                 emphasis={column.id === trackLabelColumn?.id}
                                 onSaved={handleCellSaved}

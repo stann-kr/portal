@@ -104,11 +104,11 @@ interface OverviewTabProps {
 }
 
 /**
- * 목록 행 끝의 수정·삭제 아이콘 버튼: 넓은 화면 32px·행 hover/focus 때 보임, 좁은 화면 44px·위쪽 막대
+ * 목록 행 끝의 수정·삭제 아이콘 버튼: 마우스가 있는 넓은 화면만 32px·행 hover/focus 때 보임. 터치는 44px, 모바일은 위쪽 막대
  * 더 보기의 "레슨·커리큘럼 편집"(`?edit=1`)일 때만 보임(MobileAdminStudentDetail 보드는 행에 아이콘이 없다).
  */
 const ROW_ICON_BUTTON_CLASS =
-  "size-11 shrink-0 rounded-touch opacity-100 transition-opacity md:size-8 md:rounded-md md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 aria-expanded:opacity-100";
+  "size-11 shrink-0 rounded-touch opacity-100 transition-opacity md:rounded-md md:fine-hover:size-8 md:fine-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100";
 
 const FIELD_LABEL_CLASS = "text-xs font-medium text-secondary-foreground";
 

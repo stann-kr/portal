@@ -21,13 +21,14 @@ export function OwnerlessLegacyDraftCleanup() {
   >([]);
   const [announcement, setAnnouncement] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (phase === "confirm") confirmRef.current?.focus();
+    // 목록이 바뀌어 다시 확인할 때도 Enter가 곧바로 삭제를 실행하지 않게 한다.
+    if (phase === "confirm") cancelRef.current?.focus();
     if (phase === "success" || phase === "error") statusRef.current?.focus();
-  }, [phase]);
+  }, [phase, candidates]);
 
   const beginCleanup = () => {
     const result = readOwnerlessLegacyLocalDocumentDrafts();
@@ -93,6 +94,12 @@ export function OwnerlessLegacyDraftCleanup() {
     <section
       className="mt-5 border-t border-border pt-4 motion-reduce:transition-none"
       aria-labelledby="ownerless-draft-cleanup-title"
+      onKeyDown={(event) => {
+        if (phase !== "confirm" || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelCleanup();
+      }}
     >
       <h2 id="ownerless-draft-cleanup-title" className="text-xs font-medium text-foreground">
         공유 기기 정리
@@ -105,12 +112,12 @@ export function OwnerlessLegacyDraftCleanup() {
         type="button"
         variant="ghost"
         size="sm"
-        className={`mt-2 h-auto whitespace-normal px-0 py-1 text-left text-destructive hover:bg-transparent max-md:min-h-11 ${REDUCED_MOTION_BUTTON_CLASS}`}
+        className={`mt-2 h-auto whitespace-normal px-0 py-1 text-left hover:bg-transparent max-md:min-h-11 ${REDUCED_MOTION_BUTTON_CLASS}`}
         onClick={beginCleanup}
         aria-expanded={phase === "confirm"}
         aria-controls="ownerless-draft-cleanup-confirmation"
       >
-        이 기기의 이전 포탈 초안 모두 지우기
+        이전 초안 확인
       </Button>
 
       {phase === "confirm" ? (
@@ -118,27 +125,28 @@ export function OwnerlessLegacyDraftCleanup() {
           id="ownerless-draft-cleanup-confirmation"
           className="mt-3 rounded-md border border-destructive/20 bg-destructive-muted p-3"
         >
-          <p className="text-xs leading-5 text-destructive">
+          <p id="ownerless-draft-cleanup-warning" className="text-xs leading-5 text-destructive">
             현재 계정과 연결되지 않은 이전 포탈 초안 {candidates.length}개를 이 기기에서만 삭제합니다.
             삭제한 내용은 복구할 수 없습니다.
           </p>
           <div className="mt-3 flex justify-end gap-2">
             <Button
+              ref={cancelRef}
               type="button"
               variant="ghost"
               size="sm"
+              aria-describedby="ownerless-draft-cleanup-warning"
               className={`max-md:h-11 ${REDUCED_MOTION_BUTTON_CLASS}`}
               onClick={cancelCleanup}
             >
               취소
             </Button>
             <Button
-              ref={confirmRef}
               type="button"
               size="sm"
               className={`bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:h-11 ${REDUCED_MOTION_BUTTON_CLASS}`}
               onClick={confirmCleanup}
-              aria-describedby="ownerless-draft-cleanup-status"
+              aria-describedby="ownerless-draft-cleanup-warning"
             >
               이전 초안 모두 삭제 확인
             </Button>

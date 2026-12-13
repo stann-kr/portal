@@ -1,0 +1,76 @@
+import { isUnifiedItemAllDay } from "@/lib/unified-item-views";
+import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
+import { weekStartKey } from "./calendar-dates";
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+// 주간 시간축은 시간당 48px이다. 짧은 칩도 이 높이를 차지하므로 실제 종료와 배치용 끝을 구분한다.
+export const WEEK_EVENT_MIN_HEIGHT = 15;
+const MIN_DISPLAY_DURATION = HOUR * WEEK_EVENT_MIN_HEIGHT / 48;
+
+/** FullCalendar의 시간축과 양옆 여백을 뺀 실제 요일 칸을 잰다. */
+export function weekColumnCapacity(width: number) {
+  return Math.max(1, Math.floor(width / 44));
+}
+
+export type WeekEventGroup = {
+  id: string;
+  start: Date;
+  end: Date;
+  items: UnifiedItem[];
+};
+
+/**
+ * 겹침이 끊기는 시각마다 새 구간을 시작한다. 한 구간에 항목이 많아도 동시에 필요한
+ * 열 수가 허용치 이하면 원래 칩과 끌기 동작을 유지한다. 종일 항목은 별도 줄이다.
+ */
+export function crowdedWeekGroups(items: readonly UnifiedItem[], day: string, capacity: number): WeekEventGroup[] {
+  const weekStart = Date.parse(`${weekStartKey(day)}T00:00:00+09:00`);
+  const weekEnd = weekStart + 7 * DAY;
+  const intervals = items.filter((item) => !isUnifiedItemAllDay(item)).map((item) => {
+    const start = item.date.getTime();
+    // 끝이 없는 칩은 달력의 defaultTimedEventDuration과 같은 한 시간이다.
+    const end = item.endDate ? new Date(item.endDate).getTime() : start + HOUR;
+    return { item, start, end: end > start ? end : start + HOUR };
+  }).filter(({ start, end }) => start < weekEnd && end > weekStart)
+    .sort((a, b) => a.start - b.start);
+
+  const groups: WeekEventGroup[] = [];
+  let members: UnifiedItem[] = [];
+  let activeEnds: number[] = [];
+  let start = 0;
+  let end = 0;
+  let displayEnd = 0;
+  let crowded = false;
+  const finish = () => {
+    if (crowded) {
+      groups.push({ id: `overlap:${start}`, start: new Date(start), end: new Date(end), items: members });
+    }
+  };
+  for (const interval of intervals) {
+    if (interval.start >= displayEnd || members.length === 0) {
+      finish();
+      members = [];
+      start = interval.start;
+      end = interval.end;
+      displayEnd = 0;
+      activeEnds = [];
+      crowded = false;
+    }
+    members.push(interval.item);
+    end = Math.max(end, interval.end);
+    // 자정을 넘는 일정의 마지막 칸도 최소 높이를 갖지만, 다음 날의 별도 열까지 밀지는 않는다.
+    const lastDay = weekStart + Math.floor((interval.end - 1 - weekStart) / DAY) * DAY;
+    const minEnd = Math.max(lastDay, interval.start) + MIN_DISPLAY_DURATION;
+    const visualEnd = Math.min(lastDay + DAY, Math.max(interval.end, minEnd));
+    displayEnd = Math.max(displayEnd, visualEnd);
+    // 용량을 넘은 뒤에는 다시 셀 필요가 없다. 끝과 다음 시작이 맞닿기만 하면 한 열을 재사용한다.
+    if (!crowded) {
+      activeEnds = activeEnds.filter((value) => value > interval.start);
+      activeEnds.push(visualEnd);
+      crowded = activeEnds.length > capacity;
+    }
+  }
+  finish();
+  return groups;
+}

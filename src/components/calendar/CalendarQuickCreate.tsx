@@ -5,10 +5,14 @@
  */
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Content as ModalContent } from "@radix-ui/react-dialog";
+import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { useOverlayFocus } from "@/components/ui/use-overlay-focus";
+import { useNarrowViewport } from "./useNarrowViewport";
 import { createCalendarEvent } from "@/lib/actions/calendarEvents";
 import { createGroupLesson, createLesson } from "@/lib/actions/lessons";
 import { CALENDAR_EVENT_TITLE_MAX_LENGTH } from "@/lib/calendar-event-contract";
@@ -99,9 +103,6 @@ const KIND_META: Record<CalendarQuickCreateKind, { label: string; submit: string
 
 const PANEL_WIDTH = 300;
 const VIEWPORT_GUTTER = 12;
-/** md(48rem)보다 좁으면 아래 시트. 경계값이 md 클래스와 겹치지 않게 같은 기준을 쓴다. */
-const SHEET_QUERY = "(max-width: 47.99rem)";
-
 export function CalendarQuickCreate({ selection, anchor, options, onCreated, onClose }: Props) {
   const router = useProgressRouter();
   const titleId = useId();
@@ -118,7 +119,9 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
   const [end, setEnd] = useState(defaults.end);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const sheet = useNarrowViewport();
+  const { captureFocus, restoreFocus } = useOverlayFocus();
+  const [position, setPosition] = useState<CSSProperties>({});
   const [kindChosen, setKindChosen] = useState(false);
   const studentChoices = options.studentChoices;
   const [chosenStudentId, setChosenStudentId] = useState("");
@@ -146,39 +149,57 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
     if (!kindChosen || !kinds.includes(kind)) setKind(defaults.kind);
   }
 
-  // 고른 칸 옆에 띄우되 화면 밖으로 나가지 않게 한다. 좁은 화면은 아래쪽 시트로 둔다.
+  // 폼 높이(오류·대상·종류), 회전, 화면 키보드가 바뀌어도 보이는 영역 안에 둔다.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!panel || window.matchMedia(SHEET_QUERY).matches) {
-      setPosition(null);
-      return;
-    }
-    const height = panel.offsetHeight;
-    if (!anchor) {
-      // 터치 선택이나 위쪽 막대의 만들기처럼 기준점이 없으면 화면 가운데 위쪽에 둔다.
+    const viewport = window.visualViewport;
+    const place = () => {
+      const width = viewport?.width || window.innerWidth;
+      const height = viewport?.height || window.innerHeight;
+      const y = viewport?.offsetTop ?? 0;
+      const maxHeight = Math.max(0, height - VIEWPORT_GUTTER * 2);
+      if (sheet) {
+        setPosition({ maxHeight, bottom: Math.max(0, window.innerHeight - height - y) });
+        return;
+      }
+      const x = viewport?.offsetLeft ?? 0;
+      const panelWidth = Math.min(PANEL_WIDTH, width - VIEWPORT_GUTTER * 2);
+      const panelHeight = Math.min(panel?.offsetHeight ?? 0, maxHeight);
+      const left = (anchor?.x ?? x + width / 2) - panelWidth / 2;
+      const below = anchor ? anchor.y + 8 : y + (height - panelHeight) / 3;
+      const bottomLimit = y + height - panelHeight - VIEWPORT_GUTTER;
+      const top = anchor && below > bottomLimit ? anchor.y - panelHeight - 8 : below;
       setPosition({
-        left: Math.max((window.innerWidth - PANEL_WIDTH) / 2, VIEWPORT_GUTTER),
-        top: Math.max((window.innerHeight - height) / 3, VIEWPORT_GUTTER),
+        left: Math.max(x + VIEWPORT_GUTTER, Math.min(left, x + width - panelWidth - VIEWPORT_GUTTER)),
+        top: Math.max(y + VIEWPORT_GUTTER, Math.min(top, bottomLimit)),
+        width: panelWidth,
+        maxHeight,
       });
-      return;
-    }
-    const left = Math.min(
-      Math.max(anchor.x - PANEL_WIDTH / 2, VIEWPORT_GUTTER),
-      window.innerWidth - PANEL_WIDTH - VIEWPORT_GUTTER,
-    );
-    const below = anchor.y + 8;
-    const top = below + height + VIEWPORT_GUTTER > window.innerHeight
-      ? Math.max(anchor.y - height - 8, VIEWPORT_GUTTER)
-      : below;
-    setPosition({ left, top });
-  }, [anchor, kind]);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (panel && !sheet) observer.observe(panel);
+    window.addEventListener("resize", place);
+    viewport?.addEventListener("resize", place);
+    viewport?.addEventListener("scroll", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      viewport?.removeEventListener("resize", place);
+      viewport?.removeEventListener("scroll", place);
+    };
+  }, [anchor, sheet]);
 
-  useLayoutEffect(() => {
+  const focusField = () => {
     (studentSelectRef.current ?? titleRef.current ?? panelRef.current)?.focus({ preventScroll: true });
-  }, []);
+  };
+  useLayoutEffect(() => {
+    if (!sheet) focusField();
+  }, [sheet]);
 
   // 바깥을 누르면 닫되, 입력한 제목이 있으면 실수로 잃지 않게 창을 유지한다.
   useLayoutEffect(() => {
+    if (sheet) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (pending || panelRef.current?.contains(event.target as Node)) return;
       if (kind !== "lesson" && title.trim()) {
@@ -189,7 +210,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
     };
     document.addEventListener("pointerdown", handlePointerDown, true);
     return () => document.removeEventListener("pointerdown", handlePointerDown, true);
-  }, [kind, onClose, pending, title]);
+  }, [kind, onClose, pending, sheet, title]);
 
   async function submit() {
     if (pending) return;
@@ -277,202 +298,237 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
     .join(" · ");
   const timeInput = "h-11 w-full rounded-touch border border-input bg-background px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:text-xs";
 
-  return (
-    <>
-      {/* 좁은 화면 시트 뒤 화면을 32% 어둡게. 누르면 바깥 누름과 같이 처리된다. */}
-      <div aria-hidden="true" data-state="open" className="portal-backdrop fixed inset-0 z-[var(--z-overlay)] bg-scrim md:hidden" />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        data-state="open"
-        className="calendar-quick-create portal-dialog fixed inset-x-0 bottom-0 z-[var(--z-overlay)] flex flex-col rounded-t-xl bg-background px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet focus-visible:outline-none md:inset-x-auto md:bottom-auto md:w-[300px] md:rounded-lg md:border md:border-border md:p-3.5 md:shadow-overlay"
-        style={position ? { left: position.left, top: position.top } : undefined}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && !pending) {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
-      >
-        <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-9 rounded-full bg-border md:hidden" />
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-          className="flex flex-col gap-4 md:gap-3"
-          aria-describedby={error ? errorId : undefined}
+  const form = (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+      className="flex flex-col gap-4 md:gap-3"
+      aria-describedby={error ? errorId : undefined}
+    >
+      <div className="flex items-center justify-between gap-3">
+        {sheet ? (
+          <DialogTitle className="pr-0 text-md font-semibold">{formatDayLong(defaults.dateKey)}에 만들기</DialogTitle>
+        ) : (
+          <h2 id={titleId} className="text-xs font-normal text-muted-foreground">{caption}</h2>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={pending}
+          aria-label="빠른 만들기 닫기"
+          className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 id={titleId} className="text-md font-semibold text-foreground md:text-xs md:font-normal md:text-muted-foreground">
-              <span className="md:hidden">{formatDayLong(defaults.dateKey)}에 만들기</span>
-              <span className="hidden md:inline">{caption}</span>
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={pending}
-              aria-label="빠른 만들기 닫기"
-              className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-            >
-              <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
-            </button>
-          </div>
+          <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
+        </button>
+      </div>
 
-          {studentChoices ? (
-            <label htmlFor={studentSelectId} className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
-              {groupChoices.length > 0 ? "대상" : "학생"}
-              <select
-                ref={studentSelectRef}
-                id={studentSelectId}
-                value={chosenStudentId}
-                onChange={(event) => {
-                  setChosenStudentId(event.target.value);
-                  setError(null);
+      {studentChoices ? (
+        <label htmlFor={studentSelectId} className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
+          {groupChoices.length > 0 ? "대상" : "학생"}
+          <select
+            ref={studentSelectRef}
+            id={studentSelectId}
+            value={chosenStudentId}
+            onChange={(event) => {
+              setChosenStudentId(event.target.value);
+              setError(null);
+            }}
+            required
+            aria-required="true"
+            aria-invalid={error !== null && !target ? true : undefined}
+            className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:text-xs"
+          >
+            <option value="">{groupChoices.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
+            {groupChoices.length > 0 ? (
+              <>
+                <optgroup label="그룹">
+                  {groupChoices.map((group) => (
+                    <option key={group.id} value={`${GROUP_CHOICE_PREFIX}${group.id}`}>{group.label} ({group.members.length}명)</option>
+                  ))}
+                </optgroup>
+                <optgroup label="학생">
+                  {studentChoices.map((student) => (
+                    <option key={student.id} value={student.id}>{student.label}</option>
+                  ))}
+                </optgroup>
+              </>
+            ) : studentChoices.map((student) => (
+              <option key={student.id} value={student.id}>{student.label}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {chosenGroup ? <p className="text-xs text-muted-foreground">{groupLessonNotice(chosenGroup)}</p> : null}
+
+      {kinds.length > 1 ? (
+        <div
+          role="radiogroup"
+          aria-label="만들 항목"
+          className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:h-8 md:rounded-md"
+          onKeyDown={(event) => {
+            // 라디오 묶음 규칙: 화살표로 고르고, 탭 정지는 선택된 항목 하나만 둔다.
+            const step = event.key === "ArrowRight" || event.key === "ArrowDown"
+              ? 1
+              : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            const next = kinds[(kinds.indexOf(kind) + step + kinds.length) % kinds.length];
+            setKind(next);
+            setKindChosen(true);
+            event.currentTarget.querySelector<HTMLElement>(`[data-kind="${next}"]`)?.focus();
+          }}
+        >
+          {kinds.map((candidate) => {
+            const checked = candidate === kind;
+            return (
+              <button
+                key={candidate}
+                type="button"
+                role="radio"
+                data-kind={candidate}
+                aria-checked={checked}
+                tabIndex={checked ? 0 : -1}
+                onClick={(event) => {
+                  setKind(candidate);
+                  setKindChosen(true);
+                  // 마우스로 고르면 바로 제목을 이어 쓰게 한다. 키보드 선택은 포커스를 그대로 둔다.
+                  if (event.detail > 0 && candidate !== "lesson") {
+                    requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
+                  }
                 }}
-                required
-                aria-required="true"
-                aria-invalid={error !== null && !target ? true : undefined}
-                className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:text-xs"
+                className={cn(
+                  "flex-1 rounded-touch text-md transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-sm md:text-xs",
+                  checked ? "bg-background font-medium text-foreground shadow-segment" : "text-secondary-foreground hover:text-foreground",
+                )}
               >
-                <option value="">{groupChoices.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
-                {groupChoices.length > 0 ? (
-                  <>
-                    <optgroup label="그룹">
-                      {groupChoices.map((group) => (
-                        <option key={group.id} value={`${GROUP_CHOICE_PREFIX}${group.id}`}>{group.label} ({group.members.length}명)</option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="학생">
-                      {studentChoices.map((student) => (
-                        <option key={student.id} value={student.id}>{student.label}</option>
-                      ))}
-                    </optgroup>
-                  </>
-                ) : studentChoices.map((student) => (
-                  <option key={student.id} value={student.id}>{student.label}</option>
-                ))}
-              </select>
+                {KIND_META[candidate].label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {showTitle ? (
+        <input
+          ref={titleRef}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={maxTitle}
+          placeholder={kind === "note" ? "새 노트 제목" : "일정 제목"}
+          aria-label={kind === "note" ? "노트 제목" : "일정 제목"}
+          className="h-[52px] w-full rounded-none border-0 border-b-[1.5px] border-foreground bg-transparent px-0.5 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none md:h-9 md:border-b md:border-border md:text-md md:focus:border-foreground"
+        />
+      ) : null}
+
+      {kind !== "note" ? (
+        <div className="flex flex-col gap-3 md:gap-2">
+          <label className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
+            시작
+            <input
+              type="datetime-local"
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+              required
+              className={timeInput}
+            />
+          </label>
+          {kind === "event" ? (
+            <label className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
+              종료
+              <input
+                type="datetime-local"
+                value={end}
+                min={start}
+                onChange={(event) => setEnd(event.target.value)}
+                className={timeInput}
+              />
             </label>
           ) : null}
-          {chosenGroup ? <p className="text-xs text-muted-foreground">{groupLessonNotice(chosenGroup)}</p> : null}
+        </div>
+      ) : (
+        <p className="text-ui text-muted-foreground md:text-xs">이 날짜의 노트를 만들고 바로 이어서 씁니다.</p>
+      )}
 
-          {kinds.length > 1 ? (
-            <div
-              role="radiogroup"
-              aria-label="만들 항목"
-              className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:h-8 md:rounded-md"
-              onKeyDown={(event) => {
-                // 라디오 묶음 규칙: 화살표로 고르고, 탭 정지는 선택된 항목 하나만 둔다.
-                const step = event.key === "ArrowRight" || event.key === "ArrowDown"
-                  ? 1
-                  : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-                if (!step) return;
-                event.preventDefault();
-                const next = kinds[(kinds.indexOf(kind) + step + kinds.length) % kinds.length];
-                setKind(next);
-                setKindChosen(true);
-                event.currentTarget.querySelector<HTMLElement>(`[data-kind="${next}"]`)?.focus();
-              }}
-            >
-              {kinds.map((candidate) => {
-                const checked = candidate === kind;
-                return (
-                  <button
-                    key={candidate}
-                    type="button"
-                    role="radio"
-                    data-kind={candidate}
-                    aria-checked={checked}
-                    tabIndex={checked ? 0 : -1}
-                    onClick={(event) => {
-                      setKind(candidate);
-                      setKindChosen(true);
-                      // 마우스로 고르면 바로 제목을 이어 쓰게 한다. 키보드 선택은 포커스를 그대로 둔다.
-                      if (event.detail > 0 && candidate !== "lesson") {
-                        requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
-                      }
-                    }}
-                    className={cn(
-                      "flex-1 rounded-touch text-md transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-sm md:text-xs",
-                      checked ? "bg-background font-medium text-foreground shadow-segment" : "text-secondary-foreground hover:text-foreground",
-                    )}
-                  >
-                    {KIND_META[candidate].label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+      {memberGroup ? (
+        <LessonRecipientChoice
+          studentId={options.studentId}
+          studentLabel={options.spaceLabel}
+          group={memberGroup}
+          withGroup={lessonWithGroup}
+          onChange={setLessonWithGroup}
+          disabled={pending}
+        />
+      ) : null}
 
-          {showTitle ? (
-            <input
-              ref={titleRef}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={maxTitle}
-              placeholder={kind === "note" ? "새 노트 제목" : "일정 제목"}
-              aria-label={kind === "note" ? "노트 제목" : "일정 제목"}
-              className="h-[52px] w-full rounded-none border-0 border-b-[1.5px] border-foreground bg-transparent px-0.5 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none md:h-9 md:border-b md:border-border md:text-md md:focus:border-foreground"
-            />
-          ) : null}
+      {error ? (
+        <p id={errorId} role="alert" className="text-ui text-destructive md:text-xs">{error}</p>
+      ) : null}
 
-          {kind !== "note" ? (
-            <div className="flex flex-col gap-3 md:gap-2">
-              <label className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
-                시작
-                <input
-                  type="datetime-local"
-                  value={start}
-                  onChange={(event) => setStart(event.target.value)}
-                  required
-                  className={timeInput}
-                />
-              </label>
-              {kind === "event" ? (
-                <label className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
-                  종료
-                  <input
-                    type="datetime-local"
-                    value={end}
-                    min={start}
-                    onChange={(event) => setEnd(event.target.value)}
-                    className={timeInput}
-                  />
-                </label>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-ui text-muted-foreground md:text-xs">이 날짜의 노트를 만들고 바로 이어서 씁니다.</p>
-          )}
-
-          {memberGroup ? (
-            <LessonRecipientChoice
-              studentId={options.studentId}
-              studentLabel={options.spaceLabel}
-              group={memberGroup}
-              withGroup={lessonWithGroup}
-              onChange={setLessonWithGroup}
-              disabled={pending}
-            />
-          ) : null}
-
-          {error ? (
-            <p id={errorId} role="alert" className="text-ui text-destructive md:text-xs">{error}</p>
-          ) : null}
-
-          <div className="flex items-center justify-end gap-1.5">
-            <Button type="button" variant="ghost" className="hidden h-[30px] px-2.5 text-xs md:inline-flex" onClick={onClose} disabled={pending}>
-              취소
-            </Button>
-            <Button type="submit" size="touch" className="w-full md:h-[30px] md:w-auto md:rounded-md md:px-3 md:text-xs" disabled={pending} aria-busy={pending}>
-              {pending ? "저장 중..." : Meta.submit}
-            </Button>
-          </div>
-        </form>
+      <div className="flex items-center justify-end gap-1.5">
+        <Button type="button" variant="ghost" className="hidden h-[30px] px-2.5 text-xs md:inline-flex" onClick={onClose} disabled={pending}>
+          취소
+        </Button>
+        <Button type="submit" size="touch" className="w-full md:h-[30px] md:w-auto md:rounded-md md:px-3 md:text-xs" disabled={pending} aria-busy={pending}>
+          {pending ? "저장 중..." : Meta.submit}
+        </Button>
       </div>
-    </>
+    </form>
+  );
+
+  // 폭이 바뀌어도 제목·날짜·종류는 그대로 둔다. 시트에서만 공통 모달의 배경 비활성화·초점 순환을 쓴다.
+  if (sheet) {
+    return (
+      <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+        <DialogPortal>
+          <DialogOverlay className="z-[var(--z-overlay)]" />
+          <ModalContent
+            ref={panelRef}
+            aria-modal="true"
+            aria-describedby={undefined}
+            className="calendar-quick-create portal-dialog fixed inset-x-0 bottom-0 z-[var(--z-overlay)] overflow-y-auto overscroll-contain rounded-t-xl bg-background px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet focus-visible:outline-none"
+            style={{ maxHeight: position.maxHeight, bottom: position.bottom }}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              captureFocus();
+              focusField();
+            }}
+            onCloseAutoFocus={(event) => {
+              // 시트를 닫지 않고 넓은 창으로 바꾼 경우 새 입력의 초점을 지킨다.
+              if (!panelRef.current) restoreFocus(event);
+              event.preventDefault();
+            }}
+            onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }}
+            onPointerDownOutside={(event) => {
+              if (pending || (kind !== "lesson" && title.trim())) event.preventDefault();
+            }}
+          >
+            <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-9 rounded-full bg-border" />
+            {form}
+          </ModalContent>
+        </DialogPortal>
+      </Dialog>
+    );
+  }
+
+  return (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      data-state="open"
+      className="calendar-quick-create portal-dialog fixed z-[var(--z-overlay)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-3.5 shadow-overlay focus-visible:outline-none"
+      style={position}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !pending) {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      {form}
+    </div>
   );
 }

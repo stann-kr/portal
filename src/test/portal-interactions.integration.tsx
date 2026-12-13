@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/core";
 import * as Y from "yjs";
 import type { ReactPlayerProps } from "react-player/types";
 import { resolvePortalLocation } from "@/lib/portal-location";
+import { formatKstDateLabel, toKstDateInputValue } from "@/lib/date-input";
 import { lessonNoteKey } from "@/lib/lesson-note-links";
 import { resolveAllStudentsItemsQuery } from "@/lib/unified-items-query";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
@@ -313,7 +314,12 @@ mock.module("@/lib/actions/unifiedItems", { namedExports: {
 } });
 // Exercise the actual shell, calendar tabs and FullCalendar without unrelated editors/I/O.
 // 일별 보기는 실제 화면 대신 받은 props만 기록한다(전체 학생 보기의 기간 추가 조회 연결 확인용).
-type RecordedDailyListProps = { items?: UnifiedItem[]; onVisibleRangeChange?: (start: Date, end: Date) => void };
+type RecordedDailyListProps = {
+  items?: UnifiedItem[];
+  selectedDate?: string | null;
+  onSelectedDateChange?: (dateKey: string) => void;
+  onVisibleRangeChange?: (start: Date, end: Date) => void;
+};
 let lastDailyListProps: RecordedDailyListProps | null = null;
 mock.module("@/components/student-portal/DailyListView", { namedExports: {
   DailyListView: (props: RecordedDailyListProps) => { lastDailyListProps = props; return null; },
@@ -1405,7 +1411,7 @@ test("top bar + opens today's quick create or lesson booking once and clears the
   />);
   const sheet = browser.document.querySelector('[role="dialog"]');
   assert.ok(sheet, "오늘 날짜 빠른 만들기가 열린다");
-  assert.match(sheet.textContent ?? "", /에 만들기/u);
+  assert.equal(sheet.querySelector("h2")?.textContent, formatKstDateLabel(toKstDateInputValue()));
   assert.equal(sheet.querySelector('[role="radio"][aria-checked="true"]')?.textContent, "노트", "하루 칸처럼 노트부터 고른다");
   assert.equal(new URLSearchParams(browser.location.search).get("create"), null, "뒤로 가기에 다시 열리지 않게 주소에서 지운다");
   assert.equal(new URLSearchParams(browser.location.search).get("view"), "calendar");
@@ -1607,6 +1613,47 @@ test("portal deep links render their section, view and selected student before h
   });
 });
 
+test("노트는 제목 폭이 부족하면 같은 정렬·열람값을 가진 목록으로 접고 학생에게는 열람을 보내지 않는다", async (context) => {
+  const { NotesDatabase } = await import("@/components/notes/NotesDatabase");
+  const { AllNotesTable } = await import("@/components/notes/AllNotesTable");
+  const { toNotesDatabaseRow } = await import("@/lib/notes-database");
+  const rows = ["하우스", "가사"].map((title, index) => toNotesDatabaseRow({
+    id: `note-${index}`, title, contentHtml: "<p>긴 미리보기</p>", authorName: "강사", noteDate: null,
+    groupName: index ? "토요일" : null, createdAt: new Date(), updatedAt: new Date(),
+  }));
+  const adminRows = rows.map((row) => ({ ...row, viewedLabel: row.groupName ? "한 시간 전" : null }));
+  const props = {
+    returnTo: "/notes", searchAction: "/notes", returnFallback: "/notes", composerPath: "/notes/new",
+    totalCount: 2, emptyMessage: "비어 있음", query: "",
+  };
+  const root = await render(context, <NotesDatabase {...props} studentLabel="김학생" ownerId="admin-notes" rows={adminRows} />);
+  const tableFrame = () => browser.document.querySelector("table")?.parentElement;
+  const compact = () => browser.document.querySelector('ul[aria-label="노트 목록"]');
+  assert.ok(tableFrame()?.classList.contains("@min-[760px]:block"));
+  assert.ok(compact()?.parentElement?.classList.contains("@min-[760px]:hidden"));
+  const sort = browser.document.getElementById("notes-sort-mobile");
+  assert.ok(sort instanceof browser.HTMLSelectElement);
+  await act(async () => {
+    sort.value = "title:asc";
+    sort.dispatchEvent(new browser.Event("change", { bubbles: true }));
+  });
+  const first = compact()?.querySelector("a");
+  assert.match(first?.textContent ?? "", /가사.*그룹.*김학생.*한 시간 전 열람/u);
+  assert.doesNotMatch(first?.textContent ?? "", /긴 미리보기/u);
+  assert.equal(browser.document.querySelector("tbody a")?.getAttribute("href"), first?.getAttribute("href"));
+  assert.equal(browser.document.querySelector('th[aria-sort="ascending"]')?.textContent, "제목");
+  await press("목록");
+  await press("표");
+  assert.equal(browser.document.querySelector("tbody a")?.getAttribute("href"), first?.getAttribute("href"));
+  await act(async () => root.render(<NotesDatabase key="student" {...props} ownerId="student-notes" rows={rows} />));
+  assert.ok(tableFrame()?.classList.contains("@min-[640px]:block"));
+  assert.doesNotMatch(browser.document.body.textContent ?? "", /열람|학생 안 봄/u);
+  await act(async () => root.render(<AllNotesTable rows={adminRows.map((row) => ({ ...row, studentLabel: "김학생", kindLabel: "레슨" }))} returnTo="/notes" />));
+  assert.ok(tableFrame()?.classList.contains("@min-[750px]:block"));
+  assert.ok(compact()?.classList.contains("@min-[750px]:hidden"));
+  assert.match(compact()?.querySelectorAll("a")[1]?.getAttribute("aria-label") ?? "", /가사.*김학생.*학생 열람 한 시간 전/u);
+});
+
 test("calendar chips leave the week-view selection preview to FullCalendar and survive missing item metadata", () => {
   type ContentArg = Parameters<typeof renderCalendarEventContent>[0];
   const arg = (overrides: { view: string; isMirror?: boolean; extendedProps?: Record<string, unknown>; allDay?: boolean }) => ({
@@ -1641,6 +1688,82 @@ test("calendar views share one 월·주·일별·전체 segment on the server an
   assert.equal(markup.querySelector(".fc-list"), null);
   assert.equal(markup.querySelector("[data-calendar-title]")?.textContent, "", "기간 제목은 달력이 실제 기간을 알린 뒤 채운다");
   assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("새로 만들기")));
+});
+
+test("월의 점 달력에서 고른 날짜와 항목은 주·일별을 거쳐도 유지된다", async (context) => {
+  browser.history.replaceState({}, "", "/dashboard/student?section=workspace&view=calendar");
+  const event: UnifiedItem = {
+    id: "selected-day", type: "EVENT", subType: "PRACTICE", title: "두 번째 주 연습",
+    date: new Date("2024-02-13T18:00:00+09:00"), metadata: {},
+    space: { studentId: "student", label: "학생" },
+    source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
+  };
+  await render(context, <StudentPortalClient
+    initialLocation={resolvePortalLocation("student", { section: "workspace", view: "calendar" })}
+    deepLink={{ initialOpenTaskId: null, calendarDate: "2024-02-01", calendarItemKey: null }}
+    announcements={[]} unifiedItems={[event]} curriculumModules={[]} assignments={[]}
+    studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
+  />);
+  const chosen = "2월 13일, 항목 1개";
+  await press(chosen);
+  const agenda = browser.document.querySelector('[aria-labelledby="mobile-month-agenda"]');
+  assert.match(agenda?.querySelector("li button")?.getAttribute("aria-label") ?? "", /두 번째 주 연습.*연습.*18:00/u);
+  await press("2월 13일 (화)에 추가");
+  assert.match(browser.document.querySelector(".calendar-quick-create h2")?.textContent ?? "", /2024년 2월 13일/u);
+  await press("빠른 만들기 닫기");
+  assert.equal(browser.document.activeElement, button("2월 13일 (화)에 추가"));
+  await press("주");
+  assert.match(browser.document.querySelector("[data-calendar-title]")?.textContent ?? "", /2월 11일/u);
+  await press("일별");
+  assert.equal(lastDailyListProps?.selectedDate, "2024-02-13");
+  await press("월");
+  assert.equal(button(chosen).getAttribute("aria-pressed"), "true");
+  await press("일별");
+  await act(async () => lastDailyListProps?.onSelectedDateChange?.("2024-03-02"));
+  await press("월");
+  assert.equal(button("3월 2일").getAttribute("aria-pressed"), "true");
+  assert.equal(browser.document.querySelector("[data-calendar-title]")?.textContent, "2024년 3월");
+});
+
+test("주간 겹침 목록은 현재 학생·시각·유형·제목을 읽고 선택한 항목만 상세로 연다", async (context) => {
+  const prototype = browser.HTMLElement.prototype;
+  const rect = prototype.getBoundingClientRect;
+  context.mock.method(prototype, "getBoundingClientRect", function (this: typeof prototype) {
+    return this.classList.contains("fc-timegrid-col-events") ? new browser.DOMRect(0, 0, 60, 0) : rect.call(this);
+  });
+  const items: UnifiedItem[] = ["민지", "준호"].map((label, index) => ({
+    id: `practice-${index}`, type: "EVENT", subType: "PRACTICE", title: `${label} 연습`,
+    date: new Date("2024-02-13T18:00:00+09:00"), endDate: new Date("2024-02-13T19:00:00+09:00"), metadata: {},
+    space: { studentId: `student-${index}`, label },
+    source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
+  }));
+  const calendar = (rows: UnifiedItem[]) => <UnifiedCalendar items={rows} selectedDate="2024-02-13" view="timeGridWeek"
+    showSpaceContext showStudentChip returnTo="/dashboard/admin" />;
+  const root = await render(context, calendar(items));
+  const group = browser.document.querySelector(".calendar-overlap");
+  assert.ok(group instanceof browser.HTMLElement);
+  assert.equal(group.getAttribute("aria-haspopup"), "dialog");
+  assert.equal(group.tabIndex, 0);
+  assert.match(group.textContent ?? "", /겹친 일정 2개/u);
+  assert.equal(group.classList.contains("fc-event-draggable"), false);
+  await act(async () => group.click());
+  await settle();
+  const entries = [...browser.document.querySelectorAll('[role="dialog"] li button')];
+  assert.equal(entries.length, 2);
+  const choice = entries[1];
+  assert.ok(choice instanceof browser.HTMLButtonElement);
+  assert.match(choice.getAttribute("aria-label") ?? "", /준호 연습.*연습.*18:00–19:00.*준호 학생/u);
+  await act(async () => choice.click());
+  await settle();
+  assert.equal(browser.document.querySelector('[role="dialog"] h2')?.textContent, "준호 연습");
+  await escape();
+  assert.equal(browser.document.activeElement, group);
+  await act(async () => group.click());
+  await settle();
+  await act(async () => root.render(calendar([{ ...items[0], title: "바뀐 연습" }])));
+  const updated = browser.document.querySelector('[role="dialog"]');
+  assert.match(updated?.textContent ?? "", /바뀐 연습/u);
+  assert.doesNotMatch(updated?.textContent ?? "", /준호 연습/u, "현재 목록에서 사라진 항목은 열린 묶음에도 남기지 않는다");
 });
 
 test("calendar detail returns focus to the month chip that opened it", async (context) => {
@@ -1697,6 +1820,136 @@ test("wide calendar opens item detail beside the grid, switches items in place a
   await settle();
   assert.equal(browser.document.querySelector("aside[data-slide-panel]"), null);
   assert.equal(browser.document.activeElement, chip("합주"), "마지막으로 연 칩으로 초점을 돌려준다");
+});
+
+test("빠른 만들기는 화면을 돌리면 같은 입력·날짜를 유지하고 가용 영역에 맞게 떠 있는 창과 시트를 전환한다", async (context) => {
+  const original = { width: browser.innerWidth, height: browser.innerHeight };
+  const resize = async (width: number, height: number) => {
+    await act(async () => browser.happyDOM.setViewport({ width, height }));
+    await settle();
+  };
+  context.after(() => resize(original.width, original.height));
+  await resize(1440, 1040);
+  await render(context, <CalendarQuickCreate
+    selection={{ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false }}
+    anchor={{ x: 1430, y: 1010 }}
+    options={{ canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+    onCreated={() => {}} onClose={() => {}}
+  />);
+  const panel = () => {
+    const element = browser.document.querySelector(".calendar-quick-create");
+    assert.ok(element instanceof browser.HTMLElement);
+    return element;
+  };
+  const title = () => {
+    const input = panel().querySelector('input[aria-label="일정 제목"]');
+    assert.ok(input instanceof browser.HTMLInputElement);
+    return input;
+  };
+  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(title(), "레슨 정리");
+    title().dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+  assert.equal(panel().style.left, "1128px");
+  await resize(820, 240);
+  assert.equal(panel().style.left, "508px", "오른쪽 12px를 남긴다");
+  assert.equal(panel().style.maxHeight, "216px");
+  assert.ok(Number.parseFloat(panel().style.top) <= 228);
+  await resize(390, 844);
+  assert.equal(panel().getAttribute("aria-modal"), "true");
+  assert.equal(panel().style.left, "");
+  assert.equal(panel().style.top, "");
+  assert.match(panel().querySelector("h2")?.textContent ?? "", /10월 27일.*에 만들기/u);
+  assert.equal(title().value, "레슨 정리");
+  await resize(1180, 820);
+  assert.equal(panel().hasAttribute("aria-modal"), false);
+  assert.equal(panel().style.left, "868px");
+  assert.equal(title().value, "레슨 정리");
+  assert.equal(browser.document.activeElement, title());
+  assert.deepEqual([...panel().querySelectorAll('input[type="datetime-local"]')].map((input) => input.getAttribute("value")),
+    ["2026-10-27T14:00", "2026-10-27T15:00"]);
+});
+
+test("빠른 만들기 시트는 Tab 양방향을 가두고 Esc로 닫으면 연 버튼으로 돌아간다", async (context) => {
+  const original = { width: browser.innerWidth, height: browser.innerHeight };
+  browser.happyDOM.setViewport({ width: 390, height: 844 });
+  context.after(async () => { await act(async () => browser.happyDOM.setViewport(original)); });
+  function QuickSheet() {
+    const [open, setOpen] = useState(false);
+    return <>
+      <button type="button" onClick={() => setOpen(true)}>오늘 만들기</button>
+      {open ? <CalendarQuickCreate
+        selection={{ startStr: "2026-10-27", endStr: "2026-10-28", allDay: true }} anchor={null}
+        options={{ buildNoteHref: () => "/notes/new", canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+        onCreated={() => {}} onClose={() => setOpen(false)}
+      /> : null}
+    </>;
+  }
+  await render(context, <QuickSheet />);
+  const opener = button("오늘 만들기");
+  await press("오늘 만들기");
+  assert.equal(browser.document.activeElement?.getAttribute("aria-label"), "노트 제목");
+  const close = button("빠른 만들기 닫기");
+  const submit = button("노트 쓰기");
+  const tab = async (shiftKey: boolean) => {
+    await act(async () => {
+      browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }));
+    });
+  };
+  close.focus();
+  await tab(true);
+  assert.equal(browser.document.activeElement, submit);
+  await tab(false);
+  assert.equal(browser.document.activeElement, close);
+  opener.focus();
+  assert.ok(browser.document.activeElement?.closest('[role="dialog"]'), "배경에 초점을 보낼 수 없다");
+  await escape();
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+  assert.equal(browser.document.activeElement, opener);
+});
+
+test("시트에서 저장 중 회전해도 빠른 만들기를 닫지 않고 실패 후 제목을 유지한다", async (context) => {
+  const original = { width: browser.innerWidth, height: browser.innerHeight };
+  const result = Promise.withResolvers<Awaited<ReturnType<typeof saveEvent>>>();
+  saveEvent = async () => result.promise;
+  browser.happyDOM.setViewport({ width: 390, height: 844 });
+  context.after(async () => {
+    await act(async () => {
+      result.resolve({ error: "정리" });
+      browser.happyDOM.setViewport(original);
+    });
+    saveEvent = async () => ({});
+  });
+  let closes = 0;
+  await render(context, <CalendarQuickCreate
+    selection={{ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false }}
+    anchor={null} options={{ canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+    onCreated={() => {}} onClose={() => { closes += 1; }}
+  />);
+  const title = browser.document.querySelector('input[aria-label="일정 제목"]');
+  assert.ok(title instanceof browser.HTMLInputElement);
+  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(title, "저녁 연습");
+    title.dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+  await press("일정 만들기");
+  assert.equal(button("빠른 만들기 닫기").disabled, true);
+  await escape();
+  await act(async () => browser.happyDOM.setViewport({ width: 820, height: 1180 }));
+  await settle();
+  await act(async () => {
+    browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    result.resolve({ error: "종료를 확인해 주세요." });
+  });
+  await settle();
+  assert.equal(closes, 0);
+  assert.equal(browser.document.querySelector('[role="alert"]')?.textContent, "종료를 확인해 주세요.");
+  const restored = browser.document.querySelector('input[aria-label="일정 제목"]');
+  assert.ok(restored instanceof browser.HTMLInputElement);
+  assert.equal(restored.value, "저녁 연습");
+  assert.equal(button("일정 만들기").disabled, false);
 });
 
 test("calendar quick create works from the keyboard and keeps a typed title on outside clicks", async (context) => {
@@ -2161,6 +2414,9 @@ test("digging board saves only changed cells, clears numbers and ratings without
     setter.call(bpm, "");
     bpm.dispatchEvent(new browser.Event("input", { bubbles: true }));
   });
+  const cardBpm = browser.document.querySelector('article input[aria-label="BPM"]');
+  assert.ok(cardBpm instanceof browser.HTMLInputElement);
+  assert.equal(cardBpm.value, "", "저장 전 입력도 회전한 카드에서 같은 값이다");
   await blur(bpm);
   await settle();
   assert.deepEqual(saves.at(-1), ["track-1", "bpm", ""], "clearing a number stores empty, not 0");
@@ -2172,6 +2428,21 @@ test("digging board saves only changed cells, clears numbers and ratings without
   await act(async () => selectedStar.click());
   await settle();
   assert.deepEqual(saves.at(-1), ["track-1", "rating", ""], "pressing the selected star clears the rating");
+  const cardStars = browser.document.querySelectorAll('article [role="radio"]');
+  assert.equal(cardStars.length, 5);
+  assert.ok([...cardStars].every((star) => star.classList.contains("w-11") && star.getAttribute("aria-checked") === "false"));
+  assert.ok(browser.document.querySelector("table")?.parentElement?.classList.contains("@min-[860px]:fine-hover:block"));
+  await act(async () => (cardStars[4] as unknown as HTMLButtonElement).click());
+  await settle();
+  assert.equal(ratingGroup.querySelector('[aria-checked="true"]')?.getAttribute("aria-label"), "5점 (다시 누르면 지우기)");
+  assert.deepEqual(saves.at(-1), ["track-1", "rating", 5]);
+  saveTrackValue = async () => { throw new Error("저장 거부"); };
+  await act(async () => (cardStars[0] as unknown as HTMLButtonElement).click());
+  await settle();
+  for (const view of ["article", "table"]) {
+    assert.match(browser.document.querySelector(`${view} [role="alert"]`)?.textContent ?? "", /별점을 저장하지 못했습니다/u);
+    assert.match(browser.document.querySelector(`${view} [aria-checked="true"]`)?.getAttribute("aria-label") ?? "", /^5점/u);
+  }
 });
 
 test("digging board opens the inline add row from its link prompt and the read-only board has no edit controls", async (context) => {
@@ -3545,6 +3816,14 @@ test("정기 과제의 \"마감 없음\"은 마감 시각 칸을 비우고 비�
   context.after(() => { createRecurrence = async () => ({ error: "테스트 미설정" }); });
   await render(context, <AssignmentRecurrenceForm actorId="admin-nodue-rule" studentId="s-1" referenceTime={new Date("2026-11-27T00:00:00.000Z")} onDone={() => {}} onCancel={() => {}} />);
   await settle();
+  const dateGrid = browser.document.querySelector('input[name="startDate"]')?.parentElement?.parentElement;
+  assert.ok(dateGrid?.classList.contains("@min-[348px]:grid-cols-2"));
+  assert.ok(dateGrid?.classList.contains("@min-[528px]:grid-cols-3"));
+  assert.deepEqual([...dateGrid!.querySelectorAll("input, select")].map((field) => field.getAttribute("name")),
+    ["intervalWeeks", "startDate", "dueTime", "endDate", "maxOccurrences"]);
+  const weekdays = [...browser.document.querySelectorAll('input[name="weekdays"]')];
+  assert.deepEqual(weekdays.map((day) => day.getAttribute("value")), ["1", "2", "3", "4", "5", "6", "0"]);
+  assert.ok(weekdays[0]?.parentElement?.parentElement?.classList.contains("@min-[344px]:flex"));
   await fill("recurrence-new-title", "매일 기록");
   await act(async () => { (browser.document.querySelector('input[name="weekdays"][value="1"]') as unknown as HTMLInputElement).click(); });
   await act(async () => { (browser.document.getElementById("recurrence-new-no-due") as unknown as HTMLInputElement).click(); });
@@ -6224,6 +6503,12 @@ test("제출 폼 링크 칸의 Enter는 제출하지 않고 글 칸으로 넘어
       submittedLabel="2026년 11월 14일 12:00 제출" submittedLabelShort="11월 14일 12:00 제출" breadcrumb={{ href: listHref, label: "과제" }} returnTo={listHref}
     />
   ));
+  const media = browser.document.querySelector('[class*="@min-[720px]:grid-cols-"]');
+  assert.ok(media?.parentElement?.classList.contains("@container"));
+  assert.ok(media?.firstElementChild?.classList.contains("md:@min-[720px]:sticky"));
+  assert.equal(media?.firstElementChild?.classList.contains("md:sticky"), false, "한 열에 독립적인 고정 규칙을 두지 않는다");
+  assert.ok(media?.classList.contains("md:@min-[720px]:gap-7"));
+  assert.ok(media?.classList.contains("md:@min-[900px]:gap-10"));
   await press("제출 수정");
   await settle();
   const link = browser.document.getElementById("free-submission-free-enter-media-url") as unknown as HTMLInputElement;

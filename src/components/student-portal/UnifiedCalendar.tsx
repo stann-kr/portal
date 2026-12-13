@@ -27,12 +27,17 @@ import { ChevronLeft, ChevronRight, TriangleAlert, X } from "lucide-react";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import { getUnifiedItemColor, getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 import { UnifiedItemDetailPanel, type UnifiedItemChangeHandlers } from "./UnifiedItemDetailPanel";
-import { UNIFIED_ITEM_TYPES } from "@/components/ui/unified-item-type";
+import { describeUnifiedItemRow, getUnifiedItemKindLabel, UNIFIED_ITEM_TYPES } from "@/components/ui/unified-item-type";
 import { renderCalendarEventContent } from "@/components/calendar/CalendarEventChip";
 import { MobileMonthView } from "@/components/calendar/MobileMonthView";
+import { CalendarAgendaRow } from "@/components/calendar/CalendarAgendaRow";
+import { formatDayHeading, getItemDateKey, todayKey } from "@/components/calendar/calendar-dates";
+import { crowdedWeekGroups, weekColumnCapacity, WEEK_EVENT_MIN_HEIGHT } from "@/components/calendar/week-event-groups";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CalendarQuickCreate,
   canUseQuickCreate,
+  getQuickCreateAnchor,
   type CalendarQuickCreateOptions,
 } from "@/components/calendar/CalendarQuickCreate";
 import { Button, ButtonSpinner } from "@/components/ui/button";
@@ -60,7 +65,7 @@ import {
   type CalendarMoveRequest,
 } from "@/lib/calendar-interaction";
 import type { CalendarQuickCreateSelection } from "@/lib/calendar-quick-create";
-import { createDaySelection } from "@/lib/unified-item-views";
+import { createDaySelection, sortDayAgenda } from "@/lib/unified-item-views";
 import { moveCalendarEvent } from "@/lib/actions/calendarEvents";
 import { GroupCopyMoveDialog } from "@/components/calendar/GroupCopyMoveDialog";
 import { moveLesson } from "@/lib/actions/lessons";
@@ -103,8 +108,9 @@ const ALL_TYPES: ReadonlySet<UnifiedItemType> = new Set(UNIFIED_ITEM_TYPES);
 interface UnifiedCalendarProps extends UnifiedItemChangeHandlers {
   isActive?: boolean;
   items: UnifiedItem[];
-  /** 처음 보여 줄 날짜(YYYY-MM-DD, 딥링크). 없으면 오늘. */
-  initialDate?: string | null;
+  /** 일별 보기와 공유하는 KST 날짜. */
+  selectedDate?: string | null;
+  onSelectedDateChange?: (dateKey: string) => void;
   /** 처음 열 항목 키(`kind:entity:id`, 딥링크). 목록에 없으면 열지 않는다. */
   initialItemKey?: string | null;
   returnTo: string;
@@ -216,6 +222,11 @@ async function saveMove(item: UnifiedItem, request: CalendarMoveRequest): Promis
 // FullCalendar 옵션은 렌더마다 새로 만들면 다시 계산되므로 모듈 상수로 고정한다.
 function handleEventDidMount(arg: EventMountArg) {
   const { color, lockReason } = arg.event.extendedProps as { color?: string; lockReason?: string | null };
+  // FullCalendar의 href 없는 a는 Enter·Space로 상세를 여는 버튼이다.
+  if (!arg.isMirror) {
+    arg.el.setAttribute("role", "button");
+    if (arg.event.extendedProps.overlapCount) arg.el.setAttribute("aria-haspopup", "dialog");
+  }
   if (color) arg.el.style.setProperty("--chip-color", color);
   if (lockReason) {
     arg.el.dataset.lockReason = lockReason;
@@ -298,7 +309,8 @@ function nearestScroller(element: HTMLElement): HTMLElement {
 export function UnifiedCalendar({
   isActive = true,
   items,
-  initialDate = null,
+  selectedDate,
+  onSelectedDateChange,
   initialItemKey = null,
   returnTo,
   showSpaceContext,
@@ -316,6 +328,9 @@ export function UnifiedCalendar({
   onItemUpdated,
   onItemRemoved,
 }: UnifiedCalendarProps) {
+  const [localDate, setLocalDate] = useState(todayKey);
+  const activeDate = selectedDate ?? localDate;
+  const selectDate = onSelectedDateChange ?? setLocalDate;
   const calendarRef = useRef<FullCalendar>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   useIdlePreload(preloadFullCalendarGrid);
@@ -345,12 +360,15 @@ export function UnifiedCalendar({
     let cancelled = false;
     queueMicrotask(() => {
       const api = calendarRef.current?.getApi();
-      if (!cancelled && api && api.view.type !== view) api.changeView(view);
+      if (cancelled || !api) return;
+      if (api.view.type !== view) api.changeView(view, activeDate);
+      else if (activeDate < api.view.currentStart.toISOString().slice(0, 10)
+        || activeDate >= api.view.currentEnd.toISOString().slice(0, 10)) api.gotoDate(activeDate);
     });
     return () => {
       cancelled = true;
     };
-  }, [view]);
+  }, [view, activeDate]);
 
   // 상세 패널 상태
   // 딥링크 항목은 첫 렌더부터 열어 둔다(효과에서 setState하지 않는다).
@@ -391,6 +409,7 @@ export function UnifiedCalendar({
   const [quickSelection, setQuickSelection] = useState<{
     selection: CalendarQuickCreateSelection;
     anchor: { x: number; y: number } | null;
+    trigger?: HTMLButtonElement;
   } | null>(null);
 
   const context: CalendarEditContext | null = editContext ?? null;
@@ -414,8 +433,22 @@ export function UnifiedCalendar({
   const visibleItems = displayedItems.filter((item) => matchesCalendarPreset(item, preset) && visibleTypes.has(item.type));
   const selectedKey = panelOpen && selectedItem ? getUnifiedItemKey(selectedItem) : null;
 
+  // 주간 시간축과 여백을 뺀 실제 칸의 폭을 쓴다. 종일·이동 중인 원본 항목은 그대로 보존한다.
+  const [weekCapacity, setWeekCapacity] = useState<number | null>(null);
+  // 열린 동안 목록이 갱신되면 삭제된 항목이나 옛 제목을 다시 노출하지 않는다.
+  const [openGroup, setOpenGroup] = useState<ReadonlySet<string> | null>(null);
+  const groupItems = openGroup ? sortDayAgenda(visibleItems.filter((item) => openGroup.has(getUnifiedItemKey(item)))) : [];
+  const groupDay = groupItems.length ? getItemDateKey(groupItems[0]) : null;
+  const multipleDays = groupItems.some((item) => getItemDateKey(item) !== groupDay);
+  const groupTrigger = useRef<HTMLElement | null>(null);
+  const groupChoice = useRef<UnifiedItem | null>(null);
+  const groups = view === "timeGridWeek" && weekCapacity !== null
+    ? crowdedWeekGroups(visibleItems, activeDate, weekCapacity)
+    : [];
+  const groupedKeys = new Set(groups.flatMap((group) => group.items.map(getUnifiedItemKey)));
+
   // UnifiedItem → FullCalendar EventInput
-  const fcEvents: EventInput[] = visibleItems.map((item) => {
+  const fcEvents: EventInput[] = visibleItems.filter((item) => !groupedKeys.has(getUnifiedItemKey(item))).map((item) => {
     const key = getUnifiedItemKey(item);
     const color = getUnifiedItemColor(item);
     const editing = context ? getCalendarItemEditing(item, context) : null;
@@ -430,6 +463,8 @@ export function UnifiedCalendar({
       : null;
     const title = item.title;
     const timeLabel = allDay ? null : formatKst(item.date, KST_TIME);
+    const timeRangeLabel = timeLabel && item.endDate ? `${timeLabel}–${formatKst(item.endDate, KST_TIME)}` : timeLabel;
+    const when = timeRangeLabel ?? "종일";
     return {
       id: key,
       // 학생 한 명 일정은 칩에 제목만 둔다(학생은 상세 패널 머리의 칩이 보인다). "전체 학생"은 학생 이름 칩을 함께 그린다.
@@ -454,7 +489,8 @@ export function UnifiedCalendar({
         movable,
         color,
         timeLabel,
-        timeRangeLabel: timeLabel && item.endDate ? `${timeLabel}–${formatKst(item.endDate, KST_TIME)}` : timeLabel,
+        timeRangeLabel,
+        accessibleName: describeUnifiedItemRow(item, item.type === "EVENT" ? `${getUnifiedItemKindLabel(item)}, ${when}` : when, showSpaceContext),
         lockReason: context ? getCalendarItemLockReason(item, context) : null,
         spaceLabel: item.space.label,
         studentLabel: showStudentChip ? item.space.label : null,
@@ -462,6 +498,24 @@ export function UnifiedCalendar({
       },
     };
   });
+
+  for (const group of groups) {
+    const title = `겹친 일정 ${group.items.length}개`;
+    fcEvents.push({
+      id: group.id,
+      title,
+      start: toCalendarWallTime(group.start),
+      end: toCalendarWallTime(group.end),
+      allDay: false,
+      editable: false,
+      interactive: true,
+      classNames: ["calendar-event", "calendar-overlap"],
+      extendedProps: {
+        overlapCount: group.items.length,
+        accessibleName: `${title}, ${formatKst(group.start, KST_TIME)}–${formatKst(group.end, KST_TIME)}, 목록 열기`,
+      },
+    });
+  }
 
   const commitMove = useCallback(
     async (original: UnifiedItem, request: CalendarMoveRequest, options: { undoable: boolean; detachedGroupCopy?: boolean }) => {
@@ -529,6 +583,7 @@ export function UnifiedCalendar({
   const handleSelect = useCallback(
     (arg: DateSelectArg) => {
       if (!quickCreate) return;
+      selectDate(arg.startStr.slice(0, 10));
       setQuickSelection({
         selection: {
           startStr: calendarWallStringToKst(arg.startStr),
@@ -538,13 +593,14 @@ export function UnifiedCalendar({
         anchor: getEventPoint(arg.jsEvent),
       });
     },
-    [quickCreate],
+    [quickCreate, selectDate],
   );
 
   // 터치는 칸을 길게 눌러야 선택이 시작되므로, 짧게 탭한 칸도 바로 만들기를 연다. 마우스는 select가 맡는다.
   const handleDateClick = useCallback(
     (arg: DateClickArg) => {
       if (!quickCreate || !isTouchEvent(arg.jsEvent)) return;
+      selectDate(arg.dateStr.slice(0, 10));
       const selection: CalendarQuickCreateSelection = arg.allDay
         ? createDaySelection(arg.dateStr.slice(0, 10))
         : {
@@ -557,13 +613,14 @@ export function UnifiedCalendar({
       setQuickSelection((current) =>
         current?.selection.startStr === selection.startStr ? current : { selection, anchor: getEventPoint(arg.jsEvent) });
     },
-    [quickCreate],
+    [quickCreate, selectDate],
   );
 
   const closeQuickCreate = useCallback(() => {
+    quickSelection?.trigger?.focus({ preventScroll: true });
     setQuickSelection(null);
     calendarRef.current?.getApi().unselect();
-  }, []);
+  }, [quickSelection]);
 
   const openItem = (item: UnifiedItem) => {
     setSelectedItem(withPendingMove(item));
@@ -572,8 +629,18 @@ export function UnifiedCalendar({
 
   // 이벤트 클릭 → 상세 패널
   const handleEventClick = (arg: EventClickArg) => {
-    const found = items.find((item) => getUnifiedItemKey(item) === arg.event.id);
+    const group = groups.find((candidate) => candidate.id === arg.event.id);
+    if (group) {
+      arg.el.focus({ preventScroll: true });
+      groupTrigger.current = arg.el;
+      groupChoice.current = null;
+      selectDate(arg.el.closest<HTMLElement>("[data-date]")?.dataset.date ?? toCalendarWallTime(group.start).slice(0, 10));
+      setOpenGroup(new Set(group.items.map(getUnifiedItemKey)));
+      return;
+    }
+    const found = visibleItems.find((item) => getUnifiedItemKey(item) === arg.event.id);
     if (!found) return;
+    selectDate(arg.el.closest<HTMLElement>("[data-date]")?.dataset.date ?? getItemDateKey(found));
     // 패널이 닫히면 누른 칩으로 초점을 돌려주도록 먼저 칩에 초점을 둔다.
     const trigger = arg.el.matches("a, button, [tabindex]")
       ? arg.el
@@ -596,10 +663,28 @@ export function UnifiedCalendar({
     );
   }, []);
 
-  const api = () => calendarRef.current?.getApi();
+  const navigate = (direction: "prev" | "next" | "today") => {
+    const api = calendarRef.current?.getApi();
+    if (!api) return;
+    api[direction]();
+    selectDate(api.getDate().toISOString().slice(0, 10));
+  };
   // 주 보기는 창 높이에 맞춰 아래 끝까지 채운다(고정 680px이면 큰 화면에서 아래가 비었다).
   const gridRef = useRef<HTMLDivElement>(null);
   const [weekHeight, setWeekHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!isActive || period.type !== "timeGridWeek") return;
+    const columns = gridRef.current?.querySelectorAll<HTMLElement>(".fc-timegrid-col-events");
+    if (!columns?.length) return;
+    const measure = () => {
+      const width = Math.min(...Array.from(columns, (element) => element.getBoundingClientRect().width));
+      if (width > 0) setWeekCapacity(weekColumnCapacity(width));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    columns.forEach((column) => observer.observe(column));
+    return () => observer.disconnect();
+  }, [isActive, period.type, period.title]);
   // 그리기 전에 재서 680px로 먼저 그렸다가 늘어나는 깜빡임이 없게 한다. 창 크기·화면 영역 크기가 바뀌면 다시 잰다.
   useLayoutEffect(() => {
     if (view !== "timeGridWeek" || !isActive) return;
@@ -634,12 +719,14 @@ export function UnifiedCalendar({
       : context
         ? isWeek ? "항목을 끌어 날짜와 시간을 옮깁니다." : "항목을 끌어 날짜를 옮깁니다."
         : null;
+  // 월 7칸 × 100px를 확보하지 못하면 점 달력과 같은 날의 목록을 보인다.
+  const gridDisplay = view === "timeGridWeek" ? "md:block" : "md:@min-[700px]:block";
   const iconButton = "inline-flex size-8 items-center justify-center rounded-md text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
 
   return (
     <div
       ref={containerRef}
-      className="flex flex-col md:gap-5"
+      className="@container flex flex-col md:gap-5"
       onPointerDownCapture={(event) => {
         const locked = (event.target as Element).closest<HTMLElement>(".calendar-event-locked");
         const reason = locked?.dataset.lockReason;
@@ -662,18 +749,18 @@ export function UnifiedCalendar({
       }}
     >
       {/* 기간 줄: 제목 · 이전/오늘/다음 · 유형 필터 */}
-      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+      <div className={cn("hidden flex-wrap items-center justify-between gap-3", view === "timeGridWeek" ? "md:flex" : "md:@min-[700px]:flex")}>
         <div className="flex min-w-0 items-center gap-1">
           <h2 className="mr-3 min-w-0 truncate text-lg/[26px] font-semibold tracking-title" data-calendar-title aria-live="polite">
             {period.title || <SkeletonBar className="my-[3px] h-5 w-36" />}
           </h2>
-          <button type="button" onClick={() => api()?.prev()} aria-label={`이전 ${unit}`} className={iconButton}>
+          <button type="button" onClick={() => navigate("prev")} aria-label={`이전 ${unit}`} className={iconButton}>
             <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <Button type="button" variant="outline" className="px-2.5" onClick={() => api()?.today()}>
+          <Button type="button" variant="outline" className="px-2.5" onClick={() => navigate("today")}>
             오늘
           </Button>
-          <button type="button" onClick={() => api()?.next()} aria-label={`다음 ${unit}`} className={iconButton}>
+          <button type="button" onClick={() => navigate("next")} aria-label={`다음 ${unit}`} className={iconButton}>
             <ChevronRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
@@ -744,7 +831,7 @@ export function UnifiedCalendar({
       */}
       <div
         ref={gridRef}
-        className={cn("fc-custom fc-notion relative hidden md:block", canQuickCreate && "calendar-can-create")}
+        className={cn("fc-custom fc-notion relative hidden", gridDisplay, canQuickCreate && "calendar-can-create")}
         style={period.type === null ? { minHeight: view === "timeGridWeek" ? (weekHeight ?? WEEK_PLACEHOLDER_CSS_HEIGHT) : MONTH_PLACEHOLDER_HEIGHT } : undefined}
         aria-label="통합 일정 달력"
       >
@@ -760,7 +847,10 @@ export function UnifiedCalendar({
         <FullCalendarGrid
           calendarRef={calendarRef}
           initialView={view}
-          initialDate={initialDate ?? undefined}
+          initialDate={activeDate}
+          slotEventOverlap={false}
+          eventMinHeight={WEEK_EVENT_MIN_HEIGHT}
+          defaultTimedEventDuration="01:00:00"
           headerToolbar={false}
           timeZone={CALENDAR_TIME_ZONE}
           now={getCalendarNow}
@@ -794,20 +884,63 @@ export function UnifiedCalendar({
           fixedWeekCount={false}
         />
       </div>
-      {hint ? <p className="hidden text-xs text-muted-foreground md:block">{hint}</p> : null}
+      {hint ? <p className={cn("hidden text-xs text-muted-foreground", gridDisplay)}>{hint}</p> : null}
 
       {/* 좁은 화면: 작은 월 달력과 고른 날 목록(MobileCalendarMonth) */}
-      <div className="md:hidden">
+      <div className={view === "timeGridWeek" ? "hidden" : "md:@min-[700px]:hidden"}>
         <MobileMonthView
           items={visibleItems}
           showSpaceContext={showSpaceContext}
           showStudentChip={showStudentChip}
-          onVisibleRangeChange={onVisibleRangeChange}
+          onVisibleRangeChange={isActive && view === "dayGridMonth" ? onVisibleRangeChange : undefined}
           onOpenItem={openItem}
+          onCreateForDay={canQuickCreate ? (date, trigger) => setQuickSelection({
+            selection: createDaySelection(date),
+            anchor: getQuickCreateAnchor(trigger),
+            trigger,
+          }) : undefined}
           filters={mobileFilters}
-          initialDate={initialDate}
+          selectedDate={activeDate}
+          onSelectedDateChange={selectDate}
         />
       </div>
+
+      {openGroup ? (
+        <Dialog open onOpenChange={(open) => { if (!open) setOpenGroup(null); }}>
+          <DialogContent
+            aria-describedby={undefined}
+            onCloseAutoFocus={(event) => {
+              const choice = groupChoice.current;
+              if (!choice) return;
+              // 목록이 닫힌 뒤 상세가 초점을 받는다. 상세를 닫으면 묶음으로 돌아간다.
+              event.preventDefault();
+              groupTrigger.current?.focus({ preventScroll: true });
+              openItem(choice);
+            }}
+          >
+            <DialogTitle className="mb-3">
+              {groupDay && !multipleDays ? `${formatDayHeading(groupDay)} · ` : ""}겹친 일정 {groupItems.length}개
+            </DialogTitle>
+            {!groupItems.length ? <p className="text-ui text-muted-foreground">이 시간에 남아 있는 일정이 없습니다.</p> : null}
+            <ul>
+              {groupItems.map((item) => (
+                <CalendarAgendaRow
+                  key={getUnifiedItemKey(item)}
+                  item={item}
+                  showSpaceContext={showSpaceContext}
+                  showStudentChip={showStudentChip}
+                  showTimeRange
+                  showDate={multipleDays}
+                  onOpen={(choice) => {
+                    groupChoice.current = choice;
+                    setOpenGroup(null);
+                  }}
+                />
+              ))}
+            </ul>
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {quickSelection && quickCreate ? (
         <CalendarQuickCreate

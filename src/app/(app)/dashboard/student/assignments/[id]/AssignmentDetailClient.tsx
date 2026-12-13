@@ -321,7 +321,7 @@ export function AssignmentDetailClient({
     )
   ) : null;
   return (
-    <div className="flex flex-col pb-8 md:gap-7 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <div className="@container flex flex-col pb-8 md:gap-7 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
       <MobileTopBar
         title="과제"
         back={{ href: returnTo, label: returnTo === STUDENT_LEGACY_REDIRECTS.assignments ? "과제 목록으로" : "이전 화면으로" }}
@@ -341,11 +341,13 @@ export function AssignmentDetailClient({
 
       {renderHeader("wide")}
 
-      {/* 좁은 화면에서는 이 묶음이 사라져(contents) 플레이어·머리·피드백이 문서 순서대로 놓인다.
-          글만 제출했으면 플레이어 없이 과제·글·피드백을 한 열로 놓는다. */}
-      <div className={mediaUrl ? "contents md:flex md:flex-wrap md:items-start md:gap-10" : "contents md:flex md:max-w-[720px] md:flex-col md:gap-7"}>
+      {/* 두 열이 들어갈 때만 플레이어를 고정한다. 900px부터는 기존 520:340에 남는 폭을 3:2로 나눈다.
+          한 열은 플레이어·모바일 머리·피드백 순서, 글만 낸 과제는 항상 한 열이다. */}
+      <div className={mediaUrl
+        ? "contents md:@min-[720px]:grid md:@min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)] md:@min-[720px]:items-start md:@min-[720px]:gap-7 md:@min-[900px]:grid-cols-[minmax(0,1fr)_minmax(340px,calc(40%_-_20px))] md:@min-[900px]:gap-10"
+        : "contents md:flex md:max-w-[720px] md:flex-col md:gap-7"}>
         {mediaUrl ? (
-          <div className="flex min-w-0 flex-col gap-3 md:sticky md:top-6 md:flex-[3_1_520px]">
+          <div className="flex min-w-0 flex-col gap-3 md:@min-[720px]:sticky md:@min-[720px]:top-6">
             <VideoPlayer
               url={mediaUrl}
               seekRequest={seekRequest}
@@ -363,7 +365,7 @@ export function AssignmentDetailClient({
           </div>
         ) : null}
         {renderHeader("narrow")}
-        <div className={cn("flex min-w-0 flex-col gap-6 px-5 pt-4 md:px-0 md:pt-0", mediaUrl && "md:flex-[2_1_340px]")}>
+        <div className="flex min-w-0 flex-col gap-6 px-5 pt-4 md:px-0 md:pt-0">
           {queueNext ? <QueueNextBar queueNext={queueNext} /> : null}
           {analysis && analysisFeedback ? (
             <>
