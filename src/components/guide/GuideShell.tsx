@@ -2,6 +2,9 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { RouteContentSlot } from "@/components/ui/route-content-slot";
+import { ROUTE_SKELETON_LABELS } from "@/components/ui/route-skeleton-kind";
+import { SkeletonRegion } from "@/components/ui/skeleton";
 import { GuideArticle } from "./GuideArticle";
 import { GuidePageNav, type GuideNavPage } from "./GuidePageNav";
 
@@ -28,18 +31,27 @@ export function GuideShell({ pages, canManage, children }: { pages: readonly Gui
   const pathname = usePathname() ?? GUIDE_ROOT;
   if (pages.length === 0 || isGuideEditPath(pathname)) return <>{children}</>;
   return (
-    <GuideColumns navigation={<GuidePageNav pages={pages} currentId={currentGuidePageId(pathname, pages)} canManage={canManage} />}>
+    <GuideColumns
+      navigation={<GuidePageNav pages={pages} currentId={currentGuidePageId(pathname, pages)} canManage={canManage} />}
+      fallback={(
+        <SkeletonRegion label={ROUTE_SKELETON_LABELS["guide-page"]}>
+          <GuideArticle isAdmin={canManage} />
+        </SkeletonRegion>
+      )}
+    >
       {children}
     </GuideColumns>
   );
 }
 
-export function GuideColumns({ navigation, children }: { navigation: ReactNode; children: ReactNode }) {
+export function GuideColumns({ navigation, children, fallback }: { navigation: ReactNode; children: ReactNode; fallback?: ReactNode }) {
   return (
     <div className="@container/guide px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className="flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto">
         {navigation}
-        <div className="flex min-w-0 max-w-[760px] flex-1 flex-col">{children}</div>
+        <RouteContentSlot className="flex min-w-0 max-w-[760px] flex-1 flex-col" fallback={fallback}>
+          {children}
+        </RouteContentSlot>
       </div>
     </div>
   );

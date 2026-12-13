@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { LOADING_ROLE_HEADER } from "@/lib/loading-role";
 import { LoadingRoleProvider } from "./LoadingRole";
+import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
 import { LocalDraftAccountBoundary } from "@/components/auth/LocalDraftAccountBoundary";
 import { createDb, createDbContext } from "@/db/client";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
@@ -59,6 +60,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
         canDeleteAccount={role === "student" && isAccountDeletionEnabled()}
         workCount={workCount}
         guideHidden={guideHidden}
+        pendingPage={<LoadingRoleProvider role={role}><SectionRouteSkeleton /></LoadingRoleProvider>}
       >
         <LoadingRoleProvider role={role}>{children}</LoadingRoleProvider>
       </AppSidebar>

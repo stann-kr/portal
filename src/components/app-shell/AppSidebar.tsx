@@ -12,6 +12,7 @@ import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
 import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
 import { resolveRouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -238,6 +239,7 @@ export function AppSidebar({
   canDeleteAccount,
   workCount = null,
   guideHidden = false,
+  pendingPage,
   children,
 }: {
   role: AppRole;
@@ -250,6 +252,7 @@ export function AppSidebar({
   guideHidden?: boolean;
   /** Stann 업무함 처리할 일 수(검토 대기 제출 + 답변 대기 질문). 학생은 null. */
   workCount?: number | null;
+  pendingPage: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -294,7 +297,7 @@ export function AppSidebar({
       </Dialog.Root>
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). */}
-      <div className="app-content min-w-0 flex-1">{children}</div>
+      <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>{children}</RouteContentSlot>
     </TopBarContext.Provider>
   );
 }
