@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LayoutLink } from "@/components/ui/layout-link";
 import type { ReactNode } from "react";
 import { Clock3, Plus, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
@@ -23,9 +24,9 @@ export function NotesPageHeader({
   eyebrow: ReactNode;
   title?: string;
   backLink?: ReactNode;
-  timelineHref: string;
-  trashHref: string;
-  newNoteHref: string;
+  timelineHref?: string;
+  trashHref?: string;
+  newNoteHref?: string;
 }) {
   return (
     <>
@@ -38,15 +39,15 @@ export function NotesPageHeader({
             <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">{title}</h1>
           </div>
           <div className="hidden items-center gap-2 md:flex">
-            <Link href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
+            <LayoutLink href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
               <Clock3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
-            </Link>
-            <Link href={trashHref} className={buttonClassName({ variant: "ghost" })}>
+            </LayoutLink>
+            <LayoutLink href={trashHref} className={buttonClassName({ variant: "ghost" })}>
               <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />휴지통
-            </Link>
-            <Link href={newNoteHref} className={buttonClassName()}>
+            </LayoutLink>
+            <LayoutLink href={newNoteHref} className={buttonClassName()}>
               <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />노트 작성
-            </Link>
+            </LayoutLink>
           </div>
         </div>
       </header>

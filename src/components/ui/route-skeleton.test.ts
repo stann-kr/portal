@@ -3,9 +3,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import AuthLoading from "@/app/(auth)/loading";
+import { AppShellSkeleton } from "@/components/app-shell/AppShellSkeleton";
 import { RouteSkeleton } from "./route-skeletons";
-import { resolveRouteSkeletonKind, type RouteSkeletonKind } from "./route-skeleton-kind";
+import { ROUTE_SKELETON_LABELS, resolveRouteSkeletonKind, type RouteSkeletonKind } from "./route-skeleton-kind";
 
 const root = process.cwd();
 const appRoot = join(root, "src", "app");
@@ -49,37 +53,64 @@ test("모든 화면에는 가장 가까운 loading.tsx가 있다(루트 redirect
   assert.deepEqual(missing, []);
 });
 
-test("내용을 그리는 화면의 loading.tsx 스켈레톤 모양은 첫 진입 셸 스켈레톤의 주소 대응과 같다", () => {
+test("내용을 그리는 모든 page는 셸과 같은 주소 분기 또는 정적 본문을 사용한다", () => {
   for (const page of collectPages(appRoot)) {
     if (dirname(page) === appRoot || isRedirectOnly(page)) continue;
     const loading = nearestLoading(page);
     assert.ok(loading, relative(root, page));
     const source = readFileSync(loading, "utf8");
-    // query까지 보고 고르는 loading(SectionRouteSkeleton)은 셸 스켈레톤과 같은 resolver를 그대로 쓴다.
-    if (source.includes("<SectionRouteSkeleton")) continue;
-    // 가이드 loading은 layout(목차) 안 본문 자리만 바꾼다. 첫 진입 셸 스켈레톤은 같은 순서의 guide-page(목차 포함)다.
-    if (source.includes("<GuideArticleSkeleton")) {
-      assert.equal(resolveRouteSkeletonKind(routePathOf(page)), "guide-page", relative(root, page));
-      continue;
+    const kind = resolveRouteSkeletonKind(routePathOf(page));
+    assert.notEqual(kind, "generic", relative(root, page));
+    if (kind === "lesson-info" || kind === "privacy") {
+      assert.match(source, /export \{ default \} from "\.\/page"/u);
+    } else if (kind === "login" || kind === "password" || kind === "invite") {
+      assert.match(source, /resolveRouteSkeletonKind\(usePathname\(\)\)/u);
+    } else {
+      assert.match(source, /SectionRouteSkeleton/u, relative(root, loading));
+      assert.equal(source.includes("guideArticleOnly"), kind === "guide-page", relative(root, page));
     }
-    const declared = /kind="([a-z-]+)"/u.exec(source)?.[1] ?? (source.includes("RouteLoadingState") ? "generic" : null);
-    // 셸 밖 화면((auth)·privacy·lesson)도 같은 대응을 쓴다.
-    assert.equal(resolveRouteSkeletonKind(routePathOf(page)), declared as RouteSkeletonKind, relative(root, page));
   }
 });
 
-test("스켈레톤은 status·busy로 한 번 알리고 막대는 화면 읽기에서 숨긴다", () => {
-  const kinds: RouteSkeletonKind[] = [
-    "assignment-list", "student-assignments", "digging-list", "archived-students", "memos",
-    "generic", "work-queue", "today", "student-detail", "record-list", "record-list-narrow", "history", "thread-list",
-    "document", "editor", "form", "form-narrow", "form-wide", "board", "assignment", "calendar", "calendar-admin", "guide-index", "guide-page", "auth", "privacy", "lesson-info",
-  ];
-  for (const kind of kinds) {
-    const markup = renderToStaticMarkup(React.createElement(RouteSkeleton, { kind }));
+function failNavigation(): never {
+  throw new Error("로딩 화면이 이동 또는 미리 읽기를 요청했습니다.");
+}
+
+async function renderAt(element: React.ReactElement, address = "/") {
+  const url = new URL(address, "https://portal.test");
+  const globals = globalThis as { React?: typeof React };
+  const saved = globals.React;
+  globals.React = React;
+  try {
+    const value = {
+      back: failNavigation, forward: failNavigation, refresh: failNavigation,
+      push: failNavigation, replace: failNavigation, prefetch: failNavigation, bfcacheId: "test",
+    };
+    const stream = await renderToReadableStream(React.createElement(AppRouterContext.Provider, { value },
+      React.createElement(PathnameContext.Provider, { value: url.pathname },
+        React.createElement(SearchParamsContext.Provider, { value: url.searchParams }, element))));
+    await stream.allReady;
+    return new Response(stream).text();
+  } finally {
+    if (saved) globals.React = saved;
+    else delete globals.React;
+  }
+}
+
+function renderPending(kind: RouteSkeletonKind, role: "student" | "admin" = "student", query = "", guideArticleOnly = false) {
+  return renderAt(React.createElement(RouteSkeleton, { kind, role, search: new URLSearchParams(query), guideArticleOnly }));
+}
+
+test("조회 전에는 접근 가능한 상태 한 개만 두고 실제 컨트롤은 조작할 수 없다", async () => {
+  for (const kind of Object.keys(ROUTE_SKELETON_LABELS) as RouteSkeletonKind[]) {
+    if (["login", "password", "invite", "privacy", "lesson-info"].includes(kind)) continue;
+    const markup = await renderPending(kind);
     assert.equal(markup.match(/role="status"/gu)?.length, 1, kind);
     assert.match(markup, /aria-busy="true"/u, kind);
-    assert.match(markup, /aria-label="[^"]+"/u, kind);
+    assert.ok(markup.includes(`aria-label="${ROUTE_SKELETON_LABELS[kind].replaceAll("&", "&amp;")}"`), kind);
     assert.match(markup, /class="skeleton-region/u, kind);
+    assert.match(markup, /<div aria-hidden="true" inert=""/u, kind);
+    assert.doesNotMatch(markup, /autofocus=""|contenteditable="true"/iu, kind);
     for (const bar of markup.matchAll(/<span[^>]*class="skeleton-bar[^"]*"[^>]*>/gu)) {
       assert.match(bar[0], /aria-hidden="true"/u, `${kind}: ${bar[0]}`);
     }
@@ -105,11 +136,11 @@ test("스켈레톤 움직임: 왼쪽→오른쪽 1.4초 빛 띠, 앱 안 이동�
 
 test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 않는다", () => {
   const source = readFileSync(join(root, "src/components/app-shell/AppShell.tsx"), "utf8");
-  assert.match(source, /<Suspense fallback=\{<AppShellSkeleton \/>\}>/u);
+  assert.match(source, /<Suspense fallback=\{<AppShellSkeleton role=\{loadingRole\} \/>\}>/u);
   assert.equal(source.match(/\{children\}/gu)?.length, 2, "AppShell→AuthenticatedShell→AppSidebar 한 경로로만 전달");
 });
 
-test("같은 목록 모양을 쓰더라도 업무함·학생 상세·노트와 다른 화면 이름을 알린다", () => {
+test("같은 목록 모양을 쓰더라도 업무함·학생 상세·노트와 다른 화면 이름을 알린다", async () => {
   for (const [path, label] of [
     ["/dashboard/admin/assignments", "과제를 불러오는 중"],
     ["/dashboard/admin/digging", "디깅 기록을 불러오는 중"],
@@ -119,17 +150,17 @@ test("같은 목록 모양을 쓰더라도 업무함·학생 상세·노트와 �
   ] as const) {
     const url = new URL(path, "https://portal.test");
     const kind = resolveRouteSkeletonKind(url.pathname, url.search);
-    assert.ok(renderToStaticMarkup(React.createElement(RouteSkeleton, { kind })).includes(`aria-label="${label}"`), path);
+    assert.ok((await renderPending(kind)).includes(`aria-label="${label}"`), path);
   }
-  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/students/archived/abc"), "student-detail");
-  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/assignments/new"), "record-list-narrow");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/students/archived/abc"), "archived-detail");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/admin/assignments/new"), "pick-assignment");
 });
 
 test("주소 대응 대표 사례", () => {
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin"), "work-queue");
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin/students/abc/digging"), "student-detail");
-  assert.equal(resolveRouteSkeletonKind("/dashboard/student/assignments"), "today");
-  assert.equal(resolveRouteSkeletonKind("/dashboard/qna/"), "thread-list");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/student/assignments"), "student-assignments");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/qna/"), "qna");
   assert.equal(resolveRouteSkeletonKind("/dashboard/calendar"), "generic");
 });
 
@@ -137,12 +168,153 @@ test("포탈 첫 화면은 ?section=·?view=까지 보고 모양을 고른다(�
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin"), "work-queue");
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin", "section=work"), "work-queue");
   assert.equal(resolveRouteSkeletonKind("/dashboard/admin", "section=schedule"), "calendar-admin");
-  assert.equal(resolveRouteSkeletonKind("/dashboard/admin", "section=students"), "record-list-narrow");
+  assert.equal(resolveRouteSkeletonKind("/dashboard/admin", "section=students"), "students");
   assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=today"), "today");
   assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=workspace"), "calendar");
   assert.equal(resolveRouteSkeletonKind("/dashboard/student", "section=workspace&view=assignments"), "student-assignments");
   assert.equal(resolveRouteSkeletonKind("/dashboard/guide"), "guide-page", "가이드 첫 화면은 첫 페이지를 바로 그린다");
   for (const path of ["src/app/(app)/dashboard/admin/loading.tsx", "src/app/(app)/dashboard/student/loading.tsx"]) {
-    assert.match(readFileSync(join(root, path), "utf8"), /<SectionRouteSkeleton \/>/u, path);
+    assert.match(readFileSync(join(root, path), "utf8"), /SectionRouteSkeleton as default/u, path);
   }
+});
+
+test("첫 응답에 역할과 주소로 정해진 메뉴·제목·탭·필터를 바로 배치한다", async () => {
+  const student = await renderAt(React.createElement(AppShellSkeleton, { role: "student" }),
+    "/dashboard/student?section=workspace&view=all");
+  assert.match(student, /aria-label="사이드바"[^>]*inert/u);
+  assert.match(student, /aria-label="보기"/u);
+  assert.match(student, /data-state="active"[^>]*>전체</u);
+  assert.match(student, /type="search"/u);
+  assert.doesNotMatch(student, /운영 도구|레슨 예약|오늘의 흐름|href="\/dashboard\/guide"/u);
+  const manager = await renderAt(React.createElement(AppShellSkeleton, { role: "admin" }),
+    "/dashboard/admin?section=schedule&view=daily&student=secret-student");
+  assert.match(manager, /레슨 예약/u);
+  assert.match(manager, /data-state="active"[^>]*>일별</u);
+  assert.match(manager, /불러오는 중/u);
+  assert.doesNotMatch(manager, /secret-student|오늘 처리할 일|전체 학생의 포탈 일정입니다/u);
+});
+
+test("공유 화면은 승인 전 주소의 ID 대신 자리만 보이고 편집기·초안을 열지 않는다", async () => {
+  const sensitive = "private-student-id";
+  const detail = await renderAt(React.createElement(AppShellSkeleton, { role: "admin" }),
+    `/dashboard/admin/students/${sensitive}?tab=assignments`);
+  assert.match(detail, /과제 내기/u);
+  assert.match(detail, /aria-current="page"[^>]*>과제/u);
+  assert.ok(!detail.includes(sensitive));
+  const note = await renderPending("note", "student");
+  assert.match(note, /aria-label="제목"/u);
+  assert.doesNotMatch(note, /수업 도구|ProseMirror|contenteditable|[가-힣]님/u);
+  assert.match(await renderPending("note", "admin"), /수업 도구/u);
+  assert.match(await renderPending("guide-page", "student"), /가이드 페이지/u);
+  assert.doesNotMatch(await renderPending("guide-page", "student", "", true), /가이드 페이지/u);
+  assert.match(await renderPending("qna", "student"), /새 질문/u);
+  assert.doesNotMatch(await renderPending("qna", "admin"), /새 질문/u);
+  assert.match(await renderPending("qna", "admin", "qnaQuery=kick&qnaStudent=hidden-id"), /value="kick"/u);
+  assert.doesNotMatch(await renderPending("qna", "admin", "qnaStudent=hidden-id"), /hidden-id/u);
+});
+
+test("인증 전 이름·해시·저장 동작 없이 제목과 입력란 자리를 둔다", async () => {
+  for (const [path, copy] of [["/login", "로그인 유지"], ["/account/password", "새 비밀번호 저장"], ["/invite", "가입 링크를 확인"]] as const) {
+    const markup = await renderAt(React.createElement(AuthLoading), path);
+    assert.ok(markup.includes(copy), path);
+    assert.equal(markup.match(/role="status"/gu)?.length, 1, path);
+    assert.doesNotMatch(markup, /name="token"|\$ACTION_|name="callbackUrl"|autofocus=""/iu, path);
+    if (path !== "/invite") assert.match(markup, /<fieldset disabled=""/u);
+  }
+});
+
+test("달력은 주소의 실제 월과 주 수를 그리며 일별에서 같은 날짜를 중복하지 않는다", async () => {
+  const february = await renderPending("calendar", "student", "view=calendar&date=2026-02-14");
+  const august = await renderPending("calendar", "student", "view=calendar&date=2026-08-07");
+  assert.match(february, /2026년 2월/u);
+  assert.equal(february.match(/class="fc-daygrid-day /gu)?.length, 28);
+  assert.equal(august.match(/class="fc-daygrid-day /gu)?.length, 42);
+  const daily = await renderPending("calendar-admin", "admin", "view=daily&date=2026-02-14");
+  assert.equal(daily.match(/id="day-2026-02-14"/gu)?.length, 1);
+  assert.match(daily, /전체 학생의 포탈 일정입니다/u);
+});
+
+test("작성 화면은 편집기·업로드를 시작하지 않고 도구와 제출 줄을 유지한다", async () => {
+  const question = await renderPending("new-question");
+  assert.match(question, /질문 등록/u);
+  assert.match(question, /파일 첨부/u);
+  assert.match(question, /aria-label="굵게"/u);
+  const mix = await renderPending("new-post", "student", "boardType=FEEDBACK");
+  assert.match(mix, /믹스셋 첨부 방식/u);
+  assert.match(mix, /오디오 파일 선택/u);
+  assert.match(mix, /게시하기/u);
+  for (const html of [question, mix]) {
+    assert.doesNotMatch(html, /ProseMirror|contenteditable|type="file"|data-collab-pending/u);
+  }
+  const trash = await renderPending("note-trash", "admin");
+  assert.match(trash, /학생 노트 화면에서 학생을 고른 뒤/u);
+  assert.doesNotMatch(await renderPending("note-trash", "admin", "studentId=hidden"), /학생 노트 화면에서 학생을 고른 뒤|hidden<\/span>/u);
+});
+
+test("학생의 디깅 검색 위 동작 줄과 받은 과제 설명을 같은 자리에 둔다", async () => {
+  const board = await renderPending("board");
+  assert.match(board, /트랙 가져오기[\s\S]*type="search"/u);
+  assert.doesNotMatch(board, /aria-controls=.*-import-|textarea/u);
+  assert.match(await renderPending("student-assignments"), /<summary[^>]*>Stann의 과제 설명/u);
+});
+
+test("관리자 학생 상세는 계정 값과 탭 건수만 가리고 각 탭의 주요 조작을 유지한다", async () => {
+  const overview = await renderPending("student-detail", "admin");
+  assert.match(overview, /레슨 추가/u);
+  assert.match(overview, /캘린더 구독/u);
+  assert.match(overview, /수강 종료/u);
+  assert.doesNotMatch(overview, /가입 링크 다시 발급|임시 비밀번호 발급|구독 URL 발급|발급 전|발급 · 사용 중/u);
+  const digging = await renderPending("student-detail", "admin", "tab=digging");
+  assert.match(digging, /디깅한 날 · 피드백[\s\S]*플레이리스트 추가[\s\S]*type="search"/u);
+  assert.doesNotMatch(digging, /트랙 가져오기|트랙 추가/u);
+  const tasks = await renderPending("student-detail", "admin", "tab=assignments");
+  assert.match(tasks, /낸 과제[\s\S]*제출 기록[\s\S]*최신순/u);
+});
+
+test("이전 주소에서도 이동 예정인 화면의 역할과 탭으로 시작한다", async () => {
+  for (const [role, path, kind] of [
+    ["student", "/dashboard", "today"],
+    ["admin", "/dashboard", "work-queue"],
+    ["admin", "/dashboard?section=schedule&view=calendar", "calendar-admin"],
+    ["student", "/dashboard/calendar", "calendar"],
+    ["admin", "/dashboard/calendar", "calendar-admin"],
+    ["student", "/dashboard/student/curriculum", "calendar"],
+    ["student", "/dashboard/student/assignments?task=private-task", "student-assignments"],
+    ["admin", "/dashboard/admin?section=announcements", "community"],
+    ["admin", "/dashboard/admin/students/hidden/digging", "student-detail"],
+    ["admin", "/dashboard/admin/students/archived/digging", "archived-detail"],
+  ] as const) {
+    const markup = await renderAt(React.createElement(AppShellSkeleton, { role }), path);
+    assert.ok(markup.includes(`aria-label="${ROUTE_SKELETON_LABELS[kind]}"`), path);
+    if (kind === "student-detail") assert.match(markup, /aria-current="page"[^>]*>디깅/u);
+    if (kind === "calendar-admin") assert.match(markup, /레슨 예약/u);
+    assert.doesNotMatch(markup, /private-task/u);
+  }
+});
+
+test("이력과 초안의 제목·행을 먼저 그리고 삭제·복원·첨부 동작은 연결하지 않는다", async () => {
+  const note = await renderPending("note-history");
+  assert.match(note, /저장된 내용 보기/u);
+  assert.doesNotMatch(note, /이 버전 복원|현재 버전<|\$ACTION_/u);
+  assert.match(await renderPending("guide-history", "admin"), /이 판 본문 보기/u);
+  const guideTrash = await renderPending("guide-trash", "admin");
+  assert.match(guideTrash, /되살리기[\s\S]*영구 삭제/u);
+  assert.doesNotMatch(guideTrash, /영구 삭제 확인|\$ACTION_/u);
+  const archive = await renderPending("drafts");
+  assert.match(archive, /이 기기에 남은 초안[\s\S]*계정에 남은 초안/u);
+  const conversation = await renderPending("qna-thread");
+  assert.match(conversation, /<ol [^>]*>[\s\S]*<li [^>]*>[\s\S]*<\/ol>/u);
+  assert.doesNotMatch(conversation, /첨부 파일|contenteditable|type="file"/iu);
+});
+
+test("공지와 믹스셋은 주소·역할에 맞는 상단 조작과 게시물 행을 사용한다", async () => {
+  const shell = (role: "admin" | "student", search: string) =>
+    renderAt(React.createElement(AppShellSkeleton, { role }), `/community?${search}`);
+  const announcement = await shell("admin", "boardType=ANNOUNCEMENT");
+  assert.match(announcement, /aria-label="알림 보내기"/u);
+  assert.match(announcement, /aria-label="새 글"/u);
+  assert.match(announcement, /md:h-14 md:gap-2.5/u);
+  assert.doesNotMatch(await shell("student", "boardType=ANNOUNCEMENT"), /aria-label="알림 보내기"|aria-label="새 글"/u);
+  assert.doesNotMatch(await shell("admin", "boardType=ANNOUNCEMENT&q=kick"), /aria-label="알림 보내기"/u);
+  assert.match(await shell("student", "boardType=FEEDBACK"), /skeleton-bar[^"]*md:size-9/u);
 });

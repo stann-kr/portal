@@ -4,7 +4,8 @@
  * "과제 내기"는 과제 탭을 열고 폼을 펼친다. 낸 뒤에는 과제 탭에 머물러 방금 낸 과제를 본다.
  * 좁은 화면은 위쪽 막대(StudentDetailTopBar)의 ⋯ 메뉴가 "새 노트"·"과제 내기"를 맡아 여기 버튼은 넓은 화면에만 둔다.
  */
-import Link from "next/link";
+import { LayoutLink } from "@/components/ui/layout-link";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { FilePlay, FilePlus } from "lucide-react";
 import { buildAdminStudentNotesHref, StudentDetailTabs } from "@/components/admin/StudentDetailTabs";
 import { StudentSwitcherMenu } from "@/components/admin/StudentSwitcher";
@@ -14,41 +15,36 @@ import { buildAdminAssignmentComposeHref } from "@/lib/admin-create-links";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import type { StudentDetailTab } from "@/lib/student-space-routes";
 
-export function StudentDetailHead({
-  studentId,
-  name,
-  email,
-  activeTab,
-  returnTo,
-  counts,
-  switcherStudents,
-  switcherGroups,
-}: {
+type StudentHeadData = {
   studentId: string;
   name: string;
   email: string;
-  activeTab: StudentDetailTab;
   /** 새 노트를 저장하거나 닫으면 돌아올 지금 화면. */
   returnTo: string;
   counts: Partial<Record<StudentDetailTab, number>>;
   switcherStudents: StudentOption[];
   switcherGroups: LessonGroupSummary[];
-}) {
-  const initial = Array.from(name)[0]?.toUpperCase() ?? "학";
+};
+
+export function StudentDetailHead(props: { activeTab: StudentDetailTab } & (StudentHeadData | { pending: true })) {
+  const data = "pending" in props ? null : props;
+  const { activeTab } = props;
+  const initial = data ? Array.from(data.name)[0]?.toUpperCase() ?? "학" : <SkeletonText className="w-5" />;
+  const name = data?.name ?? <SkeletonText className="w-32" />;
   return (
     <>
       <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
-        <Link
-          href="/dashboard/admin?section=students"
+        <LayoutLink
+          href={data ? "/dashboard/admin?section=students" : undefined}
           className="rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           학생
-        </Link>
+        </LayoutLink>
         <span aria-hidden="true" className="text-faint">/</span>
-        {switcherStudents.length > 1 ? (
-          <StudentSwitcherMenu studentId={studentId} name={name} tab={activeTab} students={switcherStudents} groups={switcherGroups} />
+        {data && data.switcherStudents.length > 1 ? (
+          <StudentSwitcherMenu studentId={data.studentId} name={data.name} tab={activeTab} students={data.switcherStudents} groups={data.switcherGroups} />
         ) : (
-          <span aria-current="page" className="min-w-0 truncate text-foreground">{name}</span>
+          <span aria-current="page" className="min-w-0 truncate text-foreground">{data ? name : <span className="inline-flex h-8 items-center touch:min-h-11">{name}</span>}</span>
         )}
       </nav>
 
@@ -61,27 +57,27 @@ export function StudentDetailHead({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h1 className="break-words text-xl font-semibold tracking-title text-foreground md:text-2xl md:tracking-display">{name}</h1>
-          <p className="break-all text-ui text-muted-foreground">{email}</p>
+          <p className="break-all text-ui text-muted-foreground">{data?.email ?? <SkeletonText className="w-44" />}</p>
         </div>
         <div className="hidden shrink-0 items-center gap-2 md:flex">
-          <Link
-            href={`${buildAdminStudentNotesHref(studentId)}/new?returnTo=${encodeURIComponent(returnTo)}`}
-            aria-label={`${name} 새 노트`}
+          <LayoutLink
+            href={data ? `${buildAdminStudentNotesHref(data.studentId)}/new?returnTo=${encodeURIComponent(data.returnTo)}` : undefined}
+            aria-label={data ? `${data.name} 새 노트` : undefined}
             className={buttonClassName({ variant: "outline" })}
           >
             <FilePlus className="size-3.5" strokeWidth={1.6} aria-hidden="true" />새 노트
-          </Link>
-          <Link
-            href={buildAdminAssignmentComposeHref(studentId)}
-            aria-label={`${name} 과제 내기`}
+          </LayoutLink>
+          <LayoutLink
+            href={data ? buildAdminAssignmentComposeHref(data.studentId) : undefined}
+            aria-label={data ? `${data.name} 과제 내기` : undefined}
             className={buttonClassName({ variant: "outline" })}
           >
             <FilePlay className="size-3.5" strokeWidth={1.6} aria-hidden="true" />과제 내기
-          </Link>
+          </LayoutLink>
         </div>
       </header>
 
-      <StudentDetailTabs studentId={studentId} activeTab={activeTab} counts={counts} className="-mx-5 px-5 md:mx-0 md:px-0" />
+      <StudentDetailTabs studentId={data?.studentId} activeTab={activeTab} counts={data?.counts} className="-mx-5 px-5 md:mx-0 md:px-0" />
     </>
   );
 }

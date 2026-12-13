@@ -56,12 +56,8 @@ export default async function PostHistoryPage({
   const now = getRequestNow();
 
   return (
-    <RecordPageFrame
-      width="history"
-      back={{ href: postHref, label: "게시물로 돌아가기" }}
-      title="변경 이력"
+    <RecordPageFrame kind="post-history" backHref={postHref}
       subtitle={<>{post.title} · 현재 <span className="font-mono">{post.version}</span>번 버전</>}
-      description="과거 버전을 복원해도 기존 기록은 유지되고 새 현재 버전이 추가됩니다."
     >
       <RecordList ordered label="게시물 변경 이력">
         {revisions.map((revision, index) => {

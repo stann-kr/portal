@@ -46,12 +46,8 @@ export default async function NoteHistoryPage({
   const now = getRequestNow();
 
   return (
-    <RecordPageFrame
-      width="history"
-      back={{ href: noteHref, label: "노트로 돌아가기" }}
-      title="변경 이력"
+    <RecordPageFrame kind="note-history" backHref={noteHref}
       subtitle={<>{note.title} · 현재 <span className="font-mono">{note.version}</span>번 버전</>}
-      description="과거 버전을 복원하면 기존 기록을 덮어쓰지 않고 새 현재 버전이 추가됩니다."
     >
       <RecordList ordered label="노트 변경 이력">
         {note.revisions.map((revision) => (

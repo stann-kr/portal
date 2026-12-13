@@ -35,12 +35,8 @@ export default async function GuidePageHistoryPage({ params }: { params: Promise
   const now = getRequestNow();
 
   return (
-    <RecordPageFrame
-      width="history"
-      back={{ href: guidePagePath(page.id), label: "페이지로 돌아가기" }}
-      title="변경 이력"
+    <RecordPageFrame kind="guide-history" backHref={guidePagePath(page.id)}
       subtitle={<>{page.title} · 현재 <span className="font-mono">{page.version}</span>판</>}
-      description="고치기 전 판을 10분에 한 번 남깁니다. 이전 판으로 되돌려도 지금 판은 이력에 남습니다."
     >
       {revisions.length === 0 ? (
         <RecordEmpty icon={History}>아직 남은 이전 판이 없습니다.</RecordEmpty>

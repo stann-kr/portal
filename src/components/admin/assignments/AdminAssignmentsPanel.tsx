@@ -6,6 +6,17 @@
  */
 "use client";
 
+import {
+  ASSIGNMENT_ROW,
+  TASK_BUTTONS,
+  TASK_CONTENT,
+  TASK_DESCRIPTION,
+  TASK_ICON_BUTTON,
+  TaskActions,
+  TaskStatus,
+  TasksHeader,
+} from "../StudentTabLayout";
+
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,7 +24,6 @@ import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
-  LEDGER_HEADER_NOTE_CLASS,
   LedgerSection,
   LedgerSectionHeader,
 } from "@/components/student-portal/today/HomeSection";
@@ -36,7 +46,7 @@ import {
 } from "@/lib/assignment-submission";
 import { formatAssignmentDue } from "@/lib/kst-format";
 import { assignmentTaskAnchorId } from "@/lib/student-space-routes";
-import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
+import type { PortalStatusTone } from "@/lib/portal-status";
 import { cn } from "@/lib/utils";
 import type { AssignmentComposeKind } from "@/lib/admin-create-links";
 import { AssignmentRecurrenceForm, AssignmentTaskForm, type AssignmentLessonGroup } from "./AssignmentTaskForms";
@@ -54,8 +64,6 @@ const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
 /** 줄 안의 글자 버튼(완료·다시 열기). 휴대폰에서는 44px 높이. */
 const TEXT_ACTION_CLASS =
   "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
-const ROW_CLASS = "flex flex-col gap-3 border-b border-muted py-3 md:px-1";
-const ICON_BUTTON_CLASS = "-my-1 shrink-0 max-md:size-11";
 
 type Editor =
   | { kind: "new-task" }
@@ -63,15 +71,6 @@ type Editor =
   | { kind: "task"; id: string }
   | { kind: "recurrence"; id: string }
   | null;
-
-function StatusDot({ tone, label }: { tone: PortalStatusTone; label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground">
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[tone])} />
-      {label}
-    </span>
-  );
-}
 
 export function AdminAssignmentsPanel({
   actorId,
@@ -149,14 +148,7 @@ export function AdminAssignmentsPanel({
 
   return (
     <div className="flex max-w-[880px] flex-col gap-8">
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => setEditor({ kind: "new-task" })} aria-expanded={editor?.kind === "new-task"} className="max-md:h-11">
-          과제 내기
-        </Button>
-        <Button type="button" variant="outline" onClick={() => setEditor({ kind: "new-recurrence" })} aria-expanded={editor?.kind === "new-recurrence"} className="max-md:h-11">
-          정기 과제 만들기
-        </Button>
-      </div>
+      <TaskActions active={editor?.kind} onChoose={(kind) => setEditor({ kind })} />
       {editor?.kind === "new-task" ? (
         <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} onDone={afterSave} onCancel={closeEditor} />
       ) : null}
@@ -174,16 +166,16 @@ export function AdminAssignmentsPanel({
               // 고치는 동안 멈춤·삭제는 규칙 version을 올려, 고치던 폼이 "다른 곳에서 바뀜"으로 저장을 막는다.
               const editingThis = editor?.kind === "recurrence" && editor.id === rule.id;
               return (
-                <li key={rule.id} className={ROW_CLASS}>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+                <li key={rule.id} className={ASSIGNMENT_ROW}>
+                  <div className={TASK_CONTENT}>
+                    <span className={TASK_DESCRIPTION}>
                       <span className="break-words text-body font-medium">{rule.title}</span>
                       <span className="text-xs text-muted-foreground">
                         {describeRecurrenceSchedule(rule)} · {ASSIGNMENT_FORMAT_LABELS[rule.submissionFormat]}
                       </span>
                     </span>
-                    <StatusDot tone={paused ? "neutral" : "info"} label={paused ? "멈춤" : "진행 중"} />
-                    <span className="flex shrink-0 items-center gap-1 touch:gap-2">
+                    <TaskStatus tone={paused ? "neutral" : "info"} label={paused ? "멈춤" : "진행 중"} />
+                    <span className={TASK_BUTTONS}>
                       <Button
                         type="button"
                         variant="outline"
@@ -201,7 +193,7 @@ export function AdminAssignmentsPanel({
                         aria-label={`${rule.title} 정기 과제 고치기`}
                         aria-expanded={editingThis}
                         onClick={() => setEditor({ kind: "recurrence", id: rule.id })}
-                        className={ICON_BUTTON_CLASS}
+                        className={TASK_ICON_BUTTON}
                       >
                         <Pencil className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                       </Button>
@@ -213,7 +205,7 @@ export function AdminAssignmentsPanel({
                         aria-expanded={recurrenceConfirm.value === rule.id}
                         disabled={isPending || editingThis}
                         onClick={(event) => recurrenceConfirm.request(event.currentTarget, rule.id)}
-                        className={cn(ICON_BUTTON_CLASS, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
+                        className={cn(TASK_ICON_BUTTON, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
                       >
                         <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                       </Button>
@@ -251,12 +243,7 @@ export function AdminAssignmentsPanel({
       ) : null}
 
       <LedgerSection labelledBy="tasks-heading">
-        <LedgerSectionHeader
-          id="tasks-heading"
-          title="낸 과제"
-          count={tasks.length}
-          aside={<span className={LEDGER_HEADER_NOTE_CLASS}>마감이 가까운 순</span>}
-        />
+        <TasksHeader count={tasks.length} />
         {tasks.length === 0 ? (
           <p className="py-6 text-body text-muted-foreground">아직 낸 과제가 없습니다. 과제 내기나 정기 과제로 학생에게 과제를 보낼 수 있습니다.</p>
         ) : (
@@ -272,17 +259,17 @@ export function AdminAssignmentsPanel({
                 late ? "늦은 제출" : null,
               ].filter(Boolean).join(" · ");
               return (
-                <li key={task.id} id={assignmentTaskAnchorId(task.id)} className={cn(ROW_CLASS, "scroll-mt-20")}>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+                <li key={task.id} id={assignmentTaskAnchorId(task.id)} className={cn(ASSIGNMENT_ROW, "scroll-mt-20")}>
+                  <div className={TASK_CONTENT}>
+                    <span className={TASK_DESCRIPTION}>
                       <span className="break-words text-body font-medium">{task.title}</span>
                       <span className="text-xs text-muted-foreground">
                         <span className="font-mono">{meta}</span>
                         {ruleTitle && ruleTitle !== task.title ? ` · ${ruleTitle}` : ""}
                       </span>
                     </span>
-                    <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
-                    <span className="flex shrink-0 items-center gap-1 touch:gap-2">
+                    <TaskStatus tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
+                    <span className={TASK_BUTTONS}>
                       {task.submission ? (
                         <Link
                           href={`/dashboard/student/assignments/${encodeURIComponent(task.submission.id)}?returnTo=${encodeURIComponent(returnTo)}`}
@@ -310,7 +297,7 @@ export function AdminAssignmentsPanel({
                         aria-label={`${task.title} 과제 고치기`}
                         aria-expanded={editor?.kind === "task" && editor.id === task.id}
                         onClick={() => setEditor({ kind: "task", id: task.id })}
-                        className={ICON_BUTTON_CLASS}
+                        className={TASK_ICON_BUTTON}
                       >
                         <Pencil className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                       </Button>
@@ -322,7 +309,7 @@ export function AdminAssignmentsPanel({
                         aria-expanded={taskConfirm.value === task.id}
                         disabled={isPending}
                         onClick={(event) => taskConfirm.request(event.currentTarget, task.id)}
-                        className={cn(ICON_BUTTON_CLASS, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
+                        className={cn(TASK_ICON_BUTTON, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
                       >
                         <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                       </Button>

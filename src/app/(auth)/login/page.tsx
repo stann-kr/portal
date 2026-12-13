@@ -1,3 +1,4 @@
+import { LoginLayout } from "@/components/auth/AuthPageLayout";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { AccountCleanupBootstrap } from "@/components/auth/AccountCleanupBootstrap";
@@ -44,17 +45,7 @@ export default async function LoginPage({
   );
 
   return (
-    <div className="flex flex-col gap-8">
-      <AccountCleanupBootstrap />
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold tracking-display text-foreground">
-          Portal<span className="font-normal text-muted-foreground"> - Stann</span>
-        </h1>
-        <p className="text-md leading-6 text-secondary-foreground md:text-body md:leading-[22px]">
-          수업 일정과 학습 기록을 계속하려면 로그인하세요.
-        </p>
-      </div>
-
+    <LoginLayout bootstrap={<AccountCleanupBootstrap />} cleanup={<OwnerlessLegacyDraftCleanup />}>
       {deletionMessage && (
         <div role="status" className="rounded-md bg-sidebar px-3 py-2.5 text-ui text-foreground">
           {deletionMessage}
@@ -65,11 +56,6 @@ export default async function LoginPage({
         callbackUrl={typeof callbackUrl === "string" ? callbackUrl : undefined}
         initialError={typeof error === "string" ? loginErrorMessage(error, typeof code === "string" ? code : null) : null}
       />
-
-      <div className="border-t border-muted pt-4 text-ui text-muted-foreground">
-        <p>계정이 필요하면 Stann에게 문의하세요.</p>
-        <OwnerlessLegacyDraftCleanup />
-      </div>
-    </div>
+    </LoginLayout>
   );
 }

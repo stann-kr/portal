@@ -17,12 +17,7 @@ export default async function GuideTrashPage() {
   const pages = await getTrashedGuidePages();
   const now = getRequestNow();
   return (
-    <RecordPageFrame
-      width="trash"
-      back={{ href: "/dashboard/guide", label: "가이드로 돌아가기" }}
-      title="가이드 휴지통"
-      description="삭제한 가이드 페이지는 되살릴 때까지 학생에게 보이지 않습니다. 되살리면 질문 위치와 학생 열람 설정이 다시 이어집니다."
-    >
+    <RecordPageFrame kind="guide-trash" backHref={"/dashboard/guide"}>
       {pages.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
       ) : (

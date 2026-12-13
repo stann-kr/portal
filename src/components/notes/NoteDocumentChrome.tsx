@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { History, Users, type LucideIcon } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
+import { LayoutLink } from "@/components/ui/layout-link";
 import { cn } from "@/lib/utils";
 
 /** 좁은 화면 위쪽 막대의 44×44 조작. */
@@ -39,19 +40,19 @@ export function NoteBreadcrumb({ parent, current }: { parent: { href: string; la
 }
 
 /** 변경 이력 이동. 넓은 화면은 글자 버튼, 좁은 화면 위쪽 막대는 아이콘 버튼. */
-export function NoteHistoryLink({ href, compact = false }: { href: string; compact?: boolean }) {
+export function NoteHistoryLink({ href, compact = false }: { href?: string; compact?: boolean }) {
   if (compact) {
     return (
-      <Link href={href} aria-label="변경 이력" className={NOTE_TOPBAR_BUTTON}>
+      <LayoutLink href={href} aria-label="변경 이력" className={NOTE_TOPBAR_BUTTON}>
         <History className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
-      </Link>
+      </LayoutLink>
     );
   }
   return (
-    <Link href={href} className={buttonClassName({ variant: "ghost" })}>
+    <LayoutLink href={href} className={buttonClassName({ variant: "ghost" })}>
       <History className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
       변경 이력
-    </Link>
+    </LayoutLink>
   );
 }
 
@@ -80,9 +81,12 @@ export function NoteDocumentTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** 제목 입력(textarea)의 글자. 읽기 화면 제목과 같은 크기다. */
+/**
+ * 한 줄 높이에 입력 글꼴의 아래 여유 1/8em을 포함한다. 첫 HTML에서도 줄이 잘리지 않고,
+ * 로딩 뒤에는 useDocumentTitleHeight가 실제 제목·글꼴·너비에 맞춰 scrollHeight로 덮어쓴다.
+ */
 export const NOTE_TITLE_FIELD_CLASS =
-  "w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[26px] touch:min-h-11 font-semibold leading-[34px] tracking-display text-foreground placeholder:text-muted-foreground focus:outline-none md:text-4xl md:leading-[44px] md:tracking-[-0.025em]";
+  "h-[round(nearest,1lh_+_0.125em,1px)] w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[26px] touch:min-h-11 font-semibold leading-[34px] tracking-display text-foreground placeholder:text-muted-foreground focus:outline-none md:text-4xl md:leading-[44px] md:tracking-[-0.025em]";
 
 /** 새 노트의 날짜 입력(NoteNew 보드는 native 날짜 칸, 노트 문서는 `NoteDateField` 글자 표시). */
 export const NOTE_DATE_INPUT_CLASS =

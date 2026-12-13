@@ -17,7 +17,7 @@ export const OPERATION_TRIGGER_CLASS = "h-11 w-full rounded-touch text-body md:h
 export const OPERATION_CONFIRM_CLASS = "basis-full rounded-lg p-3.5 md:px-4";
 
 /** 운영 도구의 계정 식별자 정리(캔버스 AdminOps 둘째 줄). 실행 전 취소 우선 확인을 거친다. */
-export function AccountErasureCleanupControl() {
+export function AccountErasureCleanupControl({ inactive = false }: { inactive?: boolean }) {
   const descriptionId = useId();
   const statusId = useId();
   const [status, setStatus] = useState("");
@@ -46,7 +46,7 @@ export function AccountErasureCleanupControl() {
         <p id={descriptionId} className={OPERATION_DESCRIPTION_CLASS}>
           삭제 후 30일이 지난 계정 식별자를 최대 10건씩 익명 값으로 바꿉니다.
         </p>
-        <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className={OPERATION_STATUS_CLASS}>
+        <p id={statusId} role={inactive ? undefined : "status"} aria-live={inactive ? undefined : "polite"} aria-atomic="true" className={OPERATION_STATUS_CLASS}>
           {status}
         </p>
       </div>
@@ -58,7 +58,7 @@ export function AccountErasureCleanupControl() {
         disabled={isPending}
         aria-expanded={confirm.isOpen}
         aria-describedby={`${descriptionId} ${statusId}`}
-        onClick={(event) => confirm.request(event.currentTarget)}
+        onClick={inactive ? undefined : (event) => confirm.request(event.currentTarget)}
       >
         식별자 익명화
       </Button>

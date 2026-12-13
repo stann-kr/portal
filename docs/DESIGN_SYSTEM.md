@@ -238,7 +238,9 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 4. pending control의 disabled와 진행 문구
 5. 성공 결과의 즉시 반영과 필요한 상태 안내
 
-대시보드 route는 최종 화면 구조를 닮은 `loading.tsx` skeleton과 맥락 안에서 재시도하는 `error.tsx`를 공통 fallback으로 사용한다. 그 밖의 route(로그인 등)는 앱 루트 `error.tsx`가, root layout 자체의 실패는 `global-error.tsx`가 같은 한국어 재시도 화면으로 받는다.
+대시보드와 커뮤니티의 첫 진입 셸과 `loading.tsx`는 `SectionRouteSkeleton`에서 주소와 역할에 맞는 화면을 고른다. 제목, 탭, 필터, 버튼, 열과 반응형 기준은 완료 화면의 배치 컴포넌트에 한 번만 둔다. 조회 결과가 들어갈 자리에만 `SkeletonText`나 행을 넣고, `SkeletonRegion`이 불러오는 중임을 한 번 알린다. 승인 전에는 이름·건수·권한에 따른 조작을 표시하지 않는다. 초안 복원, 실시간 연결, 링크 미리 읽기는 로딩 UI에서 시작하지 않는다.
+
+대시보드는 `error.tsx`에서 같은 화면 안에서 재시도한다. 다른 경로의 오류는 앱 루트 `error.tsx`가, 루트 레이아웃 자체의 오류는 `global-error.tsx`가 같은 한국어 재시도 화면으로 받는다.
 
 ## 변경 점검
 

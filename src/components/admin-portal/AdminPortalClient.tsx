@@ -6,6 +6,8 @@
  */
 "use client";
 
+import { ALL_STUDENTS_NOTICE } from "@/components/student-portal/CalendarLayout";
+
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getUnifiedItemKey, replaceUnifiedItemsInRange, upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import type { StudentRosterStat } from "@/lib/actions/students";
@@ -407,7 +409,7 @@ export function AdminPortalClient({
   }), [lessonGroups, studentChoices]);
   const allStudentsNotice = isAllStudents && !isLoadingCalendar ? (
     <p role="status">
-      전체 학생의 포탈 일정입니다(외부 캘린더 제외).
+      {ALL_STUDENTS_NOTICE}
       {loadingMoreRange ? " 이 기간 일정을 더 불러오는 중입니다." : null}
       {allStudentsTruncated ? " 항목이 많아 일부만 보입니다. 학생을 골라 보면 모두 볼 수 있습니다." : null}
     </p>

@@ -2,11 +2,51 @@
  * 변경 이력·휴지통 화면의 공통 틀(NoteHistory·NotesTrash 보드). 노트·Q&A·게시물이 같은 모양을 쓴다.
  * hook과 셸 의존 없이 표시만 하므로 server page에서 바로 렌더한다.
  */
-import Link from "next/link";
+import { LayoutLink } from "@/components/ui/layout-link";
+import { GuideTrashButtons } from "@/components/guide/GuideTrashButtons";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronLeft, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const RECORD_PAGES = {
+  "post-history": { width: "history", title: "변경 이력", back: "게시물로 돌아가기", description: "과거 버전을 복원해도 기존 기록은 유지되고 새 현재 버전이 추가됩니다." },
+  "qna-history": { width: "history", title: "변경 이력", back: "Q&A로 돌아가기", description: "질문 생성, 답변 추가, 상태 변경과 휴지통 작업을 발생 순서대로 보존합니다. 고친 글은 처음 올린 글과 고친 본문을 모두 남깁니다." },
+  "note-history": { width: "history", title: "변경 이력", back: "노트로 돌아가기", description: "과거 버전을 복원하면 기존 기록을 덮어쓰지 않고 새 현재 버전이 추가됩니다." },
+  "guide-history": { width: "history", title: "변경 이력", back: "페이지로 돌아가기", description: "고치기 전 판을 10분에 한 번 남깁니다. 이전 판으로 되돌려도 지금 판은 이력에 남습니다." },
+  "post-trash": { width: "trash", title: "게시물 휴지통", back: "커뮤니티로 돌아가기", description: "삭제한 게시물과 댓글은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  "qna-trash": { width: "trash", title: "Q&A 휴지통", back: "Q&A 목록으로 돌아가기", description: "삭제한 스레드와 답변은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  "guide-trash": { width: "trash", title: "가이드 휴지통", back: "가이드로 돌아가기", description: "삭제한 가이드 페이지는 되살릴 때까지 학생에게 보이지 않습니다. 되살리면 질문 위치와 학생 열람 설정이 다시 이어집니다." },
+  "note-trash": { width: "trash", title: "노트 휴지통", back: "이전 작업으로 돌아가기", description: "삭제한 노트는 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  drafts: { width: "trash", title: "이전 초안 보관함", back: "홈으로 돌아가기", description: null },
+} as const;
+
+export type RecordKind = keyof typeof RECORD_PAGES;
+
+export function DraftIntroduction() {
+  return (
+    <p className="text-body text-secondary-foreground">
+      문서 편집이 실시간 공동 편집으로 바뀌어 예전 초안은 더 이상 편집 화면에 자동으로 뜨지 않습니다. 필요한 내용은 복사해 문서에 붙여 넣으세요.{" "}
+      지금 작성 중인 댓글·제출은 계정 메뉴의 ‘이 기기의 초안’에서 확인하세요.
+    </p>
+  );
+}
+
+export const DRAFT_HEADINGS = { local: "이 기기에 남은 초안", server: "계정에 남은 초안" } as const;
+
+export function DraftSection({ heading, children }: { heading: string; children?: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3" aria-label={heading}>
+      <h2 className="text-title font-semibold text-foreground">{heading}</h2>
+      {children ?? <DraftMessage><SkeletonText /></DraftMessage>}
+    </section>
+  );
+}
+
+export function DraftMessage({ children }: { children: ReactNode }) {
+  return <p className="border-t border-border pt-4 text-ui text-secondary-foreground">{children}</p>;
+}
 
 /** 이력 행 오른쪽 위 칸(복원 버튼·상태). 복원 버튼은 확인 영역이 행 전체 폭에 열리도록 이 칸에 직접 놓인다. */
 export const RECORD_ACTION_CELL = "col-start-2 row-start-1 justify-self-end";
@@ -21,22 +61,18 @@ export const RESTORE_CONFIRM_CLASS =
  * history 760px, trash 880px 열(넓은 화면 위 40·아래 80, 좁은 화면 좌우 20).
  */
 export function RecordPageFrame({
-  back,
-  title,
-  subtitle,
-  description,
-  width,
-  children,
+  kind, backHref, title, subtitle, description, children,
 }: {
-  back: { href: string; label: string };
-  title: string;
-  /** 문서 이름·현재 버전 같은 한 줄(글자 2). */
+  kind: RecordKind;
+  backHref?: string;
+  title?: string;
   subtitle?: ReactNode;
-  /** 동작 설명(이력은 글자 3 작은 글자, 휴지통은 글자 2 본문). */
   description?: ReactNode;
-  width: "history" | "trash";
   children: ReactNode;
 }) {
+  const page = RECORD_PAGES[kind];
+  const { width } = page;
+  const details = description ?? page.description;
   return (
     <div
       className={cn(
@@ -46,21 +82,21 @@ export function RecordPageFrame({
       )}
     >
       {/* 좁은 화면 위쪽 막대의 뒤로도 같은 복귀 주소로(주소 기본값은 목록 첫 화면이라 고른 탭·검색을 잃었다). */}
-      <MobileTopBar back={back} />
+      {backHref ? <MobileTopBar back={{ href: backHref, label: page.back }} /> : null}
       <header className="flex flex-col gap-7">
-        <Link
-          href={back.href}
+        <LayoutLink
+          href={backHref}
           className="-ml-1 inline-flex h-11 items-center gap-1.5 self-start rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-          {back.label}
-        </Link>
+          {page.back}
+        </LayoutLink>
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-display font-semibold tracking-display text-foreground">{title}</h1>
+          <h1 className="text-display font-semibold tracking-display text-foreground">{title ?? page.title}</h1>
           {subtitle ? <p className="text-body text-secondary-foreground">{subtitle}</p> : null}
-          {description ? (
+          {details ? (
             <p className={width === "history" ? "mt-1 text-ui text-muted-foreground" : "text-body text-secondary-foreground"}>
-              {description}
+              {details}
             </p>
           ) : null}
         </div>
@@ -91,8 +127,8 @@ export function HistoryRecordItem({
   action,
   children,
 }: {
-  number: number;
-  changeLabel: string;
+  number: number | null;
+  changeLabel: ReactNode;
   meta: ReactNode;
   action?: ReactNode;
   children?: ReactNode;
@@ -100,7 +136,7 @@ export function HistoryRecordItem({
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-muted px-1 py-4">
       <p className="col-start-1 row-start-1 min-w-0 text-body font-medium text-foreground">
-        <span className="font-mono">{number}번</span> · {changeLabel}
+        {number === null ? <SkeletonText className="w-40" /> : <><span className="font-mono">{number}번</span> · {changeLabel}</>}
       </p>
       {action}
       <p className={cn(RECORD_FULL_ROW, "row-start-2 text-xs text-muted-foreground")}>{meta}</p>
@@ -147,19 +183,21 @@ export function RecordDetails({ summary, children, onOpen }: {
 export function TrashRecordItem({
   title,
   href,
+  pendingLink,
   meta,
   badge,
   state,
   expired,
   actions,
 }: {
-  title: string;
+  title: ReactNode;
   /** 제목 링크. 휴지통에서 열어 볼 수 없는 문서(가이드 페이지)는 없다. */
   href?: string;
+  pendingLink?: boolean;
   meta: ReactNode;
   /** 메타 줄 끝에 붙는 작은 표시(예: "Stann이 지움"). */
   badge?: string;
-  state: string;
+  state: ReactNode;
   expired: boolean;
   actions: ReactNode;
 }) {
@@ -177,13 +215,13 @@ export function TrashRecordItem({
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-muted px-1 py-4">
       <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
-        {href ? (
-          <Link
+        {href || pendingLink ? (
+          <LayoutLink
             href={href}
             className="group flex min-h-11 flex-col justify-center gap-1 rounded-sm underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
-          </Link>
+          </LayoutLink>
         ) : label}
         <span className={cn("text-xs", expired ? "text-warning" : "text-secondary-foreground")}>{state}</span>
       </div>
@@ -201,5 +239,60 @@ export function RecordEmpty({ icon: Icon, children }: { icon: LucideIcon; childr
       </span>
       <p className="max-w-[300px] text-body text-secondary-foreground">{children}</p>
     </div>
+  );
+}
+
+export function NoteTrashChoice() {
+  return <RecordEmpty icon={Trash2}>학생 노트는 학생 노트 화면에서 학생을 고른 뒤 휴지통을 열어 주세요.</RecordEmpty>;
+}
+
+export function RecordLoading({ kind, chooseStudent }: { kind: RecordKind; chooseStudent?: boolean }) {
+  const history = RECORD_PAGES[kind].width === "history";
+  return (
+    <RecordPageFrame kind={kind} subtitle={history ? <SkeletonText className="w-60" /> : undefined}>
+      {kind === "note-trash" && chooseStudent ? <NoteTrashChoice /> : kind === "drafts" ? (
+        <div className="flex flex-col gap-8">
+          <DraftIntroduction />
+          {Object.values(DRAFT_HEADINGS).map((heading) => <DraftSection key={heading} heading={heading} />)}
+        </div>
+      ) : (
+        <RecordList ordered={history}>
+          {[0, 1, 2].map((index) => history ? (
+            <HistoryRecordItem
+              key={index}
+              number={null}
+              changeLabel={null}
+              meta={<span className="font-mono"><SkeletonText /></span>}
+              action={(
+                <span className={cn(RECORD_ACTION_CELL, "inline-flex h-7 items-center text-xs", kind !== "qna-history" && "max-md:h-11")}>
+                  <SkeletonText className="w-16" />
+                </span>
+              )}
+            >
+              {kind === "qna-history" || kind === "guide-history" ? (
+                <p className={cn(RECORD_FULL_ROW, "text-ui")}><SkeletonText className="w-[64%]" /></p>
+              ) : null}
+              {kind !== "qna-history" ? (
+                <RecordDetails summary={kind === "guide-history" ? "이 판 본문 보기" : "저장된 내용 보기"}>
+                  <SkeletonText />
+                </RecordDetails>
+              ) : null}
+            </HistoryRecordItem>
+          ) : (
+            <TrashRecordItem
+              key={index}
+              pendingLink={kind !== "guide-trash"}
+              title={<SkeletonText className="w-56" />}
+              meta={<span><SkeletonText /></span>}
+              state={<SkeletonText className="w-48" />}
+              expired={false}
+              actions={kind === "guide-trash" ? <GuideTrashButtons /> : (
+                <span className="inline-flex h-11 items-center text-ui md:fine-hover:h-8"><SkeletonText className="w-20" /></span>
+              )}
+            />
+          ))}
+        </RecordList>
+      )}
+    </RecordPageFrame>
   );
 }

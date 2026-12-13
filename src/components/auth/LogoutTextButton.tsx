@@ -13,20 +13,26 @@ export function LogoutTextButton({ ownerId, label }: { ownerId: string; label: s
   const { onSubmit, pending, error } = useLogoutSubmit(ownerId);
   return (
     <form action={logoutCurrentUser} onSubmit={onSubmit} className="flex flex-col items-start gap-1">
-      <button
-        type="submit"
-        disabled={pending}
-        aria-busy={pending || undefined}
-        className="inline-flex h-11 items-center gap-1.5 rounded-sm text-body text-secondary-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 motion-reduce:transition-none md:h-auto md:text-ui"
-      >
-        {pending ? <ButtonSpinner /> : null}
-        {label}
-      </button>
+      <LogoutLabel label={label} pending={pending} />
       {error ? (
         <p role="alert" className="text-ui text-destructive">
           {error}
         </p>
       ) : null}
     </form>
+  );
+}
+
+export function LogoutLabel({ label, pending = false }: { label: string; pending?: boolean }) {
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending || undefined}
+      className="inline-flex h-11 items-center gap-1.5 rounded-sm text-body text-secondary-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 motion-reduce:transition-none md:h-auto md:text-ui"
+    >
+      {pending ? <ButtonSpinner /> : null}
+      {label}
+    </button>
   );
 }

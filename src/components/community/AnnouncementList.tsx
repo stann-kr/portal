@@ -15,8 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { PushNoticeRow as PushNoticeRowData } from "@/lib/actions/pushNotices";
 import { togglePinPost } from "@/lib/actions/posts";
 import { createCreationOperationId } from "@/lib/creation-operation";
-import { cn } from "@/lib/utils";
-import { communityPreview, communityRowMeta } from "./CommunityPostRow";
+import { AnnouncementRow, communityPreview, communityRowMeta } from "./CommunityPostRow";
 import { PushNoticeRow } from "./PushNoticeRow";
 
 type Post = {
@@ -177,19 +176,7 @@ export function AnnouncementList({
           }
 
           return (
-            <li key={post.id} className="flex items-center gap-2 border-b border-muted md:h-14 md:gap-2.5 md:px-1">
-              <Link
-                href={detailHref}
-                className={cn(
-                  "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pl-6 text-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  "md:flex-row md:items-center md:gap-2.5 md:py-0",
-                )}
-              >
-                <span className="text-md md:min-w-0 md:flex-1 md:truncate">{post.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>
-              </Link>
-              {pinButton}
-            </li>
+            <AnnouncementRow key={post.id} href={detailHref} title={post.title} meta={meta} pinButton={pinButton} />
           );
         })}
       </ul>

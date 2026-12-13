@@ -14,7 +14,7 @@ const REDUCED_MOTION_BUTTON_CLASS =
   "motion-reduce:transition-none motion-reduce:active:translate-y-0";
 
 /** 현재 계정에 귀속할 수 없는 이전 버전 key는 로그인 전 명시적 2단계 확인으로만 지운다. */
-export function OwnerlessLegacyDraftCleanup() {
+export function OwnerlessLegacyDraftCleanup({ inactive = false }: { inactive?: boolean }) {
   const [phase, setPhase] = useState<CleanupPhase>("idle");
   const [candidates, setCandidates] = useState<
     OwnerlessLegacyDocumentDraftSnapshot[]
@@ -113,7 +113,7 @@ export function OwnerlessLegacyDraftCleanup() {
         variant="ghost"
         size="sm"
         className={`mt-2 h-auto whitespace-normal px-0 py-1 text-left hover:bg-transparent max-md:min-h-11 ${REDUCED_MOTION_BUTTON_CLASS}`}
-        onClick={beginCleanup}
+        onClick={inactive ? undefined : beginCleanup}
         aria-expanded={phase === "confirm"}
         aria-controls="ownerless-draft-cleanup-confirmation"
       >
@@ -157,8 +157,8 @@ export function OwnerlessLegacyDraftCleanup() {
       <p
         ref={statusRef}
         id="ownerless-draft-cleanup-status"
-        role={phase === "error" ? "alert" : "status"}
-        aria-live={phase === "error" ? "assertive" : "polite"}
+        role={inactive ? undefined : phase === "error" ? "alert" : "status"}
+        aria-live={inactive ? undefined : phase === "error" ? "assertive" : "polite"}
         aria-atomic="true"
         tabIndex={phase === "success" || phase === "error" ? -1 : undefined}
         className={`mt-2 text-xs focus:outline-none ${phase === "error" ? "text-destructive" : "text-muted-foreground"}`}

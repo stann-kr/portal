@@ -3,15 +3,13 @@
  * 머리는 다른 탭과 같은 학생 상세 머리(학생 바꾸기·새 노트·과제 내기·탭, 캔버스 AdminUx1123 ②)를 쓰고,
  * 아래에 시간으로 보기·휴지통과 노트 표/목록을 둔다. 작성은 별도 composer route를 사용한다.
  */
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Clock3, Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getStudentById, getStudentOptions, getStudentWorkCounts } from "@/lib/actions/students";
 import { getLessonGroups } from "@/lib/actions/lessonGroups";
+import { StudentDetailLayout, StudentNotesTab } from "@/components/admin/StudentDetailLayout";
 import { StudentDetailHead } from "@/components/admin/StudentDetailHead";
 import { StudentDetailTopBar } from "../StudentDetailTopBar";
-import { buttonClassName } from "@/components/ui/button";
 import { getPrivateNotes, getStudentGroupNotes } from "@/lib/actions/privateNotes";
 import { NotesMobileLinks } from "@/components/notes/NotesPageHeader";
 import { NotesDatabase } from "@/components/notes/NotesDatabase";
@@ -75,17 +73,21 @@ export default async function AdminStudentNotesPage({
   const timelineHref = buildNotesLessonsTimelineHref({ role: "admin", studentId });
   const trashHref = `/dashboard/notes/trash?studentId=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`;
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <StudentDetailTopBar
-        studentId={studentId}
-        activeTab="notes"
-        returnTo={returnTo}
-        switcher={switcherStudents.length > 1 ? { name, tab: "notes", students: switcherStudents, groups: switcherGroups } : null}
-      />
-      {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
-      <RouteAutoRefresh />
-      <CollabNotifyRefresh topic="student-notes" id={studentId} since={now} keepPollingInterval />
-      <div className="flex max-w-[1080px] flex-col md:mx-auto md:gap-7">
+    <StudentDetailLayout
+      topBar={
+        <>
+          <StudentDetailTopBar
+            studentId={studentId}
+            activeTab="notes"
+            returnTo={returnTo}
+            switcher={switcherStudents.length > 1 ? { name, tab: "notes", students: switcherStudents, groups: switcherGroups } : null}
+          />
+          {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
+          <RouteAutoRefresh />
+          <CollabNotifyRefresh topic="student-notes" id={studentId} since={now} keepPollingInterval />
+        </>
+      }
+      head={
         <StudentDetailHead
           studentId={studentId}
           name={name}
@@ -96,32 +98,25 @@ export default async function AdminStudentNotesPage({
           switcherStudents={switcherStudents}
           switcherGroups={switcherGroups}
         />
-        <div className="flex flex-col gap-5 pt-2 md:gap-4 md:pt-0">
-          <div className="hidden items-center justify-end gap-2 md:flex">
-            <Link href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
-              <Clock3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
-            </Link>
-            <Link href={trashHref} className={buttonClassName({ variant: "ghost" })}>
-              <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />휴지통
-            </Link>
-          </div>
-          <NotesDatabase
-            rows={rows}
-            studentLabel={name}
-            ownerId={session.user.id}
-            returnTo={returnTo}
-            returnFallback={listPath}
-            composerPath={composerPath}
-            searchAction={listPath}
-            query={query}
-            totalCount={notes.length}
-            scopeFilter={groupNotes !== null}
-            now={now}
-            emptyMessage={query ? "검색 결과가 없습니다. 다른 단어로 검색하거나 검색을 초기화해 주세요." : "아직 이 학생 스페이스에 작성된 노트가 없습니다."}
-          />
-  <NotesMobileLinks timelineHref={timelineHref} trashHref={trashHref} />
-        </div>
-      </div>
-    </div>
+      }
+    >
+      <StudentNotesTab timelineHref={timelineHref} trashHref={trashHref}>
+        <NotesDatabase
+          rows={rows}
+          studentLabel={name}
+          ownerId={session.user.id}
+          returnTo={returnTo}
+          returnFallback={listPath}
+          composerPath={composerPath}
+          searchAction={listPath}
+          query={query}
+          totalCount={notes.length}
+          scopeFilter={groupNotes !== null}
+          now={now}
+          emptyMessage={query ? "검색 결과가 없습니다. 다른 단어로 검색하거나 검색을 초기화해 주세요." : "아직 이 학생 스페이스에 작성된 노트가 없습니다."}
+        />
+        <NotesMobileLinks timelineHref={timelineHref} trashHref={trashHref} />
+      </StudentNotesTab>
+    </StudentDetailLayout>
   );
 }

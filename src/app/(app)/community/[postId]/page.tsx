@@ -3,6 +3,7 @@
  * @description 게시물 상세 페이지(캔버스 CommunityPost·MobileCommunityPost 보드) — 내용 + 댓글.
  * Server Component로 분리하여 auth 및 db 호출을 서버 측에서 안전하게 수행.
  */
+import { DiscussionFrame } from "@/components/community/DiscussionLayout";
 import Link from "next/link";
 import { getPostIncludingTrash } from "@/lib/actions/posts";
 import { getCommentsByPost } from "@/lib/actions/comments";
@@ -64,25 +65,23 @@ export default async function PostDetailPage({
   const channelName = categories.find((category) => category.slug === post.category)?.name ?? null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-var(--app-topbar-height))] flex-col md:block md:min-h-0 px-5 pt-5 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <div className="flex max-w-[760px] flex-1 flex-col md:block md:mx-auto">
-        {/* 앱으로 돌아오면(알림을 누른 경우 포함) 그 사이 달린 댓글·답글을 받는다. 주기 재조회는 하지 않는다. */}
-        <RouteAutoRefresh intervalMs={null} />
-        <MentionCandidatesProvider candidates={post.deletedAt ? null : mentionCandidates}>
-        <PostDetailClient
-          postId={postId}
-          post={post}
-          channelName={channelName}
-          channels={categories.map((category) => ({ slug: category.slug, name: category.name }))}
-          initialCommentList={commentList}
-          currentUserId={currentUserId}
-          isAdmin={isAdmin}
-          returnTo={returnTo}
-          readSummary={readSummary}
-          unreadMentionCount={post.deletedAt ? 0 : unreadMentionCount}
-        />
-        </MentionCandidatesProvider>
-      </div>
-    </div>
+    <DiscussionFrame>
+      {/* 앱으로 돌아오면(알림을 누른 경우 포함) 그 사이 달린 댓글·답글을 받는다. 주기 재조회는 하지 않는다. */}
+      <RouteAutoRefresh intervalMs={null} />
+      <MentionCandidatesProvider candidates={post.deletedAt ? null : mentionCandidates}>
+      <PostDetailClient
+        postId={postId}
+        post={post}
+        channelName={channelName}
+        channels={categories.map((category) => ({ slug: category.slug, name: category.name }))}
+        initialCommentList={commentList}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
+        returnTo={returnTo}
+        readSummary={readSummary}
+        unreadMentionCount={post.deletedAt ? 0 : unreadMentionCount}
+      />
+      </MentionCandidatesProvider>
+    </DiscussionFrame>
   );
 }

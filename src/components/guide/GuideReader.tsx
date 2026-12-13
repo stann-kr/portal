@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
 import { CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
@@ -209,8 +210,8 @@ export function GuideReader({
   };
 
   return (
-    <div className="flex flex-col gap-10">
-      <div ref={containerRef} className="relative md:pr-12">
+    <div className={GUIDE_READING_COLUMN}>
+      <div ref={containerRef} className={GUIDE_READING_CONTENT}>
         <div
           ref={contentRef}
           className="[&_[data-guide-focus]]:outline-2 [&_[data-guide-focus]]:outline-offset-4 [&_[data-guide-focus]]:outline-ring [&_[data-guide-has-question]]:rounded-sm [&_[data-guide-has-question]]:bg-accent"
@@ -307,25 +308,11 @@ export function GuideReader({
         <p role="status" className="rounded-touch bg-success-muted px-3.5 py-2.5 text-ui text-success">{notice}</p>
       ) : null}
 
-      <section aria-labelledby="guide-questions-heading" className="flex flex-col gap-3 border-t border-muted pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="guide-questions-heading" className="text-base font-semibold text-foreground">
-            {showStudentNames ? "학생 질문" : "내 질문"}
-          </h2>
-          {canAsk ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => openQuestion({ pageId: page.id, pageTitle: page.title, blockId: null, quote: page.title })}
-            >
-              <CircleHelp className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-              이 페이지에 질문
-            </Button>
-          ) : null}
-        </div>
-        {canAsk ? (
-          <p className="text-ui text-muted-foreground">본문에서 궁금한 부분을 드래그해 고르면 그 위치에 질문을 남길 수 있습니다. 질문은 나와 Stann만 봅니다.</p>
-        ) : null}
+      <GuideQuestions
+        showStudentNames={showStudentNames}
+        canAsk={canAsk}
+        onAsk={() => openQuestion({ pageId: page.id, pageTitle: page.title, blockId: null, quote: page.title })}
+      >
         {questions.length === 0 ? (
           <p className="text-ui text-secondary-foreground">아직 이 페이지에 남긴 질문이 없습니다.</p>
         ) : (
@@ -336,7 +323,7 @@ export function GuideReader({
             onGoToBlock={(blockId) => goToBlock(blockId)}
           />
         )}
-      </section>
+      </GuideQuestions>
 
       {moved.length > 0 ? (
         <section aria-labelledby="guide-moved-heading" className="flex flex-col gap-3">

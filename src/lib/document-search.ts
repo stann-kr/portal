@@ -2,13 +2,9 @@
 import { defaultTreeAdapter, parseFragment } from "parse5";
 import type { DefaultTreeAdapterTypes } from "parse5";
 
-export const DOCUMENT_SEARCH_MAX_QUERY_LENGTH = 120;
+export { DOCUMENT_SEARCH_MAX_QUERY_LENGTH, normalizeDocumentSearchQuery } from "./document-search-query";
 const NON_TEXT_TAGS = new Set(["script", "style", "template", "iframe", "noscript"]);
 const BLOCK_TAGS = new Set(["p", "div", "br", "hr", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "tr", "td", "th"]);
-
-export function normalizeDocumentSearchQuery(value: string | string[] | undefined): string {
-  return (typeof value === "string" ? value : "").trim().slice(0, DOCUMENT_SEARCH_MAX_QUERY_LENGTH).replace(/[\uD800-\uDFFF]/gu, "");
-}
 
 /** 저장된 HTML 전체에서 본문만 추출한다. 속성·숨겨진 코드와 짧은 목록 preview는 검색하지 않는다. */
 export function getSearchableDocumentText(contentHtml: string): string {

@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { SubmissionBrief, SubmissionLayout, SubmissionText } from "@/components/student-portal/SubmissionLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, ExternalLink, Trash2 } from "lucide-react";
@@ -224,48 +225,38 @@ export function AssignmentDetailClient({
   };
   const analysisFeedback = analysis ? splitFeedbackByEntry(analysis.entries, feedbackList) : null;
 
-  // 좁은 화면은 플레이어 → 머리 → 피드백, 넓은 화면은 머리가 두 열 위에 놓인다. 머리는 상태가 없어 폭마다 한 벌만
-  // 보이게 두 번 둔다(숨은 벌은 display:none이라 읽기·Tab 순서에 들어가지 않는다).
-  const renderHeader = (layout: "narrow" | "wide") => (
-    <header className={cn("flex flex-col gap-0.5 px-5 pt-4 md:gap-1 md:px-0 md:pt-0", layout === "narrow" ? "md:hidden" : "max-md:hidden")}>
-      <h1 className="text-xl font-semibold tracking-title md:text-display md:tracking-display">{title}</h1>
-      <p className="flex flex-wrap items-center gap-x-2 text-ui text-muted-foreground md:gap-x-0">
-        {spaceLink ? (
-          <>
-            <Link href={spaceLink.href} className="font-medium text-foreground underline-offset-4 hover:underline">
-              {spaceLink.label}
-            </Link>
-            <span aria-hidden="true">&nbsp;·&nbsp;</span>
-          </>
-        ) : null}
-        <span>
-          <span className="md:hidden">{submittedLabelShort}</span>
-          <span className="hidden md:inline">{submittedLabel}</span>
-          {task?.late ? " · 늦은 제출" : ""}
-          {analysis && task ? ` · ${task.formatLabel}` : ""}
-          {mediaUrl ? ` · ${mediaSourceLabel(mediaUrl)}` : ""}
-        </span>
-        {mediaUrl ? (
-          <>
-            <span aria-hidden="true" className="hidden md:inline">&nbsp;·&nbsp;</span>
-            <a
-              href={mediaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-1 rounded-sm text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
-            >
-              원본 열기
-              <ExternalLink className="size-3 md:hidden" strokeWidth={1.8} aria-hidden="true" />
-            </a>
-          </>
-        ) : null}
-      </p>
-      {isAdmin ? (
-        <div className="pt-2.5 md:pt-2">
-          <AssignmentReviewStatusRow assignmentId={assignmentId} feedbackCount={feedbackList.length} reviewedAt={reviewedAt} />
-        </div>
+  const meta = (
+    <>
+      {spaceLink ? (
+        <>
+          <Link href={spaceLink.href} className="font-medium text-foreground underline-offset-4 hover:underline">
+            {spaceLink.label}
+          </Link>
+          <span aria-hidden="true">&nbsp;·&nbsp;</span>
+        </>
       ) : null}
-    </header>
+      <span>
+        <span className="md:hidden">{submittedLabelShort}</span>
+        <span className="hidden md:inline">{submittedLabel}</span>
+        {task?.late ? " · 늦은 제출" : ""}
+        {analysis && task ? ` · ${task.formatLabel}` : ""}
+        {mediaUrl ? ` · ${mediaSourceLabel(mediaUrl)}` : ""}
+      </span>
+      {mediaUrl ? (
+        <>
+          <span aria-hidden="true" className="hidden md:inline">&nbsp;·&nbsp;</span>
+          <a
+            href={mediaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-1 rounded-sm text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
+          >
+            원본 열기
+            <ExternalLink className="size-3 md:hidden" strokeWidth={1.8} aria-hidden="true" />
+          </a>
+        </>
+      ) : null}
+    </>
   );
   const acknowledgedNotice = !isAdmin && reviewedAt && getSubmissionReviewStatus({ feedbackCount: feedbackList.length, reviewedAt }) === "acknowledged"
     ? <AssignmentAcknowledgedNotice reviewedAt={reviewedAt} />
@@ -273,24 +264,18 @@ export function AssignmentDetailClient({
 
   // 과제 설명(관리자가 낸 과제)과 학생이 쓴 글. 둘 다 없으면 그리지 않는다.
   const taskBrief = task ? (
-    <section aria-label="과제 내용" className="flex flex-col gap-2 rounded-lg border border-border p-4">
-      <p className="text-xs text-muted-foreground">
-        {[`제출 형식: ${task.formatLabel}`, task.dueLabel].filter(Boolean).join(" · ")}
-      </p>
+    <SubmissionBrief meta={[`제출 형식: ${task.formatLabel}`, task.dueLabel].filter(Boolean).join(" · ")}>
       {task.descriptionHtml ? (
         <RichTextContent html={task.descriptionHtml} className="text-body leading-6 text-secondary-foreground" />
       ) : (
         <p className="text-body text-muted-foreground">과제 설명이 없습니다.</p>
       )}
-    </section>
+    </SubmissionBrief>
   ) : null;
   const submittedText = textHtml ? (
-    <section aria-labelledby="assignment-text-heading" className="flex flex-col gap-2">
-      <h2 id="assignment-text-heading" className="border-b border-border pb-2 text-ui font-semibold text-secondary-foreground">
-        제출한 글
-      </h2>
+    <SubmissionText>
       <RichTextContent html={textHtml} className="text-md leading-7 md:text-body" />
-    </section>
+    </SubmissionText>
   ) : null;
   // 확인함이면 위 확인 카드가 "고치면 다시 피드백 대기로 돌아갑니다"를 이미 말한다.
   const editNote = reopensReview ? null : "피드백이 달리기 전에는 고칠 수 있습니다.";
@@ -329,104 +314,88 @@ export function AssignmentDetailClient({
     )
   ) : null;
   return (
-    <div className="@container flex flex-col pb-8 md:gap-7 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <MobileTopBar
-        title="과제"
-        back={{ href: returnTo, label: returnTo === STUDENT_LEGACY_REDIRECTS.assignments ? "과제 목록으로" : "이전 화면으로" }}
-        actions={topBarActions}
-      />
-
-      <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
-        <Link
-          href={breadcrumb.href}
-          className="shrink-0 rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {breadcrumb.label}
-        </Link>
-        <span aria-hidden="true" className="text-faint">/</span>
-        <span aria-current="page" className="truncate text-foreground">{title}</span>
-      </nav>
-
-      {renderHeader("wide")}
-
-      {/* 두 열이 들어갈 때만 플레이어를 고정한다. 900px부터는 기존 520:340에 남는 폭을 3:2로 나눈다.
-          한 열은 플레이어·모바일 머리·피드백 순서, 글만 낸 과제는 항상 한 열이다. */}
-      <div className={mediaUrl
-        ? "contents md:@min-[720px]:grid md:@min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)] md:@min-[720px]:items-start md:@min-[720px]:gap-7 md:@min-[900px]:grid-cols-[minmax(0,1fr)_minmax(340px,calc(40%_-_20px))] md:@min-[900px]:gap-10"
-        : "contents md:flex md:max-w-[720px] md:flex-col md:gap-7"}>
-        {mediaUrl ? (
-          <div className="flex min-w-0 flex-col gap-3 md:@min-[720px]:sticky md:@min-[720px]:top-6">
-            <VideoPlayer
-              url={mediaUrl}
-              seekRequest={seekRequest}
-              onPositionReaderChange={handlePositionReaderChange}
-              onPlaybackError={handlePlaybackError}
-              onPlaybackReady={handlePlaybackReady}
-            />
-          </div>
-        ) : null}
-        {renderHeader("narrow")}
-        <div className="flex min-w-0 flex-col gap-6 px-5 pt-4 md:px-0 md:pt-0">
-          {queueNext ? <QueueNextBar queueNext={queueNext} /> : null}
-          {analysis && analysisFeedback ? (
-            <>
-              {acknowledgedNotice}
-              {taskBrief}
-              <MixAnalysisRating analysis={analysis} />
-              <MixAnalysisEntries
-                assignmentId={assignmentId}
-                actorId={actorId}
-                analysis={analysis}
-                feedbackList={feedbackList}
-                isAdmin={isAdmin}
-                originalSource={originalSource}
-                onSeek={handleSeek}
-                onChanged={() => router.refresh()}
-              />
-              {editHint}
-              <TimelineFeedback
-                assignmentId={assignmentId}
-                actorId={actorId}
-                feedbackList={analysisFeedback.rest}
-                isAdmin={isAdmin}
-                originalSource={originalSource}
-                onSeek={handleSeek}
-                variant="overall"
-              />
-            </>
-          ) : (
-            <>
-              {acknowledgedNotice}
-              {taskBrief}
-              {submittedText}
-              {editHint}
-              <TimelineFeedback
-                assignmentId={assignmentId}
-                actorId={actorId}
-                feedbackList={feedbackList}
-                isAdmin={isAdmin}
-                originalSource={originalSource}
-                onSeek={handleSeek}
-                readPlaybackPosition={isAdmin && mediaUrl && !playbackBlocked ? readPlaybackPosition : undefined}
-                allowTimeMarker={Boolean(mediaUrl)}
-              />
-            </>
-          )}
-          {canDelete && deleteReturnTo ? (
-            <div className="flex flex-col gap-1">
-              <p className="text-xs text-muted-foreground">잘못 제출했다면 피드백이 달리기 전에 삭제할 수 있습니다.</p>
-              <AssignmentDeleteAction
-                assignmentId={assignmentId}
-                confirm={deleteConfirm}
-                onDeleted={() => {
-                  router.replace(deleteReturnTo);
-                  router.refresh();
-                }}
-              />
-            </div>
-          ) : null}
+    <SubmissionLayout
+      topBar={(
+        <MobileTopBar
+          title="과제"
+          back={{ href: returnTo, label: returnTo === STUDENT_LEGACY_REDIRECTS.assignments ? "과제 목록으로" : "이전 화면으로" }}
+          actions={topBarActions}
+        />
+      )}
+      breadcrumb={breadcrumb}
+      title={title}
+      meta={meta}
+      review={isAdmin ? <AssignmentReviewStatusRow assignmentId={assignmentId} feedbackCount={feedbackList.length} reviewedAt={reviewedAt} /> : undefined}
+      player={mediaUrl ? (
+        <div className="flex min-w-0 flex-col gap-3 md:@min-[720px]:sticky md:@min-[720px]:top-6">
+          <VideoPlayer
+            url={mediaUrl}
+            seekRequest={seekRequest}
+            onPositionReaderChange={handlePositionReaderChange}
+            onPlaybackError={handlePlaybackError}
+            onPlaybackReady={handlePlaybackReady}
+          />
         </div>
-      </div>
-    </div>
+      ) : null}
+    >
+      {queueNext ? <QueueNextBar queueNext={queueNext} /> : null}
+      {analysis && analysisFeedback ? (
+        <>
+          {acknowledgedNotice}
+          {taskBrief}
+          <MixAnalysisRating analysis={analysis} />
+          <MixAnalysisEntries
+            assignmentId={assignmentId}
+            actorId={actorId}
+            analysis={analysis}
+            feedbackList={feedbackList}
+            isAdmin={isAdmin}
+            originalSource={originalSource}
+            onSeek={handleSeek}
+            onChanged={() => router.refresh()}
+          />
+          {editHint}
+          <TimelineFeedback
+            assignmentId={assignmentId}
+            actorId={actorId}
+            feedbackList={analysisFeedback.rest}
+            isAdmin={isAdmin}
+            originalSource={originalSource}
+            onSeek={handleSeek}
+            variant="overall"
+          />
+        </>
+      ) : (
+        <>
+          {acknowledgedNotice}
+          {taskBrief}
+          {submittedText}
+          {editHint}
+          <TimelineFeedback
+            assignmentId={assignmentId}
+            actorId={actorId}
+            feedbackList={feedbackList}
+            isAdmin={isAdmin}
+            originalSource={originalSource}
+            onSeek={handleSeek}
+            readPlaybackPosition={isAdmin && mediaUrl && !playbackBlocked ? readPlaybackPosition : undefined}
+            allowTimeMarker={Boolean(mediaUrl)}
+          />
+        </>
+      )}
+      {canDelete && deleteReturnTo ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-xs text-muted-foreground">잘못 제출했다면 피드백이 달리기 전에 삭제할 수 있습니다.</p>
+          <AssignmentDeleteAction
+            assignmentId={assignmentId}
+            confirm={deleteConfirm}
+            onDeleted={() => {
+              router.replace(deleteReturnTo);
+              router.refresh();
+            }}
+          />
+        </div>
+      ) : null}
+    </SubmissionLayout>
   );
 }

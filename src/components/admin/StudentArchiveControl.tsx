@@ -3,6 +3,7 @@
 import { Fragment, useState, useTransition } from "react";
 import { ACCOUNT_ACTION_BUTTON_CLASS } from "@/components/admin/OneTimeSecret";
 import { Button } from "@/components/ui/button";
+import { ARCHIVE_GROUP_CLASS, ArchiveHelp } from "./StudentAccountLayout";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { archiveStudent } from "@/lib/actions/students";
 import { clearFlashNotice, setFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
@@ -99,7 +100,7 @@ export function StudentArchiveControl({
   ) : null;
 
   return (
-    <div className={cn("flex flex-col gap-2.5 border-t border-muted pt-3 md:gap-2 md:pt-4", className)}>
+    <div className={cn(ARCHIVE_GROUP_CLASS, className)}>
       <Button
         type="button"
         variant="outline"
@@ -132,9 +133,7 @@ export function StudentArchiveControl({
           onConfirm={archive}
         />
       ) : (
-        <p className="text-xs leading-[18px] text-muted-foreground">
-          로그인과 학생 목록·선택지에서 빠집니다. 기록은 남고 언제든 복원할 수 있습니다.
-        </p>
+        <ArchiveHelp />
       )}
 
       {error ? (

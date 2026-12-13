@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
+import { UploadTrigger } from "./UploadTrigger";
 import { buttonClassName } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -339,17 +340,7 @@ export function FileUploader({
             onPickAnother={() => inputRef.current?.click()}
           />
         ) : (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={isTriggerDisabled}
-            className={buttonClassName({
-              variant: "outline",
-              className: "h-11 rounded-touch px-4 text-body md:h-8 md:rounded-md md:px-3.5 md:text-ui",
-            })}
-          >
-            {label}
-          </button>
+          <UploadTrigger onChoose={() => inputRef.current?.click()} disabled={isTriggerDisabled}>{label}</UploadTrigger>
         )}
       </div>
     );
@@ -359,23 +350,9 @@ export function FileUploader({
   return (
     <div className={cn("flex flex-col gap-2", isInline && "items-start")}>
       {fileInput}
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={isTriggerDisabled}
-        aria-busy={isUploading}
-        className={buttonClassName({
-          variant: "outline",
-          className: isInline
-            ? "h-11 rounded-touch px-3.5 text-body md:h-8 md:rounded-md md:px-3 md:text-ui"
-            : "h-11 rounded-touch px-4 text-body md:h-8 md:rounded-md md:px-3.5 md:text-ui",
-        })}
-      >
-        {isInline ? (
-          <Paperclip className="size-4 shrink-0 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-        ) : null}
+      <UploadTrigger inline={isInline} onChoose={() => inputRef.current?.click()} disabled={isTriggerDisabled} uploading={isUploading}>
         {buttonText}
-      </button>
+      </UploadTrigger>
 
       {isUploading && (
         <div

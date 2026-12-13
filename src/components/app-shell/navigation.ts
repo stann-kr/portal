@@ -183,7 +183,15 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   const { pathname, searchParams } = location;
   const navLabel = (id: string | null) => APP_NAV_ITEMS[role].find((item) => item.id === id)?.label ?? "Portal";
 
-  if (pathname === "/dashboard/drafts") return { title: "이전 초안 보관함" };
+  if (pathname === "/dashboard/drafts") {
+    return { title: "이전 초안 보관함", back: { href: role === "admin" ? "/dashboard/admin" : "/dashboard/student", label: "홈으로 돌아가기" } };
+  }
+  if (pathname === "/dashboard/student/notes/new" || /^\/dashboard\/admin\/students\/[^/]+\/notes\/new$/u.test(pathname)) {
+    return { title: "새 노트", back: { href: role === "admin" ? ADMIN_NOTES_HREF : STUDENT_NOTES_HREF, label: "노트 목록으로" } };
+  }
+  if (pathname.startsWith("/dashboard/student/assignments/analysis/")) {
+    return { title: "믹스셋 분석", back: { href: `${STUDENT_CALENDAR_HREF}&view=assignments`, label: "과제 목록으로" } };
+  }
   if (pathname.startsWith("/dashboard/qna")) {
     const back = { href: "/dashboard/qna", label: "Q&A 목록으로" };
     if (pathname === "/dashboard/qna") return { title: "Q&A", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };
@@ -194,6 +202,11 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   if (pathname === GUIDE_HREF || pathname.startsWith(`${GUIDE_HREF}/`)) {
     const editMatch = /^\/dashboard\/guide\/([^/]+)\/edit$/u.exec(pathname);
     if (editMatch) return { title: "가이드 편집", back: { href: `${GUIDE_HREF}/${editMatch[1]}`, label: "가이드로 돌아가기" } };
+    if (pathname === `${GUIDE_HREF}/trash`) {
+      return { title: "가이드", back: { href: GUIDE_HREF, label: "가이드로 돌아가기" } };
+    }
+    const historyMatch = /^\/dashboard\/guide\/([^/]+)\/history$/u.exec(pathname);
+    if (historyMatch) return { title: "가이드", back: { href: `${GUIDE_HREF}/${historyMatch[1]}`, label: "페이지로 돌아가기" } };
     return { title: "가이드" };
   }
   if (pathname.startsWith("/community")) {

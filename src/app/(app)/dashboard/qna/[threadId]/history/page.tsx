@@ -56,12 +56,8 @@ export default async function QnaHistoryPage({
   const now = getRequestNow();
 
   return (
-    <RecordPageFrame
-      width="history"
-      back={{ href: threadHref, label: "Q&A로 돌아가기" }}
-      title="변경 이력"
+    <RecordPageFrame kind="qna-history" backHref={threadHref}
       subtitle={<>{thread.title} · 현재 <span className="font-mono">{thread.version}</span>번 이벤트</>}
-      description="질문 생성, 답변 추가, 상태 변경과 휴지통 작업을 발생 순서대로 보존합니다. 고친 글은 처음 올린 글과 고친 본문을 모두 남깁니다."
     >
       <RecordList ordered label="Q&A 변경 이력">
         {events.map((event) => (

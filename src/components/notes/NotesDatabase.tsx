@@ -32,6 +32,8 @@ import {
   type NotesViewMode,
 } from "@/lib/notes-database";
 import { cn } from "@/lib/utils";
+import { PendingNoteCards, PendingNoteRows } from "./NotePlaceholders";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { NoteSearch } from "./NoteSearch";
 import { buildPrivateNoteHref, GroupNoteBadge, NoteRowList, NotesEmptyState } from "./PrivateNoteList";
 import { formatListUpdatedLabel, toLedgerDateLabel } from "./note-display";
@@ -115,7 +117,7 @@ function SortableHeader({ column, sort, onSort, className }: {
 }
 
 function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
-  rows: NotesDatabaseRow[];
+  rows?: NotesDatabaseRow[];
   returnTo: string;
   sort: NotesSort;
   onSort: (key: NotesSortKey) => void;
@@ -135,7 +137,7 @@ function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
+        {rows === undefined ? <PendingNoteRows columns={showViews ? 5 : 4} /> : rows.map((row) => (
           // 행 전체를 덮는 제목 링크 하나로 연다(행마다 링크는 하나).
           <tr key={row.id} className="relative border-b border-muted transition-colors hover:bg-sidebar">
             <td className="h-11 overflow-hidden px-2">
@@ -210,9 +212,6 @@ export function NotesDatabase({
   const sortedRows = sortNotesDatabaseRows(scopedRows, sort);
   // 제목 240 + 날짜·수정·작성자 400 + 관리자 열람 120. 보기 선호와 정렬은 폭이 바뀌어도 유지한다.
   const showViews = rows.some((row) => row.viewedLabel !== undefined);
-  const layout = showViews
-    ? { controls: "@min-[760px]:flex", wide: "@min-[760px]:block", compact: "@min-[760px]:hidden" }
-    : { controls: "@min-[640px]:flex", wide: "@min-[640px]:block", compact: "@min-[640px]:hidden" };
 
   useEffect(() => {
     if (adding) {
@@ -258,85 +257,17 @@ export function NotesDatabase({
     }
   };
 
-  const viewButton = (mode: NotesViewMode, label: string, Icon: typeof List) => (
-    <button
-      type="button"
-      aria-pressed={view === mode}
-      onClick={() => setView(mode)}
-      className={cn(
-        "inline-flex h-7 items-center gap-1.5 touch:min-h-11 touch:min-w-11 rounded-md px-2.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        view === mode ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      <Icon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />{label}
-    </button>
-  );
-
   const countLabel = query
     ? `전체 ${totalCount}개 중 ${scopedRows.length}개`
     : scope === "all" || !scopeFilter ? `노트 ${totalCount}개` : `노트 ${scopedRows.length}개`;
 
-  const scopeButton = (value: NotesScope, label: string) => (
-    <button
-      type="button"
-      aria-pressed={scope === value}
-      onClick={() => setScope(value)}
-      className={cn(
-        "inline-flex h-11 items-center justify-center rounded-touch px-3 text-ui transition-colors touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 md:rounded-md md:px-2.5",
-        scope === value ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
-  );
-
   return (
-    <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
-        <div role="group" aria-label="보기" className={cn("hidden items-center gap-1", layout.controls)}>
-          {viewButton("table", "표", Table2)}
-          {viewButton("list", "목록", List)}
-        </div>
-        {scopeFilter ? (
-          <div role="group" aria-label="노트 범위" className="flex items-center gap-1 touch:gap-2 max-md:w-full">
-            {scopeButton("all", "전체")}
-            {scopeButton("personal", "내 노트")}
-            {scopeButton("group", "그룹 노트")}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
-          <NoteSearch action={searchAction} query={query} />
-          {/* 좁은 화면에서는 개수 줄 오른쪽에 같은 정렬을 둔다. */}
-          <SortSelect id="notes-sort" sort={sort} onChange={setSort} className={cn("hidden", layout.controls)} />
-        </div>
-      </div>
-
-      <div className="flex h-11 items-center justify-between gap-3 md:h-auto">
-        <p className="text-ui text-muted-foreground md:text-xs">
-          <span role="status">{countLabel}</span>{" "}
-          <span id="note-search-scope" className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
-        </p>
-        <SortSelect id="notes-sort-mobile" sort={sort} onChange={setSort} compact className={cn("flex", layout.compact)} />
-      </div>
-
-      <div>
-        {sortedRows.length === 0 ? (
-          <NotesEmptyState message={scopeFilter && scope === "group" && !query ? "아직 그룹 노트가 없습니다." : emptyMessage} />
-        ) : (
-          <>
-            <div className={cn("hidden", layout.wide)}>
-              {view === "table" ? (
-                <NotesTable rows={sortedRows} returnTo={returnTo} sort={sort} onSort={(key) => setSort((current) => toggleNotesSort(current, key))} now={now} showViews={showViews} />
-              ) : (
-                <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} />
-              )}
-            </div>
-            <div className={layout.compact}>
-              <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} compact studentLabel={studentLabel} />
-            </div>
-          </>
-        )}
-
+    <NotesDatabaseLayout
+      showViews={showViews}
+      query={query}
+      data={{ sortedRows, studentLabel, returnTo, searchAction, countLabel, emptyMessage, now, scopeFilter, view, setView, sort, setSort, scope, setScope }}
+    >
+      <>
         {adding ? (
           <form
             onSubmit={submitQuickNote}
@@ -376,12 +307,130 @@ export function NotesDatabase({
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 노트
           </button>
         )}
+      </>
+    </NotesDatabaseLayout>
+  );
+}
+
+type DatabaseDisplay = {
+  sortedRows: NotesDatabaseRow[];
+  studentLabel?: string;
+  returnTo: string;
+  searchAction: string;
+  countLabel: string;
+  emptyMessage: string;
+  now?: number;
+  scopeFilter: boolean;
+  view: NotesViewMode;
+  setView: (mode: NotesViewMode) => void;
+  sort: NotesSort;
+  setSort: React.Dispatch<React.SetStateAction<NotesSort>>;
+  scope: NotesScope;
+  setScope: (scope: NotesScope) => void;
+};
+
+/** 계정별 보기 저장소와 빠른 작성 폼은 완료된 화면만 사용한다. */
+export function NotesDatabaseLayout({ showViews, query, data, children }: {
+  showViews: boolean;
+  query: string;
+  data?: DatabaseDisplay;
+  children?: React.ReactNode;
+}) {
+  const { scopeFilter, view = DEFAULT_NOTES_VIEW_MODE, sort = DEFAULT_NOTES_SORT, scope = "all", searchAction = "/dashboard/student/notes" } = data ?? {};
+  const layout = showViews
+    ? { controls: "@min-[760px]:flex", wide: "@min-[760px]:block", compact: "@min-[760px]:hidden" }
+    : { controls: "@min-[640px]:flex", wide: "@min-[640px]:block", compact: "@min-[640px]:hidden" };
+  const viewButton = (mode: NotesViewMode, label: string, Icon: typeof List) => (
+    <button
+      type="button"
+      aria-pressed={view === mode}
+      onClick={() => data?.setView(mode)}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 touch:min-h-11 touch:min-w-11 rounded-md px-2.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        view === mode ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <Icon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />{label}
+    </button>
+  );
+
+  const scopeButton = (value: NotesScope, label: string) => (
+    <button
+      type="button"
+      aria-pressed={scope === value}
+      onClick={() => data?.setScope(value)}
+      className={cn(
+        "inline-flex h-11 items-center justify-center rounded-touch px-3 text-ui transition-colors touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 md:rounded-md md:px-2.5",
+        scope === value ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
+        <div role="group" aria-label="보기" className={cn("hidden items-center gap-1", layout.controls)}>
+          {viewButton("table", "표", Table2)}
+          {viewButton("list", "목록", List)}
+        </div>
+        {scopeFilter ? (
+          <div role="group" aria-label="노트 범위" className="flex items-center gap-1 touch:gap-2 max-md:w-full">
+            {scopeButton("all", "전체")}
+            {scopeButton("personal", "내 노트")}
+            {scopeButton("group", "그룹 노트")}
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
+          <NoteSearch action={searchAction} query={query} />
+          {/* 좁은 화면에서는 개수 줄 오른쪽에 같은 정렬을 둔다. */}
+          <SortSelect id="notes-sort" sort={sort} onChange={(value) => data?.setSort(value)} className={cn("hidden", layout.controls)} />
+        </div>
+      </div>
+
+      <div className="flex h-11 items-center justify-between gap-3 md:h-auto">
+        <p className="text-ui text-muted-foreground md:text-xs">
+          {data ? <span role="status">{data.countLabel}</span> : <SkeletonText className="w-16" />}{" "}
+          <span id="note-search-scope" className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
+        </p>
+        <SortSelect id="notes-sort-mobile" sort={sort} onChange={(value) => data?.setSort(value)} compact className={cn("flex", layout.compact)} />
+      </div>
+
+      <div>
+        {data && data.sortedRows.length === 0 ? (
+          <NotesEmptyState message={scopeFilter && scope === "group" && !query ? "아직 그룹 노트가 없습니다." : data.emptyMessage} />
+        ) : (
+          <>
+            <div className={cn("hidden", layout.wide)}>
+              {view === "table" ? (
+                <NotesTable
+                  rows={data?.sortedRows}
+                  returnTo={data?.returnTo ?? searchAction}
+                  sort={sort}
+                  onSort={(key) => data?.setSort((current) => toggleNotesSort(current, key))}
+                  now={data?.now}
+                  showViews={showViews}
+                />
+              ) : data ? (
+                <NoteRowList rows={data.sortedRows} returnTo={data.returnTo} now={data.now} />
+              ) : null}
+            </div>
+            <div className={layout.compact}>
+              {data ? (
+                <NoteRowList rows={data.sortedRows} returnTo={data.returnTo} now={data.now} compact studentLabel={data.studentLabel} />
+              ) : (
+                <ul className="flex flex-col border-t border-border"><PendingNoteCards /></ul>
+              )}
+            </div>
+          </>
+        )}
+        {children}
       </div>
     </section>
   );
 }
 
-/** "날짜 · 최신순" 정렬(Notes 보드 버튼 모양). 기본 select를 써서 키보드·좁은 화면 선택기를 그대로 쓴다. */
 function SortSelect({ id, sort, onChange, compact = false, className }: {
   id: string;
   sort: NotesSort;

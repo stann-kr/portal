@@ -16,6 +16,7 @@ import { QNA_FILTER_TABS, type QnaFilterTab } from "@/lib/qna-status";
 import { buildQnaFilterHref, buildQnaSearchHref, buildQnaStudentHref } from "@/lib/qna-routes";
 import { DocumentSearchInput } from "@/components/ui/document-search-input";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
+import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ type Thread = {
 
 interface ThreadListProps {
   threads: Thread[];
+  pending?: boolean;
   isAdmin: boolean;
   returnTo?: string;
   filter?: QnaFilterTab;
@@ -49,7 +51,16 @@ interface ThreadListProps {
   studentFilter?: { options: ReadonlyArray<{ id: string; label: string }>; selected: string | null };
 }
 
+function threadRowClass(twoLine: boolean) {
+  return cn(
+    "flex flex-col gap-1 border-b border-muted py-3 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+    "md:flex-row md:items-center md:gap-3.5 md:px-1",
+    twoLine ? "md:min-h-14 md:py-2" : "md:h-13 md:py-0",
+  );
+}
+
 export function ThreadList({
+  pending = false,
   threads,
   isAdmin,
   returnTo = "/dashboard/qna",
@@ -68,9 +79,10 @@ export function ThreadList({
   }
   // 서버가 새로 그리면 머리 링크도 서버 값을 따르게 비우고, 화면을 떠나면 지운다.
   useEffect(() => {
+    if (pending) return;
     setQnaListFilter(null);
     return () => setQnaListFilter(null);
-  }, [rendered]);
+  }, [pending, rendered]);
   const selectFilter = (next: QnaFilterTab) => {
     if (next === current) return;
     setCurrent(next);
@@ -129,7 +141,7 @@ export function ThreadList({
             )}
           >
             {label}
-            <span className={cn("font-mono text-xs font-normal", (isActive || !isTabs) && "text-muted-foreground")}>{counts[id]}</span>
+            <span className={cn("font-mono text-xs font-normal", (isActive || !isTabs) && "text-muted-foreground")}>{pending ? <SkeletonText className="w-[1ch]" /> : counts[id]}</span>
           </button>
         );
       })}
@@ -148,6 +160,7 @@ export function ThreadList({
           className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
+          {pending ? <option value="pending" disabled>불러오는 중</option> : null}
           {studentFilter.options.map((option) => (
             <option key={option.id} value={option.id}>{option.label}</option>
           ))}
@@ -200,12 +213,12 @@ export function ThreadList({
       )}
 
       {query ? (
-        <p role="status" className="mt-3 text-xs text-muted-foreground">
-          검색 결과 <span className="font-mono">{threads.length}</span>개 · 현재 상태 <span className="font-mono">{filteredThreads.length}</span>개
+        <p role={pending ? undefined : "status"} className="mt-3 text-xs text-muted-foreground">
+          검색 결과 <span className="font-mono">{pending ? <SkeletonText className="w-3" /> : threads.length}</span>개 · 현재 상태 <span className="font-mono">{pending ? <SkeletonText className="w-3" /> : filteredThreads.length}</span>개
         </p>
       ) : null}
 
-      {filteredThreads.length === 0 ? (
+      {!pending && filteredThreads.length === 0 ? (
         <EmptyState
           className="mt-4 md:mt-6"
           icon={<MessageCircle className="size-4" strokeWidth={1.6} aria-hidden="true" />}
@@ -226,6 +239,15 @@ export function ThreadList({
         />
       ) : (
         <ul className={cn("flex flex-col", isTabs ? "mt-4 border-t border-border md:mt-6 md:border-t-0" : "mt-4 border-t border-border")}>
+          {pending ? (
+            <SkeletonRows className={threadRowClass(isAdmin || Boolean(query))} count={5}>
+              <span className="flex min-w-0 flex-col gap-0.5 md:flex-1">
+                <span className="text-md md:text-body"><SkeletonText className="w-[55%]" /></span>
+                {isAdmin ? <span className="hidden text-xs md:block"><SkeletonText /></span> : null}
+              </span>
+              <span className="text-ui"><SkeletonText className="w-20" /></span>
+            </SkeletonRows>
+          ) : null}
           {filteredThreads.map((thread) => {
             const date = formatKstMonthDay(thread.createdAt, "날짜 미정");
             const studentName = thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "이름 미등록";
@@ -236,11 +258,7 @@ export function ThreadList({
               <li key={thread.id}>
                 <Link
                   href={`/dashboard/qna/${thread.id}?returnTo=${encodeURIComponent(listHref)}`}
-                  className={cn(
-                    "flex flex-col gap-1 border-b border-muted py-3 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-                    "md:flex-row md:items-center md:gap-3.5 md:px-1",
-                    twoLine ? "md:min-h-14 md:py-2" : "md:h-13 md:py-0",
-                  )}
+                  className={threadRowClass(twoLine)}
                 >
                   <span className="flex min-w-0 flex-col gap-0.5 md:order-1 md:flex-1">
                     <span className="text-md md:truncate md:text-body">{thread.title}</span>

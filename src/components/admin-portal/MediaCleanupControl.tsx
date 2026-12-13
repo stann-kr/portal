@@ -15,7 +15,7 @@ import {
 } from "@/components/admin-portal/AccountErasureCleanupControl";
 
 /** 운영 도구의 미디어 저장소 정리(캔버스 AdminOps 첫 줄). 실행 전 취소 우선 확인을 거친다. */
-export function MediaCleanupControl() {
+export function MediaCleanupControl({ inactive = false }: { inactive?: boolean }) {
   const descriptionId = useId();
   const statusId = useId();
   const [status, setStatus] = useState("");
@@ -44,7 +44,7 @@ export function MediaCleanupControl() {
         <p id={descriptionId} className={OPERATION_DESCRIPTION_CLASS}>
           만료된 미제출 파일과 실패한 삭제 작업을 최대 10건씩 정리합니다.
         </p>
-        <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className={OPERATION_STATUS_CLASS}>
+        <p id={statusId} role={inactive ? undefined : "status"} aria-live={inactive ? undefined : "polite"} aria-atomic="true" className={OPERATION_STATUS_CLASS}>
           {status}
         </p>
       </div>
@@ -56,7 +56,7 @@ export function MediaCleanupControl() {
         disabled={isPending}
         aria-expanded={confirm.isOpen}
         aria-describedby={`${descriptionId} ${statusId}`}
-        onClick={(event) => confirm.request(event.currentTarget)}
+        onClick={inactive ? undefined : (event) => confirm.request(event.currentTarget)}
       >
         미디어 정리
       </Button>

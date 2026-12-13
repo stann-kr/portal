@@ -41,6 +41,10 @@ export const LEDGER_HEADER_NOTE_CLASS = "shrink-0 text-xs text-muted-foreground"
 export const LEDGER_ROW_CLASS =
   "border-b border-muted text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
+export const TODO_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:px-1 md:py-3");
+export const RECENT_ROW_CLASS = cn(LEDGER_ROW_CLASS, "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 md:flex md:items-baseline md:px-1");
+export const POST_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex flex-col gap-0.5 py-3 md:px-1");
+
 /** 목록 끝의 조용한 행 버튼(새 노트·모듈 추가처럼 + 아이콘과 13px 글자 3). */
 export const LEDGER_ADD_ROW_CLASS =
   "inline-flex h-11 items-center gap-2 self-start rounded-sm px-0 text-body text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10 md:px-1 md:text-ui md:text-muted-foreground";

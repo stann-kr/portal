@@ -13,9 +13,11 @@ const INITIAL_LOGIN_STATE: LoginState = {};
  */
 export function LoginForm({
   callbackUrl,
+  inactive = false,
   initialError,
 }: {
   callbackUrl?: string;
+  inactive?: boolean;
   initialError?: string | null;
 }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginWithCredentials, INITIAL_LOGIN_STATE);
@@ -30,7 +32,7 @@ export function LoginForm({
   }, [state]);
 
   return (
-    <form action={action} className="flex flex-col gap-4" aria-busy={pending}>
+    <form action={inactive ? undefined : action} className="flex flex-col gap-4" aria-busy={pending}>
       {errorMessage ? (
         <div id="login-error" role="alert" className="rounded-md bg-destructive-muted px-3 py-2.5 text-ui text-destructive">
           {errorMessage}

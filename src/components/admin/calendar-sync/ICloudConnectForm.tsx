@@ -12,7 +12,7 @@ import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, FIELD_LABEL_CLASS } from "
 /**
  * iCloud 계정 연결: Apple ID와 앱 전용 암호. 암호는 제출 직후 입력란에서 지우고 다시 보여 주지 않는다.
  */
-export function ICloudConnectForm({ disabled, describedBy }: { disabled: boolean; describedBy?: string }) {
+export function ICloudConnectForm({ disabled, describedBy, inactive = false }: { disabled: boolean; describedBy?: string; inactive?: boolean }) {
   const router = useRouter();
   const [appleId, setAppleId] = useState("");
   const [appPassword, setAppPassword] = useState("");
@@ -39,7 +39,7 @@ export function ICloudConnectForm({ disabled, describedBy }: { disabled: boolean
   const resultId = "icloud-connect-result";
 
   return (
-    <form action={formAction} aria-labelledby="icloud-connect-heading" className="flex flex-col gap-3 border-t border-border pt-4">
+    <form action={inactive ? undefined : formAction} aria-labelledby="icloud-connect-heading" className="flex flex-col gap-3 border-t border-border pt-4">
       <div className="flex flex-col gap-0.5">
         <h3 id="icloud-connect-heading" className="text-body font-medium text-foreground">iCloud 캘린더</h3>
         <p id={helpId} className="text-ui text-muted-foreground md:text-xs">
@@ -92,7 +92,7 @@ export function ICloudConnectForm({ disabled, describedBy }: { disabled: boolean
           {pending ? "연결 확인 중" : "iCloud 연결"}
         </Button>
       </fieldset>
-      <FeedbackMessages id={resultId} error={state.error} success={state.success} />
+      {inactive ? null : <FeedbackMessages id={resultId} error={state.error} success={state.success} />}
     </form>
   );
 }

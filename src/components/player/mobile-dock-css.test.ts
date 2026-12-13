@@ -56,12 +56,13 @@ test("가로 화면 안전 영역: 본문·미니 플레이어·서랍·옆 패�
 });
 
 test("좁은 화면 위쪽 막대는 경계선을 안쪽 그림자로 그려 높이가 --app-topbar-height와 같다", () => {
-  for (const path of ["src/components/app-shell/AppSidebar.tsx", "src/components/app-shell/AppShellSkeleton.tsx"]) {
-    const source = read(path);
-    const header = /sticky top-0 z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
-    assert.ok(header.includes("shadow-[inset_0_-1px_0_var(--color-muted)]"), path);
-    assert.doesNotMatch(header, /\bborder-b\b/u, path);
-  }
+  const path = "src/components/app-shell/AppSidebar.tsx";
+  assert.match(read("src/components/app-shell/AppShellSkeleton.tsx"), /<ShellTopBar role=\{role\} pending \/>/u);
+  const source = read(path);
+  assert.match(source, /<ShellTopBar role=\{role\}/u);
+  const header = /sticky top-0 z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
+  assert.ok(header.includes("shadow-[inset_0_-1px_0_var(--color-muted)]"), path);
+  assert.doesNotMatch(header, /\bborder-b\b/u, path);
 });
 
 test("미니 플레이어가 있으면 화면 높이를 꽉 쓰는 h-app 화면도 그만큼 줄인다", () => {
@@ -87,6 +88,6 @@ test("미니 플레이어가 있으면 수업 노트의 아래 수업 막대·�
   assert.match(read("src/app/globals.css"), /html\[data-editor-dock\] \.lesson-recording-dock-above-bar \{\s*bottom: calc\(var\(--keyboard-inset, 0px\) \+ 3\.5rem \+ var\(--lesson-live-height\)\);/u);
   assert.match(css, /html\[data-mini-player="on"\]\[data-editor-dock\] \.lesson-recording-dock-above-bar \{\s*bottom: calc\(max\(var\(--keyboard-inset, 0px\), var\(--mini-player-offset\)\) \+ 3\.5rem \+ var\(--lesson-live-height\)\);/u);
   assert.match(read("src/components/notes/NoteLessonFrame.tsx"), /bottom-\[calc\(var\(--lesson-live-height\)\+0\.5rem\+var\(--mini-player-offset,0px\)\)\]/u);
-  assert.match(read("src/components/notes/NoteLessonFrame.tsx"), /max-xl:pb-\[var\(--lesson-live-height\)\]/u);
+  assert.match(read("src/components/notes/DocumentLayout.tsx"), /max-xl:pb-\[var\(--lesson-live-height\)\]/u);
   assert.match(read("src/components/lesson/InstructorLessonPanel.tsx"), /xl:h-\[calc\(100dvh-var\(--mini-player-offset,0px\)\)\]/u);
 });

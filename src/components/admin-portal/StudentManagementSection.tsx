@@ -10,10 +10,10 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronRight, Ellipsis, Plus, Search, UserPlus, Users } from "lucide-react";
+import { ChevronRight, Ellipsis, UserPlus } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { NEW_STUDENT_HREF, RosterLayout, RosterRows } from "./RosterLayout";
 import type { StudentRosterStat } from "@/lib/actions/students";
 import { buildAdminStudentDetailHref, type StudentDetailTab } from "@/lib/student-space-routes";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,6 @@ import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { buildAdminAssignmentComposeHref, buildAdminNoteComposeHref } from "@/lib/admin-create-links";
 import { LessonGroupDialog } from "./LessonGroupDialog";
 
-const NEW_STUDENT_HREF = "/dashboard/admin/students/new";
 const STUDENT_LIST_HREF = "/dashboard/admin?section=students";
 const ARCHIVED_STUDENTS_HREF = "/dashboard/admin/students/archived";
 
@@ -228,9 +227,13 @@ export function StudentManagementSection({
   const studentChoices = students.map((student) => ({ id: student.id, label: studentName(student) }));
 
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="@container flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto">
-        {/* 안내가 없을 때도 자리를 두어 그룹 저장·해제 결과가 읽히게 한다. */}
+    <RosterLayout
+      count={students.length}
+      countLabel={countLabel}
+      query={query}
+      onSearch={setQuery}
+      onCreateGroup={() => setDialog({ open: true, group: null })}
+      notice={(
         <p
           ref={noticeRef}
           role="status"
@@ -241,47 +244,19 @@ export function StudentManagementSection({
         >
           {notice ?? ""}
         </p>
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
-            <h1 className="text-display font-semibold tracking-display text-foreground">학생</h1>
-            <p className="text-body text-secondary-foreground">{countLabel}</p>
-          </div>
-          {students.length > 0 ? (
-            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
-              <label className="relative flex min-w-0 flex-1 items-center md:w-[220px] md:flex-auto">
-                <span className="sr-only">이름·이메일 검색</span>
-                <Search
-                  className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="이름·이메일 검색"
-                  className="pl-10 md:h-8 md:pl-8 md:text-ui"
-                />
-              </label>
-              {students.length >= 2 ? (
-                <button
-                  type="button"
-                  onClick={() => setDialog({ open: true, group: null })}
-                  aria-label="그룹 만들기"
-                  className={buttonClassName({ variant: "outline", className: "h-11 shrink-0 px-3 md:h-8 md:text-ui" })}
-                >
-                  <Users className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                  <span className="hidden md:inline">그룹 만들기</span>
-                </button>
-              ) : null}
-              <Link href={NEW_STUDENT_HREF} className={buttonClassName({ className: "hidden shrink-0 md:inline-flex" })}>
-                <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                수강생 추가
-              </Link>
-            </div>
-          ) : null}
-        </header>
-
+      )}
+      dialog={dialog.open ? (
+        <LessonGroupDialog
+          open={dialog.open}
+          onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
+          group={dialog.group}
+          groups={lessonGroups}
+          students={studentChoices}
+          onDone={setNotice}
+          focusAfterDissolve={() => noticeRef.current?.focus({ preventScroll: true })}
+        />
+      ) : null}
+    >
         {students.length === 0 ? (
           <EmptyState
             className="mt-4 md:mt-0"
@@ -292,16 +267,15 @@ export function StudentManagementSection({
           />
         ) : (
           <>
-            <p className="flex h-11 items-center text-ui text-muted-foreground md:hidden" aria-hidden="true">{countLabel}</p>
-
             {visibleStudents.length === 0 ? (
               <p role="status" className="border-t border-border py-4 text-body text-muted-foreground md:border-0 md:py-2">
                 “{deferredQuery}”와 맞는 수강생이 없습니다. 다른 이름이나 이메일로 검색해 주세요.
               </p>
             ) : (
               <>
-                <div className={cn("flex flex-col border-t border-border", showCurriculum ? "@min-[860px]:hidden" : "@min-[700px]:hidden")}>
-                  {blocks.map((block) => (
+                <RosterRows
+                  showCurriculum={showCurriculum}
+                  cards={blocks.map((block) => (
                     <section key={block.group?.id ?? "solo"} aria-label={block.group ? `그룹 ${block.group.name}` : "그룹 없는 수강생"}>
                       {block.group ? (
                         <div className="flex h-11 items-center gap-2 border-b border-muted bg-sidebar px-1">
@@ -348,23 +322,7 @@ export function StudentManagementSection({
                       </ul>
                     </section>
                   ))}
-                </div>
-
-                <div className={cn("hidden", showCurriculum ? "@min-[860px]:block" : "@min-[700px]:block")}>
-                  <table className={cn("w-full table-fixed border-collapse text-left text-body", showCurriculum ? "min-w-[860px]" : "min-w-[700px]")}>
-                    <thead>
-                      <tr className="border-b border-border">
-                        <th scope="col" className="h-9 px-2 text-xs font-normal text-muted-foreground">수강생</th>
-                        {showCurriculum ? (
-                          <th scope="col" className="w-[22%] px-2 text-xs font-normal text-muted-foreground">현재 진도</th>
-                        ) : null}
-                        <th scope="col" className="w-40 px-2 text-xs font-normal text-muted-foreground">다음 레슨</th>
-                        <th scope="col" className="w-26 px-2 text-xs font-normal text-muted-foreground">피드백 대기</th>
-                        <th scope="col" className="w-26 px-2 text-xs font-normal text-muted-foreground">미답변 질문</th>
-                        <th scope="col" className="w-16 px-2"><span className="sr-only">메뉴</span></th>
-                      </tr>
-                    </thead>
-                    {blocks.map((block) => (
+                  rows={blocks.map((block) => (
                       <tbody key={block.group?.id ?? "solo"}>
                         {block.group ? (
                           <tr className="border-b border-muted bg-sidebar">
@@ -420,24 +378,12 @@ export function StudentManagementSection({
                         ))}
                       </tbody>
                     ))}
-                  </table>
-                </div>
+                />
               </>
             )}
           </>
         )}
         {archivedCount > 0 ? <ArchivedStudentsLink count={archivedCount} /> : null}
-      </div>
-      {/* 열 때만 그린다: 창이 router.refresh()를 쓰므로 목록만 그리는 곳(테스트 포함)에서는 router가 없어도 된다. */}
-      {dialog.open ? <LessonGroupDialog
-        open={dialog.open}
-        onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
-        group={dialog.group}
-        groups={lessonGroups}
-        students={studentChoices}
-        onDone={setNotice}
-        focusAfterDissolve={() => noticeRef.current?.focus({ preventScroll: true })}
-      /> : null}
-    </div>
+    </RosterLayout>
   );
 }

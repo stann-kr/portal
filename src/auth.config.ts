@@ -115,7 +115,7 @@ export function legacyRouteRedirectPath({
   return null;
 }
 
-export const authConfig: NextAuthConfig = {
+export const authConfig = {
   providers: [],
   session: {
     strategy: "jwt",
@@ -186,4 +186,4 @@ export const authConfig: NextAuthConfig = {
    * redirect loop가 발생함.
    */
   trustHost: true,
-};
+} satisfies NextAuthConfig;

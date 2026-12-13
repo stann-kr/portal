@@ -3,13 +3,11 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RouteErrorState } from "./route-error-state";
-import { RouteLoadingState } from "./route-loading-state";
+import { SkeletonRegion, SkeletonText } from "./skeleton";
 
 test("route loading state는 status, busy 상태와 reduced-motion fallback을 제공한다", () => {
-  const markup = renderToStaticMarkup(React.createElement(RouteLoadingState, {
-    label: "커뮤니티 불러오는 중",
-    compact: true,
-  }));
+  const region = { label: "커뮤니티 불러오는 중", children: React.createElement(SkeletonText) };
+  const markup = renderToStaticMarkup(React.createElement(SkeletonRegion, region));
   assert.match(markup, /role="status"/u);
   assert.match(markup, /aria-busy="true"/u);
   assert.match(markup, /커뮤니티 불러오는 중/u);

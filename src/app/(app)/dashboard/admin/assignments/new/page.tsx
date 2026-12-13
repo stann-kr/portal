@@ -26,9 +26,7 @@ export default async function AdminAssignmentPickerPage({ searchParams }: { sear
 
   return (
     <CreateTargetPicker
-      pageTitle="과제 내기"
-      heading="누구에게 과제를 낼까요?"
-      hint="먼저 한 명을 고른 뒤 같은 과제를 받을 다른 학생을 추가할 수 있어요."
+      kind="assignment"
       back={{ href: returnTo, label: resolveNoteParent(returnTo).backLabel }}
       students={buildCreateStudentTargets(students, getRequestNow(), (id) => buildAdminAssignmentComposeHref(id, returnTo))}
     />

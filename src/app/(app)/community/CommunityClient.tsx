@@ -8,26 +8,23 @@
  */
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
-import { Bell, Hash, MessageSquare, Music2, Plus, RotateCcw, Settings2, Trash2 } from "lucide-react";
+import { Bell, Hash, MessageSquare, Music2, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { DocumentSearchInput } from "@/components/ui/document-search-input";
-import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
+import { CommunityNoticeButton, MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { getCategories } from "@/lib/actions/categories";
 import { getCommunityPostPage } from "@/lib/actions/posts";
 import { listPushNotices, type PushNoticeRow } from "@/lib/actions/pushNotices";
 import { PushNoticeComposer } from "@/components/community/PushNoticeComposer";
 import { AnnouncementList } from "@/components/community/AnnouncementList";
 import { MixsetFeedbackCard } from "@/components/community/MixsetFeedbackCard";
-import { COMMUNITY_BOARD_LABELS, CommunityPostRow } from "@/components/community/CommunityPostRow";
-import { resolveCommunityBoardType, type CommunityBoardType } from "@/lib/community-location";
+import { CommunityLayout } from "@/components/community/CommunityLayout";
+import { CommunityPostRow, PendingPosts } from "@/components/community/CommunityPostRow";
+import { communityHeaderActions, resolveCommunityBoardType, type CommunityBoardType } from "@/lib/community-location";
 import { communitySearchHref, communitySearchSummary, type CommunitySearchScope } from "@/lib/community-search";
-import { ActiveTabRow } from "@/components/ui/active-tab-row";
-import { cn } from "@/lib/utils";
-import { SoftGetForm } from "@/components/ui/soft-get-form";
 
 type Category = Awaited<ReturnType<typeof getCategories>>[number];
 type Post = Awaited<ReturnType<typeof getCommunityPostPage>>["posts"][number];
@@ -59,40 +56,6 @@ function appendPage(current: Post[], next: Post[]): Post[] {
 function listKey(boardType: CommunityBoardType, category: string): string | null {
   if (boardType !== "GENERAL") return boardType;
   return category ? `GENERAL:${category}` : null;
-}
-
-/** 채널이 아닌 게시판. 자유 게시판은 채널(#)로 바로 고른다. */
-const BOARD_LINKS: readonly CommunityBoardType[] = ["ANNOUNCEMENT", "FEEDBACK"];
-
-/** 게시판 한 줄의 항목. 새로고침·새 탭에서도 같은 위치를 여는 주소를 갖고, 클릭은 화면 안에서 바꾼다. */
-function BoardLink({ href, active, onSelect, children }: { href: string; active: boolean; onSelect: () => void; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      // 클릭은 서버 이동 없이 화면 안에서 바꾸므로 위쪽 진행 막대를 켜지 않는다(목록 skeleton이 대신 보인다).
-      data-progress-skip=""
-      aria-current={active ? "page" : undefined}
-      onClick={(event) => {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        if (!active) onSelect();
-      }}
-      className={cn(
-        "flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
-        active
-          ? "font-medium text-foreground shadow-[inset_0_-2px_0_currentColor]"
-          : "text-secondary-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </a>
-  );
-}
-
-function communityHref(boardType: CommunityBoardType, category: string): string {
-  const params = new URLSearchParams({ boardType });
-  if (category) params.set("category", category);
-  return `/community?${params.toString()}`;
 }
 
 // ─── 메인 컴포넌트 ────────────────────────────────
@@ -262,7 +225,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
     window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
   };
 
-  const canWrite = (activeTab !== "ANNOUNCEMENT" || isAdmin) && !hasNoChannel;
+  const { canWrite, canSendNotice } = communityHeaderActions(isAdmin, activeTab, Boolean(search), hasNoChannel);
   // 학생은 공지를 쓸 수 없으므로 좁은 화면의 새 글(+)은 자유 게시판 작성으로 연다.
   const newPostBoardType: CommunityBoardType = activeTab === "ANNOUNCEMENT" && !isAdmin ? "GENERAL" : activeTab;
   const newPostHref = `/community/new?boardType=${newPostBoardType}&category=${encodeURIComponent(activeCategory)}&returnTo=${encodeURIComponent(returnTo)}`;
@@ -280,102 +243,34 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
     return () => window.clearTimeout(timer);
   }, [sentMessage]);
 
-  const canSendNotice = isAdmin && activeTab === "ANNOUNCEMENT" && !search;
   // 위쪽 막대 override는 element가 바뀔 때마다 다시 설정되므로 같은 버튼을 유지한다.
   const noticeButton = useMemo(() => (canSendNotice ? (
-    <button type="button" className={TOPBAR_BUTTON} aria-label="알림 보내기" onClick={() => setComposerOpen(true)}>
-      <Bell className="size-5" strokeWidth={1.6} aria-hidden="true" />
-    </button>
+    <CommunityNoticeButton onOpen={() => setComposerOpen(true)} />
   ) : null), [canSendNotice]);
 
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      {/* 쓸 수 없는 탭(학생의 공지)·채널이 없을 때는 위쪽 막대 + 도 숨긴다. */}
-      <MobileTopBar title="커뮤니티" action={canWrite ? { href: newPostHref, label: "새 글" } : null} actions={noticeButton} />
-      {isAdmin ? (
-        <PushNoticeComposer
-          open={composerOpen}
-          onOpenChange={setComposerOpen}
-          onSent={(message) => {
-            setSentMessage(message);
-            refreshNotices();
-          }}
-        />
-      ) : null}
-      <div className="flex max-w-[880px] flex-col md:gap-6 md:mx-auto">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">커뮤니티</h1>
-          <div className="hidden gap-2 md:flex">
-            {isAdmin ? (
-              <Link href="/dashboard/admin/categories" className={buttonClassName({ variant: "ghost", className: "gap-1.5" })}>
-                <Settings2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />채널 관리
-              </Link>
-            ) : null}
-            <Link href={trashHref} className={buttonClassName({ variant: "ghost" })}>휴지통</Link>
-            {canSendNotice ? (
-              <Button type="button" variant="outline" className="gap-1.5" onClick={() => setComposerOpen(true)}>
-                <Bell className="size-3.5" strokeWidth={1.6} aria-hidden="true" />알림 보내기
-              </Button>
-            ) : null}
-            {canWrite ? (
-              <Link href={newPostHref} className={buttonClassName({ className: "gap-1.5" })}>
-                <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 글
-              </Link>
-            ) : null}
-          </div>
-        </header>
-
-        {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-5 border-b border-muted px-5 text-body touch:gap-3 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-x-5 md:fine-hover:gap-y-1 md:fine-hover:overflow-visible md:border-border md:px-0">
-          {BOARD_LINKS.map((tab) => (
-            <BoardLink
-              key={tab}
-              href={communityHref(tab, activeCategory)}
-              active={tab === activeTab}
-              onSelect={() => changeLocation(tab)}
-            >
-              {COMMUNITY_BOARD_LABELS[tab]}
-            </BoardLink>
-          ))}
-          {categories.length > 0 ? <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" /> : null}
-          {categories.map((cat) => (
-            <BoardLink
-              key={cat.id}
-              href={communityHref("GENERAL", cat.slug)}
-              active={activeTab === "GENERAL" && cat.slug === activeCategory}
-              onSelect={() => changeLocation("GENERAL", cat.slug)}
-            >
-              <span aria-hidden="true" className="mr-0.5 text-muted-foreground">#</span>{cat.name}
-            </BoardLink>
-          ))}
-          {categories.length === 0 && activeTab === "GENERAL" ? (
-            <BoardLink href={communityHref("GENERAL", "")} active onSelect={() => undefined}>자유</BoardLink>
+    <CommunityLayout
+      isAdmin={isAdmin}
+      activeTab={activeTab}
+      query={search?.query ?? ""}
+      data={{ categories, activeCategory, requestedKey, trashHref, newPostHref, changeLocation, onSendNotice: () => setComposerOpen(true) }}
+      topBar={(
+        <>
+          {/* 쓸 수 없는 탭(학생의 공지)·채널이 없을 때는 위쪽 막대 + 도 숨긴다. */}
+          <MobileTopBar title="커뮤니티" action={canWrite ? { href: newPostHref, label: "새 글" } : null} actions={noticeButton} />
+          {isAdmin ? (
+            <PushNoticeComposer
+              open={composerOpen}
+              onOpenChange={setComposerOpen}
+              onSent={(message) => {
+                setSentMessage(message);
+                refreshNotices();
+              }}
+            />
           ) : null}
-        </ActiveTabRow>
-
-        {/* 게시물 찾기: Q&A 검색과 같은 GET form. 지금 게시판·채널 안에서 제목·본문을 찾는다. */}
-        <SoftGetForm
-          action="/community"
-          role="search"
-          aria-label="게시물 검색"
-          className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:mt-0"
-        >
-          <input type="hidden" name="boardType" value={activeTab} />
-          {activeTab === "GENERAL" && activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
-          <DocumentSearchInput
-            id="community-search"
-            name="q"
-            label="게시물 찾기"
-            query={search?.query ?? ""}
-            placeholder="제목·본문 찾기"
-            clearHref={communityHref(activeTab, activeCategory)}
-            className="md:w-60"
-          />
-          <span id="community-search-scope" className="sr-only">
-            {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
-          </span>
-        </SoftGetForm>
-
+        </>
+      )}
+    >
         {/* 게시물 목록 */}
         <div className="flex flex-col">
           {search ? (
@@ -403,15 +298,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
               ) : null}
             </section>
           ) : awaitingList ? (
-            <div role="status" aria-label="게시물을 불러오는 중" className="flex flex-col">
-              {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="flex flex-col gap-2 border-b border-muted py-4 md:px-1">
-                  <span className="h-4 w-2/5 rounded-sm bg-muted" />
-                  <span className="h-3.5 w-4/5 rounded-sm bg-sidebar" />
-                  <span className="h-3 w-24 rounded-sm bg-sidebar" />
-                </div>
-              ))}
-            </div>
+            <div role="status" aria-label="게시물을 불러오는 중"><PendingPosts board={activeTab} /></div>
           ) : loadError ? (
             <div role="alert" className="mt-4 flex flex-col items-start gap-3 rounded-lg border border-muted px-5 py-8 md:mt-0">
               <p className="text-body text-foreground">{loadError}</p>
@@ -532,7 +419,6 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
             </Link>
           ) : null}
         </div>
-      </div>
-    </div>
+    </CommunityLayout>
   );
 }

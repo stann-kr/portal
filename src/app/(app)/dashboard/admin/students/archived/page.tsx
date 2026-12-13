@@ -26,9 +26,5 @@ export default async function ArchivedStudentsPage() {
     archivedLabel: student.archivedAt ? formatKstDot(student.archivedAt, { referenceTime: now }) : "–",
   }));
 
-  return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <ArchivedStudentsClient students={rows} />
-    </div>
-  );
+  return <ArchivedStudentsClient students={rows} />;
 }

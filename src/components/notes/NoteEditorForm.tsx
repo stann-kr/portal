@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Clock3, UserRound } from "lucide-react";
+import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
+import { useDocumentTitleHeight } from "./useDocumentTitleHeight";
+import { NoteFields } from "./DocumentLayout";
+import { CalendarDays } from "lucide-react";
 import { AutosaveStatus } from "@/components/editor/AutosaveStatus";
 import { CollabPresence } from "@/components/editor/CollabPresence";
 import { CollabNotices } from "@/components/editor/CollabNotices";
@@ -10,9 +13,6 @@ import { createFullEditorExtensions, FullEditor } from "@/components/editor/Full
 import { cn } from "@/lib/utils";
 import {
   NOTE_TITLE_FIELD_CLASS,
-  NoteDocumentBody,
-  NoteProperties,
-  NoteProperty,
 } from "./NoteDocumentChrome";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { createFormDraftRecoveryPreview } from "@/lib/form-draft/recovery-preview";
@@ -517,30 +517,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     [guideQuoteSpace, noteId],
   );
 
-  // 긴 제목도 잘리지 않게 내용 높이에 맞춘다(field-sizing을 지원하지 않는 브라우저 포함).
-  // 폭이 바뀔 때(회전·창 크기)와 글꼴이 늦게 도착했을 때도 다시 잰다. 폭만 볼 때 다시 재므로 높이 변경으로 반복되지 않는다.
-  useLayoutEffect(() => {
-    const element = titleRef.current;
-    if (!element) return;
-    const fit = () => {
-      element.style.height = "auto";
-      element.style.height = `${element.scrollHeight}px`;
-    };
-    fit();
-    let width = element.clientWidth;
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
-      width = element.clientWidth;
-      fit();
-    });
-    observer?.observe(element);
-    let cancelled = false;
-    void document.fonts?.ready.then(() => { if (!cancelled) fit(); });
-    return () => {
-      cancelled = true;
-      observer?.disconnect();
-    };
-  }, [title]);
+  useDocumentTitleHeight(titleRef, title);
 
   const created = noteId !== null;
   // 권한이 없어졌으면(로그아웃·권한 회수)·휴지통이면 입력을 받지 않는다(보낼 곳이 없어 사라진다). 같은 편집기를 그 자리에서 잠근다.
@@ -629,7 +606,8 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
         placeholder={create && !created
           ? "수업 내용, 연습 기록, 메모 등을 자유롭게 작성하세요..."
           : "수업 내용, 연습 기록, 메모를 이어서 작성하세요..."}
-        minHeight={create ? "320px" : "50dvh"}
+        minHeight={documentEditorHeight(Boolean(create))}
+        pendingView={documentLayout ? <DocumentEditorPending creating={Boolean(create)} /> : undefined}
         ariaLabel="노트 내용"
         variant="page"
         saveShortcutLabel={writable ? "바로 저장" : undefined}
@@ -644,7 +622,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       <p data-note-preview="" className="text-base leading-7 text-secondary-foreground">{preview}</p>
     </div>
   ) : (
-    <CollabEditorPending collab={collab} variant="page" minHeight={create ? "320px" : "50dvh"} label="노트를 불러오는 중…" />
+    <CollabEditorPending collab={collab} variant="page" minHeight={documentEditorHeight(Boolean(create))} label="노트를 불러오는 중…" />
   );
 
   const notices = <CollabNotices collab={collab} />;
@@ -690,23 +668,18 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
             version: headVersion,
             busy,
           })}
-          <NoteDocumentBody>
-            <h1 className="sr-only">{created ? "노트 편집" : "새 노트"}</h1>
-            {documentLayout.header}
-            {titleField}
-            <NoteProperties>
-              <NoteProperty icon={CalendarDays} label="날짜" htmlFor={dateInputId} tall>{dateField}</NoteProperty>
-              {documentLayout.authorName ? (
-                <NoteProperty icon={UserRound} label="작성자">{documentLayout.authorName}</NoteProperty>
-              ) : null}
-              {documentLayout.updatedLabel ? (
-                <NoteProperty icon={Clock3} label="수정">{documentLayout.updatedLabel}</NoteProperty>
-              ) : null}
-              {documentLayout.renderExtraProperties?.({ noteId })}
-            </NoteProperties>
+          <NoteFields
+            heading={<><h1 className="sr-only">{created ? "노트 편집" : "새 노트"}</h1>{documentLayout.header}</>}
+            title={titleField}
+            date={dateField}
+            dateInputId={dateInputId}
+            author={documentLayout.authorName}
+            updated={documentLayout.updatedLabel}
+            extra={documentLayout.renderExtraProperties?.({ noteId })}
+          >
             {errorAlert}
-            {editor}
-          </NoteDocumentBody>
+            {pending ? <DocumentEditorPending creating={Boolean(create)}>{editor}</DocumentEditorPending> : editor}
+          </NoteFields>
         </>
       ) : panelLayout ? (
         <>

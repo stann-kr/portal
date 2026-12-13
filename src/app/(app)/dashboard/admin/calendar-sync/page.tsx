@@ -1,3 +1,4 @@
+import { CalendarSyncLayout } from "@/components/admin/calendar-sync/CalendarSyncLayout";
 import { CalendarSyncSettings } from "@/components/admin/calendar-sync/CalendarSyncSettings";
 import { getCalendarSyncOverview } from "@/lib/actions/calendarSync";
 import { parseGoogleOAuthResult } from "@/lib/calendar-sync/google-oauth-result";
@@ -20,16 +21,8 @@ export default async function AdminCalendarSyncPage({
   const result = parseGoogleOAuthResult(params.google, params.message);
 
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[760px] flex-col gap-6 md:gap-8 md:mx-auto">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">캘린더 동기화</h1>
-          <p className="text-body text-secondary-foreground">
-            Google·iCloud 캘린더를 학생별로 연결해 포탈 레슨·일정과 양쪽으로 맞춥니다.
-          </p>
-        </header>
-        <CalendarSyncSettings overview={overview} result={result} />
-      </div>
-    </div>
+    <CalendarSyncLayout>
+      <CalendarSyncSettings overview={overview} result={result} />
+    </CalendarSyncLayout>
   );
 }

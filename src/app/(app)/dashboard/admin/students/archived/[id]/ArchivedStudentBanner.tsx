@@ -46,38 +46,49 @@ export function ArchivedStudentBanner({
   return (
     <>
       <MobileTopBar title={name} back={{ href: ARCHIVED_LIST_HREF, label: "수강 종료한 학생으로" }} />
-      <div
-        role="note"
-        className="flex min-h-11 items-center gap-3 rounded-lg bg-sidebar py-1.5 pl-3 pr-1.5 text-body leading-5 text-foreground md:text-ui"
-      >
-        <span className="min-w-0 flex-1">
-          수강 종료 · 보기 전용{" "}
-          <span className="text-muted-foreground">
-            ·{" "}
-            {archivedLabel ? (
-              <>
-                <span className="font-mono text-xs tabular-nums">{archivedLabel}</span> 종료.{" "}
-              </>
-            ) : null}
-            로그인할 수 없고 고칠 수 없습니다.
-          </span>
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 shrink-0 rounded-touch px-4 text-body md:h-8 md:rounded-md md:px-3 md:text-ui"
-          aria-label={`${name} 복원`}
-          disabled={isPending}
-          onClick={restore}
-        >
-          {isPending ? "복원 중…" : "복원"}
-        </Button>
-      </div>
+      <ArchivedNotice name={name} archivedLabel={archivedLabel} isPending={isPending} restore={restore} />
       {error ? (
         <p role="alert" className="text-ui text-destructive">
           {error}
         </p>
       ) : null}
     </>
+  );
+}
+
+export function ArchivedNotice({ name, archivedLabel, isPending, restore }: {
+  name?: string;
+  archivedLabel?: React.ReactNode;
+  isPending?: boolean;
+  restore?: () => void;
+}) {
+  return (
+    <div
+      role="note"
+      className="flex min-h-11 items-center gap-3 rounded-lg bg-sidebar py-1.5 pl-3 pr-1.5 text-body leading-5 text-foreground md:text-ui"
+    >
+      <span className="min-w-0 flex-1">
+        수강 종료 · 보기 전용{" "}
+        <span className="text-muted-foreground">
+          ·{" "}
+          {archivedLabel ? (
+            <>
+              <span className="font-mono text-xs tabular-nums">{archivedLabel}</span> 종료.{" "}
+            </>
+          ) : null}
+          로그인할 수 없고 고칠 수 없습니다.
+        </span>
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 shrink-0 rounded-touch px-4 text-body md:h-8 md:rounded-md md:px-3 md:text-ui"
+        aria-label={name ? `${name} 복원` : undefined}
+        disabled={isPending}
+        onClick={restore}
+      >
+        {isPending ? "복원 중…" : "복원"}
+      </Button>
+    </div>
   );
 }

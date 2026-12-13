@@ -39,8 +39,7 @@ export default async function AdminNewNotePickerPage({ searchParams }: { searchP
 
   return (
     <CreateTargetPicker
-      pageTitle="새 노트"
-      heading="누구의 노트를 쓸까요?"
+      kind="note"
       back={{ href: returnTo, label: resolveNoteParent(returnTo).backLabel }}
       groups={groupTargets}
       students={buildCreateStudentTargets(students, getRequestNow(), (id) => buildAdminNoteComposeHref(id, { returnTo }))}

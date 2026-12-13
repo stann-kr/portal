@@ -1,6 +1,6 @@
-import { GuideArticleSkeleton } from "@/components/ui/route-skeletons";
+import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
 
-/** 가이드 layout(목차) 안의 본문 자리만 불러오는 중으로 바꾼다. */
+/** 목차가 이미 있는 layout에서는 본문만 교체한다. */
 export default function Loading() {
-  return <GuideArticleSkeleton />;
+  return <SectionRouteSkeleton guideArticleOnly />;
 }

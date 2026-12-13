@@ -7,7 +7,7 @@ import {
   getDocumentSearchWords,
   getSearchableDocumentText,
 } from "@/lib/document-search";
-export { normalizeDocumentSearchQuery as getNoteSearchQuery } from "@/lib/document-search";
+export { normalizeDocumentSearchQuery as getNoteSearchQuery } from "@/lib/document-search-query";
 
 export function searchPrivateNotes<T extends PrivateNoteListItem>(notes: T[], query: string): (T & { searchPreview?: string })[] {
   const words = getDocumentSearchWords(query);

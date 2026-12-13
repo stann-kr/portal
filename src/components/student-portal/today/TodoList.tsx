@@ -3,8 +3,7 @@ import { formatKstDot, formatKstShortDate } from "@/lib/kst-format";
 import { assignmentTaskHref } from "@/lib/student-space-routes";
 import { getAssignmentTaskDueAt, type StudentTodoEntry, type StudentTodoStatus } from "@/lib/student-today";
 import { UnifiedItemDot } from "@/components/ui/unified-item-type";
-import { cn } from "@/lib/utils";
-import { LEDGER_ROW_CLASS } from "./HomeSection";
+import { TODO_ROW_CLASS } from "./HomeSection";
 
 /** 항목 제목 아래에 놓는 상태 안내. */
 const TODO_TITLES: Record<StudentTodoStatus, string> = {
@@ -51,7 +50,7 @@ export function TodoList({
           : `/dashboard/qna/${encodeURIComponent(item.id)}?returnTo=${encodedReturnTo}`;
         return (
           <li key={`${item.type}-${item.id}`}>
-            <Link href={href} className={cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:px-1 md:py-3")}>
+            <Link href={href} className={TODO_ROW_CLASS}>
               <UnifiedItemDot item={item} className="mt-2" />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="break-words text-md md:text-body">{item.title}</span>

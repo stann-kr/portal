@@ -8,7 +8,7 @@ import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { AssignmentBrief } from "@/components/student-portal/AssignmentBrief";
 import { MixAnalysisWriteForm } from "@/components/student-portal/MixAnalysisWriteForm";
 import { getMyAssignmentTask } from "@/lib/actions/assignmentTasks";
-import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
+import { AnalysisLayout } from "@/components/student-portal/AnalysisLayout";
 import { isSubmissionEditLocked } from "@/lib/assignment-submission";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -71,24 +71,13 @@ export default async function MixAnalysisWritePage({
     : "마감 없음";
 
   return (
-    <div className="flex flex-col md:gap-7 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <MobileTopBar title="믹스셋 분석" back={back} />
-      <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
-        <Link
-          href={LIST_HREF}
-          className="shrink-0 rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          과제
-        </Link>
-        <span aria-hidden="true" className="text-faint">/</span>
-        <span aria-current="page" className="truncate text-foreground">{task.title}</span>
-      </nav>
-      <header className="hidden flex-col gap-1 md:flex">
-        <h1 className="text-display font-semibold tracking-display">{task.title}</h1>
-        <p className="text-ui text-muted-foreground">{dueLabel} · {ASSIGNMENT_FORMAT_LABELS.ANALYSIS}</p>
-      </header>
-      {/* Stann의 과제 설명: 넓은 화면은 머리 아래, 좁은 화면은 폼의 제목 아래(MixAnalysisWriteForm)에 처음부터 펼쳐 둔다. */}
-      {task.descriptionHtml ? <AssignmentBrief html={task.descriptionHtml} open className="hidden max-w-[880px] md:block" /> : null}
+    <AnalysisLayout
+      topBar={<MobileTopBar title="믹스셋 분석" back={back} />}
+      listHref={LIST_HREF}
+      title={task.title}
+      dueLabel={dueLabel}
+      brief={task.descriptionHtml ? <AssignmentBrief html={task.descriptionHtml} open className="hidden max-w-[880px] md:block" /> : null}
+    >
       <MixAnalysisWriteForm
         key={task.submission?.id ?? task.id}
         task={task}
@@ -96,6 +85,6 @@ export default async function MixAnalysisWritePage({
         dueLabel={dueLabel}
         backHref={backHref}
       />
-    </div>
+    </AnalysisLayout>
   );
 }

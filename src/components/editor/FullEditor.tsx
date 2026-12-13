@@ -20,9 +20,11 @@ import {
 } from "./full-editor-extensions";
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { PAGE_EDITOR_CLASS, PAGE_EDITOR_FOOTER_CLASS } from "./DocumentEditorLayout";
+import { BasicTools, BOXED_EDITOR_CLASS, BOXED_EDITOR_FOOTER_CLASS, ToolbarButton, toolbarClass } from "./BoxedEditorLayout";
 import {
   Underline as UnderlineIcon, Strikethrough, Highlighter,
-  Heading1, Heading2, Heading3, List, ListOrdered, ListTodo,
+  Heading1, Heading2, Heading3, ListOrdered, ListTodo,
   Quote, Code2, Link as LinkIcon, Image as ImageIcon, ImagePlus, Video,
   Table as TableIcon, AlignLeft, AlignCenter, AlignRight,
   Minus, Undo2, Redo2, FileText, Eye, Unlink, Plus,
@@ -74,6 +76,8 @@ interface FullEditorProps {
   ariaLabel?: string;
   /** draft 저장 상태·단축키 안내 등을 표시하는 하단 슬롯 */
   footer?: ReactNode;
+  /** 편집기 인스턴스가 준비되기 전에도 입력란의 자리를 유지한다. */
+  pendingView?: ReactNode;
   /** 상위 form이 제공하는 Cmd/Ctrl+S 동작의 정확한 사용자-facing 이름 */
   saveShortcutLabel?: string;
   /**
@@ -124,43 +128,6 @@ function markdownImageAlt(value: string): string {
 // ── 툴바 버튼 헬퍼 ───────────────────────────────
 
 const ICON = "size-4";
-
-/** 상자 편집기 위 서식 줄(QnaNew 보드): 30px 칸, 글자 2, 켜진 서식은 선택 채움. */
-function ToolbarButton({
-  onClick,
-  active,
-  disabled,
-  title,
-  label = title,
-  children,
-}: {
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-  /** 마우스를 올렸을 때 보이는 설명(단축키 포함) */
-  title: string;
-  /** 접근 가능한 이름. 없으면 title을 쓴다. */
-  label?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={label}
-      aria-pressed={active}
-      className={cn(
-        "inline-flex size-[30px] shrink-0 items-center justify-center rounded-md text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        active ? "bg-selected text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
-        disabled && "cursor-not-allowed opacity-40 hover:bg-transparent",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
 
 function Divider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />;
@@ -251,6 +218,7 @@ export function FullEditor({
   disabled = false,
   ariaLabel = "문서 내용",
   footer,
+  pendingView,
   saveShortcutLabel,
   variant = "boxed",
   toolbar = "full",
@@ -721,10 +689,10 @@ export function FullEditor({
   }, [disabled, editor, pendingInsertHtml]);
   // 좁은 화면 문서 편집 서식 줄을 키보드 바로 위에 붙인다(B 묶음 ⑦).
   const editorRootRef = useRef<HTMLDivElement>(null);
-  // 편집기는 첫 렌더에 없을 수 있다(immediatelyRender: false → 아래 return null). 루트 div가 생기는 렌더에서 다시 붙도록 editor도 조건에 둔다.
+  // 편집기는 첫 렌더에 없을 수 있다(immediatelyRender: false → 아래 pendingView). 루트 div가 생기는 렌더에서 다시 붙도록 editor도 조건에 둔다.
   useKeyboardInset(editorRootRef, isPage && !isMarkdownMode && !disabled && editor !== null);
 
-  if (!editor) return null;
+  if (!editor) return pendingView ?? null;
 
   const saveShortcutKey = readSaveShortcutKey();
   const isCompactToolbar = fixedToolbar === "compact";
@@ -794,10 +762,10 @@ export function FullEditor({
       ref={editorRootRef}
       className={
         isPage
-          ? "group/editor relative flex flex-col bg-background"
+          ? PAGE_EDITOR_CLASS
           : isBare
             ? "relative flex min-h-0 min-w-0 flex-1 flex-col"
-            : "relative flex flex-col overflow-hidden rounded-lg border border-border bg-background transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none"
+            : BOXED_EDITOR_CLASS
       }
     >
 
@@ -877,47 +845,16 @@ export function FullEditor({
           disabled={disabled}
           role="toolbar"
           aria-label={isCompactToolbar ? "서식" : "편집 도구"}
-          className={cn(
-            "scroll-row flex h-10 min-w-0 shrink-0 flex-nowrap items-center gap-0.5 border-b border-muted px-1.5 disabled:opacity-60",
-            // MobileQnaNew 보드는 고정 줄 없이 본문만 둔다. 서식은 선택 메뉴·`/` 메뉴로 고른다.
-            isCompactToolbar && "hidden md:flex",
-          )}
+          className={toolbarClass(isCompactToolbar)}
         >
-          <ToolbarButton
-            onClick={() => editor.chain().focus().toggleBold().run()}
-            active={toolbarState?.bold}
-            title="굵게 (Ctrl+B)"
-            label={isCompactToolbar ? "굵게" : undefined}
-          >
-            <span className="font-semibold">B</span>
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-            active={toolbarState?.italic}
-            title="기울임 (Ctrl+I)"
-            label={isCompactToolbar ? "기울임" : undefined}
-          >
-            <span className="italic">I</span>
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-            active={toolbarState?.bulletList}
-            title="글머리 기호 목록"
-            label={isCompactToolbar ? "목록" : undefined}
-          >
-            <List className={isCompactToolbar ? "size-3.5" : ICON} strokeWidth={1.6} aria-hidden="true" />
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={pickImages}
-            title="이미지 올리기 (붙여넣기·끌어 놓기도 가능)"
-            label={isCompactToolbar ? "이미지" : undefined}
-          >
-            {isCompactToolbar ? (
-              <ImageIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-            ) : (
-              <ImagePlus className={ICON} strokeWidth={1.6} aria-hidden="true" />
-            )}
-          </ToolbarButton>
+          <BasicTools
+            compact={isCompactToolbar}
+            state={toolbarState}
+            bold={() => editor.chain().focus().toggleBold().run()}
+            italic={() => editor.chain().focus().toggleItalic().run()}
+            list={() => editor.chain().focus().toggleBulletList().run()}
+            image={pickImages}
+          />
 
           {fixedToolbar === "full" ? (
             <>
@@ -1181,8 +1118,8 @@ export function FullEditor({
         <div
           className={
             isPage
-              ? "mt-6 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-muted pt-3 text-xs text-muted-foreground"
-              : "flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-muted px-3 py-2 text-xs text-muted-foreground"
+              ? PAGE_EDITOR_FOOTER_CLASS
+              : BOXED_EDITOR_FOOTER_CLASS
           }
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">

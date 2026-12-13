@@ -10,7 +10,7 @@ type CategoryFields = { name: string; slug: string; description: string; sortOrd
 const LABEL_CLASS = "flex flex-col gap-1.5 text-ui text-secondary-foreground md:text-xs";
 
 /** 새 채널 추가(캔버스 AdminCategories 왼쪽 열). */
-export function CategoryForm({ defaultSortOrder = 0 }: { defaultSortOrder?: number }) {
+export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defaultSortOrder?: number; inactive?: boolean }) {
   const emptyFields = (): CategoryFields => ({ name: "", slug: "", description: "", sortOrder: String(defaultSortOrder) });
   // 서버 검증이 실패해도 입력이 사라지지 않도록 controlled field를 사용한다.
   const [fields, setFields] = useState<CategoryFields>(emptyFields);
@@ -35,7 +35,7 @@ export function CategoryForm({ defaultSortOrder = 0 }: { defaultSortOrder?: numb
       setFields((current) => ({ ...current, [key]: event.target.value }));
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" aria-busy={pending}>
+    <form action={inactive ? undefined : formAction} className="flex flex-col gap-4" aria-busy={pending}>
       <label htmlFor="name" className={LABEL_CLASS}>
         채널 이름
         <Input
@@ -88,7 +88,7 @@ export function CategoryForm({ defaultSortOrder = 0 }: { defaultSortOrder?: numb
           id="sortOrder"
           name="sortOrder"
           type="number"
-          value={fields.sortOrder}
+          value={inactive ? "" : fields.sortOrder}
           onChange={update("sortOrder")}
           disabled={pending}
           className="w-30 font-mono md:text-ui"

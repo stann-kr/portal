@@ -13,9 +13,9 @@ export function ArchivedRecordRow({
   meta,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   /** 오른쪽 날짜("11.11"). */
-  meta: string;
+  meta: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import type { RecentNote } from "@/lib/student-today";
 import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
-import { LEDGER_ADD_ROW_CLASS, LEDGER_ROW_CLASS } from "./HomeSection";
+import { LEDGER_ADD_ROW_CLASS, RECENT_ROW_CLASS } from "./HomeSection";
 
 /**
  * 최근 노트: 넓은 화면은 제목·미리보기·날짜 한 줄, 좁은 화면은 제목과 날짜 아래 미리보기 두 줄.
@@ -28,10 +28,7 @@ export function RecentNotesList({
             <li key={item.id}>
               <Link
                 href={`/dashboard/notes/${encodeURIComponent(item.id)}?returnTo=${encodeURIComponent(returnTo)}`}
-                className={cn(
-                  LEDGER_ROW_CLASS,
-                  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 md:flex md:items-baseline md:px-1",
-                )}
+                className={RECENT_ROW_CLASS}
               >
                 <span className="min-w-0 truncate text-md font-medium md:max-w-[55%] md:shrink-0 md:text-body">
                   {item.title || "제목 없음"}
