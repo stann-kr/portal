@@ -133,23 +133,35 @@ test("ownerless legacy UI는 2단계 확인·취소 focus·allowlist 삭제·liv
   await act(async () => {
     root.render(React.createElement(OwnerlessLegacyDraftCleanup));
   });
-  const trigger = findButton(container, "이 기기의 이전 포탈 초안 모두 지우기");
+  const trigger = findButton(container, "이전 초안 확인");
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
   assert.ok(trigger.className.includes("motion-reduce:transition-none"));
 
   await click(browserWindow, trigger);
-  const confirm = findButton(container, "이전 초안 모두 삭제 확인");
-  assert.equal(browserWindow.document.activeElement, confirm);
+  const cancel = findButton(container, "취소");
+  assert.equal(browserWindow.document.activeElement, cancel);
+  assert.match(container.querySelector("#ownerless-draft-cleanup-warning")?.textContent ?? "", /4개.*복구할 수 없습니다/u);
   assert.equal(trigger.getAttribute("aria-expanded"), "true");
   for (const key of allowedKeys) assert.equal(storage.getItem(key), "value");
 
+  await act(async () => {
+    cancel.dispatchEvent(new browserWindow.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as unknown as Event);
+  });
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  assert.equal(browserWindow.document.activeElement, trigger);
+  for (const key of allowedKeys) assert.equal(storage.getItem(key), "value");
+
+  await click(browserWindow, trigger);
   await click(browserWindow, findButton(container, "취소"));
   assert.equal(browserWindow.document.activeElement, trigger);
   for (const key of allowedKeys) assert.equal(storage.getItem(key), "value");
 
   await click(browserWindow, trigger);
   storage.setItem(allowedKeys[0]!, "changed-by-peer");
-  await click(browserWindow, findButton(container, "이전 초안 모두 삭제 확인"));
+  const confirm = findButton(container, "이전 초안 모두 삭제 확인");
+  confirm.focus();
+  await click(browserWindow, confirm);
+  assert.equal(browserWindow.document.activeElement, findButton(container, "취소"));
   const changedStatus = container.querySelector("#ownerless-draft-cleanup-status");
   assert.match(changedStatus?.textContent ?? "", /다시 확인/u);
   assert.equal(storage.getItem(allowedKeys[0]!), "changed-by-peer");

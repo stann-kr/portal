@@ -54,6 +54,7 @@ import {
   type CalendarPreset,
   type CalendarTabValue,
 } from "@/lib/calendar-section-contract";
+import { NARROW_QUERY, useNarrowViewport } from "@/components/calendar/useNarrowViewport";
 import type { CalendarQuickCreateSelection } from "@/lib/calendar-quick-create";
 import { createDaySelection } from "@/lib/unified-item-views";
 import { nextFullHour, toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
@@ -115,21 +116,6 @@ const LEGACY_CALENDAR_TAB_STORAGE_KEY = "studentPortal:calendarTab";
 /** 같은 일정을 다른 모양으로 보는 보기. 화면 안에서 전환한다. */
 const CALENDAR_FAMILY_VIEWS: ReadonlySet<CalendarTabValue> = new Set(["calendar", "daily", "all"]);
 const NO_DIGGING_COLUMNS: DiggingColumn[] = [];
-
-/** 좁은 화면(md 미만)은 주 보기를 두지 않는다. 서버 렌더는 넓은 화면으로 본다. */
-const NARROW_QUERY = "(max-width: 47.99rem)";
-function subscribeNarrow(onChange: () => void) {
-  const query = window.matchMedia(NARROW_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function useNarrowViewport(): boolean {
-  return useSyncExternalStore(
-    subscribeNarrow,
-    () => window.matchMedia(NARROW_QUERY).matches,
-    () => false,
-  );
-}
 
 /**
  * 상세 패널을 캘린더 옆에 붙이는 폭(xl, 1280px 이상). 캔버스 Calendar 보드는 1440 기준이고, 그보다 좁은
@@ -267,6 +253,7 @@ export function CalendarSection({
   );
   const [calendarPreset, setCalendarPreset] = useState<CalendarPreset | null>(initialLocation?.preset ?? null);
   const [allItemsInitialType, setAllItemsInitialType] = useState<UnifiedItemType | null>(initialLocation?.type ?? null);
+  const [selectedDate, setSelectedDate] = useState(initialCalendarDate);
   // 보기를 바꿔도 남는 유형 필터(월·주·일별 공통).
   const [visibleTypes, setVisibleTypes] = useState<ReadonlySet<UnifiedItemType>>(() => new Set(UNIFIED_ITEM_TYPES));
   // 위쪽 막대의 +로 들어온 만들기 요청. 화면이 그린 뒤 주소에서 지운다.
@@ -687,7 +674,8 @@ export function CalendarSection({
                 <UnifiedCalendar
                   isActive={isActive && activeTab === "calendar"}
                   items={unifiedItems}
-                  initialDate={initialCalendarDate}
+                  selectedDate={selectedDate}
+                  onSelectedDateChange={setSelectedDate}
                   initialItemKey={initialCalendarItemKey}
                   view={effectiveCalendarView}
                   visibleTypes={visibleTypes}
@@ -710,6 +698,8 @@ export function CalendarSection({
               <TabsContent value="daily" className="m-0">
                 <DailyListView
                   items={unifiedItems}
+                  selectedDate={selectedDate}
+                  onSelectedDateChange={setSelectedDate}
                   onVisibleRangeChange={onVisibleRangeChange}
                   quickCreate={quickCreate}
                   visibleTypes={visibleTypes}
@@ -785,7 +775,9 @@ export function CalendarSection({
               setTodayQuickCreate(null);
               const opener = createOpenerRef.current;
               createOpenerRef.current = null;
-              focusFirstAvailable([opener, ...findCreateReturnTargets(createAreaRef.current, "today")]);
+              // 모달 시트가 초점을 가두고 있으면 해제된 직후 한 번 더 돌려준다.
+              const restore = () => focusFirstAvailable([opener, ...findCreateReturnTargets(createAreaRef.current, "today")]);
+              if (!restore()) requestAnimationFrame(restore);
             }}
           />
         ) : null}

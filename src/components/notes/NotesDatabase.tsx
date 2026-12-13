@@ -113,15 +113,14 @@ function SortableHeader({ column, sort, onSort, className }: {
   );
 }
 
-function NotesTable({ rows, returnTo, sort, onSort, now }: {
+function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
   rows: NotesDatabaseRow[];
   returnTo: string;
   sort: NotesSort;
   onSort: (key: NotesSortKey) => void;
   now?: number;
+  showViews: boolean;
 }) {
-  // 관리자 화면만 행에 학생 열람을 넣는다(0044).
-  const showViews = rows.some((row) => row.viewedLabel !== undefined);
   return (
     <table className="w-full table-fixed border-collapse text-body">
       <caption className="sr-only">노트 표. 열 머리를 눌러 정렬합니다.</caption>
@@ -166,6 +165,7 @@ function NotesTable({ rows, returnTo, sort, onSort, now }: {
 
 export function NotesDatabase({
   rows,
+  studentLabel,
   ownerId,
   returnTo,
   returnFallback,
@@ -178,6 +178,8 @@ export function NotesDatabase({
   scopeFilter = false,
 }: {
   rows: NotesDatabaseRow[];
+  /** 관리자 학생별 노트 목록에 표시할 대상 학생. 열람값은 서버가 허용한 행만 쓴다. */
+  studentLabel?: string;
   /** 보기 선택을 기억할 현재 로그인 계정. */
   ownerId: string;
   returnTo: string;
@@ -204,6 +206,11 @@ export function NotesDatabase({
   const [scope, setScope] = useState<NotesScope>("all");
   const scopedRows = scopeFilter ? filterNotesByScope(rows, scope) : rows;
   const sortedRows = sortNotesDatabaseRows(scopedRows, sort);
+  // 제목 240 + 날짜·수정·작성자 400 + 관리자 열람 120. 보기 선호와 정렬은 폭이 바뀌어도 유지한다.
+  const showViews = rows.some((row) => row.viewedLabel !== undefined);
+  const layout = showViews
+    ? { controls: "@min-[760px]:flex", wide: "@min-[760px]:block", compact: "@min-[760px]:hidden" }
+    : { controls: "@min-[640px]:flex", wide: "@min-[640px]:block", compact: "@min-[640px]:hidden" };
 
   useEffect(() => {
     if (adding) {
@@ -282,9 +289,9 @@ export function NotesDatabase({
   );
 
   return (
-    <section aria-label="노트 데이터베이스" className="flex flex-col gap-1 md:gap-6">
+    <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
-        <div role="group" aria-label="보기" className="hidden items-center gap-1 md:flex">
+        <div role="group" aria-label="보기" className={cn("hidden items-center gap-1", layout.controls)}>
           {viewButton("table", "표", Table2)}
           {viewButton("list", "목록", List)}
         </div>
@@ -298,7 +305,7 @@ export function NotesDatabase({
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
           <NoteSearch action={searchAction} query={query} />
           {/* 좁은 화면에서는 개수 줄 오른쪽에 같은 정렬을 둔다. */}
-          <SortSelect id="notes-sort" sort={sort} onChange={setSort} className="hidden md:flex" />
+          <SortSelect id="notes-sort" sort={sort} onChange={setSort} className={cn("hidden", layout.controls)} />
         </div>
       </div>
 
@@ -307,24 +314,25 @@ export function NotesDatabase({
           <span role="status">{countLabel}</span>{" "}
           <span id="note-search-scope" className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
         </p>
-        <SortSelect id="notes-sort-mobile" sort={sort} onChange={setSort} compact className="flex md:hidden" />
+        <SortSelect id="notes-sort-mobile" sort={sort} onChange={setSort} compact className={cn("flex", layout.compact)} />
       </div>
 
       <div>
         {sortedRows.length === 0 ? (
           <NotesEmptyState message={scopeFilter && scope === "group" && !query ? "아직 그룹 노트가 없습니다." : emptyMessage} />
-        ) : view === "table" ? (
+        ) : (
           <>
-            {/* 좁은 화면에서는 가로 스크롤 대신 같은 행을 목록으로 접는다. */}
-            <div className="hidden md:block">
-              <NotesTable rows={sortedRows} returnTo={returnTo} sort={sort} onSort={(key) => setSort((current) => toggleNotesSort(current, key))} now={now} />
+            <div className={cn("hidden", layout.wide)}>
+              {view === "table" ? (
+                <NotesTable rows={sortedRows} returnTo={returnTo} sort={sort} onSort={(key) => setSort((current) => toggleNotesSort(current, key))} now={now} showViews={showViews} />
+              ) : (
+                <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} />
+              )}
             </div>
-            <div className="md:hidden">
-              <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} />
+            <div className={layout.compact}>
+              <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} compact studentLabel={studentLabel} />
             </div>
           </>
-        ) : (
-          <NoteRowList rows={sortedRows} returnTo={returnTo} now={now} />
         )}
 
         {adding ? (

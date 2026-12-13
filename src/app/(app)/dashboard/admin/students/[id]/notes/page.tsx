@@ -107,6 +107,7 @@ export default async function AdminStudentNotesPage({
           </div>
           <NotesDatabase
             rows={rows}
+            studentLabel={name}
             ownerId={session.user.id}
             returnTo={returnTo}
             returnFallback={listPath}

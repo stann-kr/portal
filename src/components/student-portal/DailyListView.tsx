@@ -25,6 +25,7 @@ import { formatAgendaHeading, groupItemsByDay, MobilePeriodBar } from "@/compone
 import {
   formatDayHeading,
   formatMonthTitle,
+  getItemDateKey,
   monthOf,
   shiftDateKey,
   todayKey as readTodayKey,
@@ -50,6 +51,8 @@ interface DailyListViewProps extends UnifiedItemChangeHandlers {
   /** 보이는 주가 바뀌면 그 주의 시작·끝(KST)을 알린다. 전체 학생 보기는 이걸로 읽지 않은 기간을 더 읽는다. */
   onVisibleRangeChange?: (start: Date, end: Date) => void;
   items: UnifiedItem[];
+  selectedDate: string | null;
+  onSelectedDateChange: (dateKey: string) => void;
   returnTo: string;
   showSpaceContext: boolean;
   /** 관리자 일정 "전체 학생": 줄마다 학생 이름 칩. */
@@ -69,6 +72,8 @@ function yearOf(dateKey: string): string {
 
 export function DailyListView({
   items,
+  selectedDate,
+  onSelectedDateChange: setSelectedDay,
   returnTo,
   showSpaceContext,
   showStudentChip = false,
@@ -87,7 +92,7 @@ export function DailyListView({
   const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [todayKey] = useState(readTodayKey);
-  const [selectedDay, setSelectedDay] = useState(todayKey);
+  const selectedDay = selectedDate ?? todayKey;
   const [quick, setQuick] = useState<{
     selection: CalendarQuickCreateSelection;
     anchor: { x: number; y: number } | null;
@@ -102,16 +107,25 @@ export function DailyListView({
     [items, preset, visibleTypes],
   );
   const grouped = useMemo(() => groupItemsByDay(visible), [visible]);
-  const sortedKeys = Array.from(grouped.keys()).sort((a, b) => b.localeCompare(a));
+  const sortedKeys = Array.from(grouped.keys());
   const jumpKey = findClosestDayKey(sortedKeys, todayKey);
+  if (selectedDate && sortedKeys.length && !grouped.has(selectedDate)) sortedKeys.push(selectedDate);
+  sortedKeys.sort((a, b) => b.localeCompare(a));
+  // 월·주에서 날짜를 고른 뒤 일별로 오면 같은 날을 보인다. 목록의 키보드 초점은 빼앗지 않는다.
+  useEffect(() => {
+    if (!selectedDate) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-day="${selectedDate}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [selectedDate]);
   const currentYear = yearOf(todayKey);
 
   const openItem = (item: UnifiedItem) => {
+    setSelectedDay(getItemDateKey(item));
     setSelectedItem(item);
     setPanelOpen(true);
   };
 
   const openQuickCreate = (dateKey: string, trigger: HTMLElement) => {
+    setSelectedDay(dateKey);
     setQuick({ selection: createDaySelection(dateKey), anchor: getQuickCreateAnchor(trigger), returnFocus: trigger });
   };
 
@@ -171,6 +185,7 @@ export function DailyListView({
               className="px-2.5"
               onClick={() => {
                 const target = listRef.current?.querySelector<HTMLElement>(`[data-day="${jumpKey}"]`);
+                setSelectedDay(jumpKey);
                 target?.scrollIntoView({ block: "start", behavior: "smooth" });
                 target?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
               }}
@@ -199,7 +214,7 @@ export function DailyListView({
         ) : (
           <div className="flex max-w-[880px] flex-col gap-3 md:mx-auto" ref={listRef}>
             {sortedKeys.map((dateKey) => {
-              const dayItems = sortDayAgenda(grouped.get(dateKey)!);
+              const dayItems = sortDayAgenda(grouped.get(dateKey) ?? []);
               const relative = describeRelativeDay(dateKey, todayKey);
               const heading = `${yearOf(dateKey) !== currentYear ? `${yearOf(dateKey)}년 ` : ""}${formatDayHeading(dateKey)}`;
               return (
@@ -207,8 +222,9 @@ export function DailyListView({
                   <div className="flex h-10 items-center justify-between gap-3 border-b border-border">
                     <h2
                       id={`day-${dateKey}`}
+                      aria-current={dateKey === selectedDate ? "date" : undefined}
                       tabIndex={-1}
-                      className="flex items-center gap-2 text-ui font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex items-center gap-2 text-ui font-semibold text-foreground aria-[current=date]:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {relative ? (
                         <span
@@ -235,6 +251,7 @@ export function DailyListView({
                       </button>
                     ) : null}
                   </div>
+                  {dayItems.length === 0 ? <p className="py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p> : null}
                   <ul className="flex flex-col">
                     {dayItems.map((item) => (
                       <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} onOpen={openItem} />

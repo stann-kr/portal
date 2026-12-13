@@ -526,7 +526,7 @@ export function TimelineFeedback({
                     }}
                     disabled={isPending}
                     aria-label={`${feedbackLabel(fb)} 피드백 고치기`}
-                    className="-my-1 shrink-0 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus:opacity-100"
+                    className="-my-1 shrink-0 opacity-100 transition-opacity size-11 md:fine-hover:size-8 md:fine-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
                   >
                     <Pencil className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                   </Button>
@@ -539,7 +539,7 @@ export function TimelineFeedback({
                     disabled={isPending}
                     aria-expanded={deleteConfirm.value === fb.id}
                     aria-label={`${feedbackLabel(fb)} 피드백 삭제`}
-                    className="-my-1 shrink-0 text-destructive opacity-100 transition-opacity hover:bg-destructive-muted hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus:opacity-100 aria-expanded:opacity-100"
+                    className="-my-1 shrink-0 text-destructive opacity-100 transition-opacity hover:bg-destructive-muted hover:text-destructive size-11 md:fine-hover:size-8 md:fine-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 aria-expanded:opacity-100"
                   >
                     <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                   </Button>

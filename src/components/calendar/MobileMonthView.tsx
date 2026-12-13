@@ -6,7 +6,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { getUnifiedItemColor, getUnifiedItemKey, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { eventDayRange } from "@/lib/student-today";
 import { describeRelativeDay, sortDayAgenda } from "@/lib/unified-item-views";
@@ -22,7 +22,6 @@ import {
   shiftDateKey,
   shiftMonth,
   todayKey as readTodayKey,
-  type MonthCursor,
 } from "./calendar-dates";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -110,8 +109,10 @@ export function MobileMonthView({
   items,
   showSpaceContext,
   onOpenItem,
+  onCreateForDay,
   filters,
-  initialDate = null,
+  selectedDate: selected,
+  onSelectedDateChange: setSelected,
   showStudentChip = false,
   onVisibleRangeChange,
 }: {
@@ -123,13 +124,15 @@ export function MobileMonthView({
   /** 보이는 달 격자 기간(KST 첫 칸 00:00 ~ 끝 칸 23:59:59.999)이 바뀔 때. */
   onVisibleRangeChange?: (start: Date, end: Date) => void;
   onOpenItem: (item: UnifiedItem) => void;
+  /** 태블릿에서 월 칸의 빠른 만들기를 선택한 날짜의 목록 머리로 옮긴다. */
+  onCreateForDay?: (date: string, trigger: HTMLButtonElement) => void;
   filters?: ReactNode;
-  /** 처음 고를 날짜(YYYY-MM-DD, 딥링크). 없으면 오늘. */
-  initialDate?: string | null;
+  /** 월·주·일별 보기 사이에 유지하는 KST 날짜. */
+  selectedDate: string;
+  onSelectedDateChange: (dateKey: string) => void;
 }) {
   const [today] = useState(readTodayKey);
-  const [cursor, setCursor] = useState<MonthCursor>(() => monthOf(initialDate ?? today));
-  const [selected, setSelected] = useState(initialDate ?? today);
+  const cursor = monthOf(selected);
   const byDay = useMemo(() => groupItemsBySpannedDay(items), [items]);
   const weeks = monthGridWeeks(cursor);
   const selectedItems = sortDayAgenda(byDay.get(selected) ?? []);
@@ -146,7 +149,6 @@ export function MobileMonthView({
 
   const moveMonth = (delta: number) => {
     const next = shiftMonth(cursor, delta);
-    setCursor(next);
     setSelected(isInMonth(today, next) ? today : `${next.year}-${String(next.month).padStart(2, "0")}-01`);
   };
 
@@ -157,10 +159,7 @@ export function MobileMonthView({
         unit="달"
         onPrev={() => moveMonth(-1)}
         onNext={() => moveMonth(1)}
-        onToday={() => {
-          setCursor(monthOf(today));
-          setSelected(today);
-        }}
+        onToday={() => setSelected(today)}
       />
       {filters ? <div className="px-5 pb-1">{filters}</div> : null}
 
@@ -186,10 +185,7 @@ export function MobileMonthView({
                   type="button"
                   aria-label={label}
                   aria-pressed={isSelected}
-                  onClick={() => {
-                    setSelected(dateKey);
-                    if (!inMonth) setCursor(monthOf(dateKey));
-                  }}
+                  onClick={() => setSelected(dateKey)}
                   className="flex h-[54px] flex-col items-center gap-[3px] rounded-touch pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span
@@ -203,10 +199,13 @@ export function MobileMonthView({
                   >
                     {Number(dateKey.slice(8))}
                   </span>
-                  <span className="flex h-[5px] gap-[3px]" aria-hidden="true">
+                  <span className="flex h-3 items-center gap-[3px]" aria-hidden="true">
                     {colors.map((color) => (
                       <span key={color} className="size-[5px] rounded-full" style={{ backgroundColor: color }} />
                     ))}
+                    {dayItems.length > 1 ? (
+                      <span className="font-mono text-[11px] leading-3 text-muted-foreground">{dayItems.length > 99 ? "99+" : dayItems.length}</span>
+                    ) : null}
                   </span>
                 </button>
               );
@@ -216,9 +215,22 @@ export function MobileMonthView({
       </div>
 
       <section aria-labelledby="mobile-month-agenda" className="flex flex-col px-5 pb-8 pt-4">
-        <h2 id="mobile-month-agenda" className="mb-1 text-ui font-semibold text-secondary-foreground">
-          {formatAgendaHeading(selected, today)}
-        </h2>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 id="mobile-month-agenda" className="text-ui font-semibold text-secondary-foreground">
+            {formatAgendaHeading(selected, today)}
+          </h2>
+          {onCreateForDay ? (
+            <button
+              type="button"
+              aria-label={`${formatDayHeading(selected)}에 추가`}
+              className="hidden h-11 items-center gap-1 rounded-md px-2 text-ui text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+              onClick={(event) => onCreateForDay(selected, event.currentTarget)}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              추가
+            </button>
+          ) : null}
+        </div>
         {selectedItems.length > 0 ? (
           <ul className="flex flex-col">
             {selectedItems.map((item) => (

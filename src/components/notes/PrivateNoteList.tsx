@@ -45,7 +45,13 @@ export function NotesEmptyState({ message, children }: { message: string; childr
  * 목록 보기(MobileNotes 보드): 노트마다 행 전체가 하나의 링크다. 제목·날짜, 미리보기, 작성자·수정 줄.
  * `now`(서버 기준 시각)를 주면 하루 안 수정은 상대 시각으로, 같은 해 날짜는 월·일로 줄여 보인다.
  */
-export function NoteRowList({ rows, returnTo, now }: { rows: NotesDatabaseRow[]; returnTo: string; now?: number }) {
+export function NoteRowList({ rows, returnTo, now, compact = false, studentLabel }: {
+  rows: NotesDatabaseRow[];
+  returnTo: string;
+  now?: number;
+  compact?: boolean;
+  studentLabel?: string;
+}) {
   return (
     <ul aria-label="노트 목록" className="flex flex-col border-t border-border">
       {rows.map((row) => (
@@ -59,13 +65,17 @@ export function NoteRowList({ rows, returnTo, now }: { rows: NotesDatabaseRow[];
                 <h2 className="min-w-0 truncate text-md font-medium">{row.title}</h2>
                 {row.groupName ? <GroupNoteBadge groupName={row.groupName} /> : null}
               </span>
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {toLedgerDateLabel(row.dateLabel, { now, omitSameYear: true })}
-              </span>
+              {!compact ? (
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {toLedgerDateLabel(row.dateLabel, { now, omitSameYear: true })}
+                </span>
+              ) : null}
             </span>
-            <span className="truncate text-ui text-secondary-foreground">{row.preview}</span>
-            <span className="text-xs text-muted-foreground">
-              {row.authorName ?? "작성자 미상"} · {formatListUpdatedLabel(row, now)} 수정
+            {!compact ? <span className="truncate text-ui text-secondary-foreground">{row.preview}</span> : null}
+            <span className="break-words text-xs text-muted-foreground">
+              {compact ? (
+                <>{studentLabel ?? row.authorName ?? "작성자 미상"} · {toLedgerDateLabel(row.dateLabel, { now, omitSameYear: true })}</>
+              ) : row.authorName ?? "작성자 미상"} · {formatListUpdatedLabel(row, now)} 수정
               {row.viewedLabel !== undefined ? ` · ${row.viewedLabel ? `${row.viewedLabel} 열람` : "학생 안 봄"}` : null}
             </span>
           </Link>

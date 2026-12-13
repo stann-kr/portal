@@ -52,6 +52,8 @@ const FIELD_LABEL = "flex flex-col gap-1.5 text-xs text-secondary-foreground";
 const TEXTAREA_CLASS =
   "min-h-20 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body";
 const FORM_CLASS = "flex flex-col gap-4 rounded-lg border border-border p-4";
+// 168px 날짜 칸에서도 모바일 16px 글자와 브라우저의 달력 버튼을 함께 보인다.
+const RECURRENCE_DATE_CLASS = "font-mono max-md:@max-[184px]:px-1 max-md:@max-[184px]:tracking-tight";
 const FORMAT_OPTIONS = ASSIGNMENT_SUBMISSION_FORMATS.map((value) => ({ value, label: ASSIGNMENT_FORMAT_LABELS[value] }));
 /** 월요일부터 보이는 요일 순서(값은 bit 번호: 0 = 일요일). */
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -576,7 +578,7 @@ export function AssignmentRecurrenceForm({
   return (
     <form
       action={action}
-      className={FORM_CLASS}
+      className={cn(FORM_CLASS, "@container")}
       aria-label={recurrence ? `${recurrence.title} 정기 과제 고치기` : "정기 과제 만들기"}
       onBlur={draft.flush}
       onSubmit={(event) => {
@@ -598,14 +600,14 @@ export function AssignmentRecurrenceForm({
       <FormatField value={format} onChange={setFormat} disabled={isPending} />
       <fieldset className="flex flex-col gap-2" disabled={isPending}>
         <legend className="mb-2 text-body font-medium text-secondary-foreground md:text-ui">요일</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-[repeat(4,44px)] gap-1.5 @min-[344px]:flex">
           {WEEKDAY_ORDER.map((day) => {
             const checked = days.includes(day);
             return (
               <label
                 key={day}
                 className={cn(
-                  "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:h-[30px] md:min-w-[30px] md:text-xs",
+                  "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:text-xs md:fine-hover:h-[30px] md:fine-hover:min-w-[30px]",
                   checked ? "bg-primary text-primary-foreground" : "bg-muted text-secondary-foreground hover:text-foreground",
                 )}
               >
@@ -624,7 +626,7 @@ export function AssignmentRecurrenceForm({
         </div>
       </fieldset>
       <NoDueToggle idPrefix={idPrefix} checked={noDue} onChange={setNoDue} disabled={isPending} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @min-[348px]:grid-cols-2 @min-[528px]:grid-cols-3">
         <label htmlFor={`${idPrefix}-interval`} className={FIELD_LABEL}>
           반복
           <select
@@ -641,7 +643,7 @@ export function AssignmentRecurrenceForm({
             ))}
           </select>
         </label>
-        <label htmlFor={`${idPrefix}-start`} className={FIELD_LABEL}>
+        <label htmlFor={`${idPrefix}-start`} className={cn(FIELD_LABEL, "@container")}>
           시작일
           <Input
             id={`${idPrefix}-start`}
@@ -651,7 +653,7 @@ export function AssignmentRecurrenceForm({
             onChange={(event) => setStartDate(event.target.value)}
             required
             disabled={isPending}
-            className="font-mono"
+            className={RECURRENCE_DATE_CLASS}
           />
         </label>
         <label htmlFor={`${idPrefix}-due-time`} className={cn(FIELD_LABEL, noDue && "opacity-50")}>
@@ -667,9 +669,9 @@ export function AssignmentRecurrenceForm({
             className="font-mono"
           />
         </label>
-        <label htmlFor={`${idPrefix}-end`} className={FIELD_LABEL}>
+        <label htmlFor={`${idPrefix}-end`} className={cn(FIELD_LABEL, "@container")}>
           종료일 (선택)
-          <Input id={`${idPrefix}-end`} name="endDate" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} disabled={isPending} className="font-mono" />
+          <Input id={`${idPrefix}-end`} name="endDate" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} disabled={isPending} className={RECURRENCE_DATE_CLASS} />
         </label>
         <label htmlFor={`${idPrefix}-max`} className={FIELD_LABEL}>
           횟수 (선택)

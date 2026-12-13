@@ -339,6 +339,41 @@
   padding: 0;
 }
 
+.fc-notion .calendar-chip-overlap {
+  container-type: size;
+  height: 100%;
+  flex-direction: column;
+  gap: 0;
+  justify-content: center;
+  padding: 0 2px;
+  background-color: var(--color-accent);
+  color: var(--color-accent-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@container (width < 50px) {
+  .fc-notion .calendar-chip-overlap > span {
+    display: none;
+  }
+}
+
+.fc-notion .fc-timegrid-event-short .calendar-chip-overlap {
+  flex-direction: row;
+  gap: 4px;
+}
+
+@container (width < 88px) {
+  .fc-notion .fc-timegrid-event-short .calendar-chip-overlap > span {
+    display: none;
+  }
+}
+
+.fc-notion .calendar-overlap:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
 .fc-notion .calendar-chip-block {
   container-type: inline-size;
   height: 100%;
@@ -387,6 +422,23 @@
 .fc-notion .calendar-chip-block .calendar-chip-title {
   font-weight: 500;
   white-space: normal;
+}
+
+/* 30분 이하 등 두 줄이 들어가지 않는 칸은 점과 제목을 한 줄에 둔다. */
+.fc-notion .fc-timegrid-event-short .calendar-chip-block {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.fc-notion .fc-timegrid-event-short .calendar-chip-time,
+.fc-notion .fc-timegrid-event-short [data-student-chip] {
+  display: none;
+}
+
+.fc-notion .fc-timegrid-event-short .calendar-chip-title {
+  white-space: nowrap;
 }
 
 /* 칸을 끌어 고르는 선택 미리보기: 점선 파랑 블록(AdminSchedule "새 레슨") */
