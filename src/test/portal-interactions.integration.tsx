@@ -555,9 +555,11 @@ test("앱 내부 이동에서 본문과 loading이 모두 없을 때만 같은 �
   const move = async (phase: Parameters<typeof show>[0]) => {
     await act(async () => show(phase));
     // 이 테스트는 라우터 쪽 자식만 갱신한다. DOM 감시와 React 반영이 모두 끝난 시점을 기다린다.
-    for (let attempt = 0; attempt < 25; attempt++) {
-      if (Boolean(element.querySelector("[data-route-gap]")) === (phase === "empty")) break;
+    // 전체 통합 묶음의 부하에서는 관찰 콜백이 늦게 올 수 있어 횟수 대신 시간으로 기다린다.
+    const deadline = Date.now() + 5000;
+    while (Boolean(element.querySelector("[data-route-gap]")) !== (phase === "empty") && Date.now() < deadline) {
       await settle();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     }
   };
   assert.equal(element.querySelector("[role=status]"), null);
