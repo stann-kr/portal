@@ -7,6 +7,8 @@ import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as encoding from "lib0/encoding";
 import * as decoding from "lib0/decoding";
+import { isCollabNotifyLive } from "@/components/app-shell/collab-notify-live";
+import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import { deriveCreationResourceId } from "@/lib/creation-operation";
 import { COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "@/lib/collab/protocol";
 import { RoomCore, type RoomSocket, type RoomSocketAttachment, type RoomStorage } from "@/lib/collab/room-core";
@@ -79,7 +81,7 @@ const MockLink = React.forwardRef<HTMLAnchorElement, { href: string | { pathname
 MockLink.displayName = "MockLink";
 
 mock.module("@radix-ui/react-use-layout-effect", { namedExports: { useLayoutEffect: React.useLayoutEffect } });
-mock.module("next/dynamic", { defaultExport: () => EditorStub });
+mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: EditorStub, createFullEditorExtensions } });
 mock.module("next/link", { defaultExport: MockLink });
 let refreshCount = 0;
 const testRouter = { push: () => undefined, refresh: () => { refreshCount += 1; }, replace: () => undefined };
@@ -111,7 +113,6 @@ let CollabNotifyRefresh: typeof import("@/components/app-shell/CollabNotifyRefre
 let buildCollabSeedUpdate: typeof import("@/lib/collab/client/seed").buildCollabSeedUpdate;
 let collabSeedClientId: typeof import("@/lib/collab/client/seed").collabSeedClientId;
 let collabDocHtml: typeof import("@/lib/collab/client/doc-html").collabDocHtml;
-let createFullEditorExtensions: typeof import("@/components/editor/FullEditor").createFullEditorExtensions;
 let buildCollabRestoreUpdate: typeof import("@/lib/collab/server-restore").buildCollabRestoreUpdate;
 
 before(async () => {
@@ -120,7 +121,6 @@ before(async () => {
   ({ CollabNotifyRefresh } = await import("@/components/app-shell/CollabNotifyRefresh"));
   ({ buildCollabSeedUpdate, collabSeedClientId } = await import("@/lib/collab/client/seed"));
   ({ collabDocHtml } = await import("@/lib/collab/client/doc-html"));
-  ({ createFullEditorExtensions } = await import("@/components/editor/FullEditor"));
   ({ buildCollabRestoreUpdate } = await import("@/lib/collab/server-restore"));
   // 운영 간격(2분/10분)은 테스트에서 기다릴 수 없어 이전 간격으로 줄인다. 간격 자체는 별도 테스트가 본다.
   const { COLLAB_ROOM_BACKED_SAVE } = await import("@/lib/collab/client/useCollabAutosave");
@@ -465,6 +465,37 @@ async function waitReady(device: Device): Promise<void> {
 // ---------------------------------------------------------------------------
 
 type SaveCall = { device: "A" | "B"; data: Record<string, FormDataEntryValue> };
+
+test("커서만 움직이면 문서 폼은 다시 그리지 않고 저장 담당이 바뀌면 즉시 반영한다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  const { useCollabDocument } = await import("@/lib/collab/client/useCollabDocument");
+  const key = "note:cursor";
+  const rendered: ReturnType<typeof useCollabDocument>[] = [];
+  function Probe() {
+    const state = useCollabDocument({
+      request: { key },
+      storageKey: key,
+      user: { name: "학생", colorIndex: 0 },
+      extensions: createFullEditorExtensions,
+      getSeed: () => ({ key, version: 1, html: "<p>본문</p>" }),
+    });
+    React.useEffect(() => { rendered.push(state); });
+    return null;
+  }
+  await env.mount(<Probe />);
+  await waitUntil(() => Boolean(rendered.at(-1)?.ready && rendered.at(-1)?.isSaver), 4000, "저장 담당 연결");
+  const awareness = rendered.at(-1)?.provider?.awareness;
+  assert.ok(awareness);
+  const start = rendered.length;
+  for (let index = 0; index < 10; index += 1) {
+    await act(async () => awareness.setLocalStateField("cursor", { anchor: index, head: index }));
+  }
+  assert.equal(rendered.length - start, 0, "커서 열 번으로 인한 문서 렌더 수");
+  await act(async () => awareness.setLocalStateField("canSave", false));
+  assert.equal(rendered.at(-1)?.isSaver, false);
+  await act(async () => awareness.setLocalStateField("canSave", true));
+  assert.equal(rendered.at(-1)?.isSaver, true);
+});
 
 test("같은 노트를 연 두 기기는 제목·본문이 수렴하고 한 기기만 병합본을 저장하며, 버전 충돌은 선택창 없이 한 번 다시 저장한다", { concurrency: false }, async (context) => {
   const env = setupBrowser(context);
@@ -920,12 +951,15 @@ test("처음 열 때 최신 head 조회가 실패하면 화면의 옛 내용으�
   const device = await env.mount(<NoteEditorForm actorId="student-1" note={note} action={async () => ({})} />);
   await waitUntil(() => Boolean(retryButtonOf(device)), 8000, `조회 실패 안내: ${device.container.textContent}`);
   assert.match(device.container.textContent ?? "", /최신 내용을 불러오지 못했습니다/u);
+  assert.equal(device.container.querySelector("[data-note-preview]")?.textContent, "화면 본문");
+  assert.equal(bodyOf(device), null, "미리보기는 편집할 수 없다");
   assert.equal(fragmentText(rooms.get("note:note-1")!.storage.toDoc()), "", "room에 옛 내용을 시드하지 않는다");
   seedFailuresLeft = 0;
   seedHeads.set(note.id, { title: "서버 제목", contentHtml: "<p>서버 본문</p>", noteDate: null, version: 3, lifecycle: 0 });
   await act(async () => retryButtonOf(device)?.click());
   await waitUntil(() => bodyOf(device)?.value === "서버 본문", 8000, "최신 head로 열려야 합니다.");
   assert.equal(titleOf(device).value, "서버 제목");
+  assert.equal(device.container.querySelector("[data-note-preview]"), null, "열린 문서에 서버 미리보기가 중복되지 않는다");
 });
 
 test("복원은 같은 문서의 한 편집: 두 기기 모두 편집기를 다시 만들지 않고 잠기지 않은 채 복원본을 받고, 겹친 입력이 없으면 선택 안내 없이 이어서 입력한다", { concurrency: false }, async (context) => {
@@ -1149,6 +1183,17 @@ test("처음 연 문서를 오프라인에서 편집한 뒤 다른 기기가 본
   assert.deepEqual(recoveredKeys(env), [], "반영되면 안전 사본을 지운다");
 });
 
+test("학생별 노트 목록은 저장 알림으로 바로 갱신하고 멤버십·열람 확인 주기는 늘리지 않는다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  tokenPolicy = { collab: true, mode: "read", userId: "student-1", displayName: "김학생" };
+  await env.mount(<CollabNotifyRefresh topic="student-notes" id="student-1" since={Date.now()} keepPollingInterval />);
+  const key = "notify:student-notes:student-1";
+  await waitUntil(() => Boolean(rooms.get(key)?.sockets.size), 3000, "학생별 알림 room에 붙어야 합니다.");
+  await act(async () => { rooms.get(key)!.core.notify(); });
+  await waitUntil(() => refreshCount === 1, 3000, "저장 알림을 받으면 목록을 다시 받아야 합니다.");
+  assert.equal(isCollabNotifyLive(), false, "열람과 멤버십은 기존 주기로 확인한다");
+});
+
 test("알림 room: 답글·최근 노트 알림이 오면 화면을 다시 받고, 입력 중이면 멈출 때까지 미루며, 다시 연결하면 놓친 알림을 따라잡는다", { concurrency: false }, async (context) => {
   const env = setupBrowser(context);
   tokenPolicy = { collab: true, mode: "read", userId: "student-1", displayName: "김학생" };
@@ -1161,6 +1206,7 @@ test("알림 room: 답글·최근 노트 알림이 오면 화면을 다시 받�
   await waitUntil(() => Boolean(rooms.get("notify:qna:thread-1")?.sockets.size), 3000, "알림 room에 붙어야 합니다.");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
   const core = rooms.get("notify:qna:thread-1")!.core;
+  assert.equal(isCollabNotifyLive(), true, "기존 알림 화면은 연결되면 확인 주기를 늘린다");
   assert.equal(refreshCount, 0, "첫 연결에서는 다시 받지 않는다");
   await act(async () => { core.notify(); });
   await waitUntil(() => refreshCount === 1, 3000, "알림이 오면 다시 받아야 합니다.");

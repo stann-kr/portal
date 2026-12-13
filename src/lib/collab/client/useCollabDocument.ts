@@ -854,7 +854,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           void applyJob();
         }),
       );
-      const handleAwareness = () => update({ isSaver: provider ? computeIsSaver(provider) : false });
+      const handleAwareness = () => {
+        if (disposed || !provider) return;
+        // 커서 위치도 change를 발생시킨다. 커서는 편집기가 직접 그리고, 폼은 저장 담당이 바뀔 때만 갱신한다.
+        const isSaver = computeIsSaver(provider);
+        setState((previous) => previous.isSaver === isSaver ? previous : { ...previous, isSaver });
+      };
       provider.awareness.on("change", handleAwareness);
       unsubscribers.push(() => provider?.awareness.off("change", handleAwareness));
       publishAwareness();

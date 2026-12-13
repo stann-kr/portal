@@ -4,6 +4,7 @@ import { Window } from "happy-dom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import * as Y from "yjs";
+import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import { QNA_STATUS_LABELS } from "@/lib/qna-status";
 
 type MockEditorProps = {
@@ -153,6 +154,7 @@ const router = {
   replace: () => undefined,
 };
 let restoreNote: typeof import("@/lib/actions/privateNotes").restorePrivateNoteRevision = async () => ({ success: true });
+let readRevision: typeof import("@/lib/actions/privateNotes").getPrivateNoteRevisionContent = async () => null;
 let changeNoteLifecycle: typeof import("@/lib/actions/privateNotes").trashPrivateNote = async () => ({ success: true });
 let loadPanelNote: typeof import("@/lib/actions/privateNotes").getPrivateNote = async () => null;
 let savePanelNote: typeof import("@/lib/actions/privateNotes").updatePrivateNote = async () => ({});
@@ -192,6 +194,7 @@ mock.module("@/lib/actions/noteViews", { namedExports: {
 } });
 
 mock.module("@/lib/actions/privateNotes", { namedExports: {
+  getPrivateNoteRevisionContent: (...args: Parameters<typeof readRevision>) => readRevision(...args),
   restorePrivateNoteRevision: (...args: Parameters<typeof restoreNote>) => restoreNote(...args),
   trashPrivateNote: (...args: Parameters<typeof changeNoteLifecycle>) => changeNoteLifecycle(...args),
   restorePrivateNote: (...args: Parameters<typeof changeNoteLifecycle>) => changeNoteLifecycle(...args),
@@ -212,6 +215,7 @@ mock.module("@radix-ui/react-use-layout-effect", {
 mock.module("next/dynamic", {
   defaultExport: () => MockFullEditor,
 });
+mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: MockFullEditor, createFullEditorExtensions } });
 mock.module("next/link", {
   defaultExport: MockLink,
   // 학생 상세 탭(TabPendingMark)이 이동 중 표시를 읽는다. 이 suite에서는 이동이 바로 끝난다.
@@ -733,6 +737,15 @@ test("관리자 새 노트의 수업 도구는 저장 위치를 그룹 노트로
   assert.match(memoToggle().textContent ?? "", /이 수업 · 김학생 전체$/u);
   const kimBefore = kimPanel();
   assert.ok(kimBefore);
+  assert.equal(panel().querySelector('[data-lesson-target="memo"] textarea'), null, "접힌 메모의 편집기는 아직 준비하지 않는다");
+  await act(async () => memoToggle().click());
+  const kimTab = panel().querySelector<HTMLButtonElement>('[role="tab"][id$="-student-s-kim-tab"]')!;
+  await act(async () => kimTab.click());
+  const kimEditor = kimBefore.querySelector("textarea");
+  assert.ok(kimEditor, "처음 연 학생 탭의 편집기를 만든다");
+  await act(async () => memoToggle().click());
+  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor, "접어도 편집기는 내리지 않는다");
+  await act(async () => memoToggle().click());
 
   const groupRadio = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="group"]')!;
   await act(async () => groupRadio.click());
@@ -740,10 +753,14 @@ test("관리자 새 노트의 수업 도구는 저장 위치를 그룹 노트로
   assert.deepEqual(tabs(), ["이 수업", "김학생", "이학생"]);
   assert.match(memoToggle().textContent ?? "", /이 수업 · 멤버 2명$/u);
   assert.equal(kimPanel(), kimBefore, "저장 위치를 바꿔도 같은 학생 메모 칸을 다시 만들지 않는다");
+  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
+  assert.equal(panel().querySelectorAll('[data-lesson-target="memo"] textarea').length, 1, "새 멤버 탭은 열기 전이다");
   const leeTab = [...panel().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "이학생")!;
   await act(async () => leeTab.click());
   const leePanel = panel().querySelector<HTMLElement>('[role="tabpanel"][id$="-student-s-lee"]')!;
   assert.equal(leePanel.hidden, false);
+  assert.ok(leePanel.querySelector("textarea"));
+  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
   assert.match(leePanel.textContent ?? "", /이학생 전체 메모 · 학생에게 보이지 않습니다\. 개인 노트의 학생 메모와 같습니다\./u);
 
   // 개인 노트로 돌아가면 사라진 이학생 탭 대신 이 수업 탭을 보인다.
@@ -753,6 +770,33 @@ test("관리자 새 노트의 수업 도구는 저장 위치를 그룹 노트로
   const selected = panel().querySelector('[role="tab"][aria-selected="true"]');
   assert.equal(selected?.textContent, "이 수업");
   assert.equal(kimPanel(), kimBefore);
+});
+
+test("노트 이력은 펼친 버전만 읽고 실패하면 재시도하며 다시 열 때 본문을 재사용한다", { concurrency: false }, async (context) => {
+  const { NoteRevisionDetails } = await import("@/components/notes/NoteRevisionDetails");
+  const calls: [string, number][] = [];
+  readRevision = async (noteId, revision) => {
+    calls.push([noteId, revision]);
+    if (calls.length === 1) throw new Error("offline");
+    return "<p>일곱 번째 버전</p><script>unsafe()</script>";
+  };
+  context.after(() => { readRevision = async () => null; });
+  const harness = await renderForm(context, <NoteRevisionDetails noteId="n1" revisionNumber={7} title="레슨" />);
+  const details = harness.container.querySelector("details")!;
+  const toggle = async (open: boolean) => act(async () => {
+    details.open = open;
+    details.dispatchEvent(new harness.browserWindow.Event("toggle") as unknown as Event);
+  });
+  assert.equal(calls.length, 0);
+  await toggle(true);
+  await waitForCondition(() => Boolean(details.querySelector('[role="alert"]')), "조회 오류가 보여야 한다");
+  await confirmAction(harness, "다시 시도");
+  await waitUntil(() => Boolean(details.querySelector(".rich-text")), 2000, "저장한 본문을 보여 줘야 한다");
+  assert.equal(details.querySelector(".rich-text")?.textContent, "일곱 번째 버전");
+  assert.equal(details.querySelector("script"), null);
+  await toggle(false);
+  await toggle(true);
+  assert.deepEqual(calls, [["n1", 7], ["n1", 7]]);
 });
 
 test("관리자 노트 작성 화면의 휴지통 링크는 대상 학생과 검색 복귀 위치를 유지한다", { concurrency: false }, async (context) => {

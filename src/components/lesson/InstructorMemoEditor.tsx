@@ -65,6 +65,7 @@ export function InstructorMemoEditor({
   actorId,
   label,
   placeholder,
+  visible = true,
   minHeight = "200px",
   onSaved,
 }: {
@@ -74,10 +75,15 @@ export function InstructorMemoEditor({
   /** 편집 영역의 접근 이름 */
   label: string;
   placeholder: string;
+  /** 접힌 수업 도구는 초안·저장을 먼저 준비하고 편집기만 첫 열기까지 미룬다. */
+  visible?: boolean;
   minHeight?: string;
   /** 서버에 저장한 뒤(날짜 메모 목록 갱신 등). */
   onSaved?: (memo: InstructorMemoSnapshot) => void;
 }) {
+  const [editorMounted, setEditorMounted] = useState(visible);
+  // 접거나 탭을 바꿔도 첫 입력 이후의 선택·실행 취소 기록과 저장 대기는 계속 유지한다.
+  if (visible && !editorMounted) setEditorMounted(true);
   const [server, setServer] = useState(initial);
   const [html, setHtml] = useState(initial.contentHtml);
   const [contentVersion, setContentVersion] = useState(0);
@@ -217,18 +223,20 @@ export function InstructorMemoEditor({
         </div>
       ) : null}
       <div data-lesson-target="memo">
-        <FullEditor
-          initialContent={html}
-          contentVersion={contentVersion}
-          onChange={handleChange}
-          placeholder={placeholder}
-          minHeight={minHeight}
-          ariaLabel={label}
-          variant="boxed"
-          toolbar="none"
-          imageUploader={MEMO_IMAGE_UPLOADER}
-          disabled={!draft.loaded || Boolean(staleDraft)}
-        />
+        {editorMounted ? (
+          <FullEditor
+            initialContent={html}
+            contentVersion={contentVersion}
+            onChange={handleChange}
+            placeholder={placeholder}
+            minHeight={minHeight}
+            ariaLabel={label}
+            variant="boxed"
+            toolbar="none"
+            imageUploader={MEMO_IMAGE_UPLOADER}
+            disabled={!draft.loaded || Boolean(staleDraft)}
+          />
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <AutosaveStatus

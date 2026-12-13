@@ -1,19 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { RichTextContent } from "@/components/editor/RichTextContent";
-import { createFullEditorExtensions } from "@/components/editor/FullEditor";
+import { createFullEditorExtensions, FullEditor } from "@/components/editor/FullEditor";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
 import { collabDocHtml } from "@/lib/collab/client/doc-html";
 import { COLLAB_META } from "@/lib/collab/client/seed";
 import { useCollabDocument } from "@/lib/collab/client/useCollabDocument";
-
-const FullEditor = dynamic(
-  () => import("@/components/editor/FullEditor").then((module) => ({ default: module.FullEditor })),
-  { ssr: false },
-);
 
 /**
  * 읽기 전용 실시간 노트(학생이 Stann의 노트를 볼 때). 같은 room에 읽기 토큰으로 붙어 입력과 커서를 바로 본다.

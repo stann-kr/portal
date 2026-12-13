@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import dynamic from "next/dynamic";
 import { CalendarDays, Clock3, UserRound } from "lucide-react";
 import { AutosaveStatus } from "@/components/editor/AutosaveStatus";
 import { CollabPresence } from "@/components/editor/CollabPresence";
 import { CollabNotices } from "@/components/editor/CollabNotices";
-import { createFullEditorExtensions } from "@/components/editor/FullEditor";
+import { createFullEditorExtensions, FullEditor } from "@/components/editor/FullEditor";
 import { cn } from "@/lib/utils";
 import {
   NOTE_TITLE_FIELD_CLASS,
@@ -16,6 +15,7 @@ import {
   NoteProperty,
 } from "./NoteDocumentChrome";
 import { isRichTextEmpty } from "@/lib/rich-text";
+import { createFormDraftRecoveryPreview } from "@/lib/form-draft/recovery-preview";
 import { getPrivateNoteCollabSeed, getPrivateNoteHead, type CreateNoteState, type UpdateNoteState } from "@/lib/actions/privateNotes";
 import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
 import { CREATION_OPERATION_FIELD, createCreationOperationId, deriveCreationResourceId, parseCreationOperationId } from "@/lib/creation-operation";
@@ -35,11 +35,6 @@ import type { GuideQuotePickerTarget, GuideQuoteSpace } from "@/lib/actions/guid
 import { GUIDE_QUOTE_PARAM, stripGuideQuoteParam, takeGuideQuote } from "@/lib/guide-note-quote-handoff";
 import { NoteDateField } from "./NoteDateField";
 import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
-
-const FullEditor = dynamic(
-  () => import("@/components/editor/FullEditor").then((module) => ({ default: module.FullEditor })),
-  { ssr: false, loading: () => <CollabEditorPending variant="page" /> },
-);
 
 /**
  * 새 노트를 제자리에서 만드는 설정. 첫 자동 저장이 노트를 만들면 같은 편집기가 그대로 수정 모드로 바뀌고,
@@ -481,7 +476,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const focusedBodyRef = useRef(false);
   useEffect(() => {
     if (!focusBodyEnd || !collab.ready || focusedBodyRef.current) return;
-    // 편집기는 지연 로드되므로 나타날 때까지 짧게 기다린다.
+    // 편집기 DOM은 room이 준비된 뒤에 생긴다.
     let attempts = 0;
     const timer = window.setInterval(() => {
       const body = formRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
@@ -618,7 +613,13 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     />
   );
 
-  const editor = !isCollabEditorPending(collab) && collaboration ? (
+  const pending = isCollabEditorPending(collab) || !collaboration;
+  // 첫 연결 전에는 서버가 읽은 본문을 짧은 평문으로만 보인다. room 시드는 계속 최신 head와 세대를 확인한다.
+  const preview = pending && note && !locked && collab.status !== "too-large" && collab.seedState !== "stopped"
+    ? createFormDraftRecoveryPreview(note).body
+    : null;
+  // 시드용 확장과 같은 모듈을 이미 받았다. 준비된 뒤 다시 lazy 경계를 거치지 않는다.
+  const editor = !pending ? (
     // 수업 도구(관리자)가 시점·트랙 줄을 넣을 곳으로 찾는다.
     <div data-lesson-target="note">
       <FullEditor
@@ -636,6 +637,11 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
         onPendingInsertDone={clearPendingGuideQuote}
         guideQuoteTarget={guideQuoteTarget}
       />
+    </div>
+  ) : preview ? (
+    <div className="flex min-h-[50dvh] flex-col gap-3">
+      <CollabEditorPending collab={collab} variant="bare" label="저장된 내용 미리보기 · 연결 중…" />
+      <p data-note-preview="" className="text-base leading-7 text-secondary-foreground">{preview}</p>
     </div>
   ) : (
     <CollabEditorPending collab={collab} variant="page" minHeight={create ? "320px" : "50dvh"} label="노트를 불러오는 중…" />

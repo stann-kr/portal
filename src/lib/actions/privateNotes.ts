@@ -21,8 +21,9 @@ import { noteRoomFields, readNoteRestoreTarget } from "@/lib/collab/restore-targ
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { createDb, createDbContext } from "@/db/client";
-import { privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
+import { lessonGroupMembers, lessonGroups, privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
 import { requireAdmin, requireAuth, requireStudentOwnerOrAdmin, type AuthSession } from "@/lib/auth-guard";
+import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
 import {
   deleteDissolvedLessonGroupIfEmpty,
   listLessonGroupsWithTrashedNotes,
@@ -141,7 +142,7 @@ function validateNotePayload(formData: FormData):
  * 목록·상세 경로를 다시 받게 한다. 생성·자동 저장(update)에서는 호출하지 않는다: action 안의 어떤
  * `revalidatePath`든 Next가 `x-action-revalidated`로 현재 route 전체를 다시 렌더해 입력 중 화면이 새로고침된
  * 것처럼 바뀐다(2026-10-31 확인). 대상 페이지는 모두 세션 기반 dynamic이라 다음 navigation에서 새로 받고,
- * 열린 읽기 화면은 revision 폴링(live view)이 맡는다. 휴지통·복원·purge·날짜 이동처럼 입력 중이 아닌 작업만 호출한다.
+ * 열린 읽기 화면은 같은 room의 변경을 받는다. 휴지통·복원·purge·날짜 이동처럼 입력 중이 아닌 작업만 호출한다.
  */
 function revalidatePrivateNotePaths(studentId: string, noteId?: string): void {
   if (noteId) {
@@ -207,7 +208,6 @@ const noteListColumns = {
   updatedAt: privateNotes.updatedAt,
   version: privateNotes.version,
   authorId: privateNotes.authorId,
-  authorName: profiles.displayName,
   groupId: privateNotes.groupId,
   studentReadOnly: privateNotes.studentReadOnly,
 };
@@ -226,7 +226,7 @@ export async function getPrivateNotes(targetStudentId: string, options: { fullCo
   await requireStudentOwnerOrAdmin(session, targetStudentId);
   const db = createDb();
   return db
-    .select(noteListSelection(options.fullContent === true))
+    .select({ ...noteListSelection(options.fullContent === true), authorName: profiles.displayName })
     .from(privateNotes)
     .leftJoin(profiles, eq(privateNotes.authorId, profiles.id))
     .where(
@@ -240,7 +240,7 @@ export async function getPrivateNotes(targetStudentId: string, options: { fullCo
 }
 
 export type StudentGroupNotes = {
-  group: { id: string; name: string; members: { id: string; name: string }[] };
+  group: { id: string; name: string };
   notes: Awaited<ReturnType<typeof getPrivateNotes>>;
 };
 
@@ -253,15 +253,24 @@ export async function getStudentGroupNotes(
 ): Promise<StudentGroupNotes | null> {
   const session = await requireAuth();
   await requireStudentOwnerOrAdmin(session, targetStudentId);
-  const group = await readStudentLessonGroup(createDbContext(), targetStudentId);
-  if (!group) return null;
-  const notes = await createDb()
-    .select(noteListSelection(options.fullContent === true))
-    .from(privateNotes)
+  // 목록에는 그룹 이름만 필요하다. 멤버십과 노트를 같은 조회로 묶고, 노트가 없는 그룹도 범위 선택을 남긴다.
+  const rows = await createDb()
+    .select({
+      group: { id: lessonGroups.id, name: lessonGroups.name },
+      note: noteListSelection(options.fullContent === true),
+      authorName: profiles.displayName,
+    })
+    .from(lessonGroupMembers)
+    .innerJoin(lessonGroups, eq(lessonGroups.id, lessonGroupMembers.groupId))
+    .leftJoin(privateNotes, and(eq(privateNotes.groupId, lessonGroups.id), isNull(privateNotes.deletedAt)))
     .leftJoin(profiles, eq(privateNotes.authorId, profiles.id))
-    .where(and(eq(privateNotes.groupId, group.id), isNull(privateNotes.deletedAt)))
+    .where(eq(lessonGroupMembers.studentId, targetStudentId))
     .orderBy(desc(privateNotes.createdAt));
-  return { group, notes };
+  if (!rows.length) return null;
+  return {
+    group: rows[0].group,
+    notes: rows.flatMap(({ note, authorName }) => note ? [{ ...note, authorName }] : []),
+  };
 }
 
 /** active 단일 note를 권한 범위 안에서 반환한다. */
@@ -344,12 +353,40 @@ export async function getPrivateNoteHead(noteId: string): Promise<PrivateNoteHea
   return { id: head.id, version: head.version, updatedAt: head.updatedAt };
 }
 
-/**
- * Form action은 target guard의 거부를 throw가 아닌 기존 안전한 action state로 수렴시킨다.
- */
-async function getPrivateNoteForMutation(noteId: string) {
+const noteHeaderColumns = {
+  id: privateNotes.id,
+  studentId: privateNotes.studentId,
+  authorId: privateNotes.authorId,
+  groupId: privateNotes.groupId,
+  studentReadOnly: privateNotes.studentReadOnly,
+  title: privateNotes.title,
+  version: privateNotes.version,
+  deletedAt: privateNotes.deletedAt,
+};
+
+/** 본문이나 표시용 작성자·그룹 명단 없이 노트와 접근 권한을 확인한다. 휴지통도 포함한다. */
+async function readNoteHeader(session: AuthSession, noteId: string) {
+  const [note] = await createDb().select(noteHeaderColumns).from(privateNotes).where(eq(privateNotes.id, noteId)).limit(1);
+  if (!note) return null;
+  return { ...note, access: await requireNoteAccess(session, note) };
+}
+
+/** 저장·복원에서 읽는 head. 화면 표시용 그룹 이름·멤버와 작성자는 필요하지 않다. */
+async function getPrivateNoteForMutation(noteId: string, session?: AuthSession) {
   try {
-    return await getPrivateNoteIncludingTrash(noteId);
+    const actor = session ?? await requireAuth();
+    const [note] = await createDb()
+      .select({
+        ...noteHeaderColumns,
+        contentHtml: privateNotes.contentHtml,
+        noteDate: privateNotes.noteDate,
+        updatedAt: privateNotes.updatedAt,
+      })
+      .from(privateNotes)
+      .where(eq(privateNotes.id, noteId))
+      .limit(1);
+    if (!note) return null;
+    return { ...note, access: await requireNoteAccess(actor, note) };
   } catch {
     return null;
   }
@@ -360,20 +397,13 @@ async function getPrivateNoteRecord(noteId: string, includeTrash: boolean) {
   const db = createDb();
   const [note] = await db
     .select({
-      id: privateNotes.id,
-      studentId: privateNotes.studentId,
-      authorId: privateNotes.authorId,
-      title: privateNotes.title,
+      ...noteHeaderColumns,
       contentHtml: privateNotes.contentHtml,
       noteDate: privateNotes.noteDate,
       createdAt: privateNotes.createdAt,
       updatedAt: privateNotes.updatedAt,
-      version: privateNotes.version,
-      deletedAt: privateNotes.deletedAt,
       authorName: profiles.displayName,
       authorRole: profiles.role,
-      groupId: privateNotes.groupId,
-      studentReadOnly: privateNotes.studentReadOnly,
     })
     .from(privateNotes)
     .leftJoin(profiles, eq(privateNotes.authorId, profiles.id))
@@ -487,38 +517,75 @@ export async function getTrashGroupChoices() {
   return listLessonGroupsWithTrashedNotes(createDbContext());
 }
 
+const revisionListColumns = {
+  id: privateNoteRevisions.id,
+  revisionNumber: privateNoteRevisions.revisionNumber,
+  changeType: privateNoteRevisions.changeType,
+  title: privateNoteRevisions.title,
+  restoredFromRevision: privateNoteRevisions.restoredFromRevision,
+  actorName: profiles.displayName,
+  contributorIds: privateNoteRevisions.contributorIds,
+  createdAt: privateNoteRevisions.createdAt,
+};
+
+/** 이력 화면의 첫 조회. 목록에 필요한 칸만 읽고, 펼치는 버전의 본문은 별도로 권한을 확인해 읽는다. */
+export async function getPrivateNoteHistory(noteId: string) {
+  const note = await readNoteHeader(await requireAuth(), noteId);
+  if (!note) return null;
+  const rows = await createDb()
+    .select(revisionListColumns)
+    .from(privateNoteRevisions)
+    .leftJoin(profiles, eq(privateNoteRevisions.actorId, profiles.id))
+    .where(eq(privateNoteRevisions.noteId, noteId))
+    .orderBy(desc(privateNoteRevisions.revisionNumber));
+  return {
+    title: note.title,
+    version: note.version,
+    canRestore: !note.deletedAt && note.access === "write",
+    revisions: await withRevisionActorNames(rows),
+  };
+}
+
+export async function getPrivateNoteRevisionContent(noteId: string, revisionNumber: number): Promise<string | null> {
+  const session = await requireAuth();
+  const number = parsePrivateNoteRevision(revisionNumber);
+  if (!number || !(await readNoteHeader(session, noteId))) return null;
+  const [revision] = await createDb()
+    .select({ contentHtml: privateNoteRevisions.contentHtml })
+    .from(privateNoteRevisions)
+    .where(and(eq(privateNoteRevisions.noteId, noteId), eq(privateNoteRevisions.revisionNumber, number)))
+    .limit(1);
+  return revision?.contentHtml ?? null;
+}
+
 export async function getPrivateNoteRevisions(noteId: string) {
-  const note = await getPrivateNoteIncludingTrash(noteId);
+  const note = await readNoteHeader(await requireAuth(), noteId);
   if (!note) return [];
-  const db = createDb();
-  const rows = await db
+  const rows = await createDb()
     .select({
-      id: privateNoteRevisions.id,
-      revisionNumber: privateNoteRevisions.revisionNumber,
-      changeType: privateNoteRevisions.changeType,
-      title: privateNoteRevisions.title,
+      ...revisionListColumns,
       contentHtml: privateNoteRevisions.contentHtml,
       noteDate: privateNoteRevisions.noteDate,
       deletedAt: privateNoteRevisions.deletedAt,
-      restoredFromRevision: privateNoteRevisions.restoredFromRevision,
       actorId: privateNoteRevisions.actorId,
-      actorName: profiles.displayName,
-      contributorIds: privateNoteRevisions.contributorIds,
-      createdAt: privateNoteRevisions.createdAt,
     })
     .from(privateNoteRevisions)
     .leftJoin(profiles, eq(privateNoteRevisions.actorId, profiles.id))
     .where(eq(privateNoteRevisions.noteId, noteId))
     .orderBy(desc(privateNoteRevisions.revisionNumber));
+  return withRevisionActorNames(rows);
+}
+
+async function withRevisionActorNames<T extends { id: string; contributorIds: string | null; actorName: string | null }>(rows: T[]) {
   // 공동 편집 버전은 저장 담당 대신 room이 기록한 실제 편집자 이름을 보인다(0036 이후 버전만, 그 전 버전은 저장한 사람).
   const contributorsOf = new Map(rows.map((row) => [row.id, parseRevisionContributorIds(row.contributorIds)]));
   const ids = [...new Set([...contributorsOf.values()].flat())];
   const names = new Map<string, string | null>();
   if (ids.length > 0) {
-    const people = await db
+    const people = await createDb()
       .select({ id: profiles.id, displayName: profiles.displayName })
       .from(profiles)
-      .where(inArray(profiles.id, ids));
+      .where(sql`${profiles.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`);
     for (const person of people) names.set(person.id, person.displayName);
   }
   return rows.map((row) => {
@@ -676,17 +743,18 @@ async function verifiedRevisionContributors(note: NoteAccessSubject, ids: readon
   if (!ids || ids.length === 0) return null;
   const candidates = [...new Set(ids)].slice(0, 20);
   const rows = await createDb()
-    .select({ id: profiles.id, role: profiles.role })
+    .select({ id: profiles.id, role: profiles.role, groupId: lessonGroupMembers.groupId })
     .from(profiles)
+    .leftJoin(lessonGroupMembers, eq(lessonGroupMembers.studentId, profiles.id))
     .where(inArray(profiles.id, candidates));
-  const roles = new Map(rows.map((row) => [row.id, row.role]));
-  const context = createDbContext();
-  const kept: string[] = [];
-  for (const id of candidates) {
-    const role = roles.get(id);
-    if (!role) continue;
-    if ((await readNoteAccess(context, { id, isAdmin: role === "admin" }, note)) !== null) kept.push(id);
-  }
+  // 학생은 한 그룹에만 속한다. 한 번에 읽은 현재 멤버십으로 같은 접근 규칙을 적용하고 room 순서를 유지한다.
+  const people = new Map(rows.map((row) => [row.id, row]));
+  const kept = candidates.filter((id) => {
+    const person = people.get(id);
+    if (!person) return false;
+    const member = note.groupId !== null && person.groupId === note.groupId;
+    return resolveNoteAccess({ id, isAdmin: person.role === "admin" }, note, member) !== null;
+  });
   return kept.length > 0 ? kept : null;
 }
 
@@ -696,7 +764,7 @@ export async function updatePrivateNote(
   formData: FormData,
 ): Promise<UpdateNoteState> {
   const session = await requireAuth();
-  const noteBefore = await getPrivateNoteForMutation(noteId);
+  const noteBefore = await missingWhenAccessDenied(readNoteHeader(session, noteId));
   if (!noteBefore) {
     return {
       error: mutationErrorMessage("NOT_FOUND_OR_FORBIDDEN"),
@@ -805,7 +873,7 @@ export async function updatePrivateNote(
       conflictKind: "INTERNAL_INVARIANT_FAILURE",
     };
   }
-  // 자동 저장마다 route가 다시 렌더되지 않도록 revalidate하지 않는다(위 주석). 학생 홈 최근 노트에는 알린다.
+  // 자동 저장마다 route가 다시 렌더되지 않도록 revalidate하지 않는다. 학생 홈과 해당 학생 노트 목록에는 알린다.
   await announceNoteChange(note, { revalidate: false });
   if (!result.replayed) {
     // 보관 단계를 넘긴 자동 저장 이력을 솎는다. 실패해도 저장 결과는 그대로다(다음 저장이 다시 솎는다).
@@ -856,7 +924,7 @@ export async function movePrivateNoteDate(
   }
   if (!parsedDate) return { ok: false, error: "올바른 날짜를 입력해 주세요." };
 
-  const current = await getPrivateNoteForMutation(noteId);
+  const current = await getPrivateNoteForMutation(noteId, session);
   const isAdmin = session.user.role === "admin";
   if (!current || current.access !== "write") {
     return {
@@ -930,7 +998,7 @@ async function runLifecycleAction(
   if (!operationId || !baseRevision) {
     return { error: "작업 기준을 확인할 수 없습니다. 페이지를 새로고침해 주세요." };
   }
-  const noteBefore = await getPrivateNoteForMutation(noteId);
+  const noteBefore = await missingWhenAccessDenied(readNoteHeader(session, noteId));
   const actor = { id: session.user.id!, isAdmin: session.user.role === "admin" };
   const write = { actor, noteId, operationId, baseRevision, now: new Date() };
   const result =
@@ -1009,7 +1077,7 @@ export async function restorePrivateNoteRevision(
   if (!operationId || !baseRevision || !revisionNumber) {
     return { error: "복원 기준을 확인할 수 없습니다. 페이지를 새로고침해 주세요." };
   }
-  const noteBefore = await getPrivateNoteForMutation(noteId);
+  const noteBefore = await getPrivateNoteForMutation(noteId, session);
   const actor = { id: session.user.id!, isAdmin: session.user.role === "admin" };
   const roomKey = formatCollabDocKey({ kind: "note", id: noteId });
   // 되돌리기 전에 열린 실시간 문서의 지금 상태를 복원 기준으로 남기고, 저장되지 않은 내용은 revision으로 남긴다

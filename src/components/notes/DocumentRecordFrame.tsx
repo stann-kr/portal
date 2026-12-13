@@ -120,9 +120,18 @@ export function RecordMeta({ time, actor, extra }: { time: string; actor: string
 }
 
 /** 저장된 내용 펼치기(옅은 사이드바 면 r8). */
-export function RecordDetails({ summary, children }: { summary: ReactNode; children: ReactNode }) {
+export function RecordDetails({ summary, children, onOpen }: {
+  summary: ReactNode;
+  children: ReactNode;
+  onOpen?: () => void;
+}) {
   return (
-    <details className={RECORD_FULL_ROW}>
+    <details
+      className={RECORD_FULL_ROW}
+      onToggle={onOpen ? (event) => { if (event.currentTarget.open) onOpen(); } : undefined}
+      // hydration 전에 이미 펼친 경우에도 내용을 받는다.
+      ref={onOpen ? (element) => { if (element?.open) onOpen(); } : undefined}
+    >
       <summary className="w-fit cursor-pointer rounded-sm text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {summary}
       </summary>

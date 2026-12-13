@@ -436,7 +436,7 @@ export function InstructorLessonPanel({
             <span className="flex-1" />
             <span className="truncate text-xs text-muted-foreground">{memoSummary}</span>
           </button>
-          {/* 접어도 메모 편집기를 모두 열어 두어 입력·초안이 끊기지 않는다. */}
+          {/* 초안과 저장은 항상 유지하고, 무거운 편집기만 해당 탭을 처음 열 때 만든다. */}
           <div id={`${headingId}-memos`} hidden={!memoOpen} className="flex flex-col gap-3 py-3">
             <div
               role="tablist"
@@ -464,6 +464,7 @@ export function InstructorLessonPanel({
               {noteId ? (
                 <InstructorMemoEditor
                   scope={{ kind: "note", noteId }}
+                  visible={memoOpen && memoTab === "note"}
                   initial={noteMemo ?? EMPTY_MEMO}
                   actorId={actorId}
                   label="이 수업 메모"
@@ -488,6 +489,7 @@ export function InstructorLessonPanel({
                 >
                   <InstructorMemoEditor
                     scope={{ kind: "student", studentId: member.studentId }}
+                    visible={memoOpen && memoTab === key}
                     initial={member.memo}
                     actorId={actorId}
                     label={`${member.name} 학생 메모`}

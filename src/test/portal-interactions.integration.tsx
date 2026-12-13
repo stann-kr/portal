@@ -7,6 +7,7 @@ import * as Y from "yjs";
 import type { ReactPlayerProps } from "react-player/types";
 import { resolvePortalLocation } from "@/lib/portal-location";
 import { lessonNoteKey } from "@/lib/lesson-note-links";
+import { resolveAllStudentsItemsQuery } from "@/lib/unified-items-query";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 let createRoot: typeof import("react-dom/client").createRoot;
@@ -5289,7 +5290,9 @@ test("관리자 홈을 업무함으로 열면 일정 데이터를 읽지 않다�
   const loads: unknown[] = [];
   loadAllStudentsCalendar = async (input) => {
     loads.push(input);
-    return { items: [], start: "2026-01-01T00:00:00.000Z", end: "2026-12-31T23:59:59.999Z", truncated: false };
+    // 연말의 달력 격자에는 다음 해도 들어간다. 실제 action과 같은 KST 기준 기간을 돌려준다.
+    const { start, end } = resolveAllStudentsItemsQuery(input, referenceTime);
+    return { items: [], start: start.toISOString(), end: end.toISOString(), truncated: false };
   };
   context.after(() => {
     loadAllStudentsCalendar = async () => ({ items: [], start: "2026-01-01T00:00:00.000Z", end: "2026-04-30T23:59:59.999Z", truncated: false });
