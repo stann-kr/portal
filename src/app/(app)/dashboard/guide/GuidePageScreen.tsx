@@ -6,15 +6,12 @@
  * 바깥 여백과 왼쪽 목차는 가이드 layout(GuideShell)이 그린다. 이 화면은 본문(article)만 그려 페이지를 옮겨도 목차가 남는다.
  * 관리자에게는 머리줄에 "열람 학생 N명" 버튼(GuidePageViewers)을 편집 앞에 둔다.
  */
-import Link from "next/link";
+import { GuideArticle } from "@/components/guide/GuideArticle";
 import { notFound } from "next/navigation";
-import { History, PencilLine } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
-import { NoteDocumentTitle } from "@/components/notes/NoteDocumentChrome";
 import { formatNoteUpdated } from "@/components/notes/note-display";
 import { GuideDeleteButton } from "@/components/guide/GuideDeleteButton";
 import { GuideReader } from "@/components/guide/GuideReader";
-import { buttonClassName } from "@/components/ui/button";
 import { GuideClosedNotice } from "@/components/guide/GuideClosedNotice";
 import { GuidePageViewers } from "@/components/guide/GuidePageViewers";
 import { getGuidePage, getGuideQuestions, isGuideClosedForViewer } from "@/lib/actions/guide";
@@ -41,48 +38,34 @@ export async function GuidePageScreen({ pageId, session }: { pageId: string; ses
   return (
     <>
       <MobileTopBar title="가이드" />
-        <article className="flex min-w-0 flex-col gap-6">
-          <header className="flex flex-col gap-3">
-            <NoteDocumentTitle>{page.title}</NoteDocumentTitle>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-ui text-muted-foreground">
-                수정 {updatedLabel}
-                {isAdmin && page.updatedByName ? ` · ${page.updatedByName}` : null}
-              </p>
-              {isAdmin ? (
-                <div className="flex flex-wrap items-start gap-1 touch:w-full touch:gap-2">
-                  {viewers ? <GuidePageViewers pageTitle={page.title} initial={viewers} /> : null}
-                  <Link href={`${guidePagePath(page.id)}/edit`} className={buttonClassName({ variant: "outline" })}>
-                    <PencilLine className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    편집
-                  </Link>
-                  <Link href={`${guidePagePath(page.id)}/history`} className={buttonClassName({ variant: "ghost" })}>
-                    <History className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    이력
-                  </Link>
-                  <GuideDeleteButton pageId={page.id} version={page.version} title={page.title} />
-                </div>
-              ) : null}
-            </div>
-          </header>
-          <GuideReader
-            page={{ id: page.id, title: page.title, contentHtml: page.contentHtml }}
-            blockIds={listGuideBlockIds(page.contentHtml)}
-            questions={questions.map((question) => ({
-              threadId: question.threadId,
-              threadTitle: question.threadTitle,
-              status: question.status,
-              studentName: isAdmin ? question.studentName : null,
-              blockId: question.blockId,
-              quote: question.quote,
-            }))}
-            canAsk={session.user.role === "student"}
-            canQuote
-            isAdmin={isAdmin}
-            showStudentNames={isAdmin}
-            actorId={session.user.id}
-          />
-        </article>
+      <GuideArticle
+        isAdmin={isAdmin}
+        data={{
+          path: guidePagePath(page.id),
+          title: page.title,
+          updated: <>{updatedLabel}{isAdmin && page.updatedByName ? ` · ${page.updatedByName}` : null}</>,
+          viewers: viewers ? <GuidePageViewers pageTitle={page.title} initial={viewers} /> : null,
+          remove: <GuideDeleteButton pageId={page.id} version={page.version} title={page.title} />,
+        }}
+      >
+        <GuideReader
+          page={{ id: page.id, title: page.title, contentHtml: page.contentHtml }}
+          blockIds={listGuideBlockIds(page.contentHtml)}
+          questions={questions.map((question) => ({
+            threadId: question.threadId,
+            threadTitle: question.threadTitle,
+            status: question.status,
+            studentName: isAdmin ? question.studentName : null,
+            blockId: question.blockId,
+            quote: question.quote,
+          }))}
+          canAsk={session.user.role === "student"}
+          canQuote
+          isAdmin={isAdmin}
+          showStudentNames={isAdmin}
+          actorId={session.user.id}
+        />
+      </GuideArticle>
     </>
   );
 }

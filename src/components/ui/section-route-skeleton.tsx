@@ -1,16 +1,20 @@
 "use client";
 
-import React from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useContext } from "react";
+import { LoadingRole, useLayoutLocation } from "@/components/app-shell/LoadingRole";
 import { resolveRouteSkeletonKind } from "./route-skeleton-kind";
 import { RouteSkeleton } from "./route-skeletons";
 
-/**
- * 주소의 query(`?section=`·`?view=`)까지 보고 모양을 고르는 스켈레톤. 같은 page가 여러 화면을 그리는
- * 포탈 첫 화면(관리자·학생)의 loading.tsx가 쓴다. 이동 중에도 주소는 새 화면의 것이다.
- */
-export function SectionRouteSkeleton() {
-  const pathname = usePathname() ?? "";
-  const searchParams = useSearchParams();
-  return <RouteSkeleton kind={resolveRouteSkeletonKind(pathname, searchParams?.toString() ?? "")} />;
+/** 첫 응답·상위 layout 대기·앱 안 이동 모두 현재 주소 하나를 사용한다. */
+export function SectionRouteSkeleton({ guideArticleOnly = false }: { guideArticleOnly?: boolean }) {
+  const role = useContext(LoadingRole);
+  const { pathname, searchParams: search } = useLayoutLocation(role);
+  return (
+    <RouteSkeleton
+      kind={resolveRouteSkeletonKind(pathname, search)}
+      role={role}
+      search={search}
+      guideArticleOnly={guideArticleOnly}
+    />
+  );
 }

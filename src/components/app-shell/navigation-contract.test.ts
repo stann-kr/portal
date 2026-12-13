@@ -23,9 +23,8 @@ test("GET form은 SoftGetForm만 쓴다(일반 <form method=\"get\">은 문서 �
 test("포탈 안으로 가는 링크는 Link를 쓴다(일반 <a>는 문서 이동)", () => {
   // 일반 <a>를 쓰는 이유가 분명한 곳만 둔다. 새로 생기면 Link로 바꾸거나 여기에 이유를 적는다.
   const allowed = new Map([
-    ["src/app/(app)/community/CommunityClient.tsx", "BoardLink: 클릭은 화면 안에서 처리(preventDefault), href는 새 탭·주소 복사용"],
     ["src/components/admin/OneTimeSecret.tsx", "한 번만 보이는 가입 링크 원문(포탈 밖 사람에게 전달)"],
-    ["src/components/admin/calendar-sync/CalendarSyncSettings.tsx", "Google 연결 시작 /api 경로(OAuth 문서 이동)"],
+    ["src/components/admin/calendar-sync/CalendarSyncLayout.tsx", "Google 연결 시작 /api 경로(OAuth 문서 이동)"],
     ["src/components/admin/calendar-sync/ConnectionCard.tsx", "Google 연결 시작 /api 경로(OAuth 문서 이동)"],
   ]);
   const offenders: string[] = [];

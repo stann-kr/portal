@@ -6,9 +6,12 @@
  * 선택창 없이 version 충돌은 최신 version으로 다시 저장하고, 저장·업로드 중 이탈을 막는다.
  * 본문 이미지는 가이드 이미지 저장소로 올리고, 블록 data-block-id(질문 위치)를 편집 중에도 보존한다.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
+import { useDocumentTitleHeight } from "@/components/notes/useDocumentTitleHeight";
+import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { GuideEditNotice } from "@/components/notes/DocumentLayout";
 import { Eye } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { AutosaveStatus } from "@/components/editor/AutosaveStatus";
@@ -41,7 +44,7 @@ import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 
 const FullEditor = dynamic(
   () => import("@/components/editor/FullEditor").then((module) => ({ default: module.FullEditor })),
-  { ssr: false, loading: () => <CollabEditorPending variant="page" minHeight="50dvh" /> },
+  { ssr: false, loading: () => <DocumentEditorPending><CollabEditorPending variant="page" /></DocumentEditorPending> },
 );
 
 /** 저장 스냅샷. lifecycle은 본문·제목과 같은 동기 구간에서 읽은 room 세대다(되돌리기 전 본문을 새 세대로 보내지 않게). */
@@ -142,13 +145,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   useCollabLeaveGuard(() => autosave.hasPendingSave() || collab.hasUnsentChanges() || isEditorUploading);
   const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !writable, onSave: () => void autosave.flush() });
 
-  // 긴 제목도 잘리지 않게 내용 높이에 맞춘다.
-  useLayoutEffect(() => {
-    const element = titleRef.current;
-    if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`;
-  }, [title]);
+  useDocumentTitleHeight(titleRef, title);
 
   const statusView = describeCollabStatus({
     connection: collab.status,
@@ -231,9 +228,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
           disabled={!writable}
           className={NOTE_TITLE_FIELD_CLASS}
         />
-        <p className="text-ui text-muted-foreground">
-          모든 학생이 같은 내용을 봅니다. 문단을 지워도 그 문단에 남은 질문은 &lsquo;위치가 바뀐 질문&rsquo;으로 남습니다.
-        </p>
+        <GuideEditNotice />
         {statusView.kind === "error" ? (
           <AutosaveStatus status="error" message={statusView.message} onRetry={autosave.retry} />
         ) : null}
@@ -246,13 +241,14 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
             imageUploader={GUIDE_IMAGE_UPLOADER}
             preserveBlockIds
             placeholder="가이드 내용을 작성하세요... (/ 로 블록 삽입)"
-            minHeight="50dvh"
+            minHeight={documentEditorHeight()}
+            pendingView={<DocumentEditorPending />}
             ariaLabel="가이드 내용"
             variant="page"
             saveShortcutLabel={writable ? "바로 저장" : undefined}
           />
         ) : (
-          <CollabEditorPending collab={collab} variant="page" minHeight="50dvh" label="가이드를 불러오는 중…" />
+          <DocumentEditorPending><CollabEditorPending collab={collab} variant="page" label="가이드를 불러오는 중…" /></DocumentEditorPending>
         )}
       </NoteDocumentBody>
     </form>

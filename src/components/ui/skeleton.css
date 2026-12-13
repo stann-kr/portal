@@ -52,6 +52,18 @@ html[data-client-nav] .skeleton-region {
   to { background-position: 200% 0; }
 }
 
+/* 셸은 유지한 채 본문만 바뀌는 동안에도 서버가 보내는 첫 프레임과 같은 칸을 둔다.
+   제목·조작은 실제 화면이 붙은 뒤 MobileTopBar가 정한다. */
+.topbar-pending {
+  display: none;
+}
+
+header:has(~ .app-content .skeleton-region) {
+  .topbar-pending { display: inline-flex; }
+  .topbar-loaded-title { display: none; }
+  .topbar-editor-actions { flex: 1; }
+}
+
 /* 움직임을 줄인 환경에서는 빛 띠와 나타나기 효과 없이 정지한 막대만 둔다. */
 @media (prefers-reduced-motion: reduce) {
   html[data-client-nav] .skeleton-region,

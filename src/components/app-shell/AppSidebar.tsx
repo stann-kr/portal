@@ -4,12 +4,20 @@ import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronLeft, Menu, Plus, X, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
+import { communityHeaderActions, resolveCommunityBoardType } from "@/lib/community-location";
+import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
+import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
+import { resolveRouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
+import { LayoutLink } from "@/components/ui/layout-link";
+import { RouteContentSlot } from "@/components/ui/route-content-slot";
+import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
+import { useLayoutLocation } from "./LoadingRole";
 import {
   visibleNavItems,
   WORK_BADGE_NAV_ID,
@@ -61,12 +69,6 @@ export function MobileTopBar(props: TopBarOverride) {
   return null;
 }
 
-function useLocation() {
-  const pathname = usePathname() ?? "";
-  const searchParams = useSearchParams();
-  return { pathname, searchParams: new URLSearchParams(searchParams?.toString() ?? "") };
-}
-
 function handleWithinPageClick(event: React.MouseEvent<HTMLAnchorElement>, href: string, onNavigate?: () => void) {
   onNavigate?.();
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -81,6 +83,7 @@ function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
 }
 
 function SidebarNav({
+  pending,
   role,
   variant,
   workCount,
@@ -88,30 +91,35 @@ function SidebarNav({
   onNavigate,
 }: {
   role: AppRole;
+  pending?: boolean;
   variant: "desktop" | "drawer";
   workCount?: number | null;
   guideHidden?: boolean;
   onNavigate?: () => void;
 }) {
-  const location = useLocation();
+  const location = useLayoutLocation(role);
   const activeId = resolveActiveNavItem(role, location);
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
 
   return (
     <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
-      {visibleNavItems(role, { guideHidden }).map(({ id, label, href, Icon }) => {
+      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon }) => {
         const active = id === activeId;
+        const size = variant === "desktop" ? "h-11 gap-2.5 rounded-md px-2 text-sm fine-hover:h-8" : "h-11 gap-3 rounded-touch px-3 text-md";
+        // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
+        if (pending && guideHidden && id === "guide") {
+          return <span key={id} className={cn("flex shrink-0 items-center", size)}><SkeletonBar className="h-3 w-[4.5rem]" /></span>;
+        }
         return (
           <Link
             key={id}
+            prefetch={pending ? false : undefined}
             href={href}
             aria-current={active ? "page" : undefined}
             onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
             className={cn(
               "flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-              variant === "desktop"
-                ? "h-11 gap-2.5 rounded-md px-2 text-sm fine-hover:h-8"
-                : "h-11 gap-3 rounded-touch px-3 text-md",
+              size,
               active
                 ? cn("font-medium text-foreground", variant === "desktop" ? "bg-selected" : "bg-muted")
                 : "text-secondary-foreground hover:bg-muted hover:text-foreground",
@@ -152,6 +160,20 @@ function AccountRow({
 }) {
   const initial = Array.from(displayName.trim())[0] ?? (role === "admin" ? "S" : "학");
   return (
+    <AccountLayout variant={variant} role={role} initial={initial} displayName={displayName}>
+      <AccountMenu ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} isAdmin={role === "admin"} size={variant === "desktop" ? "md" : "touch"} />
+    </AccountLayout>
+  );
+}
+
+export function AccountLayout({ variant, role, initial, displayName, children }: {
+  variant: "desktop" | "drawer";
+  role: AppRole;
+  initial?: ReactNode;
+  displayName?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
     <div
       className={cn(
         "mt-auto flex shrink-0 items-center",
@@ -168,18 +190,19 @@ function AccountRow({
         {initial}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn("truncate font-medium", variant === "desktop" ? "text-ui" : "text-sm")}>{displayName}</span>
+        <span className={cn("truncate font-medium", variant === "desktop" ? "text-ui" : "text-sm")}>{displayName ?? <SkeletonText className="w-16" />}</span>
         {role === "admin" ? null : <span className="text-xs text-muted-foreground">학생</span>}
       </span>
-      <AccountMenu ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} isAdmin={role === "admin"} size={variant === "desktop" ? "md" : "touch"} />
+      {children ?? <span className="inline-flex size-11 items-center justify-center fine-hover:size-8"><SkeletonBar className="h-2 w-4" /></span>}
     </div>
   );
 }
 
-function Brand({ size, role, onNavigate }: { size: "desktop" | "drawer"; role: AppRole; onNavigate?: () => void }) {
+function Brand({ size, role, onNavigate, pending }: { pending?: boolean; size: "desktop" | "drawer"; role: AppRole; onNavigate?: () => void }) {
   return (
     <Link
       // 역할별 첫 화면으로 바로 간다("/"는 proxy redirect를 한 번 더 거친다).
+      prefetch={pending ? false : undefined}
       href={role === "admin" ? "/dashboard/admin" : "/dashboard/student"}
       onClick={onNavigate}
       className={cn(
@@ -196,6 +219,14 @@ function Brand({ size, role, onNavigate }: { size: "desktop" | "drawer"; role: A
 export const TOPBAR_BUTTON =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+export function CommunityNoticeButton({ onOpen }: { onOpen?: () => void }) {
+  return (
+    <button type="button" className={TOPBAR_BUTTON} aria-label="알림 보내기" onClick={onOpen}>
+      <Bell className="size-5" strokeWidth={1.6} aria-hidden="true" />
+    </button>
+  );
+}
+
 /**
  * 로그인한 모든 화면의 골격(Sidebar·MobileSpec·MobileMenu 보드). 넓은 화면은 240px 사이드바,
  * 좁은 화면은 52px 위쪽 막대와 왼쪽에서 열리는 280px 메뉴 서랍이다.
@@ -208,6 +239,7 @@ export function AppSidebar({
   canDeleteAccount,
   workCount = null,
   guideHidden = false,
+  pendingPage,
   children,
 }: {
   role: AppRole;
@@ -220,12 +252,12 @@ export function AppSidebar({
   guideHidden?: boolean;
   /** Stann 업무함 처리할 일 수(검토 대기 제출 + 답변 대기 질문). 학생은 null. */
   workCount?: number | null;
+  pendingPage: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [override, setOverride] = useState<TopBarOverride | null>(null);
-  const location = useLocation();
-  const pathname = location.pathname;
+  const pathname = usePathname();
 
   // 경로가 바뀌면(메뉴 링크로 이동하면) 모바일 메뉴를 닫는다. 렌더 중 이전 경로와 비교해 바로 맞춘다.
   const [openedPathname, setOpenedPathname] = useState(pathname);
@@ -234,53 +266,14 @@ export function AppSidebar({
     setOpen(false);
   }
 
-  const routeTopBar = resolveMobileTopBar(role, location);
-  const title = override?.title ?? routeTopBar.title;
-  const back = override?.back ?? routeTopBar.back;
-  const action = override?.action === null ? undefined : override?.action ?? routeTopBar.action;
-
   return (
     <TopBarContext.Provider value={setOverride}>
-      <aside
-        aria-label="사이드바"
-        className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 border-r border-border bg-sidebar px-3 py-4 md:flex"
-      >
-        <Brand size="desktop" role={role} />
-        <SidebarNav role={role} variant="desktop" workCount={workCount} guideHidden={guideHidden} />
+      <DesktopSidebar role={role} guideHidden={guideHidden} workCount={workCount}>
         <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="desktop" />
-      </aside>
+      </DesktopSidebar>
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <header className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-background px-1 shadow-[inset_0_-1px_0_var(--color-muted)] md:hidden">
-          {back ? (
-            <Link
-              href={back.href}
-              aria-label={back.label}
-              onClick={(event) => handleWithinPageClick(event, back.href)}
-              className={TOPBAR_BUTTON}
-            >
-              <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />
-            </Link>
-          ) : (
-            <Dialog.Trigger className={TOPBAR_BUTTON} aria-label="메뉴 열기">
-              <Menu className="size-5" strokeWidth={1.6} aria-hidden="true" />
-            </Dialog.Trigger>
-          )}
-          {override?.hideTitle ? null : override?.titleSlot ?? <span className="min-w-0 truncate text-md font-semibold">{title}</span>}
-          <div className={cn("flex min-w-11 items-center justify-end", override?.hideTitle && "flex-1")}>
-            {override?.actions}
-            {action ? (
-              <Link
-                href={action.href}
-                aria-label={action.label}
-                onClick={(event) => handleWithinPageClick(event, action.href)}
-                className={TOPBAR_BUTTON}
-              >
-                <Plus className="size-5" strokeWidth={1.6} aria-hidden="true" />
-              </Link>
-            ) : null}
-          </div>
-        </header>
+        <ShellTopBar role={role} override={override} />
         <Dialog.Portal>
           <Dialog.Overlay className="portal-backdrop fixed inset-0 z-40 bg-scrim" />
           <Dialog.Content
@@ -304,7 +297,104 @@ export function AppSidebar({
       </Dialog.Root>
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). */}
-      <div className="app-content min-w-0 flex-1">{children}</div>
+      <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>{children}</RouteContentSlot>
     </TopBarContext.Provider>
+  );
+}
+
+/** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
+export function DesktopSidebar({ role, guideHidden, workCount, pending, children }: {
+  role: AppRole;
+  guideHidden?: boolean;
+  workCount?: number | null;
+  pending?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <aside
+      aria-label="사이드바"
+      inert={pending}
+      aria-hidden={pending}
+      className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 border-r border-border bg-sidebar px-3 py-4 md:flex"
+    >
+      <Brand role={role} size="desktop" pending={pending} />
+      <SidebarNav role={role} variant="desktop" workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      {children}
+    </aside>
+  );
+}
+
+export function ShellTopBar({ role, override, pending }: { role: AppRole; override?: TopBarOverride | null; pending?: boolean }) {
+  const location = useLayoutLocation(role);
+  const routeTopBar = resolveMobileTopBar(role, location);
+  const title = override?.title ?? routeTopBar.title;
+  const back = override?.back ?? routeTopBar.back;
+  const kind = override ? null : resolveRouteSkeletonKind(location.pathname, location.searchParams);
+  const board = kind === "community" ? communityHeaderActions(
+    role === "admin",
+    resolveCommunityBoardType(location.searchParams.get("boardType")),
+    Boolean(normalizeDocumentSearchQuery(location.searchParams.get("q") ?? undefined)),
+  ) : null;
+  const action = override?.action === null || board?.canWrite === false ? undefined : override?.action ?? routeTopBar.action;
+  const editor = kind === "note" || kind === "guide-edit";
+  const student = kind === "student-detail" || kind === "student-notes";
+  const titlePending = student || kind === "archived-detail" || kind === "post";
+  const menuPending = student || kind === "post" || kind === "qna-thread" || kind === "assignment";
+  const lessonTools = role === "admin" && (kind === "note" || kind === "new-note");
+
+  return (
+    <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-background px-1 shadow-[inset_0_-1px_0_var(--color-muted)] md:hidden">
+      {back ? (
+        <LayoutLink
+          href={pending ? undefined : back.href}
+          aria-label={back.label}
+          onClick={(event) => handleWithinPageClick(event, back.href)}
+          className={TOPBAR_BUTTON}
+        >
+          <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        </LayoutLink>
+      ) : (
+        <Dialog.Trigger className={TOPBAR_BUTTON} aria-label="메뉴 열기">
+          <Menu className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        </Dialog.Trigger>
+      )}
+      {override?.hideTitle ? null : override?.titleSlot ?? (
+        <span className={cn("min-w-0 truncate text-md font-semibold", (titlePending || editor) && "topbar-loaded-title")}>
+          {title}
+        </span>
+      )}
+      {titlePending ? (
+        <span className="topbar-pending h-11 items-center" aria-hidden="true">
+          <SkeletonText className={student ? "w-24" : "w-16"} />
+        </span>
+      ) : null}
+      <div className={cn("flex min-w-11 items-center justify-end", override?.hideTitle && "flex-1", editor && "topbar-editor-actions")}>
+        {override?.actions}
+        {editor || menuPending || lessonTools || kind === "board" || board?.canSendNotice ? (
+          <span inert aria-hidden="true" className="topbar-pending items-center justify-end text-secondary-foreground">
+            {board?.canSendNotice ? <CommunityNoticeButton /> : null}
+            {editor ? <SkeletonText className="mr-3 w-20" /> : null}
+            {lessonTools ? <LessonToolsButton size="touch" /> : null}
+            {editor ? (
+              <span className={TOPBAR_BUTTON}>
+                {kind === "guide-edit" ? <Eye className="size-[18px]" /> : <History className="size-[18px]" />}
+              </span>
+            ) : null}
+            {kind === "board" ? <span className={TOPBAR_BUTTON}><Plus className="size-5" strokeWidth={1.6} /></span> : null}
+            {menuPending || kind === "note" ? <span className={TOPBAR_BUTTON}><SkeletonBar className="h-2 w-5" /></span> : null}
+          </span>
+        ) : null}
+        {action ? (
+          <LayoutLink
+            href={pending ? undefined : action.href}
+            aria-label={action.label}
+            onClick={(event) => handleWithinPageClick(event, action.href)}
+            className={TOPBAR_BUTTON}
+          >
+            <Plus className="size-5" strokeWidth={1.6} aria-hidden="true" />
+          </LayoutLink>
+        ) : null}
+      </div>
+    </header>
   );
 }

@@ -1,5 +1,1 @@
-import { RouteSkeleton } from "@/components/ui/route-skeletons";
-
-export default function Loading() {
-  return <RouteSkeleton kind="form-wide" />;
-}
+export { SectionRouteSkeleton as default } from "@/components/ui/section-route-skeleton";

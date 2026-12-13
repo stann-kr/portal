@@ -3,6 +3,7 @@
  * 넓은 화면은 표, 좁은 화면은 같은 행을 두 줄 목록으로 접는다. 행 데이터는 서버가 권한을 확인한 노트만 받는다.
  */
 import Link from "next/link";
+import { PendingNoteCards, PendingNoteRows } from "./NotePlaceholders";
 import { FileText } from "lucide-react";
 import { UnifiedItemStudentChip } from "@/components/ui/unified-item-type";
 import type { NotesDatabaseRow } from "@/lib/notes-database";
@@ -20,7 +21,8 @@ function ViewedText({ label }: { label: string | null }) {
   return label ? <>{label}</> : <span className="text-muted-foreground">아직 안 봄</span>;
 }
 
-export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[]; returnTo: string; now?: number }) {
+export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: string; now?: number } | { pending: true }) {
+  const data = "pending" in props ? null : props;
   return (
     <div className="@container">
       {/* 학생·종류·수정·열람 510px에 제목 240px가 들어갈 때만 표를 쓴다. */}
@@ -37,11 +39,11 @@ export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {!data ? <PendingNoteRows columns={5} /> : data.rows.map((row) => (
               <tr key={row.id} className="relative border-b border-muted transition-colors hover:bg-sidebar">
                 <td className="h-11 overflow-hidden px-2">
                   <Link
-                    href={buildPrivateNoteHref(row.id, returnTo)}
+                    href={buildPrivateNoteHref(row.id, data.returnTo)}
                     className="flex min-w-0 items-center gap-2.5 text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                   >
                     <FileText className="size-[15px] shrink-0 text-item-note" strokeWidth={1.6} aria-hidden="true" />
@@ -51,7 +53,7 @@ export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[
                 </td>
                 <td className="truncate px-2 text-ui text-secondary-foreground">{row.studentLabel}</td>
                 <td className="truncate px-2 text-ui text-secondary-foreground">{row.kindLabel}</td>
-                <td className="truncate px-2 text-ui text-muted-foreground">{formatListUpdatedLabel(row, now)}</td>
+                <td className="truncate px-2 text-ui text-muted-foreground">{formatListUpdatedLabel(row, data.now)}</td>
                 <td className="truncate px-2 text-ui text-muted-foreground" data-testid="note-viewed"><ViewedText label={row.viewedLabel} /></td>
               </tr>
             ))}
@@ -59,11 +61,11 @@ export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[
         </table>
       </div>
       <ul aria-label="노트 목록" className="flex flex-col border-t border-border @min-[750px]:hidden">
-        {rows.map((row) => (
+        {!data ? <PendingNoteCards all /> : data.rows.map((row) => (
           <li key={row.id}>
             <Link
-              href={buildPrivateNoteHref(row.id, returnTo)}
-              aria-label={`${row.title}, ${row.studentLabel}${row.groupName ? "" : " 학생"}, ${row.kindLabel}, 수정 ${formatListUpdatedLabel(row, now)}, 학생 열람 ${row.viewedLabel ?? "아직 안 봄"}`}
+              href={buildPrivateNoteHref(row.id, data.returnTo)}
+              aria-label={`${row.title}, ${row.studentLabel}${row.groupName ? "" : " 학생"}, ${row.kindLabel}, 수정 ${formatListUpdatedLabel(row, data.now)}, 학생 열람 ${row.viewedLabel ?? "아직 안 봄"}`}
               className="flex flex-col gap-1 border-b border-muted py-[11px] text-foreground transition-colors hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="flex min-w-0 items-center gap-1.5">
@@ -74,7 +76,7 @@ export function AllNotesTable({ rows, returnTo, now }: { rows: AllNotesTableRow[
                 <UnifiedItemStudentChip label={row.studentLabel} />
                 <span className="shrink-0">{row.kindLabel}</span>
                 <span className="text-muted-foreground">
-                  {formatListUpdatedLabel(row, now)} 수정 · {row.viewedLabel ? `${row.viewedLabel} 열람` : "안 봄"}
+                  {formatListUpdatedLabel(row, data.now)} 수정 · {row.viewedLabel ? `${row.viewedLabel} 열람` : "안 봄"}
                 </span>
               </span>
             </Link>

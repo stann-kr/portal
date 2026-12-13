@@ -1,3 +1,4 @@
+import { adminReturnLabel } from "@/components/student-portal/SubmissionLayout";
 /**
  * @file src/app/(app)/dashboard/student/assignments/[id]/page.tsx
  * @description 과제 상세 페이지(AssignmentDetail·MobileAssignment 보드). 과제 설명·제출(플레이어·글) + 피드백 (Server Component).
@@ -26,15 +27,6 @@ export type AssignmentFeedback = Awaited<
 >[number];
 
 export const metadata = { title: "과제 피드백" };
-
-/** 관리자 위치 표시: 들어온 화면 이름(전체 과제·업무함·학생 과제 탭), 모르면 "이전 화면". */
-function adminReturnLabel(returnTo: string): string {
-  const path = returnTo.split(/[?#]/u)[0];
-  if (path === "/dashboard/admin/assignments") return "과제";
-  if (returnTo === "/dashboard/admin" || returnTo.startsWith("/dashboard/admin?section=work")) return "업무함";
-  if (/^\/dashboard\/admin\/students\/[^/]+$/u.test(path) && returnTo.includes("tab=assignments")) return "학생 과제";
-  return "이전 화면";
-}
 
 export default async function AssignmentDetailPage({
   params,

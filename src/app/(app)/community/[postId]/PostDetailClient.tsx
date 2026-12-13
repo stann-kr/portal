@@ -7,6 +7,7 @@
  */
 "use client";
 
+import { DiscussionHead, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -183,12 +184,12 @@ export function PostDetailClient({
   const mobileActions = useMemo(() => {
     const items: MobileMoreMenuItem[] = [];
     if (canEditPost) {
-      items.push({ key: "edit", label: isEditing ? "읽기" : "수정", Icon: isEditing ? BookOpen : PencilLine, onSelect: toggleEditing, disabled: isBusy });
+      items.push({ key: "edit", label: isEditing ? "읽기" : POST_ACTION_LABEL.edit, Icon: isEditing ? BookOpen : PencilLine, onSelect: toggleEditing, disabled: isBusy });
     }
     if (canMoveChannel) {
       items.push({ key: "move", label: "채널 옮기기", Icon: FolderInput, onSelect: () => setMovingChannel(true), disabled: isBusy });
     }
-    if (canManagePost) items.push({ key: "history", label: "이력", Icon: History, href: historyHref });
+    if (canManagePost) items.push({ key: "history", label: POST_ACTION_LABEL.history, Icon: History, href: historyHref });
     if (canDeletePost) {
       items.push({ key: "delete", label: "게시물 삭제", Icon: Trash2, destructive: true, disabled: isBusy, onSelect: (trigger) => requestPostDelete(trigger) });
     }
@@ -221,7 +222,7 @@ export function PostDetailClient({
   const canComment = !post.deletedAt && Boolean(currentUserId);
 
   return (
-    <article className={cn("flex flex-1 flex-col gap-4 md:gap-6", !canComment && "pb-8 md:pb-0")}>
+    <article className={cn(POST_BODY, !canComment && "pb-8 md:pb-0")}>
       <MobileTopBar title={boardLabel} back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
       <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
@@ -231,75 +232,76 @@ export function PostDetailClient({
       </nav>
 
       {/* 머리 */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5 md:gap-2">
-          <h1 className="break-words text-xl font-semibold tracking-title md:text-display md:tracking-display">{post.title}</h1>
-          <p className="text-ui text-muted-foreground">
-            {boardType === "GENERAL" ? (
-              <>
-                {canMoveChannel ? (
-                  <button
-                    type="button"
-                    ref={channelTriggerRef}
-                    onClick={() => setMovingChannel((value) => !value)}
-                    disabled={isBusy}
-                    aria-expanded={movingChannel}
-                    aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
-                    className="inline-flex items-center gap-1 rounded-sm text-secondary-foreground underline-offset-4 touch:min-h-11 touch:min-w-11 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    # {channelName ?? post.category}
-                    <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <span className="text-secondary-foreground"># {channelName ?? post.category}</span>
-                )}
-                {" · "}
-              </>
+      <DiscussionHead
+        title={post.title}
+        actions={(
+          <>
+            {post.deletedAt ? null : <CopyLinkButton path={postPath} title={post.title} />}
+            {canEditPost ? (
+              <Button
+                variant="ghost"
+                onClick={toggleEditing}
+                disabled={isBusy}
+                aria-pressed={isEditing}
+              >
+                {isEditing ? "읽기" : POST_ACTION_LABEL.edit}
+              </Button>
             ) : null}
-            {author}
-            {" · "}
-            <span className="md:hidden">{shortDate}</span>
-            <span className="hidden md:inline">{longDate}</span>
-            {readSummary ? (
-              <>
-                {" · "}
-                <PostReadersToggle summary={readSummary} open={readersOpen} onToggle={() => setReadersOpen((value) => !value)} />
-              </>
+            {canManagePost ? (
+              <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>{POST_ACTION_LABEL.history}</Link>
             ) : null}
-          </p>
-          {post.deletedAt ? null : (
-            <CopyLinkButton className="-ml-2.5 self-start md:hidden" path={postPath} title={post.title} />
-          )}
-        </div>
-        <div className="hidden shrink-0 items-center gap-1 md:flex">
-          {post.deletedAt ? null : <CopyLinkButton path={postPath} title={post.title} />}
-          {canEditPost ? (
-            <Button
-              variant="ghost"
-              onClick={toggleEditing}
-              disabled={isBusy}
-              aria-pressed={isEditing}
-            >
-              {isEditing ? "읽기" : "수정"}
-            </Button>
+            {canDeletePost ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(event) => postDeleteConfirm.request(event.currentTarget)}
+                disabled={isBusy}
+                aria-expanded={postDeleteConfirm.isOpen}
+                aria-label="게시물 삭제"
+              >
+                <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              </Button>
+            ) : null}
+          </>
+        )}
+      >
+        <p className="text-ui text-muted-foreground">
+          {boardType === "GENERAL" ? (
+            <>
+              {canMoveChannel ? (
+                <button
+                  type="button"
+                  ref={channelTriggerRef}
+                  onClick={() => setMovingChannel((value) => !value)}
+                  disabled={isBusy}
+                  aria-expanded={movingChannel}
+                  aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
+                  className="inline-flex items-center gap-1 rounded-sm text-secondary-foreground underline-offset-4 touch:min-h-11 touch:min-w-11 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  # {channelName ?? post.category}
+                  <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              ) : (
+                <span className="text-secondary-foreground"># {channelName ?? post.category}</span>
+              )}
+              {" · "}
+            </>
           ) : null}
-          {canManagePost ? (
-            <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>이력</Link>
+          {author}
+          {" · "}
+          <span className="md:hidden">{shortDate}</span>
+          <span className="hidden md:inline">{longDate}</span>
+          {readSummary ? (
+            <>
+              {" · "}
+              <PostReadersToggle summary={readSummary} open={readersOpen} onToggle={() => setReadersOpen((value) => !value)} />
+            </>
           ) : null}
-          {canDeletePost ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={(event) => postDeleteConfirm.request(event.currentTarget)}
-              disabled={isBusy}
-              aria-expanded={postDeleteConfirm.isOpen}
-              aria-label="게시물 삭제"
-            >
-              <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
-      </header>
+        </p>
+        {post.deletedAt ? null : (
+          <CopyLinkButton className="-ml-2.5 self-start md:hidden" path={postPath} title={post.title} />
+        )}
+      </DiscussionHead>
 
       {readSummary && readersOpen ? <PostReadersPanel summary={readSummary} postId={post.id} /> : null}
 

@@ -7,10 +7,13 @@
  */
 "use client";
 
+import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, LessonsHeader, OverviewColumns, ROW_ICON_BUTTON_CLASS } from "./StudentTabLayout";
+import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, CALENDAR_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
+
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,10 +43,9 @@ import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
-import { buildGroupLessonNoteLink, buildLessonNoteLink, LESSON_NOTE_LINK_CLASS } from "@/lib/lesson-note-links";
+import { buildGroupLessonNoteLink, buildLessonNoteLink } from "@/lib/lesson-note-links";
 import {
   LEDGER_ADD_ROW_CLASS,
-  LEDGER_HEADER_LINK_CLASS,
   LedgerEmptyRow,
   LedgerSection,
   LedgerSectionHeader,
@@ -102,13 +104,6 @@ interface OverviewTabProps {
    */
   lessonNoteIds?: Readonly<Record<string, string>>;
 }
-
-/**
- * 목록 행 끝의 수정·삭제 아이콘 버튼: 마우스가 있는 넓은 화면만 32px·행 hover/focus 때 보임. 터치는 44px, 모바일은 위쪽 막대
- * 더 보기의 "레슨·커리큘럼 편집"(`?edit=1`)일 때만 보임(MobileAdminStudentDetail 보드는 행에 아이콘이 없다).
- */
-const ROW_ICON_BUTTON_CLASS =
-  "size-11 shrink-0 rounded-touch opacity-100 transition-opacity md:rounded-md md:fine-hover:size-8 md:fine-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100";
 
 const FIELD_LABEL_CLASS = "text-xs font-medium text-secondary-foreground";
 
@@ -467,7 +462,7 @@ export function OverviewTab({
   };
 
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-10">
+    <OverviewColumns>
       {mutationError ? <p className="basis-full text-body text-destructive" role="alert">{mutationError}</p> : null}
       {rowEditing ? (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-sidebar py-1 pl-4 pr-1 md:hidden">
@@ -483,14 +478,10 @@ export function OverviewTab({
       ) : null}
 
       {/* 레슨 일정 → 커리큘럼(두 폭 모두 같은 순서라 문서 순서가 화면 순서다). */}
-      <div className="flex min-w-0 flex-col gap-6 md:flex-[2_1_480px] md:gap-10">
+      <LessonColumn>
         {/* 레슨 일정 */}
         <LedgerSection labelledBy="lessons-heading">
-          <LedgerSectionHeader
-            id="lessons-heading"
-            title="레슨 일정"
-            aside={<Link href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</Link>}
-          />
+          <LessonsHeader scheduleHref={scheduleHref} />
           {orderedLessons.length === 0 ? (
             <LedgerEmptyRow>등록된 레슨이 없습니다.</LedgerEmptyRow>
           ) : (
@@ -500,10 +491,10 @@ export function OverviewTab({
                 const groupLesson = !l.connected && lessonGroup !== null && groupLessonStarts.has(l.time);
                 return (
                   <li key={l.id} className="group border-b border-muted">
-                    <div className="flex h-12 items-center gap-3 md:h-11 md:gap-3.5 md:px-1">
+                    <div className={LESSON_LINE}>
                       <span
                         className={cn(
-                          "min-w-35 shrink-0 font-mono text-ui md:min-w-40",
+                          LESSON_DATE,
                           l.past ? "text-muted-foreground" : "text-foreground",
                         )}
                       >
@@ -519,14 +510,11 @@ export function OverviewTab({
                           ? buildGroupLessonNoteLink({ groupId: lessonGroup.id, memberId: studentId, lessonAt, noteIds: lessonNoteIds, returnTo })
                           : buildLessonNoteLink({ studentId, lessonAt, noteIds: lessonNoteIds, returnTo });
                         return (
-                          <Link
+                          <LessonNoteLink
                             href={link.href}
-                            aria-label={`${lessonLabel}${groupLesson ? " 그룹레슨" : ""} ${link.existing ? "수업 노트 열기" : "수업 노트 쓰기"}`}
-                            className={LESSON_NOTE_LINK_CLASS}
-                          >
-                            <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                            {link.existing ? "노트 열기" : "수업 노트"}
-                          </Link>
+                            label={`${lessonLabel}${groupLesson ? " 그룹레슨" : ""} ${link.existing ? "수업 노트 열기" : "수업 노트 쓰기"}`}
+                            existing={link.existing}
+                          />
                         );
                       })() : null}
                       {l.connected ? null : <Button
@@ -570,10 +558,7 @@ export function OverviewTab({
               }}
             />
           ) : (
-            <button id="lesson-add-trigger" type="button" className={LEDGER_ADD_ROW_CLASS} onClick={() => setAddingLesson(true)}>
-              <Plus className="size-4 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-              레슨 추가
-            </button>
+            <AddLessonButton onAdd={() => setAddingLesson(true)} />
           )}
         </LedgerSection>
 
@@ -667,64 +652,54 @@ export function OverviewTab({
           )}
         </LedgerSection>
         ) : null}
-      </div>
+      </LessonColumn>
 
       {/* 계정: 상태 줄을 먼저 모으고(order 1·2) 조작은 버튼 순서대로(order 3·4) 둔다. DOM은 조작마다 자기 상태 줄과 붙어 있다.
           수강 종료는 안내 문구 아래 구분선 뒤(order 6, 캔버스 StudentArchive ①), 가입 전 학생의 삭제·이유 안내는 그 아래 맨 끝(order 7, 5번). */}
-      <div className="flex min-w-0 flex-col gap-6 md:flex-[1_1_280px] md:gap-10">
-      <LedgerSection labelledBy="account-heading">
-        <LedgerSectionHeader id="account-heading" title="계정" />
-        <div className="mt-3 flex flex-col md:mt-4">
+      <AccountColumn>
+        <StudentAccountSection>
           <CalendarFeedControl
             studentId={studentId}
             issuedAt={calendarFeedIssuedAt}
             referenceTime={reference}
-            statusClassName="order-2"
-            actionsClassName="order-3 mt-3 md:mt-4"
+            {...CALENDAR_PLACEMENT}
           />
           {account.kind === "invite" ? (
             <StudentInviteControl
               studentId={studentId}
               expiresAt={account.expiresAt}
               expired={account.expired}
-              statusClassName="order-1"
-              actionsClassName="order-4 mt-3 md:mt-2"
+              {...ACCOUNT_PLACEMENT}
             />
           ) : (
             <StudentPasswordResetControl
               studentId={studentId}
               changePending={account.kind === "temporary"}
-              statusClassName="order-1"
-              actionsClassName="order-4 mt-3 md:mt-2"
+              {...ACCOUNT_PLACEMENT}
             />
           )}
-          <p className="order-5 mt-3 text-xs leading-[18px] text-muted-foreground md:mt-4">
-            {account.kind === "invite"
-              ? "구독 URL과 가입 링크는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다."
-              : "구독 URL과 임시 비밀번호는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다."}
-          </p>
+          <AccountNotice invitation={account.kind === "invite"} />
           {studentName ? (
             <StudentArchiveControl
               studentId={studentId}
               studentName={studentName}
               upcomingLessons={archiveUpcomingLessons}
-              className="order-6 mt-4"
+              className={ARCHIVE_PLACEMENT}
             />
           ) : null}
           {studentName ? (
             <StudentDeleteControl studentId={studentId} studentName={studentName} deletion={deletion} className="order-7 mt-4" />
           ) : null}
-        </div>
-      </LedgerSection>
+        </StudentAccountSection>
 
-      {/* 가이드: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
-      {guideAccess ? (
-        <LedgerSection labelledBy="guide-access-heading">
-          <LedgerSectionHeader id="guide-access-heading" title="가이드" />
-          <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
-        </LedgerSection>
-      ) : null}
-      </div>
-    </div>
+        {/* 가이드: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
+        {guideAccess ? (
+          <LedgerSection labelledBy="guide-access-heading">
+            <LedgerSectionHeader id="guide-access-heading" title="가이드" />
+            <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
+          </LedgerSection>
+        ) : null}
+      </AccountColumn>
+    </OverviewColumns>
   );
 }

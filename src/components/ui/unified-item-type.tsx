@@ -5,7 +5,7 @@ import {
   ListMusic,
   Radio,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import { getUnifiedItemColor } from "@/lib/utils/unifiedItemUtils";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function describeUnifiedItemRow(item: UnifiedItem, when: string, showSpac
  * 관리자 일정 "전체 학생"에서 항목마다 붙이는 학생 이름 칩(작은 테두리 라벨, 캔버스 개선 2차 시안 3번).
  * 색은 항목 종류가 맡으므로 칩은 먹색 글자와 테두리만 쓴다. 이름은 행 button 이름에도 들어 있어 보조기기에는 숨긴다.
  */
-export function UnifiedItemStudentChip({ label, className }: { label: string; className?: string }) {
+export function UnifiedItemStudentChip({ label, className }: { label: ReactNode; className?: string }) {
   return (
     <span
       aria-hidden="true"

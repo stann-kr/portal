@@ -57,6 +57,7 @@ export function CopyLinkButton({
   title,
   className,
   label = "링크 복사",
+  inactive = false,
 }: {
   /** 복사할 포탈 경로(`/dashboard/qna/…`). 없으면 지금 화면 주소. */
   path?: string;
@@ -64,6 +65,7 @@ export function CopyLinkButton({
   title?: string;
   className?: string;
   label?: string;
+  inactive?: boolean;
 }) {
   const [status, setStatus] = useState<"copied" | "failed" | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -88,13 +90,13 @@ export function CopyLinkButton({
 
   return (
     <span className={cn("relative inline-flex", className)}>
-      <Button type="button" variant="ghost" onClick={handleClick} className="max-md:h-11">
+      <Button type="button" variant="ghost" onClick={inactive ? undefined : handleClick} className="max-md:h-11">
         <Link2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
         {label}
       </Button>
       {/* 읽기 프로그램이 바뀐 문구를 읽도록 live 영역은 늘 두고 내용만 바꾼다. */}
       <span
-        role="status"
+        role={inactive ? undefined : "status"}
         className={cn(
           "pointer-events-none absolute right-0 top-full z-10 mt-1 whitespace-nowrap empty:sr-only",
           status && "inline-flex items-center gap-1.5 rounded-md bg-sidebar px-2.5 py-1.5 text-xs text-foreground",

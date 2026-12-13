@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNotes, getStudentGroupNotes } from "@/lib/actions/privateNotes";
 import { NotesMobileLinks, NotesPageHeader } from "@/components/notes/NotesPageHeader";
+import { MyNotesLayout } from "@/components/notes/NoteListLayout";
 import { NotesDatabase } from "@/components/notes/NotesDatabase";
 import { toNotesDatabaseRows } from "@/lib/notes-database";
 import { getNoteSearchQuery, searchPrivateNotes } from "@/components/notes/NoteSearch";
@@ -41,7 +42,7 @@ export default async function StudentNotesPage({ searchParams }: {
   const timelineHref = buildNotesLessonsTimelineHref({ role: "student" });
   const trashHref = `/dashboard/notes/trash?returnTo=${encodeURIComponent(returnTo)}`;
   return (
-    <div className="flex max-w-[1080px] flex-col gap-6 px-5 pb-8 pt-4 md:box-content md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14 md:mx-auto">
+    <MyNotesLayout>
       {/* 구독을 시작하기 전에 바뀐 노트도 조회 시작 시각을 기준으로 따라잡는다. */}
       <RouteAutoRefresh />
       <CollabNotifyRefresh topic="student-notes" id={session.user.id} since={now} keepPollingInterval />
@@ -65,6 +66,6 @@ export default async function StudentNotesPage({ searchParams }: {
         emptyMessage={query ? "검색 결과가 없습니다. 다른 단어로 검색하거나 검색을 초기화해 주세요." : "아직 작성된 노트가 없습니다."}
       />
       <NotesMobileLinks timelineHref={timelineHref} trashHref={trashHref} />
-    </div>
+    </MyNotesLayout>
   );
 }

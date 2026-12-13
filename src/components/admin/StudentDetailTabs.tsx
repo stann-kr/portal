@@ -3,7 +3,8 @@
  * @description 학생 상세 탭(AdminStudentDetail 보드): 개요 · 과제 · 디깅 · 노트 · Q&A.
  * 개요·과제·디깅·Q&A는 `?tab=`, 노트는 학생 스페이스 노트 화면(검색·표/목록)이 canonical이다.
  */
-import Link from "next/link";
+import { LayoutLink } from "@/components/ui/layout-link";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { TabPendingMark } from "@/components/ui/tab-pending-mark";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ export function buildAdminStudentNotesHref(studentId: string): string {
 }
 
 interface StudentDetailTabsProps {
-  studentId: string;
+  studentId?: string;
   activeTab: StudentDetailTab;
   /** 탭 옆 처리할 일 수(과제: 피드백 대기, Q&A: 미답변 질문). 0이면 숫자를 두지 않는다. */
   counts?: Partial<Record<StudentDetailTab, number>>;
@@ -48,9 +49,9 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
         const isActive = activeTab === key;
         const count = counts?.[key] ?? 0;
         return (
-          <Link
+          <LayoutLink
             key={key}
-            href={key === "notes" ? buildAdminStudentNotesHref(studentId) : buildAdminStudentDetailHref(studentId, key)}
+            href={!studentId ? undefined : key === "notes" ? buildAdminStudentNotesHref(studentId) : buildAdminStudentDetailHref(studentId, key)}
             aria-current={isActive ? "page" : undefined}
             // 밑줄은 막대(after)로 긋는다. 둥근 모서리에 안쪽 그림자로 그으면 탭이 소수점 위치에 놓일 때 양옆에 이음선이 보인다.
             className={cn(
@@ -61,15 +62,19 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
             )}
           >
             {label}
-            {isActive ? null : <TabPendingMark />}
-            {count > 0 ? (
+            {!studentId || isActive ? null : <TabPendingMark />}
+            {count > 0 || (!studentId && COUNT_LABELS[key]) ? (
               <span className="ml-1.5 font-mono text-ui font-normal tabular-nums text-muted-foreground">
-                <span className="sr-only">, {COUNT_LABELS[key] ?? ""} </span>
-                {count}
-                <span className="sr-only">건</span>
+                {studentId ? (
+                  <>
+                    <span className="sr-only">, {COUNT_LABELS[key] ?? ""} </span>
+                    {count}
+                    <span className="sr-only">건</span>
+                  </>
+                ) : <SkeletonText className="w-[1ch]" />}
               </span>
             ) : null}
-          </Link>
+          </LayoutLink>
         );
       })}
     </ActiveTabRow>

@@ -10,6 +10,7 @@ import { RichTextContent } from "@/components/editor/RichTextContent";
 import { cn } from "@/lib/utils";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
 import { initialOf } from "./qna-display";
+import { REPLY_CONTENT, ReplyLayout } from "./ReplyLayout";
 import { ReplyAttachmentImage } from "./ReplyAttachmentImage";
 import type { MediaAttachmentKind } from "@/lib/media-lifecycle";
 
@@ -48,41 +49,44 @@ export function ReplyCard({ reply, action, editor }: ReplyCardProps) {
     : /\.[a-z0-9]{2,5}$/iu.test(attachmentName) ? attachmentName : "첨부 파일";
 
   return (
-    <li className="flex gap-3 border-b border-muted py-4 md:gap-3.5 md:py-5">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-          isStann ? "bg-primary text-primary-foreground" : "bg-selected text-secondary-foreground",
-        )}
-      >
-        {initialOf(author)}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 md:gap-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-ui">
+    <ReplyLayout
+      avatar={(
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+            isStann ? "bg-primary text-primary-foreground" : "bg-selected text-secondary-foreground",
+          )}
+        >
+          {initialOf(author)}
+        </span>
+      )}
+      meta={(
+        <>
           <span className={isStann ? "font-semibold" : "font-normal"}>{author}</span>
           <span className="font-mono text-xs text-muted-foreground">{time}</span>
           {reply.editedAt ? (
             <span className="text-xs text-muted-foreground" title={`고친 시각 ${formatKstMonthDayTime(new Date(reply.editedAt), "")}`}>고침</span>
           ) : null}
           {action ? <span className="ml-auto">{action}</span> : null}
-        </p>
-        {editor ?? <RichTextContent html={reply.contentHtml} className="text-md leading-6 md:leading-[26px]" />}
-        {reply.attachmentUrl && reply.attachmentKind === "image" ? (
-          <ReplyAttachmentImage src={reply.attachmentUrl} name={attachmentName} />
-        ) : reply.attachmentUrl ? (
-          <a
-            href={reply.attachmentUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex h-9 max-w-full items-center gap-1.5 self-start rounded-touch border border-border px-3 text-ui text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0 md:h-7 md:rounded-md md:px-2.5 md:text-xs md:text-secondary-foreground md:hover:text-foreground"
-          >
-            <Paperclip className="size-3.5 shrink-0 md:size-[13px]" strokeWidth={1.6} aria-hidden="true" />
-            <span className="truncate">{chipLabel}</span>
-            <span className="sr-only">(새 창에서 열기)</span>
-          </a>
-        ) : null}
-      </div>
-    </li>
+        </>
+      )}
+    >
+      {editor ?? <RichTextContent html={reply.contentHtml} className={REPLY_CONTENT} />}
+      {reply.attachmentUrl && reply.attachmentKind === "image" ? (
+        <ReplyAttachmentImage src={reply.attachmentUrl} name={attachmentName} />
+      ) : reply.attachmentUrl ? (
+        <a
+          href={reply.attachmentUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-flex h-9 max-w-full items-center gap-1.5 self-start rounded-touch border border-border px-3 text-ui text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0 md:h-7 md:rounded-md md:px-2.5 md:text-xs md:text-secondary-foreground md:hover:text-foreground"
+        >
+          <Paperclip className="size-3.5 shrink-0 md:size-[13px]" strokeWidth={1.6} aria-hidden="true" />
+          <span className="truncate">{chipLabel}</span>
+          <span className="sr-only">(새 창에서 열기)</span>
+        </a>
+      ) : null}
+    </ReplyLayout>
   );
 }

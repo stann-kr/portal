@@ -14,14 +14,7 @@ export default async function LegacyDraftsPage() {
   const serverDrafts = await listLegacyServerDrafts();
 
   return (
-    <RecordPageFrame
-      width="trash"
-      back={{
-        href: session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student",
-        label: "홈으로 돌아가기",
-      }}
-      title="이전 초안 보관함"
-    >
+    <RecordPageFrame kind="drafts" backHref={session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student"}>
       <LegacyDraftArchive actorId={session.user.id} serverDrafts={serverDrafts} />
     </RecordPageFrame>
   );

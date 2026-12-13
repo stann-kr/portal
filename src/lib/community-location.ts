@@ -7,6 +7,14 @@ export function resolveCommunityBoardType(value: unknown): CommunityBoardType {
   return COMMUNITY_BOARD_TYPES.find((type) => type === value) ?? "GENERAL";
 }
 
+/** 상단 메뉴와 게시판 머리의 표시 조건. 실제 작성·발송 권한은 서버에서 확인한다. */
+export function communityHeaderActions(isAdmin: boolean, board: CommunityBoardType, searching: boolean, noChannel = false) {
+  return {
+    canWrite: (board !== "ANNOUNCEMENT" || isAdmin) && !noChannel,
+    canSendNotice: isAdmin && board === "ANNOUNCEMENT" && !searching,
+  };
+}
+
 export const COMMUNITY_BOARD_LABELS: Record<CommunityBoardType, string> = {
   ANNOUNCEMENT: "공지",
   GENERAL: "자유",

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { DOCUMENT_SEARCH_MAX_QUERY_LENGTH } from "@/lib/document-search";
+import { DOCUMENT_SEARCH_MAX_QUERY_LENGTH } from "@/lib/document-search-query";
 import { cn } from "@/lib/utils";
 import { Input } from "./input";
 
@@ -47,6 +47,7 @@ export function DocumentSearchInput({
       {value || query ? (
         <Link
           href={clearHref}
+          prefetch={false}
           scroll={false}
           aria-label="검색어 지우기"
           onClick={(event) => {

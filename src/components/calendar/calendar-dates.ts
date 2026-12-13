@@ -8,6 +8,8 @@ import { getNoteCalendarDateKey } from "@/lib/calendar-interaction";
 import { isUnifiedItemAllDay } from "@/lib/unified-item-views";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 
+export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 /** 날짜 key 자체는 시간대가 없으므로 UTC 자정으로 계산한다. */

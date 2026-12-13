@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ChevronDown, Trash2 } from "lucide-react";
+import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { buttonClassName } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -24,7 +25,9 @@ export function GuidePageNav({
   pages,
   currentId,
   canManage,
+  pending = false,
 }: {
+  pending?: boolean;
   pages: readonly GuideNavPage[];
   currentId: string | null;
   canManage: boolean;
@@ -70,6 +73,7 @@ export function GuidePageNav({
       {!canManage ? (
         <ActiveTabRow active={currentId} label="가이드 페이지" className="-mx-5 overflow-x-auto px-5 @min-[748px]/guide:hidden">
           <ul className="flex gap-2 pb-1">
+            {pending ? <SkeletonRows className="flex h-11 shrink-0 items-center rounded-touch border border-border px-3.5"><SkeletonText className="w-16" /></SkeletonRows> : null}
             {order.map((page) => (
               <li key={page.id} className="shrink-0">
                 <Link
@@ -111,6 +115,7 @@ export function GuidePageNav({
         >
           <p className="hidden px-2 text-xs font-medium text-muted-foreground @min-[748px]/guide:block">가이드</p>
           <ol className="flex flex-col gap-0.5" aria-busy={isPending}>
+            {pending ? <SkeletonRows count={5} className="flex min-h-8 items-center px-2 text-ui touch:min-h-11" /> : null}
             {order.map((page, index) => (
               <li key={page.id} className="group flex items-center gap-0.5 touch:gap-2">
                 <Link
@@ -155,9 +160,14 @@ export function GuidePageNav({
           ) : null}
           {canManage ? (
             <div className="flex flex-col">
-              <GuideNewPageButton />
+              {pending ? (
+                <span className={buttonClassName({ variant: "ghost", className: "w-full justify-start" })}>
+                  <Plus className="size-3.5" strokeWidth={1.6} />새 페이지
+                </span>
+              ) : <GuideNewPageButton />}
               <Link
                 href="/dashboard/guide/trash"
+                prefetch={pending ? false : undefined}
                 className={buttonClassName({ variant: "ghost", className: "w-full justify-start" })}
               >
                 <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />

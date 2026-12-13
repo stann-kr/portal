@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AUTH_INPUT_CLASS, AUTH_LABEL_CLASS, AUTH_SUBMIT_CLASS } from "@/components/auth/LoginSubmitButton";
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -207,21 +208,10 @@ export function InviteSignup({
     if (view.kind !== "checking") headingRef.current?.focus();
   }, [view.kind]);
 
-  if (view.kind === "checking") {
-    return <p role="status" className="text-md leading-6 text-muted-foreground md:text-body md:leading-[22px]">가입 링크를 확인하고 있습니다…</p>;
-  }
+  if (view.kind === "checking") return <InviteChecking />;
 
   if (view.kind === "unusable") {
-    const copy = UNUSABLE_COPY[view.reason];
-    return (
-      <div className="flex flex-col gap-7">
-        <div className="flex flex-col gap-1.5">
-          <h1 ref={headingRef} tabIndex={-1} className={AUTH_HEADING_CLASS}>{copy.title}</h1>
-          <p className={AUTH_LEAD_CLASS}>{view.message ?? copy.body}</p>
-        </div>
-        <Button asChild variant="outline" size="touch" className={AUTH_SUBMIT_CLASS}><Link href="/login">로그인 화면으로 이동</Link></Button>
-      </div>
-    );
+    return <InviteStatus headingRef={headingRef} copy={UNUSABLE_COPY[view.reason]} message={view.message} />;
   }
 
   return (
@@ -238,5 +228,42 @@ export function InviteSignup({
         onSignedIn={onSignedIn}
       />
     </div>
+  );
+}
+
+function InviteStatus({ copy, message, headingRef }: {
+  copy?: { title: string; body: string };
+  message?: string;
+  headingRef?: React.Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col gap-1.5">
+        <h1 ref={headingRef} tabIndex={-1} className={AUTH_HEADING_CLASS}>{copy?.title ?? <SkeletonText className="w-48" />}</h1>
+        <p className={AUTH_LEAD_CLASS}>
+          {message ?? copy?.body ?? (
+            <>
+              <SkeletonText className="w-full" />
+              <SkeletonText className="w-full md:hidden" />
+              <SkeletonText className="w-4/5" />
+            </>
+          )}
+        </p>
+      </div>
+      {copy ? (
+        <Button asChild variant="outline" size="touch" className={AUTH_SUBMIT_CLASS}><Link href="/login">로그인 화면으로 이동</Link></Button>
+      ) : (
+        <SkeletonBlock className="mt-2 h-12 w-full md:h-10" />
+      )}
+    </div>
+  );
+}
+
+/** 세션과 해시를 확인하기 전에는 계정·링크의 유효성이나 가입 양식을 추측하지 않는다. */
+export function InviteChecking() {
+  return (
+    <SkeletonRegion label="가입 링크를 확인하고 있습니다…">
+      <InviteStatus />
+    </SkeletonRegion>
   );
 }

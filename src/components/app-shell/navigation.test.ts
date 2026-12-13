@@ -9,7 +9,10 @@ const at = (url: string) => {
 
 test("이전 초안 보관함은 두 역할 모두 같은 이름으로 연다", () => {
   for (const role of ["student", "admin"] as const) {
-    assert.deepEqual(resolveMobileTopBar(role, at("/dashboard/drafts")), { title: "이전 초안 보관함" });
+    assert.deepEqual(resolveMobileTopBar(role, at("/dashboard/drafts")), {
+      title: "이전 초안 보관함",
+      back: { href: `/dashboard/${role}`, label: "홈으로 돌아가기" },
+    });
   }
 });
 
@@ -171,4 +174,12 @@ test("관리자 사이드바의 디깅은 과제 다음에 있고 관리자 디�
   // 학생 상세의 디깅 탭은 학생 메뉴로 남는다.
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/students/s1?tab=digging")), "students");
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/digging")), { title: "디깅" });
+});
+
+test("주소가 결정하는 작성·분석의 머리와 기록의 뒤로 동작을 조회 전부터 사용한다", () => {
+  assert.equal(resolveMobileTopBar("student", at("/dashboard/student/notes/new")).title, "새 노트");
+  assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/students/s1/notes/new")).title, "새 노트");
+  assert.equal(resolveMobileTopBar("student", at("/dashboard/student/assignments/analysis/task")).title, "믹스셋 분석");
+  assert.equal(resolveMobileTopBar("admin", at("/dashboard/guide/example/history")).back?.href, "/dashboard/guide/example");
+  assert.equal(resolveMobileTopBar("admin", at("/dashboard/guide/trash")).back?.href, "/dashboard/guide");
 });

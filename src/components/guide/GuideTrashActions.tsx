@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
-import { Button } from "@/components/ui/button";
+import { GuideTrashButtons } from "./GuideTrashButtons";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { purgeTrashedGuidePage, restoreTrashedGuidePage } from "@/lib/actions/guide";
 import { guidePagePath } from "@/lib/guide-content";
@@ -33,31 +33,13 @@ export function GuideTrashActions({ pageId, title }: { pageId: string; title: st
   };
 
   return (
-    <div className="flex min-w-0 max-w-md flex-col items-start gap-3">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="max-md:h-11"
-          disabled={isPending}
-          pending={isPending && !purgeConfirm.isOpen}
-          onClick={() => run("restore")}
-          aria-label={`‘${title}’ 되살리기`}
-        >
-          되살리기
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="max-md:h-11"
-          disabled={isPending}
-          aria-expanded={purgeConfirm.isOpen}
-          onClick={(event) => purgeConfirm.request(event.currentTarget)}
-          aria-label={`‘${title}’ 영구 삭제`}
-        >
-          영구 삭제
-        </Button>
-      </div>
+    <GuideTrashButtons
+      title={title}
+      pending={isPending}
+      confirming={purgeConfirm.isOpen}
+      onRestore={() => run("restore")}
+      onPurge={(trigger) => purgeConfirm.request(trigger)}
+    >
       {purgeConfirm.isOpen ? (
         <ConfirmPanel
           confirm={purgeConfirm}
@@ -70,6 +52,6 @@ export function GuideTrashActions({ pageId, title }: { pageId: string; title: st
         />
       ) : null}
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
-    </div>
+    </GuideTrashButtons>
   );
 }

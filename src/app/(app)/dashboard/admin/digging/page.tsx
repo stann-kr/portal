@@ -8,15 +8,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
-import { ADMIN_DIGGING_HREF } from "@/components/app-shell/navigation";
 import { formatDiggingDay } from "@/lib/digging-day";
-import { NotesStudentFilter } from "@/components/notes/NotesStudentFilter";
+import { ActivityLayout, ActivitySection, DIGGING_ROW as ROW_CLASS } from "@/components/admin/ActivityLayout";
 import {
-  LEDGER_HEADER_NOTE_CLASS,
-  LEDGER_ROW_CLASS,
   LedgerEmptyRow,
-  LedgerSection,
-  LedgerSectionHeader,
 } from "@/components/student-portal/today/HomeSection";
 import { getAdminDiggingOverview, type DiggingDay } from "@/lib/actions/digging-feedback";
 import { ADMIN_LIST_FILTER_COOKIES, resolveRememberedStudent } from "@/lib/admin-list-filter-memory";
@@ -31,10 +26,6 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "디깅" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ROW_CLASS = cn(
-  LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:px-1 md:py-0",
-);
 
 function counts(day: DiggingDay): string {
   const parts = [
@@ -85,60 +76,28 @@ export default async function AdminDiggingPage({
   const today = toKstDateInputValue(new Date(getRequestNow()));
   const weekStart = toKstDateInputValue(new Date(Date.parse(`${today}T00:00:00+09:00`) - 6 * DAY_MS));
   const weekTracks = days.filter((day) => day.dugOn >= weekStart).reduce((sum, day) => sum + day.trackCount, 0);
-  const metrics = [
-    { label: "피드백 전", value: waiting.length, alert: waiting.length > 0 },
-    { label: "최근 7일 트랙", value: weekTracks },
-    { label: "디깅한 날", value: days.length },
-  ];
-
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <ActivityLayout kind="digging" data={{ students, selectedStudentId, selectedLabel, totals: [waiting.length, weekTracks, days.length] }}>
       <MobileTopBar title="디깅" />
       {/* 학생이 트랙·플레이리스트를 넣거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />
-      <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
-        <header className="flex flex-col gap-1 max-md:sr-only">
-          <p className="hidden text-xs text-muted-foreground md:block">{selectedLabel ?? "전체 학생"}</p>
-          <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">디깅</h1>
-        </header>
+      <ActivitySection id="admin-digging-waiting-heading" count={waiting.length}>
+        {waiting.length === 0 ? (
+          <LedgerEmptyRow>
+            {days.length === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남겼습니다."}
+          </LedgerEmptyRow>
+        ) : (
+          <ul>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
+        )}
+      </ActivitySection>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
-          <NotesStudentFilter action={ADMIN_DIGGING_HREF} students={students} selectedStudentId={selectedStudentId} query="" remember="digging" />
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-ui">
-            {metrics.map((metric) => (
-              <div key={metric.label} className="flex gap-2">
-                <dt className="text-muted-foreground">{metric.label}</dt>
-                <dd className={cn("font-mono font-medium tabular-nums", metric.alert && "text-warning")}>{metric.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <LedgerSection labelledBy="admin-digging-waiting-heading">
-          <LedgerSectionHeader
-            id="admin-digging-waiting-heading"
-            title="피드백 전"
-            count={waiting.length}
-            aside={<span className={cn(LEDGER_HEADER_NOTE_CLASS, "hidden md:inline")}>최근 디깅한 날 순</span>}
-          />
-          {waiting.length === 0 ? (
-            <LedgerEmptyRow>
-              {days.length === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남겼습니다."}
-            </LedgerEmptyRow>
-          ) : (
-            <ul>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
-          )}
-        </LedgerSection>
-
-        <LedgerSection labelledBy="admin-digging-done-heading">
-          <LedgerSectionHeader id="admin-digging-done-heading" title="피드백 남긴 날" count={done.length} />
-          {done.length === 0 ? (
-            <LedgerEmptyRow>아직 피드백을 남긴 날이 없습니다.</LedgerEmptyRow>
-          ) : (
-            <ul>{done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
-          )}
-        </LedgerSection>
-      </div>
-    </div>
+      <ActivitySection id="admin-digging-done-heading" count={done.length}>
+        {done.length === 0 ? (
+          <LedgerEmptyRow>아직 피드백을 남긴 날이 없습니다.</LedgerEmptyRow>
+        ) : (
+          <ul>{done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
+        )}
+      </ActivitySection>
+    </ActivityLayout>
   );
 }

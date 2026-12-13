@@ -23,7 +23,7 @@ import type {
   SlotLabelContentArg,
 } from "@fullcalendar/core";
 import type { DateClickArg, EventResizeDoneArg } from "@fullcalendar/interaction";
-import { ChevronLeft, ChevronRight, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import { getUnifiedItemColor, getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 import { UnifiedItemDetailPanel, type UnifiedItemChangeHandlers } from "./UnifiedItemDetailPanel";
@@ -74,12 +74,13 @@ import { movePrivateNoteDate } from "@/lib/actions/privateNotes";
 import { createCreationOperationId } from "@/lib/creation-operation";
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
-import { SkeletonBar } from "@/components/ui/skeleton";
+import { calendarHour, WeekdayTitle, WEEK_START_HOUR } from "@/components/calendar/CalendarDates";
+import { CalendarGridFrame, CalendarPeriod, calendarGridDisplay, initialPeriodTitle, weekTitle, WEEK_MIN_HEIGHT } from "./CalendarLayout";
 import { LazyLoadFailed, retryableLazy } from "@/components/ui/retryable-lazy";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
 
 /**
- * FullCalendar(월·주 달력)는 코드가 커서 첫 화면 JS에서 빼고 따로 받는다. 받는 동안은 아래 같은 높이의 빈 판이
+ * FullCalendar(월·주 달력)는 코드가 커서 첫 화면 JS에서 빼고 따로 받는다. 받는 동안은 아래 같은 기간의 날짜가
  * 자리를 지킨다(loading은 그리지 않는다). 화면이 뜬 뒤 한가할 때 미리 받아 월·주를 열 때 기다리지 않게 한다.
  */
 const preloadFullCalendarGrid = () => import("./FullCalendarGrid");
@@ -254,12 +255,7 @@ function renderDayCell(arg: DayCellContentArg) {
 // 주 보기 머리는 요일과 날짜 숫자(오늘은 파랑 원)를 함께 둔다. 월 보기는 요일만.
 function renderDayHeader(arg: DayHeaderContentArg) {
   if (!arg.view.type.startsWith("timeGrid")) return arg.text;
-  return (
-    <span className="calendar-dayhead">
-      <span>{arg.text}</span>
-      <span className="calendar-dayhead-num">{arg.date.getUTCDate()}</span>
-    </span>
-  );
+  return <WeekdayTitle weekday={arg.text} day={arg.date.getUTCDate()} />;
 }
 
 function renderMoreLink(arg: MoreLinkContentArg) {
@@ -271,29 +267,17 @@ function formatPeriodTitle(arg: DatesSetArg): string {
   const start = arg.view.currentStart;
   if (arg.view.type === "dayGridMonth") return `${start.getUTCFullYear()}년 ${start.getUTCMonth() + 1}월`;
   const last = new Date(arg.view.currentEnd.getTime() - 24 * 60 * 60 * 1_000);
-  const startLabel = `${start.getUTCMonth() + 1}월 ${start.getUTCDate()}일`;
-  const endLabel = last.getUTCMonth() === start.getUTCMonth()
-    ? `${last.getUTCDate()}일`
-    : `${last.getUTCMonth() + 1}월 ${last.getUTCDate()}일`;
-  const thisYear = getCalendarNow().getUTCFullYear();
-  const year = start.getUTCFullYear() !== thisYear || last.getUTCFullYear() !== thisYear ? `${start.getUTCFullYear()}년 ` : "";
-  return `${year}${startLabel} – ${endLabel}`;
+  return weekTitle(start, last, getCalendarNow().getUTCFullYear());
 }
 
 // 시각 열은 "10:00"(Mono 11). UTC 칸에 KST 벽시계를 넣으므로 UTC 시가 곧 화면 시각이다.
 function renderSlotLabel(arg: SlotLabelContentArg) {
-  return `${String(arg.date.getUTCHours()).padStart(2, "0")}:00`;
+  return calendarHour(arg.date.getUTCHours());
 }
 
 const DAY_HEADER_FORMAT = { weekday: "short" } as const;
 /** 주 보기는 12시간(48px × 12)이 한 화면에 들어오는 높이로 두고 안에서 넘긴다(창 높이를 재기 전 기본값). */
 const WEEK_CONTENT_HEIGHT = 680;
-/** 주 보기 전체 높이(머리줄 포함)의 하한. 창이 낮아도 이보다 줄이지 않는다. */
-const WEEK_MIN_HEIGHT = 560;
-/** 월 보기(5주 달)가 붙기 전 빈 판 높이. 실제 높이와 같아 붙을 때 아래 내용이 밀리지 않는다. */
-const MONTH_PLACEHOLDER_HEIGHT = 681;
-/** 서버가 그릴 때(창 높이를 재기 전) 주 보기 빈 판 높이. 관리자 일정 배치(달력 외 248px)와 일정 스켈레톤과 같은 식이다. */
-const WEEK_PLACEHOLDER_CSS_HEIGHT = "max(560px, calc(100dvh - 248px))";
 /**
  * 주 보기가 스크롤 영역(화면 영역) 아래 끝까지 채우는 전체 높이(px).
  * 스크롤 영역의 보이는 높이에서 달력 말고 나머지 내용(페이지 열 위쪽 내용 + 페이지 열에서 달력을 뺀 높이) 높이를 뺀다.
@@ -722,7 +706,6 @@ export function UnifiedCalendar({
   }, [isActive, view]);
   const canQuickCreate = canUseQuickCreate(quickCreate);
   const isWeek = (period.type ?? view) === "timeGridWeek";
-  const unit = isWeek ? "주" : "달";
   const hint = canQuickCreate && context
     ? isWeek
       ? "칸을 끌어서 시간을 정해 만들고, 항목을 끌어 날짜와 시간을 옮깁니다."
@@ -733,8 +716,7 @@ export function UnifiedCalendar({
         ? isWeek ? "항목을 끌어 날짜와 시간을 옮깁니다." : "항목을 끌어 날짜를 옮깁니다."
         : null;
   // 월 7칸 × 100px를 확보하지 못하면 점 달력과 같은 날의 목록을 보인다.
-  const gridDisplay = view === "timeGridWeek" ? "md:block" : "md:@min-[700px]:block";
-  const iconButton = "inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground fine-hover:size-8 transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+  const gridDisplay = calendarGridDisplay(view);
 
   return (
     <div
@@ -762,23 +744,7 @@ export function UnifiedCalendar({
       }}
     >
       {/* 기간 줄: 제목 · 이전/오늘/다음 · 유형 필터 */}
-      <div className={cn("hidden flex-wrap items-center justify-between gap-3", view === "timeGridWeek" ? "md:flex" : "md:@min-[700px]:flex")}>
-        <div className="flex min-w-0 items-center gap-1 touch:gap-2">
-          <h2 className="mr-3 min-w-0 truncate text-lg/[26px] font-semibold tracking-title" data-calendar-title aria-live="polite">
-            {period.title || <SkeletonBar className="my-[3px] h-5 w-36" />}
-          </h2>
-          <button type="button" onClick={() => navigate("prev")} aria-label={`이전 ${unit}`} className={iconButton}>
-            <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <Button type="button" variant="outline" className="px-2.5" onClick={() => navigate("today")}>
-            오늘
-          </Button>
-          <button type="button" onClick={() => navigate("next")} aria-label={`다음 ${unit}`} className={iconButton}>
-            <ChevronRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        </div>
-        {filters}
-      </div>
+      <CalendarPeriod view={period.type ?? view} title={period.title || initialPeriodTitle(view, activeDate, localDate)} filters={filters} navigate={navigate} />
 
       <GroupCopyMoveDialog
         open={groupCopyMove !== null}
@@ -840,23 +806,9 @@ export function UnifiedCalendar({
       {/* 넓은 화면: FullCalendar 월·주 */}
       {/*
         FullCalendar는 서버에서 그리지 않고 브라우저에서 붙은 뒤에 그린다. 그 사이(새로고침 때 약 0.4초) 달력 자리가 비고
-        아래 내용이 나중에 밀려 내려가지 않게 같은 높이의 빈 판을 둔다.
+        아래 내용이 나중에 밀려 내려가지 않게 같은 기간의 날짜와 시간 축을 먼저 둔다.
       */}
-      <div
-        ref={gridRef}
-        className={cn("fc-custom fc-notion relative hidden", gridDisplay, canQuickCreate && "calendar-can-create")}
-        style={period.type === null ? { minHeight: view === "timeGridWeek" ? (weekHeight ?? WEEK_PLACEHOLDER_CSS_HEIGHT) : MONTH_PLACEHOLDER_HEIGHT } : undefined}
-        aria-label="통합 일정 달력"
-      >
-        {period.type === null ? (
-          <div aria-hidden="true" className="absolute inset-0 grid grid-cols-7 overflow-hidden rounded-lg border border-border">
-            {Array.from({ length: 7 }, (_, index) => (
-              <div key={index} className="border-r border-border p-2 last:border-r-0">
-                <SkeletonBar className="h-3 w-10" />
-              </div>
-            ))}
-          </div>
-        ) : null}
+      <CalendarGridFrame view={view} activeDate={activeDate} today={localDate} gridRef={gridRef} pending={period.type === null} weekHeight={weekHeight} canQuickCreate={canQuickCreate}>
         <FullCalendarGrid
           calendarRef={calendarRef}
           initialView={view}
@@ -891,12 +843,12 @@ export function UnifiedCalendar({
           dayHeaderContent={renderDayHeader}
           allDayText="종일"
           nowIndicator
-          scrollTime="10:00:00"
+          scrollTime={`${calendarHour(WEEK_START_HOUR)}:00`}
           slotLabelContent={renderSlotLabel}
           dayHeaderFormat={DAY_HEADER_FORMAT}
           fixedWeekCount={false}
         />
-      </div>
+      </CalendarGridFrame>
       {hint ? <p className={cn("hidden text-xs text-muted-foreground", gridDisplay)}>{hint}</p> : null}
 
       {/* 좁은 화면: 작은 월 달력과 고른 날 목록(MobileCalendarMonth) */}

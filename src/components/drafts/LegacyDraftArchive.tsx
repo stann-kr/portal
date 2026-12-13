@@ -1,5 +1,7 @@
 "use client";
 
+import { DRAFT_HEADINGS, DraftIntroduction, DraftMessage, DraftSection } from "@/components/notes/DocumentRecordFrame";
+
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Copy, Trash2 } from "lucide-react";
 import { DRAFT_KIND_LABELS, formatSavedAt } from "@/components/auth/LocalDraftManager";
@@ -282,26 +284,22 @@ export function LegacyDraftArchive({
   };
 
   const renderSection = (heading: string, items: ArchiveItem[], loaded: boolean, emptyText: string) => (
-    <section className="flex flex-col gap-3" aria-label={heading}>
-      <h2 className="text-title font-semibold text-foreground">{heading}</h2>
+    <DraftSection heading={heading}>
       {!loaded ? (
         <p className="text-ui text-muted-foreground">초안을 불러오는 중입니다.</p>
       ) : items.length === 0 ? (
-        <p className="border-t border-border pt-4 text-ui text-secondary-foreground">{emptyText}</p>
+        <DraftMessage>{emptyText}</DraftMessage>
       ) : (
         <ul className="flex flex-col border-t border-border" aria-label={heading}>
           {items.map(renderItem)}
         </ul>
       )}
-    </section>
+    </DraftSection>
   );
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="text-body text-secondary-foreground">
-        문서 편집이 실시간 공동 편집으로 바뀌어 예전 초안은 더 이상 편집 화면에 자동으로 뜨지 않습니다. 필요한 내용은 복사해 문서에 붙여 넣으세요.{" "}
-        지금 작성 중인 댓글·제출은 계정 메뉴의 ‘이 기기의 초안’에서 확인하세요.
-      </p>
+      <DraftIntroduction />
 
       {/* 복사 결과와 삭제 뒤 초점이 머무는 자리. */}
       <p ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="sr-only focus:outline-none">
@@ -315,8 +313,8 @@ export function LegacyDraftArchive({
         </div>
       ) : null}
 
-      {renderSection("이 기기에 남은 초안", localItems, localLoaded, "이 기기에 남아 있는 이전 초안이 없습니다.")}
-      {renderSection("계정에 남은 초안", serverItems, true, "계정에 남아 있는 이전 초안이 없습니다.")}
+      {renderSection(DRAFT_HEADINGS.local, localItems, localLoaded, "이 기기에 남아 있는 이전 초안이 없습니다.")}
+      {renderSection(DRAFT_HEADINGS.server, serverItems, true, "계정에 남아 있는 이전 초안이 없습니다.")}
     </div>
   );
 }

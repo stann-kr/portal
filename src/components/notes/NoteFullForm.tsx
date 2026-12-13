@@ -7,10 +7,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { NewNoteStrip } from "./DocumentLayout";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FolderOpen, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { FolderOpen } from "lucide-react";
 import { NoteBreadcrumb, NoteDocumentStrip, NoteGroupShareLine, NoteHistoryLink, NoteProperty, resolveNoteParent } from "./NoteDocumentChrome";
 import { formatGroupLabel, groupNoteShareLine, type StudentLessonGroup } from "@/lib/lesson-group-rules";
 import { PRIVATE_NOTE_GROUP_FIELD } from "@/lib/private-note-continuity";
@@ -177,38 +176,7 @@ export function NoteFullForm({
                   {/* 좁은 화면 위쪽 막대의 뒤로도 노트를 연 화면(returnTo)으로 돌아간다. */}
                   <MobileTopBar title="새 노트" back={{ href: returnTo, label: parent.backLabel }} actions={toolsButton("touch")} />
                   {/* 위쪽 줄(NoteNew 보드): 넓은 화면은 돌아가기·저장 상태·스페이스·휴지통, 좁은 화면은 셸 위쪽 막대가 뒤로를 맡아 상태·휴지통만 둔다. */}
-                  <div className="flex h-11 items-center justify-between gap-3 border-b border-muted px-5 md:sticky md:top-0 md:z-20 md:h-[52px] md:bg-background md:px-6">
-                    <Link
-                      href={returnTo}
-                      aria-disabled={busy}
-                      tabIndex={busy ? -1 : undefined}
-                      className={cn(
-                        "-ml-1 hidden h-8 shrink-0 items-center touch:min-h-11 gap-1.5 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex",
-                        busy && "pointer-events-none opacity-50",
-                      )}
-                      onClick={(event) => {
-                        if (busy) event.preventDefault();
-                      }}
-                    >
-                      <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                      돌아가기
-                    </Link>
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3 md:flex-none md:justify-end">
-                      {status}
-                      <div className="flex shrink-0 items-center gap-3">
-                        {spaceLabel ? <p className="hidden text-xs text-muted-foreground md:block">{spaceLabel}</p> : null}
-                        <span className="hidden md:inline-flex">{toolsButton("sm")}</span>
-                        <Link
-                          href={trashHref}
-                          aria-label="휴지통"
-                          className="-mr-2 inline-flex size-11 items-center justify-center gap-1.5 rounded-touch text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mr-0 md:fine-hover:h-8 md:w-auto md:rounded-md md:px-2.5"
-                        >
-                          <Trash2 className="size-[18px] md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                          <span className="hidden md:inline">휴지통</span>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
+                  <NewNoteStrip returnTo={returnTo} busy={busy} status={status} spaceLabel={spaceLabel} tools={toolsButton("sm")} trashHref={trashHref} />
                 </>
               );
             },

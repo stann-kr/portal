@@ -31,18 +31,8 @@ import { ARCHIVED_ACCOUNT_STATUS } from "@/lib/student-status";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import type { MediaAttachmentKind } from "@/lib/media-lifecycle";
 
-export const ARCHIVED_RECORD_TABS = ["notes", "assignments", "qna", "digging"] as const;
-export type ArchivedRecordTab = (typeof ARCHIVED_RECORD_TABS)[number];
-
-export function resolveArchivedRecordTab(value: string | string[] | undefined): ArchivedRecordTab {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return (ARCHIVED_RECORD_TABS as readonly string[]).includes(raw ?? "") ? (raw as ArchivedRecordTab) : "notes";
-}
-
-export function buildArchivedStudentHref(studentId: string, tab: ArchivedRecordTab = "notes"): string {
-  const base = `/dashboard/admin/students/archived/${encodeURIComponent(studentId)}`;
-  return tab === "notes" ? base : `${base}?tab=${tab}`;
-}
+import type { ArchivedRecordTab } from "./archived-student-routes";
+export { ARCHIVED_RECORD_TABS, resolveArchivedRecordTab, buildArchivedStudentHref, type ArchivedRecordTab } from "./archived-student-routes";
 
 export type ArchivedStudentSummary = {
   id: string;

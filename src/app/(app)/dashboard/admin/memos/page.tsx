@@ -5,6 +5,7 @@
  */
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
+import { MemoPage } from "@/components/lesson/MemoLayout";
 import { AdminMemoBoard } from "@/components/lesson/AdminMemoBoard";
 import { getAdminMemoBoard } from "@/lib/actions/instructorMemos";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -30,15 +31,9 @@ export default async function AdminMemosPage({
   });
 
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <MemoPage>
       <MobileTopBar title="메모" />
-      <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
-        <header className="flex flex-col gap-1 max-md:sr-only">
-          <p className="hidden text-xs text-muted-foreground md:block">나만 보기 · 학생에게 보이지 않음</p>
-          <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">메모</h1>
-        </header>
-        <AdminMemoBoard board={board} actorId={session.user.id} />
-      </div>
-    </div>
+      <AdminMemoBoard board={board} actorId={session.user.id} />
+    </MemoPage>
   );
 }

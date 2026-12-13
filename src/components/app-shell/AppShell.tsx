@@ -1,5 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { LOADING_ROLE_HEADER } from "@/lib/loading-role";
+import { LoadingRoleProvider } from "./LoadingRole";
+import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
 import { LocalDraftAccountBoundary } from "@/components/auth/LocalDraftAccountBoundary";
 import { createDb, createDbContext } from "@/db/client";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
@@ -19,10 +23,11 @@ import { AppSidebar } from "./AppSidebar";
  * 화면이 다른 위치로 옮겨 다시 mount되는 일이 없다. 화면 이동(같은 layout 유지)과 router.refresh는
  * 이미 보인 경계를 fallback으로 되돌리지 않으므로 이 스켈레톤은 첫 진입에만 보인다.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export async function AppShell({ children }: { children: ReactNode }) {
+  const loadingRole = (await headers()).get(LOADING_ROLE_HEADER) === "admin" ? "admin" : "student";
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background text-foreground md:flex-row">
-      <Suspense fallback={<AppShellSkeleton />}>
+      <Suspense fallback={<AppShellSkeleton role={loadingRole} />}>
         <AuthenticatedShell>{children}</AuthenticatedShell>
       </Suspense>
     </div>
@@ -55,8 +60,9 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
         canDeleteAccount={role === "student" && isAccountDeletionEnabled()}
         workCount={workCount}
         guideHidden={guideHidden}
+        pendingPage={<LoadingRoleProvider role={role}><SectionRouteSkeleton /></LoadingRoleProvider>}
       >
-        {children}
+        <LoadingRoleProvider role={role}>{children}</LoadingRoleProvider>
       </AppSidebar>
     </>
   );

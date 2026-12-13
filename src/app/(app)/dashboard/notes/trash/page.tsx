@@ -6,6 +6,7 @@ import { getTrashedGroupNotes, getTrashedPrivateNotes, getTrashGroupChoices } fr
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { NoteTrashActions } from "@/components/notes/NoteTrashActions";
 import {
+  NoteTrashChoice,
   RecordEmpty,
   RecordList,
   RecordPageFrame,
@@ -16,8 +17,6 @@ import { getRequestNow } from "@/lib/request-time";
 import { formatGroupLabel, groupTrashHref } from "@/lib/lesson-group-rules";
 
 export const metadata = { title: "노트 휴지통" };
-
-const DESCRIPTION = "삭제한 노트는 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다.";
 
 /**
  * 노트 휴지통(NotesTrash 보드). 학생 공간(`studentId`, 학생은 자기 것)과, 관리자만 여는 그룹 공간(`groupId`)이 있다.
@@ -38,7 +37,6 @@ export default async function NoteTrashPage({
       ? "/dashboard/admin?section=students"
       : "/dashboard/student?section=workspace&view=all";
   const returnTo = safeReturnPath(query.returnTo, fallback);
-  const back = { href: returnTo, label: "이전 작업으로 돌아가기" };
 
   if (session.user.role === "admin" && query.groupId) {
     const trash = await getTrashedGroupNotes(query.groupId);
@@ -47,12 +45,12 @@ export default async function NoteTrashPage({
     const trashHref = groupTrashHref(trash.group.id, returnTo);
     return (
       <RecordPageFrame
-        width="trash"
-        back={back}
+        kind="note-trash"
+        backHref={returnTo}
         title={`${formatGroupLabel(trash.group.name)} 노트 휴지통`}
         description={trash.group.dissolved
           ? "해제한 그룹의 노트는 되살릴 수 없고, 30일 동안 읽을 수 있습니다. 기한이 지나면 Stann만 영구 삭제할 수 있습니다."
-          : DESCRIPTION}
+          : undefined}
       >
         {trash.notes.length === 0 ? (
           <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
@@ -94,8 +92,8 @@ export default async function NoteTrashPage({
     // 관리자 첫 화면: 학생은 학생 노트 화면에서 고르고, 그룹 노트는 여기서 그룹을 고른다(해제한 그룹 포함).
     const groups = session.user.role === "admin" ? await getTrashGroupChoices() : [];
     return (
-      <RecordPageFrame width="trash" back={back} title="노트 휴지통" description={DESCRIPTION}>
-        <RecordEmpty icon={Trash2}>학생 노트는 학생 노트 화면에서 학생을 고른 뒤 휴지통을 열어 주세요.</RecordEmpty>
+      <RecordPageFrame kind="note-trash" backHref={returnTo}>
+        <NoteTrashChoice />
         {groups.length > 0 ? (
           <nav aria-label="그룹 노트 휴지통" className="flex flex-col gap-2">
             <h2 className="text-ui font-semibold text-foreground">그룹 노트 휴지통</h2>
@@ -126,7 +124,7 @@ export default async function NoteTrashPage({
   const trashHref = `/dashboard/notes/trash?studentId=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <RecordPageFrame width="trash" back={back} title="노트 휴지통" description={DESCRIPTION}>
+    <RecordPageFrame kind="note-trash" backHref={returnTo}>
       {notes.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
       ) : (

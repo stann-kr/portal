@@ -11,8 +11,9 @@ import { getUnifiedItemColor, getUnifiedItemKey, type UnifiedItem } from "@/lib/
 import { eventDayRange } from "@/lib/student-today";
 import { describeRelativeDay, sortDayAgenda } from "@/lib/unified-item-views";
 import { cn } from "@/lib/utils";
-import { CalendarAgendaRow } from "./CalendarAgendaRow";
+import { CalendarAgendaPlaceholder, CalendarAgendaRow } from "./CalendarAgendaRow";
 import {
+  WEEKDAYS,
   formatDayHeading,
   formatMonthTitle,
   getItemDateKey,
@@ -23,8 +24,6 @@ import {
   shiftMonth,
   todayKey as readTodayKey,
 } from "./calendar-dates";
-
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** 여러 날에 걸친 일정을 그 기간의 날마다 놓는다(월 보기 점·고른 날 목록). 노트·과제 등은 한 날짜다. */
 const MAX_SPAN_DAYS = 366;
@@ -106,6 +105,7 @@ export function MobilePeriodBar({
 }
 
 export function MobileMonthView({
+  pending,
   items,
   showSpaceContext,
   onOpenItem,
@@ -116,6 +116,7 @@ export function MobileMonthView({
   showStudentChip = false,
   onVisibleRangeChange,
 }: {
+  pending?: boolean;
   /** 필터와 저장 전 이동이 반영된 항목. */
   items: readonly UnifiedItem[];
   showSpaceContext: boolean;
@@ -231,8 +232,9 @@ export function MobileMonthView({
             </button>
           ) : null}
         </div>
-        {selectedItems.length > 0 ? (
+        {pending || selectedItems.length > 0 ? (
           <ul className="flex flex-col">
+            {pending ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} /> : null}
             {selectedItems.map((item) => (
               <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} onOpen={onOpenItem} />
             ))}

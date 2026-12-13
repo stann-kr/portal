@@ -3,7 +3,7 @@
  * '수강 종료한 학생' 목록의 이름에서 온다. 노트·과제·Q&A·디깅을 복원하지 않고 읽기만 하고, 고치기·추가·삭제는 없다.
  * 관리자이면서 대상이 수강 종료한 학생일 때만 그린다. 수강 중인 학생이면 원래 학생 상세로 보낸다.
  */
-import Link from "next/link";
+import { ArchivedDetailLayout, TABS } from "./ArchivedDetailLayout";
 import { notFound, redirect } from "next/navigation";
 import { Paperclip } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
@@ -13,15 +13,12 @@ import { formatDugOn } from "@/lib/digging-day";
 import { MixAnalysisRating } from "@/components/feedback/MixAnalysisReview";
 import { mediaSourceLabel } from "@/components/player/media-source";
 import { ReplyCard } from "@/components/qna/ReplyCard";
-import { TabPendingMark } from "@/components/ui/tab-pending-mark";
 import { getStudentById } from "@/lib/actions/students";
 import {
-  buildArchivedStudentHref,
   loadArchivedStudentRecords,
   resolveArchivedRecordTab,
   type ArchivedAssignmentRecord,
   type ArchivedDiggingRecord,
-  type ArchivedRecordTab,
 } from "@/lib/archived-student-records";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { formatKstDot } from "@/lib/kst-format";
@@ -29,19 +26,10 @@ import { formatAnalysisClock } from "@/lib/mix-analysis";
 import { getRequestNow } from "@/lib/request-time";
 import { formatTimestamp } from "@/lib/utils/format";
 import { formatTimeRange } from "@/lib/time-range";
-import { ActiveTabRow } from "@/components/ui/active-tab-row";
-import { cn } from "@/lib/utils";
 import { ArchivedRecordRow } from "./ArchivedRecordRow";
 import { ArchivedStudentBanner } from "./ArchivedStudentBanner";
 
 export const metadata = { title: "수강 종료한 학생" };
-
-const TABS: { key: ArchivedRecordTab; label: string; empty: string }[] = [
-  { key: "notes", label: "노트", empty: "노트가 없습니다." },
-  { key: "assignments", label: "과제", empty: "제출한 과제가 없습니다." },
-  { key: "qna", label: "Q&A", empty: "질문이 없습니다." },
-  { key: "digging", label: "디깅", empty: "디깅 기록이 없습니다." },
-];
 
 const PLAYLIST_PROVIDER_LABEL = { beatport: "Beatport", soundcloud: "SoundCloud" } as const;
 
@@ -85,9 +73,6 @@ function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
     </div>
   );
 }
-
-const BREADCRUMB_LINK_CLASS =
-  "inline-flex items-center rounded-sm text-muted-foreground touch:min-h-11 touch:min-w-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function AssignmentBody({ record }: { record: ArchivedAssignmentRecord }) {
   return (
@@ -171,94 +156,53 @@ export default async function ArchivedStudentDetailPage({
   const emptyText = TABS.find((item) => item.key === activeTab)?.empty ?? "";
 
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <div className="flex max-w-[880px] flex-col gap-4 md:mx-auto md:gap-6">
-        <nav aria-label="위치" className="hidden items-center gap-1.5 text-xs md:flex">
-          <Link href="/dashboard/admin?section=students" className={BREADCRUMB_LINK_CLASS}>학생</Link>
-          <span aria-hidden="true" className="text-faint">/</span>
-          <Link href="/dashboard/admin/students/archived" className={BREADCRUMB_LINK_CLASS}>수강 종료한 학생</Link>
-        </nav>
-
-        <header className="flex flex-col gap-2.5">
-          <h1 className="break-words text-xl font-semibold tracking-title text-foreground md:text-2xl md:tracking-display">{student.name}</h1>
-          <ArchivedStudentBanner
-            studentId={student.id}
-            name={student.name}
-            archivedLabel={student.archivedAt ? dot(student.archivedAt) : null}
-          />
-        </header>
-
-        <div className="flex flex-col">
-          <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto border-b border-border text-body">
-            {TABS.map(({ key, label }) => {
-              const isActive = key === activeTab;
-              return (
-                <Link
-                  key={key}
-                  href={buildArchivedStudentHref(student.id, key)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
-                    isActive
-                      ? "font-medium text-foreground after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-foreground"
-                      : "text-muted-foreground hover:text-foreground",
+    <ArchivedDetailLayout
+      activeTab={activeTab}
+      student={student}
+      counts={counts}
+      banner={<ArchivedStudentBanner studentId={student.id} name={student.name} archivedLabel={student.archivedAt ? dot(student.archivedAt) : null} />}
+    >
+      {records.tab === "digging" ? (
+        records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (
+          <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
+        ) : (
+          <DiggingRecords record={records.rows} />
+        )
+      ) : records.rows.length === 0 ? (
+        <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
+      ) : (
+        <ul aria-label={`${TABS.find((item) => item.key === activeTab)?.label ?? ""} 기록`} className="flex flex-col">
+          {records.tab === "notes"
+            ? records.rows.map((note) => (
+                <ArchivedRecordRow key={note.id} title={note.title || "제목 없음"} meta={dot(note.date)}>
+                  {note.contentHtml.trim() ? (
+                    <RichTextContent html={note.contentHtml} className="text-body leading-6" />
+                  ) : (
+                    <p className="text-body text-muted-foreground">내용이 없습니다.</p>
                   )}
-                >
-                  {label}
-                  {isActive ? null : <TabPendingMark />}
-                  <span className="ml-1.5 font-mono text-xs font-normal tabular-nums text-muted-foreground">
-                    <span className="sr-only">, </span>
-                    {counts[key]}
-                    <span className="sr-only">개</span>
-                  </span>
-                </Link>
-              );
-            })}
-          </ActiveTabRow>
-
-          {records.tab === "digging" ? (
-            records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (
-              <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
-            ) : (
-              <DiggingRecords record={records.rows} />
-            )
-          ) : records.rows.length === 0 ? (
-            <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
-          ) : (
-            <ul aria-label={`${TABS.find((item) => item.key === activeTab)?.label ?? ""} 기록`} className="flex flex-col">
-              {records.tab === "notes"
-                ? records.rows.map((note) => (
-                    <ArchivedRecordRow key={note.id} title={note.title || "제목 없음"} meta={dot(note.date)}>
-                      {note.contentHtml.trim() ? (
-                        <RichTextContent html={note.contentHtml} className="text-body leading-6" />
-                      ) : (
-                        <p className="text-body text-muted-foreground">내용이 없습니다.</p>
-                      )}
-                    </ArchivedRecordRow>
-                  ))
-                : records.tab === "assignments"
-                  ? records.rows.map((record) => (
-                      <ArchivedRecordRow key={record.id} title={record.title} meta={dot(record.submittedAt)}>
-                        <AssignmentBody record={record} />
-                      </ArchivedRecordRow>
-                    ))
-                  : records.rows.map((thread) => (
-                      <ArchivedRecordRow key={thread.id} title={thread.title} meta={dot(thread.createdAt)}>
-                        <ul
-                          aria-label="질문과 답변"
-                          // 펼친 칸이 아래 줄을 그으므로 마지막 답변은 줄을 긋지 않는다.
-                          className="flex flex-col [&>li:first-child]:pt-0 [&>li:last-child]:border-b-0 [&>li:last-child]:pb-0"
-                        >
-                          {thread.replies.map((reply) => (
-                            <ReplyCard key={reply.id} reply={reply} />
-                          ))}
-                        </ul>
-                      </ArchivedRecordRow>
-                    ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </div>
+                </ArchivedRecordRow>
+              ))
+            : records.tab === "assignments"
+              ? records.rows.map((record) => (
+                  <ArchivedRecordRow key={record.id} title={record.title} meta={dot(record.submittedAt)}>
+                    <AssignmentBody record={record} />
+                  </ArchivedRecordRow>
+                ))
+              : records.rows.map((thread) => (
+                  <ArchivedRecordRow key={thread.id} title={thread.title} meta={dot(thread.createdAt)}>
+                    <ul
+                      aria-label="질문과 답변"
+                      // 펼친 칸이 아래 줄을 그으므로 마지막 답변은 줄을 긋지 않는다.
+                      className="flex flex-col [&>li:first-child]:pt-0 [&>li:last-child]:border-b-0 [&>li:last-child]:pb-0"
+                    >
+                      {thread.replies.map((reply) => (
+                        <ReplyCard key={reply.id} reply={reply} />
+                      ))}
+                    </ul>
+                  </ArchivedRecordRow>
+                ))}
+        </ul>
+      )}
+    </ArchivedDetailLayout>
   );
 }

@@ -4,7 +4,7 @@
  * 분석 쓰기 화면 맨 위(처음부터 펼침)와 학생 과제 목록 행(피드백이 달려 잠겨도 펼칠 수 있음)에서 쓴다.
  */
 import { RichTextContent } from "@/components/editor/RichTextContent";
-import { cn } from "@/lib/utils";
+import { AssignmentBriefFrame, BRIEF_CONTENT } from "./AssignmentBriefFrame";
 
 export function AssignmentBrief({
   html,
@@ -17,11 +17,8 @@ export function AssignmentBrief({
   className?: string;
 }) {
   return (
-    <details open={open} className={cn("group rounded-lg border border-border", className)}>
-      <summary className="min-h-11 cursor-pointer rounded-lg px-3.5 py-3 text-ui font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        Stann의 과제 설명
-      </summary>
-      <RichTextContent html={html} className="-mt-1 px-3.5 pb-3 text-body leading-[22px] text-secondary-foreground" />
-    </details>
+    <AssignmentBriefFrame open={open} className={className}>
+      <RichTextContent html={html} className={BRIEF_CONTENT} />
+    </AssignmentBriefFrame>
   );
 }

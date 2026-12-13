@@ -18,11 +18,13 @@ function rememberStudent(key: AdminListFilterKey | undefined, studentId: string 
 export function NotesStudentFilter({
   action,
   students,
+  pending,
   selectedStudentId,
   query,
   remember,
 }: {
   action: string;
+  pending?: boolean;
   remember?: AdminListFilterKey;
   students: ReadonlyArray<{ id: string; label: string }>;
   selectedStudentId: string | null;
@@ -44,7 +46,7 @@ export function NotesStudentFilter({
       <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
         <select
           id="all-notes-student-filter"
-          value={value}
+          value={pending ? "pending" : value}
           onChange={(event) => {
             setValue(event.target.value);
             // 서버가 다음 화면을 그리기 전에 기억을 바꿔 "전체 학생"(주소에 student 없음)이 옛 학생으로 돌아가지 않게 한다.
@@ -58,6 +60,7 @@ export function NotesStudentFilter({
           className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
+          {pending ? <option value="pending" disabled>불러오는 중</option> : null}
           {students.map((student) => (
             <option key={student.id} value={student.id}>{student.label}</option>
           ))}

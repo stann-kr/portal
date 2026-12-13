@@ -14,7 +14,8 @@ import { useState, useEffect, useRef, useSyncExternalStore, useId } from "react"
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, FileText, Music, NotebookPen, TriangleAlert, X } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { CalendarHeader, CalendarScope, CalendarTabs, type SegmentValue } from "./CalendarLayout";
 import { Button, buttonClassName } from "@/components/ui/button";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import { getOrSeedColumns } from "@/lib/actions/digging";
@@ -58,7 +59,6 @@ import { NARROW_QUERY, useNarrowViewport } from "@/components/calendar/useNarrow
 import type { CalendarQuickCreateSelection } from "@/lib/calendar-quick-create";
 import { createDaySelection } from "@/lib/unified-item-views";
 import { nextFullHour, toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
-import { cn } from "@/lib/utils";
 import { ADMIN_NOTE_PICKER_HREF } from "@/components/app-shell/navigation";
 
 /**
@@ -99,16 +99,6 @@ type DiggingColumn = {
   columnType: DiggingColumnType;
   options: string | null | undefined;
 };
-
-/** 세그먼트 칸. 월·주는 같은 캘린더 보기(view=calendar) 안의 달력 모양이다. */
-type SegmentValue = "month" | "week" | "daily" | "all";
-
-const SEGMENTS: ReadonlyArray<{ value: SegmentValue; label: string }> = [
-  { value: "month", label: "월" },
-  { value: "week", label: "주" },
-  { value: "daily", label: "일별" },
-  { value: "all", label: "전체" },
-];
 
 /** 이전 버전 캘린더 내부 탭 localStorage 키 */
 const LEGACY_CALENDAR_TAB_STORAGE_KEY = "studentPortal:calendarTab";
@@ -316,8 +306,6 @@ export function CalendarSection({
     && (allStudents ? (studentChoices?.length ?? 0) > 0 : studentId.trim().length > 0);
   const canQuickCreateToday = hasNoteTarget || isStudentWorkspace || canManageLessons;
   const isCalendarFamily = CALENDAR_FAMILY_VIEWS.has(activeTab);
-  // 캘린더 보기의 제목. 과제·커리큘럼 보기는 그 화면이 제목을 그린다.
-  const pageTitle = workspaceRole === "admin" ? "일정" : "캘린더";
   // 관리자 머리의 주 버튼은 "레슨 예약" 하나다. 노트는 칸 선택의 빠른 만들기와 더 보기 메뉴가 맡는다.
   const canShowCreateMenu = workspaceRole === "admin"
     ? canManageLessons
@@ -542,112 +530,65 @@ export function CalendarSection({
     // 줄고 UnifiedCalendar의 ResizeObserver가 달력을 다시 잰다. 그보다 좁으면 패널 자리를 쓰지 않고 모달(서랍·시트)로 연다.
     <SlidePanelDock enabled={dockable} className="flex min-h-full flex-col xl:flex-row xl:items-start" aria-busy={loading}>
       <div className="flex min-w-0 flex-col md:flex-[999_1_560px]">
-        <Tabs
-          value={segmentValue}
-          onValueChange={handleSegmentChange}
-          activationMode="manual"
-          // 주 보기가 화면 영역을 채울 때 달력 말고 나머지 높이를 재는 기준(UnifiedCalendar weekFillHeight).
-          data-calendar-page=""
-          className={cn("flex flex-col", isCalendarFamily && "@container/calendar pb-8 md:gap-5 md:px-[clamp(20px,3vw,40px)] md:pb-10 md:pt-8")}
-        >
+        <CalendarTabs segmentValue={segmentValue} handleSegmentChange={handleSegmentChange} isCalendarFamily={isCalendarFamily}>
           {isCalendarFamily ? (
             <>
               {/* 학생 선택과 보기의 시각·키보드 순서를 맞춘다. 좁은 관리자 본문에서는 레슨 예약을 제목 줄에 둔다. */}
-              <header className={cn(
-                "flex flex-wrap items-center justify-between gap-4 px-5 pt-3 md:px-0 md:pt-0",
-                workspaceRole === "admin" && "md:@max-[920px]/calendar:grid md:@max-[920px]/calendar:grid-cols-[minmax(0,1fr)_auto]",
-              )}>
-                <div className={cn(
-                  "flex w-full min-w-0 flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-center",
-                  workspaceRole === "admin" ? "md:gap-4 md:@max-[920px]/calendar:contents" : "md:gap-x-5 md:gap-y-2",
-                )}>
-                  <h1 className="sr-only text-2xl font-semibold tracking-display md:not-sr-only">{pageTitle}</h1>
-                  <div className={cn(
-                    "flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-x-4",
-                    workspaceRole === "admin" && "md:@max-[920px]/calendar:col-span-2 md:@max-[920px]/calendar:row-start-2",
-                  )}>
-                    {workspaceRole === "admin" && headerSlot ? <div className="min-w-0">{headerSlot}</div> : null}
-                    <TabsList aria-label="보기" className="flex w-full md:inline-flex md:w-auto">
-                      {SEGMENTS.map(({ value, label }) => (
-                        <TabsTrigger
-                          key={value}
-                          value={value}
-                          className={value === "week" ? "hidden md:inline-flex" : undefined}
-                          {...(value === "month" || value === "week"
-                            ? { id: `${calendarPanelId}-tab-${value}`, "aria-controls": calendarPanelId }
-                            : {})}
-                        >
-                          {label}
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  </div>
-                </div>
-
-                {allNotesHref ? (
-                  <Link
-                    href={allNotesHref}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-md px-1 text-ui text-secondary-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
-                  >
-                    <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    전체 노트 보기
-                  </Link>
+              <CalendarHeader
+                workspaceRole={workspaceRole}
+                headerSlot={headerSlot}
+                calendarPanelId={calendarPanelId}
+                allNotesHref={allNotesHref}
+                createAreaRef={createAreaRef}
+              >
+                {canShowCreateMenu ? (
+                  <CreateEntryDropdown
+                    studentId={studentId}
+                    diggingColumns={diggingColumns}
+                    spaceLabel={spaceLabel}
+                    open={createMenuOpen}
+                    onOpenChange={setCreateMenuOpen}
+                    noteCreateHref={workspaceRole === "admin" ? undefined : noteCreateHref}
+                    onOpenQnaPanel={() => setQnaSlideOpen(true)}
+                    canCreateQna={workspaceRole === "admin" ? false : canCreateQna}
+                    canCreateEvent={isStudentWorkspace}
+                    canCreateDigging={isStudentWorkspace}
+                    canCreateLesson={canManageLessons}
+                    lessonStudentChoices={allStudents ? studentChoices : undefined}
+                    lessonGroupChoices={groupChoices}
+                    onSuccess={(item) => {
+                      onAddItem?.(item);
+                      setCreateMenuOpen(false);
+                    }}
+                  />
                 ) : null}
-                <div ref={createAreaRef} className={cn(
-                  "hidden items-center gap-1 md:flex touch:gap-2",
-                  workspaceRole === "admin" && "md:@max-[920px]/calendar:col-start-2 md:@max-[920px]/calendar:row-start-1",
-                )}>
-                  {canShowCreateMenu ? (
-                    <CreateEntryDropdown
-                      studentId={studentId}
-                      diggingColumns={diggingColumns}
-                      spaceLabel={spaceLabel}
-                      open={createMenuOpen}
-                      onOpenChange={setCreateMenuOpen}
-                      noteCreateHref={workspaceRole === "admin" ? undefined : noteCreateHref}
-                      onOpenQnaPanel={() => setQnaSlideOpen(true)}
-                      canCreateQna={workspaceRole === "admin" ? false : canCreateQna}
-                      canCreateEvent={isStudentWorkspace}
-                      canCreateDigging={isStudentWorkspace}
-                      canCreateLesson={canManageLessons}
-                      lessonStudentChoices={allStudents ? studentChoices : undefined}
-                      lessonGroupChoices={groupChoices}
-                      onSuccess={(item) => {
-                        onAddItem?.(item);
-                        setCreateMenuOpen(false);
-                      }}
-                    />
-                  ) : null}
-                  {moreLinks.length > 0 ? (
-                    <DropdownMenu.Root>
-                      <DropdownMenu.Trigger asChild>
-                        <Button type="button" variant="ghost" size="icon" aria-label="더 보기">
-                          <Ellipsis className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                        </Button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content align="end" sideOffset={6} className="portal-menu z-50 w-48 rounded-lg border border-border bg-background p-1 shadow-floating">
-                          {moreLinks.map(({ href, label, Icon }) => (
-                            <DropdownMenu.Item key={href} asChild>
-                              <Link href={href} className="flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted">
-                                <Icon className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
-                                {label}
-                              </Link>
-                            </DropdownMenu.Item>
-                          ))}
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                  ) : null}
-                </div>
-              </header>
+                {moreLinks.length > 0 ? (
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <Button type="button" variant="ghost" size="icon" aria-label="더 보기">
+                        <Ellipsis className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                      </Button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content align="end" sideOffset={6} className="portal-menu z-50 w-48 rounded-lg border border-border bg-background p-1 shadow-floating">
+                        {moreLinks.map(({ href, label, Icon }) => (
+                          <DropdownMenu.Item key={href} asChild>
+                            <Link href={href} className="flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted">
+                              <Icon className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
+                              {label}
+                            </Link>
+                          </DropdownMenu.Item>
+                        ))}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                ) : null}
+              </CalendarHeader>
 
               {loading ? (
                 <p className="mx-5 mt-3 text-xs text-muted-foreground md:mx-0 md:mt-0" role="status">학생 일정을 불러오는 중입니다.</p>
               ) : null}
-              {scopeNotice ? (
-                <div className="mx-5 mt-3 text-xs text-muted-foreground md:mx-0 md:mt-0">{scopeNotice}</div>
-              ) : null}
+              {scopeNotice ? <CalendarScope>{scopeNotice}</CalendarScope> : null}
               {lessonUnavailable && !canManageLessons ? (
                 <div className="mx-5 mt-3 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-touch bg-sidebar py-1.5 pl-3.5 pr-2 md:mx-0 md:mt-0" role="status">
                   <p className="min-w-0 text-ui text-foreground">등록된 수강생이 없습니다. 수강생을 추가하면 레슨을 예약할 수 있습니다.</p>
@@ -777,7 +718,7 @@ export function CalendarSection({
               initialOpenTaskId={initialOpenTaskId}
             />
           ) : null}
-        </Tabs>
+        </CalendarTabs>
 
         {/* 위쪽 막대 +: 오늘 빠른 만들기(학생) */}
         {todayQuickCreate ? (

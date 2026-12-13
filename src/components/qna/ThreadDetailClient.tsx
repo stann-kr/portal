@@ -6,6 +6,7 @@
  */
 "use client";
 
+import { DiscussionHead, THREAD_BODY, ThreadStatusActions } from "@/components/community/DiscussionLayout";
 import { GuideAnchorNote, type QnaGuideAnchorView } from "@/components/qna/GuideAnchorNote";
 import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -36,7 +37,6 @@ import {
   updateThreadStatus,
   type CreateReplyState,
 } from "@/lib/actions/qna";
-import { QNA_STATUS_LABELS } from "@/lib/qna-status";
 import type { QnaStatus } from "@/db/schema";
 import type { MediaAttachmentKind } from "@/lib/media-lifecycle";
 import { isRichTextEmpty } from "@/lib/rich-text";
@@ -59,7 +59,6 @@ const LIFECYCLE_TRIGGER_LABELS: Record<QnaLifecycleKind, string> = {
   purge: QNA_LIFECYCLE_LABELS.purge,
 };
 
-const STATUS_OPTIONS: readonly QnaStatus[] = ["OPEN", "ANSWERED", "CLOSED"];
 
 const REPLY_FIELDS = { attachmentUrl: "", attachmentObjectId: "" };
 
@@ -308,7 +307,7 @@ function ThreadDetailContent({
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-7">
+    <div className={THREAD_BODY}>
       <MobileTopBar title="Q&A" back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
       <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
@@ -339,68 +338,71 @@ function ThreadDetailContent({
         )}
       </nav>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 ref={titleRef} tabIndex={-1} className="break-words text-xl font-semibold tracking-title focus:outline-none md:text-2xl md:tracking-display">{title}</h1>
-          <p className="flex flex-wrap items-center gap-1.5 text-ui text-muted-foreground">
-            <QnaStatusLabel status={currentStatus} />
-            <span aria-hidden="true">·</span>
-            <span>
-              {isAdmin ? (
-                <>
-                  {studentHref ? (
-                    <Link href={studentHref} className="inline-flex items-center rounded-sm touch:min-h-11 touch:min-w-11 text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      {studentName}
-                    </Link>
-                  ) : studentName}
-                  {" · "}
-                </>
-              ) : null}
-              {longDate ? (
-                <>
-                  <span className="md:hidden">{shortDate} 질문</span>
-                  <span className="hidden md:inline">{longDate} 질문</span>
-                </>
-              ) : "작성일 미정"}
-            </span>
-          </p>
-          {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
-        </div>
-        <div className="hidden shrink-0 items-center gap-1 touch:gap-2 md:flex">
-          <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
-          <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>
-            변경 이력
-          </Link>
-          {lifecycleKind === "trash" ? (
-            <Button
-              ref={lifecycleButtonRef}
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={LIFECYCLE_TRIGGER_LABELS.trash}
-              aria-expanded={lifecycle.confirmOpen}
-              disabled={lifecycleDisabled}
-              onClick={(event) => lifecycle.request(event.currentTarget)}
-            >
-              <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
-            </Button>
-          ) : lifecycleKind ? (
-            <Button
-              ref={lifecycleButtonRef}
-              type="button"
-              variant={lifecycleKind === "purge" ? "destructive" : "outline"}
-              aria-expanded={lifecycleKind === "purge" ? lifecycle.confirmOpen : undefined}
-              disabled={lifecycleDisabled}
-              onClick={(event) => lifecycle.request(event.currentTarget)}
-            >
-              {lifecycleKind === "restore"
-                ? <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                : <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />}
-              {LIFECYCLE_TRIGGER_LABELS[lifecycleKind]}
-            </Button>
-          ) : null}
-        </div>
-      </header>
+      <DiscussionHead
+        question
+        titleRef={titleRef}
+        title={title}
+        actions={(
+          <>
+            <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
+            <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>
+              변경 이력
+            </Link>
+            {lifecycleKind === "trash" ? (
+              <Button
+                ref={lifecycleButtonRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={LIFECYCLE_TRIGGER_LABELS.trash}
+                aria-expanded={lifecycle.confirmOpen}
+                disabled={lifecycleDisabled}
+                onClick={(event) => lifecycle.request(event.currentTarget)}
+              >
+                <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              </Button>
+            ) : lifecycleKind ? (
+              <Button
+                ref={lifecycleButtonRef}
+                type="button"
+                variant={lifecycleKind === "purge" ? "destructive" : "outline"}
+                aria-expanded={lifecycleKind === "purge" ? lifecycle.confirmOpen : undefined}
+                disabled={lifecycleDisabled}
+                onClick={(event) => lifecycle.request(event.currentTarget)}
+              >
+                {lifecycleKind === "restore"
+                  ? <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                  : <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />}
+                {LIFECYCLE_TRIGGER_LABELS[lifecycleKind]}
+              </Button>
+            ) : null}
+          </>
+        )}
+      >
+        <p className="flex flex-wrap items-center gap-1.5 text-ui text-muted-foreground">
+          <QnaStatusLabel status={currentStatus} />
+          <span aria-hidden="true">·</span>
+          <span>
+            {isAdmin ? (
+              <>
+                {studentHref ? (
+                  <Link href={studentHref} className="inline-flex items-center rounded-sm touch:min-h-11 touch:min-w-11 text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {studentName}
+                  </Link>
+                ) : studentName}
+                {" · "}
+              </>
+            ) : null}
+            {longDate ? (
+              <>
+                <span className="md:hidden">{shortDate} 질문</span>
+                <span className="hidden md:inline">{longDate} 질문</span>
+              </>
+            ) : "작성일 미정"}
+          </span>
+        </p>
+        {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
+      </DiscussionHead>
 
       <div className="flex flex-col items-start gap-1 empty:hidden">{lifecycle.feedback}</div>
 
@@ -436,32 +438,12 @@ function ThreadDetailContent({
 
       {/* 관리자 상태 변경 */}
       {isAdmin && !isTrashed ? (
-        <div role="group" aria-label="스레드 상태 변경" className="flex flex-wrap items-center gap-3">
-          <span aria-hidden="true" className="text-ui text-secondary-foreground">상태 변경</span>
-          <div className="inline-flex h-12 items-center gap-0.5 rounded-md bg-muted p-0.5 md:fine-hover:h-8">
-            {STATUS_OPTIONS.map((option) => {
-              const isCurrent = currentStatus === option;
-              return (
-                <button
-                  key={option}
-                  onClick={() => handleStatusChange(option)}
-                  type="button"
-                  disabled={!loaded || isCurrent || isPending || isReplyFormBusy}
-                  aria-pressed={isCurrent}
-                  className={cn(
-                    "h-11 rounded-sm px-3 text-ui transition-colors touch:min-w-11 md:fine-hover:h-7 duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:cursor-default",
-                    isCurrent
-                      ? "bg-background font-medium text-foreground shadow-segment"
-                      : "text-secondary-foreground hover:text-foreground disabled:opacity-50",
-                  )}
-                >
-                  {QNA_STATUS_LABELS[option]}
-                </button>
-              );
-            })}
-          </div>
-          {isPending ? <span role="status" className="text-xs text-muted-foreground">변경 중...</span> : null}
-        </div>
+        <ThreadStatusActions
+          currentStatus={currentStatus}
+          onChange={handleStatusChange}
+          disabled={!loaded || isReplyFormBusy}
+          isPending={isPending}
+        />
       ) : null}
       {statusError ? <p role="alert" className="text-ui text-destructive">{statusError}</p> : null}
 

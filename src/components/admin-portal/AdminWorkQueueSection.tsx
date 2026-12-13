@@ -1,5 +1,6 @@
 "use client";
 
+import { LESSON_GRID_CLASS, QUEUE_ROW_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { buildGroupLessonNoteLink, buildLessonNoteLink, LESSON_NOTE_LINK_CLASS }
 import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { ADMIN_WORK_QUEUE_PATH, buildAssignmentQueueHref, buildQnaQueueHref } from "@/lib/admin-work-queue";
-import { ADMIN_ASSIGNMENTS_HREF, buildAdminMemoHref } from "@/components/app-shell/navigation";
+import { buildAdminMemoHref } from "@/components/app-shell/navigation";
 import { kstTodayKey } from "@/lib/assignment-recurrence";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import {
@@ -32,7 +33,6 @@ import { mentionHref } from "@/lib/mentions";
 import { initialOf } from "@/components/qna/qna-display";
 import {
   LEDGER_ADD_ROW_CLASS,
-  LEDGER_HEADER_LINK_CLASS,
   LEDGER_ROW_CLASS,
   LedgerEmptyRow,
   LedgerSection,
@@ -46,10 +46,6 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** 되돌리기 안내. assignmentId가 있으면 그 행의 확인을 되돌릴 수 있고, 오류 안내는 null이다. */
 type AckToast = UndoToastMessage & { assignmentId: string | null };
-
-function formatDay(date: Date) {
-  return formatKst(date, { month: "long", day: "numeric", weekday: "long" });
-}
 
 /** 질문이 답을 기다린 시간: 하루 이상은 일, 그 아래는 시간(1시간 미만은 1시간). */
 function formatWaiting(since: Date | null | undefined, referenceTime: Date): string | null {
@@ -68,15 +64,6 @@ function displayStudent({
 }) {
   return studentName?.trim() || studentEmail?.split("@")[0] || "이름 미등록";
 }
-
-/**
- * 업무함 목록 행(AdminWork·MobileAdminWork 보드): 넓은 화면은 학생(56px) · 제목 · 값 한 줄 52px,
- * 좁은 화면은 제목 아래 학생과 값 두 줄. DOM은 제목 → 학생 → 값 순서로 읽힌다.
- */
-const QUEUE_ROW_CLASS = cn(
-  LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-2 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:gap-x-3 md:px-1 md:py-0",
-);
 
 function QueueRowTitle({ children, truncate = true }: { children: ReactNode; truncate?: boolean }) {
   return (
@@ -291,47 +278,16 @@ export function AdminWorkQueueSection({
     ? queue.upcomingLessons
     : queue.upcomingLessons.slice(0, QUEUE_PREVIEW_COUNT);
   const hiddenUpcomingCount = queue.upcomingLessons.length - visibleUpcomingLessons.length;
-  const metrics = [
-    { label: "미답변 질문", value: queue.metrics.openThreadCount },
-    { label: "피드백 대기", value: queue.metrics.pendingFeedbackCount },
-    { label: "7일 내 레슨", value: queue.metrics.upcomingLessonCount },
-    { label: "전체 학생", value: queue.metrics.studentCount },
-  ];
-
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto">
-        <PushPromptBanner ownerId={pushOwnerId} isAdmin />
-        <header className="flex flex-col gap-1.5 md:gap-2">
-          <p className="font-mono text-xs text-muted-foreground">{formatDay(referenceTime)}</p>
-          <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">오늘 처리할 일</h1>
-          <dl className="mt-[22px] grid grid-cols-2 gap-x-5 border-t border-border md:mt-2 md:flex md:flex-wrap md:gap-x-7 md:gap-y-2 md:border-0">
-            {metrics.map((metric) => (
-              <div
-                key={metric.label}
-                className="flex flex-col gap-0.5 border-b border-muted py-3 md:flex-row md:gap-2 md:border-0 md:py-0 md:text-ui"
-              >
-                <dt className="text-xs text-muted-foreground md:text-ui">{metric.label}</dt>
-                <dd className="font-mono text-xl font-medium tabular-nums text-foreground md:text-ui">{metric.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </header>
-
-        <MentionQueue mentions={mentions} />
-
-        <div className="flex flex-col gap-7 md:flex-row md:flex-wrap md:gap-x-14 md:gap-y-10">
-          <LedgerSection labelledBy="open-qna-heading" className="md:flex-[1_1_400px]">
-            <LedgerSectionHeader
-              id="open-qna-heading"
-              title="미답변 Q&A"
-              count={<span className="md:hidden">{queue.metrics.openThreadCount}</span>}
-              aside={
-                <Link href={buildQnaListHref(WORK_QUEUE_PATH)} className={cn(LEDGER_HEADER_LINK_CLASS, "min-w-11 justify-end")}>
-                  전체 Q&A
-                </Link>
-              }
-            />
+    <WorkQueueLayout
+      referenceTime={referenceTime}
+      data={{
+        metrics: queue.metrics,
+        banner: <PushPromptBanner ownerId={pushOwnerId} isAdmin />,
+        mentions: <MentionQueue mentions={mentions} />,
+        onOpenSchedule,
+        questions: (
+          <>
             {queue.openThreads.length === 0 ? (
               <LedgerEmptyRow>미답변 질문이 없습니다. 현재 모든 질문에 답변했습니다.</LedgerEmptyRow>
             ) : (
@@ -364,19 +320,10 @@ export function AdminWorkQueueSection({
                 미답변 {queue.metrics.openThreadCount}건 모두 보기
               </Link>
             ) : null}
-          </LedgerSection>
-
-          <LedgerSection labelledBy="pending-feedback-heading" className="md:flex-[1_1_400px]">
-            <LedgerSectionHeader
-              id="pending-feedback-heading"
-              title="피드백 대기"
-              count={<span className="md:hidden">{queue.metrics.pendingFeedbackCount}</span>}
-              aside={
-                <Link href={ADMIN_ASSIGNMENTS_HREF} className={cn(LEDGER_HEADER_LINK_CLASS, "min-w-11 justify-end")}>
-                  전체 과제
-                </Link>
-              }
-            />
+          </>
+        ),
+        feedback: (
+          <>
             {queue.pendingAssignments.length === 0 ? (
               <LedgerEmptyRow>피드백 대기가 없습니다. 모든 제출을 처리했습니다.</LedgerEmptyRow>
             ) : (
@@ -425,48 +372,41 @@ export function AdminWorkQueueSection({
                 {showAllPending ? "처음 5건만 보기" : `나머지 ${hiddenPendingCount}건 더 보기`}
               </button>
             ) : null}
-          </LedgerSection>
-        </div>
-
-        <LedgerSection labelledBy="upcoming-lesson-heading">
-          <LedgerSectionHeader
-            id="upcoming-lesson-heading"
-            title="다가오는 레슨"
-            count={<span className="md:hidden">{queue.metrics.upcomingLessonCount}</span>}
-            aside={
-              <button type="button" className={cn(LEDGER_HEADER_LINK_CLASS, "min-w-11 justify-end")} onClick={onOpenSchedule}>
-                일정 열기
+          </>
+        ),
+        lessons: (
+          <>
+            {queue.upcomingLessons.length === 0 ? (
+              <LedgerEmptyRow>7일 이내 레슨이 없습니다. 일정 화면에서 학생별 캘린더를 확인할 수 있습니다.</LedgerEmptyRow>
+            ) : (
+              <ul className={LESSON_GRID_CLASS}>
+                {visibleUpcomingLessons.map((row) => (
+                  <UpcomingLessonItem key={row.id} row={row} referenceTime={referenceTime} lessonNoteIds={lessonNoteIds} />
+                ))}
+              </ul>
+            )}
+            {queue.upcomingLessons.length > QUEUE_PREVIEW_COUNT ? (
+              <button
+                type="button"
+                className={LEDGER_ADD_ROW_CLASS}
+                aria-expanded={showAllUpcoming}
+                onClick={() => setShowAllUpcoming((value) => !value)}
+              >
+                {showAllUpcoming ? "처음 5건만 보기" : `나머지 ${hiddenUpcomingCount}건 더 보기`}
               </button>
-            }
+            ) : null}
+          </>
+        ),
+        toast: (
+          <UndoToast
+            ref={undoButtonRef}
+            toast={ackToast}
+            onUndo={ackToast?.assignmentId ? undoAcknowledge : undefined}
+            onDismiss={dismissToast}
           />
-          {queue.upcomingLessons.length === 0 ? (
-            <LedgerEmptyRow>7일 이내 레슨이 없습니다. 일정 화면에서 학생별 캘린더를 확인할 수 있습니다.</LedgerEmptyRow>
-          ) : (
-            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(400px,100%),1fr))] gap-x-14">
-              {visibleUpcomingLessons.map((row) => (
-                <UpcomingLessonItem key={row.id} row={row} referenceTime={referenceTime} lessonNoteIds={lessonNoteIds} />
-              ))}
-            </ul>
-          )}
-          {queue.upcomingLessons.length > QUEUE_PREVIEW_COUNT ? (
-            <button
-              type="button"
-              className={LEDGER_ADD_ROW_CLASS}
-              aria-expanded={showAllUpcoming}
-              onClick={() => setShowAllUpcoming((value) => !value)}
-            >
-              {showAllUpcoming ? "처음 5건만 보기" : `나머지 ${hiddenUpcomingCount}건 더 보기`}
-            </button>
-          ) : null}
-        </LedgerSection>
-      </div>
-      <UndoToast
-        ref={undoButtonRef}
-        toast={ackToast}
-        onUndo={ackToast?.assignmentId ? undoAcknowledge : undefined}
-        onDismiss={dismissToast}
-      />
-    </div>
+        ),
+      }}
+    />
   );
 }
 

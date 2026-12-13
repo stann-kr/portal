@@ -8,6 +8,8 @@
  */
 "use client";
 
+import { DIGGING_DAY_ACTION, DIGGING_DAY_HEAD, DIGGING_DAY_ROW, DiggingDays } from "@/components/admin/StudentTabLayout";
+
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -31,8 +33,6 @@ import { diggingFeedbackAnchorId } from "@/lib/student-space-routes";
 
 const TEXTAREA_CLASS =
   "w-full resize-y rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm";
-const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8";
 
 function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): string {
   const parts = [
@@ -114,8 +114,7 @@ export function DiggingFeedbackPanel({
   };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <SectionHeader title="디깅한 날 · 피드백" titleId={headingId} count={days.length} />
+    <DiggingDays headingId={headingId} count={days.length}>
       {error ? <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
       {days.length === 0 ? (
         <p className="rounded-lg border border-muted px-4 py-8 text-center text-ui text-muted-foreground">
@@ -127,8 +126,8 @@ export function DiggingFeedbackPanel({
             const label = formatDiggingDay(day.dugOn);
             const isEditing = editing === day.dugOn;
             return (
-              <li key={day.dugOn} id={diggingFeedbackAnchorId(day.dugOn)} className="flex scroll-mt-24 flex-col gap-3 border-b border-muted py-3">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <li key={day.dugOn} id={diggingFeedbackAnchorId(day.dugOn)} className={DIGGING_DAY_ROW}>
+                <div className={DIGGING_DAY_HEAD}>
                   <h3 className="text-body font-semibold">{label}</h3>
                   <span className="font-mono text-xs text-muted-foreground">{dayCounts(day)}</span>
                   <span className="flex-1" />
@@ -137,7 +136,7 @@ export function DiggingFeedbackPanel({
                       <button
                         type="button"
                         onClick={() => { setEditing(day.dugOn); setError(null); }}
-                        className={TEXT_ACTION_CLASS}
+                        className={DIGGING_DAY_ACTION}
                       >
                         {day.feedback ? "고치기" : "피드백 남기기"}<span className="sr-only">: {label}</span>
                       </button>
@@ -147,7 +146,7 @@ export function DiggingFeedbackPanel({
                           disabled={isDeleting}
                           aria-expanded={deleteConfirm.value === day.dugOn}
                           onClick={(event) => deleteConfirm.request(event.currentTarget, day.dugOn)}
-                          className={`${TEXT_ACTION_CLASS} text-destructive hover:text-destructive`}
+                          className={`${DIGGING_DAY_ACTION} text-destructive hover:text-destructive`}
                         >
                           지우기<span className="sr-only">: {label} 피드백</span>
                         </button>
@@ -181,7 +180,7 @@ export function DiggingFeedbackPanel({
           })}
         </ul>
       )}
-    </section>
+    </DiggingDays>
   );
 }
 

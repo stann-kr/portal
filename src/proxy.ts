@@ -6,13 +6,31 @@
  * profile 존재·현재 role 검증은 각 server entry의 active-profile gate가 담당한다.
  */
 import NextAuth from "next-auth";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { LOADING_ROLE_HEADER } from "./lib/loading-role";
 import { authConfig } from "./auth.config";
 import { withoutSessionRefreshOnMutation } from "./lib/middleware-session-cookie";
 import { SESSION_SCOPE_COOKIE, withBrowserScopedSessionCookies } from "./lib/session-persistence";
 
 // `export default auth`로 쓰던 middleware 형태다. auth overload 타입은 이 호출 형태를 표현하지 않는다.
-const authProxy = NextAuth(authConfig).auth as unknown as (
+const authProxy = NextAuth({
+  ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async authorized(params) {
+      const result = await authConfig.callbacks.authorized(params);
+      const { request, auth } = params;
+      // 기존 허용·차단·redirect를 그대로 따른다. 첫 HTML의 글자와 배치에만 쓸 역할을
+      // 요청에 덮어쓴다. 실제 사용자와 권한은 AppShell과 각 page가 DB에서 다시 판정한다.
+      if (result !== true || request.method !== "GET" || !/^\/(?:dashboard|community)(?:\/|$)/u.test(request.nextUrl.pathname)) {
+        return result;
+      }
+      const headers = new Headers(request.headers);
+      headers.set(LOADING_ROLE_HEADER, auth?.user?.role === "admin" ? "admin" : "student");
+      return NextResponse.next({ request: { headers } });
+    },
+  },
+}).auth as unknown as (
   request: NextRequest,
   event: NextFetchEvent,
 ) => Promise<Response>;

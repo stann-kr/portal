@@ -55,12 +55,14 @@ function describedBy(...ids: (string | null)[]): string | undefined {
 
 export function PasswordChangeForm({
   variant = "change",
+  inactive = false,
   onDone,
   onCancel,
   onBusyChange,
   accountEmail = null,
 }: {
   variant?: PasswordChangeVariant;
+  inactive?: boolean;
   onDone: () => void;
   /** 대화상자의 취소 버튼. 없으면 취소 버튼을 그리지 않는다. */
   onCancel?: () => void;
@@ -149,7 +151,7 @@ export function PasswordChangeForm({
   }
 
   return (
-    <form action={action} className="flex flex-col gap-4" aria-busy={pending}>
+    <form action={inactive ? undefined : action} className="flex flex-col gap-4" aria-busy={pending}>
       <PasswordManagerUsername value={accountEmail} />
       {(Object.keys(labels) as ChangePasswordField[]).map((field) => {
         const inputId = `${baseId}-${field}`;

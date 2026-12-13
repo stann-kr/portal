@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Lock } from "lucide-react";
 import { InstructorLessonPanel, type InstructorLessonPanelProps } from "@/components/lesson/InstructorLessonPanel";
 import { RecordingDock } from "@/components/lesson/RecordingDock";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { LessonToolsButton } from "./LessonToolsButton";
+import { LessonColumns } from "./DocumentLayout";
 
 /** 관리자 화면에서만 서버가 넘기는 수업 도구 값. 노트 id는 화면(새 노트·문서)이 정한다. */
 export type NoteInstructorTools = Omit<InstructorLessonPanelProps, "noteId" | "actorId" | "open" | "onClose" | "onOpen">;
@@ -49,27 +48,13 @@ export function NoteLessonFrame({
   }, [hasTools]);
 
   const toolsButton: NoteLessonToolsButton = (size) => instructor ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size={size}
-      className="xl:hidden"
-      aria-expanded={toolsOpen}
-      onClick={() => setToolsOpen((open) => !open)}
-    >
-      <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-      {/* 좁은 위쪽 막대는 아이콘만 둔다. */}
-      <span className={size === "touch" ? "sr-only" : undefined}>수업 도구</span>
-    </Button>
+    <LessonToolsButton size={size} open={toolsOpen} onToggle={() => setToolsOpen((open) => !open)} />
   ) : null;
   return (
     <div ref={frameRef} className="contents [--lesson-live-height:7rem] touch:[--lesson-live-height:8.125rem]">
-      <div className="xl:flex xl:items-start">
-        {/* 좁은 화면은 아래 고정 수업 막대만큼 본문 끝을 띄운다. */}
-        <div ref={contentRef} className={cn("min-w-0 xl:flex-1", instructor && "max-xl:pb-[var(--lesson-live-height)]")}>
-          {children(toolsButton)}
-        </div>
-        {instructor ? (
+      <LessonColumns
+        contentRef={contentRef}
+        tools={instructor ? (
           <InstructorLessonPanel
             {...instructor}
             noteId={noteId}
@@ -79,7 +64,9 @@ export function NoteLessonFrame({
             onOpen={() => setToolsOpen(true)}
           />
         ) : null}
-      </div>
+      >
+        {children(toolsButton)}
+      </LessonColumns>
       {/* 본문의 녹음 링크와 [시점]으로 수업 녹음을 다시 듣는다. 재생 칸은 찾는 범위(contentRef) 밖에 둔다. */}
       <RecordingDock
         rootRef={contentRef}

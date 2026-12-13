@@ -1,108 +1,121 @@
-/**
- * 화면 모양별 스켈레톤 종류와 주소 → 종류 대응. 각 route의 loading.tsx와
- * 첫 진입 때 셸 자리 스켈레톤(AppShell)이 같은 대응을 쓰도록 한곳에 둔다.
- */
-export type RouteSkeletonKind =
-  | "generic"
-  | "work-queue"
-  | "today"
-  | "student-detail"
-  | "assignment-list"
-  | "student-assignments"
-  | "digging-list"
-  | "archived-students"
-  | "memos"
-  | "record-list"
-  | "record-list-narrow"
-  | "history"
-  | "thread-list"
-  | "document"
-  | "editor"
-  | "form"
-  | "form-narrow"
-  | "form-wide"
-  | "board"
-  | "assignment"
-  | "calendar"
-  | "calendar-admin"
-  | "guide-index"
-  | "guide-page"
-  | "auth"
-  | "privacy"
-  | "lesson-info";
+import { resolvePortalLocation } from "@/lib/portal-location";
 
-const ID = "[^/]+";
+/** 주소를 실제 화면에 대응시킨다. 같은 너비여도 제목·버튼·데이터 칸이 다르면 다른 화면이다. */
+export const ROUTE_SKELETON_LABELS = {
+  "generic": "화면을 불러오는 중",
+  "work-queue": "업무함을 불러오는 중",
+  "today": "오늘 할 일을 불러오는 중",
+  "students": "학생 목록을 불러오는 중",
+  "student-detail": "학생 정보를 불러오는 중",
+  "student-notes": "학생 노트를 불러오는 중",
+  "archived-detail": "수강 종료한 학생 정보를 불러오는 중",
+  "assignment-list": "과제를 불러오는 중",
+  "student-assignments": "과제를 불러오는 중",
+  "digging-list": "디깅 기록을 불러오는 중",
+  "archived-students": "수강 종료한 학생을 불러오는 중",
+  "memos": "메모를 불러오는 중",
+  "all-notes": "전체 노트를 불러오는 중",
+  "notes": "노트 목록을 불러오는 중",
+  "new-note": "새 노트를 불러오는 중",
+  "pick-note": "노트 작성 대상을 불러오는 중",
+  "pick-assignment": "과제 대상을 불러오는 중",
+  "note": "노트를 불러오는 중",
+  "drafts": "이전 초안 보관함을 불러오는 중",
+  "qna": "Q&A를 불러오는 중",
+  "qna-thread": "질문을 불러오는 중",
+  "new-question": "새 질문을 불러오는 중",
+  "community": "커뮤니티를 불러오는 중",
+  "post": "게시물을 불러오는 중",
+  "new-post": "새 게시물을 불러오는 중",
+  "note-history": "노트 변경 이력을 불러오는 중",
+  "qna-history": "Q&A 변경 이력을 불러오는 중",
+  "post-history": "게시물 변경 이력을 불러오는 중",
+  "guide-history": "가이드 변경 이력을 불러오는 중",
+  "note-trash": "노트 휴지통을 불러오는 중",
+  "qna-trash": "Q&A 휴지통을 불러오는 중",
+  "post-trash": "게시물 휴지통을 불러오는 중",
+  "guide-trash": "가이드 휴지통을 불러오는 중",
+  "student-new": "수강생 추가를 불러오는 중",
+  "operations": "운영 도구를 불러오는 중",
+  "calendar-sync": "캘린더 동기화를 불러오는 중",
+  "categories": "커뮤니티 채널을 불러오는 중",
+  "board": "디깅 보드를 불러오는 중",
+  "assignment": "과제를 불러오는 중",
+  "analysis": "믹스셋 분석을 불러오는 중",
+  "calendar": "일정을 불러오는 중",
+  "calendar-admin": "일정을 불러오는 중",
+  "guide-page": "가이드를 불러오는 중",
+  "guide-edit": "가이드 편집을 불러오는 중",
+  "login": "로그인을 불러오는 중",
+  "password": "새 비밀번호 설정을 불러오는 중",
+  "invite": "가입을 불러오는 중",
+  "privacy": "개인정보 처리방침을 불러오는 중",
+  "lesson-info": "레슨 안내를 불러오는 중",
+} as const;
 
-/** 더 구체적인 주소가 먼저 온다. 첫 번째로 맞는 규칙을 쓴다. */
-const ROUTE_SKELETON_RULES: ReadonlyArray<[pattern: RegExp, kind: RouteSkeletonKind]> = [
-  [/^\/dashboard\/admin\/students\/new$/u, "form-narrow"],
+export type RouteSkeletonKind = keyof typeof ROUTE_SKELETON_LABELS;
+
+const ROUTES: ReadonlyArray<[RegExp, RouteSkeletonKind]> = [
+  [/^\/dashboard\/admin\/students\/new$/u, "student-new"],
   [/^\/dashboard\/admin\/students\/archived$/u, "archived-students"],
+  [/^\/dashboard\/admin\/students\/archived\/[^/]+$/u, "archived-detail"],
+  [/^\/dashboard\/admin\/students\/[^/]+\/notes\/new$/u, "new-note"],
+  [/^\/dashboard\/admin\/students\/[^/]+\/notes$/u, "student-notes"],
+  [/^\/dashboard\/admin\/students\/[^/]+(?:\/digging)?$/u, "student-detail"],
   [/^\/dashboard\/admin\/assignments$/u, "assignment-list"],
+  [/^\/dashboard\/admin\/assignments\/new$/u, "pick-assignment"],
   [/^\/dashboard\/admin\/digging$/u, "digging-list"],
-  [new RegExp(`^/dashboard/admin/students/${ID}/notes/new$`, "u"), "editor"],
-  [new RegExp(`^/dashboard/admin/students/${ID}/notes$`, "u"), "record-list"],
-  [/^\/dashboard\/admin\/notes$/u, "record-list"],
-  // 새 노트·과제 내기 대상 고르기(그룹·학생 목록).
-  [/^\/dashboard\/admin\/(?:notes|assignments)\/new$/u, "record-list-narrow"],
-  [new RegExp(`^/dashboard/admin/students/${ID}(?:/.*)?$`, "u"), "student-detail"],
-  [/^\/dashboard\/admin\/(?:operations|calendar-sync)$/u, "form"],
-  [/^\/dashboard\/admin\/categories$/u, "form-wide"],
+  [/^\/dashboard\/admin\/notes$/u, "all-notes"],
+  [/^\/dashboard\/admin\/notes\/new$/u, "pick-note"],
+  [/^\/dashboard\/admin\/operations$/u, "operations"],
+  [/^\/dashboard\/admin\/calendar-sync$/u, "calendar-sync"],
+  [/^\/dashboard\/admin\/categories$/u, "categories"],
   [/^\/dashboard\/admin\/memos$/u, "memos"],
-  [/^\/dashboard\/admin(?:\/.*)?$/u, "work-queue"],
-  [new RegExp(`^/dashboard/student/assignments/(?:analysis/)?${ID}$`, "u"), "assignment"],
+  [/^\/dashboard\/student\/assignments\/analysis\/[^/]+$/u, "analysis"],
+  [/^\/dashboard\/student\/assignments\/[^/]+$/u, "assignment"],
+  [/^\/dashboard\/student\/assignments$/u, "student-assignments"],
+  [/^\/dashboard\/student\/curriculum$/u, "calendar"],
   [/^\/dashboard\/student\/digging$/u, "board"],
-  [/^\/dashboard\/student\/notes\/new$/u, "editor"],
-  [/^\/dashboard\/student\/notes$/u, "record-list"],
-  [/^\/dashboard\/student(?:\/.*)?$/u, "today"],
-  [/^\/dashboard\/notes\/trash$/u, "history"],
-  [new RegExp(`^/dashboard/notes/${ID}/history$`, "u"), "history"],
-  [new RegExp(`^/dashboard/notes/${ID}$`, "u"), "document"],
-  [/^\/dashboard\/drafts$/u, "record-list-narrow"],
-  [/^\/dashboard\/qna\/new$/u, "editor"],
-  [/^\/dashboard\/qna\/trash$/u, "history"],
-  [new RegExp(`^/dashboard/qna/${ID}/history$`, "u"), "history"],
-  [new RegExp(`^/dashboard/qna/${ID}$`, "u"), "document"],
-  [/^\/dashboard\/qna$/u, "thread-list"],
-  [/^\/dashboard\/guide\/trash$/u, "history"],
-  [new RegExp(`^/dashboard/guide/${ID}/history$`, "u"), "history"],
-  [new RegExp(`^/dashboard/guide/${ID}/edit$`, "u"), "editor"],
-  [new RegExp(`^/dashboard/guide/${ID}$`, "u"), "guide-page"],
-  [/^\/dashboard\/guide$/u, "guide-page"],
-  [/^\/community\/new$/u, "editor"],
-  [/^\/community\/trash$/u, "history"],
-  [new RegExp(`^/community/${ID}/history$`, "u"), "history"],
-  [new RegExp(`^/community/${ID}$`, "u"), "document"],
-  [/^\/community$/u, "thread-list"],
-  [/^\/(?:login|invite|account\/password)$/u, "auth"],
+  [/^\/dashboard\/student\/notes\/new$/u, "new-note"],
+  [/^\/dashboard\/student\/notes$/u, "notes"],
+  [/^\/dashboard\/notes\/trash$/u, "note-trash"],
+  [/^\/dashboard\/notes\/[^/]+\/history$/u, "note-history"],
+  [/^\/dashboard\/notes\/[^/]+$/u, "note"],
+  [/^\/dashboard\/drafts$/u, "drafts"],
+  [/^\/dashboard\/qna\/new$/u, "new-question"],
+  [/^\/dashboard\/qna\/trash$/u, "qna-trash"],
+  [/^\/dashboard\/qna\/[^/]+\/history$/u, "qna-history"],
+  [/^\/dashboard\/qna\/[^/]+$/u, "qna-thread"],
+  [/^\/dashboard\/qna$/u, "qna"],
+  [/^\/dashboard\/guide\/trash$/u, "guide-trash"],
+  [/^\/dashboard\/guide\/[^/]+\/history$/u, "guide-history"],
+  [/^\/dashboard\/guide\/[^/]+\/edit$/u, "guide-edit"],
+  [/^\/dashboard\/guide(?:\/[^/]+)?$/u, "guide-page"],
+  [/^\/community\/new$/u, "new-post"],
+  [/^\/community\/trash$/u, "post-trash"],
+  [/^\/community\/[^/]+\/history$/u, "post-history"],
+  [/^\/community\/[^/]+$/u, "post"],
+  [/^\/community$/u, "community"],
+  [/^\/login$/u, "login"],
+  [/^\/invite$/u, "invite"],
+  [/^\/account\/password$/u, "password"],
   [/^\/privacy$/u, "privacy"],
   [/^\/lesson$/u, "lesson-info"],
 ];
 
-/**
- * 같은 주소에서 `?section=`·`?view=`로 화면이 바뀌는 포탈 첫 화면(관리자 업무함·학생·일정, 학생 홈·캘린더·과제)은
- * 주소만으로 모양을 고르면 다른 화면의 스켈레톤이 먼저 보인다. query까지 보고 고른다.
- */
-function resolveSectionSkeletonKind(path: string, search: URLSearchParams): RouteSkeletonKind | null {
-  const section = search.get("section");
-  if (path === "/dashboard/admin") {
-    if (section === "schedule") return "calendar-admin";
-    if (section === "students") return "record-list-narrow";
-    return null;
-  }
-  if (path === "/dashboard/student" && section === "workspace") {
-    const view = search.get("view");
-    if (view === "assignments") return "student-assignments";
-    return view === "curriculum" ? "record-list-narrow" : "calendar";
-  }
-  return null;
-}
-
 export function resolveRouteSkeletonKind(pathname: string, search: URLSearchParams | string = ""): RouteSkeletonKind {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
-  const sectionKind = resolveSectionSkeletonKind(path, typeof search === "string" ? new URLSearchParams(search) : search);
-  if (sectionKind) return sectionKind;
-  for (const [pattern, kind] of ROUTE_SKELETON_RULES) {
-    if (pattern.test(path)) return kind;
+  const path = pathname.replace(/\/+$/u, "");
+  if (path === "/dashboard/admin" || path === "/dashboard/student") {
+    const params = typeof search === "string" ? new URLSearchParams(search) : search;
+    const role = path === "/dashboard/admin" ? "admin" : "student";
+    const { section, view } = resolvePortalLocation(role, {
+      section: params.get("section") ?? undefined,
+      view: params.get("view") ?? undefined,
+    });
+    if (section === "schedule") return "calendar-admin";
+    if (section === "students") return "students";
+    if (section === "workspace") return view === "assignments" ? "student-assignments" : "calendar";
+    return role === "admin" ? "work-queue" : "today";
   }
-  return "generic";
+  return ROUTES.find(([pattern]) => pattern.test(path))?.[1] ?? "generic";
 }

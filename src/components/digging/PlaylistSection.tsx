@@ -12,13 +12,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { ExternalLink, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Play, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction, type ConfirmActionState } from "@/components/ui/confirm-action";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { Input } from "@/components/ui/input";
-import { SectionHeader } from "@/components/ui/section-header";
+import { PlaylistImportButton, PlaylistLayout, PLAYLIST_ACTIONS, PLAYLIST_ROW, TEXT_ACTION_CLASS } from "./DiggingLayout";
 import { SoundCloudPlayer } from "@/components/player/SoundCloudPlayer";
 import { PlaylistTrackImport, type DiggingTrackImportBoard } from "@/components/digging/PlaylistTrackImport";
 import {
@@ -56,9 +56,6 @@ const TEXTAREA_CLASS =
 // 좁은 화면 44px 터치 대상, 넓은 화면 32px 아이콘 버튼.
 const ROW_ACTION_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
-const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center gap-1.5 rounded-touch px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8 md:rounded-md";
-
 /** 서버 목록과 같은 순서: 디깅한 날 최근 순, 같은 날은 최근 등록순. */
 function sortPlaylists(playlists: DiggingPlaylist[]): DiggingPlaylist[] {
   return [...playlists].sort((a, b) => (
@@ -207,25 +204,14 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
   };
 
   return (
-    <section ref={sectionRef} tabIndex={-1} aria-labelledby={headingId} className="flex flex-col gap-3 outline-none">
-      <SectionHeader
-        title="플레이리스트"
-        titleId={headingId}
-        count={playlists.length}
-        className="max-md:min-h-11 max-md:justify-center max-md:pb-0"
-        action={!adding ? (
-          <button
-            ref={addButtonRef}
-            type="button"
-            onClick={() => { setAdding(true); setMutationError(""); }}
-            className={TEXT_ACTION_CLASS}
-          >
-            <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            플레이리스트 추가
-          </button>
-        ) : null}
-      />
-
+    <PlaylistLayout
+      sectionRef={sectionRef}
+      headingId={headingId}
+      count={playlists.length}
+      adding={adding}
+      addButtonRef={addButtonRef}
+      onAdd={() => { setAdding(true); setMutationError(""); }}
+    >
       {adding ? (
         <PlaylistCreateForm
           studentId={studentId}
@@ -255,20 +241,15 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
             const importing = trackImport !== undefined && importingId === playlist.id;
             const importId = `${headingId}-import-${playlist.id}`;
             const importToggle = trackImport ? (
-              <button
-                id={`${importId}-toggle`}
-                type="button"
-                aria-expanded={importing}
-                aria-controls={importing ? importId : undefined}
-                onClick={(event) => requestImport(importing ? null : playlist.id, event.currentTarget)}
-                className={cn(TEXT_ACTION_CLASS, "aria-expanded:bg-muted aria-expanded:font-medium aria-expanded:text-foreground")}
-              >
-                트랙 가져오기
-                <span className="sr-only">: {name}</span>
-              </button>
+              <PlaylistImportButton
+                importId={importId}
+                name={name}
+                importing={importing}
+                onRequest={(trigger) => requestImport(importing ? null : playlist.id, trigger)}
+              />
             ) : null;
             return (
-              <li key={playlist.id} className="flex flex-col gap-3 border-b border-muted py-3">
+              <li key={playlist.id} className={PLAYLIST_ROW}>
                 {editing ? (
                   <PlaylistEditForm
                     studentId={studentId}
@@ -304,7 +285,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                         <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p>
                       ) : null}
                       {playlist.provider === "soundcloud" ? (
-                        <div className="-ml-2 flex flex-wrap items-center gap-1">
+                        <div className={PLAYLIST_ACTIONS}>
                           <button
                             type="button"
                             aria-expanded={playing}
@@ -331,7 +312,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                           {importToggle}
                         </div>
                       ) : importToggle ? (
-                        <div className="-ml-2 flex flex-wrap items-center gap-1">{importToggle}</div>
+                        <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center">
@@ -394,7 +375,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
         </ul>
       )}
       <UndoToast ref={undoButtonRef} toast={undoToast} onUndo={undoDelete} onDismiss={() => setUndoToast(null)} />
-    </section>
+    </PlaylistLayout>
   );
 }
 

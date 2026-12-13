@@ -535,6 +535,51 @@ async function chooseUploadFile() {
   await act(async () => input.dispatchEvent(new browser.Event("change", { bubbles: true })));
 }
 
+test("앱 내부 이동에서 본문과 loading이 모두 없을 때만 같은 자리의 대기 화면을 한 번 표시한다", async (context) => {
+  const { RouteContentSlot } = await import("@/components/ui/route-content-slot");
+  const slot = (children: React.ReactNode) => (
+    <RouteContentSlot className="check-route-slot" fallback={<span role="status">대기</span>}>
+      {children}
+    </RouteContentSlot>
+  );
+  let show: (phase: "previous" | "empty" | "pending" | "next") => void = () => {};
+  function Route() {
+    const [phase, setPhase] = useState("previous");
+    show = setPhase;
+    if (phase === "empty") return null;
+    if (phase === "pending") return <span role="status">경로 대기</span>;
+    return <input defaultValue={phase} />;
+  }
+  const root = await render(context, slot(<Route />));
+  const element = browser.document.querySelector(".check-route-slot")!;
+  const move = async (phase: Parameters<typeof show>[0]) => {
+    await act(async () => show(phase));
+    // 이 테스트는 라우터 쪽 자식만 갱신한다. DOM 감시와 React 반영이 모두 끝난 시점을 기다린다.
+    // 전체 통합 묶음의 부하에서는 관찰 콜백이 늦게 올 수 있어 횟수 대신 시간으로 기다린다.
+    const deadline = Date.now() + 5000;
+    while (Boolean(element.querySelector("[data-route-gap]")) !== (phase === "empty") && Date.now() < deadline) {
+      await settle();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+  };
+  assert.equal(element.querySelector("[role=status]"), null);
+  await move("empty");
+  assert.equal(element.textContent, "대기", element.outerHTML);
+  assert.equal(element.querySelectorAll("[role=status]").length, 1);
+  await move("pending");
+  assert.equal(element.textContent, "경로 대기");
+  assert.equal(element.querySelectorAll("[role=status]").length, 1);
+  await move("empty");
+  assert.equal(element.textContent, "대기", element.outerHTML);
+  await move("next");
+  const input = element.querySelector("input")!;
+  input.value = "저장 전";
+  await act(async () => root.render(slot(<Route />)));
+  assert.equal(element.querySelector("input"), input);
+  assert.equal(input.value, "저장 전");
+  assert.equal(element.querySelector("[data-route-gap]"), null);
+});
+
 test("FullEditor는 고른 이미지를 Worker 경로로 올린 뒤 본문에 업로드 주소로 넣고 형식·크기 문제를 알린다", { concurrency: false }, async (context) => {
   const imageId = "30000000-0000-4000-8000-000000000001";
   const changes: string[] = [];
@@ -1713,6 +1758,7 @@ test("calendar views share one 월·주·일별·전체 segment on the server an
   const markup = browser.document.createElement("div");
   markup.innerHTML = renderToString(<StudentPortalClient
     initialLocation={resolvePortalLocation("student", { section: "workspace", view: "calendar" })}
+    deepLink={{ initialOpenTaskId: null, calendarDate: "2024-02-13", calendarItemKey: null }}
     announcements={[]} unifiedItems={[]} curriculumModules={[]} assignments={[]}
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />);
@@ -1721,7 +1767,7 @@ test("calendar views share one 월·주·일별·전체 segment on the server an
   assert.equal(markup.querySelector('[role="tab"][aria-selected="true"]')?.textContent, "월", "학생 캘린더는 월 보기로 시작한다");
   assert.equal(markup.querySelector('[aria-label="달력 보기"]'), null, "달력 안의 월/주/목록 전환은 세그먼트로 합쳤다");
   assert.equal(markup.querySelector(".fc-list"), null);
-  assert.equal(markup.querySelector("[data-calendar-title]")?.textContent, "", "기간 제목은 달력이 실제 기간을 알린 뒤 채운다");
+  assert.equal(markup.querySelector("[data-calendar-title]")?.textContent, "2024년 2월", "달력이 준비되기 전에도 주소가 지정한 기간을 표시한다");
   assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("새로 만들기")));
 });
 

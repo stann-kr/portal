@@ -5,7 +5,9 @@
  * 각 탭은 서버에서 데이터를 병렬 fetch하여 렌더링.
  */
 import { Suspense } from "react";
-import { SkeletonBlock, SkeletonRegion } from "@/components/ui/skeleton";
+import { StudentTabLoading } from "@/components/admin/StudentTabLoading";
+import { DIGGING_TAB_BODY, SubmittedTasksHeader } from "@/components/admin/StudentTabLayout";
+import { TrackHeading } from "@/components/digging/DiggingLayout";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { FileText, Lock, Play } from "lucide-react";
@@ -38,16 +40,15 @@ import { SUBMISSION_REVIEW_PORTAL_STATUS } from "@/lib/portal-status";
 import { formatKstShortDate } from "@/lib/kst-format";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import { buildAdminStudentNotesHref } from "@/components/admin/StudentDetailTabs";
+import { StudentDetailLayout } from "@/components/admin/StudentDetailLayout";
 import { StudentDetailHead } from "@/components/admin/StudentDetailHead";
 import { OverviewTab } from "@/components/admin/OverviewTab";
 import { DiggingBoard } from "@/components/digging/DiggingBoard";
 import { PlaylistSection } from "@/components/digging/PlaylistSection";
 import { ThreadList } from "@/components/qna/ThreadList";
 import {
-  LEDGER_HEADER_NOTE_CLASS,
   LEDGER_ROW_CLASS,
   LedgerSection,
-  LedgerSectionHeader,
 } from "@/components/student-portal/today/HomeSection";
 import { resolveQnaFilter } from "@/lib/qna-routes";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search";
@@ -73,18 +74,6 @@ import { firstSearchValue } from "@/lib/portal-location";
 type RawColumn = Awaited<ReturnType<typeof getOrSeedColumns>>[number];
 type RawQnaThread = Awaited<ReturnType<typeof getQnaThreadsByStudent>>[number];
 
-/**
- * 탭 내용을 기다리는 자리. SkeletonRegion이라 "불러오는 중"을 알리고, 위쪽 이동 막대도 이 자리가 사라질 때 끝난다
- * (전에는 막대 조각만 있어 탭을 누르면 막대가 먼저 끝나 아무 반응이 없어 보였다).
- */
-function TabFallback({ className }: { className: string }) {
-  return (
-    <SkeletonRegion label="탭 내용을 불러오는 중">
-      <SkeletonBlock className={className} />
-    </SkeletonRegion>
-  );
-}
-
 // ─── 탭별 콘텐츠 ───────────────────────────────────
 
 async function DiggingTabContent({ actorId, studentId }: { actorId: string; studentId: string }) {
@@ -96,12 +85,12 @@ async function DiggingTabContent({ actorId, studentId }: { actorId: string; stud
   ]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className={DIGGING_TAB_BODY}>
       {/* 날짜별 피드백을 맨 위에 둔다(관리자 디깅 화면·알림이 이 날짜 줄로 바로 온다, 캔버스 FlowGaps1123 ④). */}
       <DiggingFeedbackPanel actorId={actorId} studentId={studentId} days={days} />
       <PlaylistSection studentId={studentId} initialPlaylists={playlists} viewer="admin" />
       <DiggingBoard
-        heading={<h2 className="text-ui font-semibold text-secondary-foreground">트랙</h2>}
+        heading={<TrackHeading />}
         initialColumns={columns.map((c: RawColumn) => ({
           id: c.id,
           name: c.name,
@@ -154,12 +143,7 @@ async function AssignmentsTabContent({
         composeReturnTo={compose?.returnTo ?? null}
       />
       <LedgerSection labelledBy="assignments-heading" className="max-w-[880px]">
-        <LedgerSectionHeader
-          id="assignments-heading"
-          title="제출 기록"
-          count={summaries.length}
-          aside={<span className={LEDGER_HEADER_NOTE_CLASS}>최신순</span>}
-        />
+        <SubmittedTasksHeader count={summaries.length} />
         {summaries.length === 0 ? (
           <p className="py-6 text-body text-muted-foreground">
             아직 제출이 없습니다. 학생이 받은 과제를 내거나 과제 화면에서 링크·글을 자유롭게 제출하면 이곳에 표시됩니다.
@@ -314,13 +298,15 @@ export default async function StudentDetailPage({
     : null;
 
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <StudentDetailTopBar
-        studentId={studentId}
-        returnTo={buildAdminStudentDetailHref(studentId, activeTab)}
-        switcher={switcherStudents.length > 1 ? { name, tab: activeTab, students: switcherStudents, groups: switcherGroups } : null}
-      />
-      <div className="flex max-w-[1080px] flex-col md:gap-7 md:mx-auto">
+    <StudentDetailLayout
+      topBar={
+        <StudentDetailTopBar
+          studentId={studentId}
+          returnTo={buildAdminStudentDetailHref(studentId, activeTab)}
+          switcher={switcherStudents.length > 1 ? { name, tab: activeTab, students: switcherStudents, groups: switcherGroups } : null}
+        />
+      }
+      head={
         <StudentDetailHead
           studentId={studentId}
           name={name}
@@ -331,79 +317,77 @@ export default async function StudentDetailPage({
           switcherStudents={switcherStudents}
           switcherGroups={switcherGroups}
         />
+      }
+    >
+      {activeTab === "overview" && (
+        <OverviewTab
+          studentId={studentId}
+          modules={modules}
+          lessons={lessons}
+          connectedLessons={connectedLessons}
+          subscribedLessons={subscribedLessons}
+          calendarFeedIssuedAt={calendarFeedIssuedAt}
+          account={account}
+          guideAccess={guideAccess}
+          studentName={name}
+          deletion={deletion}
+          referenceTime={referenceTime}
+          lessonNoteIds={lessonNoteIds}
+          lessonGroup={lessonGroup ? {
+            id: lessonGroup.id,
+            name: lessonGroup.name,
+            partners: lessonGroup.members.filter((member) => member.id !== studentId),
+            sharedLessonStarts: groupLessonStarts,
+          } : null}
+        />
+      )}
 
-        <div className="pt-2 md:pt-0">
-          {activeTab === "overview" && (
-            <OverviewTab
-              studentId={studentId}
-              modules={modules}
-              lessons={lessons}
-              connectedLessons={connectedLessons}
-              subscribedLessons={subscribedLessons}
-              calendarFeedIssuedAt={calendarFeedIssuedAt}
-              account={account}
-              guideAccess={guideAccess}
-              studentName={name}
-              deletion={deletion}
-              referenceTime={referenceTime}
-              lessonNoteIds={lessonNoteIds}
-              lessonGroup={lessonGroup ? {
-                id: lessonGroup.id,
-                name: lessonGroup.name,
-                partners: lessonGroup.members.filter((member) => member.id !== studentId),
-                sharedLessonStarts: groupLessonStarts,
-              } : null}
-            />
-          )}
+      {activeTab === "overview" && studentMemo ? (
+        <section aria-labelledby="student-memo-heading" className="mt-8 flex max-w-[880px] flex-col gap-3">
+          <h2 id="student-memo-heading" className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
+            <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+            학생 메모
+            <span className="font-normal text-muted-foreground">· 나만 보기</span>
+          </h2>
+          <InstructorMemoEditor
+            scope={{ kind: "student", studentId }}
+            initial={studentMemo}
+            actorId={session.user.id!}
+            label={`${name} 학생 메모`}
+            placeholder="성향, 장기 과제, 주의할 점처럼 계속 볼 메모(학생에게 보이지 않음)"
+          />
+        </section>
+      ) : null}
 
-          {activeTab === "overview" && studentMemo ? (
-            <section aria-labelledby="student-memo-heading" className="mt-8 flex max-w-[880px] flex-col gap-3">
-              <h2 id="student-memo-heading" className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
-                <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                학생 메모
-                <span className="font-normal text-muted-foreground">· 나만 보기</span>
-              </h2>
-              <InstructorMemoEditor
-                scope={{ kind: "student", studentId }}
-                initial={studentMemo}
-                actorId={session.user.id!}
-                label={`${name} 학생 메모`}
-                placeholder="성향, 장기 과제, 주의할 점처럼 계속 볼 메모(학생에게 보이지 않음)"
-              />
-            </section>
-          ) : null}
+      {activeTab === "overview" && datedMemos?.[0] ? (
+        <DatedInstructorMemos
+          studentId={studentId}
+          studentName={name}
+          actorId={session.user.id!}
+          today={memoToday}
+          initialMemo={datedMemos[0]}
+          initialList={datedMemos[1]}
+          lessonDates={lessonMemoDates}
+        />
+      ) : null}
 
-          {activeTab === "overview" && datedMemos?.[0] ? (
-            <DatedInstructorMemos
-              studentId={studentId}
-              studentName={name}
-              actorId={session.user.id!}
-              today={memoToday}
-              initialMemo={datedMemos[0]}
-              initialList={datedMemos[1]}
-              lessonDates={lessonMemoDates}
-            />
-          ) : null}
+      {activeTab === "assignments" && (
+        <Suspense fallback={<StudentTabLoading tab={activeTab} />}>
+          <AssignmentsTabContent actorId={session.user.id!} studentId={studentId} referenceTime={referenceTime} compose={compose} />
+        </Suspense>
+      )}
 
-          {activeTab === "assignments" && (
-            <Suspense fallback={<TabFallback className="h-40 max-w-[880px]" />}>
-              <AssignmentsTabContent actorId={session.user.id!} studentId={studentId} referenceTime={referenceTime} compose={compose} />
-            </Suspense>
-          )}
+      {activeTab === "digging" && (
+        <Suspense fallback={<StudentTabLoading tab={activeTab} />}>
+          <DiggingTabContent actorId={session.user.id!} studentId={studentId} />
+        </Suspense>
+      )}
 
-          {activeTab === "digging" && (
-            <Suspense fallback={<TabFallback className="h-64" />}>
-              <DiggingTabContent actorId={session.user.id!} studentId={studentId} />
-            </Suspense>
-          )}
-
-          {activeTab === "qna" && (
-            <Suspense fallback={<TabFallback className="h-40 max-w-[880px]" />}>
-              <QnaTabContent studentId={studentId} filter={resolveQnaFilter(qnaStatus)} query={normalizeDocumentSearchQuery(qnaQuery)} />
-            </Suspense>
-          )}
-        </div>
-      </div>
-    </div>
+      {activeTab === "qna" && (
+        <Suspense fallback={<StudentTabLoading tab={activeTab} />}>
+          <QnaTabContent studentId={studentId} filter={resolveQnaFilter(qnaStatus)} query={normalizeDocumentSearchQuery(qnaQuery)} />
+        </Suspense>
+      )}
+    </StudentDetailLayout>
   );
 }
