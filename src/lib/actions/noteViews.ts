@@ -43,7 +43,7 @@ export type NoteViewEntry = { studentId: string; lastViewedAt: Date };
  * 관리자 전용: 노트마다 학생별 마지막 열람(최근 순). 기록이 없는 노트는 빠진다.
  * 지금 볼 수 있는 학생만 센다: 개인 노트는 그 학생, 그룹 노트는 지금 멤버(그룹에서 빠진 학생의 예전 기록은 숨긴다).
  */
-export async function getNoteViews(noteIds: readonly string[]): Promise<Record<string, NoteViewEntry[]>> {
+export async function getNoteViews(noteIds: readonly string[], studentId?: string): Promise<Record<string, NoteViewEntry[]>> {
   await requireAdmin();
   const ids = [...new Set(noteIds.filter((id) => typeof id === "string" && id))];
   const result: Record<string, NoteViewEntry[]> = {};
@@ -53,6 +53,7 @@ export async function getNoteViews(noteIds: readonly string[]): Promise<Record<s
     FROM note_views AS view
     JOIN private_notes AS note ON note.id = view.note_id
     WHERE view.note_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+      ${studentId === undefined ? sql`` : sql`AND view.student_id = ${studentId}`}
       AND (
         (note.group_id IS NULL AND view.student_id = note.student_id)
         OR (note.group_id IS NOT NULL AND EXISTS (

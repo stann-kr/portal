@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, CalendarDays, Clock3, UserRound } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
-import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
-import { getInstructorMemo } from "@/lib/actions/instructorMemos";
+import { getActiveAuthSession, requireStudentTarget } from "@/lib/auth-guard";
+import { getInstructorGroupMemos, getInstructorMemo } from "@/lib/actions/instructorMemos";
 import { getNoteViews } from "@/lib/actions/noteViews";
 import { NoteViewRecorder } from "@/components/notes/NoteViewRecorder";
 import {
@@ -43,16 +43,16 @@ async function loadNoteInstructorTools(note: {
   studentId: string;
   authorRole: string | null;
   studentReadOnly: boolean;
-  group: { name: string; members: { id: string; name: string }[] } | null;
+  group: { id: string; name: string; members: { id: string; name: string }[] } | null;
 }): Promise<NoteInstructorTools | undefined> {
   // 학생 편집 고르기는 관리자가 만든 노트에만 둔다(학생이 만든 노트는 그 학생 것이다).
   const studentAccess = note.authorRole === "admin" ? { readOnly: note.studentReadOnly } : null;
   if (note.group) {
     const members = note.group.members;
     // 멤버 목록을 읽은 뒤 수강을 종료한 멤버는 메모 읽기가 거부한다. 그 멤버 탭만 빼고 나머지는 그대로 연다.
-    const [noteMemo, ...memberMemos] = await Promise.all([
+    const [noteMemo, memberMemos] = await Promise.all([
       getInstructorMemo({ kind: "note", noteId: note.id }),
-      ...members.map((member) => missingWhenAccessDenied(getInstructorMemo({ kind: "student", studentId: member.id }))),
+      getInstructorGroupMemos(note.group.id),
     ]);
     if (!noteMemo) return undefined;
     return {
@@ -60,13 +60,13 @@ async function loadNoteInstructorTools(note: {
       noteMemo,
       studentAccess,
       groupName: note.group.name,
-      members: members.flatMap((member, index) => {
-        const memo = memberMemos[index];
+      members: members.flatMap((member) => {
+        const memo = memberMemos.get(member.id);
         return memo ? [{ studentId: member.id, name: member.name, memo }] : [];
       }),
     };
   }
-  const student = await findStudentTarget(note.studentId);
+  const student = await missingWhenAccessDenied(requireStudentTarget(note.studentId));
   if (!student) return undefined;
   const [noteMemo, studentMemo] = await Promise.all([
     getInstructorMemo({ kind: "note", noteId: note.id }),
@@ -135,9 +135,11 @@ export default async function NotePage({
 
   if (!note.deletedAt && canEdit) {
     // 수업 도구·비밀 메모는 관리자 화면에서만 읽어 넘긴다(학생 화면에는 내용이 실리지 않는다).
-    const instructor = session.user.role === "admin" ? await loadNoteInstructorTools(note) : undefined;
+    const [instructor, noteViews] = session.user.role === "admin"
+      ? await Promise.all([loadNoteInstructorTools(note), getNoteViews([note.id])])
+      : [undefined, undefined];
     // 학생 열람(관리자만, 0044): 수업 도구의 학생(개인 노트의 학생, 그룹 노트의 지금 멤버)마다 마지막으로 연 때.
-    const views = instructor ? (await getNoteViews([note.id]))[note.id] ?? [] : [];
+    const views = noteViews?.[note.id] ?? [];
     const studentViews = instructor?.members.map((member) => {
       const view = views.find((entry) => entry.studentId === member.studentId);
       return { id: member.studentId, name: member.name, viewed: view ? formatNoteViewed(view.lastViewedAt, now) : null };

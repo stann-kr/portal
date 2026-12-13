@@ -117,6 +117,12 @@ test("읽기 전용: 기본은 함께 쓰기이고, 관리자가 막으면 학�
   const locked = await notes.getPrivateNote(noteId);
   assert.equal(locked?.access, "read", "읽기 전용");
   assert.equal(locked?.canManageLifecycle, false);
+  assert.equal((await notes.getPrivateNoteHistory(noteId))?.canRestore, false);
+  assert.equal(await notes.getPrivateNoteRevisionContent(noteId, 1), "<p>처음</p>", "읽기 전용 학생도 이력 본문은 볼 수 있다");
+  as("student-b");
+  await assert.rejects(notes.getPrivateNoteHistory(noteId), /Unauthorized/);
+  await assert.rejects(notes.getPrivateNoteRevisionContent(noteId, 1), /Unauthorized/);
+  as("student-a");
   const denied = await notes.updatePrivateNote(noteId, {}, updateForm("<p>학생이 고침</p>", await headVersion(db, noteId)));
   assert.equal(denied.success, undefined);
   assert.equal(denied.conflictKind, "NOT_FOUND_OR_FORBIDDEN");
@@ -207,6 +213,8 @@ test("버전 편집자: 공동 편집 저장은 저장 담당이 아니라 room�
   assert.equal(both.ok, true);
 
   const revisions = await notes.getPrivateNoteRevisions(noteId);
+  const history = await notes.getPrivateNoteHistory(noteId);
+  assert.deepEqual(history?.revisions.map((row) => row.actorName), revisions.map((row) => row.actorName));
   assert.deepEqual(
     revisions.map((revision) => [revision.revisionNumber, revision.actorId, revision.actorName]),
     [

@@ -15,6 +15,7 @@ import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { ADMIN_NOTE_PICKER_HREF } from "@/components/app-shell/navigation";
 import { formatGroupLabel } from "@/lib/lesson-group-rules";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
+import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh";
 import { AllNotesTable, type AllNotesTableRow } from "@/components/notes/AllNotesTable";
 import { getNoteSearchQuery, NoteSearch } from "@/components/notes/NoteSearch";
 import { NotesStudentFilter } from "@/components/notes/NotesStudentFilter";
@@ -48,13 +49,13 @@ export default async function AdminAllNotesPage({
 
   const params = await searchParams;
   const query = getNoteSearchQuery(params.q);
+  const now = getRequestNow();
   const { students, selectedStudentId, notes, continued, nextCursor } = await getAllStudentNotes({
     studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.notes)?.value),
     query,
     cursor: firstSearchValue(params.cursor),
   });
   const labels = new Map(students.map((student) => [student.id, getUnifiedItemSpaceLabel(student)]));
-  const now = getRequestNow();
   // 학생 열람(관리자만, 0044): 노트마다 가장 최근에 연 학생의 시각. 그룹 노트는 멤버 중 가장 최근.
   const views = await getNoteViews(notes.map((note) => note.id));
   const rows: AllNotesTableRow[] = notes.map((note) => ({
@@ -96,6 +97,8 @@ export default async function AdminAllNotesPage({
       <MobileTopBar title="전체 노트" action={newNote} />
       {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
       <RouteAutoRefresh />
+      {/* 서버에서 확인한 학생 한 명만 구독한다. 전체 화면에서는 학생 수만큼 연결을 만들지 않는다. */}
+      {selectedStudentId ? <CollabNotifyRefresh topic="student-notes" id={selectedStudentId} since={now} keepPollingInterval /> : null}
       <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
           <div className="flex min-w-0 flex-col gap-1">

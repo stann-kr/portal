@@ -1,15 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import {
-  getPrivateNoteIncludingTrash,
-  getPrivateNoteRevisions,
-} from "@/lib/actions/privateNotes";
+import { getPrivateNoteHistory } from "@/lib/actions/privateNotes";
 import { safeReturnPath } from "@/lib/safe-return-path";
-import { RichTextContent } from "@/components/editor/RichTextContent";
+import { NoteRevisionDetails } from "@/components/notes/NoteRevisionDetails";
 import { RestoreNoteRevisionButton } from "@/components/notes/RestoreNoteRevisionButton";
 import {
   HistoryRecordItem,
-  RecordDetails,
   RecordList,
   RecordMeta,
   RecordPageFrame,
@@ -41,14 +37,12 @@ export default async function NoteHistoryPage({
   if (!session?.user?.id) redirect("/login");
   const { noteId } = await params;
   // 남의 노트의 이력 주소도 문서 화면처럼 404로 보인다.
-  const note = await missingWhenAccessDenied(getPrivateNoteIncludingTrash(noteId));
+  const note = await missingWhenAccessDenied(getPrivateNoteHistory(noteId));
   if (!note) notFound();
-  const revisions = await getPrivateNoteRevisions(noteId);
   const fallback = `/dashboard/notes/${noteId}`;
   const { returnTo: requestedReturnTo } = await searchParams;
   const returnTo = safeReturnPath(requestedReturnTo, fallback);
   const noteHref = `/dashboard/notes/${noteId}?returnTo=${encodeURIComponent(returnTo)}`;
-  const canRestore = !note.deletedAt && note.access === "write";
   const now = getRequestNow();
 
   return (
@@ -60,7 +54,7 @@ export default async function NoteHistoryPage({
       description="과거 버전을 복원하면 기존 기록을 덮어쓰지 않고 새 현재 버전이 추가됩니다."
     >
       <RecordList ordered label="노트 변경 이력">
-        {revisions.map((revision) => (
+        {note.revisions.map((revision) => (
           <HistoryRecordItem
             key={revision.id}
             number={revision.revisionNumber}
@@ -72,17 +66,15 @@ export default async function NoteHistoryPage({
                 extra={revision.restoredFromRevision ? `${revision.restoredFromRevision}번에서 복원` : undefined}
               />
             }
-            action={canRestore ? (
+            action={note.canRestore ? (
               <RestoreNoteRevisionButton
-                noteId={note.id}
+                noteId={noteId}
                 baseRevision={note.version}
                 revisionNumber={revision.revisionNumber}
               />
             ) : null}
           >
-            <RecordDetails summary={`저장된 내용 보기 — ${revision.title}`}>
-              <RichTextContent html={revision.contentHtml} className="text-body text-secondary-foreground" />
-            </RecordDetails>
+            <NoteRevisionDetails noteId={noteId} revisionNumber={revision.revisionNumber} title={revision.title} />
           </HistoryRecordItem>
         ))}
       </RecordList>

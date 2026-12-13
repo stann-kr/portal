@@ -1,11 +1,11 @@
 /**
  * @file src/components/app-shell/CollabNotifyRefresh.tsx
  * @description 알림 room(`notify:<topic>:<id>`)에 읽기로 붙어, 대상이 바뀌었다는 알림이 오면 화면을 바로 다시 받는다.
- * Q&A 답글·상태, 학생 홈 최근 노트가 다른 창에서 바뀌면 새로고침 없이 수 초 안에 보이게 한다.
+ * Q&A 답글·상태, 학생 홈 최근 노트와 학생별 노트 목록이 다른 창에서 바뀌면 바로 다시 받는다.
  * - 다시 연결됐을 때 room 순번(seq)이 마지막으로 본 값과 다르면 그사이 놓친 알림이 있으므로 한 번 다시 받는다.
  * - 입력 중이면(`shouldSkipRouteRefresh`) 미뤘다가 입력이 멈추면 받는다(알림을 버리지 않는다).
- * - 연결돼 있는 동안(`connected`, 잠시 쉬는 `paused` 포함)은 같은 화면 `RouteAutoRefresh`의 주기 재조회를 5분으로 늘린다
- *   (`markCollabNotifyLive`). 쉬는 연결은 활동이 생기면 다시 붙고 놓친 순번을 따라잡는다.
+ * - 연결돼 있는 동안(`connected`, 잠시 쉬는 `paused` 포함)은 기본적으로 주기 재조회를 5분으로 늘린다.
+ *   노트 목록은 알림이 없는 열람·멤버십 변경도 확인하므로 `keepPollingInterval`로 기존 간격을 유지한다.
  * - binding이 없는 환경(next dev)은 연결하지 않고, 기존 `RouteAutoRefresh` 30초 재조회가 그대로 따라온다.
  * - yjs·연결 코드는 마운트한 뒤에 받는다(학생 홈 첫 화면 JS와 Worker 첫 요청에서 뺀다). 받지 못하면 네트워크가
  *   돌아왔을 때 한 번만 더 받아 보고, 그래도 안 되면 연결 없이 `RouteAutoRefresh` 재조회만 남는다.
@@ -37,11 +37,14 @@ export function CollabNotifyRefresh({
   topic,
   id,
   since,
+  keepPollingInterval = false,
   load = loadCollabNotifyModules,
 }: {
   topic: CollabNotifyTopic;
   id: string;
   since: number;
+  /** 멤버십·학생 열람처럼 알림이 없는 변경도 30초 안에 확인해야 하는 목록에서 사용한다. */
+  keepPollingInterval?: boolean;
   load?: () => Promise<CollabNotifyModules>;
 }) {
   const router = useRouter();
@@ -129,8 +132,10 @@ export function CollabNotifyRefresh({
         releaseLive?.();
         releaseLive = null;
       });
-      cleanups.push(provider.on("status", syncLive));
-      syncLive(provider.status);
+      if (!keepPollingInterval) {
+        cleanups.push(provider.on("status", syncLive));
+        syncLive(provider.status);
+      }
       const onVisible = () => {
         if (document.visibilityState === "visible" && pending && !timer) timer = setTimeout(run, 0);
       };
@@ -165,7 +170,7 @@ export function CollabNotifyRefresh({
       if (onOnline) window.removeEventListener("online", onOnline);
       teardown?.();
     };
-  }, [id, topic]);
+  }, [id, topic, keepPollingInterval]);
 
   return null;
 }

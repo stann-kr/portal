@@ -22,6 +22,7 @@ import { getRequestNow } from "@/lib/request-time";
 import { getNoteViews } from "@/lib/actions/noteViews";
 import { formatNoteViewed } from "@/components/notes/note-display";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
+import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh";
 import { buildArchivedStudentHref, isArchivedStudent } from "@/lib/archived-student-records";
 
 export const metadata = { title: "학생 노트" };
@@ -48,6 +49,7 @@ export default async function AdminStudentNotesPage({
   const composerPath = `${listPath}/new`;
   const query = getNoteSearchQuery((await searchParams).q);
   const returnTo = query ? `${listPath}?q=${encodeURIComponent(query)}` : listPath;
+  const now = getRequestNow();
   // 개인 노트와 그 학생이 지금 속한 그룹의 그룹 노트를 함께 보이고, 그룹이 있으면 범위 보기를 둔다.
   const [personalNotes, groupNotes, workCounts, switcherStudents, switcherGroups] = await Promise.all([
     // 검색할 때만 전체 본문을 읽고, 아니면 미리보기용 앞부분만 읽는다.
@@ -64,10 +66,9 @@ export default async function AdminStudentNotesPage({
   ];
   const matchingNotes = searchPrivateNotes(notes, query);
   // 학생 열람(관리자만, 0044): 이 학생이 노트를 마지막으로 연 때. 그룹 노트도 이 학생 기준.
-  const now = getRequestNow();
-  const views = await getNoteViews(matchingNotes.map((note) => note.id));
+  const views = await getNoteViews(matchingNotes.map((note) => note.id), studentId);
   const rows = toNotesDatabaseRows(matchingNotes).map((row) => {
-    const view = views[row.id]?.find((entry) => entry.studentId === studentId);
+    const view = views[row.id]?.[0];
     return { ...row, viewedLabel: view ? formatNoteViewed(view.lastViewedAt, now) : null };
   });
   const name = student.displayName?.trim() || student.email;
@@ -83,6 +84,7 @@ export default async function AdminStudentNotesPage({
       />
       {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
       <RouteAutoRefresh />
+      <CollabNotifyRefresh topic="student-notes" id={studentId} since={now} keepPollingInterval />
       <div className="flex max-w-[1080px] flex-col md:mx-auto md:gap-7">
         <StudentDetailHead
           studentId={studentId}
