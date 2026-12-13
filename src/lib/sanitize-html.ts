@@ -426,6 +426,11 @@ function sanitizeAttribute(tagName: string, attribute: HtmlAttribute): HtmlAttri
     return { name, value };
   }
 
+  // 커뮤니티 멘션 표식(`<span data-mention-id>@이름</span>`, src/lib/mentions.ts). 계정 id 모양만 받는다.
+  if (tagName === "span" && name === "data-mention-id" && SAFE_BLOCK_ID.test(value)) {
+    return { name, value };
+  }
+
   if (tagName === "ul" && name === "data-type" && value === "taskList") {
     return { name, value };
   }
@@ -540,4 +545,50 @@ export function sanitizeHtml(rawHtml: string): string {
   // wrapper 제거가 만든 임시 invalid hierarchy도 실제 div sink에서 반드시 fixed point가 된다.
   const fixedPoint = sanitizeOnce(secondPass);
   return fixedPoint === secondPass ? fixedPoint : "";
+}
+
+function textContentOf(node: HtmlChild): string {
+  if (defaultTreeAdapter.isTextNode(node)) return defaultTreeAdapter.getTextNodeContent(node);
+  if (!defaultTreeAdapter.isElementNode(node)) return "";
+  return defaultTreeAdapter.getChildNodes(node).map(textContentOf).join("");
+}
+
+function rewriteMentionChildren(
+  parent: HtmlParent,
+  resolve: (id: string, label: string) => string | null,
+): void {
+  for (const child of [...defaultTreeAdapter.getChildNodes(parent)]) {
+    if (!defaultTreeAdapter.isElementNode(child)) continue;
+    const mentionId = defaultTreeAdapter.getTagName(child) === "span"
+      ? child.attrs.find((attribute) => attribute.name === "data-mention-id")?.value
+      : undefined;
+    if (mentionId === undefined) {
+      rewriteMentionChildren(child, resolve);
+      continue;
+    }
+    const label = textContentOf(child).replace(/^@/u, "");
+    const name = resolve(mentionId, label);
+    const replacement = name === null
+      // 받지 않는 멘션은 표식만 걷고 글자는 남긴다.
+      ? defaultTreeAdapter.createTextNode(textContentOf(child))
+      : defaultTreeAdapter.createElement("span", html.NS.HTML, [{ name: "data-mention-id", value: mentionId }]);
+    if (name !== null) defaultTreeAdapter.appendChild(replacement as DefaultTreeAdapterTypes.Element, defaultTreeAdapter.createTextNode(`@${name}`));
+    defaultTreeAdapter.insertBefore(parent, replacement, child);
+    defaultTreeAdapter.detachNode(child);
+  }
+}
+
+/**
+ * 정화한 글 본문의 멘션 표식을 서버가 확인한 사람으로 맞춘다(커뮤니티 멘션). resolve가 이름을 주면 표식 글자를
+ * "@그 이름"으로 바꾸고 다른 내용은 걷어 내며, null을 주면 표식을 걷고 글자만 남긴다. 멘션이 없으면 그대로 돌려준다.
+ */
+export function rewriteMentionSpans(
+  sanitizedHtml: string,
+  resolve: (id: string, label: string) => string | null,
+): string {
+  if (!sanitizedHtml.includes("data-mention-id")) return sanitizedHtml;
+  const context = defaultTreeAdapter.createElement("div", html.NS.HTML, []);
+  const parsed = parseFragment(context, sanitizedHtml, {});
+  rewriteMentionChildren(parsed, resolve);
+  return serialize(parsed);
 }

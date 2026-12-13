@@ -9,7 +9,8 @@ import { CommentForm } from "@/components/community/CommentForm";
 import { CommentEditForm } from "@/components/community/CommentEditForm";
 import { communityAuthorName } from "@/components/community/CommunityPostRow";
 import { initialOf } from "@/components/qna/qna-display";
-import { groupCommentThreads, replyMention } from "@/lib/community-comment";
+import { groupCommentThreads } from "@/lib/community-comment";
+import type { PickedMention } from "@/lib/mentions";
 import { formatTimeMarker } from "@/lib/community-mixset-media";
 import { describeTimeRange, formatTimeRange } from "@/lib/time-range";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
@@ -37,7 +38,8 @@ type ReplyTarget = {
   rootCreatedAt: Date | null;
   /** "답글"을 누른 댓글(원 댓글 또는 답글). 그 버튼이 열림 상태를 보인다. */
   sourceId: string;
-  mention: string | null;
+  /** 답글의 답글이면 그 답글 작성자(입력에 "@이름 "으로 미리 넣고, 부를 수 있으면 멘션). */
+  mention: PickedMention | null;
   label: string;
 };
 
@@ -74,7 +76,7 @@ export function CommentThreads({
   onSeek?: (seconds: number) => void;
   onSaved: () => void;
   /** 원 댓글이 지워진 답글을 새 댓글 입력으로 옮긴다. 옮겼으면 true. */
-  onMoveToNewComment?: (text: string) => boolean;
+  onMoveToNewComment?: (text: string, mentions: readonly PickedMention[]) => boolean;
 }) {
   const groupedThreads = useMemo(() => groupCommentThreads(comments), [comments]);
   const deleteConfirm = useConfirmAction<string>();
@@ -224,7 +226,7 @@ export function CommentThreads({
     else headingRef.current?.focus();
   };
 
-  const replyButton = (rootId: string, sourceId: string, mention: string | null, rootName: string, sourceName: string, kind: "댓글" | "답글") => (
+  const replyButton = (rootId: string, sourceId: string, mention: PickedMention | null, rootName: string, sourceName: string, kind: "댓글" | "답글") => (
     <div className="mt-0.5 flex h-6 items-center md:h-auto">
       <button
         type="button"
@@ -291,8 +293,8 @@ export function CommentThreads({
                   editForm(reply, `${name} 답글`)
                 ) : (
                   <>
-                    <RichTextContent html={reply.contentHtml} className="min-w-0 text-md leading-6 md:text-body" />
-                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, replyMention(name), rootName, name, "답글") : null}
+                    <RichTextContent html={reply.contentHtml} viewerId={actorId} className="min-w-0 text-md leading-6 md:text-body" />
+                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, { id: reply.authorId, name }, rootName, name, "답글") : null}
                   </>
                 )}
               </div>
@@ -320,8 +322,8 @@ export function CommentThreads({
         orphaned={orphaned}
         onRootMissing={onSaved}
         onDiscardOrphan={closeReply}
-        onMoveToComment={onMoveToNewComment ? (text) => {
-          if (!onMoveToNewComment(text)) return false;
+        onMoveToComment={onMoveToNewComment ? (text, mentions) => {
+          if (!onMoveToNewComment(text, mentions)) return false;
           // 초점은 새 댓글 입력으로 갔으니 연 버튼으로 돌리지 않는다.
           openReplyRoot.current = null;
           setReplyTarget(null);
@@ -416,6 +418,7 @@ export function CommentThreads({
                       ) : (
                         <RichTextContent
                           html={c.contentHtml}
+                          viewerId={actorId}
                           className={cn(
                             "col-span-full row-start-2 min-w-0 text-md leading-6 md:text-body",
                             c.timeMarkerSeconds !== null && "md:col-span-1 md:col-start-2",

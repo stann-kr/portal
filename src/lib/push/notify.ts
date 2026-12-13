@@ -37,14 +37,17 @@ function defaultDeps(): PushDeliveryDeps {
 export async function deliverPush(
   audience: PushAudience,
   message: PushMessage,
-  options: { excludeProfileId?: string } = {},
+  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
   deps: PushDeliveryDeps = defaultDeps(),
 ): Promise<PushDeliverySummary> {
   const summary: PushDeliverySummary = { sent: 0, gone: 0, failed: 0 };
   const keys = deps.readConfig();
   if (!keys) return summary;
   const category = message.category === "test" ? undefined : message.category;
-  const targets = await deps.listTargets(audience, options.excludeProfileId, category);
+  const listed = await deps.listTargets(audience, options.excludeProfileId, category);
+  // 같은 일로 다른 알림을 받는 사람(새 글이 부른 사람은 멘션 알림만)은 뺀다.
+  const skipped = new Set(options.excludeProfileIds ?? []);
+  const targets = skipped.size > 0 ? listed.filter((target) => !skipped.has(target.profileId)) : listed;
   const results = await Promise.all(targets.map(async (target): Promise<PushOutcomeRecord> => {
     const outcome = await deps.send(target, message, keys).catch((): PushSendOutcome => "failed");
     summary[outcome] += 1;
@@ -61,7 +64,7 @@ export async function deliverPush(
 export async function notifyPush(
   audience: PushAudience,
   message: PushMessage,
-  options: { excludeProfileId?: string } = {},
+  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
 ): Promise<void> {
   await runAfterResponse(async () => {
     try {

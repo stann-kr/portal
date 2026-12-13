@@ -30,6 +30,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BlockCommandMenu } from "./BlockCommandMenu";
+import { EditorMentionMenu } from "./EditorMentionMenu";
+import { useMentionCandidates } from "@/components/community/MentionCandidates";
 import { extractPastedDataImages, pastedDataImageFile } from "./pasted-data-images";
 import type { EditorBlockCommandContext } from "./editor-block-commands";
 import {
@@ -264,6 +266,8 @@ export function FullEditor({
 }: FullEditorProps) {
   const isPage = variant === "page";
   const isBare = variant === "bare";
+  // 커뮤니티 글 화면만 부를 사람을 넘긴다(그 밖의 편집기에는 @ 목록이 없다).
+  const mentionCandidates = useMentionCandidates();
   // 고정 서식 줄은 상자 편집기만 가진다. 문서 페이지와 bare 입력란은 선택 메뉴·`/` 메뉴로 서식을 고른다.
   const fixedToolbar = variant === "boxed" ? toolbar : "none";
   // bare 입력란의 높이는 상위 화면이 class로 정한다(좁은 화면 44px·넓은 화면 96px처럼 반응형).
@@ -863,6 +867,7 @@ export function FullEditor({
             ) : null}
           </BubbleMenu>
           <BlockCommandMenu editor={editor} context={commandContext} />
+          {mentionCandidates && mentionCandidates.length > 0 ? <EditorMentionMenu editor={editor} candidates={mentionCandidates} /> : null}
         </>
       ) : null}
 

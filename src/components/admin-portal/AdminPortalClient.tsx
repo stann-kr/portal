@@ -34,6 +34,7 @@ import { expandGroupLessonItem, mergeGroupLessonItems } from "@/lib/group-lesson
 import { StudentManagementSection } from "./StudentManagementSection";
 import { StudentFilterDropdown } from "./StudentFilterDropdown";
 import { AdminWorkQueueSection } from "./AdminWorkQueueSection";
+import type { MentionInboxItem } from "@/lib/mention-records";
 
 // ── 타입 ──────────────────────────────────────────
 
@@ -70,6 +71,8 @@ export interface AdminPortalClientProps {
   archivedStudentCount?: number;
   adminId: string;
   qnaThreads: AdminQueueThread[];
+  /** 아직 열지 않은, Stann을 부른 커뮤니티 멘션(업무함 "멘션" 줄). */
+  mentions?: MentionInboxItem[];
   pendingAssignments: PendingFeedbackAssignment[];
   referenceTime: Date;
   /** 업무함 다가오는 레슨 행의 수업 노트 링크용 "학생:KST 날짜" → 노트 id. */
@@ -101,6 +104,7 @@ export function AdminPortalClient({
   initialCalendarDeepLink,
   adminId,
   qnaThreads,
+  mentions = [],
   pendingAssignments,
   referenceTime,
   lessonNoteIds: serverLessonNoteIds,
@@ -423,6 +427,7 @@ export function AdminPortalClient({
             <AdminWorkQueueSection
               students={students}
               threads={qnaThreads}
+              mentions={mentions}
               pendingAssignments={pendingAssignments}
               referenceTime={referenceTime}
               lessonNoteIds={lessonNoteIds}

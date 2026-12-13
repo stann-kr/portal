@@ -50,6 +50,7 @@ const CATEGORY_ROWS: Record<"student" | "admin", CategoryRow[]> = {
     { category: "announcement", label: "공지", description: "커뮤니티에 공지가 올라오면" },
     { category: "community_post", label: "커뮤니티 새 글", description: "누군가 새 글을 올리면" },
     { category: "community_comment", label: "댓글", description: "내 글이나 댓글 단 글에 새 댓글이 달리면" },
+    { category: "mention", label: "멘션", description: "글이나 댓글에서 누군가 나를 부르면" },
   ],
   admin: [
     { category: "assignment", label: "과제 제출", description: "학생이 과제를 내면" },
@@ -57,6 +58,7 @@ const CATEGORY_ROWS: Record<"student" | "admin", CategoryRow[]> = {
     { category: "qna", label: "Q&A", description: "새 질문이나 학생 답글이 오면" },
     { category: "community_post", label: "커뮤니티 새 글", description: "누군가 새 글을 올리면" },
     { category: "community_comment", label: "댓글", description: "내 글이나 댓글 단 글에 새 댓글이 달리면" },
+    { category: "mention", label: "멘션", description: "글이나 댓글에서 누군가 나를 부르면" },
   ],
 };
 

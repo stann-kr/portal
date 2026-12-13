@@ -24,6 +24,7 @@ import { PortalShell } from "@/components/ui/portal-shell";
 import { CalendarSection } from "./CalendarSection";
 import { TodaySection } from "./TodaySection";
 import type { StudentPushNotice } from "@/lib/actions/pushNotices";
+import type { MentionInboxItem } from "@/lib/mention-records";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
 import type { PortalLocation, PortalSection, StudentDeepLink } from "@/lib/portal-location";
 
@@ -67,6 +68,8 @@ export interface StudentPortalClientProps {
   pushNotices?: StudentPushNotice[];
   /** 휴대폰 알림을 눌러 연 알림 id(?notice=). */
   openedNoticeId?: string | null;
+  /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(홈 맨 위 카드). */
+  mentions?: MentionInboxItem[];
   referenceTime: Date;
 }
 
@@ -105,6 +108,7 @@ export function StudentPortalClient({
   lessonGroup = null,
   pushNotices = [],
   openedNoticeId = null,
+  mentions = [],
   referenceTime,
 }: StudentPortalClientProps) {
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
@@ -211,6 +215,7 @@ export function StudentPortalClient({
               lessonGroup={lessonGroup}
               pushNotices={pushNotices}
               openedNoticeId={openedNoticeId}
+              mentions={mentions}
             />
           )}
 

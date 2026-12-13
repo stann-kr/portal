@@ -78,6 +78,33 @@ import { postReadCountSql } from "@/lib/post-read-count";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { withRestoreLock } from "@/lib/trash-restore";
+import { mentionExcerpt, mentionIdsInHtml } from "@/lib/mentions";
+import { reconcilePostMentions, resolveMentionTargets, syncMentionRecords } from "@/lib/mention-records";
+
+/**
+ * 글 본문의 멘션 기록을 저장 HTML에 맞추고 새로 불린 사람에게 멘션 알림을 보낸다(커뮤니티 멘션).
+ * 새로 불린 사람의 id를 돌려준다. 기록이 실패해도 글 저장 결과는 바꾸지 않는다.
+ */
+async function recordPostMentions(
+  postId: string,
+  contentHtml: string,
+  targets: ReadonlyMap<string, string>,
+  session: Awaited<ReturnType<typeof requireAuth>>,
+): Promise<string[]> {
+  try {
+    const fresh = await syncMentionRecords(createDb(), { postId, commentId: null, authorId: session.user.id!, html: contentHtml, targets });
+    if (fresh.length > 0) {
+      await notifyPush(
+        { kind: "profiles", profileIds: fresh },
+        pushMessages.mentioned({ postId, commentId: null, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+        { excludeProfileId: session.user.id },
+      );
+    }
+    return fresh;
+  } catch {
+    return [];
+  }
+}
 
 const VALID_BOARD_TYPES: readonly BoardType[] = ["ANNOUNCEMENT", "GENERAL", "FEEDBACK"];
 
@@ -422,7 +449,8 @@ export async function createPost(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
-  const contentHtml = sanitizeHtml(rawHtml);
+  // 멘션 표식은 서버가 다시 확인한 사람만 남긴다(위조·나 자신·부를 수 없는 사람은 글자만).
+  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(createDb(), sanitizeHtml(rawHtml), authorId, null);
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
   if (!isPostContentWithinLimit(contentHtml)) {
     return { error: `게시물 본문은 ${POST_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
@@ -541,14 +569,16 @@ export async function createPost(
     return { error: lifecycleError(result.reason) };
   }
 
+  // 같은 작업 재전송이면 앞 요청이 남기지 못한 멘션만 더한다.
+  const mentioned = await recordPostMentions(result.postId, contentHtml, mentionTargets, session);
   if (!result.replayed) {
-    // 공지는 학생에게, 그 밖의 커뮤니티 새 글은 글쓴이를 뺀 모든 계정에 알린다.
+    // 공지는 학생에게, 그 밖의 커뮤니티 새 글은 글쓴이를 뺀 모든 계정에 알린다. 본문이 부른 사람은 멘션 알림 하나만 받는다.
     await notifyPush(
       boardType === "ANNOUNCEMENT" ? { kind: "role", role: "student" } : { kind: "everyone" },
       boardType === "ANNOUNCEMENT"
         ? pushMessages.announcementPosted({ postId: result.postId, title })
         : pushMessages.communityPostCreated({ postId: result.postId, authorName: session.user.name ?? null, title }),
-      { excludeProfileId: authorId },
+      { excludeProfileId: authorId, excludeProfileIds: mentioned },
     );
   }
   revalidatePostPaths(result.postId);
@@ -654,7 +684,13 @@ export async function updatePostContent(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
-  const contentHtml = sanitizeHtml(rawHtml);
+  // 고치기 전 본문에 있던 멘션(나중에 수강을 마친 학생 등)은 글자 그대로 남기고, 새로 넣은 표식만 다시 확인한다.
+  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(
+    createDb(),
+    sanitizeHtml(rawHtml),
+    session.user.id!,
+    existing.contentHtml,
+  );
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 게시물 내용을 입력해 주세요." };
   if (!isPostContentWithinLimit(contentHtml)) {
     return { error: `게시물 본문은 ${POST_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
@@ -709,6 +745,8 @@ export async function updatePostContent(
       conflictPost,
     };
   }
+  // 고쳐서 새로 부른 사람에게만 알린다. 뺀 사람의 기록(홈 카드·업무함 줄)은 지운다.
+  await recordPostMentions(postId, contentHtml, mentionTargets, session);
   revalidatePostPaths(postId);
   return {
     success: true,
@@ -872,6 +910,12 @@ export async function restorePostRevision(
     const head = typeof restoredRevision === "number" ? await readPostRestoreTarget(postId) : null;
     if (typeof restoredRevision === "number" && head) await applyCollabRestore(roomKey, operationId, restoredRevision, head);
     else if (mayRestore) await abortCollabRestore(roomKey, operationId);
+    // 되돌린 본문의 멘션에 기록을 맞춘다(되돌려서 다시 불린 사람에게만 알린다).
+    const [restored] = await createDb().select({ contentHtml: posts.contentHtml }).from(posts).where(eq(posts.id, postId)).limit(1);
+    if (restored) {
+      const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!).catch(() => new Map<string, string>());
+      await recordPostMentions(postId, restored.contentHtml, targets, session);
+    }
     revalidatePostPaths(postId);
   } else if (mayRestore) {
     await abortCollabRestore(roomKey, operationId);
