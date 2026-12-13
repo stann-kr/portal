@@ -14,7 +14,7 @@ import { MENTION_NODE_NAME } from "./mention-extension";
 
 export type EditorMentionMatch = { from: number; to: number; query: string };
 
-/** 커서 바로 앞의 `@거르기`(앞은 줄 처음이나 빈칸). 코드 블록 안에서는 찾지 않는다. */
+/** 커서 바로 앞의 `@거르기`(앞은 줄 처음·빈칸·다른 멘션 칩). 코드 블록 안에서는 찾지 않는다. */
 export function findEditorMentionMatch(editor: Editor): EditorMentionMatch | null {
   const { selection } = editor.state;
   if (!selection.empty) return null;
@@ -22,7 +22,7 @@ export function findEditorMentionMatch(editor: Editor): EditorMentionMatch | nul
   if (!$from.parent.isTextblock || $from.parent.type.name === "codeBlock") return null;
   const scanFrom = Math.max(0, $from.parentOffset - (MENTION_QUERY_MAX_LENGTH + 2));
   const textBefore = $from.parent.textBetween(scanFrom, $from.parentOffset, undefined, "￼");
-  const match = /(?:^|\s)@([^\s@￼]*)$/u.exec(textBefore);
+  const match = /(?:^|[\s￼])@([^\s@￼]*)$/u.exec(textBefore);
   if (!match) return null;
   const query = match[1] ?? "";
   if ([...query].length > MENTION_QUERY_MAX_LENGTH) return null;

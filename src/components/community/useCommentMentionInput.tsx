@@ -5,7 +5,7 @@
  * 고른 사람은 따로 기억해 form이 id만 보낸다(서버가 다시 확인해 표식을 만든다).
  * ↑↓로 고르고 Enter·Tab으로 넣고 Esc는 목록만 닫는다. 한글 조합 중 키는 입력기 몫이라 넘긴다. 누르거나 탭해도 넣는다.
  */
-import { type KeyboardEvent, type RefObject, useCallback, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MentionCandidateList, useMentionCandidates } from "@/components/community/MentionCandidates";
 import {
   filterMentionCandidates,
@@ -39,6 +39,14 @@ export function useCommentMentionInput({
   const [activeIndex, setActiveIndex] = useState(0);
   // Esc로 닫은 @ 자리. 그 자리에서 다시 글자를 치면(거르기가 바뀌면) 다시 연다.
   const [dismissed, setDismissed] = useState<MentionQueryMatch | null>(null);
+  // 사람을 넣은 뒤 둘 커서 자리. 새 값이 그려진 직후(다음 키보다 먼저) 옮긴다.
+  const pendingCaret = useRef<{ field: TextField; caret: number; text: string } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingCaret.current;
+    if (!pending || pending.field !== fieldRef.current || pending.field.value !== pending.text) return;
+    pendingCaret.current = null;
+    pending.field.setSelectionRange(pending.caret, pending.caret);
+  }, [fieldRef, value]);
 
   const shown = useMemo(
     () => (candidates && match ? filterMentionCandidates(candidates, match.query) : []),
@@ -68,15 +76,11 @@ export function useCommentMentionInput({
     const nextMentions = mentions.some((mention) => mention.id === candidate.id)
       ? [...mentions]
       : [...mentions, { id: candidate.id, name: candidate.name }];
+    pendingCaret.current = { field, caret: next.caret, text: next.text };
     onChange(next.text, nextMentions);
     setMatch(null);
     setDismissed(null);
     field.focus();
-    // 새 값이 그려진 뒤 커서를 넣은 이름 뒤 빈칸 다음에 둔다.
-    requestAnimationFrame(() => {
-      if (fieldRef.current !== field) return;
-      field.setSelectionRange(next.caret, next.caret);
-    });
   }, [fieldRef, match, mentions, onChange, value]);
 
   /** 목록이 열려 있을 때의 키. 처리했으면 true(부른 쪽은 그 키를 더 쓰지 않는다). */
