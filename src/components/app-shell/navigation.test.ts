@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APP_NAV_ITEMS, WORK_BADGE_NAV_ID, formatWorkBadge, resolveActiveNavItem, resolveMobileTopBar, visibleNavItems } from "./navigation";
+import { APP_NAV_ITEMS, WORK_BADGE_NAV_ID, formatWorkBadge, resolveActiveNavItem, resolveMobileTopBar, resolveSectionTabs, visibleNavItems } from "./navigation";
 
 const at = (url: string) => {
   const parsed = new URL(url, "http://portal.test");
@@ -16,76 +16,127 @@ test("이전 초안 보관함은 두 역할 모두 같은 이름으로 연다", 
   }
 });
 
-test("학생 사이드바는 워크스페이스 보기와 상세 화면을 상위 메뉴로 표시한다", () => {
+test("사이드바는 학생·Stann 모두 5개 메뉴다(캔버스 Simplify1216 ①)", () => {
+  assert.deepEqual(APP_NAV_ITEMS.student.map((item) => item.label), ["홈", "레슨", "노트", "소통", "가이드"]);
+  assert.deepEqual(APP_NAV_ITEMS.admin.map((item) => item.label), ["업무함", "학생", "일정", "소통", "가이드"]);
+  assert.equal(APP_NAV_ITEMS.student.find((item) => item.id === "lesson")?.hint, "캘린더·과제·디깅");
+  for (const role of ["student", "admin"] as const) {
+    assert.equal(APP_NAV_ITEMS[role].find((item) => item.id === "talk")?.href, "/community");
+  }
+});
+
+test("학생 사이드바는 캘린더·과제·디깅과 그 상세를 레슨으로, Q&A·커뮤니티를 소통으로 표시한다", () => {
   assert.equal(resolveActiveNavItem("student", at("/dashboard/student")), "today");
-  assert.equal(resolveActiveNavItem("student", at("/dashboard/student?section=workspace&view=daily")), "calendar");
-  assert.equal(resolveActiveNavItem("student", at("/dashboard/student?section=workspace&view=assignments")), "assignments");
+  assert.equal(resolveActiveNavItem("student", at("/dashboard/student?section=workspace&view=daily")), "lesson");
+  assert.equal(resolveActiveNavItem("student", at("/dashboard/student?section=workspace&view=assignments")), "lesson");
+  assert.equal(resolveActiveNavItem("student", at("/dashboard/student/assignments/a1")), "lesson");
+  assert.equal(resolveActiveNavItem("student", at("/dashboard/student/digging?returnTo=%2Fdashboard%2Fstudent")), "lesson");
   assert.equal(resolveActiveNavItem("student", at("/dashboard/notes/n1")), "notes");
-  assert.equal(resolveActiveNavItem("student", at("/dashboard/qna/t1/history")), "qna");
-  assert.equal(resolveActiveNavItem("student", at("/community/p1")), "community");
+  assert.equal(resolveActiveNavItem("student", at("/dashboard/qna/t1/history")), "talk");
+  assert.equal(resolveActiveNavItem("student", at("/community/p1")), "talk");
 });
 
-test("커리큘럼이 숨겨져 있으면 학생 메뉴에 없고 예전 커리큘럼 주소는 캘린더로 표시한다", () => {
-  assert.equal(APP_NAV_ITEMS.student.some((item) => item.id === "curriculum"), false);
+test("레슨 탭은 캘린더·과제·디깅이고 달력·일별·전체 보기는 캘린더 탭이다", () => {
+  const tabs = (url: string) => resolveSectionTabs("student", at(url));
+  assert.deepEqual(tabs("/dashboard/student?section=workspace")?.tabs.map((tab) => [tab.id, tab.label, tab.href]), [
+    ["calendar", "캘린더", "/dashboard/student?section=workspace"],
+    ["assignments", "과제", "/dashboard/student?section=workspace&view=assignments"],
+    ["digging", "디깅", "/dashboard/student/digging"],
+  ]);
+  assert.equal(tabs("/dashboard/student?section=workspace&view=all")?.activeId, "calendar");
+  assert.equal(tabs("/dashboard/student?section=workspace&view=assignments")?.activeId, "assignments");
+  assert.equal(tabs("/dashboard/student/digging")?.activeId, "digging");
+  assert.equal(tabs("/dashboard/student/digging")?.label, "레슨");
+  // 홈과 상세·작성 화면에는 탭을 두지 않는다.
+  assert.equal(tabs("/dashboard/student?section=today"), null);
+  assert.equal(tabs("/dashboard/student/assignments/a1"), null);
+  assert.equal(tabs("/dashboard/student/notes"), null);
+});
+
+test("소통 탭은 두 역할 모두 1:1 질문·커뮤니티 목록에만 있다", () => {
+  for (const role of ["student", "admin"] as const) {
+    const qna = resolveSectionTabs(role, at("/dashboard/qna?qnaStatus=OPEN"));
+    assert.deepEqual(qna?.tabs.map((tab) => tab.label), ["1:1 질문", "커뮤니티"]);
+    assert.equal(qna?.activeId, "qna");
+    assert.equal(resolveSectionTabs(role, at("/community?boardType=GENERAL"))?.activeId, "community");
+    assert.equal(resolveSectionTabs(role, at("/community/p1")), null);
+    assert.equal(resolveSectionTabs(role, at("/dashboard/qna/new")), null);
+  }
+  assert.equal(resolveMobileTopBar("student", at("/dashboard/qna")).title, "1:1 질문");
+});
+test("커리큘럼이 숨겨져 있으면 레슨 탭에 없고 예전 커리큘럼 주소는 캘린더 탭으로 표시한다", () => {
   const curriculumUrl = at("/dashboard/student?section=workspace&view=curriculum");
-  assert.equal(resolveActiveNavItem("student", curriculumUrl), "calendar");
+  assert.equal(resolveSectionTabs("student", curriculumUrl)?.tabs.some((tab) => tab.id === "curriculum"), false);
+  assert.equal(resolveSectionTabs("student", curriculumUrl)?.activeId, "calendar");
+  assert.equal(resolveActiveNavItem("student", curriculumUrl), "lesson");
   assert.equal(resolveMobileTopBar("student", curriculumUrl).title, "캘린더");
+  assert.equal(resolveMobileTopBar("student", at("/dashboard/student?section=workspace&view=assignments")).title, "과제");
 });
-
-test("관리자 사이드바는 학생별 화면을 학생 메뉴로, 분류 관리를 운영 도구로 표시한다", () => {
+test("Stann 사이드바는 학생별 화면과 전체 노트·과제·디깅을 학생으로, 메모를 업무함으로, 채널 관리를 소통으로 표시한다", () => {
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin?section=schedule")), "schedule");
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/students/s1?tab=notes")), "students");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/categories")), "operations");
+  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/categories")), "talk");
+  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/memos?date=2026-12-01")), "work");
+  for (const url of [
+    "/dashboard/admin/notes?student=s1&q=eq",
+    "/dashboard/admin/notes/new",
+    "/dashboard/admin/assignments?student=s1",
+    "/dashboard/admin/assignments/new",
+    "/dashboard/admin/digging?student=s1",
+    "/dashboard/student/assignments/a1?from=work",
+    `/dashboard/notes/n1?returnTo=${encodeURIComponent("/dashboard/admin/notes?student=s1")}`,
+    "/dashboard/notes/n1/history",
+  ]) {
+    assert.equal(resolveActiveNavItem("admin", at(url)), "students", url);
+  }
+  // 비슷하지만 다른 주소는 학생 메뉴가 아니다.
+  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/assignmentsx")), null);
+  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/diggingx")), null);
 });
 
-test("관리자 사이드바의 노트는 일정 다음에 있고 전체 노트와 거기서 연 노트를 노트 메뉴로 표시한다", () => {
-  const ids = APP_NAV_ITEMS.admin.map((item) => item.id);
-  assert.equal(ids.indexOf("notes"), ids.indexOf("schedule") + 1);
-  const notes = APP_NAV_ITEMS.admin.find((item) => item.id === "notes");
-  assert.equal(notes?.label, "노트");
-  assert.equal(notes?.href, "/dashboard/admin/notes");
+test("Stann 학생 탭은 학생 목록·노트·과제·디깅 첫 화면에만 있다", () => {
+  const tabs = (url: string) => resolveSectionTabs("admin", at(url));
+  assert.deepEqual(tabs("/dashboard/admin?section=students")?.tabs.map((tab) => [tab.label, tab.href]), [
+    ["학생 목록", "/dashboard/admin?section=students"],
+    ["노트", "/dashboard/admin/notes"],
+    ["과제", "/dashboard/admin/assignments"],
+    ["디깅", "/dashboard/admin/digging"],
+  ]);
+  assert.equal(tabs("/dashboard/admin?section=students")?.activeId, "list");
+  assert.equal(tabs("/dashboard/admin/notes?student=s1")?.activeId, "notes");
+  assert.equal(tabs("/dashboard/admin/assignments")?.activeId, "assignments");
+  assert.equal(tabs("/dashboard/admin/digging")?.activeId, "digging");
+  assert.equal(tabs("/dashboard/admin/notes/new"), null);
+  assert.equal(tabs("/dashboard/admin/students/s1"), null);
+  assert.equal(tabs("/dashboard/admin?section=work"), null);
+  assert.equal(tabs("/dashboard/admin/memos"), null);
+});
 
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/notes")), "notes");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/notes?student=s1&q=eq")), "notes");
-  const fromAllNotes = encodeURIComponent("/dashboard/admin/notes?student=s1");
-  assert.equal(resolveActiveNavItem("admin", at(`/dashboard/notes/n1?returnTo=${fromAllNotes}`)), "notes");
-  assert.equal(resolveActiveNavItem("admin", at(`/dashboard/notes/n1/history?returnTo=${fromAllNotes}`)), "notes");
-  // 학생 상세에서 연 노트, 비슷하지만 다른 주소는 노트 메뉴가 아니다.
-  const fromStudent = encodeURIComponent("/dashboard/admin/students/s1/notes");
-  assert.equal(resolveActiveNavItem("admin", at(`/dashboard/notes/n1?returnTo=${fromStudent}`)), "students");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/notes/n1")), "students");
-  assert.equal(resolveActiveNavItem("admin", at(`/dashboard/notes/n1?returnTo=${encodeURIComponent("/dashboard/admin/notesx")}`)), "students");
-
-  // 좁은 화면에서도 메뉴 화면이라 뒤로 가기 없이 제목과 새 노트(대상 고르기)를 둔다.
+test("Stann 메모 보드는 좁은 화면에서 업무함으로 돌아간다", () => {
+  assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/memos")), {
+    title: "메모",
+    back: { href: "/dashboard/admin?section=work", label: "업무함으로 돌아가기" },
+  });
+});
+test("전체 노트는 좁은 화면에서 뒤로 가기 없이 제목과 새 노트(대상 고르기)를 둔다", () => {
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/notes?student=s1")), {
     title: "전체 노트",
     action: { href: "/dashboard/admin/notes/new", label: "새 노트" },
   });
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/notes/new")), "notes");
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/notes/new")).back?.href, "/dashboard/admin/notes");
 });
-
-test("관리자 사이드바의 과제는 노트 다음에 있고 전체 과제·대상 고르기·과제 상세를 과제 메뉴로 표시한다", () => {
-  const ids = APP_NAV_ITEMS.admin.map((item) => item.id);
-  assert.equal(ids.indexOf("assignments"), ids.indexOf("notes") + 1);
-  assert.equal(APP_NAV_ITEMS.admin.find((item) => item.id === "assignments")?.href, "/dashboard/admin/assignments");
-
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/assignments?student=s1")), "assignments");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/assignments/new")), "assignments");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/student/assignments/a1?from=work")), "assignments");
-  // 비슷하지만 다른 주소는 과제 메뉴가 아니다.
-  assert.notEqual(resolveActiveNavItem("admin", at("/dashboard/admin/assignmentsx")), "assignments");
-
+test("전체 과제는 좁은 화면에서 과제 내기를 두고 대상 고르기는 과제로 돌아간다", () => {
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/assignments")), {
     title: "과제",
     action: { href: "/dashboard/admin/assignments/new", label: "과제 내기" },
   });
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/assignments/new")).back?.href, "/dashboard/admin/assignments");
 });
-
-test("캘린더 동기화 설정은 운영 도구 메뉴 아래 화면이고 좁은 화면에서 운영 도구로 돌아간다", () => {
+test("운영 도구와 캘린더 동기화는 사이드바에 없고(계정 메뉴), 좁은 화면에서 캘린더 동기화는 운영 도구로 돌아간다", () => {
   const settings = at("/dashboard/admin/calendar-sync?google=connected");
-  assert.equal(resolveActiveNavItem("admin", settings), "operations");
+  assert.equal(resolveActiveNavItem("admin", settings), null);
+  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/operations")), null);
+  assert.equal(APP_NAV_ITEMS.admin.some((item) => item.href.startsWith("/dashboard/admin/operations")), false);
   assert.equal(APP_NAV_ITEMS.admin.some((item) => item.href.startsWith("/dashboard/admin/calendar-sync")), false);
   assert.deepEqual(resolveMobileTopBar("admin", settings), {
     title: "캘린더 동기화",
@@ -93,7 +144,6 @@ test("캘린더 동기화 설정은 운영 도구 메뉴 아래 화면이고 좁
   });
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/operations")).title, "운영 도구");
 });
-
 test("좁은 화면 위쪽 막대는 목록 화면에 메뉴와 주 행동, 상세 화면에 뒤로 가기를 둔다", () => {
   assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/student/notes")), {
     title: "노트",
@@ -164,18 +214,10 @@ test("업무함 숫자 배지는 0이면 숨기고 99를 넘으면 99+로 줄이
   assert.ok(APP_NAV_ITEMS.admin.some((item) => item.id === WORK_BADGE_NAV_ID && item.label === "업무함"));
 });
 
-test("관리자 사이드바의 디깅은 과제 다음에 있고 관리자 디깅 화면만 디깅 메뉴로 표시한다", () => {
-  const ids = APP_NAV_ITEMS.admin.map((item) => item.id);
-  assert.equal(ids.indexOf("digging"), ids.indexOf("assignments") + 1);
-  assert.equal(APP_NAV_ITEMS.admin.find((item) => item.id === "digging")?.href, "/dashboard/admin/digging");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/digging")), "digging");
-  assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/digging?student=s1")), "digging");
-  assert.notEqual(resolveActiveNavItem("admin", at("/dashboard/admin/diggingx")), "digging");
-  // 학생 상세의 디깅 탭은 학생 메뉴로 남는다.
+test("관리자 디깅은 좁은 화면에서 제목만 두고 학생 상세의 디깅 탭은 학생 메뉴로 남는다", () => {
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/students/s1?tab=digging")), "students");
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/digging")), { title: "디깅" });
 });
-
 test("주소가 결정하는 작성·분석의 머리와 기록의 뒤로 동작을 조회 전부터 사용한다", () => {
   assert.equal(resolveMobileTopBar("student", at("/dashboard/student/notes/new")).title, "새 노트");
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/students/s1/notes/new")).title, "새 노트");

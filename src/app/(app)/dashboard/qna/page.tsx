@@ -31,7 +31,7 @@ type QnaThreadItem = {
   searchPreview?: string;
 };
 
-export const metadata = { title: "Q&A" };
+export const metadata = { title: "1:1 질문" };
 
 export default async function QnaPage({
   searchParams,

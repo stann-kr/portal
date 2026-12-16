@@ -1,17 +1,12 @@
 import {
-  BookOpen,
   BookOpenText,
   CalendarDays,
-  CircleHelp,
-  NotebookPen,
-  FilePlay,
   FileText,
+  GraduationCap,
   House,
   Inbox,
   type LucideIcon,
-  MessageSquare,
-  Music,
-  SlidersVertical,
+  MessagesSquare,
   Users,
 } from "lucide-react";
 import { CALENDAR_SYNC_ADMIN_PATH } from "@/lib/calendar-sync/google-oauth-result";
@@ -19,19 +14,19 @@ import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 
 export type AppRole = "admin" | "student";
 
-/** 운영 도구. 캘린더 동기화 설정(CALENDAR_SYNC_ADMIN_PATH)은 운영 도구에서 들어가는 하위 화면이다. */
-const ADMIN_OPERATIONS_HREF = "/dashboard/admin/operations";
+/** 운영 도구. 사이드바가 아니라 계정 메뉴에서 연다(캔버스 Simplify1216 ①). 캘린더 동기화 설정은 그 하위 화면이다. */
+export const ADMIN_OPERATIONS_HREF = "/dashboard/admin/operations";
 
-/** 관리자 전체 노트(학생 필터로 한 학생만 볼 수 있다). 사이드바 "노트"와 일정 머리줄 "전체 노트 보기"가 연다. */
+/** 관리자 전체 노트(학생 필터로 한 학생만 볼 수 있다). "학생" 메뉴의 노트 탭과 일정 머리줄 "전체 노트 보기"가 연다. */
 const ADMIN_NOTES_HREF = "/dashboard/admin/notes";
 
-/** 관리자 전체 과제(피드백 대기·아직 안 낸 과제·최근 확인한 제출, 학생 필터). 사이드바 "과제"와 업무함 "전체 과제"가 연다. */
+/** 관리자 전체 과제(피드백 대기·아직 안 낸 과제·최근 확인한 제출, 학생 필터). "학생" 메뉴의 과제 탭과 업무함 "전체 과제"가 연다. */
 export const ADMIN_ASSIGNMENTS_HREF = "/dashboard/admin/assignments";
 
-/** 관리자 디깅(학생들이 디깅한 날과 피드백 여부, 학생 필터). 사이드바 "디깅"이 연다(캔버스 FlowGaps1123 ②). */
+/** 관리자 디깅(학생들이 디깅한 날과 피드백 여부, 학생 필터). "학생" 메뉴의 디깅 탭이 연다(캔버스 FlowGaps1123 ②). */
 export const ADMIN_DIGGING_HREF = "/dashboard/admin/digging";
 
-/** 관리자 메모(노트 없이 학생·날짜마다 남기는 메모, 날짜 먼저 고르기). 사이드바 "메모"와 업무함 레슨 줄 "메모"가 연다(캔버스 MemoNav1127). */
+/** 관리자 메모(노트 없이 학생·날짜마다 남기는 메모, 날짜 먼저 고르기). 업무함 레슨 줄 "메모"가 연다(캔버스 MemoNav1127·Simplify1216 ②). */
 export const ADMIN_MEMOS_HREF = "/dashboard/admin/memos";
 
 /** 메모 화면 주소. 날짜가 오늘이면 주소에 남기지 않는다(새로고침하면 그날의 오늘로 연다). */
@@ -50,45 +45,40 @@ export const ADMIN_ASSIGNMENT_PICKER_HREF = `${ADMIN_ASSIGNMENTS_HREF}/new`;
 /** 학생·관리자가 같은 주소로 여는 공용 가이드. */
 const GUIDE_HREF = "/dashboard/guide";
 
+const STUDENT_WORKSPACE_HREF = "/dashboard/student?section=workspace";
+const STUDENT_DIGGING_HREF = "/dashboard/student/digging";
+const QNA_HREF = "/dashboard/qna";
+const COMMUNITY_HREF = "/community";
+const ADMIN_STUDENTS_HREF = "/dashboard/admin?section=students";
+
 export type AppNavItem = {
   id: string;
   label: string;
   href: string;
   Icon: LucideIcon;
+  /** 메뉴 오른쪽에 작게 적는 안쪽 탭 이름(캔버스 Simplify1216 ①). */
+  hint?: string;
 };
 
 /**
- * 사이드바 메뉴. 같은 포탈 화면의 구역은 `?section=`·`?view=` 주소로 표현해
- * 새로고침·뒤로가기·공유가 같은 위치를 연다.
+ * 사이드바 메뉴. 학생 5개, Stann 5개(캔버스 Simplify1216 ①, 2026-12-16 사용자 결정).
+ * 따로 있던 메뉴는 화면 위쪽 탭(SECTION_TABS)이 된다. 옛 주소는 그대로 열리고 묶음 메뉴가 활성으로 보인다.
  */
 export const APP_NAV_ITEMS: Record<AppRole, readonly AppNavItem[]> = {
   student: [
     { id: "today", label: "홈", href: "/dashboard/student?section=today", Icon: House },
     // 보기는 고정하지 않는다. 캘린더가 기기의 직전 보기(없으면 좁은 화면 일별·넓은 화면 달력)를 고른다.
-    { id: "calendar", label: "캘린더", href: "/dashboard/student?section=workspace", Icon: CalendarDays },
+    { id: "lesson", label: "레슨", href: STUDENT_WORKSPACE_HREF, Icon: GraduationCap, hint: "캘린더·과제·디깅" },
     { id: "notes", label: "노트", href: "/dashboard/student/notes", Icon: FileText },
-    { id: "assignments", label: "과제", href: "/dashboard/student?section=workspace&view=assignments", Icon: FilePlay },
-    // 커리큘럼은 스위치가 켜졌을 때만 메뉴에 둔다(src/lib/curriculum-visibility.ts).
-    ...(isCurriculumVisible()
-      ? [{ id: "curriculum", label: "커리큘럼", href: "/dashboard/student?section=workspace&view=curriculum", Icon: BookOpen }]
-      : []),
-    { id: "digging", label: "디깅", href: "/dashboard/student/digging", Icon: Music },
+    { id: "talk", label: "소통", href: COMMUNITY_HREF, Icon: MessagesSquare, hint: "질문·커뮤니티" },
     { id: "guide", label: "가이드", href: GUIDE_HREF, Icon: BookOpenText },
-    { id: "qna", label: "Q&A", href: "/dashboard/qna", Icon: CircleHelp },
-    { id: "community", label: "커뮤니티", href: "/community", Icon: MessageSquare },
   ],
   admin: [
     { id: "work", label: "업무함", href: "/dashboard/admin?section=work", Icon: Inbox },
-    { id: "students", label: "학생", href: "/dashboard/admin?section=students", Icon: Users },
+    { id: "students", label: "학생", href: ADMIN_STUDENTS_HREF, Icon: Users },
     { id: "schedule", label: "일정", href: "/dashboard/admin?section=schedule", Icon: CalendarDays },
-    { id: "notes", label: "노트", href: ADMIN_NOTES_HREF, Icon: FileText },
-    { id: "assignments", label: "과제", href: ADMIN_ASSIGNMENTS_HREF, Icon: FilePlay },
-    { id: "digging", label: "디깅", href: ADMIN_DIGGING_HREF, Icon: Music },
-    { id: "memos", label: "메모", href: ADMIN_MEMOS_HREF, Icon: NotebookPen },
+    { id: "talk", label: "소통", href: COMMUNITY_HREF, Icon: MessagesSquare, hint: "질문·커뮤니티" },
     { id: "guide", label: "가이드", href: GUIDE_HREF, Icon: BookOpenText },
-    { id: "qna", label: "Q&A", href: "/dashboard/qna", Icon: CircleHelp },
-    { id: "community", label: "커뮤니티", href: "/community", Icon: MessageSquare },
-    { id: "operations", label: "운영 도구", href: ADMIN_OPERATIONS_HREF, Icon: SlidersVertical },
   ],
 };
 
@@ -102,56 +92,95 @@ export function visibleNavItems(role: AppRole, options: { guideHidden?: boolean 
 
 type Location = { pathname: string; searchParams: URLSearchParams };
 
-/** 주소(쿼리 포함 가능)가 관리자 전체 노트 목록인지. 노트 문서는 `returnTo`로 어디서 열렸는지 안다. */
-function isAdminNotesPath(path: string | null): boolean {
-  if (!path) return false;
-  const pathname = path.split(/[?#]/u)[0];
-  return pathname === ADMIN_NOTES_HREF || pathname.startsWith(`${ADMIN_NOTES_HREF}/`);
-}
+const underPath = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 /** 현재 주소가 어느 메뉴에 속하는지 정한다. 상세·작성·휴지통 화면도 상위 메뉴를 표시한다. */
 export function resolveActiveNavItem(role: AppRole, { pathname, searchParams }: Location): string | null {
   const section = searchParams.get("section");
   if (role === "student") {
-    if (pathname === "/dashboard/student") {
-      if (section === "workspace") {
-        const view = searchParams.get("view") ?? "calendar";
-        // 달력·일별·전체 보기는 모두 캘린더 메뉴다. 숨긴 커리큘럼 주소는 화면처럼 캘린더로 본다.
-        if (view === "curriculum") return isCurriculumVisible() ? view : "calendar";
-        return view === "assignments" ? view : "calendar";
-      }
-      return "today";
-    }
+    if (pathname === "/dashboard/student") return section === "workspace" ? "lesson" : "today";
     if (pathname.startsWith("/dashboard/student/notes") || pathname.startsWith("/dashboard/notes")) return "notes";
-    if (pathname.startsWith("/dashboard/student/assignments")) return "assignments";
-    if (pathname.startsWith("/dashboard/student/digging")) return "digging";
+    if (pathname.startsWith("/dashboard/student/assignments") || pathname.startsWith(STUDENT_DIGGING_HREF)) return "lesson";
   } else {
     if (pathname === "/dashboard/admin") {
       const ids = ["work", "students", "schedule"];
       if (section && ids.includes(section)) return section;
       return "work";
     }
-    // 전체 노트와, 거기서 연 노트 문서·변경 이력은 노트 메뉴다. 학생 상세에서 연 노트는 학생 메뉴로 남는다.
-    if (isAdminNotesPath(pathname)) return "notes";
-    if (pathname.startsWith("/dashboard/notes") && isAdminNotesPath(searchParams.get("returnTo"))) return "notes";
-    // 전체 과제와, 관리자가 연 과제 상세(학생 과제 주소를 함께 쓴다)는 과제 메뉴다.
-    if (pathname === ADMIN_ASSIGNMENTS_HREF || pathname.startsWith(`${ADMIN_ASSIGNMENTS_HREF}/`)) return "assignments";
-    if (pathname.startsWith("/dashboard/student/assignments")) return "assignments";
-    if (pathname === ADMIN_DIGGING_HREF || pathname.startsWith(`${ADMIN_DIGGING_HREF}/`)) return "digging";
-    if (pathname === ADMIN_MEMOS_HREF) return "memos";
-    if (pathname.startsWith("/dashboard/admin/students") || pathname.startsWith("/dashboard/notes")) return "students";
+    // 메모 보드는 업무함 레슨 줄에서 연다.
+    if (pathname === ADMIN_MEMOS_HREF) return "work";
+    // 전체 노트·과제·디깅과 거기서 연 문서·과제 상세(학생 과제 주소를 함께 쓴다)는 학생 메뉴의 탭이다.
     if (
-      pathname.startsWith(ADMIN_OPERATIONS_HREF) ||
-      pathname.startsWith("/dashboard/admin/categories") ||
-      pathname.startsWith(CALENDAR_SYNC_ADMIN_PATH)
+      underPath(pathname, ADMIN_NOTES_HREF) ||
+      underPath(pathname, ADMIN_ASSIGNMENTS_HREF) ||
+      underPath(pathname, ADMIN_DIGGING_HREF) ||
+      pathname.startsWith("/dashboard/student/assignments") ||
+      pathname.startsWith("/dashboard/admin/students") ||
+      pathname.startsWith("/dashboard/notes")
     ) {
-      return "operations";
+      return "students";
     }
+    // 커뮤니티 채널 관리는 커뮤니티에서 들어간다.
+    if (pathname.startsWith("/dashboard/admin/categories")) return "talk";
+    // 운영 도구와 캘린더 동기화는 계정 메뉴에서 연다. 사이드바에는 활성 메뉴가 없다.
+    if (pathname.startsWith(ADMIN_OPERATIONS_HREF) || pathname.startsWith(CALENDAR_SYNC_ADMIN_PATH)) return null;
   }
-  if (pathname === GUIDE_HREF || pathname.startsWith(`${GUIDE_HREF}/`)) return "guide";
-  if (pathname.startsWith("/dashboard/qna")) return "qna";
-  if (pathname.startsWith("/community")) return "community";
+  if (underPath(pathname, GUIDE_HREF)) return "guide";
+  if (pathname.startsWith(QNA_HREF) || pathname.startsWith(COMMUNITY_HREF)) return "talk";
   return null;
+}
+
+export type SectionTab = { id: string; label: string; href: string };
+export type SectionTabGroup = { navId: string; label: string; tabs: readonly SectionTab[]; activeId: string };
+
+/** 학생 "레슨" 탭. 캘린더·과제·커리큘럼은 같은 포탈 화면의 보기이고, 디깅은 자기 주소를 그대로 쓴다(데이터는 합치지 않는다). */
+function studentLessonTabs(): readonly SectionTab[] {
+  return [
+    { id: "calendar", label: "캘린더", href: STUDENT_WORKSPACE_HREF },
+    { id: "assignments", label: "과제", href: `${STUDENT_WORKSPACE_HREF}&view=assignments` },
+    { id: "digging", label: "디깅", href: STUDENT_DIGGING_HREF },
+    // 커리큘럼은 스위치가 켜졌을 때만 둔다(src/lib/curriculum-visibility.ts).
+    ...(isCurriculumVisible() ? [{ id: "curriculum", label: "커리큘럼", href: `${STUDENT_WORKSPACE_HREF}&view=curriculum` }] : []),
+  ];
+}
+
+const TALK_TABS: readonly SectionTab[] = [
+  { id: "qna", label: "1:1 질문", href: QNA_HREF },
+  { id: "community", label: "커뮤니티", href: COMMUNITY_HREF },
+];
+
+/** Stann "학생" 탭. 학생 허브(3단계) 전까지 전체 노트·과제·디깅 화면을 이 탭으로 연다. */
+const ADMIN_STUDENT_TABS: readonly SectionTab[] = [
+  { id: "list", label: "학생 목록", href: ADMIN_STUDENTS_HREF },
+  { id: "notes", label: "노트", href: ADMIN_NOTES_HREF },
+  { id: "assignments", label: "과제", href: ADMIN_ASSIGNMENTS_HREF },
+  { id: "digging", label: "디깅", href: ADMIN_DIGGING_HREF },
+];
+
+/**
+ * 묶음 메뉴의 첫 화면(목록)이면 위쪽 탭을 돌려준다. 상세·작성·편집 화면에는 탭을 두지 않는다.
+ * 탭 이동은 사이드바 메뉴와 같은 주소·같은 방식(같은 화면이면 주소만 바꾸기)을 쓴다.
+ */
+export function resolveSectionTabs(role: AppRole, { pathname, searchParams }: Location): SectionTabGroup | null {
+  if (pathname === QNA_HREF || pathname === COMMUNITY_HREF) {
+    return { navId: "talk", label: "소통", tabs: TALK_TABS, activeId: pathname === QNA_HREF ? "qna" : "community" };
+  }
+  if (role === "student") {
+    const tabs = studentLessonTabs();
+    if (pathname === STUDENT_DIGGING_HREF) return { navId: "lesson", label: "레슨", tabs, activeId: "digging" };
+    if (pathname === "/dashboard/student" && searchParams.get("section") === "workspace") {
+      const view = searchParams.get("view");
+      // 달력·일별·전체 보기는 모두 캘린더 탭이다. 숨긴 커리큘럼 주소는 화면처럼 캘린더로 본다.
+      const activeId = view === "assignments" || (view === "curriculum" && tabs.some((tab) => tab.id === view)) ? view : "calendar";
+      return { navId: "lesson", label: "레슨", tabs, activeId };
+    }
+    return null;
+  }
+  if (pathname === "/dashboard/admin" && searchParams.get("section") === "students") {
+    return { navId: "students", label: "학생", tabs: ADMIN_STUDENT_TABS, activeId: "list" };
+  }
+  const crossView = ADMIN_STUDENT_TABS.find((tab) => tab.id !== "list" && tab.href === pathname);
+  return crossView ? { navId: "students", label: "학생", tabs: ADMIN_STUDENT_TABS, activeId: crossView.id } : null;
 }
 
 /** 좁은 화면 위쪽 막대(MobileSpec): 왼쪽은 메뉴 또는 뒤로, 가운데 제목, 오른쪽은 화면의 주 행동. */
@@ -162,8 +191,7 @@ export type MobileTopBarConfig = {
 };
 
 const STUDENT_NOTES_HREF = "/dashboard/student/notes";
-const STUDENT_CALENDAR_HREF = "/dashboard/student?section=workspace";
-const ADMIN_STUDENTS_HREF = "/dashboard/admin?section=students";
+const STUDENT_CALENDAR_HREF = STUDENT_WORKSPACE_HREF;
 
 /**
  * 빠른 만들기(학생 `create=today`)·레슨 예약(관리자 `create=lesson`)을 여는 주소. 캘린더가 `create` 값을 읽고 지운다.
@@ -194,7 +222,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   }
   if (pathname.startsWith("/dashboard/qna")) {
     const back = { href: "/dashboard/qna", label: "Q&A 목록으로" };
-    if (pathname === "/dashboard/qna") return { title: "Q&A", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };
+    if (pathname === "/dashboard/qna") return { title: "1:1 질문", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };
     if (pathname === "/dashboard/qna/new") return { title: "새 질문 작성", back };
     if (pathname === "/dashboard/qna/trash") return { title: "휴지통", back };
     return { title: "Q&A", back };
@@ -219,12 +247,16 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
 
   if (role === "student") {
     if (pathname === "/dashboard/student") {
-      const active = resolveActiveNavItem(role, location);
-      if (active === "calendar") {
-        return { title: "캘린더", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today", searchParams), label: "새로 만들기" } };
+      // 레슨 묶음에서는 지금 탭 이름(캘린더·과제·커리큘럼)을 제목으로 쓴다.
+      const lessonTab = resolveSectionTabs(role, location);
+      if (lessonTab) {
+        const tab = lessonTab.tabs.find((item) => item.id === lessonTab.activeId);
+        if (lessonTab.activeId === "calendar") {
+          return { title: "캘린더", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today", searchParams), label: "새로 만들기" } };
+        }
+        return { title: tab?.label ?? "레슨" };
       }
-      if (active === "today") return { title: "홈", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today"), label: "새로 만들기" } };
-      return { title: navLabel(active) };
+      return { title: "홈", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today"), label: "새로 만들기" } };
     }
     if (pathname === STUDENT_NOTES_HREF) return { title: "노트", action: { href: `${STUDENT_NOTES_HREF}/new`, label: "새 노트" } };
     if (pathname.startsWith("/dashboard/student/notes") || pathname.startsWith("/dashboard/notes")) {
@@ -251,7 +283,9 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   if (pathname === ADMIN_NOTE_PICKER_HREF) return { title: "새 노트", back: { href: ADMIN_NOTES_HREF, label: "노트 목록으로" } };
   if (pathname === ADMIN_ASSIGNMENTS_HREF) return { title: "과제", action: { href: ADMIN_ASSIGNMENT_PICKER_HREF, label: "과제 내기" } };
   if (pathname === ADMIN_DIGGING_HREF) return { title: "디깅" };
-  if (pathname === ADMIN_MEMOS_HREF) return { title: "메모" };
+  // 메모 보드는 업무함 레슨 줄에서 열므로 좁은 화면에서도 업무함으로 돌아간다.
+  if (pathname === ADMIN_MEMOS_HREF) return { title: "메모", back: { href: "/dashboard/admin?section=work", label: "업무함으로 돌아가기" } };
+  if (pathname === ADMIN_OPERATIONS_HREF) return { title: "운영 도구" };
   if (pathname === ADMIN_ASSIGNMENT_PICKER_HREF) return { title: "과제 내기", back: { href: ADMIN_ASSIGNMENTS_HREF, label: "과제로" } };
   if (pathname.startsWith("/dashboard/student/assignments/")) {
     return { title: "과제", back: { href: ADMIN_ASSIGNMENTS_HREF, label: "과제로" } };
