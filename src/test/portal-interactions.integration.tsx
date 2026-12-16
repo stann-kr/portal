@@ -5719,7 +5719,7 @@ test("admin schedule opens 전체 학생 by default with student chips, an all-n
   assert.deepEqual(allLoads, [], "서버가 읽은 기간 안이면 다시 읽지 않는다");
   const chips = [...browser.document.querySelectorAll(".fc [data-student-chip]")].map((chip) => chip.textContent);
   assert.deepEqual(chips.sort(), ["민지", "준호"], "달력 항목마다 학생 이름 칩이 붙는다");
-  const notesLink = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기");
+  const notesLink = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기 →");
   assert.equal(notesLink?.getAttribute("href"), "/dashboard/admin/notes");
   assert.match(browser.document.body.textContent ?? "", /외부 캘린더 제외/u);
 

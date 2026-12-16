@@ -98,7 +98,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
         </header>
 
         {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 text-body md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
+        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
           {BOARD_LINKS.map((tab) => (
             <BoardLink
               key={tab}

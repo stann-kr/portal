@@ -248,10 +248,25 @@
   border-right: 0;
 }
 
+/* 날짜 열은 월 보기처럼 패널 톤 칸과 2px 바탕 틈으로 나눈다(세로 1px 선 없음). 시간 줄만 칸 안의 옅은 눈금으로 남긴다. */
 .fc-notion .fc-timeGridWeek-view th,
 .fc-notion .fc-timeGridWeek-view td {
-  border-left-color: var(--color-muted);
-  border-right-color: var(--color-muted);
+  border-left-color: var(--color-background);
+  border-right-color: var(--color-background);
+  border-left-width: 2px;
+  border-right-width: 0;
+}
+
+.fc-notion .fc-timeGridWeek-view .fc-timegrid-col,
+.fc-notion .fc-timeGridWeek-view .fc-daygrid-body .fc-daygrid-day {
+  background-color: var(--color-panel);
+}
+
+.fc-notion .fc-timeGridWeek-view .fc-timegrid-col.fc-day-sat:not(.fc-day-today),
+.fc-notion .fc-timeGridWeek-view .fc-timegrid-col.fc-day-sun:not(.fc-day-today),
+.fc-notion .fc-timeGridWeek-view .fc-daygrid-body .fc-daygrid-day.fc-day-sat:not(.fc-day-today),
+.fc-notion .fc-timeGridWeek-view .fc-daygrid-body .fc-daygrid-day.fc-day-sun:not(.fc-day-today) {
+  background-color: var(--color-row);
 }
 
 .fc-notion .fc-timeGridWeek-view .fc-scrollgrid-section > td,
@@ -338,6 +353,9 @@
 .fc-notion .fc-timegrid-divider {
   padding: 0;
   background: transparent;
+  border-color: var(--color-background);
+  border-top-width: 2px;
+  border-bottom-width: 0;
 }
 
 /* FullCalendar가 종일 칸 일정 아래에 두는 1em 여백을 없애 종일 줄을 보드 높이(36)로 맞춘다. */
@@ -360,8 +378,9 @@
   background-color: var(--color-sidebar);
 }
 
-.fc-notion .fc-timegrid-col.fc-day-today {
-  background-color: var(--color-panel);
+.fc-notion .fc-timegrid-col.fc-day-today,
+.fc-notion .fc-timeGridWeek-view .fc-daygrid-body .fc-daygrid-day.fc-day-today {
+  background-color: var(--color-muted);
 }
 
 .fc-notion .fc-timegrid-col-events {

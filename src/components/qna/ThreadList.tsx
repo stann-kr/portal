@@ -113,7 +113,7 @@ export function ThreadList({
       className={cn(
         "flex",
         isTabs
-          ? "scroll-row -mx-5 gap-0.5 px-5 text-body md:mx-0 md:overflow-visible md:px-0 md:text-ui"
+          ? "scroll-row -mx-5 gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:overflow-visible md:px-0 md:text-ui"
           : "flex-wrap gap-1 touch:gap-2",
       )}
     >

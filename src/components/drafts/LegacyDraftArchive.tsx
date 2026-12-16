@@ -272,7 +272,7 @@ export function LegacyDraftArchive({
             onConfirm={() => void discard(item)}
           />
         ) : null}
-        <div className="max-h-96 overflow-y-auto bg-background px-4 py-3">
+        <div className="max-h-96 overflow-y-auto">
           {hasBody ? (
             <RichTextContent html={item.content.contentHtml} />
           ) : (
