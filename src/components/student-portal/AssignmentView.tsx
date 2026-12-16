@@ -204,7 +204,7 @@ function TaskSubmitForm({
   return (
     <form
       action={action}
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex flex-col gap-3 bg-row p-4"
       aria-label={editing ? `${task.title} 제출 수정` : `${task.title} 제출`}
       onBlur={() => {
         draft.flush();
@@ -422,7 +422,7 @@ function AssignmentRow({ assignment }: { assignment: StudentAssignmentSummary })
     <li>
       <Link
         href={assignmentDetailHref(assignment.id)}
-        className="flex min-h-16 items-center gap-3 border-b border-muted py-2.5 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-14 md:min-h-0 md:gap-3.5 md:px-1 md:py-0"
+        className="flex min-h-16 items-center gap-3 px-3.5 py-2.5 text-foreground transition-colors duration-[var(--duration-fast)] [li:nth-child(even)>&]:bg-row hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-14 md:min-h-0 md:gap-3.5 md:py-0"
       >
         <span
           aria-hidden="true"
@@ -527,7 +527,7 @@ export function AssignmentView({
 
   return (
     <AssignmentLayout pageHeader={pageHeader} summary={summary}>
-      {refreshError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-ui">
+      {refreshError && <div role="alert" className="flex flex-wrap items-center gap-3 bg-destructive-muted p-3 text-ui">
         <p>제출은 완료됐지만 목록을 새로 불러오지 못했습니다.</p>
         <Button type="button" variant="outline" onClick={refresh} pending={isRefreshing}>목록 다시 불러오기</Button>
       </div>}
@@ -567,8 +567,8 @@ export function AssignmentView({
         ) : null
       ) : (
         <section aria-labelledby="assignment-list-heading" className="flex flex-col">
-          <div className="flex h-11 items-center justify-between border-b border-border md:h-auto md:items-baseline md:pb-2">
-            <h2 id="assignment-list-heading" className="text-ui font-semibold text-secondary-foreground">자유 제출 내역</h2>
+          <div className="flex min-h-11 items-center justify-between gap-4 bg-muted px-3.5 md:min-h-9">
+            <h2 id="assignment-list-heading" className="text-ui font-semibold text-foreground">자유 제출 내역</h2>
             <span className="text-xs text-muted-foreground">최신순</span>
           </div>
           <ul>
