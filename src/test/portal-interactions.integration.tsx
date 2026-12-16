@@ -141,7 +141,7 @@ let routerRefreshes = 0;
 mock.module("next/navigation", { namedExports: {
   useRouter: () => ({ push() {}, refresh() { routerRefreshes += 1; }, replace(href: string) { routerReplacements.push(href); } }),
   // 관리자 학생 상세의 좁은 화면 편집 모드(`?edit=1`)처럼 주소 값을 읽는 화면용. 테스트 창의 현재 주소를 준다.
-  useSearchParams: () => new URLSearchParams(globalThis.location?.search ?? ""),
+  useSearchParams: () => new URLSearchParams((globalThis.window as { location?: { search: string } } | undefined)?.location?.search ?? ""),
   usePathname: () => (globalThis.window as { location?: { pathname: string } } | undefined)?.location?.pathname ?? "/",
   // 서버 action의 redirect는 Next.js 이동 신호(digest NEXT_REDIRECT)로 온다. 실제처럼 이동 신호만 다시 던진다.
   unstable_rethrow: (error: unknown) => {
@@ -1265,6 +1265,59 @@ test("학생 상세 학생 고르기: 그룹 멤버를 그룹 이름 아래 묶�
   });
   await settle();
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+});
+
+test("학생 허브 왼쪽 목록: 학생을 바꿔도 보고 있던 탭에 머물고, 고른 줄은 aria-current, 찾기로 거르며 학생 상세에만 둔다", async (context) => {
+  const { StudentHubRail } = await import("@/components/admin/hub/StudentHubRail");
+  const students = [
+    { id: "s-kim", name: "김학생", pendingFeedbackCount: 1, openQnaCount: 0 },
+    { id: "s-lee", name: "이학생", pendingFeedbackCount: 0, openQnaCount: 2 },
+    { id: "s-park", name: "박학생", pendingFeedbackCount: 0, openQnaCount: 0 },
+  ];
+  const groups = [{ id: "g-tue", name: "화요 그룹", memberIds: ["s-kim", "s-lee"] }];
+  const start = `${browser.location.pathname}${browser.location.search}`;
+  context.after(() => browser.history.replaceState(null, "", start));
+  const rail = () => browser.document.querySelector('aside[aria-label="학생 고르기"]');
+  const links = () => [...(rail()?.querySelectorAll("a") ?? [])].map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
+  const rerender = () => act(async () => root.render(<StudentHubRail students={students} groups={groups} archivedCount={2} />));
+
+  // 학생 한 명의 디깅 탭: 다른 학생도 디깅 탭으로 간다.
+  browser.history.replaceState(null, "", "/dashboard/admin/students/s-kim?tab=digging");
+  const root = await render(context, <StudentHubRail students={students} groups={groups} archivedCount={2} />);
+  assert.deepEqual(links(), [
+    ["김학생, 피드백 1", "/dashboard/admin/students/s-kim?tab=digging", "page"],
+    ["이학생, 질문 2", "/dashboard/admin/students/s-lee?tab=digging", null],
+    ["박학생", "/dashboard/admin/students/s-park?tab=digging", null],
+    ["수강생 추가", "/dashboard/admin/students/new", null],
+    ["수강 종료한 학생2", "/dashboard/admin/students/archived", null],
+  ]);
+  assert.deepEqual([...rail()!.querySelectorAll('[role="group"]')].map((group) => group.querySelector("p")?.textContent), ["화요 그룹", "개인"]);
+  assert.doesNotMatch(rail()!.textContent ?? "", /전체 학생/u);
+
+  // 노트 탭은 학생 노트 주소로 바꾼다.
+  browser.history.replaceState(null, "", "/dashboard/admin/students/s-lee/notes?q=eq");
+  await rerender();
+  assert.deepEqual(links()[2], ["박학생", "/dashboard/admin/students/s-park/notes", null]);
+  assert.equal(links()[1]![2], "page");
+  assert.equal(rail()!.querySelectorAll('[aria-current="page"]').length, 1);
+
+  // 찾기: 맞는 학생만 남고 빈 그룹은 빠진다.
+  const search = rail()!.querySelector('input[type="search"]') as unknown as HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(search, "박");
+    search.dispatchEvent(new browser.Event("input", { bubbles: true }) as unknown as Event);
+  });
+  await settle();
+  assert.deepEqual(links().slice(0, 1).map((link) => link[0]), ["박학생"]);
+  assert.deepEqual([...rail()!.querySelectorAll('[role="group"]')].map((group) => group.querySelector("p")?.textContent), ["개인"]);
+
+  // 노트 작성과 모든 학생의 노트·과제·디깅(사이드바 항목)에는 목록을 두지 않는다.
+  for (const url of ["/dashboard/admin/students/s-kim/notes/new", "/dashboard/admin/notes?student=", "/dashboard/admin/assignments", "/dashboard/admin/digging"]) {
+    browser.history.replaceState(null, "", url);
+    await rerender();
+    assert.equal(rail(), null, url);
+  }
 });
 
 test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두의 일정 안내·삭제 확인을 보이고, 레슨 예약·추가는 기본 이 학생만에서 그룹 전체를 보낸다", async (context) => {

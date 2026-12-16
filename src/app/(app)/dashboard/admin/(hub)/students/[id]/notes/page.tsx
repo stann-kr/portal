@@ -79,7 +79,6 @@ export default async function AdminStudentNotesPage({
           <StudentDetailTopBar
             studentId={studentId}
             activeTab="notes"
-            returnTo={returnTo}
             switcher={switcherStudents.length > 1 ? { name, tab: "notes", students: switcherStudents, groups: switcherGroups } : null}
           />
           {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
@@ -93,7 +92,6 @@ export default async function AdminStudentNotesPage({
           name={name}
           email={student.email}
           activeTab="notes"
-          returnTo={returnTo}
           counts={{ assignments: workCounts.pendingFeedbackCount, qna: workCounts.openQnaCount }}
           switcherStudents={switcherStudents}
           switcherGroups={switcherGroups}

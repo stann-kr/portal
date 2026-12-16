@@ -8,6 +8,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import AuthLoading from "@/app/(auth)/loading";
 import { AppShellSkeleton } from "@/components/app-shell/AppShellSkeleton";
+import { StudentHubFrame } from "@/components/admin/hub/StudentHubRail";
 import { RouteSkeleton } from "./route-skeletons";
 import { ROUTE_SKELETON_LABELS, resolveRouteSkeletonKind, type RouteSkeletonKind } from "./route-skeleton-kind";
 
@@ -341,4 +342,20 @@ test("공지와 믹스셋은 주소·역할에 맞는 상단 조작과 게시물
   assert.doesNotMatch(await shell("student", "boardType=ANNOUNCEMENT"), /aria-label="알림 보내기"|data-create-menu-placeholder="topbar"/u);
   assert.doesNotMatch(await shell("admin", "boardType=ANNOUNCEMENT&q=kick"), /aria-label="알림 보내기"/u);
   assert.match(await shell("student", "boardType=FEEDBACK"), /skeleton-bar[^"]*md:size-9/u);
+});
+
+test("학생 허브 로딩: 허브 밖(첫 진입·다른 메뉴에서)은 넓은 화면 왼쪽 학생 목록 자리를 함께, 허브 안은 본문만 그린다", async () => {
+  const hubKinds: RouteSkeletonKind[] = ["student-detail", "student-notes"];
+  for (const kind of hubKinds) {
+    const outside = await renderPending(kind, "admin");
+    assert.match(outside, /<aside aria-hidden="true" class="sticky top-0 hidden[^"]*xl:flex"[\s\S]*학생 찾기/u, kind);
+    const body = React.createElement(RouteSkeleton, { kind, role: "admin", search: new URLSearchParams() });
+    const inside = await renderAt(React.createElement(StudentHubFrame, { rail: null }, body));
+    assert.doesNotMatch(inside, /학생 찾기/u, kind);
+  }
+  // 모든 학생의 노트·과제·디깅은 사이드바 항목이라 학생 목록을 두지 않는다.
+  for (const kind of ["students", "all-notes", "assignment-list", "digging-list", "new-note", "pick-note", "pick-assignment", "work-queue"] as const) {
+    assert.doesNotMatch(await renderPending(kind, "admin"), /학생 찾기/u, kind);
+  }
+  assert.match(await renderAt(React.createElement(AppShellSkeleton, { role: "admin" }), "/dashboard/admin/students/s1?tab=digging"), /학생 찾기/u);
 });

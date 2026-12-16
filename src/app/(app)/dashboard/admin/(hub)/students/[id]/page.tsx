@@ -309,7 +309,6 @@ export default async function StudentDetailPage({
       topBar={
         <StudentDetailTopBar
           studentId={studentId}
-          returnTo={buildAdminStudentDetailHref(studentId, activeTab)}
           switcher={switcherStudents.length > 1 ? { name, tab: activeTab, students: switcherStudents, groups: switcherGroups } : null}
         />
       }
@@ -319,7 +318,6 @@ export default async function StudentDetailPage({
           name={name}
           email={student.email}
           activeTab={activeTab}
-          returnTo={buildAdminStudentDetailHref(studentId, activeTab)}
           counts={{ assignments: workCounts.pendingFeedbackCount, qna: workCounts.openQnaCount }}
           switcherStudents={switcherStudents}
           switcherGroups={switcherGroups}

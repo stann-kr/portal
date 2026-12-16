@@ -363,7 +363,7 @@ let QnaThreadLifecycleActions: typeof import("@/components/qna/QnaThreadLifecycl
 let NoteFullForm: typeof import("@/components/notes/NoteFullForm").NoteFullForm;
 let UnifiedNoteDetail: typeof import("@/components/student-portal/UnifiedNoteDetail").UnifiedNoteDetail;
 let StudentNotesPage: typeof import("@/app/(app)/dashboard/student/notes/page").default;
-let AdminStudentNotesPage: typeof import("@/app/(app)/dashboard/admin/students/[id]/notes/page").default;
+let AdminStudentNotesPage: typeof import("@/app/(app)/dashboard/admin/(hub)/students/[id]/notes/page").default;
 let QnaPage: typeof import("@/app/(app)/dashboard/qna/page").default;
 let QnaTrashPage: typeof import("@/app/(app)/dashboard/qna/trash/page").default;
 let ThreadList: typeof import("@/components/qna/ThreadList").ThreadList;
@@ -396,7 +396,7 @@ before(async () => {
     import("@/components/notes/RestoreNoteRevisionButton"),
     import("@/components/notes/NoteFullForm"),
     import("@/app/(app)/dashboard/student/notes/page"),
-    import("@/app/(app)/dashboard/admin/students/[id]/notes/page"),
+    import("@/app/(app)/dashboard/admin/(hub)/students/[id]/notes/page"),
     import("@/app/(app)/dashboard/qna/page"),
     import("@/components/qna/ThreadList"),
   ]);
@@ -550,7 +550,8 @@ test("학생·관리자 노트 검색은 본문을 찾고 상세·작성·휴지
     assert.equal(input.value, "비트매칭");
     const links = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].map((link) => new URL(link.href, "https://portal.test"));
     const listHref = `${base}?q=${encodeURIComponent("비트매칭")}`;
-    for (const path of ["/dashboard/notes/old-note", `${base}/new`, "/dashboard/notes/trash"]) {
+    // 관리자 학생 노트는 머리의 "새 노트" 링크를 없앴다(탭마다 주 버튼 하나, 캔버스 Simplify1216 ③). 목록 끝 "새 노트" 줄이 같은 작성 화면을 연다.
+    for (const path of ["/dashboard/notes/old-note", ...(role === "student" ? [`${base}/new`] : []), "/dashboard/notes/trash"]) {
       assert.equal(links.find((link) => link.pathname === path)?.searchParams.get("returnTo"), listHref);
     }
     if (role === "admin") assert.equal(links.find((link) => link.pathname === "/dashboard/notes/trash")?.searchParams.get("studentId"), studentId);
