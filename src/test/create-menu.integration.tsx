@@ -227,10 +227,9 @@ test("학생 + 만들기: 주소 항목은 앱 안 이동으로 작성 화면을
   assert.equal(pushed.length, 1, "같은 화면이라 서버 이동 없이");
   assert.equal(`${browser.location.pathname}${browser.location.search}`, "/dashboard/student?section=workspace&view=assignments");
   assert.equal(popstates, 1, "포탈 화면이 주소를 다시 읽는다");
-  let focusRequests = 0;
-  const { onFreeSubmissionFocusRequest } = await import("@/lib/free-submission-focus");
-  onFreeSubmissionFocusRequest(() => { focusRequests += 1; })();
-  assert.equal(focusRequests, 1, "과제 보기가 열리면 자유 제출 칸에 초점을 두라는 요청이 남아 있다");
+  const focusRequest = await import("@/lib/free-submission-focus");
+  assert.equal(focusRequest.hasFreeSubmissionFocusRequest(), true, "과제 보기가 열리면 자유 제출 칸에 초점을 두라는 요청이 남아 있다");
+  focusRequest.clearFreeSubmissionFocusRequest();
   assert.equal(browser.document.activeElement, trigger());
 });
 

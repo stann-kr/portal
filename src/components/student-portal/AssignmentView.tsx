@@ -26,7 +26,7 @@ import { getMyFeedbacksMap } from "@/lib/actions/feedbacks";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { FreeSubmissionForm } from "@/components/student-portal/FreeSubmissionForm";
-import { onFreeSubmissionFocusRequest } from "@/lib/free-submission-focus";
+import { clearFreeSubmissionFocusRequest, onFreeSubmissionFocusRequest } from "@/lib/free-submission-focus";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import { toStudentAssignmentSummaries, type StudentAssignmentSummary } from "@/lib/assignment-summary";
 import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
@@ -484,6 +484,7 @@ export function AssignmentView({
       const attempt = () => {
         const input = inputRef.current;
         if (input && input.getClientRects().length > 0) {
+          clearFreeSubmissionFocusRequest();
           input.focus({ preventScroll: true });
           const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
           input.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
