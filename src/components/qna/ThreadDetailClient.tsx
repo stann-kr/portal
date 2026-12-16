@@ -308,7 +308,7 @@ function ThreadDetailContent({
 
   return (
     <div className={THREAD_BODY}>
-      <MobileTopBar title="Q&A" back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
+      <MobileTopBar title="1:1 질문" back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
       <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
         <Link
@@ -328,7 +328,7 @@ function ThreadDetailContent({
               <ArrowLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
               업무함으로
             </span>
-          ) : "Q&A"}
+          ) : "1:1 질문"}
         </Link>
         {backToWorkQueue ? null : (
           <>

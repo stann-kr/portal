@@ -550,7 +550,7 @@ export function DiggingBoard({
 
   return (
     <div className={TRACK_BOARD}>
-      {mobileTopBar && !readonly ? <MobileTopBar title="디깅 보드" back={mobileBack} actions={topBarActions} /> : null}
+      {mobileTopBar && !readonly ? <MobileTopBar title="디깅" back={mobileBack} actions={topBarActions} /> : null}
 
       <TrackTools
         heading={heading}

@@ -1059,7 +1059,7 @@ test("업무함에서 연 Q&A는 돌아가기가 업무함으로이고, 답한 �
 
   // Q&A 목록에서 열면 위치 줄은 그대로이고 다음 질문 줄이 없다.
   await harness.rerender(screen({ returnTo: "/dashboard/qna" }));
-  assert.match(harness.container.querySelector('nav[aria-label="위치"]')?.textContent ?? "", /^Q&A\/큐 포인트는 어디에 찍나요\?$/u);
+  assert.match(harness.container.querySelector('nav[aria-label="위치"]')?.textContent ?? "", /^1:1 질문\/큐 포인트는 어디에 찍나요\?$/u);
   assert.equal(harness.container.querySelector('nav[aria-label="다음 미답변 질문"]'), null);
 });
 

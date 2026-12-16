@@ -183,9 +183,9 @@ test("첫 응답에 역할과 주소로 정해진 메뉴·제목·탭·필터를
     "/dashboard/student?section=workspace&view=all");
   assert.match(student, /aria-label="사이드바"[^>]*inert/u);
   assert.match(student, /aria-label="보기"/u);
-  // 묶음 메뉴의 위쪽 탭도 주소로 정해 첫 응답부터 같은 자리에 둔다(누르지는 못한다).
-  assert.match(student, /data-route-chrome="" inert=""[^>]*><nav aria-label="레슨 탭"/u);
-  assert.match(student, /aria-current="page"[^>]*>캘린더</u);
+  // 위쪽 탭·하위 탭 없이(2026-12-17) 사이드바의 "캘린더"가 첫 응답부터 현재 위치로 보인다.
+  assert.match(student, /aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span[^>]*>캘린더</u);
+  assert.doesNotMatch(student, /data-route-chrome|aria-label="[^"]*탭"/u);
   assert.match(student, /data-state="active"[^>]*>전체</u);
   assert.match(student, /type="search"/u);
   assert.doesNotMatch(student, /운영 도구|레슨 예약|오늘의 흐름|href="\/dashboard\/guide"/u);
@@ -292,6 +292,26 @@ test("이전 주소에서도 이동 예정인 화면의 역할과 탭으로 시�
     if (kind === "student-detail") assert.match(markup, /aria-current="page"[^>]*>디깅/u);
     if (kind === "calendar-admin") assert.match(markup, /레슨 예약/u);
     assert.doesNotMatch(markup, /private-task/u);
+  }
+});
+
+test("셸은 어느 메뉴 첫 화면에도 위쪽 탭·하위 탭을 그리지 않는다(2026-12-17 평평한 메뉴)", async () => {
+  for (const [role, path, current] of [
+    ["student", "/dashboard/student?section=workspace&view=assignments", "과제"],
+    ["student", "/dashboard/student/digging", "디깅"],
+    ["student", "/dashboard/qna", "1:1 질문"],
+    ["student", "/community", "커뮤니티"],
+    ["admin", "/dashboard/admin?section=students", "학생"],
+    ["admin", "/dashboard/admin/notes", "노트"],
+    ["admin", "/dashboard/admin/assignments", "과제"],
+    ["admin", "/dashboard/admin/digging", "디깅"],
+    ["admin", "/dashboard/admin/students/hidden?tab=digging", "학생"],
+  ] as const) {
+    const markup = await renderAt(React.createElement(AppShellSkeleton, { role }), path);
+    assert.doesNotMatch(markup, /data-route-chrome|aria-label="(?:레슨|소통|학생|과제)(?: 하위)? 탭"|하위 탭/u, path);
+    const sidebar = markup.slice(markup.indexOf('aria-label="주요 메뉴"'));
+    assert.match(sidebar, new RegExp(`aria-current="page"[^>]*>(?:<svg[\\s\\S]*?<\\/svg>)?<span[^>]*>${current}<`, "u"), path);
+    assert.equal(sidebar.slice(0, sidebar.indexOf("</nav>")).match(/aria-current="page"/gu)?.length, 1, `${path}: 켜진 메뉴는 하나`);
   }
 });
 

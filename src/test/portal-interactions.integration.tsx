@@ -1187,6 +1187,28 @@ test("admin lesson detail reschedules and deletes only after a cancel-first conf
   assert.deepEqual(removals, ["lesson-1"]);
 });
 
+test("학생 상세 탭은 개요·노트·과제·디깅·Q&A 한 줄이고 하위 탭 줄이 없다(2026-12-17 평평한 메뉴)", async (context) => {
+  const { StudentDetailTabs } = await import("@/components/admin/StudentDetailTabs");
+  for (const activeTab of ["assignments", "digging"] as const) {
+    await render(context, <StudentDetailTabs studentId="s-kim" activeTab={activeTab} counts={{ assignments: 2 }} />);
+    const rows = [...browser.document.querySelectorAll('[aria-label="학생 상세"]')];
+    const links = [...rows.at(-1)!.querySelectorAll("a")];
+    assert.deepEqual(links.map((link) => link.textContent), ["개요", "노트", "과제, 피드백 대기 2건", "디깅", "Q&A"]);
+    assert.deepEqual(links.map((link) => link.getAttribute("href")), [
+      "/dashboard/admin/students/s-kim?tab=overview",
+      "/dashboard/admin/students/s-kim/notes",
+      "/dashboard/admin/students/s-kim?tab=assignments",
+      "/dashboard/admin/students/s-kim?tab=digging",
+      "/dashboard/admin/students/s-kim?tab=qna",
+    ]);
+    const current = links.filter((link) => link.hasAttribute("aria-current"));
+    assert.equal(current.length, 1, activeTab);
+    assert.equal(current[0]!.getAttribute("aria-current"), "page");
+    assert.equal(current[0]!.getAttribute("href"), `/dashboard/admin/students/s-kim?tab=${activeTab}`);
+    assert.equal(browser.document.querySelector('nav[aria-label$="하위 탭"]'), null);
+  }
+});
+
 test("학생 상세 학생 고르기: 그룹 멤버를 그룹 이름 아래 묶고, 고르면 보고 있던 탭 그대로 그 학생 상세로 간다", async (context) => {
   const { StudentSwitcherMenu, StudentSwitcherSheet, buildStudentSwitcherSections } = await import("@/components/admin/StudentSwitcher");
   const students = [
