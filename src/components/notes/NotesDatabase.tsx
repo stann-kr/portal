@@ -100,12 +100,12 @@ function SortableHeader({ column, sort, onSort, className }: {
   const state = getNotesSortAria(sort, column);
   const DirectionIcon = state === "ascending" ? ArrowUp : ArrowDown;
   return (
-    <th scope="col" aria-sort={state} className={cn("h-9 px-2 text-left text-xs font-normal text-muted-foreground", className)}>
+    <th scope="col" aria-sort={state} className={cn("h-9 px-2 text-left label-ko text-muted-foreground", className)}>
       <button
         type="button"
         onClick={() => onSort(column)}
         className={cn(
-          "-mx-1 inline-flex h-7 max-w-full touch:min-h-11 touch:min-w-11 items-center gap-1 rounded-sm px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "-mx-1 inline-flex h-7 max-w-full touch:min-h-11 touch:min-w-11 items-center gap-1 px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           state !== "none" && "font-medium text-foreground",
         )}
       >
@@ -128,18 +128,18 @@ function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
     <table className="w-full table-fixed border-collapse text-body">
       <caption className="sr-only">노트 표. 열 머리를 눌러 정렬합니다.</caption>
       <thead>
-        <tr className="border-b border-border">
+        <tr className="bg-muted">
           <SortableHeader column="title" sort={sort} onSort={onSort} />
           <SortableHeader column="date" sort={sort} onSort={onSort} className="w-[140px]" />
           <SortableHeader column="updated" sort={sort} onSort={onSort} className="w-[160px]" />
           <SortableHeader column="author" sort={sort} onSort={onSort} className="w-[100px]" />
-          {showViews ? <th scope="col" className="h-9 w-[120px] px-2 text-left text-xs font-normal text-muted-foreground">학생 열람</th> : null}
+          {showViews ? <th scope="col" className="h-9 w-[120px] px-2 text-left label-ko text-muted-foreground">학생 열람</th> : null}
         </tr>
       </thead>
-      <tbody>
+      <tbody className="rows-alt">
         {rows === undefined ? <PendingNoteRows columns={showViews ? 5 : 4} /> : rows.map((row) => (
           // 행 전체를 덮는 제목 링크 하나로 연다(행마다 링크는 하나).
-          <tr key={row.id} className="relative border-b border-muted transition-colors hover:bg-sidebar">
+          <tr key={row.id} className="relative transition-colors hover:bg-selected!">
             <td className="h-11 overflow-hidden px-2">
               <Link
                 href={buildPrivateNoteHref(row.id, returnTo)}
@@ -278,7 +278,7 @@ export function NotesDatabase({
               if (next && (next === inputRef.current || next === submitRef.current)) return;
               cancelAdding(false);
             }}
-            className="flex min-h-11 items-center gap-2 border-b border-muted py-1 md:px-2"
+            className="flex min-h-11 items-center gap-2 bg-panel px-3.5 py-1"
           >
             <Plus className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
             <input
@@ -370,7 +370,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
 
   return (
     <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="보기" className={cn("hidden items-center gap-1", layout.controls)}>
           {viewButton("table", "표", Table2)}
           {viewButton("list", "목록", List)}
@@ -420,7 +420,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
               {data ? (
                 <NoteRowList rows={data.sortedRows} returnTo={data.returnTo} now={data.now} compact studentLabel={data.studentLabel} />
               ) : (
-                <ul className="flex flex-col border-t border-border"><PendingNoteCards /></ul>
+                <ul className="rows-alt flex flex-col"><PendingNoteCards /></ul>
               )}
             </div>
           </>

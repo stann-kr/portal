@@ -276,7 +276,7 @@ export function PostDetailClient({
                   disabled={isBusy}
                   aria-expanded={movingChannel}
                   aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
-                  className="inline-flex items-center gap-1 rounded-sm text-secondary-foreground underline-offset-4 touch:min-h-11 touch:min-w-11 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-1 px-1 text-secondary-foreground touch:min-h-11 touch:min-w-11 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   # {channelName ?? post.category}
                   <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
@@ -336,7 +336,7 @@ export function PostDetailClient({
       ) : null}
 
       {post.deletedAt ? (
-        <section className="flex flex-col gap-3 rounded-lg border border-warning-border bg-warning-muted p-4">
+        <section className="flex flex-col gap-3 bg-warning-muted p-4">
           <div className="flex flex-col gap-1">
             <p className="text-body font-semibold">휴지통에 있는 게시물입니다.</p>
             <p className="text-ui text-secondary-foreground">
@@ -395,7 +395,7 @@ export function PostDetailClient({
           mixsetLinkUrl={mixsetMedia?.kind === "link" ? mixsetMedia.url : null}
         />
       ) : (
-        <RichTextContent html={post.contentHtml} viewerId={currentUserId} className="border-b border-border pb-5 text-base leading-7 md:pb-8" />
+        <RichTextContent html={post.contentHtml} viewerId={currentUserId} className="pb-5 text-base leading-7 md:pb-8" />
       )}
 
       {/* 댓글 + 답글 묶음 */}
@@ -424,7 +424,7 @@ export function PostDetailClient({
           allowTimeMarker={Boolean(mixsetMedia)}
           readPlaybackPosition={mixsetMedia ? readPlaybackPosition : undefined}
           className={cn(
-            "sticky-dock sticky bottom-0 -mx-5 mt-auto border-t border-border bg-background px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
+            "sticky-dock sticky bottom-0 -mx-5 mt-auto bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
             "md:static md:mx-0 md:-mt-3 md:border-0 md:p-0",
           )}
         />

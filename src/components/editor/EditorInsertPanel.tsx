@@ -120,7 +120,7 @@ export function EditorInsertPanel({
     <div
       data-editor-insert-panel
       role="group"
-      className={cn("border-b border-muted bg-background px-3 py-3", className)}
+      className={cn("bg-surface-elevated px-3 py-3", className)}
       aria-label={`${copy.label} 입력`}
       onKeyDown={(event) => {
         if (event.key === "Escape") {

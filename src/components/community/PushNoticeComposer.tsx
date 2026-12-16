@@ -105,7 +105,7 @@ export function PushNoticeComposer({
               <div className="ml-6 flex max-h-56 flex-col overflow-y-auto">
                 {loadError ? <p role="alert" className="text-ui text-destructive">{loadError}</p> : null}
                 {(students ?? []).map((student) => (
-                  <label key={student.id} className="flex h-11 items-center gap-2.5 border-b border-muted text-ui md:h-9">
+                  <label key={student.id} className="flex h-11 items-center gap-2.5 px-2 text-ui even:bg-row md:h-9">
                     <input
                       type="checkbox"
                       checked={picked.includes(student.id)}

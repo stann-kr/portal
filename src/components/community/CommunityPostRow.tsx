@@ -76,7 +76,7 @@ export const MIX_COLUMN = "flex min-w-0 flex-1 flex-col gap-1";
 export function PendingPosts({ board }: { board: CommunityBoardType }) {
   if (board === "ANNOUNCEMENT") {
     return (
-      <ul className="flex flex-col">
+      <ul className="rows-alt flex flex-col">
         {[0, 1, 2, 3, 4].map((index) => (
           <AnnouncementRow key={index} title={<SkeletonText className="w-44" />} meta={<SkeletonText />} />
         ))}
@@ -85,7 +85,7 @@ export function PendingPosts({ board }: { board: CommunityBoardType }) {
   }
   if (board === "FEEDBACK") {
     return (
-      <ul className="flex flex-col">
+      <ul className="rows-alt flex flex-col">
         <SkeletonRows className={MIX_ROW} count={5}>
           <SkeletonCircle className="size-11 md:size-9" />
           <div className={MIX_COLUMN}>
@@ -100,7 +100,7 @@ export function PendingPosts({ board }: { board: CommunityBoardType }) {
     );
   }
   return (
-    <ul className="flex flex-col">
+    <ul className="rows-alt flex flex-col">
       <SkeletonRows className={POST_ROW} count={5}>
         <span className="text-md font-medium"><SkeletonText className="w-[45%]" /></span>
         <span className="text-ui"><SkeletonText className="w-[80%]" /></span>

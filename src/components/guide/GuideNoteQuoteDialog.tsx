@@ -153,7 +153,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
   };
 
   const rowClass =
-    "flex min-h-12 items-center gap-2.5 border-b border-muted text-base md:min-h-11 md:text-ui";
+    "flex min-h-12 items-center gap-2.5 px-2 text-base even:bg-row md:min-h-11 md:text-ui";
   const radioClass = "size-4 shrink-0 accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-3.5";
 
   return (
@@ -163,7 +163,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
         <DialogDescription className="sr-only">고른 가이드 글을 담을 노트를 고릅니다. 설명은 노트에서 인용 아래에 이어 씁니다.</DialogDescription>
       </DialogHeader>
 
-      <blockquote className="flex flex-col gap-1.5 border-l-2 border-foreground py-0.5 pl-3.5 text-ui text-secondary-foreground">
+      <blockquote className="flex flex-col gap-1.5 bg-panel px-3.5 py-2.5 text-ui text-secondary-foreground">
         <span className="line-clamp-3">{previewText}</span>
         <span className="text-xs text-muted-foreground">{describeGuideQuote({ pageTitle: draft.pageTitle, blocks: draft.quote.blocks, skippedImages: draft.quote.skippedImages })}</span>
       </blockquote>
@@ -206,7 +206,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
         {load.kind === "loading" ? (
           <div className="flex flex-col" aria-hidden="true">
             {[0, 1, 2].map((index) => (
-              <div key={index} className="flex min-h-11 items-center border-b border-muted">
+              <div key={index} className="flex min-h-11 items-center px-2 even:bg-row">
                 <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
               </div>
             ))}

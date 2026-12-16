@@ -31,7 +31,7 @@ export function NewNoteStrip({ returnTo, busy, status, spaceLabel, tools, trashH
   trashHref?: string;
 }) {
   return (
-    <div className="flex h-11 items-center justify-between gap-3 border-b border-muted px-5 md:sticky md:top-0 md:z-20 md:h-[52px] md:bg-background md:px-6">
+    <div className="flex h-11 items-center justify-between gap-3 bg-panel px-5 md:sticky md:top-0 md:z-20 md:h-[52px] md:px-6">
       <Link
         href={returnTo ?? "/dashboard"}
         prefetch={returnTo ? undefined : false}

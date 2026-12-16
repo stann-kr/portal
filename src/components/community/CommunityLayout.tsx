@@ -151,7 +151,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
 
         {data ? children : (
           <div className="flex flex-col">
-            {query ? <p className="border-b border-muted py-3 text-ui"><SkeletonText /></p> : null}
+            {query ? <p className="px-3.5 py-3 text-ui"><SkeletonText /></p> : null}
             <PendingPosts board={query ? "GENERAL" : activeTab} />
           </div>
         )}

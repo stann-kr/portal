@@ -228,7 +228,7 @@ export function LegacyDraftArchive({
     const confirming = confirm.value === item.id;
     const hasBody = /\S/u.test(item.content.contentHtml);
     return (
-      <li key={item.id} className="flex flex-col gap-3 border-b border-muted py-4">
+      <li key={item.id} className="flex flex-col gap-3 px-3.5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h3 className="break-words text-body font-medium text-foreground">{title}</h3>
@@ -272,7 +272,7 @@ export function LegacyDraftArchive({
             onConfirm={() => void discard(item)}
           />
         ) : null}
-        <div className="max-h-96 overflow-y-auto rounded-md border border-muted px-4 py-3">
+        <div className="max-h-96 overflow-y-auto bg-background px-4 py-3">
           {hasBody ? (
             <RichTextContent html={item.content.contentHtml} />
           ) : (
@@ -286,11 +286,11 @@ export function LegacyDraftArchive({
   const renderSection = (heading: string, items: ArchiveItem[], loaded: boolean, emptyText: string) => (
     <DraftSection heading={heading}>
       {!loaded ? (
-        <p className="text-ui text-muted-foreground">초안을 불러오는 중입니다.</p>
+        <p className="px-3.5 text-ui text-muted-foreground">초안을 불러오는 중입니다.</p>
       ) : items.length === 0 ? (
         <DraftMessage>{emptyText}</DraftMessage>
       ) : (
-        <ul className="flex flex-col border-t border-border" aria-label={heading}>
+        <ul className="rows-alt flex flex-col" aria-label={heading}>
           {items.map(renderItem)}
         </ul>
       )}

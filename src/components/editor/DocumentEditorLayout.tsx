@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SkeletonText } from "@/components/ui/skeleton";
 
 export const PAGE_EDITOR_CLASS = "group/editor relative flex flex-col bg-background";
-export const PAGE_EDITOR_FOOTER_CLASS = "mt-6 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-muted pt-3 text-xs text-muted-foreground";
+export const PAGE_EDITOR_FOOTER_CLASS = "mt-6 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-panel px-3 py-2 text-xs text-muted-foreground";
 
 export function documentEditorHeight(creating?: boolean) {
   return creating ? "320px" : "50dvh";

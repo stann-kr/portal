@@ -348,17 +348,17 @@ export function CommentThreads({
         ref={headingRef}
         id="comments-title"
         tabIndex={-1}
-        className="mb-1 rounded-sm text-ui font-semibold text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="band mb-1 text-ui font-semibold tracking-[0.02em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         댓글 <span className="font-mono font-normal text-muted-foreground">{comments.length}</span>
       </h2>
 
       {threads.length === 0 ? (
-        <p className="py-3 text-body text-muted-foreground">
+        <p className="px-3.5 py-3 text-body text-muted-foreground">
           {trashed ? "보존된 댓글이 없습니다." : "첫 댓글을 남겨보세요."}
         </p>
       ) : (
-        <ol className="flex flex-col">
+        <ol className="rows-alt flex flex-col">
           {threads.map((thread) => {
             // 묶음의 key는 원 댓글이 지워지기 전과 뒤가 같다. 답글을 쓰는 사이 원 댓글이 지워져도 묶음과 그 안의
             // 답글 목록·입력을 다시 만들지 않아 쓰던 입력의 초점·커서·한글 조합이 끊기지 않는다.
@@ -366,7 +366,7 @@ export function CommentThreads({
               return (
                 <li key={thread.id} className="flex flex-col px-3.5 py-3 even:bg-row md:py-3.5">
                   <div key="deleted-root" className="flex items-center gap-3">
-                    <span aria-hidden="true" className="size-7 shrink-0 rounded-full border border-dashed border-faint" />
+                    <span aria-hidden="true" className="size-7 shrink-0 rounded-full bg-muted" />
                     <p className="text-md leading-6 text-muted-foreground md:text-body">삭제된 댓글입니다</p>
                   </div>
                   {thread.replies.length > 0 ? replyList(thread.id, null, thread.replies, false) : null}

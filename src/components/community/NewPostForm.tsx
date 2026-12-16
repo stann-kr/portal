@@ -257,7 +257,7 @@ function NewPostFormContent({
         {isPinned ? <input type="hidden" name="isPinned" value="true" /> : null}
 
         {state.error && (!state.operationConflict || hasOperationConflict) ? (
-          <p role="alert" className="rounded-lg border border-destructive-border bg-destructive-muted p-3 text-ui text-destructive">
+          <p role="alert" className="bg-destructive-muted p-3 text-ui text-destructive">
             {state.error}
           </p>
         ) : null}

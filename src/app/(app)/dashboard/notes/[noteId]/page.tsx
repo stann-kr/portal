@@ -221,7 +221,7 @@ export default async function NotePage({
 
         <section
           aria-labelledby="note-trash-state"
-          className="flex flex-col gap-3.5 rounded-lg border border-warning-border bg-warning-muted p-4"
+          className="flex flex-col gap-3.5 bg-warning-muted p-4"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.8} aria-hidden="true" />

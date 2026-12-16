@@ -88,16 +88,16 @@ export function ReadersPanel({
     <section
       id={id}
       aria-label="읽은 학생"
-      className={cn("flex flex-col gap-3 rounded-lg border border-border bg-background p-3.5 md:p-4", className)}
+      className={cn("flex flex-col gap-3 bg-panel p-3.5 md:p-4", className)}
     >
       {readers.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-ui font-semibold text-secondary-foreground">
+          <h2 className="label-ko text-foreground">
             읽은 학생 <span className="font-mono font-normal text-muted-foreground">{readers.length}</span>
           </h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6">
             {readers.map((reader) => (
-              <li key={reader.id} className="flex h-8 items-center justify-between gap-3 border-b border-muted text-ui">
+              <li key={reader.id} className="flex h-8 items-center justify-between gap-3 text-ui">
                 <span className="min-w-0 truncate">{reader.name}</span>
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {formatKstMonthDayTime(reader.at)}

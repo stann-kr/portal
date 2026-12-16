@@ -76,7 +76,7 @@ export function ComposerActions({ returnTo, isFormBusy, disabled, pending, child
   children: ReactNode;
 }) {
   return (
-    <div className="sticky bottom-0 -mx-5 border-t border-border bg-background px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:justify-end md:gap-2 md:border-muted md:px-0 md:pb-0 md:pt-2">
+    <div className="sticky bottom-0 -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
       <Link
         href={returnTo ?? "/dashboard"}
         prefetch={returnTo ? undefined : false}

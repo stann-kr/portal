@@ -178,7 +178,7 @@ function QnaSlideFormContent({
           <input type="hidden" name="guidePageId" value={guideAnchor.pageId} />
           <input type="hidden" name="guideBlockId" value={guideAnchor.blockId ?? ""} />
           <input type="hidden" name="guideQuote" value={guideAnchor.quote} />
-          <figure className="flex flex-col gap-1 border-l-2 border-foreground pl-3">
+          <figure className="flex flex-col gap-1 bg-panel px-3 py-2">
             <figcaption className="text-xs text-muted-foreground">가이드: {guideAnchor.pageTitle}</figcaption>
             <blockquote className="line-clamp-4 text-body text-secondary-foreground">“{guideAnchor.quote}”</blockquote>
           </figure>
@@ -186,7 +186,7 @@ function QnaSlideFormContent({
       ) : null}
 
       {state.error && (!state.operationConflict || hasOperationConflict) && (
-        <p role="alert" className="rounded-lg border border-destructive-border bg-destructive-muted p-3 text-ui text-destructive">{state.error}</p>
+        <p role="alert" className="bg-destructive-muted p-3 text-ui text-destructive">{state.error}</p>
       )}
 
       {hasOperationConflict && state.existingId ? (
@@ -261,7 +261,7 @@ function QnaSlideFormContent({
         />
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-muted pt-3">
+      <div className="flex justify-end gap-2 pt-3">
         <Button type="button" variant="outline" size="touch" onClick={onClose} disabled={isFormBusy || isEditorUploading} className="md:h-9 md:rounded-md md:px-3.5 md:text-ui">
           취소
         </Button>

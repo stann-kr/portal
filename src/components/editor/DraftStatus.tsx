@@ -214,7 +214,7 @@ function DraftRecoveryItem({
   };
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-warning-border bg-background p-2.5 text-xs">
+    <li className="flex flex-col gap-2 bg-background p-2.5 text-xs">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <time
@@ -224,7 +224,7 @@ function DraftRecoveryItem({
             {recoveryTime} · 이 기기에 최대 30일 보관
           </time>
           {recovery.isCurrent ? (
-            <span className="rounded-sm bg-warning-muted px-1.5 py-px text-[11px] font-medium text-warning">
+            <span className="bg-warning-muted px-1.5 py-px text-[11px] font-medium text-warning">
               현재 화면본
             </span>
           ) : null}
@@ -252,7 +252,7 @@ function DraftRecoveryItem({
         <div
           role="group"
           aria-labelledby={confirmationId}
-          className="flex flex-col gap-2 rounded-md border border-destructive-border bg-destructive-muted p-2.5"
+          className="flex flex-col gap-2 bg-destructive-muted p-2.5"
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
@@ -382,7 +382,7 @@ export function DraftStatus({
         />
       ) : null}
       {recoveries.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-warning-border bg-warning-muted p-3">
+        <div className="flex flex-col gap-2 bg-warning-muted p-3">
           <p
             role="status"
             aria-live="polite"
@@ -415,7 +415,7 @@ export function DraftStatus({
                 aria-expanded={showAllRecoveries}
                 aria-controls={recoveryListId}
                 onClick={() => setShowAllRecoveries((current) => !current)}
-                className="rounded-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="bg-background px-2 py-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {showAllRecoveries ? "최신 5개만 보기" : "모든 복구본 보기"}
               </button>

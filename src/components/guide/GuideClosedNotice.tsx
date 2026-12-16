@@ -11,7 +11,7 @@ export function GuideClosedNotice() {
       <MobileTopBar title="가이드" />
       <div className="flex max-w-[720px] flex-col gap-6 md:mx-auto">
         <h1 className="text-display font-semibold tracking-display">가이드</h1>
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 bg-panel px-4 py-10 text-center">
           <BookOpenText className="size-6 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
           <p className="text-body font-medium text-foreground">아직 열린 가이드가 없습니다</p>
           <p className="text-ui leading-[21px] text-muted-foreground">수업이 진행되면 Stann이 가이드를 열어 드립니다.</p>

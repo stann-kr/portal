@@ -698,7 +698,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
           )}
           <h1 className="sr-only">노트 편집</h1>
           {titleField}
-          <div className="flex flex-col">
+          <div className="flex flex-col bg-panel px-3 py-1.5">
             <div className="flex min-h-11 items-center text-ui md:min-h-8">
               <label htmlFor={dateInputId} className="w-[88px] shrink-0 text-muted-foreground">날짜</label>
               <div className="min-w-0">{dateField}</div>
@@ -716,7 +716,6 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
               </div>
             ) : null}
           </div>
-          <div aria-hidden="true" className="h-px bg-muted" />
           {panelLayout.statusSlot ? errorAlert : notices}
           {editor}
         </>

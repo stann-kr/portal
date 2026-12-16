@@ -92,7 +92,7 @@ export function OwnerlessLegacyDraftCleanup({ inactive = false }: { inactive?: b
 
   return (
     <section
-      className="mt-5 border-t border-border pt-4 motion-reduce:transition-none"
+      className="mt-5 motion-reduce:transition-none"
       aria-labelledby="ownerless-draft-cleanup-title"
       onKeyDown={(event) => {
         if (phase !== "confirm" || event.key !== "Escape" || event.nativeEvent.isComposing) return;

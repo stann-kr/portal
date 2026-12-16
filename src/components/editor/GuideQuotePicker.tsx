@@ -122,7 +122,7 @@ export function GuideQuotePicker({
         className="top-[env(safe-area-inset-top)] flex max-md:max-h-none max-md:rounded-none max-md:border-0 flex-col overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] pt-0 md:grid md:h-[520px] md:max-h-[calc(100dvh-2rem)] md:max-w-[760px] md:grid-cols-[220px_minmax(0,1fr)] md:grid-rows-[56px_minmax(0,1fr)_64px] md:p-0 [&>span[aria-hidden]]:hidden"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
-        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-muted pl-2 pr-14 md:col-span-2 md:pl-5">
+        <div className="flex h-14 shrink-0 items-center gap-1 bg-muted pl-2 pr-14 md:col-span-2 md:pl-5">
           {showBody ? (
             <button
               type="button"
@@ -149,7 +149,7 @@ export function GuideQuotePicker({
         <nav
           aria-label="가이드 페이지"
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 md:flex md:flex-col md:gap-0.5 md:border-r md:border-muted",
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 md:flex md:flex-col md:gap-0.5 md:bg-panel",
             showBody && "max-md:hidden",
           )}
         >
@@ -208,7 +208,7 @@ export function GuideQuotePicker({
 
         <div
           className={cn(
-            "flex shrink-0 items-center justify-between gap-3 border-t border-muted px-5 py-3 md:col-span-2 md:py-0 md:pl-5 md:pr-4",
+            "flex shrink-0 items-center justify-between gap-3 bg-panel px-5 py-3 md:col-span-2 md:py-0 md:pl-5 md:pr-4",
             !showBody && "max-md:hidden",
           )}
         >

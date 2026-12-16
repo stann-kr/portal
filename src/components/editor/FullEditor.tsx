@@ -717,7 +717,7 @@ export function FullEditor({
           <button
             type="button"
             onClick={imageUpload.clearError}
-            className="rounded-sm px-1 text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="bg-muted px-1.5 text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             닫기
           </button>
@@ -1070,9 +1070,9 @@ export function FullEditor({
           // bare 입력란은 좁은 바닥 막대에도 놓이므로 입력란 위에 떠 있는 패널로 연다.
           className={
             isPage
-              ? "sticky top-[var(--editor-sticky-top,var(--app-topbar-height))] z-20 mb-3 rounded-lg border border-border shadow-floating"
+              ? "sticky top-[var(--editor-sticky-top,var(--app-topbar-height))] z-20 mb-3 shadow-floating"
               : isBare
-                ? "absolute inset-x-0 bottom-full z-20 mb-2 rounded-lg border border-border shadow-floating"
+                ? "absolute inset-x-0 bottom-full z-20 mb-2 shadow-floating"
                 : undefined
           }
         />
@@ -1141,7 +1141,7 @@ export function FullEditor({
           disabled={disabled}
           role="toolbar"
           aria-label="서식"
-          className="sticky-dock editor-dock fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 hidden min-w-0 items-center gap-0.5 border-t border-border bg-background px-2 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-var(--keyboard-inset,0px)))] pt-1 [--dock-pad:0.25rem] max-md:group-focus-within/editor:flex disabled:opacity-60"
+          className="sticky-dock editor-dock fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 hidden min-w-0 items-center gap-0.5 bg-panel px-2 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-var(--keyboard-inset,0px)))] pt-1 [--dock-pad:0.25rem] max-md:group-focus-within/editor:flex disabled:opacity-60"
         >
           <div className="scroll-row flex min-w-0 flex-1 items-center gap-0.5">
             <MobileToolbarButton

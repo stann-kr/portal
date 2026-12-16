@@ -212,12 +212,12 @@ export function BlockCommandMenu({ editor, context }: { editor: Editor; context?
       id={menuId}
       role="listbox"
       aria-label="블록 삽입"
-      className="z-[var(--z-dropdown)] flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-floating"
+      className="z-[var(--z-dropdown)] flex flex-col overflow-hidden bg-surface-elevated shadow-floating"
       style={{ position: portalOwner ? "absolute" : "fixed", left: menu.left, top: menu.top, width: menu.width, maxHeight: menu.maxHeight }}
       onMouseDown={(event) => event.preventDefault()}
     >
-      <div className="shrink-0 border-b border-muted px-3 py-2">
-        <p className="text-[11px] font-semibold text-secondary-foreground">블록 삽입</p>
+      <div className="shrink-0 bg-muted px-3 py-2">
+        <p className="label-ko text-foreground">블록 삽입</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {menu.query ? `“${menu.query}” 검색 결과` : "입력하거나 ↑↓ 키로 선택하세요"}
         </p>
@@ -240,11 +240,11 @@ export function BlockCommandMenu({ editor, context }: { editor: Editor; context?
                 aria-selected={active}
                 onMouseEnter={() => setMenu((value) => (value ? { ...value, activeIndex: index } : null))}
                 onClick={() => execute(index)}
-                className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-foreground ${
+                className={`flex w-full items-center gap-2.5 px-2 py-1.5 text-left text-foreground ${
                   active ? "bg-muted" : ""
                 }`}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background text-secondary-foreground">
+                <span className="flex size-8 shrink-0 items-center justify-center bg-muted text-secondary-foreground">
                   <Icon className="size-4" strokeWidth={1.6} aria-hidden="true" />
                 </span>
                 <span className="min-w-0">

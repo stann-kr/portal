@@ -18,7 +18,7 @@ export const QNA_STATUS_DOT_CLASS: Record<QnaStatus, string> = {
 export function QnaStatusLabel({ status, className }: { status: QnaStatus; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-secondary-foreground", className)}>
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", QNA_STATUS_DOT_CLASS[status])} />
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0", QNA_STATUS_DOT_CLASS[status])} />
       {QNA_STATUS_LABELS[status]}
     </span>
   );
