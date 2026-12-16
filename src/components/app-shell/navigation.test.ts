@@ -154,7 +154,7 @@ test("좁은 화면 위쪽 막대 제목은 평평한 메뉴 이름을 따른다
     assert.equal(title(role, "/dashboard/qna"), "1:1 질문");
     assert.equal(title(role, "/community"), "커뮤니티");
     assert.equal(resolveMobileTopBar(role, at("/community/p1")).back?.href, "/community");
-    assert.equal(resolveMobileTopBar(role, at("/dashboard/qna/t1")).back?.href, "/dashboard/qna");
+    assert.deepEqual(resolveMobileTopBar(role, at("/dashboard/qna/t1")), { title: "1:1 질문", back: { href: "/dashboard/qna", label: "Q&A 목록으로" } });
   }
   assert.equal(title("admin", "/dashboard/admin/notes"), "노트");
   assert.equal(title("admin", "/dashboard/admin/assignments"), "과제");

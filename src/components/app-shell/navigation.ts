@@ -211,7 +211,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
     if (pathname === "/dashboard/qna") return { title: "1:1 질문", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };
     if (pathname === "/dashboard/qna/new") return { title: "새 질문 작성", back };
     if (pathname === "/dashboard/qna/trash") return { title: "휴지통", back };
-    return { title: "Q&A", back };
+    return { title: "1:1 질문", back };
   }
   if (pathname === GUIDE_HREF || pathname.startsWith(`${GUIDE_HREF}/`)) {
     const editMatch = /^\/dashboard\/guide\/([^/]+)\/edit$/u.exec(pathname);
