@@ -9,17 +9,15 @@ import { cn } from "@/lib/utils";
 /** 오류·실패 한 줄: 호박색 글자 앞에 16px 호박색 ! 네모. 색만으로 알리지 않는다. */
 export function AdminErrorText({ className, children, ...props }: ComponentPropsWithoutRef<"p">) {
   return (
-    <p {...props} className={cn("flex items-start gap-2 text-ui text-destructive", className)}>
-      <span
-        aria-hidden="true"
-        className="mt-0.5 flex size-4 shrink-0 items-center justify-center bg-destructive text-[11px] font-semibold leading-none text-destructive-foreground"
-      >
-        !
-      </span>
+    <p {...props} className={cn("flex items-start gap-2 text-ui text-destructive", ADMIN_ERROR_BOX_CLASS, className)}>
       <span className="min-w-0">{children}</span>
     </p>
   );
 }
+
+/** AdminErrorText의 ! 네모: 가상 요소라 글자(textContent)와 읽기 프로그램에는 들어가지 않는다. */
+const ADMIN_ERROR_BOX_CLASS =
+  "before:mt-0.5 before:flex before:size-4 before:shrink-0 before:items-center before:justify-center before:bg-destructive before:text-[11px] before:font-semibold before:leading-none before:text-destructive-foreground before:content-['!'_/_'']";
 
 /** 목록 줄: 선 대신 짝수 줄 톤(row)으로 나눈다. li·tr 어느 쪽이어도 형제 순서를 따른다. */
 export const ADMIN_TONE_ROW_CLASS = "[&:nth-child(even)]:bg-row";
