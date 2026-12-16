@@ -1,6 +1,7 @@
 /** 대상 고르기 한 줄. */
 export type CreateTarget = { id: string; label: string; meta: string; href: string };
 import { formatKstClock, formatKstDot } from "@/lib/kst-format";
+import { sharedLessonStarts } from "@/lib/lesson-group-rules";
 import type { StudentRosterStat } from "@/lib/student-roster";
 
 /**
@@ -58,13 +59,12 @@ export function buildCreateMenuTargets({
 }): CreateMenuTargets {
   const label = (student: StudentRosterStat) => student.displayName?.trim() || student.email;
   const names = new Map(students.map((student) => [student.id, label(student)]));
-  const todayOf = new Map<string, number>();
+  const todayStartsOf = new Map<string, number[]>();
   for (const lesson of todayLessons) {
     if (!names.has(lesson.studentId)) continue;
-    const at = lesson.at.getTime();
-    const previous = todayOf.get(lesson.studentId);
-    if (previous === undefined || at < previous) todayOf.set(lesson.studentId, at);
+    todayStartsOf.set(lesson.studentId, [...(todayStartsOf.get(lesson.studentId) ?? []), lesson.at.getTime()]);
   }
+  const todayOf = new Map([...todayStartsOf].map(([id, starts]) => [id, Math.min(...starts)]));
   const upcoming = (student: StudentRosterStat) =>
     student.nextLessonDate && student.nextLessonDate.getTime() >= now.getTime() ? student.nextLessonDate.getTime() : null;
   const todayMeta = (at: number) => `오늘 ${formatKstClock(new Date(at))}`;
@@ -98,8 +98,9 @@ export function buildCreateMenuTargets({
   const groupRows = groups
     .map((group) => {
       const memberIds = group.memberIds.filter((id) => names.has(id));
-      const times = memberIds.map((id) => todayOf.get(id)).filter((at): at is number => at !== undefined);
-      return { group, memberIds, label: group.name, todayAt: times.length > 0 ? Math.min(...times) : null, next: null };
+      // 그룹레슨은 멤버 모두에게 같은 시작 시각이 있는 레슨이다(일정의 그룹레슨 블록과 같은 규칙). 한 멤버의 개인 레슨은 세지 않는다.
+      const [shared] = sharedLessonStarts(memberIds.map((id) => todayStartsOf.get(id) ?? []));
+      return { group, memberIds, label: group.name, todayAt: shared ?? null, next: null };
     })
     .filter(({ memberIds }) => memberIds.length > 0)
     .sort(compare)

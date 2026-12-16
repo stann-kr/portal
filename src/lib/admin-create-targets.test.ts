@@ -33,7 +33,9 @@ test("+ 만들기 대상: 오늘 레슨이 있는 학생·그룹이 맨 위(시�
       { id: "g-today", name: "화요 그룹", memberIds: ["evening", "next"] },
     ],
     todayLessons: [
-      { studentId: "evening", at: new Date("2026-12-17T10:00:00.000Z") }, // KST 19:00
+      { studentId: "evening", at: new Date("2026-12-17T05:00:00.000Z") }, // KST 14:00 라학생 개인 레슨
+      { studentId: "evening", at: new Date("2026-12-17T10:00:00.000Z") }, // KST 19:00 화요 그룹레슨
+      { studentId: "next", at: new Date("2026-12-17T10:00:00.000Z") },
       { studentId: "morning", at: new Date("2026-12-17T01:00:00.000Z") }, // KST 10:00, 이미 지남
       { studentId: "gone", at: new Date("2026-12-17T02:00:00.000Z") }, // 수강 중이 아닌 학생
     ],
@@ -42,10 +44,12 @@ test("+ 만들기 대상: 오늘 레슨이 있는 학생·그룹이 맨 위(시�
 
   assert.deepEqual(targets.students.map((target) => target.id), ["morning", "evening", "next", "late", "none"]);
   assert.equal(targets.students[0]?.meta, "오늘 10:00");
-  assert.equal(targets.students[2]?.meta, "다음 레슨 12.18");
+  assert.equal(targets.students[1]?.meta, "오늘 14:00");
+  assert.equal(targets.students[2]?.meta, "오늘 19:00");
   assert.equal(targets.students[4]?.meta, "예정 레슨 없음");
   // 멤버가 남지 않은 그룹은 뺀다. 오늘 레슨이 있는 그룹이 위다.
   assert.deepEqual(targets.groups.map((group) => group.id), ["g-today", "g-other"]);
+  // 그룹 시각은 멤버 모두에게 같은 시각으로 있는 레슨(그룹레슨)이다. 라학생의 14:00 개인 레슨은 그룹 시각이 아니다.
   assert.equal(targets.groups[0]?.meta, "오늘 19:00 · 라학생 · 나학생");
   assert.deepEqual(targets.groups[0]?.memberIds, ["evening", "next"]);
 });
