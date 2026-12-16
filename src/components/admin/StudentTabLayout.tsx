@@ -36,7 +36,7 @@ export function LessonsHeader({ scheduleHref }: { scheduleHref?: string }) {
   );
 }
 
-export const LESSON_LINE = "flex h-12 items-center gap-3 md:h-11 md:gap-3.5 md:px-1";
+export const LESSON_LINE = "flex h-12 items-center gap-3 md:h-11 md:gap-3.5";
 
 /**
  * 목록 행 끝의 수정·삭제 아이콘 버튼: 마우스가 있는 넓은 화면만 32px·행 hover/focus 때 보임. 터치는 44px, 모바일은 위쪽 막대
@@ -72,7 +72,7 @@ export function OverviewLoading() {
         <LedgerSection labelledBy="lessons-heading">
           <LessonsHeader />
           <ul>
-            <SkeletonRows count={4} className="group border-b border-muted">
+            <SkeletonRows count={4} className="group px-3.5 even:bg-row">
               <div className={LESSON_LINE}>
                 <span className={LESSON_DATE}><SkeletonText /></span>
                 <span className="min-w-0 flex-1 truncate text-xs"><SkeletonText className="w-14" /></span>
@@ -95,7 +95,7 @@ export function OverviewLoading() {
   );
 }
 
-export const ASSIGNMENT_ROW = "flex flex-col gap-3 border-b border-muted py-3 md:px-1";
+export const ASSIGNMENT_ROW = "flex flex-col gap-3 px-3.5 py-3 even:bg-row";
 export const TASK_CONTENT = "flex flex-wrap items-center gap-x-3 gap-y-2";
 export const TASK_DESCRIPTION = "flex min-w-0 flex-1 basis-60 flex-col gap-0.5";
 export const TASK_BUTTONS = "flex shrink-0 items-center gap-1 touch:gap-2";
@@ -176,7 +176,7 @@ export function AssignmentTabLoading() {
       </LedgerSection>
       <LedgerSection labelledBy="assignments-heading">
         <SubmittedTasksHeader />
-        <ul><SkeletonRows className="flex min-h-15 items-center border-b border-muted py-2 md:px-1" /></ul>
+        <ul><SkeletonRows className="flex min-h-15 items-center px-3.5 py-2 even:bg-row" /></ul>
       </LedgerSection>
     </div>
   );
@@ -192,7 +192,7 @@ export function DiggingDays({ headingId, count, children }: { headingId: string;
 }
 
 export const DIGGING_TAB_BODY = "flex flex-col gap-8";
-export const DIGGING_DAY_ROW = "flex scroll-mt-24 flex-col gap-3 border-b border-muted py-3";
+export const DIGGING_DAY_ROW = "flex scroll-mt-24 flex-col gap-3 px-3.5 py-3 even:bg-row";
 export const DIGGING_DAY_HEAD = "flex flex-wrap items-center gap-x-3 gap-y-1";
 export const DIGGING_DAY_ACTION =
   "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8";

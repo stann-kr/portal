@@ -10,7 +10,7 @@ export function AssignmentBriefFrame({ open, className, children }: {
   children?: ReactNode;
 }) {
   return (
-    <details open={open} className={cn("group rounded-lg border border-border", className)}>
+    <details open={open} className={cn("group bg-row", className)}>
       <summary className="min-h-11 cursor-pointer rounded-lg px-3.5 py-3 text-ui font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         Stann의 과제 설명
       </summary>

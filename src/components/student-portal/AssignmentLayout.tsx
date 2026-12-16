@@ -13,8 +13,8 @@ export function TaskItem({ id, highlighted, head, children }: {
     <li
       id={id}
       className={cn(
-        "flex scroll-mt-24 flex-col gap-3 border-b border-muted py-3 outline-2 outline-offset-[6px] outline-transparent outline-solid transition-[outline-color] duration-[var(--duration-fast)] motion-reduce:transition-none",
-        highlighted && "rounded-lg outline-foreground",
+        "flex scroll-mt-24 flex-col gap-3 bg-panel px-3.5 py-3 outline-2 outline-offset-[6px] outline-transparent outline-solid transition-[outline-color] duration-[var(--duration-fast)] motion-reduce:transition-none",
+        highlighted && "outline-foreground",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -28,11 +28,11 @@ export function TaskItem({ id, highlighted, head, children }: {
 export function ReceivedTasks({ children }: { children: ReactNode }) {
   return (
     <section aria-labelledby="assignment-task-heading" className="flex flex-col">
-      <div className="flex h-11 items-center justify-between border-b border-border md:h-auto md:items-baseline md:pb-2">
-        <h2 id="assignment-task-heading" className="text-ui font-semibold text-secondary-foreground">받은 과제</h2>
+      <div className="flex min-h-11 items-center justify-between gap-4 bg-muted px-3.5 md:min-h-9">
+        <h2 id="assignment-task-heading" className="text-ui font-semibold text-foreground">받은 과제</h2>
         <span className="text-xs text-muted-foreground">마감이 가까운 순</span>
       </div>
-      <ul>
+      <ul className="mt-0.5 flex flex-col gap-0.5">
         {children}
       </ul>
     </section>

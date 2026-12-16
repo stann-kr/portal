@@ -7,7 +7,7 @@ import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS } from "./OneTimeSecret";
 
 export const CALENDAR_PLACEMENT = { statusClassName: "order-2", actionsClassName: "order-3 mt-3 md:mt-4" };
 export const ACCOUNT_PLACEMENT = { statusClassName: "order-1", actionsClassName: "order-4 mt-3 md:mt-2" };
-export const ARCHIVE_GROUP_CLASS = "flex flex-col gap-2.5 border-t border-muted pt-3 md:gap-2 md:pt-4";
+export const ARCHIVE_GROUP_CLASS = "flex flex-col gap-2.5 pt-3 md:gap-2 md:pt-4";
 export const ARCHIVE_PLACEMENT = "order-6 mt-4";
 
 export function ArchiveHelp() {

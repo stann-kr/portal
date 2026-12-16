@@ -238,10 +238,10 @@ export function InstructorLessonPanel({
       <aside
         aria-labelledby={headingId}
         className={cn(
-          "z-40 flex-col gap-5 overflow-y-auto border-border bg-background p-4",
+          "z-40 flex-col gap-5 overflow-y-auto bg-sidebar p-4",
           // 좁은 화면: 아래에서 올라오는 서랍, 중간 화면: 오른쪽 서랍, 넓은 화면: 노트 옆 고정 칸
-          "fixed inset-x-0 bottom-0 max-h-[78dvh] rounded-t-xl border-t shadow-lg",
-          "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px] md:rounded-none md:border-l md:border-t-0",
+          "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-lg",
+          "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px]",
           // 넓은 화면 고정 칸은 미니 플레이어가 켜져 있으면 그 높이만큼 짧아져 끝 줄이 가려지지 않는다.
           "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
           LESSON_PANEL_WIDTH,
@@ -265,7 +265,7 @@ export function InstructorLessonPanel({
           <NoteStudentAccessControl noteId={noteId} initialReadOnly={studentAccess.readOnly} isGroup={isGroup} />
         ) : null}
 
-        <section aria-label="지금 트랙" className="flex flex-col gap-3 border border-border p-3.5">
+        <section aria-label="지금 트랙" className="flex flex-col gap-3 bg-row p-3.5">
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">지금</span>
@@ -358,19 +358,19 @@ export function InstructorLessonPanel({
               })}
             </ol>
           ) : (
-            <p className="rounded-md border border-dashed border-border px-3 py-3 text-xs leading-5 text-muted-foreground">
+            <p className="bg-row px-3 py-3 text-xs leading-5 text-muted-foreground">
               첫 곡 시작을 누르면 본문에 트랙 제목이 들어가고 여기 세트 목록이 만들어집니다.
             </p>
           )}
         </section>
 
-        <section aria-label="보조 도구" className="flex flex-col border-t border-muted">
+        <section aria-label="보조 도구" className="flex flex-col gap-0.5">
           <button
             type="button"
             aria-expanded={timerOpen}
             aria-controls={`${headingId}-timer`}
             onClick={() => setTimerOpen((value) => !value)}
-            className="flex h-11 items-center gap-2 border-b border-muted px-0.5 text-left text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", timerOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             믹스 타이머
@@ -432,7 +432,7 @@ export function InstructorLessonPanel({
             aria-expanded={memoOpen}
             aria-controls={`${headingId}-memos`}
             onClick={() => setMemoOpen((value) => !value)}
-            className="flex h-11 items-center gap-2 border-b border-muted px-0.5 text-left text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             비공개 메모
@@ -474,7 +474,7 @@ export function InstructorLessonPanel({
                   placeholder="이 수업에서만 볼 메모(학생에게 보이지 않음)"
                 />
               ) : (
-                <p className="rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
+                <p className="bg-row px-3 py-4 text-xs leading-5 text-muted-foreground">
                   노트에 제목과 본문을 적으면 노트가 만들어지고, 그때부터 이 수업 메모를 쓸 수 있습니다.
                 </p>
               )}
@@ -514,7 +514,7 @@ export function InstructorLessonPanel({
       <section
         aria-label="수업 도구 · 지금 트랙"
         className={cn(
-          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 border-t border-border bg-background px-3 pt-2.5 shadow-[0_-8px_24px_rgba(31,30,26,0.06)]",
+          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 bg-sidebar px-3 pt-2.5 shadow-[0_-8px_24px_rgba(31,30,26,0.06)]",
           "pb-[max(1rem,env(safe-area-inset-bottom))] xl:hidden",
           open ? "hidden" : "flex",
         )}

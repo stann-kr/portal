@@ -1,6 +1,6 @@
 /**
  * 홈 화면 앱(iPhone) 시작 화면 이미지를 만든다. 캔버스 '홈 화면 앱 · 시작 화면' A안: 앱 바탕색 위 가운데 로고 마크(폭 20%).
- * 라이트(#FFFFFF, 잉크 타일)·다크(#0F0F11, 밝은 타일) 두 벌. 크기 목록은 src/lib/apple-splash.ts와 같다.
+ * 라이트(#FCFBF7, 잉크 타일)·다크(#0A0A0A, 밝은 타일) 두 벌. 바탕은 패밀리룩 bg token(src/lib/web-app-theme.ts)과 같고, 로고 타일 색은 브랜드 그대로다. 크기 목록은 src/lib/apple-splash.ts와 같다.
  * 실행: node scripts/generate-splash.mjs (sharp 사용, 결과는 public/splash/).
  */
 import { mkdir } from "node:fs/promises";
@@ -13,8 +13,8 @@ const DEVICES = [
   [390, 844, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2],
 ];
 const THEMES = {
-  light: { bg: "#ffffff", tile: "#18181B", face: "#ffffff" },
-  dark: { bg: "#0f0f11", tile: "#ECECEE", face: "#0f0f11" },
+  light: { bg: "#fcfbf7", tile: "#18181B", face: "#fcfbf7" },
+  dark: { bg: "#0a0a0a", tile: "#ECECEE", face: "#0a0a0a" },
 };
 // src/components/brand/portal-mark.ts PORTAL_MARK와 같은 수치(48×48).
 const MARK = { tileRadius: 11, outer: [24, 24.66, 18.24, 11.31], hole: [24, 26.46, 12.64, 7.84] };

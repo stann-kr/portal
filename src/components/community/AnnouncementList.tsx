@@ -145,7 +145,7 @@ export function AnnouncementList({
           if (post.isPinned) {
             const preview = communityPreview(post.contentHtml, 240);
             return (
-              <li key={post.id} className="flex flex-col gap-2.5 border-b border-muted py-4 md:gap-3 md:px-1 md:py-[18px]">
+              <li key={post.id} className="flex flex-col gap-2.5 px-3.5 py-4 even:bg-row md:gap-3 md:py-[18px]">
                 <div className="flex items-start gap-2.5 md:items-center">
                   <Pin
                     role="img"
