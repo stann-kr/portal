@@ -112,13 +112,13 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
       {error ? <p role="alert" className="mt-2 rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
       <ul className="@container">
         {rows.map((task) => (
-          <li key={task.id} className="border-b border-muted">
+          <li key={task.id} className="even:bg-row">
             <div className="flex items-center gap-2">
               <Link
                 href={task.href}
                 className={cn(
                   LEDGER_ROW_CLASS,
-                  "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 border-b-0 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:px-1 @min-[680px]:py-0",
+                  "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 border-b-0 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0",
                 )}
               >
                 <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>

@@ -168,7 +168,7 @@ function AddModuleForm({
       action={action}
       aria-label="모듈 추가"
       aria-busy={isPending}
-      className="flex flex-wrap items-end gap-2 border-b border-muted py-3 md:px-1"
+      className="flex flex-wrap items-end gap-2 bg-row px-3.5 py-3"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !isPending) onClose();
       }}
@@ -309,7 +309,7 @@ function AddLessonForm({
       action={action}
       aria-label="레슨 추가"
       aria-busy={isPending}
-      className="flex flex-wrap items-end gap-2 border-b border-muted py-3 md:px-1"
+      className="flex flex-wrap items-end gap-2 bg-row px-3.5 py-3"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !isPending) onClose();
       }}
@@ -490,7 +490,7 @@ export function OverviewTab({
                 const lessonLabel = formatKst(l.scheduledAt, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
                 const groupLesson = !l.connected && lessonGroup !== null && groupLessonStarts.has(l.time);
                 return (
-                  <li key={l.id} className="group border-b border-muted">
+                  <li key={l.id} className="group px-3.5 even:bg-row">
                     <div className={LESSON_LINE}>
                       <span
                         className={cn(
@@ -575,12 +575,12 @@ export function OverviewTab({
             ) : (
               <ul>
                 {modules.map((m) => editingModuleId === m.id ? (
-                  <li key={m.id} className="border-b border-muted py-3 md:px-1">
+                  <li key={m.id} className="bg-row px-3.5 py-3">
                     <EditModuleForm studentId={studentId} curriculumModule={m} onClose={() => closeModuleEdit(m.id)} />
                   </li>
                 ) : (
-                  <li key={m.id} className="group border-b border-muted">
-                    <div className="flex min-h-12 items-center gap-3 md:min-h-11 md:gap-3.5 md:px-1">
+                  <li key={m.id} className="group px-3.5 even:bg-row">
+                    <div className="flex min-h-12 items-center gap-3 md:min-h-11 md:gap-3.5">
                       <span
                         aria-hidden="true"
                         className={cn(
