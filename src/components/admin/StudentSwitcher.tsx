@@ -40,7 +40,8 @@ export function buildStudentSwitcherSections(
   return sections;
 }
 
-const SECTION_LABEL_CLASS = "px-2 pb-0.5 pt-1.5 text-[11px] text-muted-foreground";
+// 묶음 이름은 패밀리룩 한글 라벨(캔버스 FamilyLook1217).
+const SECTION_LABEL_CLASS = "label-ko px-2 pb-0.5 pt-1.5 text-muted-foreground";
 
 function optionClass(current: boolean, touch: boolean) {
   return cn(
@@ -80,7 +81,7 @@ export function StudentSwitcherMenu({ studentId, name, tab, students, groups }: 
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
           aria-label="학생 고르기"
-          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-background p-1.5 shadow-floating"
+          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto bg-background p-1.5 shadow-floating"
         >
           {sections.map((section) => (
             <DropdownMenu.Group key={section.key} className="flex flex-col gap-0.5">

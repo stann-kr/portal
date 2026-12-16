@@ -22,6 +22,7 @@ import {
   studentHubCounts,
   type StudentHubEntry,
 } from "@/lib/student-hub";
+import { ADMIN_LABEL_CLASS } from "@/components/admin-portal/family-look";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +55,11 @@ function itemClass(active: boolean) {
   return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground");
 }
 
-const SECTION_LABEL_CLASS = "px-2 pb-1 pt-3 text-xs text-muted-foreground";
+const SECTION_LABEL_CLASS = cn(ADMIN_LABEL_CLASS, "px-2 pb-1 pt-3");
+
+/** 찾기 칸: 패밀리룩 입력(채운 키 바탕 + 아래 2px 선, 모서리 0). */
+const SEARCH_CLASS =
+  "h-8 w-full min-w-0 border-0 border-b-2 border-input bg-muted pl-8 pr-2 text-ui text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:text-base!";
 
 /** 고른 뒤 다음 화면을 기다리는 동안 줄 끝에 회전 표시를 둔다. */
 function PendingMark() {
@@ -92,7 +97,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
   return (
     <aside aria-label="학생 고르기" className={RAIL_CLASS}>
       <label className="flex flex-col gap-1 px-1 pb-2">
-        <span className="px-1 text-xs text-muted-foreground">학생 찾기</span>
+        <span className={cn(ADMIN_LABEL_CLASS, "px-1")}>학생 찾기</span>
         <span className="relative flex items-center">
           <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -100,7 +105,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="이름"
-            className="h-8 w-full min-w-0 rounded-md border border-input bg-background pl-8 pr-2 text-ui text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring touch:min-h-11"
+            className={SEARCH_CLASS}
           />
         </span>
       </label>
@@ -131,7 +136,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
           </p>
         ) : null}
       </nav>
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-muted pt-3">
+      <div className="mt-auto flex flex-col gap-0.5 pt-3 shadow-[inset_0_1px_0_var(--color-muted)]">
         <Link href={ADMIN_NEW_STUDENT_HREF} className={itemClass(false)}>
           <UserPlus className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">수강생 추가</span>
@@ -151,8 +156,8 @@ export function StudentHubRailSkeleton() {
   return (
     <aside aria-hidden="true" className={RAIL_CLASS}>
       <span className="flex flex-col gap-1 px-1 pb-2">
-        <span className="px-1 text-xs text-muted-foreground">학생 찾기</span>
-        <span className="h-8 rounded-md border border-input touch:min-h-11" />
+        <span className={cn(ADMIN_LABEL_CLASS, "px-1")}>학생 찾기</span>
+        <span className="h-8 border-b-2 border-input bg-muted touch:min-h-11" />
       </span>
       <span className={SECTION_LABEL_CLASS}><SkeletonText className="w-12" /></span>
       {[0, 1, 2, 3].map((index) => (
