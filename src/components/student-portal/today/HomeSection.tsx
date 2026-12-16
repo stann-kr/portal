@@ -32,7 +32,7 @@ export function LedgerSectionHeader({
 
 /** 구역 머리 오른쪽 링크·버튼. 좁은 화면은 44px 터치 높이와 13px, 넓은 화면은 12px 글자 2. */
 export const LEDGER_HEADER_LINK_CLASS =
-  "flex h-11 shrink-0 items-center rounded-sm pl-4 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-auto md:pl-0 touch:min-w-11 touch:justify-center md:text-xs";
+  "flex h-11 shrink-0 items-center pl-4 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-auto md:pl-0 touch:min-w-11 touch:justify-center md:text-xs";
 
 /** 구역 머리 오른쪽의 안내 글자(링크가 아닌 값). */
 export const LEDGER_HEADER_NOTE_CLASS = "shrink-0 text-xs text-muted-foreground";
@@ -48,7 +48,7 @@ export const POST_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex flex-col gap-0.5 py-3")
 
 /** 목록 끝의 조용한 행 버튼(새 노트·모듈 추가처럼 + 아이콘과 13px 글자 3). */
 export const LEDGER_ADD_ROW_CLASS =
-  "inline-flex h-11 items-center gap-2 self-start rounded-sm px-0 text-body text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10 md:px-1 md:text-ui md:text-muted-foreground";
+  "inline-flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10 md:text-ui md:text-muted-foreground";
 
 /** 화면 구역(섹션 머리 + 목록). */
 export function LedgerSection({

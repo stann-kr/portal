@@ -92,4 +92,4 @@ export function AccountStatusRow({
 }
 
 /** 계정 조작 버튼: 줄 너비를 채우는 outline 버튼(넓은 화면 32px·r6, 좁은 화면 44px·r8·14px). */
-export const ACCOUNT_ACTION_BUTTON_CLASS = "h-11 w-full rounded-touch text-body md:h-8 md:rounded-md md:text-ui";
+export const ACCOUNT_ACTION_BUTTON_CLASS = "h-11 w-full text-body md:h-8 md:text-ui";
