@@ -56,7 +56,7 @@ export default async function MixAnalysisWritePage({
           <p className="text-body text-secondary-foreground">{unavailable}</p>
           <Link
             href={task?.submission ? detailHref(task.submission.id, backHref) : backHref}
-            className="inline-flex min-h-11 items-center text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:fine-hover:min-h-0"
+            className="inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-muted md:fine-hover:min-h-0"
           >
             {task?.submission ? "피드백 보기" : backHref === LIST_HREF ? "과제 목록으로 돌아가기" : "이전 화면으로 돌아가기"}
           </Link>

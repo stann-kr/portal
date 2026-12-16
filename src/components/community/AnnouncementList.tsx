@@ -120,7 +120,7 @@ export function AnnouncementList({
   return (
     <div className="flex flex-col gap-3">
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
-      <ul className="flex flex-col">
+      <ul className="rows-alt flex flex-col">
         {mergeEntries(posts, isAdmin ? notices : [], hasMorePosts).map((entry) => {
           if (entry.kind === "notice") {
             return <PushNoticeRow key={`notice:${entry.notice.id}`} notice={entry.notice} onChanged={() => onNoticesChanged?.()} />;

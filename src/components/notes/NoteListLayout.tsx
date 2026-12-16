@@ -50,7 +50,7 @@ export function AllNotesLayout({ data, query, children }: { data?: AllNotesData;
         </header>
 
         <section aria-label="전체 노트" className="flex flex-col gap-1 md:gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <NotesStudentFilter
               action={ALL_NOTES_PATH}
               pending={!data}
@@ -76,7 +76,7 @@ export function AllNotesLayout({ data, query, children }: { data?: AllNotesData;
               href={!data ? undefined : selectedStudentId
                 ? `/dashboard/notes/trash?studentId=${encodeURIComponent(selectedStudentId)}&returnTo=${encodeURIComponent(data.returnTo)}`
                 : `/dashboard/notes/trash?returnTo=${encodeURIComponent(data.returnTo)}`}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8 md:text-xs"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-ui text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8 md:text-xs"
             >
               <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
               {selectedStudentId && selectedLabel ? `${selectedLabel} 휴지통` : "휴지통"}

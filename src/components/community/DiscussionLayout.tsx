@@ -132,19 +132,19 @@ export function DiscussionLoading({ question, admin, fromWork }: { question: boo
           <>
             <div className="flex w-full justify-end md:hidden">{copy}</div>
             {admin ? <ThreadStatusActions /> : null}
-            <ol className="flex flex-col border-t border-border">
+            <ol className="rows-alt flex flex-col">
               <PendingReply own={!admin} />
               <PendingReply own={admin} />
             </ol>
           </>
         ) : (
           <>
-            <div className="rich-text flex flex-col border-b border-border pb-5 text-base leading-7 md:pb-8">
+            <div className="rich-text flex flex-col pb-5 text-base leading-7 md:pb-8">
               <span><SkeletonText className="w-3/4" /></span>
               <span><SkeletonText className="w-1/2" /></span>
             </div>
             <section className="flex flex-col">
-              <h2 className="mb-1 text-ui font-semibold text-secondary-foreground">댓글 <SkeletonText className="w-4" /></h2>
+              <h2 className="band mb-1 text-ui font-semibold tracking-[0.02em] text-foreground">댓글 <SkeletonText className="w-4" /></h2>
               <SkeletonLines />
             </section>
           </>

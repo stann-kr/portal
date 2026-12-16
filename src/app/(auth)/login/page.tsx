@@ -47,7 +47,7 @@ export default async function LoginPage({
   return (
     <LoginLayout bootstrap={<AccountCleanupBootstrap />} cleanup={<OwnerlessLegacyDraftCleanup />}>
       {deletionMessage && (
-        <div role="status" className="rounded-md bg-sidebar px-3 py-2.5 text-ui text-foreground">
+        <div role="status" className="bg-panel px-3 py-2.5 text-ui text-foreground">
           {deletionMessage}
         </div>
       )}

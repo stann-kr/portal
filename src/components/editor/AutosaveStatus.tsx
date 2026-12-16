@@ -14,7 +14,7 @@ const LABELS: Record<Exclude<AutosaveStatusKind, "error" | "blocked">, string> =
 };
 
 function StatusIcon({ status }: { status: AutosaveStatusKind }) {
-  if (status === "pending") return <span className="size-1.5 shrink-0 rounded-full bg-item-note" aria-hidden="true" />;
+  if (status === "pending") return <span className="size-1.5 shrink-0 bg-item-note" aria-hidden="true" />;
   if (status === "saving") {
     return <Loader2 className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" strokeWidth={1.8} aria-hidden="true" />;
   }

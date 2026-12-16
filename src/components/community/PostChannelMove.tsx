@@ -62,7 +62,7 @@ export function PostChannelMove({
   return (
     <form
       aria-label="채널 옮기기"
-      className="flex max-w-md flex-col gap-2 rounded-lg border border-border p-3"
+      className="flex max-w-md flex-col gap-2 bg-panel p-3"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

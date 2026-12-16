@@ -38,14 +38,14 @@ export const DRAFT_HEADINGS = { local: "이 기기에 남은 초안", server: "�
 export function DraftSection({ heading, children }: { heading: string; children?: ReactNode }) {
   return (
     <section className="flex flex-col gap-3" aria-label={heading}>
-      <h2 className="text-title font-semibold text-foreground">{heading}</h2>
+      <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">{heading}</h2>
       {children ?? <DraftMessage><SkeletonText /></DraftMessage>}
     </section>
   );
 }
 
 export function DraftMessage({ children }: { children: ReactNode }) {
-  return <p className="border-t border-border pt-4 text-ui text-secondary-foreground">{children}</p>;
+  return <p className="px-3.5 text-ui text-secondary-foreground">{children}</p>;
 }
 
 /** 이력 행 오른쪽 위 칸(복원 버튼·상태). 복원 버튼은 확인 영역이 행 전체 폭에 열리도록 이 칸에 직접 놓인다. */
@@ -54,7 +54,7 @@ export const RECORD_ACTION_CELL = "col-start-2 row-start-1 justify-self-end";
 export const RECORD_FULL_ROW = "col-span-2";
 /** 이력 복원 확인(NoteHistory 보드): 옅은 사이드바 면 r8. 넓은 화면은 문구 왼쪽·버튼 오른쪽 한 줄, 좁은 화면은 ConfirmPanel대로 버튼이 줄을 채운다. */
 export const RESTORE_CONFIRM_CLASS =
-  "space-y-0 rounded-touch border-0 bg-sidebar px-3.5 py-3 md:flex-wrap md:items-center md:justify-between md:gap-2.5 [&>p]:text-ui";
+  "space-y-0 border-0 bg-muted px-3.5 py-3 md:flex-wrap md:items-center md:justify-between md:gap-2.5 [&>p]:text-ui";
 
 /**
  * 돌아가기·제목·설명과 목록. 돌아가기 링크도 머리말(`<header>`) 안에 둔다.
@@ -106,11 +106,11 @@ export function RecordPageFrame({
   );
 }
 
-/** 위 1px 선으로 시작하는 기록 목록. 이력은 순서가 있는 `ol`, 휴지통은 `ul`. */
+/** 줄 번갈아 톤으로 나눈 기록 목록. 이력은 순서가 있는 `ol`, 휴지통은 `ul`. */
 export function RecordList({ ordered = false, label, children }: { ordered?: boolean; label?: string; children: ReactNode }) {
   const List = ordered ? "ol" : "ul";
   return (
-    <List aria-label={label} className="flex flex-col border-t border-border">
+    <List aria-label={label} className="rows-alt flex flex-col">
       {children}
     </List>
   );
@@ -134,12 +134,12 @@ export function HistoryRecordItem({
   children?: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-muted px-1 py-4">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3.5 py-4">
       <p className="col-start-1 row-start-1 min-w-0 text-body font-medium text-foreground">
         {number === null ? <SkeletonText className="w-40" /> : <><span className="font-mono">{number}번</span> · {changeLabel}</>}
       </p>
       {action}
-      <p className={cn(RECORD_FULL_ROW, "row-start-2 text-xs text-muted-foreground")}>{meta}</p>
+      <p className={cn(RECORD_FULL_ROW, "label-ko row-start-2 text-muted-foreground")}>{meta}</p>
       {children}
     </li>
   );
@@ -203,22 +203,22 @@ export function TrashRecordItem({
 }) {
   const label = (
     <>
-      <span className="break-words text-md font-medium text-foreground group-hover:underline">{title}</span>
+      <span className="break-words text-md font-medium text-foreground">{title} <span aria-hidden="true" className="text-muted-foreground group-hover:text-foreground">→</span></span>
       <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {meta}
         {badge ? (
-          <span className="inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-[11px] font-medium text-secondary-foreground">{badge}</span>
+          <span className="inline-flex h-5 items-center bg-muted px-1.5 text-[11px] font-medium text-secondary-foreground">{badge}</span>
         ) : null}
       </span>
     </>
   );
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-muted px-1 py-4">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3.5 py-4">
       <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
         {href || pendingLink ? (
           <LayoutLink
             href={href}
-            className="group flex min-h-11 flex-col justify-center gap-1 rounded-sm underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex min-h-11 flex-col justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
           </LayoutLink>
@@ -233,8 +233,8 @@ export function TrashRecordItem({
 /** 비어 있는 기록(States 보드 빈 화면). */
 export function RecordEmpty({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-muted px-6 py-10 md:px-8 md:py-12">
-      <span className="flex size-9 items-center justify-center rounded-touch bg-sidebar text-muted-foreground">
+    <div className="flex flex-col items-start gap-3 bg-panel px-6 py-10 md:px-8 md:py-12">
+      <span className="flex size-9 items-center justify-center bg-muted text-muted-foreground">
         <Icon className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
       </span>
       <p className="max-w-[300px] text-body text-secondary-foreground">{children}</p>

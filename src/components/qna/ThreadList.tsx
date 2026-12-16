@@ -53,8 +53,8 @@ interface ThreadListProps {
 
 function threadRowClass(twoLine: boolean) {
   return cn(
-    "flex flex-col gap-1 border-b border-muted py-3 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-    "md:flex-row md:items-center md:gap-3.5 md:px-1",
+    "flex flex-col gap-1 px-3.5 py-3 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+    "md:flex-row md:items-center md:gap-3.5",
     twoLine ? "md:min-h-14 md:py-2" : "md:h-13 md:py-0",
   );
 }
@@ -196,7 +196,7 @@ export function ThreadList({
   return (
     <div className="flex flex-col">
       {isTabs ? (
-        <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-b md:border-border md:pb-3">
+        <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
           {statusFilter}
           {studentSelect ? (
             <div className="flex min-w-0 flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3">
@@ -238,7 +238,7 @@ export function ThreadList({
                 : "궁금한 점을 Stann에게 질문해 보세요."}
         />
       ) : (
-        <ul className={cn("flex flex-col", isTabs ? "mt-4 border-t border-border md:mt-6 md:border-t-0" : "mt-4 border-t border-border")}>
+        <ul className={cn("rows-alt flex flex-col", isTabs ? "mt-4 md:mt-6" : "mt-4")}>
           {pending ? (
             <SkeletonRows className={threadRowClass(isAdmin || Boolean(query))} count={5}>
               <span className="flex min-w-0 flex-col gap-0.5 md:flex-1">

@@ -275,7 +275,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
         <div className="flex flex-col">
           {search ? (
             <section aria-label="검색 결과" className="flex flex-col">
-              <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-muted py-3 text-ui text-secondary-foreground">
+              <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 text-ui text-secondary-foreground">
                 <span>
                   {search.scope === "all" ? "전체에서 " : ""}
                   {communitySearchSummary(search.query, search.posts.length)}
@@ -283,14 +283,14 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                 {search.posts.length === 0 && search.scope !== "all" ? (
                   <Link
                     href={communitySearchHref({ boardType: activeTab, category: activeCategory, query: search.query, scope: "all" })}
-                    className="inline-flex items-center text-foreground underline underline-offset-4 touch:min-h-11"
+                    className="inline-flex items-center px-1 font-medium text-foreground hover:bg-muted touch:min-h-11"
                   >
-                    전체에서 찾기
+                    전체에서 찾기 →
                   </Link>
                 ) : null}
               </p>
               {search.posts.length > 0 ? (
-                <ul className="flex flex-col">
+                <ul className="rows-alt flex flex-col">
                   {search.posts.map((post) => (
                     <CommunityPostRow key={post.id} post={post} returnTo={searchReturnTo} />
                   ))}
@@ -300,7 +300,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
           ) : awaitingList ? (
             <div role="status" aria-label="게시물을 불러오는 중"><PendingPosts board={activeTab} /></div>
           ) : loadError ? (
-            <div role="alert" className="mt-4 flex flex-col items-start gap-3 rounded-lg border border-muted px-5 py-8 md:mt-0">
+            <div role="alert" className="mt-4 flex flex-col items-start gap-3 bg-panel px-5 py-8 md:mt-0">
               <p className="text-body text-foreground">{loadError}</p>
               <Button type="button" onClick={() => setReloadToken((token) => token + 1)} className="gap-1.5">
                 <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
@@ -353,7 +353,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                     action={<Link href={newPostHref} className={buttonClassName({ variant: "outline" })}>첫 게시물 작성하기</Link>}
                   />
                 ) : (
-                  <ul className="flex flex-col">
+                  <ul className="rows-alt flex flex-col">
                     {generalPosts.map((post) => (
                       <CommunityPostRow key={post.id} post={post} returnTo={returnTo} />
                     ))}
@@ -371,7 +371,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                     action={<Link href={newPostHref} className={buttonClassName({ variant: "outline" })}>첫 믹스셋 공유하기</Link>}
                   />
                 ) : (
-                  <ul className="flex flex-col">
+                  <ul className="rows-alt flex flex-col">
                     {feedbackPosts.map((post) => (
                       <MixsetFeedbackCard
                         key={post.id}

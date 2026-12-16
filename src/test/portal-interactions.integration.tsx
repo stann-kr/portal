@@ -3506,7 +3506,7 @@ test("믹스셋 링크 상세는 본문 위에 플레이어를 두고 댓글 시
   assert.ok(region);
   const video = region.querySelector("video");
   assert.ok(video);
-  assert.ok(region.compareDocumentPosition(browser.document.querySelector(".border-b.pb-5")!) & browser.Node.DOCUMENT_POSITION_FOLLOWING, "플레이어는 본문 위에 놓인다");
+  assert.ok(region.compareDocumentPosition(browser.document.querySelector(".pb-5.leading-7")!) & browser.Node.DOCUMENT_POSITION_FOLLOWING, "플레이어는 본문 위에 놓인다");
   const chips = [...browser.document.querySelectorAll("button")].filter((element) => element.getAttribute("aria-label")?.endsWith("위치로 이동"));
   assert.deepEqual(chips.map((element) => element.textContent), ["12:34"], "시점 없는 댓글에는 시점 표시가 없다");
   const seekStatus = region.querySelector('[role="status"]');
@@ -5183,7 +5183,7 @@ test("guide page viewers panel opens selected students in click order, sends ALL
   const rows = () => [...dialog.querySelectorAll("label")].map((row) => [row.textContent, (row.querySelector("input") as unknown as HTMLInputElement).checked]);
   assert.deepEqual(rows(), [["학생 B3개 중 2개 열림", true], ["학생 C3개 중 0개 열림 · 닫힘과 같음", false]]);
   const others = [...dialog.querySelectorAll("li")];
-  assert.deepEqual(others.map((row) => row.textContent), ["✓학생 A전체학생 상세", "–학생 D닫힘학생 상세"]);
+  assert.deepEqual(others.map((row) => row.textContent), ["✓학생 A전체학생 상세 →", "–학생 D닫힘학생 상세 →"]);
   assert.deepEqual(
     others.map((row) => [row.querySelector("a")?.getAttribute("href"), row.querySelector("a")?.getAttribute("aria-label")]),
     [["/dashboard/admin/students/student-a?tab=overview", "학생 A 학생 상세"], ["/dashboard/admin/students/student-d?tab=overview", "학생 D 학생 상세"]],

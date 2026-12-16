@@ -149,7 +149,7 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
           href={`/community/${post.id}?returnTo=${encodeURIComponent(returnTo)}`}
           className={MIX_LINK}
         >
-          <span className="break-words text-md font-medium text-foreground group-hover:underline">{post.title}</span>
+          <span className="break-words text-md font-medium text-foreground">{post.title} <span aria-hidden="true" className="text-muted-foreground group-hover:text-foreground">→</span></span>
           {preview ? <span className="truncate text-ui text-secondary-foreground">{preview}</span> : null}
         </Link>
         <p className="text-xs text-muted-foreground">

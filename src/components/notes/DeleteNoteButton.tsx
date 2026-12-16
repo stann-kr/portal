@@ -102,7 +102,7 @@ export function DeleteNoteButton({
                 trashConfirm.request(triggerRef.current);
               }}
               style={{ zIndex: "var(--z-dropdown)" }}
-              className="portal-menu w-56 rounded-lg border border-border bg-background p-1 shadow-floating"
+              className="portal-menu w-56 bg-surface-elevated p-1 shadow-floating"
             >
               <DropdownMenu.Item
                 className={cn(MENU_ITEM_CLASS, "text-destructive")}
@@ -118,7 +118,7 @@ export function DeleteNoteButton({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
         {trashConfirm.isOpen ? (
-          <div className="absolute right-0 top-full z-[var(--z-dropdown)] mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-lg bg-background shadow-floating">
+          <div className="absolute right-0 top-full z-[var(--z-dropdown)] mt-2 w-72 max-w-[calc(100vw-2.5rem)] bg-surface-elevated shadow-floating">
             <ConfirmPanel
               confirm={trashConfirm}
               message={CONFIRM_MESSAGE}
@@ -132,13 +132,13 @@ export function DeleteNoteButton({
         ) : error ? (
           <div
             role="alert"
-            className="absolute right-0 top-full z-[var(--z-dropdown)] mt-2 flex w-72 max-w-[calc(100vw-2.5rem)] flex-col items-start gap-2 rounded-lg border border-destructive-border bg-destructive-muted p-3 text-xs text-destructive shadow-floating"
+            className="absolute right-0 top-full z-[var(--z-dropdown)] mt-2 flex w-72 max-w-[calc(100vw-2.5rem)] flex-col items-start gap-2 bg-destructive-muted p-3 text-xs text-destructive shadow-floating"
           >
             {error}
             <button
               type="button"
               onClick={clearError}
-              className="rounded-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="bg-background px-2 py-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               닫기
             </button>

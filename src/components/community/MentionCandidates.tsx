@@ -57,10 +57,10 @@ export function MentionCandidateList({
       aria-label="부를 사람"
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
-        "z-[var(--z-dropdown)] flex flex-col bg-background",
+        "z-[var(--z-dropdown)] flex flex-col bg-surface-elevated",
         responsive
-          ? "border-t border-border md:w-[280px] md:rounded-touch md:border md:p-1 md:shadow-floating"
-          : "w-[280px] rounded-touch border border-border p-1 shadow-floating",
+          ? "md:w-[280px] md:p-1 md:shadow-floating"
+          : "w-[280px] p-1 shadow-floating",
         className,
       )}
       style={style}

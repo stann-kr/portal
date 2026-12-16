@@ -22,7 +22,7 @@ export function ReplyAttachmentImage({ src, name }: { src: string; name: string 
           setReturnFocus(event.currentTarget);
           setIndex(0);
         }}
-        className="mt-1 self-start cursor-zoom-in rounded-lg border border-border p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0"
+        className="mt-1 self-start cursor-zoom-in bg-panel p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- 인증형 첨부 주소(/api/media)를 그대로 보여 준다. */}
         <img

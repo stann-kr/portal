@@ -131,7 +131,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
                 <label
                   key={student.studentId}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-2.5 border-b border-muted text-body md:text-ui",
+                    "flex min-h-11 cursor-pointer items-center gap-2.5 px-2 text-body even:bg-row md:text-ui",
                     student.canView ? "text-foreground" : "text-secondary-foreground",
                   )}
                 >
@@ -152,9 +152,9 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
               <span id="guide-page-viewers-others" className="pb-1 text-xs text-muted-foreground">
                 전체 · 닫힘 학생 · 학생 상세에서 바꿉니다
               </span>
-              <ul className="flex flex-col">
+              <ul className="rows-alt flex flex-col">
                 {others.map((student) => (
-                  <li key={student.studentId} className="flex min-h-11 items-center gap-2.5 border-b border-muted text-body md:text-ui">
+                  <li key={student.studentId} className="flex min-h-11 items-center gap-2.5 px-2 text-body md:text-ui">
                     <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted-foreground md:w-3.5">
                       {student.setting === "ALL" ? "✓" : "–"}
                     </span>
@@ -163,9 +163,9 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
                     <Link
                       href={`/dashboard/admin/students/${encodeURIComponent(student.studentId)}?tab=overview`}
                       aria-label={`${student.name} 학생 상세`}
-                      className="inline-flex min-h-11 shrink-0 items-center text-xs text-secondary-foreground underline underline-offset-[3px] hover:text-foreground md:fine-hover:min-h-0 touch:min-w-11"
+                      className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-medium text-foreground hover:bg-muted md:fine-hover:min-h-0 touch:min-w-11"
                     >
-                      학생 상세
+                      학생 상세 →
                     </Link>
                   </li>
                 ))}

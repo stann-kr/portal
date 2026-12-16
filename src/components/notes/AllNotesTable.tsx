@@ -38,7 +38,7 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
               <th scope="col" className="label-ko w-[130px] px-2 text-left text-muted-foreground">학생 열람</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="rows-alt">
             {!data ? <PendingNoteRows columns={5} /> : data.rows.map((row) => (
               <tr key={row.id} className="relative transition-colors hover:bg-muted [&:nth-child(even)]:bg-row [&:nth-child(even)]:hover:bg-muted">
                 <td className="h-11 overflow-hidden pl-3.5 pr-2">

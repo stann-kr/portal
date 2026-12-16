@@ -63,13 +63,13 @@ export function PushNoticeRow({ notice, onChanged }: { notice: PushNoticeRowData
   const unread = summary?.unread ?? [];
 
   return (
-    <li className="flex flex-col border-b border-muted">
+    <li className="flex flex-col px-3.5">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-start gap-2.5 py-3 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:h-14 md:items-center md:px-1 md:py-0"
+        className="flex min-h-11 w-full items-start gap-2.5 py-3 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:h-14 md:items-center md:py-0"
       >
         <Bell role="img" aria-label="알림" className="mt-1 size-3.5 shrink-0 text-muted-foreground md:mt-0" strokeWidth={1.6} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">

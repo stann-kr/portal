@@ -13,9 +13,9 @@ export function GuideQuestions({ showStudentNames, canAsk, onAsk, children }: {
   children?: ReactNode;
 }) {
   return (
-    <section aria-labelledby="guide-questions-heading" className="flex flex-col gap-3 border-t border-muted pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="guide-questions-heading" className="text-base font-semibold text-foreground">
+    <section aria-labelledby="guide-questions-heading" className="flex flex-col gap-3 pt-6">
+      <div className="band flex-wrap justify-between gap-2">
+        <h2 id="guide-questions-heading" className="text-ui font-semibold tracking-[0.02em] text-foreground">
           {showStudentNames ? "학생 질문" : "내 질문"}
         </h2>
         {canAsk ? (

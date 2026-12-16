@@ -60,7 +60,7 @@ export function CollabEditorPending({
       data-collab-pending={view.kind}
       className={cn(
         "flex flex-col gap-1.5",
-        variant === "boxed" && "rounded-lg border border-border bg-background px-3.5 py-3 md:px-4 md:py-3.5",
+        variant === "boxed" && "border-0 border-b-2 border-input bg-muted px-3.5 py-3 md:px-4 md:py-3.5",
         variant === "bare" && "px-3 py-2.5 md:px-4 md:py-3.5",
         variant === "page" && "py-1",
         className,

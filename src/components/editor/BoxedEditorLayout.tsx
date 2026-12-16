@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { Image as ImageIcon, ImagePlus, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const BOXED_EDITOR_CLASS = "relative flex flex-col overflow-hidden rounded-lg border border-border bg-background transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none";
-export const BOXED_EDITOR_FOOTER_CLASS = "flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-muted px-3 py-2 text-xs text-muted-foreground";
+export const BOXED_EDITOR_CLASS = "relative flex flex-col overflow-hidden border-0 border-b-2 border-input bg-muted outline-offset-2 transition-[outline-color] duration-[var(--duration-fast)] focus-within:outline-2 focus-within:outline-ring motion-reduce:transition-none";
+export const BOXED_EDITOR_FOOTER_CLASS = "flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 text-xs text-muted-foreground";
 
 export function toolbarClass(isCompactToolbar: boolean) {
   return cn(
-    "scroll-row flex h-10 min-w-0 shrink-0 flex-nowrap items-center gap-0.5 border-b border-muted px-1.5 disabled:opacity-60",
+    "scroll-row flex h-10 min-w-0 shrink-0 flex-nowrap items-center gap-0.5 bg-panel px-1.5 disabled:opacity-60",
     // MobileQnaNew 보드는 고정 줄 없이 본문만 둔다. 서식은 선택 메뉴·`/` 메뉴로 고른다.
     isCompactToolbar && "hidden md:flex",
   );

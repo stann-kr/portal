@@ -154,7 +154,7 @@ export function QnaReplyEditForm({
     >
       <div
         className={cn(
-          "flex min-h-[96px] flex-col rounded-touch border border-border bg-background transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none",
+          "flex min-h-[96px] flex-col border-b-2 border-input bg-muted outline-offset-2 focus-within:outline-2 focus-within:outline-ring",
         )}
       >
         {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
@@ -183,7 +183,7 @@ export function QnaReplyEditForm({
                 setError(null);
                 router.refresh();
               }}
-              className="h-11 rounded-sm px-1 text-ui text-foreground underline underline-offset-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+              className="h-11 bg-muted px-2.5 text-ui text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
             >
               지금 내용으로 다시 고치기
             </button>

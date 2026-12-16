@@ -233,7 +233,7 @@ export function GuideReader({
                 {blockQuestions.length}
               </button>
               {openMarker === blockId ? (
-                <div className="absolute right-0 top-9 w-72 rounded-lg border border-border bg-background p-2 shadow-floating">
+                <div className="portal-menu absolute right-0 top-9 w-72 bg-surface-elevated p-2 shadow-floating">
                   <div className="flex items-center justify-between px-2 pb-1">
                     <p className="text-xs font-medium text-muted-foreground">이 부분의 질문</p>
                     <button
@@ -379,13 +379,13 @@ function QuestionList({
   onGoToBlock?: (blockId: string) => void;
 }) {
   return (
-    <ul className="flex flex-col divide-y divide-muted rounded-lg border border-muted">
+    <ul className="rows-alt flex flex-col">
       {questions.map((question) => (
         <li key={question.threadId} className="flex flex-col gap-1.5 px-4 py-3 md:flex-row md:items-start md:justify-between md:gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <Link
               href={questionHref(question.threadId)}
-              className="truncate rounded-sm text-body font-medium text-foreground underline-offset-2 touch:min-h-11 touch:leading-[44px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="truncate text-body font-medium text-foreground touch:min-h-11 touch:leading-[44px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {question.threadTitle}
             </Link>

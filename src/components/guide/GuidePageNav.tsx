@@ -80,8 +80,8 @@ export function GuidePageNav({
                   href={guidePagePath(page.id)}
                   aria-current={page.id === currentId ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-11 min-w-11 max-w-[80cqw] items-center justify-center rounded-touch border px-3.5 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    page.id === currentId ? "border-foreground bg-foreground text-primary-foreground" : "border-border text-secondary-foreground",
+                    "inline-flex h-11 min-w-11 max-w-[80cqw] items-center justify-center px-3.5 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    page.id === currentId ? "bg-foreground text-primary-foreground" : "bg-muted text-secondary-foreground hover:bg-selected",
                   )}
                 >
                   <span className="truncate">{page.title}</span>

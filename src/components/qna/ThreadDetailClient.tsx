@@ -386,7 +386,7 @@ function ThreadDetailContent({
             {isAdmin ? (
               <>
                 {studentHref ? (
-                  <Link href={studentHref} className="inline-flex items-center rounded-sm touch:min-h-11 touch:min-w-11 text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link href={studentHref} className="inline-flex items-center touch:min-h-11 touch:min-w-11 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {studentName}
                   </Link>
                 ) : studentName}
@@ -407,7 +407,7 @@ function ThreadDetailContent({
       <div className="flex flex-col items-start gap-1 empty:hidden">{lifecycle.feedback}</div>
 
       {isTrashed ? (
-        <p role="status" className="rounded-lg border border-warning-border bg-warning-muted p-4 text-body text-foreground">
+        <p role="status" className="bg-warning-muted p-4 text-body text-foreground">
           휴지통에 있는 Q&amp;A입니다. 답변과 상태 변경 이력은 함께 보존되며 복원 전에는 새 답변을 등록할 수 없습니다.
           {restoreLocked ? ` ${ADMIN_TRASHED_DETAIL_NOTE}` : null}
         </p>
@@ -448,7 +448,7 @@ function ThreadDetailContent({
       {statusError ? <p role="alert" className="text-ui text-destructive">{statusError}</p> : null}
 
       {/* 대화 */}
-      <ol className="flex flex-col border-t border-border">
+      <ol className="rows-alt flex flex-col">
         {initialReplies.map((reply, index) => {
           const canEdit = !isTrashed && Boolean(reply.authorId) && reply.authorId === actorId;
           const editLabel = index === 0 && !isAdmin ? "내 질문" : isAdmin ? "내 답변" : "내 추가 질문";
@@ -488,7 +488,7 @@ function ThreadDetailContent({
           action={replyAction}
           aria-busy={!loaded || isReplyFormBusy}
           className={cn(
-            "sticky-dock sticky bottom-0 z-10 -mx-5 -mb-8 mt-auto flex flex-col gap-2 border-t border-border bg-background px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
+            "sticky-dock sticky bottom-0 z-10 -mx-5 -mb-8 mt-auto flex flex-col gap-2 bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
             "md:static md:z-auto md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:p-0",
           )}
           onKeyDownCapture={handleReplySaveShortcut}
@@ -508,7 +508,7 @@ function ThreadDetailContent({
         >
           <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
           <input ref={contentInputRef} type="hidden" name="contentHtml" value={contentHtml} />
-          <p className={cn("text-ui font-semibold text-secondary-foreground", !composerLocked && "sr-only")}>
+          <p className={cn("text-ui font-semibold tracking-[0.02em] text-foreground", !composerLocked && "sr-only")}>
             {composerLocked
               ? "미전송 초안"
               : isAdmin
@@ -521,7 +521,7 @@ function ThreadDetailContent({
               <p role="note" className="px-1 text-xs leading-[18px] text-muted-foreground md:hidden">{reopenNote}</p>
             ) : null}
             {composerLocked ? (
-              <p role="status" className="rounded-lg border border-warning-border bg-warning-muted px-3 py-2 text-ui text-foreground">
+              <p role="status" className="bg-warning-muted px-3 py-2 text-ui text-foreground">
                 스레드가 종료되어 등록할 수 없지만, 작성 중이던 내용은 실시간 작성본에 보존되어 있습니다.{" "}
                 {/* 질문 작성자는 위의 "다시 열기"로 직접 열 수 있다(studentCanReopen). */}
                 {studentCanReopen
@@ -563,15 +563,15 @@ function ThreadDetailContent({
           <div
             className={cn(
               "relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2 gap-y-1",
-              "md:flex md:flex-col md:items-stretch md:gap-0 md:rounded-lg md:border md:border-border md:bg-background md:transition-[border-color,box-shadow] md:duration-[var(--duration-fast)] md:focus-within:border-ring md:focus-within:ring-1 md:focus-within:ring-ring md:motion-reduce:transition-none",
+              "md:flex md:flex-col md:items-stretch md:gap-0 md:border-b-2 md:border-input md:bg-muted md:outline-offset-2 md:focus-within:outline-2 md:focus-within:outline-ring",
             )}
           >
             <div
               className={cn(
                 composerCells.editor,
                 // MobileQnaThread 입력란: 44px부터 자라는 선 있는 r8 칸. QnaThread는 상자 안의 선 없는 글 칸(최소 96 + 위아래 14).
-                "flex max-h-[40dvh] min-h-11 flex-col rounded-touch border border-border bg-background transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring motion-reduce:transition-none",
-                "md:max-h-none md:min-h-[124px] md:rounded-none md:border-0 md:bg-transparent md:focus-within:ring-0",
+                "flex max-h-[40dvh] min-h-11 flex-col border-b-2 border-input bg-muted outline-offset-2 focus-within:outline-2 focus-within:outline-ring",
+                "md:max-h-none md:min-h-[124px] md:border-0 md:bg-transparent md:focus-within:outline-0",
               )}
             >
               {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
@@ -591,7 +591,7 @@ function ThreadDetailContent({
               )}
             </div>
 
-            <div className="contents md:flex md:min-h-12 md:items-center md:justify-between md:gap-3 md:border-t md:border-muted md:py-2 md:pl-3 md:pr-2">
+            <div className="contents md:flex md:min-h-12 md:items-center md:justify-between md:gap-3 md:bg-panel md:py-2 md:pl-3 md:pr-2">
               <div className={composerCells.attachment}>
                 <AttachmentField
                   value={attachmentUrl}

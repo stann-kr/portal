@@ -96,13 +96,13 @@ export default async function NoteTrashPage({
         <NoteTrashChoice />
         {groups.length > 0 ? (
           <nav aria-label="그룹 노트 휴지통" className="flex flex-col gap-2">
-            <h2 className="text-ui font-semibold text-foreground">그룹 노트 휴지통</h2>
-            <ul className="flex flex-col">
+            <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">그룹 노트 휴지통</h2>
+            <ul className="rows-alt flex flex-col">
               {groups.map((group) => (
-                <li key={group.id} className="border-b border-muted">
+                <li key={group.id}>
                   <Link
                     href={groupTrashHref(group.id, returnTo)}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-sm px-1 py-3 text-md font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 items-center justify-between gap-3 px-3.5 py-3 text-md font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="min-w-0 truncate">
                       {formatGroupLabel(group.name)}

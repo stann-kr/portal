@@ -19,12 +19,12 @@ export function GuideAnchorNote({ anchor }: { anchor: QnaGuideAnchorView }) {
     </>
   );
   return (
-    <p className="flex items-start gap-2 rounded-touch bg-sidebar px-3 py-2.5 text-ui text-secondary-foreground">
+    <p className="flex items-start gap-2 bg-panel px-3 py-2.5 text-ui text-secondary-foreground">
       <BookOpenText className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
       {anchor.guidePageId ? (
         <Link
           href={guidePagePath(anchor.guidePageId, anchor.blockId)}
-          className="min-w-0 break-words rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-0 break-words hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {label}
         </Link>

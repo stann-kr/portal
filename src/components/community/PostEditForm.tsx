@@ -324,7 +324,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
       }}
     >
       {error ? (
-        <p role="alert" className="rounded-lg border border-destructive-border bg-destructive-muted p-3 text-ui text-destructive">
+        <p role="alert" className="bg-destructive-muted p-3 text-ui text-destructive">
           {error}
         </p>
       ) : null}
@@ -420,7 +420,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-muted pt-3 md:pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-panel px-3 py-2">
         {/* 게시한 뒤에 고친 내용이 있을 때만 보인다. 확인이 열린 동안에는 자리만 두고 숨긴다(닫으면 초점이 이 버튼으로 돌아온다). */}
         {hasUnpublishedEdits || revertConfirm.isOpen ? (
           <Button

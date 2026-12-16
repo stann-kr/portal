@@ -58,7 +58,7 @@ export function CollabNotices({ collab }: { collab: NoticeSource }) {
     >
       {restoreChoice ? (
         <div
-          className="pointer-events-auto flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-ui shadow-floating"
+          className="pointer-events-auto flex w-full flex-wrap items-center gap-x-3 gap-y-2 bg-surface-elevated px-3.5 py-2.5 text-ui shadow-floating"
           role="status"
           data-restore-choice={restoreChoice.state}
         >
@@ -97,7 +97,7 @@ export function CollabNotices({ collab }: { collab: NoticeSource }) {
       ) : null}
       {rebaseNotice ? (
         <div
-          className="pointer-events-auto flex w-full flex-wrap items-center gap-3 rounded-lg border border-border bg-background px-3.5 py-2.5 text-ui shadow-floating"
+          className="pointer-events-auto flex w-full flex-wrap items-center gap-3 bg-surface-elevated px-3.5 py-2.5 text-ui shadow-floating"
           role="status"
         >
           <span className="min-w-0 flex-1 text-muted-foreground">{REBASE_MESSAGES[rebaseNotice]}</span>

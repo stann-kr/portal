@@ -9,7 +9,7 @@ export function ReplyLayout({ avatar, meta, children }: {
   children: ReactNode;
 }) {
   return (
-    <li className="flex gap-3 border-b border-muted py-4 md:gap-3.5 md:py-5">
+    <li className="flex gap-3 px-3.5 py-4 md:gap-3.5 md:py-5">
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col gap-1 md:gap-1.5">
         <p className="flex flex-wrap items-center gap-2 text-ui">{meta}</p>

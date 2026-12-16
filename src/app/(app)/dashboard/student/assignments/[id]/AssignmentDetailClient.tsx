@@ -113,7 +113,7 @@ function AssignmentMoreMenu({
             onRequestDelete?.(triggerRef.current);
           }}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu w-56 rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu w-56 bg-surface-elevated p-1 shadow-floating"
         >
           {mediaUrl ? (
             <DropdownMenu.Item asChild className={MENU_ITEM_CLASS}>
@@ -229,8 +229,8 @@ export function AssignmentDetailClient({
     <>
       {spaceLink ? (
         <>
-          <Link href={spaceLink.href} className="font-medium text-foreground underline-offset-4 hover:underline">
-            {spaceLink.label}
+          <Link href={spaceLink.href} className="font-medium text-foreground hover:bg-muted">
+            {spaceLink.label} →
           </Link>
           <span aria-hidden="true">&nbsp;·&nbsp;</span>
         </>
@@ -249,10 +249,9 @@ export function AssignmentDetailClient({
             href={mediaUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-1 rounded-sm text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
+            className="inline-flex h-11 items-center gap-1 px-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
           >
-            원본 열기
-            <ExternalLink className="size-3 md:hidden" strokeWidth={1.8} aria-hidden="true" />
+            원본 열기 <span aria-hidden="true">↗</span>
           </a>
         </>
       ) : null}
@@ -297,7 +296,7 @@ export function AssignmentDetailClient({
         submission={{ id: assignmentId, mediaUrl, textHtml, savedAt }}
         idPrefix={`free-submission-${assignmentId}`}
         inputRef={editInputRef}
-        className="rounded-lg border border-border p-4"
+        className="bg-panel p-4"
         onDone={() => {
           closeFreeEdit();
           router.refresh();
