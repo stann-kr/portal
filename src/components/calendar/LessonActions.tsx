@@ -91,7 +91,7 @@ export function LessonActions({
     <div className="flex flex-col gap-4">
       {notice ? <p role="status" className="text-ui text-success">{notice}</p> : null}
       {mode === "reschedule" ? (
-        <form action={saveAction} className="flex flex-col gap-2.5 rounded-touch border border-border p-3.5" aria-busy={isSaving} aria-label="레슨 시간 변경">
+        <form action={saveAction} className="flex flex-col gap-2.5 bg-panel p-3.5" aria-busy={isSaving} aria-label="레슨 시간 변경">
           {formError ? (
             <p id={`${inputId}-error`} role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
               {formError}

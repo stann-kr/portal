@@ -17,7 +17,7 @@ export function LoginLayout({ bootstrap, children, cleanup }: {
         </p>
       </div>
       {children}
-      <div className="border-t border-muted pt-4 text-ui text-muted-foreground">
+      <div className="bg-panel px-3.5 py-3 text-ui text-muted-foreground">
         <p>계정이 필요하면 Stann에게 문의하세요.</p>
         {cleanup}
       </div>

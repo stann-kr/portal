@@ -104,7 +104,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
         readonly
           ? "md:flex md:items-end"
           : cn(
-            "md:absolute md:right-0 md:top-full md:z-[var(--z-dropdown)] md:mt-2 md:w-80 md:rounded-lg md:border md:border-border md:bg-background md:p-3 md:shadow-floating",
+            "md:absolute md:right-0 md:top-full md:z-[var(--z-dropdown)] md:mt-2 md:w-80 md:bg-surface-elevated md:p-3 md:shadow-floating",
             rangeOpen ? "md:grid" : "md:hidden",
           ),
       )}
@@ -146,7 +146,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
     <>
       {/* 검색과 기간은 한 벌만 그려 폭이 바뀌어도 값과 초점을 보존한다. */}
       <div className="relative flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4">
-        {heading ? <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">{heading}</div> : null}
+        {heading ? <div className="sr-only md:not-sr-only md:flex md:min-w-48 md:flex-1 md:flex-col md:gap-1">{heading}</div> : null}
         <div className="flex min-w-0 flex-col gap-3 md:ml-auto md:flex-row md:flex-wrap md:items-end md:gap-2">
           {showFilters ? trackSearch : null}
           {!readonly ? (

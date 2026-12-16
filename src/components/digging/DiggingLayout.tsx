@@ -8,12 +8,12 @@ import { TrackTools } from "./TrackTools";
 export const TEXT_ACTION_CLASS =
   "inline-flex h-11 items-center gap-1.5 rounded-touch px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8 md:rounded-md";
 
-export const PLAYLIST_ROW = "flex flex-col gap-3 border-b border-muted py-3";
+export const PLAYLIST_ROW = "flex flex-col gap-3 px-3.5 py-3";
 export const PLAYLIST_ACTIONS = "-ml-2 flex flex-wrap items-center gap-1";
 export const TRACK_BOARD = "@container flex flex-col gap-3 md:gap-6";
 
 export function TrackHeading() {
-  return <h2 className="text-ui font-semibold text-secondary-foreground">트랙</h2>;
+  return <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">트랙</h2>;
 }
 
 export function PendingTracks({ readonly = false }: { readonly?: boolean }) {
@@ -100,7 +100,7 @@ export function PlaylistLayout({ sectionRef, headingId, count, adding, addButton
       />
 
       {children ?? (
-        <ul className="flex flex-col">
+        <ul className="rows-alt flex flex-col">
           <li className={PLAYLIST_ROW}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="font-mono text-xs"><SkeletonText /></span>

@@ -350,7 +350,7 @@ function YouTubeLeaveNotice() {
   }, [show]);
   if (!show) return null;
   return (
-    <div role="status" className="flex items-start gap-2 border-b border-muted px-3 py-2 text-xs text-secondary-foreground md:hidden">
+    <div role="status" className="flex items-start gap-2 bg-row px-3 py-2 text-xs text-secondary-foreground md:hidden">
       <p className="min-w-0 flex-1">화면을 끄거나 앱을 떠나면 YouTube 정책상 재생이 멈출 수 있습니다.</p>
       <button
         type="button"

@@ -106,7 +106,7 @@ export function WaveformPlayer({ track, markers = [], seekRequest, onPositionRea
   const timeText = `${formatTimeMarker(position)} / ${duration > 0 ? formatTimeMarker(duration) : "--:--"}`;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <div className="flex flex-col gap-3 bg-panel p-4">
       <div className="flex items-center gap-3">
         <button
           type="button"

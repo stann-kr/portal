@@ -20,12 +20,12 @@ export function AccountDraftNotice({
   const { conflict, alternate } = sync;
   if (conflict) {
     return (
-      <div role="status" className="flex flex-col gap-2.5 rounded-lg border border-border bg-sidebar p-3 text-ui">
+      <div role="status" className="flex flex-col gap-2.5 bg-panel p-3 text-ui">
         <p>
           다른 기기에서 <span className="font-mono">{formatKstClock(conflict.at)}</span>에 쓴 내용이 있어요. 이 기기의 내용과 다릅니다.
         </p>
         {conflict.preview ? (
-          <p className="break-words border-l-2 border-border pl-2.5 text-secondary-foreground">“{conflict.preview}”</p>
+          <p className="break-words bg-row px-2.5 py-1.5 text-secondary-foreground">“{conflict.preview}”</p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" className="max-md:h-11" onClick={sync.chooseAccountCopy} disabled={disabled}>

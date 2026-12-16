@@ -68,7 +68,7 @@ export function TodoList({
         return (
           <li key={`${arrival.kind}-${arrival.id}`}>
             <Link href={buildHomeArrivalHref(arrival, returnTo)} className={TODO_ROW_CLASS} data-todo-kind={arrival.kind}>
-              <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0 rounded-full", ARRIVAL_DOT_CLASS[arrival.kind])} />
+              <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0", ARRIVAL_DOT_CLASS[arrival.kind])} />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="break-words text-md md:text-body">{arrival.title}</span>
                 <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeArrival(arrival, referenceTime)}</span>

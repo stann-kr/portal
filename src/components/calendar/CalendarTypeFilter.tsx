@@ -64,7 +64,7 @@ export function CalendarTypeFilter({
         );
         const content = (
           <>
-            <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
+            <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
             {label}
           </>
         );

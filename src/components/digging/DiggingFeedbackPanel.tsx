@@ -45,8 +45,8 @@ function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): strin
 function FeedbackBody({ feedback }: { feedback: DiggingFeedback }) {
   const edited = new Date(feedback.updatedAt).getTime() !== new Date(feedback.createdAt).getTime();
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-sidebar px-4 py-3">
-      <p className="text-xs text-muted-foreground">
+    <div className="flex flex-col gap-1.5 bg-panel px-4 py-3">
+      <p className="label-ko text-muted-foreground">
         Stann의 피드백 · <span className="font-mono">{formatKstMonthDayTime(new Date(feedback.createdAt))}</span>
         {edited ? <> · 수정됨 <span className="font-mono">{formatKstMonthDayTime(new Date(feedback.updatedAt))}</span></> : null}
       </p>
@@ -65,7 +65,7 @@ export function DiggingFeedbackList({ feedbacks }: { feedbacks: DiggingFeedback[
       <ul className="flex flex-col gap-4">
         {feedbacks.map((feedback) => (
           <li key={feedback.dugOn} id={diggingFeedbackAnchorId(feedback.dugOn)} className="flex scroll-mt-24 flex-col gap-2">
-            <h3 className="text-ui font-semibold text-secondary-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
+            <h3 className="label-ko text-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
             <FeedbackBody feedback={feedback} />
           </li>
         ))}
@@ -117,7 +117,7 @@ export function DiggingFeedbackPanel({
     <DiggingDays headingId={headingId} count={days.length}>
       {error ? <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
       {days.length === 0 ? (
-        <p className="rounded-lg border border-muted px-4 py-8 text-center text-ui text-muted-foreground">
+        <p className="bg-panel px-4 py-8 text-center text-ui text-muted-foreground">
           아직 디깅한 날이 없습니다. 학생이 트랙이나 플레이리스트를 올리면 날짜별로 피드백을 남길 수 있습니다.
         </p>
       ) : (

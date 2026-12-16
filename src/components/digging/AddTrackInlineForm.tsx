@@ -15,7 +15,7 @@ import { CamelotPicker } from "./CamelotPicker";
 import type { DiggingColumnType } from "@/db/schema";
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 
-const LABEL_CLASS = "text-ui font-semibold text-secondary-foreground";
+const LABEL_CLASS = "text-ui font-medium text-foreground";
 
 type Column = {
   id: string;

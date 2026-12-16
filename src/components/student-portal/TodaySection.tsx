@@ -134,7 +134,7 @@ export function TodaySection({
             </p>
             {nextLesson ? (
               <p className="mt-1 flex items-center gap-2 text-ui text-secondary-foreground md:hidden">
-                <span className="size-1.5 shrink-0 rounded-full bg-event-lesson" aria-hidden="true" />
+                <span className="size-1.5 shrink-0 bg-event-lesson" aria-hidden="true" />
                 다음 레슨
                 <span className="font-mono text-xs text-foreground">
                   {formatKstDot(nextLesson.date, { weekday: true, time: true, referenceTime })}
@@ -149,7 +149,7 @@ export function TodaySection({
           <>
             {agenda.length === 0 ? (
               <LedgerEmptyRow
-                actions={<Link href={todayNoteHref} className={LEDGER_INLINE_LINK_CLASS}>오늘 노트 쓰기</Link>}
+                actions={<Link href={todayNoteHref} className={LEDGER_INLINE_LINK_CLASS}>오늘 노트 쓰기 <span aria-hidden="true" className="ml-1">→</span></Link>}
               >
                 오늘 예정된 일정이나 노트가 없습니다.
               </LedgerEmptyRow>
@@ -206,8 +206,8 @@ export function TodaySection({
                 {upcoming.totalCount > upcoming.shownCount ? (
                   <p className="pt-2 text-xs text-muted-foreground md:px-1">
                     외 {upcoming.totalCount - upcoming.shownCount}개 일정은{" "}
-                    <WithinPageLink href={CALENDAR_HREF} className="underline underline-offset-4 hover:text-foreground">
-                      캘린더
+                    <WithinPageLink href={CALENDAR_HREF} className="font-medium text-foreground hover:bg-muted">
+                      캘린더 →
                     </WithinPageLink>
                     에서 확인할 수 있습니다.
                   </p>

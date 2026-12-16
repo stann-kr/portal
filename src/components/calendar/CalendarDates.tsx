@@ -26,15 +26,15 @@ export function WeekdayTitle({ weekday, day }: { weekday: string; day: number })
 export function MonthDates({ activeDate, today }: { activeDate: string; today: string }) {
   const month = monthOf(activeDate);
   return (
-    <div aria-hidden="true" className="fc-dayGridMonth-view grid grid-cols-7 border-l border-t border-border">
+    <div aria-hidden="true" className="fc-dayGridMonth-view grid grid-cols-7 gap-0.5">
       {WEEKDAYS.map((weekday) => (
-        <div key={weekday} className="fc-col-header-cell border-b border-r border-border leading-normal">
+        <div key={weekday} className="fc-col-header-cell leading-normal">
           <span className="fc-col-header-cell-cushion">{weekday}</span>
         </div>
       ))}
       {monthGridWeeks(month).flatMap((dates) => dates.map((date, column) => (
         <div key={date} className={cn(
-          "fc-daygrid-day border-b border-r border-border",
+          "fc-daygrid-day",
           column === 0 && "fc-day-sun", column === 6 && "fc-day-sat",
           date === today && "fc-day-today", !isInMonth(date, month) && "fc-day-other",
         )}>
@@ -52,10 +52,10 @@ export function MonthDates({ activeDate, today }: { activeDate: string; today: s
 export function WeekDates({ activeDate, today }: { activeDate: string; today: string }) {
   const days = weekKeys(weekStartKey(activeDate));
   return (
-    <div aria-hidden="true" className="fc-timeGridWeek-view absolute inset-0 grid grid-cols-[auto_repeat(7,minmax(0,1fr))] content-start overflow-hidden border-y border-border">
-      <span className="border-b border-border" />
+    <div aria-hidden="true" className="fc-timeGridWeek-view absolute inset-0 grid grid-cols-[auto_repeat(7,minmax(0,1fr))] content-start overflow-hidden border-b border-border">
+      <span className="bg-muted" />
       {days.map((date, i) => (
-        <div key={date} className={cn("fc-col-header-cell border-b border-l border-border leading-normal", date === today && "fc-day-today")}>
+        <div key={date} className={cn("fc-col-header-cell border-l-2 border-background leading-normal", date === today && "fc-day-today")}>
           <WeekdayTitle weekday={WEEKDAYS[i]} day={Number(date.slice(-2))} />
         </div>
       ))}

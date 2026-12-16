@@ -231,8 +231,8 @@ test("달력은 주소의 실제 월과 주 수를 그리며 일별에서 같은
   const february = await renderPending("calendar", "student", "view=calendar&date=2026-02-14");
   const august = await renderPending("calendar", "student", "view=calendar&date=2026-08-07");
   assert.match(february, /2026년 2월/u);
-  assert.equal(february.match(/class="fc-daygrid-day /gu)?.length, 28);
-  assert.equal(august.match(/class="fc-daygrid-day /gu)?.length, 42);
+  assert.equal(february.match(/class="fc-daygrid-day[ "]/gu)?.length, 28);
+  assert.equal(august.match(/class="fc-daygrid-day[ "]/gu)?.length, 42);
   const daily = await renderPending("calendar-admin", "admin", "view=daily&date=2026-02-14");
   assert.equal(daily.match(/id="day-2026-02-14"/gu)?.length, 1);
   assert.match(daily, /전체 학생의 포탈 일정입니다/u);

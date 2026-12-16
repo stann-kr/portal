@@ -90,10 +90,10 @@ function LineFeedback({
     );
   }
   return (
-    <div className="group flex flex-col gap-2 rounded-md bg-sidebar px-3 py-2 md:ml-16">
+    <div className="group flex flex-col gap-2 bg-muted px-3 py-2 md:ml-16">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-xs font-semibold text-secondary-foreground">Stann</span>
+          <span className="label-caps text-secondary-foreground">Stann</span>
           <p className="whitespace-pre-wrap break-words text-md leading-[22px] md:text-body">{feedback.content}</p>
         </div>
         {isAdmin ? (
@@ -279,23 +279,23 @@ export function MixAnalysisEntries({
 
   return (
     <section aria-labelledby="analysis-entries-heading" className="flex flex-col">
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
-        <h2 id="analysis-entries-heading" className="text-ui font-semibold text-secondary-foreground">
+      <div className="band justify-between gap-3">
+        <h2 id="analysis-entries-heading" className="text-ui font-semibold tracking-[0.02em] text-foreground">
           시점 메모 <span className="font-mono font-normal text-muted-foreground">{analysis.entries.length}</span>
         </h2>
         {seekHint && analysis.entries.some((entry) => entry.at !== null) ? (
-          <span className="text-xs text-muted-foreground">{seekHint}</span>
+          <span className="label-ko text-muted-foreground">{seekHint}</span>
         ) : null}
       </div>
       {analysis.entries.length === 0 ? (
-        <p className="py-6 text-body text-muted-foreground">시점 메모가 없습니다.</p>
+        <p className="px-3.5 py-6 text-body text-muted-foreground">시점 메모가 없습니다.</p>
       ) : (
-        <ol>
+        <ol className="rows-alt">
           {analysis.entries.map((entry, index) => {
             const clock = entry.at === null ? null : formatAnalysisClock(entry.at);
             const firstAtThisTime = entry.at !== null && analysis.entries.findIndex((other) => other.at === entry.at) === index;
             return (
-              <li key={index} className="flex flex-col gap-2 border-b border-muted py-3">
+              <li key={index} className="flex flex-col gap-2 px-3.5 py-3">
                 <div className="flex items-start gap-3">
                   {entry.at === null ? (
                     <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-2 text-xs text-muted-foreground">메모</span>

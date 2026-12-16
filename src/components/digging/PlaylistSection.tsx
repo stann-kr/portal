@@ -49,7 +49,7 @@ const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
   soundcloud: "SoundCloud",
 };
 
-const LABEL_CLASS = "text-ui font-semibold text-secondary-foreground";
+const LABEL_CLASS = "text-ui font-medium text-foreground";
 const HINT_CLASS = "text-xs text-muted-foreground";
 const TEXTAREA_CLASS =
   "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive-border md:rounded-md md:py-2 md:text-sm";
@@ -226,13 +226,13 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
       {mutationError ? <p role="alert" className="text-ui text-destructive">{mutationError}</p> : null}
 
       {playlists.length === 0 ? (
-        <p className="rounded-lg border border-muted px-4 py-8 text-center text-ui text-muted-foreground">
+        <p className="bg-panel px-4 py-8 text-center text-ui text-muted-foreground">
           {viewer === "admin"
             ? "아직 등록한 플레이리스트가 없습니다. 학생과 함께 들을 Beatport·SoundCloud 플레이리스트 링크를 추가할 수 있습니다."
             : "아직 등록한 플레이리스트가 없습니다. Beatport·SoundCloud 플레이리스트 링크를 추가해 Stann과 함께 들어 보세요."}
         </p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="rows-alt flex flex-col">
           {playlists.map((playlist) => {
             const name = diggingPlaylistDisplayTitle(playlist);
             const playerId = `${headingId}-player-${playlist.id}`;
@@ -272,10 +272,10 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                           href={playlist.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start rounded-sm text-body font-medium text-foreground underline-offset-[3px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
                         >
                           <span className="break-words">{name}</span>
-                          <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
+                          <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
                           <span className="sr-only">(새 탭에서 Beatport 열기)</span>
                         </a>
                       ) : (
@@ -466,7 +466,7 @@ function PlaylistCreateForm({
           requestClose(event.target instanceof HTMLElement ? event.target : null);
         }
       }}
-      className="flex flex-col gap-4 rounded-lg border border-border px-4 py-4 md:px-5"
+      className="flex flex-col gap-4 bg-panel px-4 py-4 md:px-5"
     >
       {formError ? (
         <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{formError}</p>

@@ -61,7 +61,7 @@ export function MobileMoreMenu({
           sideOffset={4}
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu w-56 rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu w-56 bg-surface-elevated p-1 shadow-floating"
           onCloseAutoFocus={(event) => {
             const action = pendingRef.current;
             pendingRef.current = null;

@@ -45,7 +45,7 @@ function AssignmentDeleteConfirm({
     <div
       role="group"
       aria-label="제출 삭제 확인"
-      className="flex flex-col gap-3 self-stretch rounded-lg border border-destructive-border bg-destructive-muted p-3"
+      className="flex flex-col gap-3 self-stretch bg-destructive-muted p-3"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isDeleting) return;
         event.preventDefault();

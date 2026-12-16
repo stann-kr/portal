@@ -490,7 +490,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             ref={panelRef}
             aria-modal="true"
             aria-describedby={undefined}
-            className="calendar-quick-create portal-dialog fixed inset-x-0 bottom-0 z-[var(--z-overlay)] overflow-y-auto overscroll-contain rounded-t-xl bg-background px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet focus-visible:outline-none"
+            className="calendar-quick-create portal-dialog fixed inset-x-0 bottom-0 z-[var(--z-overlay)] overflow-y-auto overscroll-contain bg-surface-elevated px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet focus-visible:outline-none"
             style={{ maxHeight: position.maxHeight, bottom: position.bottom }}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
@@ -522,7 +522,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
       aria-labelledby={titleId}
       tabIndex={-1}
       data-state="open"
-      className="calendar-quick-create portal-dialog fixed z-[var(--z-overlay)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-3.5 shadow-overlay focus-visible:outline-none"
+      className="calendar-quick-create portal-dialog fixed z-[var(--z-overlay)] overflow-y-auto overscroll-contain bg-surface-elevated p-3.5 shadow-overlay focus-visible:outline-none"
       style={position}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !pending) {

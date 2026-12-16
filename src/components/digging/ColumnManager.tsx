@@ -192,7 +192,7 @@ export function ColumnManager({
         {/* 현재 컬럼 목록 */}
         <ul className="-mx-1 flex max-h-60 flex-col overflow-y-auto px-1">
           {columns.map((col, index) => (
-            <li key={col.id} className="flex flex-col gap-2 border-b border-muted py-1.5 last:border-b-0">
+            <li key={col.id} className="flex flex-col gap-2 px-2 py-1.5 even:bg-row">
               {editingId === col.id ? (
                 <form
                   ref={revealEditForm}
@@ -290,8 +290,8 @@ export function ColumnManager({
         </ul>
 
         {/* 컬럼 추가 폼 */}
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <p className="text-ui font-semibold text-secondary-foreground">새 컬럼 추가</p>
+        <div className="flex flex-col gap-3 pt-2">
+          <p className="band text-ui font-semibold tracking-[0.02em] text-foreground">새 컬럼 추가</p>
           {error ? <p className="text-ui text-destructive" role="alert">{error}</p> : null}
           {atColumnLimit ? (
             <p id="digging-column-limit" className="text-ui text-muted-foreground">

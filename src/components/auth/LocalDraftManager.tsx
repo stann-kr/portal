@@ -205,11 +205,11 @@ export function LocalDraftManager({
           </p>
 
           {drafts.length === 0 ? (
-            <p className="border-t border-border pt-4 text-xs text-muted-foreground">
+            <p className="bg-panel px-3.5 py-3 text-xs text-muted-foreground">
               작성 중인 문서는 입력이 멈춘 뒤 자동으로 여기에 나타납니다.
             </p>
           ) : (
-            <ul className="flex flex-col border-t border-border" aria-label="로컬 초안 목록">
+            <ul className="rows-alt flex flex-col" aria-label="로컬 초안 목록">
               {drafts.map((draft) => {
                 const confirming = confirmSourceKey === draft.sourceKey;
                 const kindLabel = DRAFT_KIND_LABELS[draft.kind];
@@ -217,7 +217,7 @@ export function LocalDraftManager({
                 return (
                   <li
                     key={draft.sourceKey}
-                    className="flex items-center justify-between gap-3 border-b border-muted py-2.5"
+                    className="flex items-center justify-between gap-3 px-3 py-2.5"
                   >
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <p className="truncate text-body text-foreground">{title}</p>

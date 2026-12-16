@@ -75,7 +75,7 @@ export function AgendaRow({
         <span className="truncate text-[11px] leading-4 text-muted-foreground md:hidden">{kind}</span>
       </span>
       <span
-        className="mt-2 size-1.5 shrink-0 rounded-full md:mt-0"
+        className="mt-2 size-1.5 shrink-0 md:mt-0"
         style={{ backgroundColor: getUnifiedItemColor(item) }}
         aria-hidden="true"
       />

@@ -79,4 +79,4 @@ export function LedgerEmptyRow({ children, actions }: { children: ReactNode; act
 
 /** 빈 안내 줄 안의 이어서 할 행동 링크. */
 export const LEDGER_INLINE_LINK_CLASS =
-  "inline-flex min-h-11 items-center rounded-sm text-ui text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0";
+  "inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0";

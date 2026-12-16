@@ -73,7 +73,7 @@ function DialogContent({
         }}
         // 좁은 화면은 아래에서 올라오는 시트(위 모서리 16·손잡이 36×4), 넓은 화면은 가운데 패널(r10).
         className={cn(
-          "portal-dialog fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain rounded-t-xl border border-b-0 border-border bg-background px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-w-md md:max-h-[calc(100dvh-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg md:border-b md:p-6 md:shadow-overlay",
+          "portal-dialog fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain bg-surface-elevated px-5 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-2 shadow-sheet md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-w-md md:max-h-[calc(100dvh-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:p-6 md:shadow-overlay",
           className,
         )}
         {...props}
