@@ -54,6 +54,7 @@ import {
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
 import { fetchExternalItemsForUser } from "@/lib/external-items";
+import type { StudentHubEntry } from "@/lib/student-hub";
 import { deletePristineStudentAtomically } from "@/lib/account-privacy-atomic";
 import { readStudentDeletionState, type StudentDeletionState } from "@/lib/student-deletion";
 
@@ -257,6 +258,23 @@ export async function getStudentRosterStats(options: { subscribed?: boolean } = 
     queryConnectedNextEvents(db, referenceTime, options.subscribed === false ? null : fetchExternalItemsForUser),
   ]);
   return withConnectedNextLessons(stats, connected);
+}
+
+/**
+ * "학생" 허브 왼쪽 목록(캔버스 Simplify1216 ③): 수강 중인 학생 이름과 처리할 일 수(피드백 대기·미답변 질문), 이름순.
+ * 학생 목록(roster)과 같은 집계를 쓰고 바깥 구독 일정은 읽지 않는다.
+ */
+export async function getStudentHubRoster(): Promise<StudentHubEntry[]> {
+  await requireAdmin();
+  const stats = await queryStudentRosterStats(createDb());
+  return stats
+    .map((student) => ({
+      id: student.id,
+      name: student.displayName?.trim() || student.email,
+      pendingFeedbackCount: student.pendingFeedbackCount,
+      openQnaCount: student.openQnaCount,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko-KR"));
 }
 
 /**

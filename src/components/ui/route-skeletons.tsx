@@ -24,6 +24,7 @@ const WorkQueueLayout = lazy(() => import("@/components/admin-portal/WorkQueueLa
 const ActivityLayout = lazy(() => import("@/components/admin/ActivityLayout").then((m) => ({ default: m.ActivityLayout })));
 const CalendarSyncLayout = lazy(() => import("@/components/admin/calendar-sync/CalendarSyncLayout").then((m) => ({ default: m.CalendarSyncLayout })));
 const CreateTargetPicker = lazy(() => import("@/components/admin/CreateTargetPicker").then((m) => ({ default: m.CreateTargetPicker })));
+const StudentHubLoadingFrame = lazy(() => import("@/components/admin/hub/StudentHubRail").then((m) => ({ default: m.StudentHubLoadingFrame })));
 const StudentDetailLoading = lazy(() => import("@/components/admin/StudentTabLoading").then((m) => ({ default: m.StudentDetailLoading })));
 const CommunityLayout = lazy(() => import("@/components/community/CommunityLayout").then((m) => ({ default: m.CommunityLayout })));
 const ComposerLoading = lazy(() => import("@/components/community/ComposerLayout").then((m) => ({ default: m.ComposerLoading })));
@@ -65,7 +66,8 @@ function RouteContent({ kind, role, search, guideArticleOnly }: PendingRoute) {
     case "student-detail":
     case "student-notes": {
       const tab = kind === "student-notes" ? "notes" : resolveStudentDetailTab(search.get("tab"));
-      return <StudentDetailLoading tab={tab} search={search} />;
+      // 학생 허브: 넓은 화면은 왼쪽 학생 목록 자리도 함께 그린다(허브 layout 안에서는 목록이 이미 있다).
+      return <StudentHubLoadingFrame><StudentDetailLoading tab={tab} search={search} /></StudentHubLoadingFrame>;
     }
     case "calendar":
     case "calendar-admin":

@@ -13,7 +13,8 @@ import { Check, ChevronDown } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { StudentOption } from "@/lib/actions/students";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
-import { buildAdminStudentDetailHref, type StudentDetailTab } from "@/lib/student-space-routes";
+import type { StudentDetailTab } from "@/lib/student-space-routes";
+import { buildAdminStudentTabHref } from "@/lib/student-hub";
 import { cn } from "@/lib/utils";
 
 export type StudentSwitcherSection = { key: string; label: string | null; students: StudentOption[] };
@@ -39,7 +40,8 @@ export function buildStudentSwitcherSections(
   return sections;
 }
 
-const SECTION_LABEL_CLASS = "px-2 pb-0.5 pt-1.5 text-[11px] text-muted-foreground";
+// 묶음 이름은 패밀리룩 한글 라벨(캔버스 FamilyLook1217).
+const SECTION_LABEL_CLASS = "label-ko px-2 pb-0.5 pt-1.5 text-muted-foreground";
 
 function optionClass(current: boolean, touch: boolean) {
   return cn(
@@ -79,7 +81,7 @@ export function StudentSwitcherMenu({ studentId, name, tab, students, groups }: 
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
           aria-label="학생 고르기"
-          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-background p-1.5 shadow-floating"
+          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto bg-background p-1.5 shadow-floating"
         >
           {sections.map((section) => (
             <DropdownMenu.Group key={section.key} className="flex flex-col gap-0.5">
@@ -88,7 +90,7 @@ export function StudentSwitcherMenu({ studentId, name, tab, students, groups }: 
                 const current = student.id === studentId;
                 return (
                   <DropdownMenu.Item key={student.id} asChild className={optionClass(current, false)}>
-                    <Link href={buildAdminStudentDetailHref(student.id, tab)} aria-current={current ? "page" : undefined}>
+                    <Link href={buildAdminStudentTabHref(student.id, tab)} aria-current={current ? "page" : undefined}>
                       <span className="min-w-0 truncate">{student.name}</span>
                       {current ? <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" /> : null}
                     </Link>
@@ -134,7 +136,7 @@ export function StudentSwitcherSheet({ studentId, name, tab, students, groups }:
                   return (
                     <Link
                       key={student.id}
-                      href={buildAdminStudentDetailHref(student.id, tab)}
+                      href={buildAdminStudentTabHref(student.id, tab)}
                       aria-current={current ? "page" : undefined}
                       onClick={() => setOpen(false)}
                       className={cn(optionClass(current, true), "focus-visible:ring-2 focus-visible:ring-ring")}
