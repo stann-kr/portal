@@ -7,7 +7,7 @@ import { googleOAuthResultMessage, type GoogleOAuthResult } from "@/lib/calendar
 import { cn } from "@/lib/utils";
 import { ConnectionCard } from "./ConnectionCard";
 import { SyncSections } from "./CalendarSyncLayout";
-import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
+import { ERROR_MARK_CLASS } from "@/components/ui/error-text";
 
 /**
  * 관리자 캘린더 동기화 설정: 서버 설정 안내, Google·iCloud 계정 연결, 연결별 학생 캘린더 매핑.
@@ -45,7 +45,7 @@ export function CalendarSyncSettings({
             banner.kind === "connected" ? "bg-success-muted text-foreground" : "bg-destructive-muted",
           )}
         >
-          <p className={cn("min-w-0 py-1 text-body md:text-ui", banner.kind !== "connected" && ADMIN_ERROR_MARK_CLASS)}>{googleOAuthResultMessage(banner)}</p>
+          <p className={cn("min-w-0 py-1 text-body md:text-ui", banner.kind !== "connected" && ERROR_MARK_CLASS)}>{googleOAuthResultMessage(banner)}</p>
           <button
             type="button"
             aria-label="알림 닫기"

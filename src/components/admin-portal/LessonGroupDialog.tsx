@@ -25,7 +25,7 @@ import { OPEN_ESCAPE_LAYER } from "@/components/ui/escape-layer";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { deleteLessonGroupAction, saveLessonGroupAction } from "@/lib/actions/lessonGroups";
 import { groupTrashHref, LESSON_GROUP_MIN_MEMBERS, LESSON_GROUP_NAME_MAX, type LessonGroupSummary } from "@/lib/lesson-group-rules";
-import { AdminErrorText } from "./family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 export type LessonGroupStudentChoice = { id: string; label: string };
 
@@ -132,9 +132,9 @@ export function LessonGroupDialog({
           onSubmit={(event) => { event.preventDefault(); save(); }}
         >
           {error ? (
-            <AdminErrorText id="lesson-group-error" role="alert" className="bg-destructive-muted px-3.5 py-2">
+            <ErrorText id="lesson-group-error" role="alert" className="bg-destructive-muted px-3.5 py-2">
               {error}
-            </AdminErrorText>
+            </ErrorText>
           ) : null}
           <label htmlFor="lesson-group-name" className="label-ko flex flex-col gap-1.5 text-muted-foreground">
             그룹 이름

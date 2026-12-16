@@ -14,7 +14,7 @@ import { dayNumberFromKey } from "@/lib/assignment-recurrence";
 import { htmlToPlainText } from "@/lib/assignment-submission";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 export { formatMemoDate, shiftMemoDateKey };
 
@@ -142,7 +142,7 @@ export function DatedInstructorMemos({
           />
         ) : loadError ? (
           <div role="alert" className="flex items-center justify-between gap-2 bg-destructive-muted p-3 text-ui">
-            <AdminErrorText>{loadError}</AdminErrorText>
+            <ErrorText>{loadError}</ErrorText>
             <Button type="button" size="sm" variant="outline" onClick={() => open(date)}>다시 열기</Button>
           </div>
         ) : (

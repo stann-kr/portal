@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackDescribedBy } from "./FeedbackMessages";
 import { MappingForm, type MappingTargetOptions } from "./MappingForm";
 import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, PROVIDER_LABEL } from "./calendar-sync-ui";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 type Feedback = { tone: "error" | "success"; text: string } | null;
 
@@ -84,7 +84,7 @@ export function ConnectionCard({
           </span>
         </div>
         {connection.lastError ? (
-          <AdminErrorText className="md:text-xs">최근 오류: {connection.lastError}</AdminErrorText>
+          <ErrorText className="md:text-xs">최근 오류: {connection.lastError}</ErrorText>
         ) : null}
       </header>
 
@@ -205,7 +205,7 @@ function MappingRow({
           {isGroup ? `${mapping.memberNames.join("·")} · 그룹레슨만 · ${syncText}` : syncText}
         </p>
         {mapping.lastError ? (
-          <AdminErrorText className="md:text-xs">동기화 오류: {mapping.lastError}</AdminErrorText>
+          <ErrorText className="md:text-xs">동기화 오류: {mapping.lastError}</ErrorText>
         ) : null}
       </div>
       {confirming ? null : (

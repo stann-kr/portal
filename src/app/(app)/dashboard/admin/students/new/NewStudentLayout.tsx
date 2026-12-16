@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LayoutLink } from "@/components/ui/layout-link";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 const STUDENTS_HREF = "/dashboard/admin?section=students";
 /** 이 화면의 버튼: 넓은 화면 36px, 좁은 화면 44px(모서리 0). */
@@ -27,9 +27,9 @@ export function NewStudentFields({ form }: {
   return (
     <form action={form?.action} className="flex flex-col gap-5 bg-panel p-4 md:p-5" aria-busy={isPending}>
       {form?.error && !isPending && (
-        <AdminErrorText id="new-student-error" role="alert" className="bg-destructive-muted px-3.5 py-3">
+        <ErrorText id="new-student-error" role="alert" className="bg-destructive-muted px-3.5 py-3">
           {form.error}
-        </AdminErrorText>
+        </ErrorText>
       )}
 
       <div className="flex flex-col gap-1.5">

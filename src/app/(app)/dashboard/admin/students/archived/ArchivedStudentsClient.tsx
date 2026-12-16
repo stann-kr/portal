@@ -6,7 +6,7 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { restoreStudent } from "@/lib/actions/students";
 import { withObjectParticle } from "@/lib/korean-particle";
-import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
+import { ERROR_MARK_CLASS } from "@/components/ui/error-text";
 import { cn } from "@/lib/utils";
 
 export type ArchivedStudentRow = {
@@ -109,7 +109,7 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
           ) : null}
         </div>
         {error ? (
-          <p role="alert" className={cn("mb-2 text-ui md:mb-4", ADMIN_ERROR_MARK_CLASS)}>
+          <p role="alert" className={cn("mb-2 text-ui md:mb-4", ERROR_MARK_CLASS)}>
             {error}
           </p>
         ) : null}

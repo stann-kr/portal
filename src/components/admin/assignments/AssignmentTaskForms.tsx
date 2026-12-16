@@ -47,7 +47,7 @@ import { toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import type { StudentOption } from "@/lib/actions/students";
 import { cn } from "@/lib/utils";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 // 칸 이름은 한글 라벨(Jost 12px, 자간 0.04em). 칸 안 글자에는 라벨 자간을 물려주지 않는다.
 const FIELD_LABEL = "label-ko flex flex-col gap-1.5 text-muted-foreground [&_input]:tracking-normal [&_textarea]:tracking-normal [&_select]:tracking-normal";
@@ -501,7 +501,7 @@ export function AssignmentTaskForm({
       {task ? null : (
         <AlsoStudentsField studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} onChange={setAlsoStudentIds} disabled={isPending} idPrefix={idPrefix} />
       )}
-      {staleDraft ? <AdminErrorText role="alert">{STALE_EDIT_DRAFT}</AdminErrorText> : state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
+      {staleDraft ? <ErrorText role="alert">{STALE_EDIT_DRAFT}</ErrorText> : state.error ? <ErrorText role="alert">{state.error}</ErrorText> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
       {task ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={task ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 과제 내기` : "과제 내기"} onCancel={cancel} />
@@ -724,7 +724,7 @@ export function AssignmentRecurrenceForm({
       {recurrence ? null : (
         <AlsoStudentsField studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} onChange={setAlsoStudentIds} disabled={isPending} idPrefix={idPrefix} />
       )}
-      {staleDraft ? <AdminErrorText role="alert">{STALE_EDIT_DRAFT}</AdminErrorText> : state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
+      {staleDraft ? <ErrorText role="alert">{STALE_EDIT_DRAFT}</ErrorText> : state.error ? <ErrorText role="alert">{state.error}</ErrorText> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
       {recurrence ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={recurrence ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 정기 과제 만들기` : "정기 과제 만들기"} onCancel={cancel} />

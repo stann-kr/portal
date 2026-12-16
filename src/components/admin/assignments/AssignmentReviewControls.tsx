@@ -15,7 +15,7 @@ import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
 import { getSubmissionReviewStatus } from "@/lib/assignment-submission";
 import { formatKst } from "@/lib/kst-format";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 const TIME = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
 
@@ -101,7 +101,7 @@ export function AssignmentReviewStatusRow({
           </>
         )}
       </div>
-      {error ? <AdminErrorText role="alert" className="text-xs">{error}</AdminErrorText> : null}
+      {error ? <ErrorText role="alert" className="text-xs">{error}</ErrorText> : null}
     </div>
   );
 }
