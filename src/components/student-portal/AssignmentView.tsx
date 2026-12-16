@@ -108,7 +108,7 @@ function formatSubmittedAt(date: Date | null): string {
 function StatusDot({ tone, label }: { tone: PortalStatusTone; label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground">
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[tone])} />
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[tone])} />
       {label}
     </span>
   );
@@ -353,9 +353,9 @@ function TaskRow({
             {submission ? (
               <Link
                 href={assignmentDetailHref(submission.id)}
-                className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
+                className="inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
               >
-                {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"}
+                {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
               </Link>
             ) : null}
             {canEdit && task.submissionFormat === "ANALYSIS" ? (
@@ -439,7 +439,7 @@ function AssignmentRow({ assignment }: { assignment: StudentAssignmentSummary })
         </span>
         <span className="hidden w-[120px] shrink-0 font-mono text-xs text-muted-foreground md:block">{submittedAt}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-ui text-secondary-foreground md:w-[120px]">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-item-qna" : "bg-foreground")} />
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0", waiting ? "bg-item-qna" : "bg-foreground")} />
           {status}
         </span>
       </Link>
@@ -571,7 +571,7 @@ export function AssignmentView({
             <h2 id="assignment-list-heading" className="text-ui font-semibold text-foreground">자유 제출 내역</h2>
             <span className="text-xs text-muted-foreground">최신순</span>
           </div>
-          <ul>
+          <ul className="rows-alt">
             {freeAssignments.map((assignment) => <AssignmentRow key={assignment.id} assignment={assignment} />)}
           </ul>
         </section>

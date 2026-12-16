@@ -49,7 +49,7 @@ export function AnalysisFields({
 
   const linkField = (
     <div className={cn("flex flex-col gap-1.5 max-md:px-5 max-md:pt-4", !showLinkInput && "@max-[900px]:hidden")}>
-      <label htmlFor="analysis-media-url" className="text-ui font-semibold text-secondary-foreground">믹스셋 링크</label>
+      <label htmlFor="analysis-media-url" className="text-ui font-medium text-foreground">믹스셋 링크</label>
       <Input
         id="analysis-media-url"
         name="mediaUrl"
@@ -91,7 +91,7 @@ export function AnalysisFields({
 
         {/* 왼쪽(좁은 화면은 위): 링크·플레이어·지금 위치 추가. 좁은 화면은 묶음이 사라져(contents) 플레이어가 맨 위로 간다.
             한 칸 md(태블릿 세로)는 묶음이 불투명 막대로 위에 붙고, 두 칸은 오른쪽만 스크롤되게 왼쪽에 붙는다. */}
-        <div className="flex min-w-0 flex-col gap-2.5 max-md:contents md:sticky md:top-0 md:z-20 md:border-b md:border-border md:bg-background md:pb-3 @min-[720px]:top-6 @min-[720px]:z-auto @min-[720px]:border-b-0 @min-[720px]:bg-transparent @min-[720px]:pb-0 @min-[900px]:gap-3">
+        <div className="flex min-w-0 flex-col gap-2.5 max-md:contents md:sticky md:top-0 md:z-20 md:bg-background md:pb-3 @min-[720px]:top-6 @min-[720px]:z-auto @min-[720px]:bg-transparent @min-[720px]:pb-0 @min-[900px]:gap-3">
           {linkField}
           {player}
           <div className="hidden md:flex md:flex-col md:gap-1 @min-[900px]:flex-row @min-[900px]:flex-wrap @min-[900px]:items-center @min-[900px]:gap-2.5">
@@ -131,7 +131,7 @@ export function AnalysisFields({
             {accountNotice}
             <div className="flex items-center justify-between gap-3 md:flex-wrap md:gap-x-4 md:gap-y-2 @min-[900px]:flex-col @min-[900px]:items-stretch @min-[900px]:gap-6">
               <fieldset className="flex flex-col gap-2" disabled={disabled}>
-                <legend className="sr-only mb-2 text-ui font-semibold text-secondary-foreground @min-[900px]:not-sr-only">종합 평점</legend>
+                <legend className="sr-only mb-2 text-ui font-medium text-foreground @min-[900px]:not-sr-only">종합 평점</legend>
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((value) => {
                     const filled = rating !== null && value <= rating;
@@ -170,7 +170,7 @@ export function AnalysisFields({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="analysis-one-liner" className="text-ui font-semibold text-secondary-foreground">한줄평</label>
+              <label htmlFor="analysis-one-liner" className="text-ui font-medium text-foreground">한줄평</label>
               <Input
                 id="analysis-one-liner"
                 type="text"
@@ -184,18 +184,18 @@ export function AnalysisFields({
             </div>
 
             <section aria-labelledby="analysis-entries-write-heading" className="flex flex-col">
-              <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
-                <h2 id="analysis-entries-write-heading" className="text-ui font-semibold text-secondary-foreground">
+              <div className="band justify-between gap-3">
+                <h2 id="analysis-entries-write-heading" className="text-ui font-semibold tracking-[0.02em] text-foreground">
                   시점 메모 <span className="font-mono font-normal text-muted-foreground">{count ?? <SkeletonText className="w-[1ch]" />}</span>
                 </h2>
-                <span className="hidden text-xs text-muted-foreground md:inline">시점 순으로 정렬됩니다</span>
+                <span className="label-ko hidden text-muted-foreground md:inline">시점 순으로 정렬됩니다</span>
               </div>
               {entries}
               <button
                 type="button"
                 onClick={onAddEntry}
                 disabled={disabled}
-                className="mt-2 inline-flex h-11 items-center self-start text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:h-8"
+                className="mt-2 inline-flex h-11 items-center self-start bg-muted px-3 text-ui text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:h-8"
               >
                 시점 없이 한 줄 추가
               </button>
@@ -204,7 +204,7 @@ export function AnalysisFields({
             {draftStatus}
 
             {/* 넓은 화면 제출 줄(두 칸 태블릿은 안내를 빼고 오른쪽에 모은다) */}
-            <div className="hidden items-center justify-between gap-3 border-t border-border pt-4 md:flex @min-[720px]:justify-end @min-[900px]:justify-between">
+            <div className="hidden items-center justify-between gap-3 bg-panel p-3 md:flex @min-[720px]:justify-end @min-[900px]:justify-between">
               <span className="text-xs text-muted-foreground @min-[720px]:hidden @min-[900px]:inline">작성 중인 내용은 임시 저장되어 다른 기기에서도 이어 쓸 수 있습니다.</span>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" size="lg" className="h-11 @min-[900px]:h-10" onClick={onClose} disabled={isPending}>
@@ -219,7 +219,7 @@ export function AnalysisFields({
         </div>
 
         {/* 좁은 화면 아래 막대: 지금 위치 추가 · 제출 */}
-        <div className="sticky bottom-0 z-10 mt-4 grid grid-cols-[minmax(0,1fr)_96px] gap-2 border-t border-border bg-background px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 md:hidden">
+        <div className="sticky bottom-0 z-10 mt-4 grid grid-cols-[minmax(0,1fr)_96px] gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 md:hidden">
           <Button type="button" variant="outline" className="h-12 text-[15px]" onClick={addNow} disabled={disabled || !canAddNow}>
             <Plus className="size-4" strokeWidth={1.8} aria-hidden="true" />
             지금 위치 추가

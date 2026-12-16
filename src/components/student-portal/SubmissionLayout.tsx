@@ -74,8 +74,8 @@ export function SubmissionLayout({ topBar, breadcrumb, title, meta, review, play
 
 export function SubmissionBrief({ meta, children }: { meta: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label="과제 내용" className="flex flex-col gap-2 rounded-lg border border-border p-4">
-      <p className="text-xs text-muted-foreground">{meta}</p>
+    <section aria-label="과제 내용" className="flex flex-col gap-2 bg-panel p-4">
+      <p className="label-ko text-muted-foreground">{meta}</p>
       {children}
     </section>
   );
@@ -84,7 +84,7 @@ export function SubmissionBrief({ meta, children }: { meta: ReactNode; children:
 export function SubmissionText({ children }: { children: ReactNode }) {
   return (
     <section aria-labelledby="assignment-text-heading" className="flex flex-col gap-2">
-      <h2 id="assignment-text-heading" className="border-b border-border pb-2 text-ui font-semibold text-secondary-foreground">
+      <h2 id="assignment-text-heading" className="band text-ui font-semibold tracking-[0.02em] text-foreground">
         제출한 글
       </h2>
       {children}

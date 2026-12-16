@@ -125,11 +125,11 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
 
       {/* 좁은 화면: 44×44 체크 | 주차 위·제목 아래. 넓은 화면: 20px 체크 | 64px 주차 칸 | 제목. */}
-      <ol className="flex flex-col border-t border-border" aria-busy={isPending}>
+      <ol className="rows-alt flex flex-col" aria-busy={isPending}>
         {modules.map((m) => (
           <li
             key={m.id}
-            className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 border-b border-muted py-1.5 md:grid-cols-[auto_64px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0 md:px-1 md:py-4"
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 px-3.5 py-1.5 md:grid-cols-[auto_64px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0 md:py-4"
           >
             <button
               type="button"
@@ -137,7 +137,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
               disabled={isPending}
               aria-pressed={m.isCompleted}
               aria-label={`${m.isCompleted ? "완료 취소" : "완료 표시"}: ${m.title}`}
-              className="row-span-2 -ml-2.5 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:ml-0 md:mt-px md:size-5"
+              className="row-span-2 -ml-3 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:ml-0 md:mt-px md:size-5"
             >
               <span
                 aria-hidden="true"
@@ -149,7 +149,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
                 {m.isCompleted ? <Check className="size-3" strokeWidth={3} /> : null}
               </span>
             </button>
-            <span className="col-start-2 pt-1 font-mono text-[11px] leading-4 text-muted-foreground md:col-start-auto md:pt-0.5 md:text-xs">
+            <span className="label-caps col-start-2 pt-1 text-muted-foreground md:col-start-auto md:pt-0.5">
               WEEK {String(m.weekNum).padStart(2, "0")}
             </span>
             <span className="col-start-2 flex min-w-0 flex-col gap-0.5 md:col-start-auto">

@@ -141,7 +141,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
             ref={promptRef}
             type="button"
             onClick={() => setExpanded(true)}
-            className="flex h-11 w-full items-center gap-2 rounded-sm px-2 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+            className="flex h-11 w-full items-center gap-2 px-2 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             링크를 붙여넣어 트랙 추가
@@ -154,7 +154,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
   return (
     <tr
       ref={rowRef}
-      className="border-b border-muted bg-sidebar"
+      className="bg-panel"
       aria-busy={isPending}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;

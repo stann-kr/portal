@@ -190,7 +190,7 @@ export function UnifiedNoteDetail({
     ) : (
       <Link
         href={fullPageHref}
-        className="inline-flex items-center gap-1.5 text-ui text-secondary-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="inline-flex items-center gap-1.5 text-ui font-medium text-foreground hover:bg-muted"
       >
         <Maximize2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
         전체 화면으로 열기

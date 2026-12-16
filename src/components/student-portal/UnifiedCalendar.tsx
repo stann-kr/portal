@@ -887,7 +887,7 @@ export function UnifiedCalendar({
               {groupDay && !multipleDays ? `${formatDayHeading(groupDay)} · ` : ""}겹친 일정 {groupItems.length}개
             </DialogTitle>
             {!groupItems.length ? <p className="text-ui text-muted-foreground">이 시간에 남아 있는 일정이 없습니다.</p> : null}
-            <ul>
+            <ul className="rows-alt">
               {groupItems.map((item) => (
                 <CalendarAgendaRow
                   key={getUnifiedItemKey(item)}

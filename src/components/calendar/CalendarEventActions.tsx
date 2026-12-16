@@ -130,7 +130,7 @@ export function CalendarEventActions({
 
   if (mode === "edit") {
     return (
-      <form action={saveAction} onSubmit={() => setSubmittedInEdit(true)} className="flex flex-col gap-4 rounded-touch border border-border p-3.5" aria-busy={isSaving} aria-label="일정 수정">
+      <form action={saveAction} onSubmit={() => setSubmittedInEdit(true)} className="flex flex-col gap-4 bg-panel p-3.5" aria-busy={isSaving} aria-label="일정 수정">
         <input type="hidden" name="eventId" value={item.id} />
         {CALENDAR_EVENT_EDIT_FIELDS.map((field) => (
           <input key={field} type="hidden" name={openedCalendarEventFieldName(field)} value={openedFields[field]} />

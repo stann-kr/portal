@@ -88,7 +88,7 @@ function metaStr(
 export function DetailRow({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div className="flex min-h-8 items-center text-ui">
-      <dt className="w-[72px] shrink-0 text-muted-foreground">{label}</dt>
+      <dt className="label-ko w-[72px] shrink-0 text-muted-foreground">{label}</dt>
       <dd className={mono ? "min-w-0 font-mono text-xs" : "min-w-0 break-words"}>{children}</dd>
     </div>
   );
@@ -196,7 +196,7 @@ export function UnifiedItemDetail({
               href={metaLinkUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="block truncate text-accent-foreground underline-offset-4 hover:underline"
+              className="block truncate text-foreground hover:bg-muted"
             >
               {metaLinkUrl}
             </a>
@@ -214,9 +214,9 @@ export function UnifiedItemDetail({
               href={metaMediaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent-foreground underline-offset-4 hover:underline"
+              className="font-medium text-foreground hover:bg-muted"
             >
-              원본 열기
+              원본 열기 <span aria-hidden="true">↗</span>
             </a>
           </DetailRow>
         ) : null}

@@ -32,7 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const NARROW_ITEM =
-  "flex w-full flex-col gap-0.5 border-b border-muted py-[11px] text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex w-full flex-col gap-0.5 px-3.5 py-[11px] text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function TypeLabel({ item }: { item: UnifiedItem }) {
   return (
@@ -54,7 +54,7 @@ function SortSelect({ sort, onChange }: { sort: UnifiedItemSort; onChange: (sort
       <select
         value={sort}
         onChange={(event) => onChange(resolveUnifiedItemSort(event.target.value))}
-        className="h-11 appearance-none rounded-touch bg-background pl-7 pr-2 text-base text-secondary-foreground field-sizing-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-md md:border md:border-border md:pl-2.5 md:pr-7 md:fine-hover:h-8 md:fine-hover:text-ui"
+        className="h-11 appearance-none rounded-touch bg-background pl-7 pr-2 text-base text-secondary-foreground field-sizing-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:bg-muted md:pl-2.5 md:pr-7 md:fine-hover:h-8 md:fine-hover:text-ui"
       >
         {(Object.entries(UNIFIED_ITEM_SORT_LABELS) as [UnifiedItemSort, string][]).map(([value, label]) => (
           <option key={value} value={value}>{label}</option>
@@ -135,7 +135,7 @@ export function AllItemsLayout({
   return (
     <div className="flex flex-col md:gap-5">
       {/* 검색 → 유형 → 정렬 순서로 Tab과 화면의 순서를 맞춘다. */}
-      <div className="flex flex-col gap-2 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:gap-3 md:border-b md:border-border md:px-0 md:pb-3 md:pt-0">
+      <div className="flex flex-col gap-2 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:gap-3 md:px-0 md:pt-0">
         <label className="relative flex min-w-0 items-center md:w-[220px]">
           <span className="sr-only">제목 검색</span>
           <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground md:left-2.5 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -170,7 +170,7 @@ export function AllItemsLayout({
                     active ? "bg-muted text-foreground" : "text-muted-foreground line-through hover:bg-muted/60",
                   )}
                 >
-                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
+                  <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
                   {UNIFIED_ITEM_TYPE_LABELS[type]}
                   <span className="font-mono text-muted-foreground">
                     {pending ? <SkeletonText className="w-[1ch]" /> : items.filter((i) => i.type === type).length}
@@ -181,7 +181,7 @@ export function AllItemsLayout({
           })}
         </div>
 
-        <div className="flex h-11 items-center justify-between border-b border-border md:ml-auto md:h-auto md:border-0">
+        <div className="flex h-11 items-center justify-between md:ml-auto md:h-auto">
           <p className="text-ui text-muted-foreground md:hidden" aria-live="polite">{countLabel}</p>
           <SortSelect sort={sort} onChange={setSort} />
         </div>
@@ -190,7 +190,7 @@ export function AllItemsLayout({
       <div role={pending ? undefined : "status"} className={showTypeHint ? "mx-5 py-2 text-ui text-secondary-foreground md:mx-0 md:py-0" : "sr-only"}>
         {showTypeHint ? "최소 한 유형은 켜 두세요." : null}
       </div>
-      <p className="hidden text-xs text-muted-foreground md:block" aria-live="polite">{countLabel}</p>
+      <p className="label-ko hidden text-muted-foreground md:block" aria-live="polite">{countLabel}</p>
 
       {!pending && filtered.length === 0 ? (
         <div className="mx-5 flex flex-col items-start gap-2 py-8 text-body text-muted-foreground md:mx-0">
@@ -202,7 +202,7 @@ export function AllItemsLayout({
                 setQuery("");
                 searchRef.current?.focus();
               }}
-              className="text-xs font-medium text-foreground underline-offset-4 touch:min-h-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="bg-muted px-3 text-xs font-medium text-foreground touch:min-h-11 hover:bg-selected md:h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               검색어 지우기
             </button>
@@ -213,24 +213,24 @@ export function AllItemsLayout({
           {/* 넓은 화면: 표 */}
           <table className="hidden w-full max-w-[1080px] table-fixed border-collapse text-body md:table md:mx-auto">
             <thead>
-              <tr className="border-b border-border">
-                <th scope="col" aria-sort={sort === "title" ? "ascending" : undefined} className={cn("h-9 px-2 text-left text-xs", sort === "title" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
+              <tr className="bg-muted">
+                <th scope="col" aria-sort={sort === "title" ? "ascending" : undefined} className={cn("h-9 px-3.5 text-left label-ko", sort === "title" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
                   제목{sort === "title" ? " ↑" : ""}
                 </th>
-                <th scope="col" className={cn("w-[140px] px-2 text-left text-xs", sort === "type" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
+                <th scope="col" className={cn("w-[140px] px-3.5 text-left label-ko", sort === "type" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
                   유형
                 </th>
-                <th scope="col" aria-sort={dateSort} className={cn("w-40 px-2 text-left text-xs", dateSort ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
+                <th scope="col" aria-sort={dateSort} className={cn("w-40 px-3.5 text-left label-ko", dateSort ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
                   날짜{dateSort === "descending" ? " ↓" : dateSort === "ascending" ? " ↑" : ""}
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="rows-alt">
               {pending ? [0, 1, 2, 3].map((i) => (
-                <tr className="border-b border-muted" key={i}>
-                  <td className="h-11 px-2"><SkeletonText /></td>
-                  <td className="px-2"><SkeletonText className="w-16" /></td>
-                  <td className="px-2"><SkeletonText className="w-24" /></td>
+                <tr key={i}>
+                  <td className="h-11 px-3.5"><SkeletonText /></td>
+                  <td className="px-3.5"><SkeletonText className="w-16" /></td>
+                  <td className="px-3.5"><SkeletonText className="w-24" /></td>
                 </tr>
               )) : null}
               {filtered.map((item) => (
@@ -238,9 +238,9 @@ export function AllItemsLayout({
                 <tr
                   key={getUnifiedItemKey(item)}
                   onClick={() => onOpen?.(item)}
-                  className="cursor-pointer border-b border-muted transition-colors duration-[var(--duration-fast)] hover:bg-sidebar motion-reduce:transition-none"
+                  className="cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-selected! motion-reduce:transition-none"
                 >
-                  <td className="h-11 overflow-hidden px-2">
+                  <td className="h-11 overflow-hidden px-3.5">
                     <button
                       type="button"
                       aria-label={describeUnifiedItemRow(item, formatLedgerDate(item, { withYear: true }), showSpaceContext)}
@@ -258,15 +258,15 @@ export function AllItemsLayout({
                       ) : item.title}
                     </button>
                   </td>
-                  <td className="px-2 text-ui text-secondary-foreground"><TypeLabel item={item} /></td>
-                  <td className="px-2 font-mono text-xs text-secondary-foreground">{formatLedgerDate(item, { withYear: true })}</td>
+                  <td className="px-3.5 text-ui text-secondary-foreground"><TypeLabel item={item} /></td>
+                  <td className="px-3.5 font-mono text-xs text-secondary-foreground">{formatLedgerDate(item, { withYear: true })}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
           {/* 좁은 화면: 두 줄 목록 */}
-          <ul className="flex flex-col px-5 pb-8 md:hidden">
+          <ul className="rows-alt flex flex-col px-5 pb-8 md:hidden">
             {pending ? (
               <SkeletonRows className={NARROW_ITEM}>
                 <span className="text-md"><SkeletonText className="w-48" /></span>

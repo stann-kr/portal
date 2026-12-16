@@ -262,7 +262,7 @@ function FeedbackForm({
   return (
     <form
       action={action}
-      className={overall ? "flex flex-col gap-3" : "flex flex-col gap-3 border-t border-border pt-4"}
+      className={overall ? "flex flex-col gap-3" : "flex flex-col gap-3 bg-panel p-3.5"}
       onBlur={draft.flush}
       onSubmit={(event) => {
         if (!draft.loaded || !draft.canSubmit || isPending || !operationId) {
@@ -276,7 +276,7 @@ function FeedbackForm({
     >
       <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
       {overall ? null : (
-        <p className="text-ui font-semibold text-secondary-foreground">
+        <p className="text-ui font-semibold tracking-[0.02em] text-foreground">
           새 피드백 추가
         </p>
       )}
@@ -292,7 +292,7 @@ function FeedbackForm({
                   type="button"
                   onClick={fillCurrentPosition}
                   disabled={!draft.loaded || isPending || readingPosition}
-                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-secondary-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                 >
                   현재 위치
                 </button>
@@ -302,7 +302,7 @@ function FeedbackForm({
                     onClick={fillRangeEnd}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
-                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap rounded-sm text-xs text-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                   >
                     여기까지
                   </button>
@@ -460,13 +460,13 @@ export function TimelineFeedback({
         <p>변경은 저장됐지만 피드백 목록을 새로 불러오지 못했습니다.</p>
         <Button type="button" variant="outline" onClick={() => startTransition(refreshAfterChange)} pending={isPending}>목록 다시 불러오기</Button>
       </div>}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
-        <h2 id={headingId} className="text-ui font-semibold text-secondary-foreground">
+      <div className="band flex-wrap justify-between gap-2">
+        <h2 id={headingId} className="text-ui font-semibold tracking-[0.02em] text-foreground">
           {overall ? "전체 피드백" : "Stann의 피드백"}{" "}
           <span className="font-mono font-normal text-muted-foreground">{feedbackList.length}</span>
         </h2>
         {feedbackList.some((fb) => fb.timeMarker !== null) ? (
-          <span className={cn("text-xs text-muted-foreground", onSeek && !originalSource && "md:hidden")}>
+          <span className={cn("label-ko text-muted-foreground", onSeek && !originalSource && "md:hidden")}>
             {originalSource ? `시점을 누르면 ${originalSource}에서 열립니다.` : onSeek ? "누르면 그 위치부터 재생" : "지금은 시점으로 이동할 수 없습니다."}
           </span>
         ) : null}
@@ -474,11 +474,11 @@ export function TimelineFeedback({
 
       {/* 피드백 목록 */}
       {feedbackList.length === 0 ? (
-        overall ? null : <p className="py-6 text-body text-muted-foreground">아직 피드백이 없습니다.</p>
+        overall ? null : <p className="px-3.5 py-6 text-body text-muted-foreground">아직 피드백이 없습니다.</p>
       ) : (
-        <ul>
+        <ul className="rows-alt">
           {feedbackList.map((fb) => (
-            <li key={fb.id} className="group flex flex-col gap-3 border-b border-muted py-3.5">
+            <li key={fb.id} className="group flex flex-col gap-3 px-3.5 py-3.5">
               {isAdmin && editingId === fb.id ? (
                 <FeedbackEditForm
                   actorId={actorId}

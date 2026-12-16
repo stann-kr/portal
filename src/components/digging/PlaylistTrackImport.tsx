@@ -142,7 +142,7 @@ export function PlaylistTrackImport({
 
   return (
     <div
-      className="flex flex-col gap-2.5 border border-muted p-3.5"
+      className="flex flex-col gap-2.5 bg-panel p-3.5"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || pending) return;
         event.preventDefault();
@@ -228,9 +228,9 @@ function ImportList({
   onToggle: (key: string, checked: boolean) => void;
 }) {
   return (
-    <ul data-import-list className="flex max-h-[360px] flex-col overflow-y-auto border-t border-muted">
+    <ul data-import-list className="rows-alt flex max-h-[360px] flex-col overflow-y-auto">
       {rows.map(({ candidate, key, onBoard }) => (
-        <li key={key} className="border-b border-muted">
+        <li key={key} className="px-2">
           <label className={cn("flex min-h-11 items-center gap-2.5 text-ui md:min-h-10", onBoard && "text-muted-foreground")}>
             <input
               type="checkbox"

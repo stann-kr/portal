@@ -190,11 +190,11 @@ export function FreeSubmissionForm({
       }}
     >
       {editing ? null : <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />}
-      <div className="flex flex-col gap-0.5">
-        <h2 id={headingId} className="text-ui font-semibold text-secondary-foreground">
+      <div className="flex flex-col gap-1.5">
+        <h2 id={headingId} className="band text-ui font-semibold tracking-[0.02em] text-foreground">
           {editing ? "제출 수정" : "자유 제출"}
         </h2>
-        <p className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+        <p className="px-3.5 text-xs leading-[18px] text-muted-foreground md:leading-4">
           링크나 글 중 하나 이상을 넣어 주세요.{editing ? "" : " 받은 과제와 별도로 자유롭게 제출합니다."}
         </p>
       </div>

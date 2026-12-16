@@ -570,7 +570,7 @@ export function CalendarSection({
                       </Button>
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Portal>
-                      <DropdownMenu.Content align="end" sideOffset={6} className="portal-menu z-50 w-48 rounded-lg border border-border bg-background p-1 shadow-floating">
+                      <DropdownMenu.Content align="end" sideOffset={6} className="portal-menu z-50 w-48 bg-surface-elevated p-1 shadow-floating">
                         {moreLinks.map(({ href, label, Icon }) => (
                           <DropdownMenu.Item key={href} asChild>
                             <Link href={href} className="flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted">

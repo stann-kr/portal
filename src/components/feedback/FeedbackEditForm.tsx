@@ -217,11 +217,11 @@ export function FeedbackEditForm({
           onChange={(event) => change({ timeMarker, content: event.target.value })}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputIdBase}-error` : undefined}
-          className="h-11 w-full rounded-md border border-foreground bg-background px-2.5 text-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-body"
+          className="h-11 w-full border-0 border-b-2 border-input bg-muted px-2.5 text-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-body"
         />
       </label>
       {legacy ? (
-        <section aria-label="이전에 고치던 내용" className="flex flex-col gap-2 rounded-md border border-border bg-muted px-3 py-2.5 text-ui">
+        <section aria-label="이전에 고치던 내용" className="flex flex-col gap-2 bg-panel px-3 py-2.5 text-ui">
           <p className="font-medium text-foreground">이전에 고치던 내용</p>
           <p className="text-xs text-secondary-foreground">언제 고치던 내용인지 알 수 없어 바로 저장하지 않습니다. 지금 값과 비교한 뒤 골라 주세요.</p>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">

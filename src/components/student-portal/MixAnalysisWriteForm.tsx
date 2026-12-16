@@ -292,11 +292,11 @@ export function MixAnalysisWriteForm({
       ) : null}
       accountNotice={<AccountDraftNotice sync={account} disabled={isPending} />}
       entries={(
-        <ol>
+        <ol className="rows-alt">
           {entries.map((entry, index) => {
             const label = entry.at.trim() || "시점 없는";
             return (
-              <li key={entry.key} className="grid grid-cols-[68px_minmax(0,1fr)_44px] items-start gap-1.5 border-b border-muted py-2 md:grid-cols-[72px_minmax(0,1fr)_44px] @min-[900px]:grid-cols-[76px_minmax(0,1fr)_32px] @min-[900px]:gap-2 @min-[900px]:py-2.5">
+              <li key={entry.key} className="grid grid-cols-[68px_minmax(0,1fr)_44px] items-start gap-1.5 px-2 py-2 md:grid-cols-[72px_minmax(0,1fr)_44px] @min-[900px]:grid-cols-[76px_minmax(0,1fr)_32px] @min-[900px]:gap-2 @min-[900px]:py-2.5">
                 <Input
                   aria-label={`${index + 1}번째 줄 시점`}
                   type="text"

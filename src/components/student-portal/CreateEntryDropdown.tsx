@@ -196,7 +196,7 @@ export function CreateEntryDropdown({
               align="end"
               sideOffset={6}
               onCloseAutoFocus={handleCloseAutoFocus}
-              className="portal-menu z-50 w-60 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-floating"
+              className="portal-menu z-50 w-60 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto bg-surface-elevated p-1 shadow-floating"
             >
               {available.map(({ id, label, description, Icon }) => (
                 <DropdownMenu.Item

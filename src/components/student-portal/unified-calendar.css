@@ -1,6 +1,7 @@
 /*
- * 통합 캘린더(FullCalendar) 모양. 캔버스 Calendar(월)·CalendarWeek·AdminSchedule(주) 보드 값.
- * 캔버스의 #FBFBFA(주말 칸)·#FAFBFF(오늘 열)·#C7D2FE(선택 칩 테두리)는 토큰이 없어 color-mix로 만든다.
+ * 통합 캘린더(FullCalendar) 모양. 캔버스 Calendar(월)·CalendarWeek·AdminSchedule(주) 보드 값에
+ * 패밀리룩(캔버스 FamilyLook-AreaA ②)을 입혔다: 월 보기는 1px 격자 대신 2px 틈과 패널 톤 칸(주말은 줄 톤,
+ * 오늘은 키 톤 + 빨강 네모 숫자), 요일 머리는 키 톤 띠 위 한글 라벨. 주 보기의 시간 눈금 선만 옅게 남긴다.
  */
 .fc-custom {
   --fc-border-color: var(--color-border);
@@ -19,13 +20,39 @@
   border-color: var(--color-border);
 }
 
-/* ── 요일 머리: 12px 글자 3, 왼쪽 정렬 ── */
+/* ── 요일 머리: 키 톤 띠 위 12px 한글 라벨(자간 0.04em), 왼쪽 정렬 ── */
 .fc-notion .fc-col-header-cell {
   padding: 0;
   text-align: left;
   font-size: 0.75rem;
-  font-weight: 400;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: var(--color-muted-foreground);
+  background-color: var(--color-muted);
+}
+
+/* ── 월 보기: 선 대신 2px 틈(바탕색 테두리)과 패널 톤 칸 ── */
+.fc-notion .fc-dayGridMonth-view .fc-scrollgrid {
+  border: 0;
+}
+
+.fc-notion .fc-dayGridMonth-view th,
+.fc-notion .fc-dayGridMonth-view td {
+  border-width: 2px;
+  border-color: var(--color-background);
+}
+
+.fc-notion .fc-dayGridMonth-view .fc-scrollgrid-section > td,
+.fc-notion .fc-dayGridMonth-view .fc-scrollgrid-section > th {
+  border-width: 0;
+}
+
+.fc-notion .fc-dayGridMonth-view .fc-daygrid-day {
+  background-color: var(--color-panel);
+}
+
+.fc-notion .fc-dayGridMonth-view .fc-daygrid-day.fc-day-today {
+  background-color: var(--color-muted);
 }
 
 .fc-notion .fc-col-header-cell-cushion {
@@ -42,9 +69,9 @@
   transition: background-color var(--duration-fast) ease;
 }
 
-.fc-notion .fc-dayGridMonth-view .fc-daygrid-day.fc-day-sat,
-.fc-notion .fc-dayGridMonth-view .fc-daygrid-day.fc-day-sun {
-  background-color: color-mix(in srgb, var(--color-sidebar) 50%, var(--color-background));
+.fc-notion .fc-dayGridMonth-view .fc-daygrid-day.fc-day-sat:not(.fc-day-today),
+.fc-notion .fc-dayGridMonth-view .fc-daygrid-day.fc-day-sun:not(.fc-day-today) {
+  background-color: var(--color-row);
 }
 
 .fc-notion .fc-daygrid-day-top {
@@ -96,7 +123,7 @@
 
 @media (hover: hover) {
   .fc-notion.calendar-can-create .fc-daygrid-day:hover {
-    background-color: color-mix(in srgb, var(--color-muted) 45%, transparent);
+    background-color: var(--color-selected);
   }
 }
 
@@ -124,14 +151,14 @@
 }
 
 .fc-notion .fc-popover {
-  border-color: var(--color-border);
-  background-color: var(--color-background);
+  border: 0;
+  background-color: var(--color-surface-elevated);
   box-shadow: var(--shadow-floating);
   overflow: hidden;
 }
 
 .fc-notion .fc-popover-header {
-  background-color: transparent;
+  background-color: var(--color-muted);
   padding: 8px 10px;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -188,11 +215,15 @@
   background-color: var(--color-muted);
 }
 
-/* 패널에 열린 항목 */
+/* 패널에 열린 항목: 지금 고른 것은 뒤집어 보인다(글자색 바탕, 바탕색 글자). */
 .fc-notion .calendar-event-selected .calendar-chip,
 .fc-notion .calendar-event-selected:hover .calendar-chip {
-  background-color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-foreground);
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.fc-notion .calendar-event-selected .calendar-chip-time {
+  color: inherit;
 }
 
 .fc-notion .fc-event-dragging .calendar-chip,
@@ -229,7 +260,12 @@
 }
 
 .fc-notion .fc-timeGridWeek-view .fc-col-header-cell {
-  border-bottom-color: var(--color-border);
+  border-bottom-color: var(--color-background);
+  border-bottom-width: 2px;
+}
+
+.fc-notion .fc-timeGridWeek-view .fc-scrollgrid {
+  border-top: 0;
 }
 
 .fc-notion .calendar-dayhead {

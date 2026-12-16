@@ -171,9 +171,9 @@ function EditableCell({
           target="_blank"
           rel="noreferrer"
           aria-label={`${linkName(columnName)} 열기`}
-          className="text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground"
+          className="text-ui font-medium text-foreground hover:bg-muted"
         >
-          링크
+          링크 <span aria-hidden="true">↗</span>
         </a>
       ) : <span className="text-ui text-muted-foreground">미입력</span>;
     if (!text) return <span className={cn("text-muted-foreground", table ? "text-ui" : "text-md")}>미입력</span>;
@@ -195,7 +195,7 @@ function EditableCell({
   // 표 칸은 글자처럼 보이다가 누르면 바로 고친다. 카드 칸은 터치 높이 44와 16px 글자(확대 방지)를 쓴다.
   const fieldClass = cn(
     "w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground transition-colors duration-[var(--duration-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none",
-    table ? "h-11 rounded-sm px-1 hover:bg-sidebar focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] rounded-touch px-2 text-base hover:bg-sidebar",
+    table ? "h-11 px-1 hover:bg-selected focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] px-2 text-base hover:bg-selected",
     emphasis ? cn("font-medium text-foreground", !table && "font-semibold") : table ? "text-secondary-foreground" : "text-foreground",
   );
 
@@ -569,7 +569,7 @@ export function DiggingBoard({
       {/* 학생은 표의 최소 폭과 마우스 조건을 모두 만족할 때만 표로 고친다. 관리자 읽기 보기는 기존 배치다. */}
       <div className={cn("flex flex-col gap-3", readonly ? "md:hidden" : "@min-[860px]:fine-hover:hidden")}>
         {groupedTracks.length === 0 ? (
-          <div className="rounded-lg border border-muted px-4 py-12 text-center">{empty}</div>
+          <div className="bg-panel px-4 py-12 text-center">{empty}</div>
         ) : (
           groupedTracks.map(([date, dateRows]) => {
             const collapsed = collapsedDates.has(date);
@@ -581,7 +581,7 @@ export function DiggingBoard({
                   type="button"
                   onClick={() => toggleDate(date)}
                   aria-expanded={!collapsed}
-                  className="flex h-11 w-full items-center justify-between gap-3 border-b border-border text-left text-ui font-semibold text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="band h-11 w-full justify-between gap-3 text-left text-ui font-semibold tracking-[0.02em] text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span id={labelId}>{date}</span>
                   <span className="font-mono font-normal text-muted-foreground">{dateRows.length}곡</span>
@@ -597,7 +597,7 @@ export function DiggingBoard({
                         <article
                           key={track.id}
                           aria-label={describeTrack(track)}
-                          className="flex flex-col gap-2.5 rounded-lg border border-border px-4 pb-1.5 pt-3.5"
+                          className="flex flex-col gap-2.5 bg-panel px-4 pb-1.5 pt-3.5"
                         >
                           <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
                             {fields.map((column) => (
@@ -611,7 +611,7 @@ export function DiggingBoard({
                                     : "col-span-2 gap-0.5",
                                 )}
                               >
-                                <span className="text-xs text-muted-foreground">{column.name}</span>
+                                <span className="label-ko text-muted-foreground">{column.name}</span>
                                 <EditableCell
                                   trackId={track.id}
                                   columnId={column.id}
@@ -629,16 +629,15 @@ export function DiggingBoard({
                             ))}
                           </div>
                           {link || !readonly ? (
-                            <div className="flex items-center justify-between border-t border-muted">
+                            <div className="flex items-center justify-between">
                               {link ? (
                                 <a
                                   href={link}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex h-11 items-center gap-1.5 text-body text-secondary-foreground underline underline-offset-[3px] hover:text-foreground"
+                                  className="inline-flex h-11 items-center gap-1.5 px-1 text-body font-medium text-foreground hover:bg-muted"
                                 >
-                                  링크 열기
-                                  <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
+                                  링크 열기 <span aria-hidden="true">↗</span>
                                 </a>
                               ) : <span />}
                               {!readonly ? (
@@ -669,12 +668,12 @@ export function DiggingBoard({
       <div className={cn("relative hidden overflow-x-auto", readonly ? "md:block" : "@min-[860px]:fine-hover:block")}>
         <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMinWidth }}>
           <thead>
-            <tr className="border-b border-border">
+            <tr>
               {columns.map((column) => (
                 <th
                   key={column.id}
                   scope="col"
-                  className="h-9 truncate px-2 text-left text-xs font-normal text-muted-foreground"
+                  className="label-ko h-9 truncate px-2 text-left text-muted-foreground"
                   style={{ width: columnWidth(column, column.id === trackLabelColumn?.id, readonly) }}
                 >
                   {column.name}
@@ -700,23 +699,23 @@ export function DiggingBoard({
             groupedTracks.map(([date, dateRows]: [string, Track[]]) => {
               const collapsed = collapsedDates.has(date);
               return (
-                <tbody key={date}>
+                <tbody key={date} className="rows-alt">
                   <tr>
-                    <th scope="rowgroup" colSpan={columnCount} className="h-10 px-2 pb-1 pt-3 text-left text-xs font-medium text-secondary-foreground">
+                    <th scope="rowgroup" colSpan={columnCount} className="label-ko h-10 px-2 pb-1 pt-3 text-left text-foreground">
                       <button
                         type="button"
                         onClick={() => toggleDate(date)}
                         aria-expanded={!collapsed}
-                        className="rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-8 px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {date} <span className="font-normal text-muted-foreground">· {dateRows.length}곡</span>
+                        {date} <span className="font-mono text-muted-foreground">· {dateRows.length}곡</span>
                       </button>
                     </th>
                   </tr>
                   {!collapsed &&
                     dateRows.map((track) => (
                       <Fragment key={track.id}>
-                        <tr className="group border-b border-muted">
+                        <tr className="group">
                           {columns.map((column) => (
                             <td key={column.id} className={cn("h-11 overflow-visible align-middle", readonly ? "px-2" : "px-1")}>
                               <EditableCell
@@ -741,7 +740,7 @@ export function DiggingBoard({
                                 onClick={() => removeTrack(track)}
                                 disabled={isPending}
                                 aria-label={`${describeTrack(track)} 삭제`}
-                                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-destructive-muted hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 disabled:opacity-50 motion-reduce:transition-none"
+                                className="flex size-6 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:bg-destructive-muted hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 disabled:opacity-50 motion-reduce:transition-none"
                               >
                                 <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                               </button>

@@ -174,18 +174,18 @@ export function DailyListLayout({
               const heading = `${yearOf(dateKey) !== currentYear ? `${yearOf(dateKey)}년 ` : ""}${formatDayHeading(dateKey)}`;
               return (
                 <section key={dateKey} data-day={dateKey} aria-labelledby={`day-${dateKey}`} className="flex scroll-mt-4 flex-col">
-                  <div className="flex h-10 items-center justify-between gap-3 touch:h-12 border-b border-border">
+                  <div className="band h-10 justify-between gap-3 pr-1.5 touch:h-12">
                     <h2
                       id={`day-${dateKey}`}
                       aria-current={dateKey === selectedDate ? "date" : undefined}
                       tabIndex={-1}
-                      className="flex items-center gap-2 text-ui font-semibold text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex items-center gap-2 text-ui font-semibold tracking-[0.02em] text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {relative ? (
                         <span
                           className={cn(
                             "inline-flex h-5 items-center gap-1.5 px-1.5 text-[11px] font-medium",
-                            relative === "오늘" ? "bg-muted text-foreground" : "bg-muted text-secondary-foreground",
+                            relative === "오늘" ? "bg-background text-foreground" : "bg-background text-secondary-foreground",
                           )}
                         >
                           {/* 오늘 램프: 빨강은 오늘·지금·현재 위치에만(캔버스 FamilyLook1217) */}
@@ -201,15 +201,15 @@ export function DailyListLayout({
                         type="button"
                         onClick={(event) => onCreate?.(dateKey, event.currentTarget)}
                         aria-label={`${heading}에 추가`}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 touch:min-h-11 touch:min-w-11 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 touch:min-h-11 touch:min-w-11 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                       >
                         <Plus className="size-3" strokeWidth={1.8} aria-hidden="true" />
                         추가
                       </button>
                     ) : null}
                   </div>
-                  {!pending && dayItems.length === 0 ? <p className="py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p> : null}
-                  <ul className="flex flex-col">
+                  {!pending && dayItems.length === 0 ? <p className="px-3.5 py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p> : null}
+                  <ul className="rows-alt flex flex-col">
                     {!onOpen ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} /> : dayItems.map((item) => (
                       <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} onOpen={onOpen} />
                     ))}
@@ -231,7 +231,7 @@ export function DailyListLayout({
           onToday={() => selectMobileDay(todayKey)}
         />
         {mobileFilters ? <div className="px-5 pb-1">{mobileFilters}</div> : null}
-        <div role="group" aria-label={weekLabel} className="grid grid-cols-7 border-b border-muted px-2 pb-2.5">
+        <div role="group" aria-label={weekLabel} className="grid grid-cols-7 px-2 pb-2.5">
           {week.map((dateKey) => {
             const isToday = dateKey === todayKey;
             const isSelected = dateKey === selectedDay;
@@ -252,12 +252,12 @@ export function DailyListLayout({
                   className={cn(
                     "flex size-8 items-center justify-center font-mono text-body",
                     isToday && "bg-highlight font-medium text-highlight-foreground",
-                    isSelected && !isToday && "font-medium shadow-[inset_0_0_0_1.5px_var(--color-foreground)]",
+                    isSelected && !isToday && "bg-primary font-medium text-primary-foreground",
                   )}
                 >
                   {Number(dateKey.slice(8))}
                 </span>
-                <span aria-hidden="true" className={cn("size-1 rounded-full", hasItems ? "bg-event-note" : "bg-transparent")} />
+                <span aria-hidden="true" className={cn("size-1", hasItems ? "bg-event-note" : "bg-transparent")} />
               </button>
             );
           })}
@@ -267,17 +267,17 @@ export function DailyListLayout({
             const dayItems = sortDayAgenda(grouped.get(dateKey) ?? []);
             return (
               <section key={dateKey} data-day={dateKey} aria-labelledby={`mobile-day-${dateKey}`} className="flex scroll-mt-4 flex-col pt-5">
-                <h2 id={`mobile-day-${dateKey}`} className="mb-1 text-ui font-semibold text-secondary-foreground">
+                <h2 id={`mobile-day-${dateKey}`} className="band mb-0.5 text-ui font-semibold tracking-[0.02em] text-foreground">
                   {formatAgendaHeading(dateKey, todayKey)}
                 </h2>
                 {pending || dayItems.length > 0 ? (
-                  <ul className="flex flex-col">
+                  <ul className="rows-alt flex flex-col">
                     {!onOpen ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} showTimeRange={showSpaceContext} /> : dayItems.map((item) => (
                       <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} showTimeRange={showSpaceContext} onOpen={onOpen} />
                     ))}
                   </ul>
                 ) : (
-                  <p className="py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p>
+                  <p className="px-3.5 py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p>
                 )}
               </section>
             );

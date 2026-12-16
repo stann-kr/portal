@@ -164,10 +164,10 @@ export function MobileMonthView({
       />
       {filters ? <div className="px-5 pb-1">{filters}</div> : null}
 
-      <div className="border-b border-muted px-2 pb-2">
+      <div className="px-2 pb-2">
         <div className="grid h-6 grid-cols-7 items-center" aria-hidden="true">
           {WEEKDAYS.map((weekday) => (
-            <span key={weekday} className="text-center text-[11px] text-muted-foreground">{weekday}</span>
+            <span key={weekday} className="label-ko text-center text-[11px] text-muted-foreground">{weekday}</span>
           ))}
         </div>
         {weeks.map((week) => (
@@ -195,14 +195,14 @@ export function MobileMonthView({
                       isToday
                         ? "bg-highlight font-medium text-highlight-foreground"
                         : inMonth ? "text-foreground" : "text-muted-foreground",
-                      isSelected && !isToday && "font-medium shadow-[inset_0_0_0_1.5px_var(--color-foreground)]",
+                      isSelected && !isToday && "bg-primary font-medium text-primary-foreground",
                     )}
                   >
                     {Number(dateKey.slice(8))}
                   </span>
                   <span className="flex h-3 items-center gap-[3px]" aria-hidden="true">
                     {colors.map((color) => (
-                      <span key={color} className="size-[5px] rounded-full" style={{ backgroundColor: color }} />
+                      <span key={color} className="size-[5px]" style={{ backgroundColor: color }} />
                     ))}
                     {dayItems.length > 1 ? (
                       <span className="font-mono text-[11px] leading-3 text-muted-foreground">{dayItems.length > 99 ? "99+" : dayItems.length}</span>
@@ -216,15 +216,15 @@ export function MobileMonthView({
       </div>
 
       <section aria-labelledby="mobile-month-agenda" className="flex flex-col px-5 pb-8 pt-4">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h2 id="mobile-month-agenda" className="text-ui font-semibold text-secondary-foreground">
+        <div className="band mb-0.5 justify-between gap-2 pr-1">
+          <h2 id="mobile-month-agenda" className="text-ui font-semibold tracking-[0.02em] text-foreground">
             {formatAgendaHeading(selected, today)}
           </h2>
           {onCreateForDay ? (
             <button
               type="button"
               aria-label={`${formatDayHeading(selected)}에 추가`}
-              className="hidden h-11 items-center gap-1 rounded-md px-2 text-ui text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+              className="hidden h-11 items-center gap-1 px-2 text-ui text-secondary-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
               onClick={(event) => onCreateForDay(selected, event.currentTarget)}
             >
               <Plus className="size-3.5" aria-hidden="true" />
@@ -233,14 +233,14 @@ export function MobileMonthView({
           ) : null}
         </div>
         {pending || selectedItems.length > 0 ? (
-          <ul className="flex flex-col">
+          <ul className="rows-alt flex flex-col">
             {pending ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} /> : null}
             {selectedItems.map((item) => (
               <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} onOpen={onOpenItem} />
             ))}
           </ul>
         ) : (
-          <p className="py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p>
+          <p className="px-3.5 py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p>
         )}
       </section>
     </div>
