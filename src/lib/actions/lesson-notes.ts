@@ -1,12 +1,13 @@
 /**
  * @file src/lib/actions/lesson-notes.ts
- * @description Stann 레슨 행의 "수업 노트" 링크에 쓰는 날짜별 노트 id 조회(Admin 전용).
+ * @description Stann 레슨 행의 "수업 노트"·업무함 "수업 열기"에 쓰는 날짜별 노트 조회(Admin 전용).
  */
 "use server";
 
 import { createDb, createDbContext } from "@/db/client";
 import { requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
-import { queryGroupLessonNoteIds, queryLessonNoteIds } from "@/lib/lesson-note-query";
+import { queryDayLessonNotes, queryGroupLessonNoteIds, queryLessonNoteIds } from "@/lib/lesson-note-query";
+import type { DayLessonNote } from "@/lib/admin-work-inbox";
 import { readStudentLessonGroupId } from "@/lib/lesson-groups";
 
 /**
@@ -24,17 +25,8 @@ export async function getLessonNoteIdsForStudent(studentId: string): Promise<Rec
   return { ...personal, ...grouped };
 }
 
-/** 여러 학생의 기간 안 "학생:KST 날짜" → 노트 id(업무함 다가오는 레슨). */
-export async function getLessonNoteIdsInRange(
-  studentIds: string[],
-  range: { from: Date; to: Date },
-): Promise<Record<string, string>> {
+/** 하루 동안의 개인·그룹 노트(업무함 오늘 레슨 "수업 열기"가 열거나 고른다). */
+export async function getDayLessonNotes(range: { from: Date; to: Date }): Promise<DayLessonNote[]> {
   await requireAdmin();
-  return queryLessonNoteIds(createDb(), studentIds, range);
-}
-
-/** 기간 안 "group:그룹:KST 날짜" → 그룹 노트 id(업무함 그룹레슨 줄, 결정 ux1120-group-lesson-tools). */
-export async function getGroupLessonNoteIdsInRange(range: { from: Date; to: Date }): Promise<Record<string, string>> {
-  await requireAdmin();
-  return queryGroupLessonNoteIds(createDb(), { range });
+  return queryDayLessonNotes(createDb(), range);
 }

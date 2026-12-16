@@ -350,14 +350,18 @@ test("업무함·학생 상세 그룹레슨 줄의 그룹 노트 id는 관리자
   ]);
   const notes = await import("@/lib/actions/lesson-notes");
   const links = await import("@/lib/lesson-note-links");
-  const range = { from: new Date("2026-11-20T00:00:00.000Z"), to: new Date("2026-11-27T00:00:00.000Z") };
+  // 업무함 "수업 열기"가 고르는 KST 11월 21일 노트: 그룹 노트는 groupId로, 개인 노트는 studentId로 구분한다.
+  const range = { from: new Date("2026-11-20T15:00:00.000Z"), to: new Date("2026-11-21T15:00:00.000Z") };
 
   activeSession = createSession("student-a", "student");
-  await assert.rejects(notes.getGroupLessonNoteIdsInRange(range), /Admin only/);
+  await assert.rejects(notes.getDayLessonNotes(range), /Admin only/);
 
   activeSession = createSession("admin-1", "admin");
-  const ids = await notes.getGroupLessonNoteIdsInRange(range);
-  assert.deepEqual(ids, { [links.groupLessonNoteKey("g-tue", day)]: "gn-new" });
+  const dayNotes = await notes.getDayLessonNotes(range);
+  assert.deepEqual(
+    dayNotes.map((note) => [note.id, note.studentId, note.groupId]).sort(),
+    [["gn-new", null, "g-tue"], ["gn-old", null, "g-tue"], ["personal", "student-a", null]],
+  );
 
   // 학생 상세 레슨 목록(캔버스 UxReview1120Policies ⑪): 개인 노트 열쇠와 그 학생 그룹의 그룹 노트 열쇠만(기간 없이), 다른 그룹은 없다.
   assert.deepEqual(await notes.getLessonNoteIdsForStudent("student-a"), {

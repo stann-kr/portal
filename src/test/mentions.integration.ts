@@ -257,6 +257,7 @@ test("받은 멘션: 학생 홈 카드·업무함 줄은 확인·게시물 열�
 
   activeSession = createSession("student-1", "student", "김학생");
   let inbox = await mentionActions.getMyUnreadMentions();
+  assert.equal(await mentionActions.countMyUnreadMentions(), 2, "업무함 칩 수는 목록과 같은 조건으로 센다");
   assert.deepEqual(inbox.map((item) => [item.commentId, item.authorName, item.postTitle]), [
     [b.commentId, "박학생", "이번 주 연습실 같이 쓰실 분"],
     [a.commentId, "박학생", "이번 주 연습실 같이 쓰실 분"],
@@ -281,6 +282,7 @@ test("받은 멘션: 학생 홈 카드·업무함 줄은 확인·게시물 열�
   assert.deepEqual(await commentActions.deleteComment(b.commentId!, "post-1"), { success: true });
   activeSession = createSession("admin-1", "admin", "Stann");
   assert.deepEqual(await mentionActions.getMyUnreadMentions(), []);
+  assert.equal(await mentionActions.countMyUnreadMentions(), 0, "지운 댓글의 멘션은 세지 않는다");
   activeSession = createSession("student-1", "student", "김학생");
   assert.deepEqual(await mentionActions.getMyUnreadMentions(), []);
 
@@ -291,6 +293,7 @@ test("받은 멘션: 학생 홈 카드·업무함 줄은 확인·게시물 열�
   assert.equal(await mentionActions.countMyUnreadPostMentions("post-1"), 1);
   await db.update(posts).set({ deletedAt: new Date() }).where(eq(posts.id, "post-1"));
   assert.deepEqual(await mentionActions.getMyUnreadMentions(), []);
+  assert.equal(await mentionActions.countMyUnreadMentions(), 0, "휴지통 글의 멘션은 세지 않는다");
   await db.update(posts).set({ deletedAt: null }).where(eq(posts.id, "post-1"));
   assert.deepEqual((await mentionActions.getMyUnreadMentions()).map((item) => item.commentId), [c.commentId]);
   await mentionActions.markMyPostMentionsRead("post-1");

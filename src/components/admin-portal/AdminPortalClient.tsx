@@ -35,6 +35,7 @@ import { CalendarSection } from "@/components/student-portal/CalendarSection";
 import { expandGroupLessonItem, mergeGroupLessonItems } from "@/lib/group-lesson-items";
 import { StudentManagementSection } from "./StudentManagementSection";
 import { StudentFilterDropdown } from "./StudentFilterDropdown";
+import type { DayLessonNote, DiggingWaitingDay, TodayLessonEntry } from "@/lib/admin-work-inbox";
 import { AdminWorkQueueSection } from "./AdminWorkQueueSection";
 import type { MentionInboxItem } from "@/lib/mention-records";
 
@@ -44,11 +45,10 @@ type Section = PortalSection<"admin">;
 
 /**
  * 첫 화면 뒤에 합치는 학생 데이터(바깥 iCal 구독의 다음 레슨). 서버가 기다리지 않고 promise로 넘긴다.
- * `nextLessonDates`: DB 다음 레슨보다 이른 구독 일정만. `lessonNoteIds`: 그 때문에 새로 7일 안에 들어온 학생의 수업 노트 링크.
+ * `nextLessonDates`: DB 다음 레슨보다 이른 구독 일정만.
  */
 export type AdminLateRoster = {
   nextLessonDates: Readonly<Record<string, Date>>;
-  lessonNoteIds: Readonly<Record<string, string>>;
 };
 
 /** 일정 구역의 달력 코드(FullCalendar)를 업무함이 뜬 뒤 한가할 때 미리 받는다. */
@@ -77,8 +77,14 @@ export interface AdminPortalClientProps {
   mentions?: MentionInboxItem[];
   pendingAssignments: PendingFeedbackAssignment[];
   referenceTime: Date;
-  /** 업무함 다가오는 레슨 행의 수업 노트 링크용 "학생:KST 날짜" → 노트 id. */
-  lessonNoteIds?: Readonly<Record<string, string>>;
+  /** 업무함 "오늘 레슨"(KST 하루) 포탈 레슨. */
+  todayLessons?: TodayLessonEntry[];
+  /** 그날 개인·그룹 노트("수업 열기"가 열거나 고른다). */
+  dayNotes?: DayLessonNote[];
+  /** 피드백 전 디깅한 날과 전체 수(업무함 "디깅"). */
+  diggingWaiting?: { days: DiggingWaitingDay[]; total: number };
+  /** 읽지 않은 멘션 전체 수(목록은 최근 20건). */
+  mentionTotal?: number;
   /** 첫 화면 뒤에 합칠 학생 데이터(바깥 iCal 구독의 다음 레슨). */
   lateRoster?: Promise<AdminLateRoster>;
   /** "전체 학생"으로 시작할 때 서버가 읽은 기간(ISO)과 상한에 닿았는지. 없으면 기준 시각의 기본 기간으로 본다. */
@@ -109,7 +115,10 @@ export function AdminPortalClient({
   mentions = [],
   pendingAssignments,
   referenceTime,
-  lessonNoteIds: serverLessonNoteIds,
+  todayLessons = [],
+  dayNotes = [],
+  diggingWaiting,
+  mentionTotal = 0,
   lateRoster,
   initialAllStudentsWindow,
 }: AdminPortalClientProps) {
@@ -137,12 +146,6 @@ export function AdminPortalClient({
         : { ...student, nextLessonDate: next };
     });
   }, [late, serverStudents]);
-  const lessonNoteIds = useMemo(
-    () => (late && Object.keys(late.lessonNoteIds).length > 0
-      ? { ...late.lessonNoteIds, ...serverLessonNoteIds }
-      : serverLessonNoteIds),
-    [late, serverLessonNoteIds],
-  );
   const calendarPreloaded = initialUnifiedItems !== undefined;
   // 일정 구역은 처음 열 때 mount하고, 한 번 연 뒤에는 날짜·보기를 지키려고 숨겨 둔다.
   const [scheduleMounted, setScheduleMounted] = useState(initialLocation?.section === "schedule");
@@ -432,7 +435,11 @@ export function AdminPortalClient({
               mentions={mentions}
               pendingAssignments={pendingAssignments}
               referenceTime={referenceTime}
-              lessonNoteIds={lessonNoteIds}
+              todayLessons={todayLessons}
+              dayNotes={dayNotes}
+              diggingDays={diggingWaiting?.days}
+              diggingTotal={diggingWaiting?.total}
+              mentionTotal={mentionTotal}
               lessonGroups={lessonGroups}
               onOpenSchedule={() => changeSection("schedule")}
               pushOwnerId={adminId}

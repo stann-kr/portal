@@ -21,6 +21,8 @@ import { parseDiggingDate, parseDiggingFeedbackBody } from "@/lib/digging-contra
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
+import type { DiggingWaitingDay } from "@/lib/admin-work-inbox";
+import { countDiggingDaysAwaitingFeedback, queryDiggingDaysAwaitingFeedback } from "@/lib/digging-waiting-query";
 
 /** 관리자 디깅 화면이 보이는 최대 줄 수(최근 디깅한 날부터). */
 const ADMIN_DIGGING_DAY_LIMIT = 200;
@@ -133,6 +135,14 @@ export async function getAdminDiggingOverview(input: { studentId?: string | null
     : null;
   const ids = selectedStudentId ? [selectedStudentId] : students.map((student) => student.id);
   return { students, selectedStudentId, days: await loadDiggingDays(db, ids, ADMIN_DIGGING_DAY_LIMIT, { waitingFirst: true }) };
+}
+
+/** 업무함 "디깅": 피드백 전 디깅한 날(오래된 날 먼저, 최대 200줄)과 전체 수. */
+export async function getAdminDiggingWaiting(): Promise<{ days: DiggingWaitingDay[]; total: number }> {
+  await requireAdmin();
+  const db = createDb();
+  const [days, total] = await Promise.all([queryDiggingDaysAwaitingFeedback(db), countDiggingDaysAwaitingFeedback(db)]);
+  return { days, total };
 }
 
 /** 관리자 학생 상세 디깅 탭: 그 학생의 디깅한 날과 피드백. */

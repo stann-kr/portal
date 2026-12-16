@@ -80,7 +80,8 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      lessonNoteIds: { "s1:2026-11-12": "note-1" },
+      todayLessons: [{ id: "l-today", studentId: "s1", at: new Date("2026-11-09T05:00:00.000Z") }],
+      dayNotes: [{ id: "note-1", title: "4회차", studentId: "s1", groupId: null }],
       setReviewed,
     }));
   });
@@ -96,13 +97,13 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
     "/dashboard/student/assignments/a1?from=work&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
     "/dashboard/student/assignments/a2?from=work&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
   ], "업무함에서 연 과제는 다음 항목으로 이어지게 from=work를 붙인다");
-  // 다가오는 레슨 행: 그 날짜 노트가 있으면 노트 열기.
-  const noteLink = [...container.querySelectorAll("a")].find((link) => link.textContent?.includes("노트 열기"));
-  assert.equal(noteLink?.getAttribute("href"), "/dashboard/notes/note-1?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork");
-  // 휴대폰에서도 머리 링크를 숨기지 않는다.
-  const headerLinks = [...container.querySelectorAll("a, button")].filter((node) => ["전체 Q&A", "일정 열기"].includes(node.textContent?.trim() ?? ""));
-  assert.equal(headerLinks.length, 2);
-  assert.ok(headerLinks.every((node) => !/\bhidden\b/u.test(node.getAttribute("class") ?? "")));
+  // 오늘 레슨 줄: 그 날 노트가 하나면 "수업 열기"가 그 노트를 연다.
+  const openLesson = container.querySelector('a[aria-label="김학생 14:00 수업 열기"]');
+  assert.equal(openLesson?.getAttribute("href"), "/dashboard/notes/note-1?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork");
+  // 종류 칩은 button과 aria-pressed를 쓰고 휴대폰에서도 숨기지 않는다.
+  const chips = [...container.querySelectorAll('[role="group"][aria-label="처리할 일 종류"] button')];
+  assert.deepEqual(chips.map((chip) => chip.textContent), ["전체2", "피드백2", "질문0", "디깅0", "멘션0"]);
+  assert.equal(chips[0]?.getAttribute("aria-pressed"), "true");
 
   // 확인: 행이 바로 빠지고 되돌리기 안내가 보인다.
   await act(async () => { ackButton("테크노 셋 #2")?.click(); });
@@ -293,7 +294,7 @@ test("업무함 확인: 앞 행 저장이 늦게 실패해도 다른 행의 되�
   assert.equal(alertText(), "");
 });
 
-test("업무함 다가오는 레슨: 멤버 모두 같은 시각인 그룹레슨은 한 줄로 합쳐 그 날 그룹 노트를 열고, 5줄이 넘으면 나머지를 펼친다", async (context) => {
+test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 묶으며, 수업 열기는 노트 수에 따라 작성·열기·고르기를 한다", async (context) => {
   const browserWindow = new Window({ url: "https://portal.test/dashboard/admin?section=work" });
   const values: Record<string, unknown> = {
     window: browserWindow,
@@ -336,21 +337,28 @@ test("업무함 다가오는 레슨: 멤버 모두 같은 시각인 그룹레슨
     }
   });
 
-  const referenceTime = new Date("2026-11-20T00:00:00.000Z");
-  const student = (id: string, name: string, at: string) => ({
+  // 기준: 11.20 15:00 KST. 09:00 수업은 이미 시작했지만 오늘 레슨에 남는다.
+  const referenceTime = new Date("2026-11-20T06:00:00.000Z");
+  const student = (id: string, name: string, at: string | null) => ({
     id, email: `${id}@example.test`, displayName: name, createdAt: null, currentModule: null,
-    nextLessonDate: new Date(at), pendingFeedbackCount: 0, openQnaCount: 0,
+    nextLessonDate: at ? new Date(at) : null, pendingFeedbackCount: 0, openQnaCount: 0,
   });
   const students = [
-    student("s-kim", "김학생", "2026-11-21T10:00:00.000Z"),
-    student("s-lee", "이학생", "2026-11-21T10:00:00.000Z"),
-    student("s-park", "박학생", "2026-11-22T05:00:00.000Z"),
-    student("s-choi", "최학생", "2026-11-23T02:00:00.000Z"),
-    student("s-jung", "정학생", "2026-11-24T11:00:00.000Z"),
-    student("s-han", "한학생", "2026-11-25T10:00:00.000Z"),
-    student("s-yoon", "윤학생", "2026-11-26T10:00:00.000Z"),
+    student("s-kim", "김학생", "2026-11-22T10:00:00.000Z"),
+    student("s-lee", "이학생", null),
+    student("s-park", "박학생", null),
+    // 연결된 바깥 일정으로 정해진 다음 레슨이 오늘이면 오늘 레슨에 더한다.
+    student("s-choi", "최학생", "2026-11-20T11:00:00.000Z"),
   ];
-  await act(async () => {
+  const groups = [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }];
+  const todayLessons = [
+    { id: "l1", studentId: "s-park", at: new Date("2026-11-20T00:00:00.000Z") },
+    { id: "l2", studentId: "s-kim", at: new Date("2026-11-20T10:00:00.000Z") },
+    { id: "l3", studentId: "s-lee", at: new Date("2026-11-20T10:00:00.000Z") },
+    // 다른 날(어제)은 서버가 읽지 않지만, 들어와도 학생 목록에 없는 학생은 뺀다.
+    { id: "l4", studentId: "s-gone", at: new Date("2026-11-20T03:00:00.000Z") },
+  ];
+  const render = (dayNotes: { id: string; title: string; studentId: string | null; groupId: string | null }[]) => act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
       students,
       threads: [],
@@ -358,61 +366,162 @@ test("업무함 다가오는 레슨: 멤버 모두 같은 시각인 그룹레슨
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      lessonNoteIds: {},
-      lessonGroups: [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }],
+      todayLessons,
+      dayNotes,
+      lessonGroups: groups,
     }));
   });
-  const list = () => container.querySelector('section[aria-labelledby="upcoming-lesson-heading"] ul')!;
-  const rows = () => [...list().querySelectorAll(":scope > li")];
-  assert.equal(rows().length, 5);
-  const groupRow = rows()[0]!;
-  assert.match(groupRow.textContent ?? "", /그룹레슨화요일반김학생 · 이학생/u);
-  assert.equal(groupRow.querySelector("a")?.getAttribute("href"), "/dashboard/admin/students/s-kim");
-  const groupNote = groupRow.querySelector('a[aria-label$="수업 노트 쓰기"]');
-  assert.equal(groupNote?.getAttribute("aria-label"), "화요일반 그룹레슨 11.21 수업 노트 쓰기");
+  await render([]);
+  const rows = () => [...container.querySelectorAll('section[aria-labelledby="today-lesson-heading"] ul > li')];
+  assert.deepEqual(rows().map((row) => row.querySelector(".font-mono")?.textContent), ["09:00", "19:00", "20:00"]);
+  assert.match(rows()[1]!.textContent ?? "", /화요일반김학생 · 이학생/u);
+  assert.equal(container.querySelector("#today-lesson-heading")?.parentElement?.textContent?.includes("3"), true);
+  // 노트가 없으면 날짜를 채운 작성 화면을 연다(그룹은 저장 위치 그룹 노트).
   assert.equal(
-    groupNote?.getAttribute("href"),
-    "/dashboard/admin/students/s-kim/notes/new?date=2026-11-21&space=group&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
+    container.querySelector('a[aria-label="화요일반 19:00 수업 열기"]')?.getAttribute("href"),
+    "/dashboard/admin/students/s-kim/notes/new?date=2026-11-20&space=group&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
   );
-  // 머리 숫자(7일 안 레슨)는 합친 뒤 줄 수다.
-  const metric = [...container.querySelectorAll("dl > div")].find((node) => node.textContent?.includes("7일 내 레슨"));
-  assert.match(metric?.textContent ?? "", /6/u);
+  assert.equal(
+    container.querySelector('a[aria-label="박학생 09:00 수업 열기"]')?.getAttribute("href"),
+    "/dashboard/admin/students/s-park/notes/new?date=2026-11-20&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
+  );
+  // 지금 할 수업(다음 수업)만 주 버튼이다.
+  assert.match(container.querySelector('a[aria-label="화요일반 19:00 수업 열기"]')?.getAttribute("class") ?? "", /bg-foreground/u);
+  assert.doesNotMatch(container.querySelector('a[aria-label="박학생 09:00 수업 열기"]')?.getAttribute("class") ?? "", /bg-foreground/u);
+  // 메모는 메모 보드를 그 학생·날짜로 연다. 오늘이면 날짜를 주소에 남기지 않는 규칙은 메모 화면이 정한다.
+  assert.equal(
+    container.querySelector('a[aria-label="박학생 09:00 메모"]')?.getAttribute("href"),
+    "/dashboard/admin/memos?date=2026-11-20&student=s-park",
+  );
+  // 이번 주 레슨: 오늘이 지난 학생별 다음 레슨.
+  const week = container.querySelector('section[aria-labelledby="week-lesson-heading"]')?.textContent ?? "";
+  assert.match(week, /김학생 19:00/u);
+  assert.doesNotMatch(week, /최학생/u, "오늘 레슨은 이번 주 줄에서 뺀다");
 
-  const more = [...container.querySelectorAll("button")].find((node) => node.textContent === "나머지 1건 더 보기")!;
-  assert.equal(more.getAttribute("aria-expanded"), "false");
-  await act(async () => more.click());
-  assert.equal(rows().length, 6);
-  assert.equal(more.textContent, "처음 5건만 보기");
-  assert.equal(more.getAttribute("aria-expanded"), "true");
+  // 노트가 하나면 그 노트를, 여럿이면 개인·그룹과 제목을 보이고 고르게 한다.
+  await render([
+    { id: "n-park", title: "4회차", studentId: "s-park", groupId: null },
+    { id: "n-group", title: "그룹 3회차", studentId: null, groupId: "g-tue" },
+    { id: "n-kim", title: "김학생 개인", studentId: "s-kim", groupId: null },
+  ]);
+  assert.equal(
+    container.querySelector('a[aria-label="박학생 09:00 수업 열기"]')?.getAttribute("href"),
+    "/dashboard/notes/n-park?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
+  );
+  assert.equal(
+    container.querySelector('a[aria-label="화요일반 19:00 수업 열기"]')?.getAttribute("href"),
+    "/dashboard/notes/n-group?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
+    "그룹 줄은 그 그룹의 노트만 본다",
+  );
+  await render([
+    { id: "n-park", title: "4회차", studentId: "s-park", groupId: null },
+    { id: "n-park-2", title: "보충", studentId: "s-park", groupId: null },
+  ]);
+  const trigger = container.querySelector('button[aria-label="박학생 09:00 수업 열기, 노트 2개 중 고르기"]');
+  assert.ok(trigger, "같은 날 노트가 여럿이면 고르는 메뉴를 연다");
+  assert.equal(trigger.getAttribute("aria-haspopup"), "menu");
+});
 
-  // 그 날 그룹 노트가 있으면 "노트 열기"가 그 노트를 연다. 멤버 한 명이 다른 시각이면 합치지 않는다.
+test("업무함 처리할 일: 피드백·질문·디깅·멘션을 한 목록에 두고 칩은 종류별 전체 개수로 세며 고른 종류만 보인다", async (context) => {
+  const browserWindow = new Window({ url: "https://portal.test/dashboard/admin?section=work" });
+  const values: Record<string, unknown> = {
+    window: browserWindow,
+    self: browserWindow,
+    document: browserWindow.document,
+    navigator: browserWindow.navigator,
+    Event: browserWindow.Event,
+    CustomEvent: browserWindow.CustomEvent,
+    KeyboardEvent: browserWindow.KeyboardEvent,
+    PointerEvent: browserWindow.PointerEvent,
+    Node: browserWindow.Node,
+    Element: browserWindow.Element,
+    HTMLElement: browserWindow.HTMLElement,
+    HTMLInputElement: browserWindow.HTMLInputElement,
+    MutationObserver: browserWindow.MutationObserver,
+    ResizeObserver: browserWindow.ResizeObserver,
+    getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
+    requestAnimationFrame: browserWindow.requestAnimationFrame.bind(browserWindow),
+    cancelAnimationFrame: browserWindow.cancelAnimationFrame.bind(browserWindow),
+    IS_REACT_ACT_ENVIRONMENT: true,
+    React,
+  };
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const name of Object.keys(values)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: values[name] });
+  }
+  const { createRoot } = await import("react-dom/client");
+  const { AdminWorkQueueSection } = await import("./AdminWorkQueueSection");
+  const container = browserWindow.document.createElement("div");
+  browserWindow.document.body.append(container);
+  const root = createRoot(container as unknown as HTMLElement);
+  context.after(async () => {
+    await act(async () => root.unmount());
+    browserWindow.close();
+    for (const name of [...Object.keys(values)].reverse()) {
+      const descriptor = previous.get(name);
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  });
+
+  const referenceTime = new Date("2026-11-20T06:00:00.000Z");
+  const students = [{
+    id: "s1", email: "kim@example.test", displayName: "김학생", createdAt: null, currentModule: null,
+    nextLessonDate: null, pendingFeedbackCount: 1, openQnaCount: 1,
+  }];
+  const opened: string[] = [];
   await act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
-      students: [students[0]!, { ...students[1]!, nextLessonDate: new Date("2026-11-21T11:00:00.000Z") }],
-      threads: [],
-      pendingAssignments: [],
+      students,
+      threads: [
+        { id: "t1", title: "BPM이 다른 곡", status: "OPEN", createdAt: new Date("2026-11-20T03:00:00.000Z"), updatedAt: new Date("2026-11-20T03:00:00.000Z"), studentId: "s1", studentName: "김학생", studentEmail: "kim@example.test" },
+        { id: "t2", title: "답한 질문", status: "ANSWERED", createdAt: null, updatedAt: null, studentId: "s1", studentName: "김학생", studentEmail: "kim@example.test" },
+      ],
+      pendingAssignments: [
+        { id: "a1", mediaUrl: null, taskTitle: "믹스셋 2주차", submittedAt: new Date("2026-11-19T03:00:00.000Z"), studentId: "s1", studentName: "김학생", studentEmail: "kim@example.test" },
+      ],
+      diggingDays: [{ studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0 }],
+      diggingTotal: 3,
+      mentions: [{ id: "m1", postId: "p1", commentId: null, postTitle: "이번 주 셋리스트", authorName: "박학생", excerpt: "", createdAt: new Date("2026-11-20T05:00:00.000Z") }],
+      mentionTotal: 25,
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      lessonNoteIds: { "group:g-tue:2026-11-21": "group-note-1" },
-      lessonGroups: [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }],
+      setReviewed: async () => {
+        opened.push("ack");
+        return { success: true as const, reviewedAt: new Date() };
+      },
     }));
   });
-  assert.deepEqual(rows().map((row) => row.querySelector("a")?.textContent?.includes("그룹레슨")), [false, false]);
+  const chips = () => [...container.querySelectorAll('[role="group"][aria-label="처리할 일 종류"] button')];
+  // 디깅·멘션은 목록에 다 싣지 않아도 서버가 센 전체 수로 센다. 답한 질문은 넣지 않는다.
+  assert.deepEqual(chips().map((chip) => chip.textContent), ["전체30", "피드백1", "질문1", "디깅3", "멘션25"]);
+  const tags = () => [...container.querySelectorAll('section[aria-labelledby="work-items-heading"] li')].map((row) => row.firstElementChild?.textContent);
+  assert.deepEqual(tags(), ["피드백", "질문", "디깅", "멘션"], "종류 순서로 한 목록");
+  assert.equal(
+    container.querySelector('a[aria-label="김학생 질문 “BPM이 다른 곡” 답하기"]')?.getAttribute("href"),
+    "/dashboard/qna/t1?from=work&returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork",
+  );
+  assert.equal(
+    container.querySelector('a[aria-label$="디깅 보기"]')?.getAttribute("href"),
+    "/dashboard/admin/students/s1?tab=digging#digging-day-2026-11-14",
+  );
+
+  await act(async () => (chips()[2] as unknown as HTMLButtonElement).click());
+  assert.equal(chips()[2]?.getAttribute("aria-pressed"), "true");
+  assert.equal(chips()[0]?.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(tags(), ["질문"]);
+
+  // 멘션을 열면 목록과 숫자에서 빠진다.
+  await act(async () => (chips()[4] as unknown as HTMLButtonElement).click());
+  const mentionLink = container.querySelector('a[aria-label="박학생 ‘이번 주 셋리스트’ 멘션 열기"]') as HTMLAnchorElement | null;
+  assert.equal(mentionLink?.getAttribute("href"), "/community/p1");
   await act(async () => {
-    root.render(React.createElement(AdminWorkQueueSection, {
-      students: students.slice(0, 2),
-      threads: [],
-      pendingAssignments: [],
-      referenceTime,
-      onOpenSchedule: () => undefined,
-      pushOwnerId: "admin-1",
-      lessonNoteIds: { "group:g-tue:2026-11-21": "group-note-1" },
-      lessonGroups: [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }],
-    }));
+    mentionLink?.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    mentionLink?.click();
   });
-  const opened = rows()[0]!.querySelector('a[aria-label$="수업 노트 열기"]');
-  assert.equal(opened?.getAttribute("href"), "/dashboard/notes/group-note-1?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dwork");
-  assert.equal(opened?.textContent, "노트 열기");
-  assert.equal(container.querySelector('[aria-expanded]'), null, "5줄 이하이면 펼치기 줄이 없다");
+  assert.equal(chips()[4]?.textContent, "멘션24");
+  assert.deepEqual(tags(), [], "읽은 멘션은 목록에서 빠진다");
+  assert.match(container.querySelector('section[aria-labelledby="work-items-heading"]')?.textContent ?? "", /멘션 처리할 일이 없습니다/u);
 });

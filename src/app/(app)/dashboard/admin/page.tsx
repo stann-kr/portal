@@ -5,7 +5,7 @@
  */
 import { redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { getArchivedStudentCount, getStudentRosterStats, getSubscribedNextLessons } from "@/lib/actions/students";
+import { getArchivedStudentCount, getLessonsInRange, getStudentRosterStats, getSubscribedNextLessons } from "@/lib/actions/students";
 import { withConnectedNextLessons } from "@/lib/student-roster";
 import { getLessonGroups } from "@/lib/actions/lessonGroups";
 import {
@@ -16,7 +16,9 @@ import {
 import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-schedule-scope";
 import { getOpenQnaThreadsForWorkQueue } from "@/lib/actions/qna";
 import { getPendingFeedbackAssignments } from "@/lib/actions/assignments";
-import { getGroupLessonNoteIdsInRange, getLessonNoteIdsInRange } from "@/lib/actions/lesson-notes";
+import { getDayLessonNotes } from "@/lib/actions/lesson-notes";
+import { getAdminDiggingWaiting } from "@/lib/actions/digging-feedback";
+import { kstDayRange } from "@/lib/admin-work-inbox";
 import { AdminPortalClient, type AdminLateRoster } from "@/components/admin-portal/AdminPortalClient";
 import {
   firstSearchValue,
@@ -28,7 +30,7 @@ import {
 } from "@/lib/portal-location";
 import { getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 
-import { getMyUnreadMentions } from "@/lib/actions/mentions";
+import { countMyUnreadMentions, getMyUnreadMentions } from "@/lib/actions/mentions";
 
 export const metadata = { title: "Stann 포탈" };
 
@@ -57,15 +59,10 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
 
   // 병렬 데이터 패치
   const referenceTime = new Date();
-  // 업무함 다가오는 레슨(7일 안) 행의 수업 노트 링크: 그 날짜 노트가 있으면 열고 없으면 새 노트.
-  const lessonWindow = { from: referenceTime, to: new Date(referenceTime.getTime() + 7 * 24 * 60 * 60 * 1000) };
-  const isUpcoming = (date: Date | null | undefined) => !!date
-    && date.getTime() >= lessonWindow.from.getTime()
-    && date.getTime() <= lessonWindow.to.getTime();
-  const upcomingStudentIds = students
-    .filter((student) => isUpcoming(student.nextLessonDate))
-    .map((student) => student.id);
-  const [initialCalendar, qnaThreads, pendingAssignments, lessonNoteIds, lessonGroups, archivedStudentCount, mentions] = await Promise.all([
+  // 업무함 "오늘 레슨"은 KST 하루 전체를 본다(이미 시작한 수업·같은 날 두 번째 수업도 넣는다, 캔버스 Simplify1216 ②).
+  // 일정·학생 구역으로 열어도 업무함으로 바로 옮겨 갈 수 있게 함께 읽는다(구역 이동은 서버를 다시 부르지 않는다).
+  const today = kstDayRange(referenceTime);
+  const [initialCalendar, qnaThreads, pendingAssignments, todayLessons, dayNotes, diggingWaiting, lessonGroups, archivedStudentCount, mentions, mentionTotal] = await Promise.all([
     !loadCalendar
       ? Promise.resolve(null)
       : initialStudentId === ALL_STUDENTS_SCOPE
@@ -79,20 +76,21 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       return threads.filter((thread) => enrolled.has(thread.studentId));
     }),
     getPendingFeedbackAssignments(),
-    // 그룹레슨 줄은 그 날 그룹 노트를 연다(열쇠가 "group:"으로 시작해 학생 열쇠와 겹치지 않는다).
-    Promise.all([
-      getLessonNoteIdsInRange(upcomingStudentIds, lessonWindow).catch(() => ({})),
-      getGroupLessonNoteIdsInRange(lessonWindow).catch(() => ({})),
-    ]).then(([personal, group]) => ({ ...personal, ...group })),
+    getLessonsInRange(today).catch(() => []),
+    // "수업 열기"가 열거나 고르는 그날 개인·그룹 노트.
+    getDayLessonNotes(today).catch(() => []),
+    // 업무함 "디깅": 피드백 전 디깅한 날. 읽지 못해도 업무함은 그대로 연다.
+    getAdminDiggingWaiting().catch(() => ({ days: [], total: 0 })),
     getLessonGroups(),
     getArchivedStudentCount(),
-    // 업무함 "멘션" 줄: 아직 열지 않은, Stann을 부른 커뮤니티 글·댓글.
+    // 업무함 "멘션" 줄: 아직 열지 않은, Stann을 부른 커뮤니티 글·댓글(최근 20건)과 전체 수.
     getMyUnreadMentions(),
+    countMyUnreadMentions().catch(() => 0),
   ]);
-  // iCal 구독 일정이 DB 다음 레슨보다 이르면 바꾸고, 새로 7일 안에 들어온 학생의 수업 노트 링크도 함께 읽는다.
-  // 기다리지 않는 promise로 넘겨 화면이 뜬 뒤 합친다. 실패하면 DB 데이터 그대로 둔다.
+  // iCal 구독 일정이 DB 다음 레슨보다 이르면 바꾼다. 기다리지 않는 promise로 넘겨 화면이 뜬 뒤 합친다.
+  // 실패하면 DB 데이터 그대로 둔다. 오늘 안에 들어온 구독 일정은 업무함이 오늘 레슨에 더한다.
   const lateRoster: Promise<AdminLateRoster> = subscribedNextLessons
-    .then(async (subscribed) => {
+    .then((subscribed) => {
       const merged = withConnectedNextLessons(students, new Map(Object.entries(subscribed)));
       const nextLessonDates: Record<string, Date> = {};
       merged.forEach((student, index) => {
@@ -100,16 +98,9 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
           nextLessonDates[student.id] = student.nextLessonDate;
         }
       });
-      const known = new Set(upcomingStudentIds);
-      const added = Object.entries(nextLessonDates)
-        .filter(([studentId, date]) => !known.has(studentId) && isUpcoming(date))
-        .map(([studentId]) => studentId);
-      const addedLessonNoteIds = added.length > 0
-        ? await getLessonNoteIdsInRange(added, lessonWindow).catch(() => ({}))
-        : {};
-      return { nextLessonDates, lessonNoteIds: addedLessonNoteIds };
+      return { nextLessonDates };
     })
-    .catch(() => ({ nextLessonDates: {}, lessonNoteIds: {} }));
+    .catch(() => ({ nextLessonDates: {} }));
   // 학생 일정 딥링크(?student=&date=&item=, 학생이 옮긴 레슨 알림): 그 날짜로 가서 그 학생 목록에 있는 항목이면 상세를 연다.
   const calendarDeepLink = initialCalendar && initialStudentId && initialStudentId !== ALL_STUDENTS_SCOPE
     ? resolveStudentDeepLink(resolvePortalDeepLink(params), { taskIds: [], items: initialCalendar.items, keyOf: getUnifiedItemKey })
@@ -133,7 +124,10 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       qnaThreads={qnaThreads}
       mentions={mentions}
       pendingAssignments={pendingAssignments}
-      lessonNoteIds={lessonNoteIds}
+      todayLessons={todayLessons}
+      dayNotes={dayNotes}
+      diggingWaiting={diggingWaiting}
+      mentionTotal={mentionTotal}
       lateRoster={lateRoster}
       referenceTime={referenceTime}
     />

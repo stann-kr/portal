@@ -210,6 +210,22 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit
     }));
 }
 
+/** 아직 확인하지 않은, 나를 부른 멘션 수(업무함 칩·사이드바 배지). listUnreadMentions와 같은 조건이다. */
+export async function countUnreadMentions(db: DrizzleDb, profileId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: sql<number>`count(*)` })
+    .from(communityMentions)
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
+    .leftJoin(comments, eq(comments.id, communityMentions.commentId))
+    .where(and(
+      eq(communityMentions.mentionedId, profileId),
+      isNull(communityMentions.readAt),
+      or(isNull(communityMentions.commentId), sql`${comments.id} IS NOT NULL`),
+    ));
+  return Number(row?.value ?? 0);
+}
+
 /** 내 멘션 하나를 읽음으로(처음 한 번). 남의 멘션은 바꾸지 않는다. */
 export async function markMentionRead(db: DrizzleDb, profileId: string, mentionId: string, now = new Date()): Promise<void> {
   await db

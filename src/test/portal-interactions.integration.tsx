@@ -7,7 +7,6 @@ import * as Y from "yjs";
 import type { ReactPlayerProps } from "react-player/types";
 import { resolvePortalLocation } from "@/lib/portal-location";
 import { formatKstDateLabel, toKstDateInputValue } from "@/lib/date-input";
-import { lessonNoteKey } from "@/lib/lesson-note-links";
 import { resolveAllStudentsItemsQuery } from "@/lib/unified-items-query";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
@@ -330,7 +329,7 @@ mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
   preloadUnifiedNoteDetail: async () => undefined,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
-type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; lessonNoteIds?: Readonly<Record<string, string>> };
+type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[] };
 let lastWorkQueueProps: RecordedWorkQueueProps | null = null;
 mock.module("@/components/admin-portal/AdminWorkQueueSection", { namedExports: {
   AdminWorkQueueSection: (props: RecordedWorkQueueProps) => { lastWorkQueueProps = props; return null; },
@@ -5750,8 +5749,8 @@ test("관리자 홈을 업무함으로 열면 일정 데이터를 읽지 않다�
     lastWorkQueueProps = null;
   });
   const lessonAt = new Date(referenceTime.getTime() + 2 * 86_400_000);
-  let resolveLate: (value: { nextLessonDates: Record<string, Date>; lessonNoteIds: Record<string, string> }) => void = () => undefined;
-  const lateRoster = new Promise<{ nextLessonDates: Record<string, Date>; lessonNoteIds: Record<string, string> }>((resolve) => {
+  let resolveLate: (value: { nextLessonDates: Record<string, Date> }) => void = () => undefined;
+  const lateRoster = new Promise<{ nextLessonDates: Record<string, Date> }>((resolve) => {
     resolveLate = resolve;
   });
   browser.history.replaceState({}, "", "/dashboard/admin?section=work");
@@ -5766,14 +5765,13 @@ test("관리자 홈을 업무함으로 열면 일정 데이터를 읽지 않다�
   const recordedNextLesson = () => lastWorkQueueProps?.students?.[0]?.nextLessonDate ?? null;
   assert.equal(recordedNextLesson(), null);
 
-  // 바깥 iCal 다음 레슨이 늦게 도착하면 다가오는 레슨과 그 날 수업 노트 링크가 나타난다.
+  // 바깥 iCal 다음 레슨이 늦게 도착하면 업무함 학생 목록에 합친다(오늘이면 오늘 레슨, 아니면 이번 주 레슨).
   await act(async () => {
-    resolveLate({ nextLessonDates: { "student-1": lessonAt }, lessonNoteIds: { [lessonNoteKey("student-1", lessonAt)]: "note-1" } });
+    resolveLate({ nextLessonDates: { "student-1": lessonAt } });
     await lateRoster;
   });
   await settle();
   assert.equal(recordedNextLesson()?.getTime(), lessonAt.getTime(), "늦게 온 다음 레슨을 합친다");
-  assert.equal(lastWorkQueueProps?.lessonNoteIds?.[lessonNoteKey("student-1", lessonAt)], "note-1", "그 날 수업 노트 링크도 합친다");
 
   // 일정 구역을 처음 열 때 한 번 읽고, 다시 오가도 더 읽지 않는다.
   await act(async () => { navigateWithinPage("/dashboard/admin?section=schedule&student=all"); });
