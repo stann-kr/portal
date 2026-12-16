@@ -2529,8 +2529,11 @@ test("학생 상세 탭 숫자와 레슨 노트 링크는 관리자만 읽고 �
   assert.equal(own[links.lessonNoteKey("student-1", lessonDay)], "note-live");
   assert.equal(Object.values(own).includes("note-trash"), false);
   assert.equal(Object.values(own).includes("note-other"), false);
-  const ranged = await notesModule.getLessonNoteIdsInRange(["student-1", "student-2"], { from: new Date("2026-11-11T00:00:00.000Z"), to: new Date("2026-11-12T12:00:00.000Z") });
-  assert.equal(ranged[links.lessonNoteKey("student-2", lessonDay)], "note-other");
+  // 업무함 "수업 열기": KST 하루 동안의 노트(휴지통 제외, 다른 날 제외).
+  const kstDay = { from: new Date("2026-11-11T15:00:00.000Z"), to: new Date("2026-11-12T15:00:00.000Z") };
+  const dayNotes = await notesModule.getDayLessonNotes(kstDay);
+  assert.deepEqual(dayNotes.map((note) => note.id).sort(), ["note-live", "note-other"]);
+  assert.deepEqual(dayNotes.find((note) => note.id === "note-other"), { id: "note-other", title: "다른 학생", studentId: "student-2", groupId: null });
   assert.equal(links.buildLessonNoteLink({ studentId: "student-1", lessonAt: lessonDay, noteIds: own, returnTo: "/x" }).href, "/dashboard/notes/note-live?returnTo=%2Fx");
   assert.equal(
     links.buildLessonNoteLink({ studentId: "student-1", lessonAt: new Date("2026-11-19T10:00:00.000Z"), noteIds: own, returnTo: "/x" }).href,
@@ -2546,6 +2549,6 @@ test("학생 상세 탭 숫자와 레슨 노트 링크는 관리자만 읽고 �
   await assert.rejects(studentActions.getStudentWorkCounts("admin-1"), /Student not found/u);
   activeSession = createSession("student-1", "student");
   await assert.rejects(notesModule.getLessonNoteIdsForStudent("student-1"), /Admin only/u);
-  await assert.rejects(notesModule.getLessonNoteIdsInRange(["student-1"], { from: lessonDay, to: lessonDay }), /Admin only/u);
+  await assert.rejects(notesModule.getDayLessonNotes({ from: lessonDay, to: lessonDay }), /Admin only/u);
   await assert.rejects(studentActions.getStudentWorkCounts("student-1"), /Admin only/u);
 });

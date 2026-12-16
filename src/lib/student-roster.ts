@@ -1,8 +1,10 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { assignments, curriculums, lessons, profiles, qnaThreads } from "@/db/schema";
 import { assignmentAwaitingReview } from "./assignment-review-query";
 import { activeStudentProfileCondition, notArchivedStudentCondition } from "./student-status";
+import { countDiggingDaysAwaitingFeedback } from "./digging-waiting-query";
+import { countUnreadMentions } from "./mention-records";
 import { formatModuleProgressLabel } from "./student-progress";
 
 export type StudentRosterStat = {
@@ -159,12 +161,28 @@ export function withConnectedNextLessons(
 }
 
 /**
- * Stann 사이드바 업무함 숫자: 검토 대기 제출 + 답변을 기다리는 질문(수강 중인 모든 학생).
- * 학생 상세 탭·roster와 같은 조건(assignmentAwaitingReview, OPEN이고 지우지 않은 질문)으로 센다.
- * 수강 종료한 학생의 제출·질문은 업무함에 없으므로 숫자에서도 뺀다.
+ * 기간 안 포탈 레슨(수강 중인 학생만). 업무함 "오늘 레슨"이 KST 하루 전체를 읽는다(이미 시작한 수업도 들어간다).
  */
-export async function queryAdminWorkCount(db: DrizzleDb): Promise<number> {
-  const [[pending], [openQna]] = await Promise.all([
+export async function queryLessonsInRange(
+  db: DrizzleDb,
+  range: { from: Date; to: Date },
+): Promise<{ id: string; studentId: string; at: Date }[]> {
+  const rows = await db
+    .select({ id: lessons.id, studentId: lessons.studentId, at: lessons.scheduledAt })
+    .from(lessons)
+    .innerJoin(profiles, eq(profiles.id, lessons.studentId))
+    .where(and(activeStudentProfileCondition(), gte(lessons.scheduledAt, range.from), lt(lessons.scheduledAt, range.to)));
+  return rows;
+}
+
+/**
+ * Stann 사이드바 업무함 숫자: 업무함 "처리할 일"의 종류별 전체 개수 합(캔버스 Simplify1216 ②).
+ * 검토 대기 제출 + 답변을 기다리는 질문 + 피드백 전 디깅한 날(수강 중인 학생) + Stann을 부른 읽지 않은 멘션.
+ * 학생 상세 탭·roster와 같은 조건(assignmentAwaitingReview, OPEN이고 지우지 않은 질문)으로 센다.
+ * 수강 종료한 학생의 제출·질문·디깅은 업무함에 없으므로 숫자에서도 뺀다. adminId가 없으면 멘션은 세지 않는다.
+ */
+export async function queryAdminWorkCount(db: DrizzleDb, adminId?: string): Promise<number> {
+  const [[pending], [openQna], digging, mentions] = await Promise.all([
     db
       .select({ value: sql<number>`count(*)` })
       .from(assignments)
@@ -173,6 +191,8 @@ export async function queryAdminWorkCount(db: DrizzleDb): Promise<number> {
       .select({ value: sql<number>`count(*)` })
       .from(qnaThreads)
       .where(and(eq(qnaThreads.status, "OPEN"), isNull(qnaThreads.deletedAt), notArchivedStudentCondition(db, qnaThreads.studentId))),
+    countDiggingDaysAwaitingFeedback(db),
+    adminId ? countUnreadMentions(db, adminId) : Promise.resolve(0),
   ]);
-  return Number(pending?.value ?? 0) + Number(openQna?.value ?? 0);
+  return Number(pending?.value ?? 0) + Number(openQna?.value ?? 0) + digging + mentions;
 }

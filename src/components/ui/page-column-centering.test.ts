@@ -28,7 +28,7 @@ const pageColumns: Array<[file: string, container: string]> = [
 
   ["src/app/(app)/community/[postId]/page.tsx", "flex max-w-[760px] flex-col items-start gap-3 md:mx-auto"],
   ["src/components/admin-portal/RosterLayout.tsx", "flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto"],
-  ["src/components/admin-portal/WorkQueueLayout.tsx", "flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto"],
+  ["src/components/admin-portal/WorkQueueLayout.tsx", "flex max-w-[1040px] flex-col gap-8 md:mx-auto md:gap-10"],
   ["src/components/student-portal/today/TodayLayout.tsx", "flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto"],
   ["src/components/student-portal/CurriculumView.tsx", "flex max-w-[760px] flex-col gap-6 md:gap-8 md:mx-auto"],
   ["src/components/student-portal/AssignmentLayout.tsx", "max-w-[880px] md:mx-auto"],

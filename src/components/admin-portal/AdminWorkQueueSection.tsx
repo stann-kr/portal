@@ -1,51 +1,65 @@
 "use client";
 
-import { LESSON_GRID_CLASS, QUEUE_ROW_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
-import { PushPromptBanner } from "@/components/push/PushPromptBanner";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Check, FileText, NotebookPen } from "lucide-react";
-import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
-import { buildGroupLessonNoteLink, buildLessonNoteLink, LESSON_NOTE_LINK_CLASS } from "@/lib/lesson-note-links";
-import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
-import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
-import { ADMIN_WORK_QUEUE_PATH, buildAssignmentQueueHref, buildQnaQueueHref } from "@/lib/admin-work-queue";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown, NotebookPen } from "lucide-react";
+import { WORK_ACTION_CLASS, WORK_PRIMARY_ACTION_CLASS, WORK_ROW_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
+import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import { buildAdminMemoHref } from "@/components/app-shell/navigation";
-import { kstTodayKey } from "@/lib/assignment-recurrence";
+import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
+import { LEDGER_ADD_ROW_CLASS, LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
+import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
+import { markMyMentionRead } from "@/lib/actions/mentions";
+import type { StudentRosterStat } from "@/lib/actions/students";
 import {
+  buildTodayLessons,
+  buildWorkItems,
+  countWorkItems,
+  kstDayRange,
+  lessonNoteChoices,
+  WORK_ITEM_KINDS,
+  type DayLessonNote,
+  type DiggingWaitingDay,
+  type LessonNoteChoice,
+  type TodayLessonEntry,
+  type TodayLessonRow,
+  type WorkItem,
+  type WorkItemKind,
+} from "@/lib/admin-work-inbox";
+import {
+  ADMIN_WORK_QUEUE_PATH,
+  buildAssignmentQueueHref,
+  buildQnaQueueHref,
   getAdminWorkQueue,
+  sortPendingAssignments,
   type AdminQueueThread,
   type PendingFeedbackAssignment,
-  type UpcomingLessonRow,
 } from "@/lib/admin-work-queue";
-import type { StudentRosterStat } from "@/lib/actions/students";
-import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
-import { formatKst } from "@/lib/kst-format";
-import { buildQnaListHref } from "@/lib/qna-routes";
-import { cn } from "@/lib/utils";
-import { formatKstDot } from "@/lib/kst-format";
-import { isCurriculumVisible } from "@/lib/curriculum-visibility";
-import { markMyMentionRead } from "@/lib/actions/mentions";
+import { kstTodayKey } from "@/lib/assignment-recurrence";
+import { formatDugOn } from "@/lib/digging-day";
+import { formatKst, formatKstDot } from "@/lib/kst-format";
+import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
+import { buildGroupLessonNoteLink, buildLessonNoteLink } from "@/lib/lesson-note-links";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import { mentionHref } from "@/lib/mentions";
-import { initialOf } from "@/components/qna/qna-display";
-import {
-  LEDGER_ADD_ROW_CLASS,
-  LEDGER_ROW_CLASS,
-  LedgerEmptyRow,
-  LedgerSection,
-  LedgerSectionHeader,
-} from "@/components/student-portal/today/HomeSection";
+import { buildAdminStudentDetailHref, diggingFeedbackAnchorId } from "@/lib/student-space-routes";
+import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
+import { cn } from "@/lib/utils";
 
-const QUEUE_PREVIEW_COUNT = 5;
+/** 처리할 일을 처음에 보이는 줄 수. 나머지는 펼쳐 본다. */
+const WORK_PREVIEW_COUNT = 8;
 const WORK_QUEUE_PATH = ADMIN_WORK_QUEUE_PATH;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+/** 이 시간 안에 시작했거나 시작할 수업을 "지금 할 수업"으로 보고 수업 열기를 주 버튼으로 둔다. */
+const CURRENT_LESSON_WINDOW_MS = 90 * 60 * 1000;
 
 /** 되돌리기 안내. assignmentId가 있으면 그 행의 확인을 되돌릴 수 있고, 오류 안내는 null이다. */
 type AckToast = UndoToastMessage & { assignmentId: string | null };
+
+type KindFilter = WorkItemKind | "all";
 
 /** 질문이 답을 기다린 시간: 하루 이상은 일, 그 아래는 시간(1시간 미만은 1시간). */
 function formatWaiting(since: Date | null | undefined, referenceTime: Date): string | null {
@@ -65,96 +79,61 @@ function displayStudent({
   return studentName?.trim() || studentEmail?.split("@")[0] || "이름 미등록";
 }
 
-function QueueRowTitle({ children, truncate = true }: { children: ReactNode; truncate?: boolean }) {
-  return (
-    <span className={cn("min-w-0 basis-full text-md md:flex-1 md:basis-auto md:text-body", truncate && "truncate")}>
-      {children}
-    </span>
-  );
+function studentLabel(student: StudentRosterStat): string {
+  return student.displayName?.trim() || student.email.split("@")[0] || student.email;
 }
 
-function QueueRowStudent({ children }: { children: ReactNode }) {
-  return (
-    <span className="truncate text-ui text-secondary-foreground md:order-first md:w-14 md:shrink-0">{children}</span>
-  );
-}
-
-/** 업무함 "멘션" 구역(캔버스 Mentions1213 ④): Stann을 부른 글·댓글. 줄을 열면 읽음이 되고 목록에서 사라진다. */
-function MentionQueue({ mentions }: { mentions: MentionInboxItem[] }) {
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
-  const visible = mentions.filter((mention) => !opened.has(mention.id));
-  if (visible.length === 0) return null;
-  return (
-    <LedgerSection labelledBy="mention-queue-heading">
-      <LedgerSectionHeader
-        id="mention-queue-heading"
-        title="멘션"
-        count={<span className="font-mono font-normal text-muted-foreground">{visible.length}</span>}
-      />
-      <ul>
-        {visible.map((mention) => (
-          <li key={mention.id}>
-            <Link
-              href={mentionHref(mention)}
-              onClick={() => {
-                setOpened((current) => new Set(current).add(mention.id));
-                void markMyMentionRead(mention.id).catch(() => undefined);
-              }}
-              className={cn(LEDGER_ROW_CLASS, "flex min-h-12 items-center gap-3 py-2 md:px-1")}
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-secondary-foreground"
-              >
-                {initialOf(mention.authorName)}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-body">
-                  <b className="font-semibold">{mention.authorName}</b> · ‘{mention.postTitle}’ {mention.commentId ? "댓글" : "글"}
-                </span>
-                {mention.excerpt ? <span className="truncate text-ui text-muted-foreground">{mention.excerpt}</span> : null}
-              </span>
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatMentionTime(mention.createdAt)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </LedgerSection>
-  );
+/** "14:00"(KST). */
+function formatClock(date: Date): string {
+  return formatKst(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
 /** 오늘(KST)이면 "18:24", 아니면 "12.13". */
-function formatMentionTime(date: Date): string {
-  const sameDay = kstTodayKey(date) === kstTodayKey(new Date());
-  return sameDay
-    ? formatKst(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    : formatKstDot(date);
+function formatRecent(date: Date, referenceTime: Date): string {
+  return kstTodayKey(date) === kstTodayKey(referenceTime) ? formatClock(date) : formatKstDot(date, { referenceTime });
+}
+
+function WorkTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-[22px] shrink-0 items-center rounded-md bg-muted px-2 text-xs text-secondary-foreground">{children}</span>
+  );
 }
 
 export function AdminWorkQueueSection({
   students,
   threads,
   mentions = [],
+  mentionTotal = 0,
   pendingAssignments,
+  todayLessons = [],
+  dayNotes = [],
+  diggingDays = [],
+  diggingTotal = 0,
   referenceTime,
   onOpenSchedule,
   pushOwnerId,
-  lessonNoteIds,
   lessonGroups = [],
   setReviewed = setAssignmentReviewed,
 }: {
   students: StudentRosterStat[];
   threads: AdminQueueThread[];
-  /** 아직 열지 않은, Stann을 부른 커뮤니티 멘션(최신 위). */
+  /** 아직 열지 않은, Stann을 부른 커뮤니티 멘션(최신 위, 최근 20건). */
   mentions?: MentionInboxItem[];
+  /** 읽지 않은 멘션 전체 수. */
+  mentionTotal?: number;
   pendingAssignments: PendingFeedbackAssignment[];
+  /** 오늘(KST) 포탈 레슨. 학생 목록의 다음 레슨이 오늘이면(연결된 바깥 일정) 그것도 더한다. */
+  todayLessons?: TodayLessonEntry[];
+  /** 그날 개인·그룹 노트("수업 열기"). */
+  dayNotes?: DayLessonNote[];
+  /** 피드백 전 디깅한 날(오래된 날 먼저)과 전체 수. */
+  diggingDays?: DiggingWaitingDay[];
+  diggingTotal?: number;
   referenceTime: Date;
   onOpenSchedule: () => void;
   /** 업무함 맨 위 "알림 받기" 줄의 계정. */
   pushOwnerId: string;
-  /** "학생:KST 날짜" → 그 날짜 노트 id. 다가오는 레슨 행의 수업 노트 링크에 쓴다. */
-  lessonNoteIds?: Readonly<Record<string, string>>;
-  /** 다가오는 레슨에서 멤버 모두 같은 시각인 레슨을 그룹레슨 한 줄로 합칠 때 쓴다. */
+  /** 오늘·이번 주 레슨에서 멤버 모두 같은 시각인 레슨을 그룹 한 줄로 합칠 때 쓴다. */
   lessonGroups?: readonly LessonGroupSummary[];
   /** 확인함 표시·취소 action. 테스트가 바꿔 끼운다. */
   setReviewed?: typeof setAssignmentReviewed;
@@ -172,13 +151,7 @@ export function AdminWorkQueueSection({
   const ackButtons = useRef(new Map<string, HTMLButtonElement>());
   const undoButtonRef = useRef<HTMLButtonElement>(null);
   const toastSeq = useRef(0);
-  const queue = getAdminWorkQueue(
-    students,
-    threads,
-    pendingAssignments.filter((assignment) => !acknowledgedIds.has(assignment.id)),
-    referenceTime,
-    lessonGroups,
-  );
+  const pendingRows = sortPendingAssignments(pendingAssignments.filter((assignment) => !acknowledgedIds.has(assignment.id)));
   const setAcknowledged = (assignmentId: string, hidden: boolean) => setAcknowledgedIds((current) => {
     const next = new Set(current);
     if (hidden) next.add(assignmentId);
@@ -221,7 +194,7 @@ export function AdminWorkQueueSection({
   };
   const acknowledge = (assignment: PendingFeedbackAssignment, title: string) => {
     // 행이 사라지므로 focus를 다음 행의 확인 버튼(없으면 되돌리기)으로 옮긴다.
-    const rows = queue.pendingAssignments;
+    const rows = pendingRows;
     const index = rows.findIndex((row) => row.id === assignment.id);
     const nextId = rows[index + 1]?.id ?? rows[index - 1]?.id;
     setAcknowledged(assignment.id, true);
@@ -268,134 +241,219 @@ export function AdminWorkQueueSection({
       () => fail("확인 취소를 저장하지 못했습니다. 과제 화면에서 다시 시도해 주세요."),
     );
   };
-  const [showAllPending, setShowAllPending] = useState(false);
-  const visiblePendingAssignments = showAllPending
-    ? queue.pendingAssignments
-    : queue.pendingAssignments.slice(0, QUEUE_PREVIEW_COUNT);
-  const hiddenPendingCount = queue.pendingAssignments.length - visiblePendingAssignments.length;
-  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
-  const visibleUpcomingLessons = showAllUpcoming
-    ? queue.upcomingLessons
-    : queue.upcomingLessons.slice(0, QUEUE_PREVIEW_COUNT);
-  const hiddenUpcomingCount = queue.upcomingLessons.length - visibleUpcomingLessons.length;
+  const [openedMentions, setOpenedMentions] = useState<ReadonlySet<string>>(() => new Set());
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [showAll, setShowAll] = useState(false);
+
+  const today = kstDayRange(referenceTime);
+  const lessonRows = useMemo(() => {
+    // 학생 목록의 다음 레슨(연결된 바깥 일정 포함)이 오늘이면 오늘 레슨에 더한다. 같은 학생·같은 시각은 한 번만 센다.
+    const fromRoster = students
+      .filter((student) => student.nextLessonDate
+        && student.nextLessonDate.getTime() >= today.from.getTime()
+        && student.nextLessonDate.getTime() < today.to.getTime())
+      .map((student) => ({ id: `next:${student.id}`, studentId: student.id, at: student.nextLessonDate! }));
+    return buildTodayLessons([...todayLessons, ...fromRoster], students, lessonGroups);
+  }, [students, todayLessons, lessonGroups, today.from, today.to]);
+  // 지금 할 수업: 90분 안에 시작했거나 시작할 첫 줄. 없으면 주 버튼을 두지 않는다.
+  const currentLessonId = lessonRows.find((row) => Math.abs(row.at.getTime() - referenceTime.getTime()) <= CURRENT_LESSON_WINDOW_MS
+    || (row.at.getTime() > referenceTime.getTime()))?.id;
+
+  const studentById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
+  const visibleMentions = mentions.filter((mention) => !openedMentions.has(mention.id));
+  const items = buildWorkItems({ pendingAssignments: pendingRows, threads, diggingDays, mentions: visibleMentions });
+  const counts = countWorkItems(items, {
+    digging: diggingTotal,
+    mention: Math.max(0, mentionTotal - openedMentions.size),
+  });
+  const filtered = kind === "all" ? items : items.filter((item) => item.kind === kind);
+  const shown = showAll ? filtered : filtered.slice(0, WORK_PREVIEW_COUNT);
+  const hiddenCount = filtered.length - shown.length;
+
+  // 이번 주 레슨: 오늘이 지난 뒤 7일 안의 학생별 다음 레슨(그룹은 한 줄).
+  const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups).upcomingLessons
+    .filter((row) => row.at.getTime() >= today.to.getTime());
+
+  const openMention = (mention: MentionInboxItem) => {
+    setOpenedMentions((current) => new Set(current).add(mention.id));
+    void markMyMentionRead(mention.id).catch(() => undefined);
+  };
+
+  const renderItem = (item: WorkItem) => {
+    switch (item.kind) {
+      case "feedback": {
+        const { assignment } = item;
+        const title = describeAssignmentSubmission(assignment);
+        const name = displayStudent(assignment);
+        const submitted = formatKstDot(assignment.submittedAt, { referenceTime });
+        return (
+          <li key={item.id} className={WORK_ROW_CLASS}>
+            <WorkTag>피드백</WorkTag>
+            <span className="shrink-0 font-medium">{name}</span>
+            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
+              {title}{submitted ? ` · ${submitted} 제출` : ""}
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <button
+                ref={(node) => {
+                  if (node) ackButtons.current.set(assignment.id, node);
+                  else ackButtons.current.delete(assignment.id);
+                }}
+                type="button"
+                aria-label={`${name} ${title} 확인함으로 표시`}
+                onClick={() => acknowledge(assignment, title)}
+                className={WORK_ACTION_CLASS}
+              >
+                <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
+                확인
+              </button>
+              <Link href={buildAssignmentQueueHref(assignment.id, WORK_QUEUE_PATH)} aria-label={`${name} ${title} 피드백 쓰기`} className={WORK_ACTION_CLASS}>
+                피드백 쓰기
+              </Link>
+            </span>
+          </li>
+        );
+      }
+      case "question": {
+        const { thread } = item;
+        const name = displayStudent(thread);
+        // 정렬 기준(마지막 활동 시각)과 같은 값으로 기다린 시간을 센다.
+        const waiting = formatWaiting(thread.updatedAt ?? thread.createdAt, referenceTime);
+        return (
+          <li key={item.id} className={WORK_ROW_CLASS}>
+            <WorkTag>질문</WorkTag>
+            <span className="shrink-0 font-medium">{name}</span>
+            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
+              “{thread.title}”{waiting ? <span className="text-warning"> · {waiting} 대기</span> : null}
+            </span>
+            <Link href={buildQnaQueueHref(thread.id, WORK_QUEUE_PATH)} aria-label={`${name} 질문 “${thread.title}” 답하기`} className={cn(WORK_ACTION_CLASS, "ml-auto")}>
+              답하기
+            </Link>
+          </li>
+        );
+      }
+      case "digging": {
+        const { day } = item;
+        const student = studentById.get(day.studentId);
+        const name = student ? studentLabel(student) : "학생";
+        const parts = [
+          day.trackCount > 0 ? `트랙 ${day.trackCount}개` : null,
+          day.playlistCount > 0 ? `플레이리스트 ${day.playlistCount}개` : null,
+        ].filter(Boolean).join(" · ");
+        const dayLabel = formatDugOn(day.dugOn, referenceTime);
+        return (
+          <li key={item.id} className={WORK_ROW_CLASS}>
+            <WorkTag>디깅</WorkTag>
+            <span className="shrink-0 font-medium">{name}</span>
+            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">{dayLabel} {parts}</span>
+            <Link
+              href={`${buildAdminStudentDetailHref(day.studentId, "digging")}#${diggingFeedbackAnchorId(day.dugOn)}`}
+              aria-label={`${name} ${dayLabel} 디깅 보기`}
+              className={cn(WORK_ACTION_CLASS, "ml-auto")}
+            >
+              보기
+            </Link>
+          </li>
+        );
+      }
+      case "mention": {
+        const { mention } = item;
+        return (
+          <li key={item.id} className={WORK_ROW_CLASS}>
+            <WorkTag>멘션</WorkTag>
+            <span className="shrink-0 font-medium">{mention.authorName}</span>
+            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
+              ‘{mention.postTitle}’ {mention.commentId ? "댓글" : "글"}에서 불렀어요 · {formatRecent(mention.createdAt, referenceTime)}
+            </span>
+            <Link
+              href={mentionHref(mention)}
+              onClick={() => openMention(mention)}
+              aria-label={`${mention.authorName} ‘${mention.postTitle}’ 멘션 열기`}
+              className={cn(WORK_ACTION_CLASS, "ml-auto")}
+            >
+              열기
+            </Link>
+          </li>
+        );
+      }
+    }
+  };
+
   return (
     <WorkQueueLayout
       referenceTime={referenceTime}
       data={{
-        metrics: queue.metrics,
         banner: <PushPromptBanner ownerId={pushOwnerId} isAdmin />,
-        mentions: <MentionQueue mentions={mentions} />,
-        onOpenSchedule,
-        questions: (
-          <>
-            {queue.openThreads.length === 0 ? (
-              <LedgerEmptyRow>미답변 질문이 없습니다. 현재 모든 질문에 답변했습니다.</LedgerEmptyRow>
-            ) : (
-              <ul>
-                {queue.openThreads.map((thread) => {
-                  // 정렬 기준(마지막 활동 시각)과 같은 값으로 기다린 시간을 센다.
-                  const waiting = formatWaiting(thread.updatedAt ?? thread.createdAt, referenceTime);
-                  return (
-                    <li key={thread.id}>
-                      <Link
-                        href={buildQnaQueueHref(thread.id, WORK_QUEUE_PATH)}
-                        className={QUEUE_ROW_CLASS}
-                      >
-                        <QueueRowTitle>{thread.title}</QueueRowTitle>
-                        <QueueRowStudent>{displayStudent(thread)}</QueueRowStudent>
-                        {waiting ? (
-                          <span className="shrink-0 font-mono text-xs text-warning">
-                            {waiting}
-                            <span className="md:sr-only"> 대기</span>
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {queue.metrics.openThreadCount > queue.openThreads.length ? (
-              <Link href={buildQnaListHref(WORK_QUEUE_PATH, "OPEN")} className={LEDGER_ADD_ROW_CLASS}>
-                미답변 {queue.metrics.openThreadCount}건 모두 보기
-              </Link>
-            ) : null}
-          </>
+        lessonCount: lessonRows.length,
+        lessons: lessonRows.length === 0 ? (
+          <LedgerEmptyRow>오늘 레슨이 없습니다.</LedgerEmptyRow>
+        ) : (
+          <ul>
+            {lessonRows.map((row) => (
+              <TodayLessonItem
+                key={row.id}
+                row={row}
+                primary={row.id === currentLessonId}
+                choices={lessonNoteChoices(row, dayNotes, lessonGroups)}
+              />
+            ))}
+          </ul>
         ),
-        feedback: (
+        workCount: counts.all,
+        chips: (
+          <div role="group" aria-label="처리할 일 종류" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+            {[{ kind: "all" as const, label: "전체" }, ...WORK_ITEM_KINDS].map((chip) => {
+              const pressed = kind === chip.kind;
+              return (
+                <button
+                  key={chip.kind}
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => {
+                    setKind(chip.kind);
+                    setShowAll(false);
+                  }}
+                  className={cn(
+                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8",
+                    pressed ? "border-foreground bg-foreground text-background" : "border-border bg-background text-secondary-foreground hover:text-foreground",
+                  )}
+                >
+                  {chip.label}
+                  <span className="font-mono tabular-nums">{counts[chip.kind]}</span>
+                </button>
+              );
+            })}
+          </div>
+        ),
+        items: (
           <>
-            {queue.pendingAssignments.length === 0 ? (
-              <LedgerEmptyRow>피드백 대기가 없습니다. 모든 제출을 처리했습니다.</LedgerEmptyRow>
+            {filtered.length === 0 ? (
+              <LedgerEmptyRow>
+                {kind === "all" ? "처리할 일이 없습니다. 모두 처리했습니다." : `${WORK_ITEM_KINDS.find((chip) => chip.kind === kind)?.label} 처리할 일이 없습니다.`}
+              </LedgerEmptyRow>
             ) : (
-              <ul>
-                {visiblePendingAssignments.map((assignment) => {
-                  const submitted = formatKstDot(assignment.submittedAt, { referenceTime });
-                  const title = describeAssignmentSubmission(assignment);
-                  return (
-                    <li key={assignment.id} className="flex items-center gap-2 border-b border-muted md:gap-3">
-                      <Link
-                        href={buildAssignmentQueueHref(assignment.id, WORK_QUEUE_PATH)}
-                        className={cn(QUEUE_ROW_CLASS, "min-w-0 flex-1 border-b-0")}
-                      >
-                        <QueueRowTitle>{title}</QueueRowTitle>
-                        <QueueRowStudent>{displayStudent(assignment)}</QueueRowStudent>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                          {submitted || "제출일 미정"}
-                          {submitted ? <span className="md:sr-only"> 제출</span> : null}
-                        </span>
-                      </Link>
-                      <button
-                        ref={(node) => {
-                          if (node) ackButtons.current.set(assignment.id, node);
-                          else ackButtons.current.delete(assignment.id);
-                        }}
-                        type="button"
-                        aria-label={`${displayStudent(assignment)} ${title} 확인함으로 표시`}
-                        onClick={() => acknowledge(assignment, title)}
-                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:mr-1 md:fine-hover:h-7"
-                      >
-                        <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
-                        확인
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ul>{shown.map(renderItem)}</ul>
             )}
-            {queue.pendingAssignments.length > QUEUE_PREVIEW_COUNT ? (
-              <button
-                type="button"
-                className={LEDGER_ADD_ROW_CLASS}
-                aria-expanded={showAllPending}
-                onClick={() => setShowAllPending((value) => !value)}
-              >
-                {showAllPending ? "처음 5건만 보기" : `나머지 ${hiddenPendingCount}건 더 보기`}
+            {filtered.length > WORK_PREVIEW_COUNT ? (
+              <button type="button" className={LEDGER_ADD_ROW_CLASS} aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+                {showAll ? `처음 ${WORK_PREVIEW_COUNT}건만 보기` : `나머지 ${hiddenCount}건 더 보기`}
               </button>
             ) : null}
           </>
         ),
-        lessons: (
-          <>
-            {queue.upcomingLessons.length === 0 ? (
-              <LedgerEmptyRow>7일 이내 레슨이 없습니다. 일정 화면에서 학생별 캘린더를 확인할 수 있습니다.</LedgerEmptyRow>
-            ) : (
-              <ul className={LESSON_GRID_CLASS}>
-                {visibleUpcomingLessons.map((row) => (
-                  <UpcomingLessonItem key={row.id} row={row} referenceTime={referenceTime} lessonNoteIds={lessonNoteIds} />
-                ))}
-              </ul>
-            )}
-            {queue.upcomingLessons.length > QUEUE_PREVIEW_COUNT ? (
-              <button
-                type="button"
-                className={LEDGER_ADD_ROW_CLASS}
-                aria-expanded={showAllUpcoming}
-                onClick={() => setShowAllUpcoming((value) => !value)}
-              >
-                {showAllUpcoming ? "처음 5건만 보기" : `나머지 ${hiddenUpcomingCount}건 더 보기`}
-              </button>
-            ) : null}
-          </>
+        week: (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-ui text-secondary-foreground md:px-1">
+            {week.length === 0 ? <span>이번 주 남은 레슨이 없습니다.</span> : week.map((row, index) => (
+              <span key={row.id} className="whitespace-nowrap">
+                {index > 0 ? <span aria-hidden="true" className="mr-3 text-muted-foreground">·</span> : null}
+                <span className="font-mono text-xs">{formatKstDot(row.at, { weekday: true, referenceTime })}</span>{" "}
+                {row.kind === "group" ? row.group.name : studentLabel(row.student)} {formatClock(row.at)}
+              </span>
+            ))}
+            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center rounded-sm text-ui text-secondary-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0">
+              일정에서 보기
+            </button>
+          </p>
         ),
         toast: (
           <UndoToast
@@ -410,71 +468,76 @@ export function AdminWorkQueueSection({
   );
 }
 
-function studentLabel(student: StudentRosterStat): string {
-  return student.displayName?.trim() || student.email;
-}
-
 /**
- * 다가오는 레슨 한 줄. 그룹레슨은 "그룹레슨" 표시·그룹 이름·멤버를 한 줄에 적고 그룹 첫 멤버의 학생 상세를 연다.
- * 수업 노트는 학생 줄은 그 날 개인 노트, 그룹 줄은 그 날 그룹 노트(캔버스 UxReview1120Admin ②, 결정 ux1120-group-lesson-tools).
+ * 오늘 레슨 한 줄(캔버스 Simplify1216 ②): 시각 · 학생(그룹) · 설명 · 메모 · 수업 열기.
+ * 수업 열기는 그날 노트가 없으면 날짜를 채운 작성 화면, 하나면 그 노트, 여럿이면 개인·그룹과 제목을 보여 주고 고르게 한다.
+ * 메모는 노트가 없는 날에도 쓰는 메모 보드를 그 학생·날짜로 연다(그룹은 날짜만).
  */
-function UpcomingLessonItem({
-  row,
-  referenceTime,
-  lessonNoteIds,
-}: {
-  row: UpcomingLessonRow;
-  referenceTime: Date;
-  lessonNoteIds?: Readonly<Record<string, string>>;
-}) {
-  const first = row.kind === "group" ? row.members[0]! : row.student;
+function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; primary: boolean; choices: LessonNoteChoice[] }) {
   const name = row.kind === "group" ? row.group.name : studentLabel(row.student);
-  const link = lessonNoteIds
-    ? row.kind === "group"
-      ? buildGroupLessonNoteLink({ groupId: row.group.id, memberId: first.id, lessonAt: row.at, noteIds: lessonNoteIds, returnTo: WORK_QUEUE_PATH })
-      : buildLessonNoteLink({ studentId: row.student.id, lessonAt: row.at, noteIds: lessonNoteIds, returnTo: WORK_QUEUE_PATH })
-    : null;
+  const clock = formatClock(row.at);
+  const label = `${name} ${clock}`;
+  const back = encodeURIComponent(WORK_QUEUE_PATH);
+  const createHref = row.kind === "group"
+    ? buildGroupLessonNoteLink({ groupId: row.group.id, memberId: row.members[0]!.id, lessonAt: row.at, noteIds: {}, returnTo: WORK_QUEUE_PATH }).href
+    : buildLessonNoteLink({ studentId: row.student.id, lessonAt: row.at, noteIds: {}, returnTo: WORK_QUEUE_PATH }).href;
+  const openClass = primary ? WORK_PRIMARY_ACTION_CLASS : WORK_ACTION_CLASS;
   return (
-    <li className="flex min-w-0 items-center gap-2 border-b border-muted">
-      <Link
-        href={`/dashboard/admin/students/${first.id}`}
-        className={cn(LEDGER_ROW_CLASS, "flex h-12 min-w-0 flex-1 items-center gap-3 border-b-0 md:h-13 md:px-1")}
-      >
-        <span className="w-29 shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-secondary-foreground md:w-33">
-          {formatKstDot(row.at, { weekday: true, time: true, referenceTime })}
-        </span>
-        {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
-        <span className="shrink-0 text-md font-medium md:text-body">{name}</span>
-        {row.kind === "group" ? (
-          <span className="min-w-0 truncate text-ui text-muted-foreground">
-            {row.members.map(studentLabel).join(" · ")}
-          </span>
-        ) : isCurriculumVisible() ? (
-          // 현재 진도는 커리큘럼 숨김 스위치가 켜졌을 때만 보인다.
-          <span className="min-w-0 truncate text-ui text-muted-foreground">
-            {row.student.currentModule || "진도 미지정"}
-          </span>
-        ) : null}
-      </Link>
-      <Link
-        href={buildAdminMemoHref({ date: kstTodayKey(row.at), studentId: row.kind === "group" ? null : row.student.id })}
-        aria-label={`${row.kind === "group" ? `${name} 그룹레슨` : name} ${formatKstDot(row.at, { referenceTime })} 메모`}
-        className={cn(LESSON_NOTE_LINK_CLASS, link ? null : "md:mr-1")}
-      >
-        <NotebookPen className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-        {/* 좁은 화면은 줄 폭이 좁아 아이콘만 보인다(접근 이름은 aria-label). */}
-        <span className="max-md:sr-only">메모</span>
-      </Link>
-      {link ? (
+    <li className={WORK_ROW_CLASS}>
+      <span className="w-12 shrink-0 font-mono text-ui tabular-nums">{clock}</span>
+      {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
+      <span className="shrink-0 font-medium">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-ui text-muted-foreground">
+        {row.kind === "group" ? row.members.map(studentLabel).join(" · ") : "개인 레슨"}
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
         <Link
-          href={link.href}
-          aria-label={`${row.kind === "group" ? `${name} 그룹레슨` : name} ${formatKstDot(row.at, { referenceTime })} ${link.existing ? "수업 노트 열기" : "수업 노트 쓰기"}`}
-          className={cn(LESSON_NOTE_LINK_CLASS, "md:mr-1")}
+          href={buildAdminMemoHref({ date: kstTodayKey(row.at), studentId: row.kind === "group" ? null : row.student.id })}
+          aria-label={`${label} 메모`}
+          className={WORK_ACTION_CLASS}
         >
-          <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-          {link.existing ? "노트 열기" : "수업 노트"}
+          <NotebookPen className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+          <span className="max-md:sr-only">메모</span>
         </Link>
-      ) : null}
+        {choices.length <= 1 ? (
+          <Link
+            href={choices[0] ? `/dashboard/notes/${encodeURIComponent(choices[0].id)}?returnTo=${back}` : createHref}
+            aria-label={`${label} 수업 열기`}
+            className={openClass}
+          >
+            수업 열기
+          </Link>
+        ) : (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger aria-label={`${label} 수업 열기, 노트 ${choices.length}개 중 고르기`} className={openClass}>
+              수업 열기
+              <ChevronDown className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+                style={{ zIndex: "var(--z-dropdown)" }}
+                className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-1 shadow-floating"
+              >
+                <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground">오늘 노트 {choices.length}개</DropdownMenu.Label>
+                {choices.map((choice) => (
+                  <DropdownMenu.Item key={choice.id} asChild>
+                    <Link
+                      href={`/dashboard/notes/${encodeURIComponent(choice.id)}?returnTo=${back}`}
+                      className="flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9"
+                    >
+                      <WorkTag>{choice.space}</WorkTag>
+                      <span className="min-w-0 truncate">{choice.title || "제목 없음"}</span>
+                    </Link>
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+      </span>
     </li>
   );
 }

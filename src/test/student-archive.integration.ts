@@ -175,6 +175,39 @@ async function expectRedirect(promise: Promise<unknown>, path: string) {
 
 const ctx = () => ({ kind: "d1" as const, db: requireActiveDb() });
 
+test("업무함 디깅·오늘 레슨: 피드백 전 디깅한 날을 오래된 날부터 세고 배지에 더하며, 수강 종료한 학생은 뺀다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context);
+  await db.insert(diggingPlaylists).values([
+    { id: "playlist-a2", userId: "student-a", provider: "beatport", url: "https://www.beatport.com/playlists/share/3", dugOn: "2026-11-13" },
+    { id: "playlist-c", userId: "student-c", provider: "beatport", url: "https://www.beatport.com/playlists/share/4", dugOn: "2026-11-14" },
+  ]);
+  const digging = await import("@/lib/actions/digging-feedback");
+  assert.deepEqual(await digging.getAdminDiggingWaiting(), {
+    days: [
+      { studentId: "student-a", dugOn: "2026-11-13", trackCount: 0, playlistCount: 1 },
+      { studentId: "student-c", dugOn: "2026-11-14", trackCount: 0, playlistCount: 1 },
+    ],
+    total: 2,
+  }, "피드백이 있는 11.12는 빠진다");
+  assert.equal(await roster.queryAdminWorkCount(db), 5, "제출 2 + 질문 1 + 디깅 2");
+  // 오늘 레슨: KST 12월 1일 하루(김학생 19:00).
+  const kstDay = { from: new Date("2026-11-30T15:00:00.000Z"), to: new Date("2026-12-01T15:00:00.000Z") };
+  assert.deepEqual(await studentActions.getLessonsInRange(kstDay), [
+    { id: "lesson-a", studentId: "student-a", at: new Date("2026-12-01T10:00:00.000Z") },
+  ]);
+  assert.deepEqual(await studentActions.getLessonsInRange({ from: kstDay.to, to: new Date("2026-12-02T15:00:00.000Z") }), []);
+
+  activeSession = createSession("student-a", "student");
+  await assert.rejects(digging.getAdminDiggingWaiting(), /Admin only/);
+  await assert.rejects(studentActions.getLessonsInRange(kstDay), /Admin only/);
+
+  activeSession = createSession("admin-1", "admin");
+  await expectRedirect(studentActions.archiveStudent("student-a"), "/dashboard/admin?section=students");
+  assert.deepEqual((await digging.getAdminDiggingWaiting()).days.map((day) => day.studentId), ["student-c"]);
+  assert.equal(await roster.queryAdminWorkCount(db), 2, "제출 1 + 디깅 1");
+  assert.deepEqual(await studentActions.getLessonsInRange(kstDay), [], "수강 종료한 학생의 레슨은 빠진다");
+});
+
 test("수강 종료는 기록을 지우지 않고 로그인·목록·업무함·알림·그룹 판정·캘린더 동기화에서만 뺀다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context);
 

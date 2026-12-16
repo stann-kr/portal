@@ -29,6 +29,7 @@ import { buildInvitePath, INVITE_LIFETIME_MS } from "@/lib/invite-token";
 import { sendInviteEmail, type InviteEmailStatus } from "@/lib/invite-email";
 import { isProfileDuplicate } from "@/lib/db-errors";
 import {
+  queryLessonsInRange,
   queryStudentRosterStats,
   queryStudentWorkCounts,
   withConnectedNextLessons,
@@ -266,6 +267,12 @@ export async function getSubscribedNextLessons(): Promise<Record<string, Date>> 
   await requireAdmin();
   const subscribed = await querySubscribedNextEvents(createDb(), new Date(), fetchExternalItemsForUser);
   return Object.fromEntries(subscribed);
+}
+
+/** 기간 안 포탈 레슨(업무함 "오늘 레슨", 수강 중인 학생만). */
+export async function getLessonsInRange(range: { from: Date; to: Date }): Promise<{ id: string; studentId: string; at: Date }[]> {
+  await requireAdmin();
+  return queryLessonsInRange(createDb(), range);
 }
 
 /** 학생 상세 탭 숫자: 검토 대기 제출 수와 미답변 질문 수. 활성 학생만 센다. */

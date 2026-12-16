@@ -10,6 +10,7 @@ import { communityMentions } from "@/db/schema";
 import { requireAuth } from "@/lib/auth-guard";
 import type { MentionCandidate } from "@/lib/mentions";
 import {
+  countUnreadMentions,
   listMentionCandidates,
   listUnreadMentions,
   markMentionRead,
@@ -56,4 +57,10 @@ export async function markMyPostMentionsRead(postId: string): Promise<void> {
   const session = await requireAuth();
   if (typeof postId !== "string" || !postId) return;
   await markPostMentionsRead(createDb(), session.user.id!, postId);
+}
+
+/** 아직 확인하지 않은, 나를 부른 멘션 전체 수(업무함 "멘션" 칩). 목록은 최근 20건만 읽는다. */
+export async function countMyUnreadMentions(): Promise<number> {
+  const session = await requireAuth();
+  return countUnreadMentions(createDb(), session.user.id!);
 }

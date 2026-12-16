@@ -1,7 +1,7 @@
 /**
  * 레슨 행 수업 노트 링크용 조회. 노트 날짜는 noteDate, 없으면 createdAt(노트 목록과 같은 규칙)이다.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { privateNotes } from "@/db/schema";
 import { groupLessonNoteKey, lessonNoteKey } from "@/lib/lesson-note-links";
@@ -98,4 +98,34 @@ export async function queryGroupLessonNoteIds(
     if (!current || updated > current.updated) picked.set(key, { id: row.id, updated });
   }
   return Object.fromEntries([...picked].map(([key, value]) => [key, value.id]));
+}
+
+/**
+ * 하루(range) 동안의 노트 후보(업무함 "수업 열기"). 노트 날짜는 noteDate, 없으면 createdAt이다(노트 목록과 같은 규칙).
+ * 개인 노트는 studentId, 그룹 노트는 groupId가 있다. 휴지통 노트는 뺀다. 관리자 화면 전용이다.
+ */
+export async function queryDayLessonNotes(
+  db: DrizzleDb,
+  range: { from: Date; to: Date },
+): Promise<{ id: string; title: string; studentId: string | null; groupId: string | null }[]> {
+  const rows = await db
+    .select({
+      id: privateNotes.id,
+      title: privateNotes.title,
+      studentId: privateNotes.studentId,
+      groupId: privateNotes.groupId,
+      updatedAt: privateNotes.updatedAt,
+    })
+    .from(privateNotes)
+    .where(and(
+      isNull(privateNotes.deletedAt),
+      or(
+        and(gte(privateNotes.noteDate, range.from), lt(privateNotes.noteDate, range.to)),
+        and(isNull(privateNotes.noteDate), gte(privateNotes.createdAt, range.from), lt(privateNotes.createdAt, range.to)),
+      ),
+    ));
+  // 최근에 고친 노트가 먼저 오게 둔다(고르기 창의 순서).
+  return rows
+    .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0))
+    .map(({ id, title, studentId, groupId }) => ({ id, title, studentId: groupId ? null : studentId, groupId }));
 }
