@@ -16,6 +16,7 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { SUB_TAB_ROW_CLASS, subTabClass } from "@/components/ui/sub-tabs";
 import { AccountMenu } from "./AccountMenu";
 import { useLayoutLocation } from "./LoadingRole";
 import {
@@ -319,32 +320,53 @@ export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolea
   const location = useLayoutLocation(role);
   const group = resolveSectionTabs(role, location);
   if (!group) return null;
+  const { sub } = group;
   return (
-    <nav
-      aria-label={`${group.label} 탭`}
-      data-route-chrome=""
-      inert={pending}
-      className="flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
-    >
-      {group.tabs.map((tab) => {
-        const active = tab.id === group.activeId;
-        return (
-          <Link
-            key={tab.id}
-            prefetch={pending ? false : undefined}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            onClick={(event) => handleWithinPageClick(event, tab.href)}
-            className={cn(
-              "-mb-px flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
-              active ? "border-foreground font-medium text-foreground" : "border-transparent text-secondary-foreground hover:text-foreground",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <div data-route-chrome="" inert={pending} className="flex shrink-0 flex-col">
+      <nav
+        aria-label={`${group.label} 탭`}
+        className="flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
+      >
+        {group.tabs.map((tab) => {
+          const active = tab.id === group.activeId;
+          return (
+            <Link
+              key={tab.id}
+              prefetch={pending ? false : undefined}
+              href={tab.href}
+              // 하위 탭이 있으면 하위 탭이 지금 화면을 가리키므로 위 탭은 "이 묶음 안"(true)으로 둔다.
+              aria-current={active ? (sub ? "true" : "page") : undefined}
+              onClick={(event) => handleWithinPageClick(event, tab.href)}
+              className={cn(
+                "-mb-px flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
+                active ? "border-foreground font-medium text-foreground" : "border-transparent text-secondary-foreground hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
+      {sub ? (
+        <nav aria-label={`${sub.label} 하위 탭`} className={cn(SUB_TAB_ROW_CLASS, "px-3 pt-2 md:px-[clamp(12px,calc(3vw-8px),32px)]")}>
+          {sub.tabs.map((tab) => {
+            const active = tab.id === sub.activeId;
+            return (
+              <Link
+                key={tab.id}
+                prefetch={pending ? false : undefined}
+                href={tab.href}
+                aria-current={active ? "page" : undefined}
+                onClick={(event) => handleWithinPageClick(event, tab.href)}
+                className={subTabClass(active)}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+    </div>
   );
 }
 
