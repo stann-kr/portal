@@ -516,7 +516,6 @@ export async function removeCalendarMapping(mappingId: string): Promise<Calendar
     await schedulePushStudentsCalendarChanges(await readLessonGroupMemberIds(ctx, mapping.groupId)).catch(() => undefined);
   }
   revalidatePath(SETTINGS_PATH);
-  revalidatePath("/dashboard/calendar");
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
   if (removedEvents === 0) return { success: "캘린더 연결을 해제했습니다. 레슨과 원격 캘린더의 일정은 남습니다." };

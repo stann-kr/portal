@@ -2,21 +2,20 @@
  * @file src/components/student-portal/CalendarSection.tsx
  * @description 캘린더(학생)·일정(관리자) 화면과 같은 워크스페이스의 커리큘럼·과제 보기.
  * 캘린더는 "월·주·일별·전체" 하나의 세그먼트로 보기를 바꾼다(좁은 화면은 월·일별·전체, MobileSpec).
- * 머리의 "새로 만들기"(관리자는 "레슨 예약")가 만들기를 맡고, 좁은 화면 위쪽 막대의 +는
- * `create=today`·`create=lesson` 주소로 들어와 오늘 빠른 만들기·레슨 예약을 연다.
+ * 머리의 "새로 만들기"(관리자는 "레슨 예약")가 만들기를 맡는다. 좁은 화면 위쪽 막대의 +는 셸의 "+ 만들기" 목록을 연다.
  * 넓은 화면의 항목 상세는 이 화면 옆에 붙는 비모달 패널(`SlidePanelDock`, 캔버스 Calendar 보드)이다.
  */
 "use client";
 
 import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
-import { useState, useEffect, useRef, useSyncExternalStore, useId } from "react";
+import { useState, useEffect, useSyncExternalStore, useId } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Ellipsis, FileText, Music, TriangleAlert, X } from "lucide-react";
+import { Ellipsis, FileText, Music, TriangleAlert } from "lucide-react";
 import { TabsContent } from "@/components/ui/tabs";
 import { CalendarHeader, CalendarScope, CalendarTabs, type SegmentValue } from "./CalendarLayout";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import { getOrSeedColumns } from "@/lib/actions/digging";
 import { UnifiedCalendar, type CalendarGridView } from "./UnifiedCalendar";
@@ -32,12 +31,10 @@ import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
 import { CalendarTypeFilter } from "@/components/calendar/CalendarTypeFilter";
 import {
-  CalendarQuickCreate,
   type CalendarQuickCreateOptions,
   type QuickCreateGroupChoice,
   type QuickCreateStudentChoice,
 } from "@/components/calendar/CalendarQuickCreate";
-import { LessonScheduleDialog } from "@/components/calendar/LessonScheduleDialog";
 import { UNIFIED_ITEM_TYPES } from "@/components/ui/unified-item-type";
 import type { DiggingColumnType } from "@/db/schema";
 import { assertAccountOwnerMayPersist } from "@/lib/account-terminal-lock";
@@ -56,9 +53,6 @@ import {
   type CalendarTabValue,
 } from "@/lib/calendar-section-contract";
 import { NARROW_QUERY, useNarrowViewport } from "@/components/calendar/useNarrowViewport";
-import type { CalendarQuickCreateSelection } from "@/lib/calendar-quick-create";
-import { createDaySelection } from "@/lib/unified-item-views";
-import { nextFullHour, toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
 import { ADMIN_NOTE_PICKER_HREF } from "@/components/app-shell/navigation";
 
 /**
@@ -123,27 +117,6 @@ function useDockableViewport(): boolean {
     () => window.matchMedia(DOCK_QUERY).matches,
     () => false,
   );
-}
-
-/** 요청마다 새 객체라 같은 만들기를 다시 눌러도 주소 정리가 다시 돈다. */
-type CreateRequest = { kind: "today" | "lesson" };
-
-/** 연 요소가 사라졌을 때 돌아갈 곳: 머리의 만들기 버튼(넓은 화면), 위쪽 막대의 +(좁은 화면). */
-function findCreateReturnTargets(createArea: HTMLElement | null, kind: CreateRequest["kind"]): Array<HTMLElement | null> {
-  return [
-    createArea?.querySelector<HTMLElement>("button") ?? null,
-    document.querySelector<HTMLElement>(`a[href*="create=${kind}"]`),
-  ];
-}
-
-/** 차례대로 초점을 옮겨 보고 실제로 받은 요소를 돌려준다(숨은 요소는 초점을 받지 못한다). */
-function focusFirstAvailable(candidates: ReadonlyArray<HTMLElement | null | undefined>): HTMLElement | null {
-  for (const candidate of candidates) {
-    if (!candidate?.isConnected) continue;
-    candidate.focus({ preventScroll: true });
-    if (document.activeElement === candidate) return candidate;
-  }
-  return null;
 }
 
 const EMPTY_ASSIGNMENT_TASKS: AssignmentTaskItem[] = [];
@@ -246,17 +219,6 @@ export function CalendarSection({
   const [selectedDate, setSelectedDate] = useState(initialCalendarDate);
   // 보기를 바꿔도 남는 유형 필터(월·주·일별 공통).
   const [visibleTypes, setVisibleTypes] = useState<ReadonlySet<UnifiedItemType>>(() => new Set(UNIFIED_ITEM_TYPES));
-  // 위쪽 막대의 +로 들어온 만들기 요청. 화면이 그린 뒤 주소에서 지운다.
-  const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null);
-  const [todayQuickCreate, setTodayQuickCreate] = useState<CalendarQuickCreateSelection | null>(null);
-  const [lessonDialogOpen, setLessonDialogOpen] = useState(false);
-  const [lessonDefaultStart, setLessonDefaultStart] = useState<string | undefined>(undefined);
-  // 위쪽 막대 +의 레슨 예약을 열 수 없을 때(등록된 수강생이 없음) 보이는 안내.
-  const [lessonUnavailable, setLessonUnavailable] = useState(false);
-  // 위쪽 막대 +로 연 만들기 창을 닫으면 연 요소로, 사라졌으면 머리의 만들기 버튼·위쪽 막대 +로 초점을 돌려준다.
-  const createAreaRef = useRef<HTMLDivElement>(null);
-  const createOpenerRef = useRef<HTMLElement | null>(null);
-  const lessonFocusFrameRef = useRef(0);
   const narrow = useNarrowViewport();
   const dockable = useDockableViewport();
   // 월·주 탭이 함께 가리키는 달력 패널 id(두 값이 같은 FullCalendar를 쓴다).
@@ -304,7 +266,6 @@ export function CalendarSection({
       : undefined;
   const canManageLessons = workspaceRole === "admin"
     && (allStudents ? (studentChoices?.length ?? 0) > 0 : studentId.trim().length > 0);
-  const canQuickCreateToday = hasNoteTarget || isStudentWorkspace || canManageLessons;
   const isCalendarFamily = CALENDAR_FAMILY_VIEWS.has(activeTab);
   // 관리자 머리의 주 버튼은 "레슨 예약" 하나다. 노트는 칸 선택의 빠른 만들기와 더 보기 메뉴가 맡는다.
   const canShowCreateMenu = workspaceRole === "admin"
@@ -324,32 +285,6 @@ export function CalendarSection({
       const section = params.get("section");
       setCalendarPreset(resolveCalendarPreset(params.get("preset")));
       setAllItemsInitialType(resolveUnifiedItemType(params.get("type")));
-      // 위쪽 막대의 +: 이 화면 주소일 때만 받는다. 주소에서 지우는 일은 화면이 그린 뒤에 한다.
-      const create = params.get("create");
-      const rememberCreateOpener = (kind: CreateRequest["kind"]) => {
-        const active = document.activeElement;
-        const opener = active instanceof HTMLElement && active !== document.body ? active : null;
-        // 레슨 예약 대화상자는 열 때 초점이 있던 요소로 초점을 돌려준다. 연 요소가 없으면(주소로 바로 들어옴)
-        // 돌아갈 버튼에 먼저 초점을 둔다. 빠른 만들기는 닫을 때 이 화면이 직접 돌려준다.
-        createOpenerRef.current = kind === "lesson"
-          ? focusFirstAvailable([opener, ...findCreateReturnTargets(createAreaRef.current, kind)])
-          : opener;
-      };
-      if (section === workspaceSection && create === "lesson" && canManageLessons) {
-        // 다음 정시로 시작 시각을 채운다(AdminSchedule 빠른 만들기처럼 시작 시각이 보이게).
-        rememberCreateOpener(create);
-        setLessonDefaultStart(toKstDateTimeInputValue(nextFullHour()));
-        setLessonDialogOpen(true);
-        setCreateRequest({ kind: create });
-      } else if (section === workspaceSection && create === "today" && canQuickCreateToday) {
-        rememberCreateOpener(create);
-        setTodayQuickCreate(createDaySelection(toKstDateInputValue(new Date())));
-        setCreateRequest({ kind: create });
-      } else if (section === workspaceSection && (create === "lesson" || create === "today")) {
-        // 열 수 없는 만들기(학생이 없는 관리자의 레슨 예약 등)도 뒤로 가기에 남지 않게 주소에서 지우고 이유를 알린다.
-        if (create === "lesson" && workspaceRole === "admin") setLessonUnavailable(true);
-        setCreateRequest({ kind: create });
-      }
       if (fromUrl && resolvedFromUrl === fromUrl) {
         setActiveTab(resolvedFromUrl);
         return;
@@ -380,38 +315,7 @@ export function CalendarSection({
     restore();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [calendarTabStorageKey, canManageLessons, canQuickCreateToday, isActive, workspaceRole, workspaceSection]);
-
-  useEffect(() => () => cancelAnimationFrame(lessonFocusFrameRef.current), []);
-
-  // 레슨 예약 대화상자는 닫히면 연 요소로 초점을 돌려준다. 그 요소가 사라져 초점이 문서로 떨어졌을 때만
-  // 머리의 레슨 예약 버튼(좁은 화면은 위쪽 막대 +)으로 옮긴다. 닫는 동안에는 초점이 대화상자 안에 남아 있어 기다린다.
-  const settleLessonDialogFocus = () => {
-    let frames = 0;
-    const check = () => {
-      const active = document.activeElement;
-      if (active instanceof Element && active.closest('[role="dialog"]') && frames < 60) {
-        frames += 1;
-        lessonFocusFrameRef.current = requestAnimationFrame(check);
-        return;
-      }
-      if (!active || active === document.body) {
-        focusFirstAvailable(findCreateReturnTargets(createAreaRef.current, "lesson"));
-      }
-    };
-    cancelAnimationFrame(lessonFocusFrameRef.current);
-    lessonFocusFrameRef.current = requestAnimationFrame(check);
-  };
-
-  // 만들기 창을 연 뒤 뒤로 가기에 다시 열리지 않게 주소의 create 값을 지운다. 같은 이동에서 관리자 학생이
-  // 바뀌어 화면이 새로 마운트되면, 이 정리가 돌기 전에 새 화면이 같은 값을 다시 읽어 연다.
-  useEffect(() => {
-    if (!createRequest) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("create")) return;
-    url.searchParams.delete("create");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [createRequest]);
+  }, [calendarTabStorageKey, isActive, workspaceRole, workspaceSection]);
 
   // 탭 변경 시 영속화
   const handleTabChange = (value: string) => {
@@ -539,7 +443,6 @@ export function CalendarSection({
                 headerSlot={headerSlot}
                 calendarPanelId={calendarPanelId}
                 allNotesHref={allNotesHref}
-                createAreaRef={createAreaRef}
               >
                 {canShowCreateMenu ? (
                   <CreateEntryDropdown
@@ -589,24 +492,6 @@ export function CalendarSection({
                 <p className="mx-5 mt-3 text-xs text-muted-foreground md:mx-0 md:mt-0" role="status">학생 일정을 불러오는 중입니다.</p>
               ) : null}
               {scopeNotice ? <CalendarScope>{scopeNotice}</CalendarScope> : null}
-              {lessonUnavailable && !canManageLessons ? (
-                <div className="mx-5 mt-3 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-touch bg-sidebar py-1.5 pl-3.5 pr-2 md:mx-0 md:mt-0" role="status">
-                  <p className="min-w-0 text-ui text-foreground">등록된 수강생이 없습니다. 수강생을 추가하면 레슨을 예약할 수 있습니다.</p>
-                  <span className="flex items-center gap-1">
-                    <Link href="/dashboard/admin/students/new" className={buttonClassName({ variant: "outline", size: "sm", className: "h-11 md:h-7" })}>
-                      첫 수강생 추가하기
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setLessonUnavailable(false)}
-                      aria-label="알림 닫기"
-                      className="inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-7"
-                    >
-                      <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    </button>
-                  </span>
-                </div>
-              ) : null}
               {loadError ? (
                 <div className="mx-5 mt-3 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-touch bg-destructive-muted py-1.5 pl-3.5 pr-2 md:mx-0 md:mt-0" role="alert">
                   <p className="flex items-center gap-2 text-ui text-destructive">
@@ -719,43 +604,6 @@ export function CalendarSection({
             />
           ) : null}
         </CalendarTabs>
-
-        {/* 위쪽 막대 +: 오늘 빠른 만들기(학생) */}
-        {todayQuickCreate ? (
-          <CalendarQuickCreate
-            selection={todayQuickCreate}
-            anchor={null}
-            options={quickCreate}
-            onCreated={(item) => onAddItem?.(item)}
-            onClose={() => {
-              setTodayQuickCreate(null);
-              const opener = createOpenerRef.current;
-              createOpenerRef.current = null;
-              // 모달 시트가 초점을 가두고 있으면 해제된 직후 한 번 더 돌려준다.
-              const restore = () => focusFirstAvailable([opener, ...findCreateReturnTargets(createAreaRef.current, "today")]);
-              if (!restore()) requestAnimationFrame(restore);
-            }}
-          />
-        ) : null}
-
-        {/* 위쪽 막대 +: 레슨 예약(관리자) */}
-        {canManageLessons ? (
-          <LessonScheduleDialog
-            open={lessonDialogOpen}
-            onOpenChange={(nextOpen) => {
-              setLessonDialogOpen(nextOpen);
-              if (nextOpen) return;
-              createOpenerRef.current = null;
-              settleLessonDialogFocus();
-            }}
-            studentId={studentId}
-            spaceLabel={spaceLabel}
-            defaultStart={lessonDefaultStart}
-            onSuccess={(item) => onAddItem?.(item)}
-            studentChoices={allStudents ? studentChoices : undefined}
-            groupChoices={groupChoices}
-          />
-        ) : null}
 
         {/* Q&A 작성 슬라이드 패널 */}
         {canCreateQna ? (

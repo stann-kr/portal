@@ -93,7 +93,7 @@ export default async function AdminAllNotesPage({
 
   return (
     <>
-      <MobileTopBar title="노트" action={newNote} />
+      <MobileTopBar title="노트" create />
       {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
       <RouteAutoRefresh />
       {/* 서버에서 확인한 학생 한 명만 구독한다. 전체 화면에서는 학생 수만큼 연결을 만들지 않는다. */}

@@ -21,12 +21,13 @@ import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
 import { getExternalCalendarConnectionSummary } from "@/lib/actions/externalCalendars";
 import {
   firstSearchValue,
-  legacyPortalSectionRedirect,
+  portalSearchString,
   resolvePortalDeepLink,
   resolvePortalLocation,
   resolveStudentDeepLink,
   type PortalSearchParams,
 } from "@/lib/portal-location";
+import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
 import { getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 import { getMyHomeLessonGroup } from "@/lib/actions/lessonGroups";
 import { tagStudentGroupLessons } from "@/lib/group-lesson-items";
@@ -39,7 +40,8 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
   const session = await getActiveAuthSession();
   if (session?.user?.role !== "student") redirect("/dashboard/admin");
   const params = await searchParams;
-  const legacyRedirect = legacyPortalSectionRedirect(params);
+  // 예전 구역 주소(커뮤니티·공지)와 예전 위쪽 막대 +의 `create`는 proxy가 먼저 넘긴다. 여기는 그 뒤의 안전망이다.
+  const legacyRedirect = legacyRedirectTarget({ role: "student", pathname: "/dashboard/student", search: portalSearchString(params) });
   if (legacyRedirect) redirect(legacyRedirect);
   const initialLocation = resolvePortalLocation("student", params);
 

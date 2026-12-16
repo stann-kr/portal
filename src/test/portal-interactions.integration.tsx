@@ -6,7 +6,6 @@ import type { Editor } from "@tiptap/core";
 import * as Y from "yjs";
 import type { ReactPlayerProps } from "react-player/types";
 import { resolvePortalLocation } from "@/lib/portal-location";
-import { formatKstDateLabel, toKstDateInputValue } from "@/lib/date-input";
 import { resolveAllStudentsItemsQuery } from "@/lib/unified-items-query";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
@@ -1520,40 +1519,15 @@ test("admin schedule deep link opens that student's lesson once and drops it for
   assert.notEqual(calendarTitle(), deepLinkTitle, "알림의 날짜로 다시 가지 않는다");
 });
 
-test("top bar + opens today's quick create or lesson booking once and clears the create address", async (context) => {
+test("예전 위쪽 막대 + 주소(create=)는 캘린더에서 만들기 창을 열지 않는다(서버가 create를 빼고 넘긴다)", async (context) => {
   browser.history.replaceState({}, "", "/dashboard/student?section=workspace&view=calendar&create=today");
   const student = await render(context, <StudentPortalClient
     initialLocation={resolvePortalLocation("student", { section: "workspace", view: "calendar" })}
     announcements={[]} unifiedItems={[]} curriculumModules={[]} assignments={[]}
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />);
-  const sheet = browser.document.querySelector('[role="dialog"]');
-  assert.ok(sheet, "오늘 날짜 빠른 만들기가 열린다");
-  assert.equal(sheet.querySelector("h2")?.textContent, formatKstDateLabel(toKstDateInputValue()));
-  assert.equal(sheet.querySelector('[role="radio"][aria-checked="true"]')?.textContent, "노트", "하루 칸처럼 노트부터 고른다");
-  assert.equal(new URLSearchParams(browser.location.search).get("create"), null, "뒤로 가기에 다시 열리지 않게 주소에서 지운다");
-  assert.equal(new URLSearchParams(browser.location.search).get("view"), "calendar");
-  await act(async () => { button("빠른 만들기 닫기").click(); });
-  await settle();
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.equal(browser.document.activeElement, button("새로 만들기"), "주소로 바로 연 창을 닫으면 머리의 만들기 버튼으로 초점이 간다");
-  // 위쪽 막대 +처럼 초점을 가진 요소로 열면 닫을 때 그 요소로, 그 요소가 사라졌으면 머리의 만들기 버튼으로 돌아간다.
-  const topBarPlus = browser.document.createElement("a");
-  topBarPlus.href = "/dashboard/student?section=workspace&create=today";
-  topBarPlus.textContent = "오늘 만들기";
-  browser.document.body.append(topBarPlus);
-  context.after(() => topBarPlus.remove());
-  for (const removeOpener of [false, true]) {
-    topBarPlus.focus();
-    await act(async () => { navigateWithinPage("/dashboard/student?section=workspace&view=calendar&create=today"); });
-    await settle();
-    assert.ok(browser.document.querySelector('[role="dialog"]'), "같은 화면 안의 이동으로도 다시 열린다");
-    if (removeOpener) topBarPlus.remove();
-    await act(async () => { button("빠른 만들기 닫기").click(); });
-    await settle();
-    assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-    assert.equal(browser.document.activeElement, removeOpener ? button("새로 만들기") : topBarPlus);
-  }
+  assert.ok(button("새로 만들기"), "만들기는 머리의 버튼(넓은 화면)과 셸의 + 만들기가 맡는다");
   await act(async () => student.unmount());
   await settle();
 
@@ -1563,33 +1537,9 @@ test("top bar + opens today's quick create or lesson booking once and clears the
     adminId="admin" qnaThreads={[]} pendingAssignments={[]} referenceTime={new Date()}
     students={[{ id: "student", email: "student@example.test", displayName: "학생", createdAt: null, currentModule: null, nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0 }]}
   />);
-  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  // 같은 화면 안의 이동(pushState + popstate)으로도 열린다.
   await act(async () => { navigateWithinPage("/dashboard/admin?section=schedule&create=lesson&student=student"); });
   await settle();
-  const dialog = browser.document.querySelector('[role="dialog"]');
-  assert.match(dialog?.textContent ?? "", /레슨 예약/u);
-  assert.ok(browser.document.getElementById("lesson-schedule-start"));
-  assert.equal(new URLSearchParams(browser.location.search).get("create"), null);
-  await escape();
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.equal(browser.document.activeElement, button("레슨 예약"), "연 요소가 없으면 머리의 레슨 예약 버튼으로 초점이 간다");
-  const lessonPlus = browser.document.createElement("a");
-  lessonPlus.href = "/dashboard/admin?section=schedule&create=lesson";
-  lessonPlus.textContent = "레슨 예약하기";
-  browser.document.body.append(lessonPlus);
-  lessonPlus.focus();
-  await act(async () => { navigateWithinPage("/dashboard/admin?section=schedule&create=lesson&student=student"); });
-  await settle();
-  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /레슨 예약/u);
-  lessonPlus.remove();
-  await escape();
-  await settle();
-  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.equal(browser.document.activeElement, button("레슨 예약"), "연 요소가 사라졌으면 머리의 레슨 예약 버튼으로 돌아간다");
-  await act(async () => { browser.dispatchEvent(new browser.PopStateEvent("popstate")); });
-  await settle();
-  assert.equal(browser.document.querySelector('[role="dialog"]'), null, "같은 주소로 돌아와도 다시 열리지 않는다");
 });
 
 test("student calendar docks item detail beside the calendar column instead of a modal", async (context) => {
@@ -1675,23 +1625,6 @@ test("월·주 tabs control the always-mounted calendar panel without remounting
   await press("일별");
   assert.ok(panel.hasAttribute("hidden"), "다른 보기에서는 달력 패널을 숨긴다");
   assert.equal(panel.querySelector(".fc"), calendarRoot);
-});
-
-test("top bar lesson booking without any student clears the create address and explains why", async (context) => {
-  browser.history.replaceState({}, "", "/dashboard/admin?section=work");
-  await render(context, <AdminPortalClient
-    initialUnifiedItems={[]}
-    adminId="admin" qnaThreads={[]} pendingAssignments={[]} referenceTime={new Date()} students={[]}
-  />);
-  await act(async () => { navigateWithinPage("/dashboard/admin?section=schedule&create=lesson"); });
-  await settle();
-  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.equal(new URLSearchParams(browser.location.search).get("create"), null, "열 수 없는 만들기도 주소에서 지운다");
-  const notice = [...browser.document.querySelectorAll('[role="status"]')].find((element) => /등록된 수강생이 없습니다/u.test(element.textContent ?? ""));
-  assert.ok(notice, "학생이 없어 레슨을 예약할 수 없다고 알린다");
-  assert.ok(notice.querySelector('a[href="/dashboard/admin/students/new"]'));
-  await press("알림 닫기");
-  assert.equal([...browser.document.querySelectorAll('[role="status"]')].some((element) => /등록된 수강생이 없습니다/u.test(element.textContent ?? "")), false);
 });
 
 test("portal deep links render their section, view and selected student before hydration", async (context) => {

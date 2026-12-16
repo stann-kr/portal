@@ -8,8 +8,10 @@ export function resolveStudentDetailTab(value: string | null | undefined): Stude
     : "overview";
 }
 
+/** 학생 상세의 그 탭 주소. 노트 탭은 학생 노트 화면이 정식 주소다(예전 `?tab=notes`는 proxy가 넘긴다). */
 export function buildAdminStudentDetailHref(studentId: string, tab: StudentDetailTab): string {
-  return `/dashboard/admin/students/${encodeURIComponent(studentId)}?tab=${tab}`;
+  const base = `/dashboard/admin/students/${encodeURIComponent(studentId)}`;
+  return tab === "notes" ? `${base}/notes` : `${base}?tab=${tab}`;
 }
 
 /** 디깅 피드백 한 날의 id(학생 디깅 화면·관리자 학생 상세 디깅 탭). 알림과 관리자 디깅 화면이 이 자리로 바로 간다. */

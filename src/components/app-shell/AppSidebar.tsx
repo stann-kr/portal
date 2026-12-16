@@ -30,9 +30,7 @@ import {
   type MobileTopBarConfig,
 } from "./navigation";
 
-type TopBarOverride = Partial<Omit<MobileTopBarConfig, "action">> & {
-  /** 주소 기본 행동을 바꾼다. null이면 이 화면에서는 오른쪽 + 행동을 숨긴다. */
-  action?: MobileTopBarConfig["action"] | null;
+type TopBarOverride = Partial<MobileTopBarConfig> & {
   /** 위쪽 막대 오른쪽에 화면이 직접 두는 조작(더 보기 메뉴·저장 상태 등). */
   actions?: ReactNode;
   /** 제목 자리를 비우고 오른쪽 조작만 둘 때(노트 편집처럼) true. */
@@ -49,23 +47,20 @@ const TopBarContext = createContext<((override: TopBarOverride | null) => void) 
  */
 export function MobileTopBar(props: TopBarOverride) {
   const setOverride = useContext(TopBarContext);
-  const { title, back, action, actions, hideTitle, titleSlot } = props;
+  const { title, back, create, actions, hideTitle, titleSlot } = props;
   const backHref = back?.href;
   const backLabel = back?.label;
-  const actionHref = action?.href;
-  const actionLabel = action?.label;
-  const actionHidden = action === null;
   useLayoutEffect(() => {
     if (!setOverride) return;
     setOverride({
       title,
       back: backHref && backLabel ? { href: backHref, label: backLabel } : undefined,
-      action: actionHidden ? null : actionHref && actionLabel ? { href: actionHref, label: actionLabel } : undefined,
+      create,
       actions,
       hideTitle,
       titleSlot,
     });
-  }, [setOverride, title, backHref, backLabel, actionHidden, actionHref, actionLabel, actions, hideTitle, titleSlot]);
+  }, [setOverride, title, backHref, backLabel, create, actions, hideTitle, titleSlot]);
   useLayoutEffect(() => () => setOverride?.(null), [setOverride]);
   return null;
 }
@@ -357,7 +352,8 @@ export function ShellTopBar({ role, override, pending, create }: {
     resolveCommunityBoardType(location.searchParams.get("boardType")),
     Boolean(normalizeDocumentSearchQuery(location.searchParams.get("q") ?? undefined)),
   ) : null;
-  const action = override?.action === null || board?.canWrite === false ? undefined : override?.action ?? routeTopBar.action;
+  // 화면이 정하면(true·false) 그 값, 아니면 주소 기본값. 커뮤니티 게시판에 쓸 수 없으면 숨긴다.
+  const showCreate = board?.canWrite === false ? false : override?.create ?? routeTopBar.create ?? false;
   const editor = kind === "note" || kind === "guide-edit";
   const student = kind === "student-detail" || kind === "student-notes";
   const titlePending = student || kind === "archived-detail" || kind === "post";
@@ -406,8 +402,8 @@ export function ShellTopBar({ role, override, pending, create }: {
             {menuPending || kind === "note" ? <span className={TOPBAR_BUTTON}><SkeletonBar className="h-2 w-5" /></span> : null}
           </span>
         ) : null}
-        {/* 오른쪽 +는 화면마다 다른 곳으로 가지 않고 "+ 만들기" 목록을 연다. 화면이 +를 숨기면(null) 두지 않는다. */}
-        {action ? create ?? <CreateMenuPlaceholder variant="topbar" /> : null}
+        {/* 오른쪽 +는 화면마다 다른 곳으로 가지 않고 "+ 만들기" 목록을 연다. 화면이 +를 숨기면(false) 두지 않는다. */}
+        {showCreate ? create ?? <CreateMenuPlaceholder variant="topbar" /> : null}
       </div>
     </header>
   );

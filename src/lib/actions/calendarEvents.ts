@@ -96,7 +96,6 @@ export async function createCalendarEvent(
 
   // 일정 주인 학생에게 원격 캘린더 매핑이 있으면 best-effort로 보낸다(실패해도 생성은 성공).
   await schedulePushStudentCalendarChanges(session.user.id!);
-  revalidatePath("/dashboard/calendar");
   revalidatePath("/dashboard/student");
   return {
     id,
@@ -190,7 +189,6 @@ async function writeOwnCalendarEventPatch(
   if (!saved) return { ok: false, error: "일정을 찾을 수 없습니다." };
 
   await schedulePushStudentCalendarChanges(userId);
-  revalidatePath("/dashboard/calendar");
   revalidatePath("/dashboard/student");
   return { ok: true, value: toCreatedCalendarEvent(eventId, saved) };
 }
@@ -305,7 +303,6 @@ export async function deleteCalendarEvent(eventId: string, studentId?: string) {
   ]);
 
   await schedulePushStudentCalendarChanges(ownerId);
-  revalidatePath("/dashboard/calendar");
   revalidatePath("/dashboard/student");
   if (ownerId !== session.user.id) revalidatePath("/dashboard/admin");
 }

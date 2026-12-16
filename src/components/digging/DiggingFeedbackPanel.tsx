@@ -55,9 +55,21 @@ function FeedbackBody({ feedback }: { feedback: DiggingFeedback }) {
   );
 }
 
+/**
+ * 다른 화면(관리자 디깅·알림·홈 "오늘 할 것")에서 날짜 자리(`#digging-day-날짜`)로 왔으면 그 줄을 보이게 한다.
+ * 브라우저의 자체 hash 이동은 목록이 그려지기 전에 끝나 맨 위에 머무르므로 화면이 붙은 뒤 한 번 더 옮긴다.
+ */
+function useScrollToHashOnMount() {
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash) document.getElementById(hash)?.scrollIntoView({ block: "start" });
+  }, []);
+}
+
 /** 학생 디깅 화면: Stann이 남긴 피드백. 없으면 아무것도 그리지 않는다. */
 export function DiggingFeedbackList({ feedbacks }: { feedbacks: DiggingFeedback[] }) {
   const headingId = useId();
+  useScrollToHashOnMount();
   if (feedbacks.length === 0) return null;
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -92,11 +104,7 @@ export function DiggingFeedbackPanel({
   const deleteConfirm = useConfirmAction<string>();
   useBusyNavigationGuard(isDeleting);
 
-  // 다른 화면(관리자 디깅·알림)에서 날짜 자리로 왔으면 그 줄을 보이게 한다.
-  useEffect(() => {
-    const hash = window.location.hash.slice(1);
-    if (hash) document.getElementById(hash)?.scrollIntoView({ block: "start" });
-  }, []);
+  useScrollToHashOnMount();
 
   const remove = (day: DiggingDay) => {
     if (!day.feedback) return;
