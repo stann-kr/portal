@@ -15,6 +15,7 @@ import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
 import { getSubmissionReviewStatus } from "@/lib/assignment-submission";
 import { formatKst } from "@/lib/kst-format";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 const TIME = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
 
@@ -24,7 +25,7 @@ export function formatReviewedAt(value: Date | string): string {
 }
 
 function StatusDot({ className }: { className: string }) {
-  return <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${className}`} />;
+  return <span aria-hidden="true" className={`size-1.5 shrink-0 ${className}`} />;
 }
 
 export function AssignmentReviewStatusRow({
@@ -76,7 +77,7 @@ export function AssignmentReviewStatusRow({
               onClick={() => change(false)}
               disabled={isPending}
               aria-busy={isPending || undefined}
-              className="inline-flex h-11 items-center rounded-md px-2.5 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
+              className="inline-flex h-11 items-center bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
             >
               확인 취소
             </button>
@@ -100,14 +101,14 @@ export function AssignmentReviewStatusRow({
           </>
         )}
       </div>
-      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+      {error ? <AdminErrorText role="alert" className="text-xs">{error}</AdminErrorText> : null}
     </div>
   );
 }
 
 export function AssignmentAcknowledgedNotice({ reviewedAt }: { reviewedAt: Date | string }) {
   return (
-    <section aria-label="Stann 확인" className="flex flex-col gap-2.5 rounded-lg border border-muted bg-sidebar p-4">
+    <section aria-label="Stann 확인" className="flex flex-col gap-2.5 bg-panel p-4">
       <p className="inline-flex items-center gap-2 text-body font-medium">
         <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         Stann이 확인했습니다 · {formatKst(reviewedAt, { month: "long", day: "numeric" })}
@@ -136,16 +137,16 @@ export function QueueNextBar({ queueNext, kind = "assignment" }: { queueNext: Qu
   return (
     <nav
       aria-label={labels.nav}
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border px-4 py-3.5 md:max-w-[760px]"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-panel px-4 py-3 md:max-w-[760px]"
     >
       {queueNext.next ? (
         <>
           <span className="text-ui text-secondary-foreground">
-            {labels.remaining} <span className="font-mono tabular-nums">{queueNext.remaining}</span>건
+            {labels.remaining} <span className="font-mono tabular-nums text-foreground">{queueNext.remaining}</span>건
           </span>
           <Link
             href={queueNext.next.href}
-            className="inline-flex h-11 min-w-0 items-center gap-1.5 rounded-md bg-primary px-3 text-ui font-medium text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none md:h-8"
+            className="inline-flex h-11 min-w-0 items-center gap-1.5 bg-primary px-3 text-ui font-medium text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none md:h-8"
           >
             <span className="truncate">다음: {queueNext.next.label}</span>
             <ArrowRight className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -154,8 +155,8 @@ export function QueueNextBar({ queueNext, kind = "assignment" }: { queueNext: Qu
       ) : (
         <span className="text-ui text-secondary-foreground">
           {labels.done} ·{" "}
-          <Link href={queueNext.queueHref} className="inline-flex h-11 items-center underline underline-offset-[3px] hover:text-foreground md:h-auto">
-            업무함으로
+          <Link href={queueNext.queueHref} className="inline-flex h-11 items-center gap-1 font-medium text-foreground hover:text-secondary-foreground md:h-auto">
+            업무함으로 <span aria-hidden="true">→</span>
           </Link>
         </span>
       )}

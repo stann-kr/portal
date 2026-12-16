@@ -83,13 +83,13 @@ export function RecordingDock({
     >
       <section
         aria-label="수업 녹음"
-        className="pointer-events-auto flex w-full max-w-[720px] flex-col gap-2 rounded-lg border border-border bg-background/95 p-2 shadow-lg backdrop-blur"
+        className="pointer-events-auto flex w-full max-w-[720px] flex-col gap-2 bg-panel p-2 shadow-floating"
       >
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex min-h-9 items-center gap-2 rounded-sm px-2 text-left text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-9 items-center gap-2 px-2 text-left text-ui hover:bg-muted touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Headphones className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">

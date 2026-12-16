@@ -8,6 +8,7 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setNoteStudentReadOnly } from "@/lib/actions/noteStudentAccess";
 import { cn } from "@/lib/utils";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 const OPTIONS = [
   { readOnly: false, label: "함께 쓰기" },
@@ -49,14 +50,14 @@ export function NoteStudentAccessControl({
   return (
     <section aria-labelledby={`${id}-label`} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h3 id={`${id}-label`} className="text-xs font-medium text-muted-foreground">학생 편집</h3>
-        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} className="grid grid-cols-2 rounded-md bg-muted p-0.5 text-ui">
+        <h3 id={`${id}-label`} className="label-ko text-muted-foreground">학생 편집</h3>
+        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} className="grid grid-cols-2 gap-0.5 text-ui">
           {OPTIONS.map((option) => (
             <label
               key={option.label}
               className={cn(
-                "flex min-h-8 cursor-pointer items-center justify-center rounded-sm px-2.5 text-muted-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                readOnly === option.readOnly && "bg-foreground text-background",
+                "flex min-h-8 cursor-pointer items-center justify-center px-2.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                readOnly === option.readOnly ? "bg-foreground font-medium text-background" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
                 pending && "cursor-wait",
               )}
             >
@@ -77,9 +78,9 @@ export function NoteStudentAccessControl({
           ? `${isGroup ? "그룹 멤버는" : "학생은"} 읽기만 해요. 쓰는 내용은 실시간으로 보여요.`
           : `${isGroup ? "그룹 멤버도" : "학생도"} 이 노트를 함께 고칠 수 있어요.`}
       </p>
-      <p role="status" aria-live="polite" className={cn("text-xs text-destructive", !error && "sr-only")}>
+      <AdminErrorText role="status" aria-live="polite" className={cn("text-xs", !error && "sr-only")}>
         {error ?? ""}
-      </p>
+      </AdminErrorText>
     </section>
   );
 }

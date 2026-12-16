@@ -14,6 +14,7 @@ import { dayNumberFromKey } from "@/lib/assignment-recurrence";
 import { htmlToPlainText } from "@/lib/assignment-submission";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 export { formatMemoDate, shiftMemoDateKey };
 
@@ -82,7 +83,7 @@ export function DatedInstructorMemos({
 
   return (
     <section aria-labelledby="dated-memo-heading" className="@container mt-8 flex max-w-[880px] flex-col gap-3">
-      <h2 id="dated-memo-heading" className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
+      <h2 id="dated-memo-heading" className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
         <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
         날짜별 메모
         <span className="font-normal text-muted-foreground">· 나만 보기</span>
@@ -100,7 +101,7 @@ export function DatedInstructorMemos({
               type="date"
               value={date}
               onChange={(event) => open(event.target.value)}
-              className="h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" size="icon" variant="ghost" aria-label="다음 날" onClick={() => open(shiftMemoDateKey(date, 1))}>
@@ -116,12 +117,12 @@ export function DatedInstructorMemos({
               aria-pressed={key === date}
               className={cn(
                 "inline-flex h-8 items-center gap-1 touch:min-h-11 touch:min-w-11 bg-muted px-3 text-xs tabular-nums text-secondary-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                "aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background",
+                "aria-pressed:bg-foreground aria-pressed:font-medium aria-pressed:text-background",
               )}
             >
               {key === today ? "오늘" : formatMemoDate(key)}
               {key !== today && lessonDates.includes(key) ? <span className="sr-only">레슨</span> : null}
-              {memoDates.has(key) ? <span aria-label="메모 있음" className="size-1.5 rounded-full bg-current opacity-70" /> : null}
+              {memoDates.has(key) ? <span aria-label="메모 있음" className="size-1.5 bg-current opacity-70" /> : null}
             </button>
           ))}
         </div>
@@ -140,26 +141,26 @@ export function DatedInstructorMemos({
             onSaved={handleSaved}
           />
         ) : loadError ? (
-          <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-border p-3 text-ui">
-            <span>{loadError}</span>
+          <div role="alert" className="flex items-center justify-between gap-2 bg-destructive-muted p-3 text-ui">
+            <AdminErrorText>{loadError}</AdminErrorText>
             <Button type="button" size="sm" variant="outline" onClick={() => open(date)}>다시 열기</Button>
           </div>
         ) : (
-          <div className="h-[140px] animate-pulse rounded-md border border-border bg-muted/40" />
+          <div className="h-[140px] animate-pulse bg-muted/60 motion-reduce:animate-none" />
         )}
       </div>
 
       {list.length > 0 ? (
-        <ul aria-label="메모 남긴 날짜" className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul aria-label="메모 남긴 날짜" className="flex flex-col">
           {list.map((item) => (
-            <li key={item.date}>
+            <li key={item.date} className="even:bg-row">
               <button
                 type="button"
                 onClick={() => open(item.date)}
                 aria-current={item.date === date ? "date" : undefined}
-                className="flex min-h-11 w-full items-baseline gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=date]:bg-muted"
+                className="flex min-h-11 w-full items-baseline gap-3 px-3.5 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=date]:bg-selected"
               >
-                <span className="w-[5.5rem] shrink-0 text-xs font-medium tabular-nums text-secondary-foreground">
+                <span className="label-ko w-[5.5rem] shrink-0 text-secondary-foreground">
                   {formatMemoDate(item.date)}
                 </span>
                 <span className="line-clamp-2 min-w-0 break-words text-ui @min-[600px]:line-clamp-1 text-muted-foreground">{memoExcerpt(item.contentHtml) || "내용 없음"}</span>

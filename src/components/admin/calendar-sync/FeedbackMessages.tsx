@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
 
 const MESSAGE_CLASS = "text-ui empty:hidden md:text-xs";
 
@@ -21,7 +22,7 @@ export function FeedbackMessages({ id, error, success }: { id: string; error?: s
       <p id={id} role="status" aria-live="polite" aria-atomic="true" className={cn(MESSAGE_CLASS, "text-success")}>
         {error ? "" : (success ?? "")}
       </p>
-      <p id={feedbackErrorId(id)} role="alert" className={cn(MESSAGE_CLASS, "text-destructive")}>
+      <p id={feedbackErrorId(id)} role="alert" className={cn(MESSAGE_CLASS, ADMIN_ERROR_MARK_CLASS)}>
         {error ?? ""}
       </p>
     </>

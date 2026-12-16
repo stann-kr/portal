@@ -60,7 +60,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
       {student.lessonAt ? (
         <span className="font-mono text-xs tabular-nums opacity-70">{formatKstClock(student.lessonAt)}</span>
       ) : null}
-      {student.hasMemo ? <span aria-label="메모 있음" className="size-1.5 rounded-full bg-current opacity-70" /> : null}
+      {student.hasMemo ? <span aria-label="메모 있음" className="size-1.5 bg-current opacity-70" /> : null}
     </Link>
   );
 
@@ -81,7 +81,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
               <div className="flex flex-wrap items-center gap-1.5 touch:gap-2">
                 {lessonStudents.map(chip)}
                 {lessonStudents.length > 0 && otherStudents.length > 0 ? (
-                  <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
+                  <span aria-hidden="true" className="w-2" />
                 ) : null}
                 {otherStudents.map(chip)}
               </div>
@@ -93,14 +93,14 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
             {selected && memo ? (
               <section aria-labelledby="admin-memo-editor-heading" className="flex max-w-[880px] flex-col gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 id="admin-memo-editor-heading" className="text-body font-semibold">
+                  <h2 id="admin-memo-editor-heading" className="text-body font-medium">
                     {selected.label} · {formatMemoDate(date)}
                   </h2>
                   <Link
                     href={buildAdminStudentDetailHref(selected.id, "overview")}
-                    className="inline-flex items-center text-xs text-secondary-foreground underline-offset-4 touch:min-h-11 hover:text-foreground hover:underline"
+                    className="inline-flex items-center gap-1 text-ui text-secondary-foreground touch:min-h-11 hover:text-foreground"
                   >
-                    학생 상세
+                    학생 상세 <span aria-hidden="true">→</span>
                   </Link>
                 </div>
                 <InstructorMemoEditor

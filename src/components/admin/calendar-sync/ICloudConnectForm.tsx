@@ -39,7 +39,7 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
   const resultId = "icloud-connect-result";
 
   return (
-    <form action={inactive ? undefined : formAction} aria-labelledby="icloud-connect-heading" className="flex flex-col gap-3 border-t border-border pt-4">
+    <form action={inactive ? undefined : formAction} aria-labelledby="icloud-connect-heading" className="flex flex-col gap-3 bg-panel p-4">
       <div className="flex flex-col gap-0.5">
         <h3 id="icloud-connect-heading" className="text-body font-medium text-foreground">iCloud 캘린더</h3>
         <p id={helpId} className="text-ui text-muted-foreground md:text-xs">
@@ -48,9 +48,9 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
             href="https://appleid.apple.com"
             target="_blank"
             rel="noreferrer"
-            className="text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="font-medium text-foreground hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            appleid.apple.com
+            appleid.apple.com<span aria-hidden="true"> ↗</span>
           </a>
           에 로그인해 로그인 및 보안 → 앱 전용 암호에서 새 암호를 만든 뒤 붙여 넣어 주세요. 암호는 암호화해 저장하고 다시 보여 주지 않습니다.
         </p>

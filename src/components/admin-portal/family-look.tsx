@@ -33,3 +33,10 @@ export const ADMIN_LABEL_CLASS = "label-ko text-muted-foreground";
 /** 줄 안의 보조 키 버튼(관리·고치기처럼 작은 행동). 넓은 화면 32px, 터치 44px. */
 export const ADMIN_ROW_KEY_CLASS =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-muted px-3 text-ui font-medium text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 touch:min-h-11 touch:min-w-11";
+
+/**
+ * 비어 있을 때도 DOM에 남아야 하는 오류 줄(role="alert" 자리)에 붙이는 ! 네모. 글자 앞 가상 요소라 읽기 프로그램에는
+ * 읽히지 않는다(content의 대체 글이 빈 값).
+ */
+export const ADMIN_ERROR_MARK_CLASS =
+  "text-destructive before:mr-2 before:inline-flex before:size-4 before:translate-y-[3px] before:items-start before:justify-center before:bg-destructive before:text-[11px] before:font-semibold before:leading-4 before:text-destructive-foreground before:content-['!'_/_'']";
