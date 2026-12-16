@@ -1,6 +1,7 @@
 import { toKstDateInputValue } from "@/lib/date-input";
 import { isSubmissionSettled } from "@/lib/assignment-submission";
 import { ASSIGNMENT_TASK_SUBTYPE, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
+import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 
 export type StudentTodaySummary = {
   nextCue: UnifiedItem | null;
@@ -262,30 +263,43 @@ export function getStudentRecentNotes(
     }));
 }
 
-export type StudentTodoStatus =
-  | "taskOverdue"
-  | "taskDue"
-  | "feedbackReady"
-  | "qnaAnswered"
-  | "feedbackWaiting"
-  | "qnaOpen";
+export type StudentTodoStatus = "taskOverdue" | "taskDue";
 
-export type StudentTodoEntry = {
-  item: UnifiedItem;
-  status: StudentTodoStatus;
-};
+/**
+ * 홈 "오늘 할 것" 한 줄(캔버스 Simplify1216 ④): 낼 과제, 또는 도착한 피드백(과제·디깅)·답변.
+ * 기다리는 쪽(피드백 대기 제출·답변 대기 질문)은 학생이 할 일이 아니어서 두지 않는다.
+ */
+export type StudentTodoEntry =
+  | { kind: "task"; item: UnifiedItem; status: StudentTodoStatus }
+  | { kind: "arrival"; arrival: StudentHomeArrival };
 
-/** 확인할 항목: 낼 과제(마감 지남 → 다가옴) → 도착한 피드백 → 답변된 질문 → 피드백 대기 과제 → 답변 대기 질문 순서. */
-export function getStudentTodoEntries(summary: StudentTodaySummary, limit = 5): StudentTodoEntry[] {
+/** 이 시간 안에 마감되는 과제는 도착한 피드백·답변보다 앞에 둔다. */
+export const NEAR_DUE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * 오늘 할 것 순서: 늦은 과제 → 곧 마감(3일 안) 과제 → 도착한 피드백·답변(실제 도착 시각, 최신 위) → 나머지 낼 과제.
+ * 과제는 마감이 가까운 순이고 마감 없는 과제는 맨 뒤다.
+ */
+export function getStudentTodoEntries(
+  summary: Pick<StudentTodaySummary, "overdueTasks" | "upcomingTasks">,
+  arrivals: readonly StudentHomeArrival[],
+  referenceTime: Date,
+  limit = 6,
+): StudentTodoEntry[] {
+  const now = referenceTime.getTime();
+  const nearDue = (item: UnifiedItem) => {
+    const due = getAssignmentTaskDueAt(item)?.getTime();
+    return due !== undefined && due <= now + NEAR_DUE_MS;
+  };
+  const upcoming = summary.upcomingTasks ?? [];
+  const task = (status: StudentTodoStatus) => (item: UnifiedItem): StudentTodoEntry => ({ kind: "task", item, status });
   return [
-    ...(summary.overdueTasks ?? []).map((item) => ({ item, status: "taskOverdue" as const })),
-    ...(summary.upcomingTasks ?? []).map((item) => ({ item, status: "taskDue" as const })),
-    ...summary.feedbackItems.map((item) => ({ item, status: "feedbackReady" as const })),
-    ...summary.answeredQnaItems.map((item) => ({ item, status: "qnaAnswered" as const })),
-    ...(summary.waitingAssignment
-      ? [{ item: summary.waitingAssignment, status: "feedbackWaiting" as const }]
-      : []),
-    ...summary.openQnaItems.map((item) => ({ item, status: "qnaOpen" as const })),
+    ...(summary.overdueTasks ?? []).map(task("taskOverdue")),
+    ...upcoming.filter(nearDue).map(task("taskDue")),
+    ...[...arrivals]
+      .sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())
+      .map((arrival): StudentTodoEntry => ({ kind: "arrival", arrival })),
+    ...upcoming.filter((item) => !nearDue(item)).map(task("taskDue")),
   ].slice(0, Math.max(0, limit));
 }
 

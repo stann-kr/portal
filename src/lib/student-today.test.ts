@@ -11,8 +11,10 @@ import {
   kstDayKeyToDate,
   toKstDayKey,
   type StudentTodaySummary,
+  type StudentTodoEntry,
 } from "./student-today";
 import type { UnifiedItem } from "./utils/unifiedItemUtils";
+import type { StudentHomeArrival } from "./student-home-arrivals";
 
 function item(
   id: string,
@@ -213,24 +215,23 @@ test("최근 노트는 지난 노트를 최신순으로 먼저, 앞으로의 노
   assert.equal(result[0]?.preview, "");
 });
 
-test("할 일은 피드백 도착 → 답변 완료 → 피드백 대기 → 답변 대기 순서로 최대 5개다", () => {
+test("오늘 할 것은 기다리는 제출·질문을 두지 않고 도착한 피드백(과제·디깅)·답변을 실제 도착 시각순으로 둔다", () => {
+  const arrivals: StudentHomeArrival[] = [
+    { kind: "assignmentFeedback", id: "a-1", title: "믹스셋", arrivedAt: new Date("2026-08-03T00:00:00.000Z") },
+    { kind: "qnaAnswer", id: "q-1", title: "헤드폰 큐", arrivedAt: new Date("2026-08-04T22:00:00.000Z") },
+    { kind: "diggingFeedback", id: "2026-08-01", title: "08.01 디깅", arrivedAt: new Date("2026-08-04T10:00:00.000Z") },
+  ];
   const result = getStudentTodoEntries(summary([
-    item("ready", "ASSIGNMENT", "2026-08-01T00:00:00.000Z", { feedbackCount: 1 }),
     item("waiting", "ASSIGNMENT", "2026-08-02T00:00:00.000Z", { feedbackCount: 0 }),
     item("open-1", "QNA", "2026-08-04T00:00:00.000Z", { subType: "OPEN" }),
-    item("open-2", "QNA", "2026-08-03T00:00:00.000Z", { subType: "OPEN" }),
-    item("open-3", "QNA", "2026-08-02T00:00:00.000Z", { subType: "OPEN" }),
-    item("answered", "QNA", "2026-08-03T00:00:00.000Z", { subType: "ANSWERED" }),
-  ]));
+  ]), arrivals, NOW);
 
-  assert.deepEqual(result.map((entry) => [entry.item.id, entry.status]), [
-    ["ready", "feedbackReady"],
-    ["answered", "qnaAnswered"],
-    ["waiting", "feedbackWaiting"],
-    ["open-1", "qnaOpen"],
-    ["open-2", "qnaOpen"],
-  ]);
+  assert.deepEqual(result.map(entryKey), ["arrival:q-1", "arrival:2026-08-01", "arrival:a-1"]);
 });
+
+function entryKey(entry: StudentTodoEntry): string {
+  return entry.kind === "task" ? `${entry.status}:${entry.item.id}` : `arrival:${entry.arrival.id}`;
+}
 
 test("일정 유형 이름은 외부 캘린더 출처를 레슨으로 오인하지 않는다", () => {
   const external = item("ext", "EVENT", "2026-08-05T00:00:00.000Z", { subType: "LESSON" });
@@ -257,10 +258,13 @@ test("미제출 과제는 피드백 대기로 섞이지 않고 마감 지남 →
   assert.equal(result.waitingAssignment?.id, "waiting");
   assert.deepEqual(result.overdueTasks.map((entry) => entry.id), ["overdue"]);
   assert.deepEqual(result.upcomingTasks.map((entry) => entry.id), ["soon", "no-due"]);
-  assert.deepEqual(getStudentTodoEntries(result).map((entry) => [entry.item.id, entry.status]), [
-    ["overdue", "taskOverdue"],
-    ["soon", "taskDue"],
-    ["no-due", "taskDue"],
-    ["waiting", "feedbackWaiting"],
+  const arrival: StudentHomeArrival = { kind: "diggingFeedback", id: "2026-08-03", title: "08.03 디깅", arrivedAt: new Date("2026-08-04T00:00:00.000Z") };
+  // 늦은 과제 → 3일 안에 마감 → 도착한 피드백 → 나머지(멀리 마감, 마감 없음). 기다리는 제출은 두지 않는다.
+  assert.deepEqual(getStudentTodoEntries(result, [arrival], NOW).map(entryKey), [
+    "taskOverdue:overdue",
+    "taskDue:soon",
+    "arrival:2026-08-03",
+    "taskDue:no-due",
   ]);
+  assert.equal(getStudentTodoEntries(result, [arrival], NOW, 2).length, 2, "개수 제한");
 });

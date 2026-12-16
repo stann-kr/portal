@@ -8,6 +8,7 @@ import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getAnnouncementSummaries } from "@/lib/actions/posts";
 import { getMyUnreadPushNotices } from "@/lib/actions/pushNotices";
 import { getMyUnreadMentions } from "@/lib/actions/mentions";
+import { getMyHomeArrivals } from "@/lib/actions/studentHome";
 import { getUnifiedItems } from "@/lib/actions/unifiedItems";
 import { getMyCurriculum } from "@/lib/actions/curriculum";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
@@ -60,7 +61,7 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
 
   // 병렬 데이터 패치. 게시물은 본문 없이 화면에 필요한 개수만 읽는다.
   const referenceTime = new Date();
-  const [assignmentTasks, announcements, unifiedItems, curriculumModules, rawAssignments, feedbacksMap, externalCalendarConnection, lessonGroup, pushNotices, mentions] =
+  const [assignmentTasks, announcements, unifiedItems, curriculumModules, rawAssignments, feedbacksMap, externalCalendarConnection, lessonGroup, pushNotices, mentions, homeArrivals] =
     await Promise.all([
       assignmentTasksPromise,
       getAnnouncementSummaries(3),
@@ -73,6 +74,8 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
       getMyHomeLessonGroup(referenceTime),
       getMyUnreadPushNotices(),
       getMyUnreadMentions(),
+      // 홈 "오늘 할 것": 실제로 도착한 피드백(과제·디깅)·답변. 읽지 못하면 낼 과제만 보인다.
+      getMyHomeArrivals(referenceTime).catch(() => []),
     ]);
 
   // 과제 피드백 카운트 병합
@@ -96,6 +99,7 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
         announcements={announcements}
         pushNotices={pushNotices}
         mentions={mentions}
+        homeArrivals={homeArrivals}
         openedNoticeId={firstSearchValue(params.notice)}
         unifiedItems={tagStudentGroupLessons(unifiedItems, lessonGroup)}
         curriculumModules={curriculumModules.map((module) => ({

@@ -19,10 +19,11 @@ import { AgendaRow, UpcomingGroup } from "./today/AgendaRow";
 import { formatKstDot } from "@/lib/kst-format";
 import { formatAgendaWhen, formatHomeTime, formatUpcomingDay } from "./today/format";
 import { LEDGER_INLINE_LINK_CLASS, LedgerEmptyRow, POST_ROW_CLASS } from "./today/HomeSection";
-import { CALENDAR_HREF, newNoteHref, TODAY_PATH, TodayLayout } from "./today/TodayLayout";
+import { CALENDAR_HREF, TODAY_PATH, TodayLayout } from "./today/TodayLayout";
 import { PushNoticeCards } from "./today/PushNoticeCards";
 import { MentionCards } from "./today/MentionCards";
 import type { MentionInboxItem } from "@/lib/mention-records";
+import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import { RecentNotesList } from "./today/RecentNotesList";
 import { TodoList } from "./today/TodoList";
 import { WithinPageLink } from "./today/WithinPageLink";
@@ -51,6 +52,7 @@ export function TodaySection({
   pushNotices = [],
   openedNoticeId = null,
   mentions = [],
+  arrivals = [],
 }: {
   announcements: Post[];
   unifiedItems: UnifiedItem[];
@@ -66,13 +68,15 @@ export function TodaySection({
   openedNoticeId?: string | null;
   /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(최신 위). 짧은 알림 카드와 같은 자리에 보인다. */
   mentions?: MentionInboxItem[];
+  /** 최근 도착한 과제·디깅 피드백과 질문 답변(실제 도착 시각). "오늘 할 것"에 낼 과제와 섞는다. */
+  arrivals?: StudentHomeArrival[];
 }) {
   const todayKey = toKstDayKey(referenceTime);
   const summary = getStudentTodaySummary(unifiedItems, referenceTime);
   const agenda = getStudentTodayAgenda(unifiedItems, referenceTime);
   const upcoming = getStudentUpcomingSchedule(unifiedItems, referenceTime);
   const recentNotes = getStudentRecentNotes(unifiedItems, referenceTime, 5);
-  const todoEntries = getStudentTodoEntries(summary);
+  const todoEntries = getStudentTodoEntries(summary, arrivals, referenceTime);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => {
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
@@ -96,7 +100,7 @@ export function TodaySection({
       : null;
   const summaryParts = [
     agenda.length > 0 ? `오늘 항목 ${agenda.length}개` : "오늘은 예정된 항목이 없습니다",
-    todoEntries.length > 0 ? `확인할 일 ${todoEntries.length}개` : null,
+    todoEntries.length > 0 ? `할 것 ${todoEntries.length}개` : null,
   ].filter(Boolean);
   const nextLessonGroupLabel = nextLesson && lessonGroup
     ? formatGroupLessonLabel(lessonGroup, nextLesson.date)
@@ -169,7 +173,7 @@ export function TodaySection({
         todo: (
           <>
             {todoEntries.length === 0 ? (
-              <LedgerEmptyRow>지금 확인할 피드백이나 질문이 없습니다.</LedgerEmptyRow>
+              <LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>
             ) : (
               <TodoList entries={todoEntries} referenceTime={referenceTime} returnTo={TODAY_PATH} />
             )}
@@ -219,7 +223,6 @@ export function TodaySection({
               notes={recentNotes}
               referenceTime={referenceTime}
               returnTo={TODAY_PATH}
-              newNoteHref={newNoteHref}
             />
           </>
         ),

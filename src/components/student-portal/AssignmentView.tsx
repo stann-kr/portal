@@ -26,6 +26,7 @@ import { getMyFeedbacksMap } from "@/lib/actions/feedbacks";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { FreeSubmissionForm } from "@/components/student-portal/FreeSubmissionForm";
+import { FREE_SUBMISSION_COMPOSE } from "@/lib/create-menu";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import { toStudentAssignmentSummaries, type StudentAssignmentSummary } from "@/lib/assignment-summary";
 import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
@@ -473,6 +474,37 @@ export function AssignmentView({
   }, [initialOpenTaskId]);
   const [refreshError, setRefreshError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // "+ 만들기"의 자유 제출(`compose=free`, 캔버스 Simplify1216 ⑤): 제출 칸에 초점을 둔다. 값은 한 번만 쓰고 주소에서 지운다.
+  // 같은 포탈 화면 안 이동(popstate)으로도 오고, 과제 보기가 막 보이기 시작한 때라 칸이 보일 때까지 몇 프레임 기다린다.
+  useEffect(() => {
+    let frame = 0;
+    const focusFreeSubmission = () => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("compose") !== FREE_SUBMISSION_COMPOSE) return;
+      url.searchParams.delete("compose");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      let tries = 0;
+      const attempt = () => {
+        const input = inputRef.current;
+        if (input && input.getClientRects().length > 0) {
+          input.focus({ preventScroll: true });
+          const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+          input.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+          return;
+        }
+        if (tries++ < 30) frame = requestAnimationFrame(attempt);
+      };
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(attempt);
+    };
+    focusFreeSubmission();
+    window.addEventListener("popstate", focusFreeSubmission);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", focusFreeSubmission);
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     setIsRefreshing(true);

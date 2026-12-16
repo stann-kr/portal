@@ -83,6 +83,7 @@ export function AdminAssignmentsPanel({
   lessonGroup = null,
   initialCompose = null,
   composeReturnTo = null,
+  composeForGroup = false,
 }: {
   /** 과제 폼 보관본(local draft)의 주인(관리자). */
   actorId: string;
@@ -99,6 +100,8 @@ export function AdminAssignmentsPanel({
   initialCompose?: AssignmentComposeKind | null;
   /** 그 폼을 저장하거나 닫으면 돌아갈 화면. 다른 폼을 열면 이 화면에 머문다. */
   composeReturnTo?: string | null;
+  /** 처음 펼친 과제 폼에서 받는 학생을 그룹 전체로 골라 둔다(`?recipients=group`). */
+  composeForGroup?: boolean;
 }) {
   const router = useRouter();
   const [editor, setEditorState] = useState<Editor>(
@@ -111,6 +114,7 @@ export function AdminAssignmentsPanel({
     const url = new URL(window.location.href);
     url.searchParams.delete("compose");
     url.searchParams.delete("returnTo");
+    url.searchParams.delete("recipients");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [initialCompose]);
   const setEditor = (next: Editor) => {
@@ -150,7 +154,7 @@ export function AdminAssignmentsPanel({
     <div className="flex max-w-[880px] flex-col gap-8">
       <TaskActions active={editor?.kind} onChoose={(kind) => setEditor({ kind })} />
       {editor?.kind === "new-task" ? (
-        <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} onDone={afterSave} onCancel={closeEditor} />
+        <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} initialGroupAll={composeForGroup && initialCompose === "task"} onDone={afterSave} onCancel={closeEditor} />
       ) : null}
       {editor?.kind === "new-recurrence" ? (
         <AssignmentRecurrenceForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} referenceTime={referenceTime} onDone={afterSave} onCancel={closeEditor} />

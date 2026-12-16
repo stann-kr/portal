@@ -315,9 +315,10 @@ test("공지와 믹스셋은 주소·역할에 맞는 상단 조작과 게시물
     renderAt(React.createElement(AppShellSkeleton, { role }), `/community?${search}`);
   const announcement = await shell("admin", "boardType=ANNOUNCEMENT");
   assert.match(announcement, /aria-label="알림 보내기"/u);
-  assert.match(announcement, /aria-label="새 글"/u);
+  // 위쪽 막대 +는 "+ 만들기" 목록을 연다(캔버스 Simplify1216 ⑤). 계정 확인 전에는 같은 자리의 빈 모양이다.
+  assert.match(announcement, /data-create-menu-placeholder="topbar"/u);
   assert.match(announcement, /md:h-14 md:gap-2.5/u);
-  assert.doesNotMatch(await shell("student", "boardType=ANNOUNCEMENT"), /aria-label="알림 보내기"|aria-label="새 글"/u);
+  assert.doesNotMatch(await shell("student", "boardType=ANNOUNCEMENT"), /aria-label="알림 보내기"|data-create-menu-placeholder="topbar"/u);
   assert.doesNotMatch(await shell("admin", "boardType=ANNOUNCEMENT&q=kick"), /aria-label="알림 보내기"/u);
   assert.match(await shell("student", "boardType=FEEDBACK"), /skeleton-bar[^"]*md:size-9/u);
 });

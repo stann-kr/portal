@@ -115,7 +115,7 @@ async function AssignmentsTabContent({
   actorId: string;
   studentId: string;
   referenceTime: Date;
-  compose: { kind: AssignmentComposeKind; returnTo: string | null } | null;
+  compose: { kind: AssignmentComposeKind; returnTo: string | null; group: boolean } | null;
 }) {
   // 정기 과제 회차를 먼저 만든 뒤 제출 목록을 읽는다.
   const { tasks, recurrences } = await getAssignmentTasksForStudent(studentId);
@@ -141,6 +141,7 @@ async function AssignmentsTabContent({
         lessonGroup={lessonGroup ? { name: lessonGroup.name, memberIds: lessonGroup.members.map((member) => member.id) } : null}
         initialCompose={compose?.kind ?? null}
         composeReturnTo={compose?.returnTo ?? null}
+        composeForGroup={compose?.group ?? false}
       />
       <LedgerSection labelledBy="assignments-heading" className="max-w-[880px]">
         <SubmittedTasksHeader count={summaries.length} />
@@ -217,13 +218,14 @@ export default async function StudentDetailPage({
     qnaQuery?: string | string[];
     compose?: string | string[];
     returnTo?: string | string[];
+    recipients?: string | string[];
   }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user || session.user.role !== "admin") redirect("/login");
 
   const { id: studentId } = await params;
-  const { tab = "overview", qnaStatus, qnaQuery, compose: composeParam, returnTo: returnToParam } = await searchParams;
+  const { tab = "overview", qnaStatus, qnaQuery, compose: composeParam, returnTo: returnToParam, recipients: recipientsParam } = await searchParams;
   const activeTab: StudentDetailTab = resolveStudentDetailTab(tab);
   if (tab !== activeTab) redirect(buildAdminStudentDetailHref(studentId, activeTab));
 
@@ -294,7 +296,12 @@ export default async function StudentDetailPage({
   const composeKind = activeTab === "assignments" ? resolveAssignmentCompose(firstSearchValue(composeParam)) : null;
   const composeReturnPath = firstSearchValue(returnToParam);
   const compose = composeKind
-    ? { kind: composeKind, returnTo: composeReturnPath ? safeReturnPath(composeReturnPath, buildAdminStudentDetailHref(studentId, "assignments")) : null }
+    ? {
+      kind: composeKind,
+      returnTo: composeReturnPath ? safeReturnPath(composeReturnPath, buildAdminStudentDetailHref(studentId, "assignments")) : null,
+      // "+ 만들기"의 그룹 과제(캔버스 Simplify1216 ⑤): 받는 학생을 그룹 전체로 골라 둔 채 연다. 과제는 학생마다 따로 생긴다.
+      group: firstSearchValue(recipientsParam) === "group",
+    }
     : null;
 
   return (

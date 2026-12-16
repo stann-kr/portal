@@ -17,6 +17,7 @@ import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { TRACK_BOARD } from "./DiggingLayout";
 import { TrackTools } from "./TrackTools";
 import { AddTrackDialog } from "./AddTrackDialog";
+import { onDiggingTrackCreated } from "@/lib/digging-track-events";
 import { ColumnManager } from "./ColumnManager";
 import { InlineAddRow } from "./InlineAddRow";
 import { createTrackEdits, useTrackCell, type TrackEdits } from "./useTrackCell";
@@ -490,10 +491,14 @@ export function DiggingBoard({
 
   const handleTrackCreated = useCallback(
     (newTrack: Track) => {
-      setTracks((prev) => [newTrack, ...prev]);
+      // 보드 버튼과 "+ 만들기"가 같은 트랙을 두 번 알리지 않게 id로 한 번만 넣는다.
+      setTracks((prev) => (prev.some((track) => track.id === newTrack.id) ? prev : [newTrack, ...prev]));
     },
     [setTracks],
   );
+
+  // "+ 만들기"의 디깅 트랙 추가(캔버스 Simplify1216 ⑤)는 보드 밖 대화상자에서 저장한다. 학생 본인 보드만 받는다.
+  useEffect(() => (readonly ? undefined : onDiggingTrackCreated(handleTrackCreated)), [handleTrackCreated, readonly]);
 
   // ColumnManager 성공 시 서버에서 최신 컬럼 목록 재조회
   const handleColumnsRefresh = useCallback(() => router.refresh(), [router]);

@@ -13,7 +13,7 @@ import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
 import { useState, useEffect, useRef, useSyncExternalStore, useId } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Ellipsis, FileText, Music, NotebookPen, TriangleAlert, X } from "lucide-react";
+import { Ellipsis, FileText, Music, TriangleAlert, X } from "lucide-react";
 import { TabsContent } from "@/components/ui/tabs";
 import { CalendarHeader, CalendarScope, CalendarTabs, type SegmentValue } from "./CalendarLayout";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -519,7 +519,7 @@ export function CalendarSection({
   const viewer = { actorId, role: workspaceRole };
 
   const moreLinks = workspaceRole === "admin" ? [
-    noteCreateHref ? { href: noteCreateHref, label: "새 노트", Icon: NotebookPen } : null,
+    // 새 노트는 "+ 만들기"가 맡는다(캔버스 Simplify1216 ⑤, 중복 버튼 정리). 더 보기에는 목록·보드로 가는 길만 둔다.
     noteListHref ? { href: noteListHref, label: allStudents ? "전체 노트" : "노트 목록", Icon: FileText } : null,
     allNotesHref && allNotesHref !== noteListHref ? { href: allNotesHref, label: "전체 노트", Icon: FileText } : null,
     diggingBoardHref ? { href: diggingBoardHref, label: "디깅 보드", Icon: Music } : null,
