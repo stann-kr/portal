@@ -96,7 +96,6 @@ export async function setAssignmentReviewed(
 /** createFeedback이 갱신하는 상세 화면과 함께, 검토 대기열·대기 수·학생 과제 목록이 보이는 화면을 갱신한다. */
 function revalidateReviewViews(assignmentId: string, studentId: string) {
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
-  revalidatePath("/dashboard/student/assignments");
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
   revalidatePath(`/dashboard/admin/students/${studentId}`);

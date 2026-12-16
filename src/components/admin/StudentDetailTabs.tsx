@@ -51,7 +51,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
         return (
           <LayoutLink
             key={key}
-            href={!studentId ? undefined : key === "notes" ? buildAdminStudentNotesHref(studentId) : buildAdminStudentDetailHref(studentId, key)}
+            href={studentId ? buildAdminStudentDetailHref(studentId, key) : undefined}
             aria-current={isActive ? "page" : undefined}
             // 탭: 키 칸 사이 2px 틈, 지금 있는 탭은 뒤집어 보인다(캔버스 FamilyLook1217 ③).
             className={cn(

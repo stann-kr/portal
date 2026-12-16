@@ -12,15 +12,13 @@ const SECTIONS = {
   admin: ["work", "students", "schedule"],
 } as const;
 
-/**
- * 커뮤니티·공지는 `/community` 한 곳에 있다. 예전 포탈 구역 주소(`?section=community`, 관리자 `?section=announcements`)는
- * 같은 내용을 여는 커뮤니티 주소로 보낸다. 해당하지 않으면 null.
- */
-export function legacyPortalSectionRedirect(params: PortalSearchParams): string | null {
-  const section = firstSearchValue(params.section);
-  if (section === "community") return "/community";
-  if (section === "announcements") return "/community?boardType=ANNOUNCEMENT";
-  return null;
+/** 서버 page가 받은 query를 주소 문자열(`?` 없이)로 되돌린다. 예전 주소 판정(`legacyRedirectTarget`)에 넘긴다. */
+export function portalSearchString(params: PortalSearchParams): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item);
+  }
+  return query.toString();
 }
 
 export type PortalSection<Role extends CalendarWorkspaceRole> = (typeof SECTIONS)[Role][number];

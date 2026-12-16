@@ -180,14 +180,14 @@ test("Stann 메모 보드는 좁은 화면에서 업무함으로 돌아간다", 
 test("전체 노트는 좁은 화면에서 뒤로 가기 없이 제목과 새 노트(대상 고르기)를 둔다", () => {
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/notes?student=s1")), {
     title: "노트",
-    action: { href: "/dashboard/admin/notes/new", label: "새 노트" },
+    create: true,
   });
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/notes/new")).back?.href, "/dashboard/admin/notes");
 });
 test("전체 과제는 좁은 화면에서 과제 내기를 두고 대상 고르기는 과제로 돌아간다", () => {
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/assignments")), {
     title: "과제",
-    action: { href: "/dashboard/admin/assignments/new", label: "과제 내기" },
+    create: true,
   });
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/assignments/new")).back?.href, "/dashboard/admin/assignments");
 });
@@ -206,24 +206,17 @@ test("운영 도구와 캘린더 동기화는 사이드바에 없고(계정 메�
 test("좁은 화면 위쪽 막대는 목록 화면에 메뉴와 주 행동, 상세 화면에 뒤로 가기를 둔다", () => {
   assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/student/notes")), {
     title: "노트",
-    action: { href: "/dashboard/student/notes/new", label: "새 노트" },
+    create: true,
   });
-  assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/student?section=workspace&view=daily")).action, {
-    href: "/dashboard/student?section=workspace&view=daily&create=today",
-    label: "새로 만들기",
-  });
-  assert.equal(
-    resolveMobileTopBar("student", at("/dashboard/student?section=today")).action?.href,
-    "/dashboard/student?section=workspace&create=today",
-  );
-  assert.equal(
-    resolveMobileTopBar("admin", at("/dashboard/admin?section=schedule&student=s2&create=lesson")).action?.href,
-    "/dashboard/admin?section=schedule&student=s2&create=lesson",
-  );
+  // 오른쪽 +는 어느 화면에서나 같은 "+ 만들기" 목록을 연다. 주소(`create=`)로 만들기를 열지 않는다.
+  assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/student?section=workspace&view=daily")), { title: "캘린더", create: true });
+  assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/student?section=today")), { title: "홈", create: true });
+  assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin?section=schedule&student=s2")), { title: "일정", create: true });
+  assert.equal(resolveMobileTopBar("student", at("/dashboard/qna")).create, true);
   assert.deepEqual(resolveMobileTopBar("student", at("/dashboard/notes/n1")).back, { href: "/dashboard/student/notes", label: "노트 목록으로" });
   assert.equal(resolveMobileTopBar("student", at("/dashboard/qna/new")).title, "새 질문 작성");
-  assert.equal(resolveMobileTopBar("admin", at("/dashboard/qna")).action, undefined);
-  assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin?section=students")).action?.href, "/dashboard/admin/students/new");
+  assert.equal(resolveMobileTopBar("admin", at("/dashboard/qna")).create, undefined);
+  assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin?section=students")).create, true);
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/admin/students/s1")).back?.label, "학생 목록으로");
   // 수강 종료한 학생 화면은 학생 메뉴 아래에 있고, 위쪽 막대는 자기 제목과 학생 목록으로 돌아가기를 둔다.
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/students/archived")), "students");

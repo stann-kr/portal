@@ -7,7 +7,7 @@ import { buildQnaListHref } from "@/lib/qna-routes";
 import type { QnaFilterTab } from "@/lib/qna-status";
 import { useQnaListFilter } from "./qna-list-filter";
 
-type ListContext = { path: string; parentReturnTo: string; filter: QnaFilterTab; search: string; student?: string | null };
+export type ListContext = { path: string; parentReturnTo: string; filter: QnaFilterTab; search: string; student?: string | null };
 
 function useContextHref({ path, parentReturnTo, filter, search, student = null }: ListContext) {
   const current = useQnaListFilter(filter);
@@ -19,8 +19,7 @@ export function QnaListContextLink({ path, parentReturnTo, filter, search, stude
   return <Link {...props} href={useContextHref({ path, parentReturnTo, filter, search, student })} />;
 }
 
-/** 좁은 화면 위쪽 막대의 새 질문(+)도 같은 문맥으로. */
-export function QnaListTopBar({ title, newQuestion, ...context }: Omit<ListContext, "path"> & { title: string; newQuestion: boolean }) {
-  const href = useContextHref({ ...context, path: "/dashboard/qna/new" });
-  return <MobileTopBar title={title} action={newQuestion ? { href, label: "새 질문" } : undefined} />;
+/** 좁은 화면 위쪽 막대. 학생에게는 오른쪽 +("+ 만들기" 목록, 그 안의 "질문하기")를 둔다. */
+export function QnaListTopBar({ title, newQuestion }: { title: string; newQuestion: boolean }) {
+  return <MobileTopBar title={title} create={newQuestion || undefined} />;
 }

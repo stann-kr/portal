@@ -95,7 +95,6 @@ export async function submitAssignment(
   // 낸 글의 계정 임시 저장은 지운다(다른 기기가 제출 전 글을 다시 살리지 않게).
   await deleteAssignmentDraftByKey(db, session.user.id, NEW_FREE_SUBMISSION_DRAFT_KEY);
 
-  revalidatePath("/dashboard/student/assignments");
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
   return { success: true, id };
@@ -163,7 +162,6 @@ export async function updateMyFreeSubmission(
     );
   }
   await deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
-  revalidatePath("/dashboard/student/assignments");
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");

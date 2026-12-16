@@ -2,8 +2,7 @@
 
 import { createContext, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { getLegacyCalendarRedirect, getLegacyCurriculumRedirect, STUDENT_LEGACY_REDIRECTS } from "@/lib/legacy-dashboard-routes";
-import { legacyPortalSectionRedirect } from "@/lib/portal-location";
+import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
 import type { AppRole } from "./navigation";
 
 /** 첫 응답 뒤에는 검증된 셸의 역할을 사용한다. 이름·계정 ID·열람 범위는 전달하지 않는다. */
@@ -19,15 +18,7 @@ export function useLayoutLocation(role: AppRole) {
   // 첫 대시보드 이동은 proxy가 쿼리를 보존한다.
   const pathname = path === "/dashboard" ? `/dashboard/${role}` : path;
   const searchParams = new URLSearchParams(useSearchParams()?.toString());
-  let target: string | null = null;
-  if (pathname === "/dashboard/calendar") target = getLegacyCalendarRedirect(role);
-  else if (pathname === "/dashboard/student/curriculum") target = getLegacyCurriculumRedirect();
-  else if (pathname === "/dashboard/student/assignments") target = STUDENT_LEGACY_REDIRECTS.assignments;
-  else if (pathname === "/dashboard/student" || pathname === "/dashboard/admin") {
-    target = legacyPortalSectionRedirect({ section: searchParams.get("section") ?? undefined });
-  } else if (/^\/dashboard\/admin\/students\/(?!archived\/)[^/]+\/digging$/u.test(pathname)) {
-    target = pathname.replace(/\/digging$/u, "?tab=digging");
-  }
+  const target = legacyRedirectTarget({ role, pathname, search: searchParams.toString() });
   if (!target) return { pathname, searchParams };
   const [destination, query] = target.split("?");
   return { pathname: destination, searchParams: new URLSearchParams(query) };

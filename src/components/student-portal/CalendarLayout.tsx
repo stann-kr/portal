@@ -43,12 +43,11 @@ export function CalendarTabs({ segmentValue, handleSegmentChange, isCalendarFami
   );
 }
 
-export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, allNotesHref, createAreaRef, children, pending }: {
+export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, allNotesHref, children, pending }: {
   workspaceRole: CalendarWorkspaceRole;
   headerSlot?: ReactNode;
   calendarPanelId: string;
   allNotesHref?: string;
-  createAreaRef?: Ref<HTMLDivElement>;
   children: ReactNode;
   pending?: boolean;
 }) {
@@ -95,7 +94,7 @@ export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, all
           전체 노트 보기 <span aria-hidden="true">→</span>
         </Link>
       ) : null}
-      <div ref={createAreaRef} className={cn(
+      <div className={cn(
         "hidden items-center gap-1 md:flex touch:gap-2",
         workspaceRole === "admin" && "md:@max-[920px]/calendar:col-start-2 md:@max-[920px]/calendar:row-start-1",
       )}>

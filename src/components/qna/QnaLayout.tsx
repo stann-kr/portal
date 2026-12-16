@@ -1,20 +1,20 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
-import { QnaListContextLink, QnaListTopBar } from "@/components/qna/QnaListContextLink";
+import { QnaListContextLink, QnaListTopBar, type ListContext } from "@/components/qna/QnaListContextLink";
 import { ThreadList } from "./ThreadList";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
 import { resolveQnaFilter } from "@/lib/qna-routes";
 
 export function QnaLayout({ isAdmin, context, children }: {
   isAdmin: boolean;
-  context?: Omit<ComponentProps<typeof QnaListTopBar>, "title" | "newQuestion">;
+  context?: Omit<ListContext, "path">;
   children: ReactNode;
 }) {
   const links = context ?? { parentReturnTo: "/dashboard", filter: "ALL" as const, search: "" };
   return (
     <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      {context ? <QnaListTopBar title="1:1 질문" newQuestion={!isAdmin} {...context} /> : null}
+      {context ? <QnaListTopBar title="1:1 질문" newQuestion={!isAdmin} /> : null}
       <div className="flex max-w-[880px] flex-col md:gap-6 md:mx-auto">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">

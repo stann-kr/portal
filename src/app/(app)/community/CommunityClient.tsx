@@ -257,7 +257,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
       topBar={(
         <>
           {/* 쓸 수 없는 탭(학생의 공지)·채널이 없을 때는 위쪽 막대 + 도 숨긴다. */}
-          <MobileTopBar title="커뮤니티" action={canWrite ? { href: newPostHref, label: "새 글" } : null} actions={noticeButton} />
+          <MobileTopBar title="커뮤니티" create={canWrite} actions={noticeButton} />
           {isAdmin ? (
             <PushNoticeComposer
               open={composerOpen}

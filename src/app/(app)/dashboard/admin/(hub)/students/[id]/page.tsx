@@ -69,7 +69,8 @@ import { getLessonNoteIdsForStudent } from "@/lib/actions/lesson-notes";
 import { buildArchivedStudentHref, isArchivedStudent } from "@/lib/archived-student-records";
 import { resolveAssignmentCompose, type AssignmentComposeKind } from "@/lib/admin-create-links";
 import { safeReturnPath } from "@/lib/safe-return-path";
-import { firstSearchValue } from "@/lib/portal-location";
+import { firstSearchValue, portalSearchString } from "@/lib/portal-location";
+import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
 
 type RawColumn = Awaited<ReturnType<typeof getOrSeedColumns>>[number];
 type RawQnaThread = Awaited<ReturnType<typeof getQnaThreadsByStudent>>[number];
@@ -225,15 +226,23 @@ export default async function StudentDetailPage({
   if (!session?.user || session.user.role !== "admin") redirect("/login");
 
   const { id: studentId } = await params;
-  const { tab = "overview", qnaStatus, qnaQuery, compose: composeParam, returnTo: returnToParam, recipients: recipientsParam } = await searchParams;
+  const rawSearchParams = await searchParams;
+  const { tab = "overview", qnaStatus, qnaQuery, compose: composeParam, returnTo: returnToParam, recipients: recipientsParam } = rawSearchParams;
   const activeTab: StudentDetailTab = resolveStudentDetailTab(tab);
   if (tab !== activeTab) redirect(buildAdminStudentDetailHref(studentId, activeTab));
 
   const student = await getStudentById(studentId);
   // 수강 종료한 학생은 보기 전용 상세에서 본다(캔버스 UxReview1120Policies ⑩).
   if (!student) redirect(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
-  // 노트 탭은 검색·표/목록을 갖춘 학생 스페이스 노트 화면이 canonical이다(AdminStudentNotes 보드).
-  if (activeTab === "notes") redirect(buildAdminStudentNotesHref(studentId));
+  // 노트 탭은 검색·표/목록을 갖춘 학생 스페이스 노트 화면이 canonical이다(AdminStudentNotes 보드). 예전 `?tab=notes`는
+  // proxy가 먼저 넘기고(나머지 query 포함), 여기는 그 뒤의 안전망이다.
+  if (activeTab === "notes") {
+    redirect(legacyRedirectTarget({
+      role: "admin",
+      pathname: `/dashboard/admin/students/${encodeURIComponent(studentId)}`,
+      search: portalSearchString(rawSearchParams),
+    }) ?? buildAdminStudentNotesHref(studentId));
+  }
   const [workCounts, lessonGroup, groupLessonStarts, switcherStudents, switcherGroups] = await Promise.all([
     getStudentWorkCounts(studentId),
     activeTab === "overview" ? getStudentLessonGroup(studentId) : Promise.resolve(null),

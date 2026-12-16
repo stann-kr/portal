@@ -77,7 +77,7 @@ export default async function AdminAssignmentsPage({
   const overdueCount = open.filter((task) => task.dueAt && task.dueAt.getTime() < now).length;
   return (
     <ActivityLayout kind="assignments" data={{ students, selectedStudentId, selectedLabel, compose, totals: [pending.length, overdueCount, open.length] }}>
-      <MobileTopBar title="과제" action={compose} />
+      <MobileTopBar title="과제" create />
       {/* 학생이 제출하거나 다른 화면에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />
       <ActivitySection id="admin-pending-heading" count={pending.length}>

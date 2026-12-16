@@ -143,4 +143,38 @@ test("예전 주소는 화면을 그리기 전에 정식 주소로 보낸다", (
   assert.equal(go("/dashboard/admin", "", "admin"), null);
   assert.equal(go("/dashboard/admin/students/s-1/digging", "", "admin"), "/dashboard/admin/students/s-1?tab=digging");
   assert.equal(legacyRouteRedirectPath({ isLoggedIn: false, role: "student", pathname: "/dashboard/calendar", search: "" }), null);
+  // query를 넘긴다(이미 보낸 알림·북마크의 날짜·항목·학생·검색어).
+  assert.equal(go("/dashboard/calendar", "?date=2026-12-01&item=x", "student"), "/dashboard/student?section=workspace&view=calendar&date=2026-12-01&item=x");
+  assert.equal(go("/dashboard/admin/students/s-1", "?tab=notes&q=eq", "admin"), "/dashboard/admin/students/s-1/notes?q=eq");
+  assert.equal(go("/dashboard/student", "?section=workspace&create=today"), "/dashboard/student?section=workspace");
+  assert.equal(go("/dashboard/student", "?section=community&q=x"), "/community?q=x");
+  assert.equal(go("/dashboard/student", "?section=community", "admin"), "/dashboard/admin", "역할이 다른 첫 화면이 먼저");
+});
+
+test("proxy는 예전 주소를 307로 정식 주소에 보내고 query를 그대로 싣는다", async () => {
+  const authorized = authConfig.callbacks!.authorized! as unknown as (input: {
+    auth: { user: { role?: string } } | null;
+    request: { nextUrl: URL };
+  }) => unknown;
+  const cases: Array<[string, string, string]> = [
+    ["admin", "/dashboard/admin/students/s1/digging?returnTo=%2Fdashboard%2Fadmin%2Fdigging", "/dashboard/admin/students/s1?tab=digging&returnTo=%2Fdashboard%2Fadmin%2Fdigging"],
+    ["admin", "/dashboard/admin/students/s1?tab=notes&q=eq", "/dashboard/admin/students/s1/notes?q=eq"],
+    ["admin", "/dashboard/calendar?student=s1&date=2026-12-01&item=PORTAL%3ALESSON%3Al1", "/dashboard/admin?section=schedule&view=calendar&student=s1&date=2026-12-01&item=PORTAL%3ALESSON%3Al1"],
+    ["admin", "/dashboard/admin?section=schedule&student=s2&create=lesson", "/dashboard/admin?section=schedule&student=s2"],
+    ["admin", "/dashboard/admin?section=announcements", "/community?boardType=ANNOUNCEMENT"],
+    ["student", "/dashboard/student/assignments?task=t1", "/dashboard/student?section=workspace&view=assignments&task=t1"],
+    ["student", "/dashboard/student/curriculum", "/dashboard/student?section=workspace&view=calendar"],
+    ["student", "/dashboard/student?section=workspace&view=calendar&create=today", "/dashboard/student?section=workspace&view=calendar"],
+    ["student", "/dashboard/student?section=community", "/community"],
+  ];
+  for (const [role, from, to] of cases) {
+    const response = await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${from}`) } });
+    assert.ok(response instanceof Response, from);
+    assert.equal(response.status, 307, from);
+    assert.equal(response.headers.get("location"), `https://portal.example${to}`, from);
+  }
+  // 정식 주소는 넘기지 않는다.
+  for (const [role, path] of [["admin", "/dashboard/admin/students/s1?tab=digging"], ["student", "/dashboard/student/digging"], ["student", "/dashboard/student/assignments/a1"]] as const) {
+    assert.equal(await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${path}`) } }), true, path);
+  }
 });

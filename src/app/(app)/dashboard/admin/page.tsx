@@ -22,12 +22,13 @@ import { kstDayRange } from "@/lib/admin-work-inbox";
 import { AdminPortalClient, type AdminLateRoster } from "@/components/admin-portal/AdminPortalClient";
 import {
   firstSearchValue,
-  legacyPortalSectionRedirect,
+  portalSearchString,
   resolvePortalDeepLink,
   resolvePortalLocation,
   resolveStudentDeepLink,
   type PortalSearchParams,
 } from "@/lib/portal-location";
+import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
 import { getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 
 import { countMyUnreadMentions, getMyUnreadMentions } from "@/lib/actions/mentions";
@@ -40,7 +41,8 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
 
   const adminId = session.user.id!;
   const params = await searchParams;
-  const legacyRedirect = legacyPortalSectionRedirect(params);
+  // 예전 구역 주소(커뮤니티·공지)와 예전 위쪽 막대 +의 `create`는 proxy가 먼저 넘긴다. 여기는 그 뒤의 안전망이다.
+  const legacyRedirect = legacyRedirectTarget({ role: "admin", pathname: "/dashboard/admin", search: portalSearchString(params) });
   if (legacyRedirect) redirect(legacyRedirect);
   const initialLocation = resolvePortalLocation("admin", params);
 

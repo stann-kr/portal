@@ -169,32 +169,20 @@ export function resolveActiveNavItem(
   return null;
 }
 
-/** 좁은 화면 위쪽 막대(MobileSpec): 왼쪽은 메뉴 또는 뒤로, 가운데 제목, 오른쪽은 화면의 주 행동. */
+/**
+ * 좁은 화면 위쪽 막대(MobileSpec): 왼쪽은 메뉴 또는 뒤로, 가운데 제목, 오른쪽은 "+ 만들기".
+ * 오른쪽 +는 화면마다 다른 곳으로 가지 않고 같은 "+ 만들기" 목록을 연다(캔버스 Simplify1216 ⑤). `create`는 그 +를 둘지만 정한다.
+ */
 export type MobileTopBarConfig = {
   title: string;
   back?: { href: string; label: string };
-  action?: { href: string; label: string };
+  create?: boolean;
 };
 
 const STUDENT_NOTES_HREF = "/dashboard/student/notes";
-const STUDENT_CALENDAR_HREF = STUDENT_WORKSPACE_HREF;
-
-/**
- * 빠른 만들기(학생 `create=today`)·레슨 예약(관리자 `create=lesson`)을 여는 주소. 캘린더가 `create` 값을 읽고 지운다.
- * 지금 보는 보기·학생 같은 주소 값은 그대로 두어 +를 눌러도 화면 문맥이 바뀌지 않는다.
- */
-export function quickCreateHref(base: string, create: "today" | "lesson", keep?: URLSearchParams): string {
-  const url = new URL(base, "http://portal.local");
-  keep?.forEach((value, key) => {
-    if (key !== "create") url.searchParams.set(key, value);
-  });
-  url.searchParams.set("create", create);
-  return `${url.pathname}${url.search}`;
-}
-
 /** 주소에서 위쪽 막대의 기본값을 정한다. 화면이 더 정확한 제목·행동을 가지면 MobileTopBar로 덮어쓴다. */
 export function resolveMobileTopBar(role: AppRole, location: Location): MobileTopBarConfig {
-  const { pathname, searchParams } = location;
+  const { pathname } = location;
   const navLabel = (id: string | null) => APP_NAV_ITEMS[role].find((item) => item.id === id)?.label ?? "Portal";
 
   if (pathname === "/dashboard/drafts") {
@@ -208,7 +196,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   }
   if (pathname.startsWith("/dashboard/qna")) {
     const back = { href: "/dashboard/qna", label: "Q&A 목록으로" };
-    if (pathname === "/dashboard/qna") return { title: "1:1 질문", action: role === "student" ? { href: "/dashboard/qna/new", label: "새 질문" } : undefined };
+    if (pathname === "/dashboard/qna") return { title: "1:1 질문", create: role === "student" || undefined };
     if (pathname === "/dashboard/qna/new") return { title: "새 질문 작성", back };
     if (pathname === "/dashboard/qna/trash") return { title: "휴지통", back };
     return { title: "1:1 질문", back };
@@ -225,7 +213,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   }
   if (pathname.startsWith("/community")) {
     const back = { href: "/community", label: "커뮤니티 목록으로" };
-    if (pathname === "/community") return { title: "커뮤니티", action: { href: "/community/new", label: "새 글" } };
+    if (pathname === "/community") return { title: "커뮤니티", create: true };
     if (pathname === "/community/new") return { title: "새 게시물", back };
     if (pathname === "/community/trash") return { title: "휴지통", back };
     return { title: "커뮤니티", back };
@@ -235,13 +223,11 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
     if (pathname === "/dashboard/student") {
       // 포탈 화면 안의 보기는 사이드바 메뉴 이름(캘린더·과제·커리큘럼)을 제목으로 쓴다.
       const active = resolveActiveNavItem(role, location);
-      if (active === "calendar") {
-        return { title: "캘린더", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today", searchParams), label: "새로 만들기" } };
-      }
+      if (active === "calendar") return { title: "캘린더", create: true };
       if (active !== "today") return { title: navLabel(active) };
-      return { title: "홈", action: { href: quickCreateHref(STUDENT_CALENDAR_HREF, "today"), label: "새로 만들기" } };
+      return { title: "홈", create: true };
     }
-    if (pathname === STUDENT_NOTES_HREF) return { title: "노트", action: { href: `${STUDENT_NOTES_HREF}/new`, label: "새 노트" } };
+    if (pathname === STUDENT_NOTES_HREF) return { title: "노트", create: true };
     if (pathname.startsWith("/dashboard/student/notes") || pathname.startsWith("/dashboard/notes")) {
       return { title: "노트", back: { href: STUDENT_NOTES_HREF, label: "노트 목록으로" } };
     }
@@ -254,17 +240,13 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
 
   if (pathname === "/dashboard/admin") {
     const active = resolveActiveNavItem(role, location);
-    if (active === "work" || active === "schedule") {
-      const student = searchParams.get("student");
-      const keep = new URLSearchParams(student ? { student } : {});
-      return { title: navLabel(active), action: { href: quickCreateHref("/dashboard/admin?section=schedule", "lesson", keep), label: "레슨 예약" } };
-    }
-    if (active === "students") return { title: "학생", action: { href: "/dashboard/admin/students/new", label: "수강생 추가" } };
+    if (active === "work" || active === "schedule") return { title: navLabel(active), create: true };
+    if (active === "students") return { title: "학생", create: true };
     return { title: navLabel(active) };
   }
-  if (pathname === ADMIN_NOTES_HREF) return { title: "노트", action: { href: ADMIN_NOTE_PICKER_HREF, label: "새 노트" } };
+  if (pathname === ADMIN_NOTES_HREF) return { title: "노트", create: true };
   if (pathname === ADMIN_NOTE_PICKER_HREF) return { title: "새 노트", back: { href: ADMIN_NOTES_HREF, label: "노트 목록으로" } };
-  if (pathname === ADMIN_ASSIGNMENTS_HREF) return { title: "과제", action: { href: ADMIN_ASSIGNMENT_PICKER_HREF, label: "과제 내기" } };
+  if (pathname === ADMIN_ASSIGNMENTS_HREF) return { title: "과제", create: true };
   if (pathname === ADMIN_DIGGING_HREF) return { title: "디깅" };
   // 메모 보드는 업무함 레슨 줄에서 열므로 좁은 화면에서도 업무함으로 돌아간다.
   if (pathname === ADMIN_MEMOS_HREF) return { title: "메모", back: { href: "/dashboard/admin?section=work", label: "업무함으로 돌아가기" } };
