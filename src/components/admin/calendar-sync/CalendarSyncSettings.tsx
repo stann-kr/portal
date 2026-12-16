@@ -7,6 +7,7 @@ import { googleOAuthResultMessage, type GoogleOAuthResult } from "@/lib/calendar
 import { cn } from "@/lib/utils";
 import { ConnectionCard } from "./ConnectionCard";
 import { SyncSections } from "./CalendarSyncLayout";
+import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
 
 /**
  * 관리자 캘린더 동기화 설정: 서버 설정 안내, Google·iCloud 계정 연결, 연결별 학생 캘린더 매핑.
@@ -40,16 +41,16 @@ export function CalendarSyncSettings({
         <div
           role={banner.kind === "connected" ? "status" : "alert"}
           className={cn(
-            "flex items-start justify-between gap-2 rounded-touch py-1.5 pl-3.5 pr-1.5",
-            banner.kind === "connected" ? "bg-success-muted text-foreground" : "bg-destructive-muted text-destructive",
+            "flex items-start justify-between gap-2 py-1.5 pl-3.5 pr-1.5",
+            banner.kind === "connected" ? "bg-success-muted text-foreground" : "bg-destructive-muted",
           )}
         >
-          <p className="min-w-0 py-1 text-body md:text-ui">{googleOAuthResultMessage(banner)}</p>
+          <p className={cn("min-w-0 py-1 text-body md:text-ui", banner.kind !== "connected" && ADMIN_ERROR_MARK_CLASS)}>{googleOAuthResultMessage(banner)}</p>
           <button
             type="button"
             aria-label="알림 닫기"
             onClick={() => setBanner(null)}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:size-7"
+            className="inline-flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:size-7"
           >
             <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           </button>
@@ -57,7 +58,7 @@ export function CalendarSyncSettings({
       ) : null}
     >
       {connections.length === 0 ? (
-        <p className="border-t border-border pt-4 text-body text-muted-foreground md:text-ui">아직 연결한 캘린더 계정이 없습니다.</p>
+        <p className="bg-panel p-4 text-body text-muted-foreground md:text-ui">아직 연결한 캘린더 계정이 없습니다.</p>
       ) : (
         <div className="flex flex-col gap-4">
           {connections.map((connection) => (

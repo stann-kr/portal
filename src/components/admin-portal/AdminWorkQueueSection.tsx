@@ -95,8 +95,8 @@ function formatRecent(date: Date, referenceTime: Date): string {
 
 function WorkTag({ children }: { children: ReactNode }) {
   return (
-    // 종류는 색 대신 글자로 구분한다(캔버스 FamilyLook1217 ②): Jost 12px, 자간 0.06em, 보조 글자.
-    <span className="inline-flex shrink-0 items-center font-mono text-xs tracking-[0.06em] text-muted-foreground md:w-13">{children}</span>
+    // 종류는 색 대신 글자로 구분한다(캔버스 FamilyLook1217 ②): 한글 라벨(Jost 12px, 자간 0.04em), 보조 글자.
+    <span className="label-ko inline-flex shrink-0 items-center text-muted-foreground md:w-13">{children}</span>
   );
 }
 
@@ -460,7 +460,7 @@ export function AdminWorkQueueSection({
                 ))}
               </ul>
             )}
-            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center self-start px-3.5 text-ui text-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8">
+            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center self-start px-3.5 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8">
               일정에서 보기 →
             </button>
           </div>
@@ -520,7 +520,7 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
             aria-label={`${label} 수업 열기`}
             className={openClass}
           >
-            수업 열기
+            수업 열기 <span aria-hidden="true">→</span>
           </Link>
         ) : (
           <DropdownMenu.Root>
@@ -534,14 +534,14 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
                 sideOffset={6}
                 collisionPadding={12}
                 style={{ zIndex: "var(--z-dropdown)" }}
-                className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-1 shadow-floating"
+                className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto overscroll-contain bg-background p-1 shadow-floating"
               >
-                <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground">오늘 노트 {choices.length}개</DropdownMenu.Label>
+                <DropdownMenu.Label className="label-ko px-2.5 pb-1 pt-1.5 text-muted-foreground">오늘 노트 <span className="tabular-nums">{choices.length}</span>개</DropdownMenu.Label>
                 {choices.map((choice) => (
                   <DropdownMenu.Item key={choice.id} asChild>
                     <Link
                       href={`/dashboard/notes/${encodeURIComponent(choice.id)}?returnTo=${back}`}
-                      className="flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9"
+                      className="flex h-11 w-full cursor-default select-none items-center gap-2.5 px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9"
                     >
                       <WorkTag>{choice.space}</WorkTag>
                       <span className="min-w-0 truncate">{choice.title || "제목 없음"}</span>

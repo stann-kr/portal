@@ -35,7 +35,7 @@ import { ADMIN_LIST_FILTER_COOKIES, resolveRememberedStudent } from "@/lib/admin
 export const metadata = { title: "전체 노트" };
 
 const PAGE_LINK_CLASS =
-  "inline-flex min-h-11 items-center rounded-md px-2 text-ui text-secondary-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8";
+  "inline-flex min-h-11 items-center gap-1 bg-muted px-3 text-ui font-medium text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8";
 
 export default async function AdminAllNotesPage({
   searchParams,
@@ -124,10 +124,10 @@ export default async function AdminAllNotesPage({
         {continued || nextCursor ? (
           <nav aria-label="노트 페이지" className="flex items-center justify-between gap-3 pt-2">
             {continued ? (
-              <Link href={firstPageHref} className={PAGE_LINK_CLASS}>처음부터 보기</Link>
+              <Link href={firstPageHref} className={PAGE_LINK_CLASS}><span aria-hidden="true">←</span> 처음부터 보기</Link>
             ) : <span />}
             {nextCursor ? (
-              <Link href={pageSearch(nextCursor)} className={PAGE_LINK_CLASS}>다음 {ALL_NOTES_PAGE_SIZE}개 더 보기</Link>
+              <Link href={pageSearch(nextCursor)} className={PAGE_LINK_CLASS}>다음 <span className="tabular-nums">{ALL_NOTES_PAGE_SIZE}</span>개 더 보기 <span aria-hidden="true">→</span></Link>
             ) : null}
           </nav>
         ) : null}

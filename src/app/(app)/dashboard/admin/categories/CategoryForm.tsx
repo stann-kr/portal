@@ -4,10 +4,12 @@ import { useActionState, useState } from "react";
 import { createCategory, type CategoryState } from "@/lib/actions/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 type CategoryFields = { name: string; slug: string; description: string; sortOrder: string };
 
-const LABEL_CLASS = "flex flex-col gap-1.5 text-ui text-secondary-foreground md:text-xs";
+// 칸 이름은 한글 라벨. 칸 안 글자와 도움말에는 라벨 자간을 물려주지 않는다.
+const LABEL_CLASS = "label-ko flex flex-col gap-1.5 text-muted-foreground [&_input]:tracking-normal [&_textarea]:tracking-normal [&>span]:tracking-normal";
 
 /** 새 채널 추가(캔버스 AdminCategories 왼쪽 열). */
 export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defaultSortOrder?: number; inactive?: boolean }) {
@@ -35,7 +37,7 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
       setFields((current) => ({ ...current, [key]: event.target.value }));
 
   return (
-    <form action={inactive ? undefined : formAction} className="flex flex-col gap-4" aria-busy={pending}>
+    <form action={inactive ? undefined : formAction} className="flex flex-col gap-4 bg-panel p-4" aria-busy={pending}>
       <label htmlFor="name" className={LABEL_CLASS}>
         채널 이름
         <Input
@@ -96,13 +98,13 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
       </label>
 
       {state.error && (
-        <p role="alert" className="text-ui text-destructive">{state.error}</p>
+        <AdminErrorText role="alert">{state.error}</AdminErrorText>
       )}
       {state.success && (
         <p role="status" className="text-ui text-success">채널을 추가했습니다.</p>
       )}
 
-      <Button type="submit" disabled={pending} size="touch" className="w-full md:h-8 md:w-auto md:self-start md:rounded-md md:px-3.5 md:text-ui">
+      <Button type="submit" disabled={pending} size="touch" className="w-full md:h-8 md:w-auto md:self-start md:px-3.5 md:text-ui">
         {pending ? "추가 중..." : "채널 추가"}
       </Button>
     </form>

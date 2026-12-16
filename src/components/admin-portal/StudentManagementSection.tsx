@@ -10,7 +10,7 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronRight, Ellipsis, UserPlus } from "lucide-react";
+import { Ellipsis, UserPlus } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NEW_STUDENT_HREF, RosterLayout, RosterRows } from "./RosterLayout";
@@ -26,7 +26,7 @@ import { LessonGroupDialog } from "./LessonGroupDialog";
 const ARCHIVED_STUDENTS_HREF = "/dashboard/admin/students/archived";
 
 const MENU_ITEM_CLASS =
-  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted";
+  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted";
 
 function studentName(student: StudentRosterStat): string {
   return student.displayName?.trim() || "이름 미등록";
@@ -73,7 +73,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
         <button
           type="button"
           aria-label={`${name} 메뉴`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md fine-hover:size-8 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center fine-hover:size-8 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
         >
           <Ellipsis className="size-4" strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -84,11 +84,11 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
           sideOffset={4}
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-48 overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-48 overflow-y-auto bg-background p-1 shadow-floating"
         >
           {groups.map((links, index) => (
             <DropdownMenu.Group key={index}>
-              {index > 0 ? <DropdownMenu.Separator className="my-1 h-px bg-border" /> : null}
+              {index > 0 ? <DropdownMenu.Separator className="my-1 h-1 bg-panel" /> : null}
               {links.map(({ label, href }) => (
                 <DropdownMenu.Item key={href} asChild className={MENU_ITEM_CLASS}>
                   <Link href={href}>{label}</Link>
@@ -104,11 +104,11 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
 
 /** 처리할 일 숫자. 0이 아니면 그 학생의 해당 탭(과제·Q&A)으로 가는 링크다(캔버스 AdminUx1123 ③). */
 const COUNT_LINK_CLASS =
-  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 rounded-md px-1.5 font-mono text-xs tabular-nums text-foreground underline-offset-4 hover:bg-muted hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-muted px-2 font-mono text-xs tabular-nums text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function PendingFeedback({ studentId, name, count }: { studentId: string; name: string; count: number }) {
   const dot = (
-    <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", count > 0 ? "bg-item-qna" : "bg-transparent")} />
+    <span aria-hidden="true" className={cn("size-1.5 shrink-0", count > 0 ? "bg-item-qna" : "bg-transparent")} />
   );
   if (count === 0) {
     return (
@@ -170,23 +170,23 @@ function buildRosterBlocks(
 
 function GroupBadge() {
   return (
-    <span className="inline-flex h-5 shrink-0 items-center rounded bg-selected px-1.5 text-[11px] font-medium text-secondary-foreground">
+    <span className="label-ko shrink-0 text-muted-foreground">
       그룹
     </span>
   );
 }
 
-/** 목록 맨 아래 '수강 종료한 학생 N명'. 좁은 화면은 줄 전체, 넓은 화면은 밑줄 글자 링크. */
+/** 목록 맨 아래 '수강 종료한 학생 N명 →'. 좁은 화면은 줄 전체, 넓은 화면은 → 붙은 글자 링크(밑줄 없음). */
 function ArchivedStudentsLink({ count }: { count: number }) {
   return (
     <Link
       href={ARCHIVED_STUDENTS_HREF}
-      className="flex h-12 items-center justify-between border-b border-muted text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:inline-flex md:h-10 touch:min-h-11 md:self-start md:justify-start md:gap-1.5 md:rounded-md md:border-0 md:text-ui md:underline md:underline-offset-4"
+      className="mt-2 flex h-12 items-center justify-between bg-panel px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:inline-flex md:h-10 touch:min-h-11 md:self-start md:justify-start md:gap-1.5 md:bg-transparent md:px-0 md:text-ui"
     >
       <span>
         수강 종료한 학생 <span className="font-mono tabular-nums">{count}</span>명
       </span>
-      <ChevronRight className="size-4 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
+      <span aria-hidden="true">→</span>
     </Link>
   );
 }
@@ -235,7 +235,7 @@ export function StudentManagementSection({
           role="status"
           tabIndex={-1}
           className={notice
-            ? "mb-2 flex min-h-9 items-center rounded-md bg-sidebar px-3 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-0"
+            ? "mb-2 flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-0"
             : "sr-only"}
         >
           {notice ?? ""}
@@ -264,7 +264,7 @@ export function StudentManagementSection({
         ) : (
           <>
             {visibleStudents.length === 0 ? (
-              <p role="status" className="border-t border-border py-4 text-body text-muted-foreground md:border-0 md:py-2">
+              <p role="status" className="bg-panel px-3.5 py-4 text-body text-muted-foreground md:py-3">
                 “{deferredQuery}”와 맞는 수강생이 없습니다. 다른 이름이나 이메일로 검색해 주세요.
               </p>
             ) : (
@@ -274,15 +274,15 @@ export function StudentManagementSection({
                   cards={blocks.map((block) => (
                     <section key={block.group?.id ?? "solo"} aria-label={block.group ? `그룹 ${block.group.name}` : "그룹 없는 수강생"}>
                       {block.group ? (
-                        <div className="flex h-11 items-center gap-2 border-b border-muted bg-sidebar px-1">
+                        <div className="flex h-11 items-center gap-2 bg-panel pl-3.5">
                           <GroupBadge />
-                          <span className="min-w-0 truncate text-ui font-semibold">{block.group.name}</span>
-                          <span className="text-xs text-muted-foreground">{block.group.memberIds.length}명</span>
+                          <span className="min-w-0 truncate text-ui font-medium">{block.group.name}</span>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">{block.group.memberIds.length}명</span>
                           <button
                             type="button"
                             onClick={() => setDialog({ open: true, group: block.group })}
                             aria-label={`${block.group.name} 그룹 관리`}
-                            className="ml-auto h-11 min-w-11 rounded-md px-2 text-xs text-secondary-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="ml-auto h-11 min-w-11 bg-muted px-3.5 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             관리
                           </button>
@@ -290,7 +290,7 @@ export function StudentManagementSection({
                       ) : null}
                       <ul className="flex flex-col" aria-label={block.group ? `${block.group.name} 멤버` : "수강생 목록"}>
                         {block.members.map((student) => (
-                          <li key={student.id} className={cn("flex items-center gap-2 border-b border-muted", block.group && "pl-4")}>
+                          <li key={student.id} className={cn("flex items-center gap-2 px-3.5 even:bg-row", block.group && "pl-7")}>
                             <Link
                               href={buildAdminStudentDetailHref(student.id, "overview")}
                               className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -303,7 +303,7 @@ export function StudentManagementSection({
                               </span>
                               <span className="flex flex-wrap items-center gap-x-3 text-ui text-secondary-foreground">
                                 <span className="inline-flex items-center gap-1">
-                                  {student.pendingFeedbackCount > 0 ? <span className="size-1.5 rounded-full bg-item-qna" aria-hidden="true" /> : null}
+                                  {student.pendingFeedbackCount > 0 ? <span className="size-1.5 bg-item-qna" aria-hidden="true" /> : null}
                                   피드백 대기 <span className="font-mono tabular-nums">{student.pendingFeedbackCount}</span>
                                 </span>
                                 <span>미답변 질문 <span className="font-mono tabular-nums">{student.openQnaCount}</span></span>
@@ -321,12 +321,12 @@ export function StudentManagementSection({
                   rows={blocks.map((block) => (
                       <tbody key={block.group?.id ?? "solo"}>
                         {block.group ? (
-                          <tr className="border-b border-muted bg-sidebar">
-                            <th scope="rowgroup" colSpan={showCurriculum ? 2 : 1} className="h-10 px-2 text-left font-normal">
+                          <tr className="bg-panel">
+                            <th scope="rowgroup" colSpan={showCurriculum ? 2 : 1} className="h-11 px-3.5 text-left font-normal">
                               <span className="flex items-center gap-2">
                                 <GroupBadge />
-                                <span className="truncate font-semibold">{block.group.name}</span>
-                                <span className="text-xs text-muted-foreground">{block.group.memberIds.length}명</span>
+                                <span className="truncate font-medium">{block.group.name}</span>
+                                <span className="font-mono text-xs tabular-nums text-muted-foreground">{block.group.memberIds.length}명</span>
                               </span>
                             </th>
                             <td className="px-2 font-mono text-xs tabular-nums text-secondary-foreground">{groupNextLessonLabel(block.members)}</td>
@@ -337,7 +337,7 @@ export function StudentManagementSection({
                                 type="button"
                                 onClick={() => setDialog({ open: true, group: block.group })}
                                 aria-label={`${block.group.name} 그룹 관리`}
-                                className="h-7 rounded-md px-2 text-xs text-secondary-foreground underline touch:min-h-11 touch:min-w-11 underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="h-8 bg-muted px-3 text-ui font-medium text-foreground touch:min-h-11 touch:min-w-11 hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 관리
                               </button>
@@ -345,15 +345,15 @@ export function StudentManagementSection({
                           </tr>
                         ) : null}
                         {block.members.map((student) => (
-                          <tr key={student.id} className="border-b border-muted">
-                            <td className={cn("h-14 px-2", block.group && "pl-7")}>
+                          <tr key={student.id} className="[&:nth-child(even)]:bg-row">
+                            <td className={cn("h-14 pl-3.5 pr-2", block.group && "pl-8")}>
                               <Link
                                 href={buildAdminStudentDetailHref(student.id, "overview")}
-                                className="flex min-w-0 items-center gap-3 rounded-md text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex min-w-0 items-center gap-3 text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <span
                                   aria-hidden="true"
-                                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-secondary-foreground"
+                                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-medium text-secondary-foreground"
                                 >
                                   {studentInitial(student)}
                                 </span>

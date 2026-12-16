@@ -5374,7 +5374,7 @@ test("과제 확인함: 상세 머리는 피드백 대기·확인함·피드백 
   const links = [...browser.document.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
   assert.deepEqual(links, [
     ["다음: 이학생 · 하우스 롱셋", "/dashboard/student/assignments/a2?from=work"],
-    ["업무함으로", "/dashboard/admin?section=work"],
+    ["업무함으로 →", "/dashboard/admin?section=work"],
   ]);
   assert.match(text, /피드백 대기를 모두 처리했습니다/u);
 });
@@ -6264,7 +6264,7 @@ test("수강 종료한 학생은 확인 없이 바로 복원하고, 사라진 �
   ]} />);
   assert.match(browser.document.body.textContent ?? "", /2명 · 로그인할 수 없고 학생 목록·선택지에 보이지 않습니다/u);
   assert.equal(
-    [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "학생")?.getAttribute("href"),
+    [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "← 학생")?.getAttribute("href"),
     "/dashboard/admin?section=students",
   );
   await press("정학생 복원");

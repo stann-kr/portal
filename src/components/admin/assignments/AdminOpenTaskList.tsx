@@ -20,6 +20,7 @@ import {
 } from "@/lib/actions/assignmentTasks";
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
 import { cn } from "@/lib/utils";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 export type AdminOpenTaskRow = {
   id: string;
@@ -34,7 +35,7 @@ export type AdminOpenTaskRow = {
 };
 
 const ACTION_CLASS =
-  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
+  "inline-flex h-11 items-center bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
 function TaskMenu({ task, pending, onCloseTask, onDelete }: {
   task: AdminOpenTaskRow;
@@ -44,7 +45,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const confirmOnClose = useRef(false);
-  const itemClass = "flex min-h-11 cursor-pointer items-center rounded-md px-3 text-ui outline-none data-[highlighted]:bg-muted";
+  const itemClass = "flex min-h-11 cursor-pointer items-center px-3 text-ui outline-none data-[highlighted]:bg-muted";
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -53,7 +54,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
           type="button"
           disabled={pending}
           aria-label={`${task.studentLabel} ${task.title} 더 보기`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[680px]:hidden"
+          className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[680px]:hidden"
         >
           <Ellipsis className="size-4" aria-hidden="true" />
         </button>
@@ -62,7 +63,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="portal-menu z-50 w-40 rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu z-50 w-40 bg-background p-1 shadow-floating"
           onCloseAutoFocus={(event) => {
             // 메뉴의 초점 복귀가 끝날 때 확인을 연다. 취소·Esc는 더 보기로 돌아간다.
             if (confirmOnClose.current && triggerRef.current) {
@@ -109,7 +110,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
 
   return (
     <>
-      {error ? <p role="alert" className="mt-2 rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
+      {error ? <AdminErrorText role="alert" className="mt-2 bg-destructive-muted px-3 py-2">{error}</AdminErrorText> : null}
       <ul className="@container">
         {rows.map((task) => (
           <li key={task.id} className="even:bg-row">
@@ -123,9 +124,9 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
               >
                 <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>
                 <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-20 @min-[680px]:shrink-0">{task.studentLabel}</span>
-                {task.dueLabel ? <span className="shrink-0 font-mono text-xs text-muted-foreground">{task.dueLabel}</span> : null}
+                {task.dueLabel ? <span className="label-ko shrink-0 text-muted-foreground">{task.dueLabel}</span> : null}
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground @min-[680px]:w-24">
-                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[task.status.tone])} />
+                  <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[task.status.tone])} />
                   {task.status.label}
                 </span>
               </Link>
@@ -135,7 +136,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                 onCloseTask={() => run(() => closeAssignmentTask(task.studentId, task.id))}
                 onDelete={(trigger) => deleteConfirm.request(trigger, task.id)}
               />
-              <span className="hidden shrink-0 items-center touch:gap-2 @min-[680px]:flex">
+              <span className="hidden shrink-0 items-center gap-1 pr-2 touch:gap-2 @min-[680px]:flex">
                 <button
                   type="button"
                   disabled={isPending}
@@ -149,7 +150,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                   disabled={isPending}
                   aria-expanded={deleteConfirm.value === task.id}
                   onClick={(event) => deleteConfirm.request(event.currentTarget, task.id)}
-                  className={cn(ACTION_CLASS, "text-destructive hover:text-destructive")}
+                  className={cn(ACTION_CLASS, "bg-transparent text-destructive hover:bg-destructive-muted hover:text-destructive")}
                 >
                   지우기<span className="sr-only">: {task.studentLabel} {task.title}</span>
                 </button>
@@ -157,7 +158,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
             </div>
             {deleteConfirm.value === task.id ? (
               <ConfirmPanel
-                className="mb-3"
+                className="mx-3.5 mb-3"
                 confirm={deleteConfirm}
                 message={task.recurring
                   ? `${task.studentLabel}의 ‘${task.title}’ 회차를 삭제할까요? 이 날짜의 회차는 다시 만들어지지 않고, 정기 과제의 다른 회차는 그대로입니다.`

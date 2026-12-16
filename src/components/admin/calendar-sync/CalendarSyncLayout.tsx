@@ -5,7 +5,7 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import type { CalendarSyncOverview } from "@/lib/actions/calendarSync";
 import { cn } from "@/lib/utils";
 import { ICloudConnectForm } from "./ICloudConnectForm";
-import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS } from "./calendar-sync-ui";
+import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, SECTION_BAND_CLASS } from "./calendar-sync-ui";
 
 export function CalendarSyncLayout({ children }: { children?: ReactNode }) {
   return (
@@ -34,17 +34,17 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
     <div className="flex flex-col gap-6 md:gap-8">
       {banner}
       {!availability ? (
-        <div className={cn(NOTICE_CLASS, "border-transparent")}>
+        <div className={cn(NOTICE_CLASS, "bg-panel")}>
           <p><SkeletonText className="w-[17em]" /> <SkeletonText className="w-[8em]" /></p>
           <p className="text-ui touch:min-h-11"><SkeletonText className="w-32" /></p>
         </div>
       ) : !googleEnabled ? (
-        <div className={cn(NOTICE_CLASS, "border-warning-border bg-warning-muted text-foreground")}>
+        <div className={cn(NOTICE_CLASS, "bg-warning-muted text-foreground")}>
           <p id={unavailableId}>
             서버 설정이 필요해 {availability.encryptionConfigured ? "Google" : "Google·iCloud"} 캘린더를 연결할 수 없습니다.
           </p>
           <details className="group">
-            <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 rounded-sm text-ui touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 text-ui touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
               <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
               필요한 서버 설정
             </summary>
@@ -56,14 +56,14 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
         </div>
       ) : null}
 
-      <section aria-labelledby="calendar-sync-connect-heading" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="calendar-sync-connect-heading" className="text-md font-semibold text-foreground">계정 연결</h2>
-          <p className="text-body text-secondary-foreground md:text-ui">
+      <section aria-labelledby="calendar-sync-connect-heading" className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1.5 pb-2">
+          <h2 id="calendar-sync-connect-heading" className={SECTION_BAND_CLASS}>계정 연결</h2>
+          <p className="px-3.5 text-body text-secondary-foreground md:text-ui">
             Stann 계정의 공유 캘린더를 연결하면 학생별로 고른 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.
           </p>
         </div>
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
+        <div className="flex flex-col gap-3 bg-panel p-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
             <div className="flex min-w-0 flex-col gap-0.5">
               <h3 className="text-body font-medium text-foreground">Google 캘린더</h3>
@@ -87,9 +87,9 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
         />
       </section>
 
-      <section aria-labelledby="calendar-sync-connections-heading" className="flex flex-col gap-4">
-        <h2 id="calendar-sync-connections-heading" className="text-md font-semibold text-foreground">연결된 계정</h2>
-        {children ?? <p className="border-t border-border pt-4 text-body md:text-ui"><SkeletonText className="w-52" /></p>}
+      <section aria-labelledby="calendar-sync-connections-heading" className="flex flex-col gap-2">
+        <h2 id="calendar-sync-connections-heading" className={SECTION_BAND_CLASS}>연결된 계정</h2>
+        {children ?? <p className="bg-panel p-4 text-body md:text-ui"><SkeletonText className="w-52" /></p>}
       </section>
     </div>
   );

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackDescribedBy } from "./FeedbackMessages";
 import { MappingForm, type MappingTargetOptions } from "./MappingForm";
 import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, PROVIDER_LABEL } from "./calendar-sync-ui";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 type Feedback = { tone: "error" | "success"; text: string } | null;
 
@@ -70,25 +71,25 @@ export function ConnectionCard({
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-lg border border-border p-4 md:p-5">
+    <section aria-labelledby={headingId} className="flex flex-col gap-4 bg-panel p-4 md:p-5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 id={headingId} className="min-w-0 break-all text-body font-semibold text-foreground">
             {connection.accountLabel}
           </h3>
-          <span className="text-ui text-muted-foreground md:text-xs">{providerLabel}</span>
+          <span className="label-ko text-muted-foreground">{providerLabel}</span>
           <span className="inline-flex items-center gap-1.5 text-ui text-secondary-foreground md:text-xs">
-            <span aria-hidden="true" className={cn("size-1.5 rounded-full", needsReauth ? "bg-warning" : "bg-success")} />
+            <span aria-hidden="true" className={cn("size-2", needsReauth ? "bg-warning" : "bg-success")} />
             {needsReauth ? "다시 연결 필요" : "연결됨"}
           </span>
         </div>
         {connection.lastError ? (
-          <p className="text-ui text-destructive md:text-xs">최근 오류: {connection.lastError}</p>
+          <AdminErrorText className="md:text-xs">최근 오류: {connection.lastError}</AdminErrorText>
         ) : null}
       </header>
 
       {needsReauth ? (
-        <div className={cn(NOTICE_CLASS, "flex flex-col gap-2 border-warning-border bg-warning-muted text-foreground md:flex-row md:items-center md:justify-between")}>
+        <div className={cn(NOTICE_CLASS, "flex flex-col gap-2 bg-warning-muted text-foreground md:flex-row md:items-center md:justify-between")}>
           <p>
             {connection.provider === "GOOGLE"
               ? "Google 인증이 만료되었거나 접근이 취소되어 동기화를 멈췄습니다. 같은 계정으로 다시 연결해 주세요."
@@ -103,11 +104,11 @@ export function ConnectionCard({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <h4 className="text-ui font-semibold text-secondary-foreground">학생·그룹 캘린더</h4>
+        <h4 className="label-ko text-muted-foreground">학생·그룹 캘린더</h4>
         {connection.mappings.length === 0 ? (
           <p className="text-ui text-muted-foreground">아직 동기화할 학생·그룹 캘린더를 정하지 않았습니다.</p>
         ) : (
-          <ul className="flex flex-col border-t border-border" aria-label={`${connection.accountLabel} 학생·그룹 캘린더 매핑`}>
+          <ul className="flex flex-col" aria-label={`${connection.accountLabel} 학생·그룹 캘린더 매핑`}>
             {connection.mappings.map((mapping) => (
               <MappingRow
                 key={mapping.id}
@@ -139,7 +140,7 @@ export function ConnectionCard({
         success={feedback?.tone === "success" ? feedback.text : undefined}
       />
 
-      <div className="flex flex-col gap-3 border-t border-border pt-4 md:flex-row md:flex-wrap md:items-center md:justify-end">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-end">
         <Button
           type="button"
           variant="destructive"
@@ -193,7 +194,7 @@ function MappingRow({
   const syncText = lastSynced ? `마지막 동기화 ${lastSynced}` : "아직 동기화 전";
 
   return (
-    <li className="flex flex-col gap-2 border-b border-muted py-3 md:flex-row md:flex-wrap md:items-center md:gap-4">
+    <li className="flex flex-col gap-2 bg-background px-3.5 py-3 even:bg-row md:flex-row md:flex-wrap md:items-center md:gap-4">
       <div className="flex min-w-0 flex-col gap-0.5 md:flex-[1_1_320px]">
         <p className="text-body text-foreground md:text-ui">
           <span className="font-medium">{label}</span>
@@ -204,7 +205,7 @@ function MappingRow({
           {isGroup ? `${mapping.memberNames.join("·")} · 그룹레슨만 · ${syncText}` : syncText}
         </p>
         {mapping.lastError ? (
-          <p className="text-ui text-destructive md:text-xs">동기화 오류: {mapping.lastError}</p>
+          <AdminErrorText className="md:text-xs">동기화 오류: {mapping.lastError}</AdminErrorText>
         ) : null}
       </div>
       {confirming ? null : (

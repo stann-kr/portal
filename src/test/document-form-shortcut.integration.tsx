@@ -1055,7 +1055,7 @@ test("업무함에서 연 Q&A는 돌아가기가 업무함으로이고, 답한 �
   assert.equal(next?.querySelector("a")?.textContent, "다음: 이학생 · 헤드폰 볼륨이 작아요");
 
   await harness.rerender(screen({ backToWorkQueue: true, queueNext: { remaining: 0, queueHref: "/dashboard/admin?section=work", next: null } }));
-  assert.equal(harness.container.querySelector('nav[aria-label="다음 미답변 질문"]')?.textContent, "미답변 질문을 모두 처리했습니다 · 업무함으로");
+  assert.equal(harness.container.querySelector('nav[aria-label="다음 미답변 질문"]')?.textContent, "미답변 질문을 모두 처리했습니다 · 업무함으로 →");
 
   // Q&A 목록에서 열면 위치 줄은 그대로이고 다음 질문 줄이 없다.
   await harness.rerender(screen({ returnTo: "/dashboard/qna" }));

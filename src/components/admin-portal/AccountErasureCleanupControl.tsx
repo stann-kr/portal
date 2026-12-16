@@ -8,13 +8,13 @@ import { processDueAccountErasures } from "@/lib/actions/accountPrivacy";
 // 캔버스 AdminOps·MobileAdminOps 운영 작업 줄: 넓은 화면은 설명과 버튼을 한 줄에, 확인 줄은 그 아래 전체 폭.
 // 좁은 화면은 설명·전체 폭 44px 버튼·확인 줄을 세로로 쌓는다.
 export const OPERATION_ROW_CLASS =
-  "flex flex-col gap-3 border-b border-muted py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-1 md:py-6";
+  "flex flex-col gap-3 bg-panel px-4 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-5";
 export const OPERATION_TEXT_CLASS = "flex min-w-0 flex-col gap-1 md:flex-[1_1_360px]";
 export const OPERATION_TITLE_CLASS = "text-md font-semibold text-foreground";
 export const OPERATION_DESCRIPTION_CLASS = "text-body text-secondary-foreground md:text-ui";
 export const OPERATION_STATUS_CLASS = "text-ui text-muted-foreground empty:hidden md:text-xs";
-export const OPERATION_TRIGGER_CLASS = "h-11 w-full rounded-touch text-body md:h-8 md:w-auto md:rounded-md md:text-ui";
-export const OPERATION_CONFIRM_CLASS = "basis-full rounded-lg p-3.5 md:px-4";
+export const OPERATION_TRIGGER_CLASS = "h-11 w-full text-body md:h-8 md:w-auto md:text-ui";
+export const OPERATION_CONFIRM_CLASS = "basis-full p-3.5 md:px-4";
 
 /** 운영 도구의 계정 식별자 정리(캔버스 AdminOps 둘째 줄). 실행 전 취소 우선 확인을 거친다. */
 export function AccountErasureCleanupControl({ inactive = false }: { inactive?: boolean }) {

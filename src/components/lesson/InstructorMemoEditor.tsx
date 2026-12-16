@@ -201,7 +201,7 @@ export function InstructorMemoEditor({
   return (
     <div className="flex flex-col gap-2">
       {staleDraft ? (
-        <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-muted p-3 text-ui">
+        <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
           <p>이 기기에 저장하지 못한 메모가 있습니다. 그 사이 다른 기기에서 메모가 바뀌었습니다.</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" onClick={() => { replaceContent(staleDraft.html); setStaleDraft(null); }}>
@@ -214,7 +214,7 @@ export function InstructorMemoEditor({
         </div>
       ) : null}
       {conflict ? (
-        <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-muted p-3 text-ui">
+        <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
           <p>다른 기기에서 먼저 저장한 메모가 있습니다. 어느 쪽을 남길까요? 남기지 않은 쪽도 이력에서 다시 볼 수 있습니다.</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" onClick={keepMine}>지금 화면 내용 남기기</Button>
@@ -251,7 +251,7 @@ export function InstructorMemoEditor({
         </Button>
       </div>
       {revisionsOpen ? (
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+        <div className="flex flex-col gap-2 bg-panel p-3">
           {revisions === null ? (
             <p className="text-ui text-muted-foreground">이력을 불러오는 중…</p>
           ) : revisions.length === 0 ? (
@@ -264,7 +264,7 @@ export function InstructorMemoEditor({
                     type="button"
                     onClick={() => setPreview(revision)}
                     aria-pressed={preview?.id === revision.id}
-                    className="flex min-h-9 w-full items-center touch:min-h-11 rounded-sm px-2 text-left text-ui hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                    className="flex min-h-9 w-full items-center touch:min-h-11 px-2 text-left text-ui tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-foreground aria-pressed:text-background"
                   >
                     {formatKst(revision.savedAt, REVISION_TIME)}
                   </button>
@@ -273,7 +273,7 @@ export function InstructorMemoEditor({
             </ul>
           )}
           {preview ? (
-            <div className="flex flex-col gap-2 border-t border-border pt-2">
+            <div className="flex flex-col gap-2 bg-background p-3">
               <RichTextContent html={preview.contentHtml} className="max-h-60 overflow-y-auto text-sm leading-6" />
               <div className="flex gap-2">
                 <Button

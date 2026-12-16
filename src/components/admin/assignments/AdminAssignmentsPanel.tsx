@@ -63,7 +63,7 @@ const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
 
 /** 줄 안의 글자 버튼(완료·다시 열기). 휴대폰에서는 44px 높이. */
 const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
+  "inline-flex h-11 items-center bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
 type Editor =
   | { kind: "new-task" }
@@ -277,9 +277,9 @@ export function AdminAssignmentsPanel({
                       {task.submission ? (
                         <Link
                           href={`/dashboard/student/assignments/${encodeURIComponent(task.submission.id)}?returnTo=${encodeURIComponent(returnTo)}`}
-                          className="inline-flex h-11 items-center rounded-sm px-1 text-ui text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
+                          className="inline-flex h-11 items-center gap-1 bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
                         >
-                          {task.submission.feedbackCount > 0 ? "제출·피드백 보기" : "제출 보고 피드백"}
+                          {task.submission.feedbackCount > 0 ? "제출·피드백 보기" : "제출 보고 피드백"} <span aria-hidden="true">→</span>
                         </Link>
                       ) : (
                         <button

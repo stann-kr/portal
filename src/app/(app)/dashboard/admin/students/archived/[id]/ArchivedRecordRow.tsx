@@ -21,13 +21,13 @@ export function ArchivedRecordRow({
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
-    <li className="flex flex-col">
+    <li className="flex flex-col even:bg-row">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center gap-2.5 border-b border-muted py-2 text-left text-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-body"
+        className="flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-body"
       >
         <ChevronRight
           aria-hidden="true"
@@ -38,9 +38,9 @@ export function ArchivedRecordRow({
           )}
         />
         <span className={cn("min-w-0 flex-1 break-words", open && "font-medium")}>{title}</span>
-        <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{meta}</span>
+        <span className="label-ko shrink-0 text-muted-foreground">{meta}</span>
       </button>
-      <div id={bodyId} hidden={!open} className="border-b border-muted pb-4 pl-6 pt-3">
+      <div id={bodyId} hidden={!open} className="bg-background px-3.5 pb-4 pl-9 pt-3">
         {open ? children : null}
       </div>
     </li>

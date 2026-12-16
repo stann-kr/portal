@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackErrorId } from "./FeedbackMessages";
 import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, FIELD_LABEL_CLASS, SELECT_CLASS } from "./calendar-sync-ui";
+import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
 
 type CalendarList =
   | { phase: "idle" }
@@ -129,8 +130,8 @@ export function MappingForm({
                 : "고른 캘린더와 이 학생의 포탈 레슨·일정을 양쪽으로 맞춥니다.";
 
   return (
-    <form onSubmit={submit} aria-labelledby={headingId} className="flex flex-col gap-3 border-t border-border pt-4">
-      <h4 id={headingId} className="text-ui font-semibold text-secondary-foreground">학생·그룹 캘린더 추가</h4>
+    <form onSubmit={submit} aria-labelledby={headingId} className="flex flex-col gap-3 bg-background p-3.5">
+      <h4 id={headingId} className="label-ko text-muted-foreground">학생·그룹 캘린더 추가</h4>
       <input type="hidden" name="connectionId" value={connectionId} />
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-end">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -200,7 +201,7 @@ export function MappingForm({
       <p
         id={calendarHelpId}
         aria-live="polite"
-        className={cn("text-ui md:text-xs", list.phase === "error" ? "text-destructive" : "text-muted-foreground")}
+        className={cn("text-ui md:text-xs", list.phase === "error" ? ADMIN_ERROR_MARK_CLASS : "text-muted-foreground")}
       >
         {calendarHelp}
       </p>

@@ -25,6 +25,7 @@ import { OPEN_ESCAPE_LAYER } from "@/components/ui/escape-layer";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { deleteLessonGroupAction, saveLessonGroupAction } from "@/lib/actions/lessonGroups";
 import { groupTrashHref, LESSON_GROUP_MIN_MEMBERS, LESSON_GROUP_NAME_MAX, type LessonGroupSummary } from "@/lib/lesson-group-rules";
+import { AdminErrorText } from "./family-look";
 
 export type LessonGroupStudentChoice = { id: string; label: string };
 
@@ -131,11 +132,11 @@ export function LessonGroupDialog({
           onSubmit={(event) => { event.preventDefault(); save(); }}
         >
           {error ? (
-            <p id="lesson-group-error" role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
+            <AdminErrorText id="lesson-group-error" role="alert" className="bg-destructive-muted px-3.5 py-2">
               {error}
-            </p>
+            </AdminErrorText>
           ) : null}
-          <label htmlFor="lesson-group-name" className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
+          <label htmlFor="lesson-group-name" className="label-ko flex flex-col gap-1.5 text-muted-foreground">
             그룹 이름
             <Input
               id="lesson-group-name"
@@ -150,13 +151,13 @@ export function LessonGroupDialog({
             />
           </label>
           <fieldset className="m-0 flex flex-col border-0 p-0" disabled={isPending}>
-            <legend className="pb-1 text-xs text-secondary-foreground">멤버 · {LESSON_GROUP_MIN_MEMBERS}명 이상</legend>
+            <legend className="label-ko pb-1.5 text-muted-foreground">멤버 · <span className="tabular-nums">{LESSON_GROUP_MIN_MEMBERS}</span>명 이상</legend>
             {students.map((student) => {
               const otherGroup = otherGroupOf.get(student.id);
               return (
                 <label
                   key={student.id}
-                  className="flex h-11 items-center gap-2.5 border-b border-muted text-ui text-foreground has-[:disabled]:text-muted-foreground md:h-9"
+                  className="flex h-11 items-center gap-2.5 px-3 text-ui text-foreground even:bg-row has-[:disabled]:text-muted-foreground md:h-9"
                 >
                   <input
                     type="checkbox"
@@ -178,7 +179,7 @@ export function LessonGroupDialog({
                   type="button"
                   variant="ghost"
                   size="touch"
-                  className="text-destructive md:h-8 md:rounded-md md:px-2.5 md:text-ui"
+                  className="text-destructive hover:bg-destructive-muted hover:text-destructive md:h-8 md:px-2.5 md:text-ui"
                   disabled={isPending}
                   aria-expanded={dissolveConfirm.isOpen}
                   onClick={(event) => dissolveConfirm.request(event.currentTarget)}
@@ -186,7 +187,7 @@ export function LessonGroupDialog({
                   그룹 해제
                 </Button>
                 {/* 그룹 노트 휴지통은 학생 기준 휴지통과 따로 연다(학생이 그룹에서 빠져도 찾을 수 있게). */}
-                <Button asChild variant="ghost" size="touch" className="md:h-8 md:rounded-md md:px-2.5 md:text-ui">
+                <Button asChild variant="ghost" size="touch" className="md:h-8 md:px-2.5 md:text-ui">
                   <Link href={groupTrashHref(group.id)} onClick={() => onOpenChange(false)}>
                     <Trash2 aria-hidden="true" className="size-3.5" />그룹 휴지통
                   </Link>
@@ -198,13 +199,13 @@ export function LessonGroupDialog({
                 type="button"
                 variant="outline"
                 size="touch"
-                className="md:h-8 md:rounded-md md:px-3.5 md:text-ui"
+                className="md:h-8 md:px-3.5 md:text-ui"
                 onClick={() => onOpenChange(false)}
                 disabled={isPending}
               >
                 취소
               </Button>
-              <Button type="submit" size="touch" className="md:h-8 md:rounded-md md:px-3.5 md:text-ui" disabled={isPending}>
+              <Button type="submit" size="touch" className="md:h-8 md:px-3.5 md:text-ui" disabled={isPending}>
                 {isPending && !dissolveConfirm.isOpen ? "저장 중..." : "저장"}
               </Button>
             </div>

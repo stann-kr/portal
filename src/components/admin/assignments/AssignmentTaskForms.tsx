@@ -47,11 +47,13 @@ import { toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import type { StudentOption } from "@/lib/actions/students";
 import { cn } from "@/lib/utils";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
-const FIELD_LABEL = "flex flex-col gap-1.5 text-xs text-secondary-foreground";
+// 칸 이름은 한글 라벨(Jost 12px, 자간 0.04em). 칸 안 글자에는 라벨 자간을 물려주지 않는다.
+const FIELD_LABEL = "label-ko flex flex-col gap-1.5 text-muted-foreground [&_input]:tracking-normal [&_textarea]:tracking-normal [&_select]:tracking-normal";
 const TEXTAREA_CLASS =
-  "min-h-20 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
-const FORM_CLASS = "flex flex-col gap-4 rounded-lg border border-border p-4";
+  "min-h-20 w-full resize-y border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:text-body";
+const FORM_CLASS = "flex flex-col gap-4 bg-panel p-4";
 // 168px 날짜 칸에서도 모바일 16px 글자와 브라우저의 달력 버튼을 함께 보인다.
 const RECURRENCE_DATE_CLASS = "font-mono max-md:@max-[184px]:px-1 max-md:@max-[184px]:tracking-tight";
 const FORMAT_OPTIONS = ASSIGNMENT_SUBMISSION_FORMATS.map((value) => ({ value, label: ASSIGNMENT_FORMAT_LABELS[value] }));
@@ -244,10 +246,10 @@ function AlsoStudentsField({
   const partners = group ? others.filter((option) => group.memberIds.includes(option.id)) : [];
   const groupAll = partners.length > 0 && selected.length === partners.length && partners.every((option) => selected.includes(option.id));
   return (
-    <fieldset className="flex flex-col gap-1 rounded-lg border border-border px-3.5 pb-3 pt-1" disabled={disabled}>
+    <fieldset className="flex flex-col gap-1 bg-background px-3.5 pb-3 pt-1" disabled={disabled}>
       {group && partners.length > 0 ? (
         <div className="flex flex-col gap-1.5 pb-2 pt-2">
-          <span id={`${idPrefix}-recipients`} className="text-ui font-medium">받는 학생</span>
+          <span id={`${idPrefix}-recipients`} className="label-ko text-muted-foreground">받는 학생</span>
           <div
             role="radiogroup"
             aria-labelledby={`${idPrefix}-recipients`}
@@ -273,7 +275,7 @@ function AlsoStudentsField({
                 tabIndex={(choice.value ? groupAll : !groupAll) ? 0 : -1}
                 data-group-all={String(choice.value)}
                 onClick={() => onChange(choice.value ? partners.map((option) => option.id) : [])}
-                className="h-11 rounded-touch bg-muted px-3 text-ui text-secondary-foreground aria-checked:bg-foreground aria-checked:text-background md:fine-hover:h-8 md:rounded-md"
+                className="h-11 bg-muted px-3 text-ui text-secondary-foreground hover:bg-selected aria-checked:bg-foreground aria-checked:font-medium aria-checked:text-background md:fine-hover:h-8"
               >
                 {choice.label}
               </button>
@@ -286,7 +288,7 @@ function AlsoStudentsField({
           ) : null}
         </div>
       ) : null}
-      <legend className="px-1 text-ui font-medium">다른 학생에게도 내기</legend>
+      <legend className="label-ko px-1 pt-2 text-muted-foreground">다른 학생에게도 내기</legend>
       <label htmlFor={`${idPrefix}-also-current`} className={rowClass}>
         <input id={`${idPrefix}-also-current`} type="checkbox" checked disabled className={boxClass} />
         {current?.name ?? "지금 학생"} <span className="text-xs text-muted-foreground">(지금 학생)</span>
@@ -499,7 +501,7 @@ export function AssignmentTaskForm({
       {task ? null : (
         <AlsoStudentsField studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} onChange={setAlsoStudentIds} disabled={isPending} idPrefix={idPrefix} />
       )}
-      {staleDraft ? <p role="alert" className="text-ui text-destructive">{STALE_EDIT_DRAFT}</p> : state.error ? <p role="alert" className="text-ui text-destructive">{state.error}</p> : null}
+      {staleDraft ? <AdminErrorText role="alert">{STALE_EDIT_DRAFT}</AdminErrorText> : state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
       {task ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={task ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 과제 내기` : "과제 내기"} onCancel={cancel} />
@@ -626,7 +628,7 @@ export function AssignmentRecurrenceForm({
       />
       <FormatField value={format} onChange={setFormat} disabled={isPending} />
       <fieldset className="flex flex-col gap-2" disabled={isPending}>
-        <legend className="mb-2 text-body font-medium text-secondary-foreground md:text-ui">요일</legend>
+        <legend className="label-ko mb-2 text-muted-foreground">요일</legend>
         <div className="grid grid-cols-[repeat(4,44px)] gap-1.5 @min-[344px]:flex">
           {WEEKDAY_ORDER.map((day) => {
             const checked = days.includes(day);
@@ -635,7 +637,7 @@ export function AssignmentRecurrenceForm({
                 key={day}
                 className={cn(
                   "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:text-xs md:fine-hover:h-[30px] md:fine-hover:min-w-[30px]",
-                  checked ? "bg-primary text-primary-foreground" : "bg-muted text-secondary-foreground hover:text-foreground",
+                  checked ? "bg-primary font-medium text-primary-foreground" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
                 )}
               >
                 <input
@@ -663,7 +665,7 @@ export function AssignmentRecurrenceForm({
             value={intervalWeeks}
             onChange={(event) => setIntervalWeeks(event.target.value)}
             disabled={isPending}
-            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:rounded-md md:fine-hover:text-ui"
+            className="h-11 border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:fine-hover:text-ui"
           >
             {Array.from({ length: RECURRENCE_MAX_INTERVAL_WEEKS }, (_, index) => index + 1).map((weeks) => (
               <option key={weeks} value={weeks}>{weeks === 1 ? "매주" : `${weeks}주마다`}</option>
@@ -722,7 +724,7 @@ export function AssignmentRecurrenceForm({
       {recurrence ? null : (
         <AlsoStudentsField studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} onChange={setAlsoStudentIds} disabled={isPending} idPrefix={idPrefix} />
       )}
-      {staleDraft ? <p role="alert" className="text-ui text-destructive">{STALE_EDIT_DRAFT}</p> : state.error ? <p role="alert" className="text-ui text-destructive">{state.error}</p> : null}
+      {staleDraft ? <AdminErrorText role="alert">{STALE_EDIT_DRAFT}</AdminErrorText> : state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
       {recurrence ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={recurrence ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 정기 과제 만들기` : "정기 과제 만들기"} onCancel={cancel} />

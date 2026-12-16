@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils";
 
 export const SUBMISSION_ROW = cn(
   LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:px-1 @min-[680px]:py-0",
+  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0",
 );
 export const DIGGING_ROW = cn(
   LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:px-1 md:py-0",
+  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:py-0",
 );
 
 const SECTIONS = {
@@ -76,7 +76,7 @@ export function ActivityLayout({ kind, data, children }: {
       <div className={cn("flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7", assignments && "@container")}>
         <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="hidden text-xs text-muted-foreground md:block">{data ? selectedLabel ?? "전체 학생" : <SkeletonText className="w-14" />}</p>
+            <p className="label-ko hidden text-muted-foreground md:block">{data ? selectedLabel ?? "전체 학생" : <SkeletonText className="w-14" />}</p>
             <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">{assignments ? "과제" : "디깅"}</h1>
           </div>
           {assignments ? <LayoutLink href={compose?.href} aria-label={compose?.label} className={buttonClassName({ className: "hidden md:inline-flex" })}>
@@ -84,12 +84,12 @@ export function ActivityLayout({ kind, data, children }: {
           </LayoutLink> : null}
         </header>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 md:border-b md:border-border md:pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 md:bg-panel md:py-1.5 md:pl-1.5 md:pr-3.5">
           <NotesStudentFilter pending={!data} action={assignments ? ADMIN_ASSIGNMENTS_HREF : ADMIN_DIGGING_HREF} students={students} selectedStudentId={selectedStudentId} query="" remember={data ? kind : undefined} />
           <dl className="flex flex-wrap gap-x-6 gap-y-1 text-ui">
             {metrics.map((label, index) => (
               <div key={label} className="flex gap-2">
-                <dt className="text-muted-foreground">{label}</dt>
+                <dt className="label-ko self-center text-muted-foreground">{label}</dt>
                 <dd className={cn("font-mono font-medium tabular-nums", data && data.totals[index] > 0 && (assignments ? index === 1 && "text-destructive" : index === 0 && "text-warning"))}>{data?.totals[index] ?? <SkeletonText className="w-[1ch]" />}</dd>
               </div>
             ))}

@@ -6,6 +6,8 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { restoreStudent } from "@/lib/actions/students";
 import { withObjectParticle } from "@/lib/korean-particle";
+import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
+import { cn } from "@/lib/utils";
 
 export type ArchivedStudentRow = {
   id: string;
@@ -80,9 +82,9 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
       <header className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
         <LayoutLink
           href={students ? ADMIN_STUDENTS_HREF : undefined}
-          className="self-start rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="label-ko self-start text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          학생
+          ← 학생
         </LayoutLink>
         <h1 className="text-display font-semibold tracking-display text-foreground">수강 종료한 학생</h1>
         <p className="text-body text-secondary-foreground">
@@ -100,32 +102,32 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
             <p
               ref={messageRef}
               tabIndex={-1}
-              className="mb-2 flex min-h-9 items-center rounded-md bg-sidebar px-3 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-4"
+              className="mb-2 flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-4"
             >
               {message}
             </p>
           ) : null}
         </div>
         {error ? (
-          <p role="alert" className="mb-2 text-ui text-destructive md:mb-4">
+          <p role="alert" className={cn("mb-2 text-ui md:mb-4", ADMIN_ERROR_MARK_CLASS)}>
             {error}
           </p>
         ) : null}
 
         {students?.length === 0 ? (
-          <p className="border-t border-border py-4 text-body text-muted-foreground">수강 종료한 학생이 없습니다.</p>
+          <p className="bg-panel px-3.5 py-4 text-body text-muted-foreground">수강 종료한 학생이 없습니다.</p>
         ) : (
           <>
-            <ul className="flex flex-col border-t border-border @min-[560px]:hidden" aria-label="수강 종료한 학생">
+            <ul className="flex flex-col @min-[560px]:hidden" aria-label="수강 종료한 학생">
               {rows.map((student, index) => (
-                <li key={student?.id ?? index} className="flex items-center gap-3 border-b border-muted py-2.5">
+                <li key={student?.id ?? index} className="flex items-center gap-3 px-3.5 py-2.5 even:bg-row">
                   <LayoutLink
                     href={student ? archivedDetailHref(student.id) : undefined}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-ui font-semibold text-muted-foreground"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-ui font-medium text-muted-foreground"
                     >
                       {student ? initialOf(student.name) : null}
                     </span>
@@ -139,7 +141,7 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-11 shrink-0 rounded-touch px-4 text-body"
+                    className="h-11 shrink-0 px-4 text-body"
                     aria-label={student ? `${student.name} 복원` : undefined}
                     disabled={isPending}
                     onClick={student ? () => restore(student) : undefined}
@@ -153,28 +155,28 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
             <div className="hidden overflow-x-auto @min-[560px]:block">
               <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-body">
                 <thead>
-                  <tr className="border-b border-border">
-                    <th scope="col" className="h-9 px-2 text-xs font-normal text-muted-foreground">수강생</th>
-                    <th scope="col" className="w-[110px] px-2 text-xs font-normal text-muted-foreground">수강 종료</th>
+                  <tr className="bg-muted">
+                    <th scope="col" className="label-ko h-9 pl-3.5 pr-2 text-muted-foreground">수강생</th>
+                    <th scope="col" className="label-ko w-[110px] px-2 text-muted-foreground">수강 종료</th>
                     <th scope="col" className="w-[84px] px-2"><span className="sr-only">복원</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((student, index) => (
-                    <tr key={student?.id ?? index} className="border-b border-muted">
-                      <td className="h-13 px-2">
+                    <tr key={student?.id ?? index} className="[&:nth-child(even)]:bg-row">
+                      <td className="h-13 pl-3.5 pr-2">
                         <span className="flex min-w-0 items-center gap-2.5">
                           <span
                             aria-hidden="true"
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
                           >
                             {student ? initialOf(student.name) : null}
                           </span>
                           <LayoutLink
                             href={student ? archivedDetailHref(student.id) : undefined}
-                            className="flex min-w-0 flex-col justify-center rounded-sm text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex min-w-0 flex-col justify-center text-foreground hover:text-secondary-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <span className="truncate font-medium underline decoration-faint underline-offset-[3px] hover:decoration-foreground">{student?.name ?? <SkeletonText />}</span>
+                            <span className="truncate font-medium">{student?.name ?? <SkeletonText />}</span>
                             <span className="truncate text-xs text-muted-foreground">{student?.email ?? <SkeletonText className="w-40" />}</span>
                           </LayoutLink>
                         </span>
