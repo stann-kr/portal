@@ -19,7 +19,7 @@ test("이전 초안 보관함은 두 역할 모두 같은 이름으로 연다", 
 test("사이드바는 학생·Stann 모두 5개 메뉴다(캔버스 Simplify1216 ①)", () => {
   assert.deepEqual(APP_NAV_ITEMS.student.map((item) => item.label), ["홈", "레슨", "노트", "소통", "가이드"]);
   assert.deepEqual(APP_NAV_ITEMS.admin.map((item) => item.label), ["업무함", "학생", "일정", "소통", "가이드"]);
-  assert.equal(APP_NAV_ITEMS.student.find((item) => item.id === "lesson")?.hint, "캘린더·과제·디깅");
+  assert.equal(APP_NAV_ITEMS.student.find((item) => item.id === "lesson")?.hint, "캘린더·과제");
   for (const role of ["student", "admin"] as const) {
     assert.equal(APP_NAV_ITEMS[role].find((item) => item.id === "talk")?.href, "/community");
   }
@@ -36,16 +36,23 @@ test("학생 사이드바는 캘린더·과제·디깅과 그 상세를 레슨�
   assert.equal(resolveActiveNavItem("student", at("/community/p1")), "talk");
 });
 
-test("레슨 탭은 캘린더·과제·디깅이고 달력·일별·전체 보기는 캘린더 탭이다", () => {
+test("레슨 탭은 캘린더·과제이고 디깅은 과제의 하위 탭, 달력·일별·전체 보기는 캘린더 탭이다", () => {
   const tabs = (url: string) => resolveSectionTabs("student", at(url));
   assert.deepEqual(tabs("/dashboard/student?section=workspace")?.tabs.map((tab) => [tab.id, tab.label, tab.href]), [
     ["calendar", "캘린더", "/dashboard/student?section=workspace"],
     ["assignments", "과제", "/dashboard/student?section=workspace&view=assignments"],
-    ["digging", "디깅", "/dashboard/student/digging"],
   ]);
   assert.equal(tabs("/dashboard/student?section=workspace&view=all")?.activeId, "calendar");
-  assert.equal(tabs("/dashboard/student?section=workspace&view=assignments")?.activeId, "assignments");
-  assert.equal(tabs("/dashboard/student/digging")?.activeId, "digging");
+  assert.equal(tabs("/dashboard/student?section=workspace")?.sub, undefined, "캘린더에는 하위 탭이 없다");
+  const assignments = tabs("/dashboard/student?section=workspace&view=assignments");
+  assert.equal(assignments?.activeId, "assignments");
+  assert.deepEqual(assignments?.sub?.tabs.map((tab) => [tab.label, tab.href]), [
+    ["과제", "/dashboard/student?section=workspace&view=assignments"],
+    ["디깅", "/dashboard/student/digging"],
+  ]);
+  assert.equal(assignments?.sub?.activeId, "assignments");
+  assert.equal(tabs("/dashboard/student/digging")?.activeId, "assignments");
+  assert.equal(tabs("/dashboard/student/digging")?.sub?.activeId, "digging");
   assert.equal(tabs("/dashboard/student/digging")?.label, "레슨");
   // 홈과 상세·작성 화면에는 탭을 두지 않는다.
   assert.equal(tabs("/dashboard/student?section=today"), null);
@@ -94,18 +101,23 @@ test("Stann 사이드바는 학생별 화면과 전체 노트·과제·디깅을
   assert.equal(resolveActiveNavItem("admin", at("/dashboard/admin/diggingx")), null);
 });
 
-test("Stann 학생 탭은 학생 목록·노트·과제·디깅 첫 화면에만 있다", () => {
+test("Stann 학생 탭은 학생 목록·노트·과제(하위 과제·디깅) 첫 화면에만 있다", () => {
   const tabs = (url: string) => resolveSectionTabs("admin", at(url));
   assert.deepEqual(tabs("/dashboard/admin?section=students")?.tabs.map((tab) => [tab.label, tab.href]), [
     ["학생 목록", "/dashboard/admin?section=students"],
     ["노트", "/dashboard/admin/notes"],
     ["과제", "/dashboard/admin/assignments"],
-    ["디깅", "/dashboard/admin/digging"],
   ]);
   assert.equal(tabs("/dashboard/admin?section=students")?.activeId, "list");
   assert.equal(tabs("/dashboard/admin/notes?student=s1")?.activeId, "notes");
+  assert.equal(tabs("/dashboard/admin/notes?student=s1")?.sub, undefined);
   assert.equal(tabs("/dashboard/admin/assignments")?.activeId, "assignments");
-  assert.equal(tabs("/dashboard/admin/digging")?.activeId, "digging");
+  assert.deepEqual(tabs("/dashboard/admin/assignments")?.sub?.tabs.map((tab) => [tab.label, tab.href]), [
+    ["과제", "/dashboard/admin/assignments"],
+    ["디깅", "/dashboard/admin/digging"],
+  ]);
+  assert.equal(tabs("/dashboard/admin/digging")?.activeId, "assignments");
+  assert.equal(tabs("/dashboard/admin/digging")?.sub?.activeId, "digging");
   assert.equal(tabs("/dashboard/admin/notes/new"), null);
   assert.equal(tabs("/dashboard/admin/students/s1"), null);
   assert.equal(tabs("/dashboard/admin?section=work"), null);

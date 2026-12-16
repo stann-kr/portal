@@ -68,7 +68,7 @@ export const APP_NAV_ITEMS: Record<AppRole, readonly AppNavItem[]> = {
   student: [
     { id: "today", label: "홈", href: "/dashboard/student?section=today", Icon: House },
     // 보기는 고정하지 않는다. 캘린더가 기기의 직전 보기(없으면 좁은 화면 일별·넓은 화면 달력)를 고른다.
-    { id: "lesson", label: "레슨", href: STUDENT_WORKSPACE_HREF, Icon: GraduationCap, hint: "캘린더·과제·디깅" },
+    { id: "lesson", label: "레슨", href: STUDENT_WORKSPACE_HREF, Icon: GraduationCap, hint: "캘린더·과제" },
     { id: "notes", label: "노트", href: "/dashboard/student/notes", Icon: FileText },
     { id: "talk", label: "소통", href: COMMUNITY_HREF, Icon: MessagesSquare, hint: "질문·커뮤니티" },
     { id: "guide", label: "가이드", href: GUIDE_HREF, Icon: BookOpenText },
@@ -131,14 +131,23 @@ export function resolveActiveNavItem(role: AppRole, { pathname, searchParams }: 
 }
 
 export type SectionTab = { id: string; label: string; href: string };
-export type SectionTabGroup = { navId: string; label: string; tabs: readonly SectionTab[]; activeId: string };
+/** 고른 탭 안의 하위 탭(과제 안의 "과제 · 디깅"). */
+export type SectionSubTabs = { label: string; tabs: readonly SectionTab[]; activeId: string };
+export type SectionTabGroup = { navId: string; label: string; tabs: readonly SectionTab[]; activeId: string; sub?: SectionSubTabs };
 
-/** 학생 "레슨" 탭. 캘린더·과제·커리큘럼은 같은 포탈 화면의 보기이고, 디깅은 자기 주소를 그대로 쓴다(데이터는 합치지 않는다). */
+const STUDENT_ASSIGNMENTS_VIEW_HREF = `${STUDENT_WORKSPACE_HREF}&view=assignments`;
+
+/** 학생 과제 탭의 하위 탭(2026-12-17 사용자 결정: 디깅은 과제 아래). 디깅은 자기 주소를 그대로 쓴다(데이터는 합치지 않는다). */
+const STUDENT_ASSIGNMENT_SUB_TABS: readonly SectionTab[] = [
+  { id: "assignments", label: "과제", href: STUDENT_ASSIGNMENTS_VIEW_HREF },
+  { id: "digging", label: "디깅", href: STUDENT_DIGGING_HREF },
+];
+
+/** 학생 "레슨" 탭. 캘린더·과제·커리큘럼은 같은 포탈 화면의 보기이고, 디깅은 과제 탭의 하위 탭이다. */
 function studentLessonTabs(): readonly SectionTab[] {
   return [
     { id: "calendar", label: "캘린더", href: STUDENT_WORKSPACE_HREF },
-    { id: "assignments", label: "과제", href: `${STUDENT_WORKSPACE_HREF}&view=assignments` },
-    { id: "digging", label: "디깅", href: STUDENT_DIGGING_HREF },
+    { id: "assignments", label: "과제", href: STUDENT_ASSIGNMENTS_VIEW_HREF },
     // 커리큘럼은 스위치가 켜졌을 때만 둔다(src/lib/curriculum-visibility.ts).
     ...(isCurriculumVisible() ? [{ id: "curriculum", label: "커리큘럼", href: `${STUDENT_WORKSPACE_HREF}&view=curriculum` }] : []),
   ];
@@ -149,10 +158,14 @@ const TALK_TABS: readonly SectionTab[] = [
   { id: "community", label: "커뮤니티", href: COMMUNITY_HREF },
 ];
 
-/** Stann "학생" 탭. 학생 허브(3단계) 전까지 전체 노트·과제·디깅 화면을 이 탭으로 연다. */
+/** Stann "학생" 탭. 전체 노트·과제 화면을 이 탭으로 열고, 디깅은 과제의 하위 탭이다. */
 const ADMIN_STUDENT_TABS: readonly SectionTab[] = [
   { id: "list", label: "학생 목록", href: ADMIN_STUDENTS_HREF },
   { id: "notes", label: "노트", href: ADMIN_NOTES_HREF },
+  { id: "assignments", label: "과제", href: ADMIN_ASSIGNMENTS_HREF },
+];
+
+const ADMIN_ASSIGNMENT_SUB_TABS: readonly SectionTab[] = [
   { id: "assignments", label: "과제", href: ADMIN_ASSIGNMENTS_HREF },
   { id: "digging", label: "디깅", href: ADMIN_DIGGING_HREF },
 ];
@@ -167,11 +180,13 @@ export function resolveSectionTabs(role: AppRole, { pathname, searchParams }: Lo
   }
   if (role === "student") {
     const tabs = studentLessonTabs();
-    if (pathname === STUDENT_DIGGING_HREF) return { navId: "lesson", label: "레슨", tabs, activeId: "digging" };
+    const assignmentSub = (activeId: string): SectionSubTabs => ({ label: "과제", tabs: STUDENT_ASSIGNMENT_SUB_TABS, activeId });
+    if (pathname === STUDENT_DIGGING_HREF) return { navId: "lesson", label: "레슨", tabs, activeId: "assignments", sub: assignmentSub("digging") };
     if (pathname === "/dashboard/student" && searchParams.get("section") === "workspace") {
       const view = searchParams.get("view");
+      if (view === "assignments") return { navId: "lesson", label: "레슨", tabs, activeId: "assignments", sub: assignmentSub("assignments") };
       // 달력·일별·전체 보기는 모두 캘린더 탭이다. 숨긴 커리큘럼 주소는 화면처럼 캘린더로 본다.
-      const activeId = view === "assignments" || (view === "curriculum" && tabs.some((tab) => tab.id === view)) ? view : "calendar";
+      const activeId = view === "curriculum" && tabs.some((tab) => tab.id === view) ? view : "calendar";
       return { navId: "lesson", label: "레슨", tabs, activeId };
     }
     return null;
@@ -179,8 +194,15 @@ export function resolveSectionTabs(role: AppRole, { pathname, searchParams }: Lo
   if (pathname === "/dashboard/admin" && searchParams.get("section") === "students") {
     return { navId: "students", label: "학생", tabs: ADMIN_STUDENT_TABS, activeId: "list" };
   }
-  const crossView = ADMIN_STUDENT_TABS.find((tab) => tab.id !== "list" && tab.href === pathname);
-  return crossView ? { navId: "students", label: "학생", tabs: ADMIN_STUDENT_TABS, activeId: crossView.id } : null;
+  if (pathname === ADMIN_NOTES_HREF) return { navId: "students", label: "학생", tabs: ADMIN_STUDENT_TABS, activeId: "notes" };
+  const assignmentSub = ADMIN_ASSIGNMENT_SUB_TABS.find((tab) => tab.href === pathname);
+  return assignmentSub ? {
+    navId: "students",
+    label: "학생",
+    tabs: ADMIN_STUDENT_TABS,
+    activeId: "assignments",
+    sub: { label: "과제", tabs: ADMIN_ASSIGNMENT_SUB_TABS, activeId: assignmentSub.id },
+  } : null;
 }
 
 /** 좁은 화면 위쪽 막대(MobileSpec): 왼쪽은 메뉴 또는 뒤로, 가운데 제목, 오른쪽은 화면의 주 행동. */

@@ -184,7 +184,7 @@ test("첫 응답에 역할과 주소로 정해진 메뉴·제목·탭·필터를
   assert.match(student, /aria-label="사이드바"[^>]*inert/u);
   assert.match(student, /aria-label="보기"/u);
   // 묶음 메뉴의 위쪽 탭도 주소로 정해 첫 응답부터 같은 자리에 둔다(누르지는 못한다).
-  assert.match(student, /aria-label="레슨 탭"[^>]*inert/u);
+  assert.match(student, /data-route-chrome="" inert=""[^>]*><nav aria-label="레슨 탭"/u);
   assert.match(student, /aria-current="page"[^>]*>캘린더</u);
   assert.match(student, /data-state="active"[^>]*>전체</u);
   assert.match(student, /type="search"/u);
