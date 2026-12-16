@@ -15,7 +15,7 @@ export const CALENDAR_SYNC_MESSAGES = {
 
 // 캔버스 입력과 같은 높이·모서리·초점 선(AssignmentTaskForms의 select와 같은 값).
 export const SELECT_CLASS =
-  "h-11 w-full min-w-0 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:rounded-md md:text-ui";
+  "h-11 w-full min-w-0 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:rounded-md md:text-ui";
 export const FIELD_LABEL_CLASS = "text-ui font-medium text-foreground";
 export const ACTION_BUTTON_CLASS = "h-11 rounded-touch text-body md:h-8 md:rounded-md md:text-ui";
 export const NOTICE_CLASS = "rounded-touch border px-3.5 py-2.5 text-body md:text-ui";

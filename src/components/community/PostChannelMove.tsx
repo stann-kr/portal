@@ -87,7 +87,7 @@ export function PostChannelMove({
               setTarget(event.target.value);
               setError(null);
             }}
-            className="h-11 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
           >
             {others.map((channel) => (
               <option key={channel.slug} value={channel.slug}># {channel.name}</option>

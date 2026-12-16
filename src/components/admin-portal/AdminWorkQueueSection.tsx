@@ -95,7 +95,8 @@ function formatRecent(date: Date, referenceTime: Date): string {
 
 function WorkTag({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-[22px] shrink-0 items-center rounded-md bg-muted px-2 text-xs text-secondary-foreground">{children}</span>
+    // 종류는 색 대신 글자로 구분한다(캔버스 FamilyLook1217 ②): Jost 12px, 자간 0.06em, 보조 글자.
+    <span className="inline-flex shrink-0 items-center font-mono text-xs tracking-[0.06em] text-muted-foreground md:w-13">{children}</span>
   );
 }
 
@@ -414,8 +415,8 @@ export function AdminWorkQueueSection({
                     setShowAll(false);
                   }}
                   className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8",
-                    pressed ? "border-foreground bg-foreground text-background" : "border-border bg-background text-secondary-foreground hover:text-foreground",
+                    "inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8",
+                    pressed ? "bg-foreground text-background" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
                   )}
                 >
                   {chip.label}
@@ -442,18 +443,27 @@ export function AdminWorkQueueSection({
           </>
         ),
         week: (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-ui text-secondary-foreground md:px-1">
-            {week.length === 0 ? <span>이번 주 남은 레슨이 없습니다.</span> : week.map((row, index) => (
-              <span key={row.id} className="whitespace-nowrap">
-                {index > 0 ? <span aria-hidden="true" className="mr-3 text-muted-foreground">·</span> : null}
-                <span className="font-mono text-xs">{formatKstDot(row.at, { weekday: true, referenceTime })}</span>{" "}
-                {row.kind === "group" ? row.group.name : studentLabel(row.student)} {formatClock(row.at)}
-              </span>
-            ))}
-            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center rounded-sm text-ui text-secondary-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0">
-              일정에서 보기
+          // 이번 주 남은 레슨: 날짜 칸을 2px 틈으로 늘어놓는다(캔버스 FamilyLook1217 ②). 칸 이름은 한글 라벨(자간 0.04em).
+          <div className="flex flex-col gap-2.5 pt-2.5">
+            {week.length === 0 ? (
+              <p className="px-3.5 text-ui text-secondary-foreground">이번 주 남은 레슨이 없습니다.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-0.5">
+                {week.map((row) => (
+                  <li key={row.id} className="flex min-w-[120px] flex-1 flex-col gap-1 bg-row px-3 py-2.5 text-ui">
+                    <span className="label-ko text-muted-foreground">{formatKstDot(row.at, { weekday: true, referenceTime })}</span>
+                    <span className="truncate">
+                      {row.kind === "group" ? row.group.name : studentLabel(row.student)}{" "}
+                      <span className="font-mono">{formatClock(row.at)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center self-start px-3.5 text-ui text-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8">
+              일정에서 보기 →
             </button>
-          </p>
+          </div>
         ),
         toast: (
           <UndoToast
@@ -485,6 +495,11 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
   return (
     <li className={WORK_ROW_CLASS}>
       <span className="w-12 shrink-0 font-mono text-ui tabular-nums">{clock}</span>
+      {/* 지금 할 레슨은 빨간 램프, 나머지는 빈 램프(빨강은 지금·오늘·현재 위치에만). */}
+      <span
+        aria-hidden="true"
+        className={cn("size-2 shrink-0", primary ? "bg-highlight" : "shadow-[inset_0_0_0_1.5px_var(--color-muted-foreground)]")}
+      />
       {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
       <span className="shrink-0 font-medium">{name}</span>
       <span className="min-w-0 flex-1 truncate text-ui text-muted-foreground">

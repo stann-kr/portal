@@ -26,11 +26,11 @@ export function PushSwitch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex h-[26px] w-11 shrink-0 rounded-full p-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:h-5 md:w-9 md:p-0.5",
+        "flex h-[26px] w-11 shrink-0 p-[3px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:h-5 md:w-9 md:p-0.5",
         checked ? "justify-end bg-primary" : "justify-start bg-switch-off",
       )}
     >
-      <span aria-hidden="true" className="size-5 rounded-full bg-background md:size-4" />
+      <span aria-hidden="true" className="size-5 bg-background md:size-4" />
     </button>
   );
 }

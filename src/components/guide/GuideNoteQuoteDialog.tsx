@@ -183,7 +183,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
               setShowAll(false);
               setOpenPage(true);
             }}
-            className="h-11 rounded-touch border border-input bg-background px-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-60 md:h-9 md:rounded-md md:text-ui"
+            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 md:h-9 md:rounded-md md:text-ui"
           >
             {destinations?.spaces ? (
               <>

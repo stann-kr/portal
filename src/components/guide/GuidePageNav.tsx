@@ -99,7 +99,7 @@ export function GuidePageNav({
             aria-expanded={expanded}
             aria-controls={listId}
             onClick={() => setExpanded((open) => !open)}
-            className="flex min-h-11 w-full items-center justify-between rounded-md border border-border px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
+            className="flex min-h-11 w-full items-center justify-between rounded-md bg-muted px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
           >
             가이드 목차
             <ChevronDown className={cn("size-4", expanded && "rotate-180")} aria-hidden="true" />

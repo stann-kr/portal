@@ -112,7 +112,7 @@ export function WaveformPlayer({ track, markers = [], seekRequest, onPositionRea
           type="button"
           onClick={toggle}
           aria-label={playing ? "일시정지" : "재생"}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
+          className="flex size-11 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
         >
           {playing ? <Pause className="size-4" fill="currentColor" strokeWidth={0} aria-hidden="true" /> : <Play className="ml-0.5 size-4" fill="currentColor" strokeWidth={0} aria-hidden="true" />}
         </button>
@@ -254,7 +254,7 @@ function WaveformTrack({
             aria-hidden="true"
             data-waveform-range=""
             style={{ left: `${open.leftPercent}%`, width: `${open.widthPercent}%` }}
-            className={cn("pointer-events-none absolute top-0 border-x border-highlight bg-highlight/15", lineOnly ? "h-7" : "h-16")}
+            className={cn("pointer-events-none absolute top-0 border-x border-foreground bg-foreground/10", lineOnly ? "h-7" : "h-16")}
           />
         ) : null}
         <div aria-label="시점 댓글" role="group" className="absolute inset-x-0 bottom-0 h-5">

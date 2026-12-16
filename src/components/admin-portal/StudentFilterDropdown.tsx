@@ -43,7 +43,7 @@ export function StudentFilterDropdown({
             onChange={(event) => onStudentChange(event.target.value)}
             disabled={loading}
             aria-busy={loading}
-            className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+            className="h-11 w-full min-w-0 appearance-none rounded-touch border-0 border-b-2 border-input bg-muted pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
           >
             {allStudentsValue ? <option value={allStudentsValue}>전체 학생</option> : null}
             {pending ? <option value="" disabled>불러오는 중</option> : null}

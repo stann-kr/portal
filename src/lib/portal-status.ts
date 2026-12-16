@@ -43,16 +43,16 @@ export const PORTAL_STATUS: Record<PortalStatusKey, PortalStatusDefinition> = {
 };
 
 /**
- * 상태 점(6px) 색. 캔버스는 대기를 Q&A 노란 점, 완료·도착·예정을 강조 파랑 점, 종료를 비활성 회색 점으로 그린다.
+ * 상태 점(6px) 색. 캔버스는 대기를 Q&A 노란 점, 완료·도착·예정을 글자색 점(패밀리룩: 빨강은 지금·오늘에만), 종료를 비활성 회색 점으로 그린다.
  * 글자는 점 옆에서 먹색 계열을 유지한다.
  */
 export const STATUS_TONE_DOT_CLASS_NAMES: Record<PortalStatusTone, string> = {
   neutral: "bg-faint",
-  accent: "bg-highlight",
-  success: "bg-highlight",
+  accent: "bg-foreground",
+  success: "bg-foreground",
   warning: "bg-item-qna",
   destructive: "bg-destructive",
-  info: "bg-highlight",
+  info: "bg-foreground",
 };
 
 /** 면·선·글자를 모두 칠하는 이전 칩 모양. 상태 전환 버튼처럼 눌린 상태를 면으로 보여야 하는 곳에서만 쓴다. */

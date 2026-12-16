@@ -79,7 +79,7 @@ function DialogContent({
         {...props}
         ref={setContentRef}
       >
-        <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-9 rounded-full bg-border md:hidden" />
+        <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-9 bg-border md:hidden" />
         {children}
         <DialogPrimitive.Close type="button" disabled={!dismissible} className="absolute right-2 top-3 flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:opacity-40 md:top-2 md:fine-hover:size-8 md:rounded-md">
           <X className="h-4 w-4" aria-hidden="true" />

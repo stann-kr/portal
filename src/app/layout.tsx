@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans_KR } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans_KR, Jost } from "next/font/google";
 import { cookies } from "next/headers";
 import { parseThemeCookie, THEME_COOKIE, themeColorsFor } from "@/lib/web-app-theme";
 import { appleStartupImages } from "@/lib/apple-splash";
@@ -10,7 +10,16 @@ import { NavigationProgress } from "@/components/app-shell/NavigationProgress";
 import { ServiceWorkerNavigation } from "@/components/push/ServiceWorkerNavigation";
 import "./globals.css";
 
-// Quiet Ledger 글자: 본문 IBM Plex Sans KR, 시간·숫자 IBM Plex Mono. 빌드 때 받아 자체 호스팅한다.
+// 패밀리룩 글자(2026-12-17 정함 D): 라틴 글자·숫자·라벨·제목은 Jost, 한글은 IBM Plex Sans KR로 넘어간다("Jost, IBM Plex Sans KR").
+// 고정폭 IBM Plex Mono는 편집기 코드 블록에만 쓴다. 모두 빌드 때 받아 자체 호스팅한다.
+// Jost는 latin 조각 하나라 미리 받고(preload) swap으로 둔다. next/font가 크기를 맞춘 대체 글꼴을 함께 선언해 바뀌는 순간 밀림이 작고,
+// 입력 영역 글꼴 목록(--font-sans-input)에도 그대로 넣을 수 있다(block 글꼴이 끼면 입력 글자가 투명해진다).
+const jost = Jost({
+  weight: ["400", "500", "600"],
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-jost",
+});
 // 한글은 unicode-range 조각이라 swap이면 새로고침마다 시스템 한글 글꼴로 먼저 그렸다가 바뀐다.
 // block으로 글꼴이 올 때까지(최대 약 3초) 글자를 숨겨 바뀌는 순간을 없앤다. 캐시된 뒤에는 거의 바로 그려진다.
 // 미리 받기(preload): 400 굵기 한글 조각에는 붙지 않는다. 500·600 굵기 한글 조각에는 next/font가 latin 조각으로
@@ -22,9 +31,10 @@ const plexSans = IBM_Plex_Sans_KR({
   variable: "--font-plex-sans",
 });
 const plexMono = IBM_Plex_Mono({
-  weight: ["400", "500"],
+  weight: ["400"],
   subsets: ["latin"],
-  display: "block",
+  display: "swap",
+  preload: false,
   variable: "--font-plex-mono",
 });
 
@@ -74,7 +84,7 @@ export default async function RootLayout({
     <html
       lang="ko"
       data-theme={theme ?? undefined}
-      className={`${plexSans.variable} ${plexMono.variable}`}
+      className={`${jost.variable} ${plexSans.variable} ${plexMono.variable}`}
     >
       <body
         className="font-sans antialiased bg-background text-foreground"
@@ -82,7 +92,7 @@ export default async function RootLayout({
         <a
           href="#main-content"
           style={{ zIndex: "var(--z-toast)" }}
-          className="sr-only fixed left-3 top-3 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only"
+          className="sr-only fixed left-3 top-3 bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only"
         >
           본문으로 건너뛰기
         </a>

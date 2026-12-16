@@ -34,11 +34,11 @@ export function MentionCards({ mentions }: { mentions: MentionInboxItem[] }) {
           <section
             key={mention.id}
             aria-label={`${mention.authorName}님의 멘션`}
-            className="flex flex-col gap-2.5 rounded-[10px] border border-border bg-background px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
+            className="flex flex-col gap-2.5 border border-border bg-background px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:gap-1.5">
               <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-highlight">멘션</span> · 커뮤니티 ·{" "}
+                <span className="font-medium text-foreground">멘션</span> · 커뮤니티 ·{" "}
                 <span className="font-mono">{formatKstDot(mention.createdAt, { time: true })}</span>
               </p>
               <p className="break-words text-body text-foreground">

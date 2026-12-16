@@ -135,7 +135,7 @@ export function ThreadList({
                     : "text-secondary-foreground hover:text-foreground",
                 )
                 : cn(
-                  "h-7 gap-1.5 rounded-full px-2.5 text-xs",
+                  "h-7 gap-1.5 px-2.5 text-xs",
                   isActive ? "bg-muted text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
                 ),
             )}
@@ -157,7 +157,7 @@ export function ThreadList({
           key={studentFilter.selected ?? ""}
           defaultValue={studentFilter.selected ?? ""}
           onChange={(event) => router.push(buildQnaStudentHref(listHref, event.target.value || null))}
-          className="h-11 w-full min-w-0 appearance-none rounded-touch border border-border bg-background pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+          className="h-11 w-full min-w-0 appearance-none rounded-touch border-0 border-b-2 border-input bg-muted pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {pending ? <option value="pending" disabled>불러오는 중</option> : null}

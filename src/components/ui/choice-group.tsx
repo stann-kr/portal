@@ -89,10 +89,10 @@ export function ChoiceGroup<T extends string>({
                 variant === "segment"
                   ? cn(
                     "min-h-11 min-w-0 whitespace-normal [overflow-wrap:anywhere] touch:min-w-11 rounded-md px-3 text-body md:fine-hover:min-h-7 md:rounded-sm md:px-3.5 md:text-ui",
-                    checked ? "bg-background font-medium text-foreground shadow-segment" : "text-secondary-foreground hover:text-foreground",
+                    checked ? "bg-foreground font-medium text-background" : "text-secondary-foreground hover:text-foreground",
                   )
                   : cn(
-                    "h-11 touch:min-w-11 rounded-full px-3.5 text-ui md:fine-hover:h-[30px] md:px-3 md:text-xs",
+                    "h-11 touch:min-w-11 px-3.5 text-ui md:fine-hover:h-[30px] md:px-3 md:text-xs",
                     checked ? "bg-primary text-primary-foreground" : "bg-muted text-secondary-foreground hover:text-foreground",
                   ),
               )}

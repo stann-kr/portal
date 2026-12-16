@@ -178,7 +178,7 @@ function QnaSlideFormContent({
           <input type="hidden" name="guidePageId" value={guideAnchor.pageId} />
           <input type="hidden" name="guideBlockId" value={guideAnchor.blockId ?? ""} />
           <input type="hidden" name="guideQuote" value={guideAnchor.quote} />
-          <figure className="flex flex-col gap-1 border-l-2 border-highlight pl-3">
+          <figure className="flex flex-col gap-1 border-l-2 border-foreground pl-3">
             <figcaption className="text-xs text-muted-foreground">가이드: {guideAnchor.pageTitle}</figcaption>
             <blockquote className="line-clamp-4 text-body text-secondary-foreground">“{guideAnchor.quote}”</blockquote>
           </figure>

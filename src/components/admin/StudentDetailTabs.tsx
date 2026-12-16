@@ -51,7 +51,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
     <ActiveTabRow
       active={topActive}
       label="학생 상세"
-      className={cn("scroll-row flex gap-5 overflow-x-auto border-b border-border text-body touch:gap-3 md:fine-hover:gap-6", className)}
+      className={cn("scroll-row flex gap-0.5 overflow-x-auto pb-1 text-body", className)}
     >
       {TABS.map(({ key, label }) => {
         const isActive = topActive === key;
@@ -61,18 +61,18 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
             key={key}
             href={!studentId ? undefined : key === "notes" ? buildAdminStudentNotesHref(studentId) : buildAdminStudentDetailHref(studentId, key)}
             aria-current={isActive ? (inAssignments ? "true" : "page") : undefined}
-            // 밑줄은 막대(after)로 긋는다. 둥근 모서리에 안쪽 그림자로 그으면 탭이 소수점 위치에 놓일 때 양옆에 이음선이 보인다.
+            // 위쪽 탭: 키 칸 사이 2px 틈, 지금 있는 탭은 뒤집어 보인다(캔버스 FamilyLook1217 ③). 하위 탭은 밑줄(sub-tabs.ts).
             className={cn(
-              "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-auto md:py-2",
+              "relative flex h-11 shrink-0 items-center whitespace-nowrap px-4 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-10",
               isActive
-                ? "font-medium text-foreground after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-foreground"
-                : "text-secondary-foreground hover:text-foreground",
+                ? "bg-foreground font-medium text-background"
+                : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
             )}
           >
             {label}
             {!studentId || isActive ? null : <TabPendingMark />}
             {count > 0 || (!studentId && COUNT_LABELS[key]) ? (
-              <span className="ml-1.5 font-mono text-ui font-normal tabular-nums text-muted-foreground">
+              <span className={cn("ml-1.5 font-mono text-ui font-normal tabular-nums", isActive ? "text-background/70" : "text-muted-foreground")}>
                 {studentId ? (
                   <>
                     <span className="sr-only">, {COUNT_LABELS[key] ?? ""} </span>

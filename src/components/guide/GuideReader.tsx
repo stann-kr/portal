@@ -227,7 +227,7 @@ export function GuideReader({
                 aria-expanded={openMarker === blockId}
                 aria-label={`이 부분의 질문 ${blockQuestions.length}개 보기`}
                 onClick={() => setOpenMarker((current) => (current === blockId ? null : blockId))}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-background px-2 text-xs text-accent-foreground shadow-segment transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-7 items-center gap-1 bg-muted px-2 text-xs text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <MessageCircleQuestion className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                 {blockQuestions.length}

@@ -27,13 +27,13 @@ test("모든 status tone은 semantic token class를 가진다", () => {
   }
 });
 
-test("상태 점은 캔버스 점 색 token만 쓴다: 대기는 Q&A 노랑, 완료·도착은 강조 파랑, 종료는 비활성", () => {
+test("상태 점은 캔버스 점 색 token만 쓴다: 대기는 Q&A 노랑, 완료·도착은 글자색(빨강은 지금·오늘에만), 종료는 비활성", () => {
   assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("qnaOpen").tone], "bg-item-qna");
   assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("feedbackWaiting").tone], "bg-item-qna");
-  assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("qnaAnswered").tone], "bg-highlight");
-  assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("feedbackReady").tone], "bg-highlight");
+  assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("qnaAnswered").tone], "bg-foreground");
+  assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("feedbackReady").tone], "bg-foreground");
   assert.equal(STATUS_TONE_DOT_CLASS_NAMES[getPortalStatus("qnaClosed").tone], "bg-faint");
   for (const className of Object.values(STATUS_TONE_DOT_CLASS_NAMES)) {
-    assert.match(className, /^bg-(faint|highlight|item-qna|destructive)$/);
+    assert.match(className, /^bg-(faint|foreground|item-qna|destructive)$/);
   }
 });

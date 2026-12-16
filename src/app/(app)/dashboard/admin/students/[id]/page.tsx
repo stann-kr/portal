@@ -156,7 +156,7 @@ async function AssignmentsTabContent({
                 <li key={assignment.id}>
                   <Link
                     href={`/dashboard/student/assignments/${encodeURIComponent(assignment.id)}?returnTo=${encodeURIComponent(returnTo)}`}
-                    className={cn(LEDGER_ROW_CLASS, "flex min-h-15 items-center gap-3.5 py-2 md:px-1")}
+                    className={cn(LEDGER_ROW_CLASS, "flex min-h-15 items-center gap-3.5 py-2")}
                   >
                     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-secondary-foreground">
                       {assignment.mediaUrl

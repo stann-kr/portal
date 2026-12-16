@@ -25,7 +25,7 @@ export function LedgerSectionHeader({
       title={title}
       count={count}
       action={aside}
-      className={cn("max-md:h-11 max-md:justify-center max-md:pb-0", className)}
+      className={className}
     />
   );
 }
@@ -38,12 +38,13 @@ export const LEDGER_HEADER_LINK_CLASS =
 export const LEDGER_HEADER_NOTE_CLASS = "shrink-0 text-xs text-muted-foreground";
 
 /** 목록 행 공통: 1px `muted` 아래 선, hover 면, 보이는 초점. */
+/** 목록 줄: 선 대신 번갈아 바뀌는 바탕 톤(짝수 줄 row)으로 나눈다(캔버스 FamilyLook1217 ②). 줄이 li 안의 링크여도 li 순서를 따른다. */
 export const LEDGER_ROW_CLASS =
-  "border-b border-muted text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-sidebar focus-visible:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "px-3.5 text-foreground even:bg-row [li:nth-child(even)>&]:bg-row transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
-export const TODO_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:px-1 md:py-3");
-export const RECENT_ROW_CLASS = cn(LEDGER_ROW_CLASS, "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 md:flex md:items-baseline md:px-1");
-export const POST_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex flex-col gap-0.5 py-3 md:px-1");
+export const TODO_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:py-3");
+export const RECENT_ROW_CLASS = cn(LEDGER_ROW_CLASS, "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 md:flex md:items-baseline");
+export const POST_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex flex-col gap-0.5 py-3");
 
 /** 목록 끝의 조용한 행 버튼(새 노트·모듈 추가처럼 + 아이콘과 13px 글자 3). */
 export const LEDGER_ADD_ROW_CLASS =
@@ -69,7 +70,7 @@ export function LedgerSection({
 /** 목록이 비었을 때의 한 줄 안내. 바로 이어서 할 행동을 함께 둔다. */
 export function LedgerEmptyRow({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-muted py-3 text-body text-muted-foreground md:px-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 text-body text-muted-foreground">
       <span>{children}</span>
       {actions ? <span className="flex flex-wrap items-center gap-3">{actions}</span> : null}
     </div>

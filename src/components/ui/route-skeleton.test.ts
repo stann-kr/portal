@@ -129,8 +129,8 @@ test("스켈레톤 움직임: 왼쪽→오른쪽 1.4초 빛 띠, 앱 안 이동�
   const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*)\}\s*$/u.exec(css)?.[1] ?? "";
   assert.match(reduced, /html\[data-client-nav\] \.skeleton-region,\s*\.skeleton-bar\s*\{\s*animation: none;/u);
   // 다크 값은 시스템 설정과 data-theme 두 곳 모두에 둔다.
-  assert.match(css, /:root:not\(\[data-theme="light"\]\)\s*\{\s*--color-skeleton: #232327;/u);
-  assert.match(css, /:root\[data-theme="dark"\]\s*\{\s*--color-skeleton: #232327;/u);
+  assert.match(css, /:root:not\(\[data-theme="light"\]\)\s*\{\s*--color-skeleton: #22211e;/u);
+  assert.match(css, /:root\[data-theme="dark"\]\s*\{\s*--color-skeleton: #22211e;/u);
   assert.match(readFileSync(join(root, "src/app/globals.css"), "utf8"), /@import "\.\.\/components\/ui\/skeleton\.css";/u);
 });
 

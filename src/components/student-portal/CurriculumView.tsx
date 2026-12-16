@@ -99,7 +99,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
         <span className="font-mono text-ui">{progress}%</span>
       </div>
       <div
-        className="h-1 overflow-hidden rounded-full bg-muted"
+        className="h-1 overflow-hidden bg-muted"
         role="progressbar"
         aria-label="커리큘럼 진행률"
         aria-valuemin={0}
@@ -137,12 +137,12 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
               disabled={isPending}
               aria-pressed={m.isCompleted}
               aria-label={`${m.isCompleted ? "완료 취소" : "완료 표시"}: ${m.title}`}
-              className="row-span-2 -ml-2.5 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:ml-0 md:mt-px md:size-5 md:rounded-full"
+              className="row-span-2 -ml-2.5 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:ml-0 md:mt-px md:size-5"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  "flex size-[22px] items-center justify-center rounded-full transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:size-5",
+                  "flex size-[22px] items-center justify-center transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:size-5",
                   m.isCompleted ? "bg-primary text-primary-foreground" : "border-[1.5px] border-faint bg-background",
                 )}
               >

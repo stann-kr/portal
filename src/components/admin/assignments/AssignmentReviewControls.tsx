@@ -62,7 +62,7 @@ export function AssignmentReviewStatusRow({
       <div className="flex flex-wrap items-center gap-3">
         {status === "reviewed" ? (
           <span className="inline-flex items-center gap-1.5 text-ui text-secondary-foreground">
-            <StatusDot className="bg-highlight" />
+            <StatusDot className="bg-foreground" />
             피드백 완료 · <span className="font-mono tabular-nums">{feedbackCount}</span>
           </span>
         ) : status === "acknowledged" && reviewedAt ? (

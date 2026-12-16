@@ -50,7 +50,7 @@ import { cn } from "@/lib/utils";
 
 const FIELD_LABEL = "flex flex-col gap-1.5 text-xs text-secondary-foreground";
 const TEXTAREA_CLASS =
-  "min-h-20 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
+  "min-h-20 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 const FORM_CLASS = "flex flex-col gap-4 rounded-lg border border-border p-4";
 // 168px 날짜 칸에서도 모바일 16px 글자와 브라우저의 달력 버튼을 함께 보인다.
 const RECURRENCE_DATE_CLASS = "font-mono max-md:@max-[184px]:px-1 max-md:@max-[184px]:tracking-tight";
@@ -273,7 +273,7 @@ function AlsoStudentsField({
                 tabIndex={(choice.value ? groupAll : !groupAll) ? 0 : -1}
                 data-group-all={String(choice.value)}
                 onClick={() => onChange(choice.value ? partners.map((option) => option.id) : [])}
-                className="h-11 rounded-touch border border-border px-3 text-ui text-secondary-foreground aria-checked:border-foreground aria-checked:bg-selected aria-checked:text-foreground md:fine-hover:h-8 md:rounded-md"
+                className="h-11 rounded-touch bg-muted px-3 text-ui text-secondary-foreground aria-checked:bg-foreground aria-checked:text-background md:fine-hover:h-8 md:rounded-md"
               >
                 {choice.label}
               </button>
@@ -623,7 +623,7 @@ export function AssignmentRecurrenceForm({
               <label
                 key={day}
                 className={cn(
-                  "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:text-xs md:fine-hover:h-[30px] md:fine-hover:min-w-[30px]",
+                  "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:text-xs md:fine-hover:h-[30px] md:fine-hover:min-w-[30px]",
                   checked ? "bg-primary text-primary-foreground" : "bg-muted text-secondary-foreground hover:text-foreground",
                 )}
               >
@@ -652,7 +652,7 @@ export function AssignmentRecurrenceForm({
             value={intervalWeeks}
             onChange={(event) => setIntervalWeeks(event.target.value)}
             disabled={isPending}
-            className="h-11 rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-8 md:rounded-md md:fine-hover:text-ui"
+            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:rounded-md md:fine-hover:text-ui"
           >
             {Array.from({ length: RECURRENCE_MAX_INTERVAL_WEEKS }, (_, index) => index + 1).map((weeks) => (
               <option key={weeks} value={weeks}>{weeks === 1 ? "매주" : `${weeks}주마다`}</option>

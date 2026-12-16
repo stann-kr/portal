@@ -56,7 +56,7 @@ export function NoteStudentAccessControl({
               key={option.label}
               className={cn(
                 "flex min-h-8 cursor-pointer items-center justify-center rounded-sm px-2.5 text-muted-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                readOnly === option.readOnly && "bg-background text-foreground shadow-sm",
+                readOnly === option.readOnly && "bg-foreground text-background",
                 pending && "cursor-wait",
               )}
             >

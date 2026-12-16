@@ -307,7 +307,7 @@ export function MixAnalysisWriteForm({
                   value={entry.at}
                   onChange={(event) => updateEntry(entry.key, { at: event.target.value })}
                   disabled={disabled}
-                  className="bg-accent px-2 font-mono font-medium text-highlight placeholder:text-highlight/40 md:h-11 md:rounded-touch md:text-base @min-[900px]:h-8 @min-[900px]:rounded-md @min-[900px]:text-sm"
+                  className="bg-accent px-2 font-mono font-medium text-accent-foreground placeholder:text-muted-foreground md:h-11 md:rounded-touch md:text-base @min-[900px]:h-8 @min-[900px]:rounded-md @min-[900px]:text-sm"
                 />
                 <textarea
                   id={`analysis-memo-${entry.key}`}
@@ -318,7 +318,7 @@ export function MixAnalysisWriteForm({
                   onChange={(event) => updateEntry(entry.key, { memo: event.target.value })}
                   placeholder="이 구간에서 들린 것, 느낀 것"
                   disabled={disabled}
-                  className="min-h-11 w-full resize-none rounded-touch [field-sizing:content] border border-input bg-background px-3 py-2.5 text-base leading-[22px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 @min-[900px]:min-h-8 @min-[900px]:rounded-md @min-[900px]:px-2.5 @min-[900px]:py-1.5 @min-[900px]:text-body @min-[900px]:leading-5"
+                  className="min-h-11 w-full resize-none rounded-touch [field-sizing:content] border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base leading-[22px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 @min-[900px]:min-h-8 @min-[900px]:rounded-md @min-[900px]:px-2.5 @min-[900px]:py-1.5 @min-[900px]:text-body @min-[900px]:leading-5"
                 />
                 <button
                   type="button"

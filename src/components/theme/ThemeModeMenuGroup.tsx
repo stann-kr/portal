@@ -33,7 +33,7 @@ export function ThemeModeMenuGroup({ size }: { size: "md" | "touch" }) {
             onSelect={(event) => event.preventDefault()}
             className={cn(
               "flex cursor-default select-none items-center justify-center rounded-sm text-ui text-secondary-foreground outline-none",
-              "data-[highlighted]:ring-2 data-[highlighted]:ring-ring data-[state=checked]:bg-background data-[state=checked]:font-medium data-[state=checked]:text-foreground data-[state=checked]:shadow-segment",
+              "data-[highlighted]:ring-2 data-[highlighted]:ring-ring data-[state=checked]:bg-foreground data-[state=checked]:font-medium data-[state=checked]:text-background",
               size === "touch" ? "h-11" : "h-11 md:fine-hover:h-8",
             )}
           >

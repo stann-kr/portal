@@ -90,7 +90,7 @@ export const NOTE_TITLE_FIELD_CLASS =
 
 /** 새 노트의 날짜 입력(NoteNew 보드는 native 날짜 칸, 노트 문서는 `NoteDateField` 글자 표시). */
 export const NOTE_DATE_INPUT_CLASS =
-  "h-9 rounded-md border border-input bg-background px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 touch:min-h-11 md:fine-hover:h-[30px] md:fine-hover:text-xs";
+  "h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 touch:min-h-11 md:fine-hover:h-[30px] md:fine-hover:text-xs";
 
 /** 속성 줄 묶음과 아래 구분선. */
 /** 그룹 노트 문서의 머리 안내 줄(제목 위). 누가 함께 보고 고치는지 알린다. */

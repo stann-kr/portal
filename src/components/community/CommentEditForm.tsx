@@ -162,7 +162,7 @@ export function CommentEditForm({
         onKeyDown={(event) => { mentionInput.handleKeyDown(event); }}
         {...mentionInput.fieldProps}
         aria-invalid={error || tooLong ? true : undefined}
-        className="w-full resize-y rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm"
+        className="w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm"
       />
       </div>
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}

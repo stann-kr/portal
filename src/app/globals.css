@@ -16,55 +16,65 @@
 }
 
 @theme {
-  /* Quiet Ledger: 흰 바탕·먹색 글자·1px 선. 강조 파랑은 오늘·선택·초점에만 쓴다(캔버스 Tokens 보드). */
-  --font-sans: var(--font-plex-sans), "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
-  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* 패밀리룩(캔버스 FamilyLook1217, 2026-12-17 정함): 모서리 0·조각 그림자 없음, 선 대신 틈과 바탕 톤(바탕·패널·줄·키)으로
+     나눈다. 빨강(highlight)은 오늘·지금·현재 위치 램프와 막대에만, 지우기·오류는 호박색(destructive)이다. 포커스 링은 글자색. */
+  /* 글꼴: 라틴 글자·숫자·라벨은 Jost, 한글은 IBM Plex Sans KR로 넘어간다. font-mono는 시간·숫자 자리(Jost + tabular-nums),
+     고정폭 IBM Plex Mono는 편집기 코드 블록(font-code)에만 남는다. */
+  --font-sans: var(--font-jost), var(--font-plex-sans), "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: var(--font-jost), var(--font-plex-sans), "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-mono--font-feature-settings: "tnum";
+  --font-code: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #ffffff;
-  --color-background: #ffffff;
-  --color-foreground: #18181b;
-  --color-surface: #ffffff;
-  --color-surface-elevated: #ffffff;
-  --color-card: #ffffff;
-  --color-card-foreground: #18181b;
-  --color-sidebar: #f7f7f6;
+  --color-canvas: #fcfbf7;
+  --color-background: #fcfbf7;
+  --color-foreground: #1f1e1a;
+  --color-surface: #fcfbf7;
+  --color-surface-elevated: #fcfbf7;
+  --color-card: #fcfbf7;
+  --color-card-foreground: #1f1e1a;
+  /* 패널(사이드바·묶음 바탕)과 짝수 줄 */
+  --color-sidebar: #f5f2eb;
+  --color-panel: #f5f2eb;
+  --color-row: #efeae0;
 
-  /* 주 버튼은 먹색, 보조 글자(글자 2)는 secondary-foreground, 날짜·메타(글자 3)는 muted-foreground. */
-  --color-primary: #18181b;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #f1f1ef;
-  --color-secondary-foreground: #52525b;
-  --color-muted: #f1f1ef;
-  --color-muted-foreground: #6b6b73;
-  --color-selected: #eaeae8;
-  --color-faint: #b4b4bb;
+  /* 주 버튼은 글자색 키, 보조 버튼·칩은 muted 키. 보조 글자(글자 2)는 secondary-foreground, 날짜·메타(글자 3)는 muted-foreground. */
+  --color-primary: #1f1e1a;
+  --color-primary-foreground: #fcfbf7;
+  --color-secondary: #ebe6da;
+  --color-secondary-foreground: #46433b;
+  --color-muted: #ebe6da;
+  --color-muted-foreground: #59554b;
+  --color-selected: #e2dccd;
+  --color-faint: #a8a294;
 
-  /* 강조: 오늘·선택·초점. accent는 강조 옅게(선택 면), accent-foreground는 그 위의 파랑 글자. */
-  --color-highlight: #2d5bff;
-  --color-highlight-foreground: #ffffff;
-  --color-accent: #eef2ff;
-  --color-accent-foreground: #2d4bcc;
+  /* 빨강: 오늘·지금·현재 위치 램프와 막대에만. accent는 선택 면(글 선택·형광펜·시점 칩), accent-foreground는 그 위 글자. */
+  --color-highlight: #c23b22;
+  --color-highlight-foreground: #fcfbf7;
+  --color-accent: #e4ddcc;
+  --color-accent-foreground: #1f1e1a;
 
-  --color-border: #e8e8e6;
-  --color-input: #e8e8e6;
-  --color-switch-off: #d4d4d8;
-  --color-ring: #2d5bff;
+  --color-border: #dfdacb;
+  /* 입력칸 아래 2px 선 */
+  --color-input: #59554b;
+  --color-switch-off: #c9c3b4;
+  --color-ring: #1f1e1a;
   /* 시트·서랍 뒤 화면을 32% 어둡게 */
-  --color-scrim: rgb(24 24 27 / 0.32);
+  --color-scrim: rgb(31 30 26 / 0.32);
 
   --color-success: #0b7a6e;
   --color-success-muted: #e7f5f3;
-  --color-warning: #b54708;
-  --color-warning-muted: #fffaeb;
-  --color-warning-border: #fedf89;
-  --color-destructive: #b42318;
-  --color-destructive-foreground: #ffffff;
-  --color-destructive-muted: #fef3f2;
-  --color-destructive-border: #f3c7c2;
-  --color-info: #2d4bcc;
-  --color-info-muted: #eef2ff;
+  --color-warning: #8a5a00;
+  --color-warning-muted: #f8f0dc;
+  --color-warning-border: #e3cf9f;
+  /* 지우기·오류: 호박색(빨강 아님). 채운 버튼 글자는 바탕색. */
+  --color-destructive: #7f5200;
+  --color-destructive-foreground: #fcfbf7;
+  --color-destructive-muted: #f6ecd8;
+  --color-destructive-border: #d8bf8a;
+  --color-info: #1f1e1a;
+  --color-info-muted: #ebe6da;
 
-  /* 항목 유형 점. 노트는 일정 노트와 통합 노트가 같은 점을 쓴다. */
+  /* 항목 유형 점(캘린더 일정 점에만 남는 종류 색). 노트는 일정 노트와 통합 노트가 같은 점을 쓴다. */
   --color-event-lesson: #2d5bff;
   --color-event-practice: #0e9384;
   --color-event-gig: #e8590c;
@@ -74,20 +84,22 @@
   --color-item-qna: #ca8a04;
   --color-item-assignment: #dd2590;
 
-  /* r4 칩·세그먼트 칸, r6 컨트롤, r8 모바일 컨트롤, r10 패널, r16 시트 위 모서리. */
-  --radius-xs: 4px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-touch: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 16px;
+  /* 모서리 0(정함 C). 아바타·숫자 점만 rounded-full로 둥글다. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-touch: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
 
-  /* 떠 있는 창만 그림자를 쓴다. */
-  --shadow-segment: 0 1px 2px rgb(24 24 27 / 0.08);
-  --shadow-floating: 0 12px 32px rgb(24 24 27 / 0.12);
-  --shadow-overlay: 0 12px 32px rgb(24 24 27 / 0.12);
-  --shadow-sheet: 0 -12px 32px rgb(24 24 27 / 0.08);
-  --shadow-drawer: 12px 0 32px rgb(24 24 27 / 0.12);
+  /* 떠 있는 메뉴·시트·확인 창만 그림자를 쓴다. 세그먼트 조각 그림자는 없앴다. */
+  --shadow-segment: none;
+  --shadow-floating: 0 12px 32px rgb(31 30 26 / 0.14);
+  --shadow-overlay: 0 12px 32px rgb(31 30 26 / 0.18);
+  --shadow-sheet: 0 -12px 32px rgb(31 30 26 / 0.1);
+  --shadow-drawer: 12px 0 32px rgb(31 30 26 / 0.14);
 
   /* 글자 단계(캔버스 Tokens·MobileSpec). Caption 12/16은 text-xs, Title 20/28은 text-xl을 그대로 쓴다. */
   --text-ui: 13px;
@@ -129,42 +141,44 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-canvas: #0f0f11;
-    --color-background: #0f0f11;
-    --color-foreground: #ececee;
-    --color-surface: #0f0f11;
-    --color-surface-elevated: #151517;
-    --color-card: #0f0f11;
-    --color-card-foreground: #ececee;
-    --color-sidebar: #151517;
-    --color-primary: #ececee;
-    --color-primary-foreground: #0f0f11;
-    --color-secondary: #1e1e21;
-    --color-secondary-foreground: #b4b4bb;
-    --color-muted: #1e1e21;
-    --color-muted-foreground: #8e8e96;
-    --color-selected: #26262a;
-    --color-faint: #52525b;
-    --color-highlight: #7b95ff;
-    --color-highlight-foreground: #0f0f11;
-    --color-accent: #1c2240;
-    --color-accent-foreground: #a5b4fc;
-    --color-border: #2a2a2e;
-    --color-input: #2a2a2e;
-    --color-switch-off: #3f3f46;
-    --color-ring: #7b95ff;
+    --color-canvas: #0a0a0a;
+    --color-background: #0a0a0a;
+    --color-foreground: #edebe6;
+    --color-surface: #0a0a0a;
+    --color-surface-elevated: #171615;
+    --color-card: #0a0a0a;
+    --color-card-foreground: #edebe6;
+    --color-sidebar: #171615;
+    --color-panel: #171615;
+    --color-row: #1c1b19;
+    --color-primary: #edebe6;
+    --color-primary-foreground: #0a0a0a;
+    --color-secondary: #201f1d;
+    --color-secondary-foreground: #b3b0aa;
+    --color-muted: #201f1d;
+    --color-muted-foreground: #8f8d88;
+    --color-selected: #2a2926;
+    --color-faint: #55534e;
+    --color-highlight: #f0574a;
+    --color-highlight-foreground: #0a0a0a;
+    --color-accent: #34312b;
+    --color-accent-foreground: #edebe6;
+    --color-border: #2a2926;
+    --color-input: #8f8d88;
+    --color-switch-off: #3d3b37;
+    --color-ring: #edebe6;
     --color-scrim: rgb(0 0 0 / 0.5);
     --color-success: #34c3b0;
     --color-success-muted: #10302c;
-    --color-warning: #f5a65b;
-    --color-warning-muted: #2e2110;
-    --color-warning-border: #5c3d14;
-    --color-destructive: #f97066;
-    --color-destructive-foreground: #0f0f11;
-    --color-destructive-muted: #2d1513;
-    --color-destructive-border: #5f2420;
-    --color-info: #a5b4fc;
-    --color-info-muted: #1c2240;
+    --color-warning: #e7b765;
+    --color-warning-muted: #2a2112;
+    --color-warning-border: #5a4520;
+    --color-destructive: #e0a040;
+    --color-destructive-foreground: #0a0a0a;
+    --color-destructive-muted: #271e10;
+    --color-destructive-border: #5a4214;
+    --color-info: #edebe6;
+    --color-info-muted: #201f1d;
     /* 어두운 면에서 3:1 이상이 되도록 밝힌 유형 점(HomeDark 보드의 레슨·연습·공연·노트 값). */
     --color-event-lesson: #7b95ff;
     --color-event-practice: #34c3b0;
@@ -174,52 +188,54 @@
     --color-item-digging: #a48bfa;
     --color-item-qna: #eab308;
     --color-item-assignment: #f472b6;
-    --shadow-segment: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.4);
-    --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.4);
-    --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.32);
-    --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.4);
+    --shadow-segment: none;
+    --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.5);
+    --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.4);
+    --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.5);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-canvas: #0f0f11;
-  --color-background: #0f0f11;
-  --color-foreground: #ececee;
-  --color-surface: #0f0f11;
-  --color-surface-elevated: #151517;
-  --color-card: #0f0f11;
-  --color-card-foreground: #ececee;
-  --color-sidebar: #151517;
-  --color-primary: #ececee;
-  --color-primary-foreground: #0f0f11;
-  --color-secondary: #1e1e21;
-  --color-secondary-foreground: #b4b4bb;
-  --color-muted: #1e1e21;
-  --color-muted-foreground: #8e8e96;
-  --color-selected: #26262a;
-  --color-faint: #52525b;
-  --color-highlight: #7b95ff;
-  --color-highlight-foreground: #0f0f11;
-  --color-accent: #1c2240;
-  --color-accent-foreground: #a5b4fc;
-  --color-border: #2a2a2e;
-  --color-input: #2a2a2e;
-  --color-switch-off: #3f3f46;
-  --color-ring: #7b95ff;
+  --color-canvas: #0a0a0a;
+  --color-background: #0a0a0a;
+  --color-foreground: #edebe6;
+  --color-surface: #0a0a0a;
+  --color-surface-elevated: #171615;
+  --color-card: #0a0a0a;
+  --color-card-foreground: #edebe6;
+  --color-sidebar: #171615;
+  --color-panel: #171615;
+  --color-row: #1c1b19;
+  --color-primary: #edebe6;
+  --color-primary-foreground: #0a0a0a;
+  --color-secondary: #201f1d;
+  --color-secondary-foreground: #b3b0aa;
+  --color-muted: #201f1d;
+  --color-muted-foreground: #8f8d88;
+  --color-selected: #2a2926;
+  --color-faint: #55534e;
+  --color-highlight: #f0574a;
+  --color-highlight-foreground: #0a0a0a;
+  --color-accent: #34312b;
+  --color-accent-foreground: #edebe6;
+  --color-border: #2a2926;
+  --color-input: #8f8d88;
+  --color-switch-off: #3d3b37;
+  --color-ring: #edebe6;
   --color-scrim: rgb(0 0 0 / 0.5);
   --color-success: #34c3b0;
   --color-success-muted: #10302c;
-  --color-warning: #f5a65b;
-  --color-warning-muted: #2e2110;
-  --color-warning-border: #5c3d14;
-  --color-destructive: #f97066;
-  --color-destructive-foreground: #0f0f11;
-  --color-destructive-muted: #2d1513;
-  --color-destructive-border: #5f2420;
-  --color-info: #a5b4fc;
-  --color-info-muted: #1c2240;
+  --color-warning: #e7b765;
+  --color-warning-muted: #2a2112;
+  --color-warning-border: #5a4520;
+  --color-destructive: #e0a040;
+  --color-destructive-foreground: #0a0a0a;
+  --color-destructive-muted: #271e10;
+  --color-destructive-border: #5a4214;
+  --color-info: #edebe6;
+  --color-info-muted: #201f1d;
   /* 어두운 면에서 3:1 이상이 되도록 밝힌 유형 점(HomeDark 보드의 레슨·연습·공연·노트 값). */
   --color-event-lesson: #7b95ff;
   --color-event-practice: #34c3b0;
@@ -229,11 +245,11 @@
   --color-item-digging: #a48bfa;
   --color-item-qna: #eab308;
   --color-item-assignment: #f472b6;
-  --shadow-segment: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.4);
-  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.4);
-  --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.32);
-  --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.4);
+  --shadow-segment: none;
+  --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.4);
+  --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.5);
 }
 
 @keyframes section-in {
@@ -300,13 +316,13 @@
 :where(.ProseMirror, .rich-text) [data-text-align="center"] { text-align: center; }
 :where(.ProseMirror, .rich-text) [data-text-align="right"] { text-align: right; }
 :where(.ProseMirror, .rich-text) [data-text-align="justify"] { text-align: justify; }
-/* 커뮤니티 멘션 칩(캔버스 Mentions1213 ②③): 파란 글자에 옅은 바탕, 나를 부른 멘션은 진한 바탕에 흰 글자.
+/* 커뮤니티 멘션 칩(캔버스 Mentions1213 ②③, 패밀리룩에서 파랑 대신 글자색): 글자색에 선택 면 바탕, 나를 부른 멘션은 진한 바탕에 흰 글자.
    눌러도 아무 데로 가지 않는다. */
 :where(.ProseMirror, .rich-text) [data-mention-id] {
   padding: 1px 4px;
   border-radius: var(--radius-xs);
   background: var(--color-accent);
-  color: var(--color-highlight);
+  color: var(--color-accent-foreground);
   font-weight: 500;
   white-space: nowrap;
   -webkit-box-decoration-break: clone;
@@ -328,24 +344,21 @@
 /* 인라인 코드 */
 :where(.ProseMirror, .rich-text) code:not(pre code) {
   background: var(--color-muted);
-  border-radius: 4px;
   padding: 0.1em 0.35em;
   font-size: 0.875em;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
 }
 
 /* 코드 블록 */
 :where(.ProseMirror, .rich-text) pre {
   background: var(--color-sidebar);
-  border: 1px solid var(--color-muted);
-  border-radius: 8px;
   padding: 14px 16px;
   overflow-x: auto;
 }
 :where(.ProseMirror, .rich-text) pre code {
   font-size: 0.8125em;
   line-height: 1.7;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   color: var(--color-foreground);
   background: none;
   border: none;
@@ -402,7 +415,6 @@
   height: 16px;
   margin-top: calc((1lh - 16px) / 2);
   border: 1.5px solid var(--color-faint);
-  border-radius: 4px;
 }
 :where(.ProseMirror, .rich-text) ul[data-type="taskList"] li[data-checked="true"] > label {
   border-color: var(--color-foreground);
@@ -472,7 +484,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: var(--color-highlight);
+  background: var(--color-foreground);
   pointer-events: none;
 }
 
@@ -480,9 +492,9 @@
 :where(.ProseMirror, .rich-text) a { color: var(--color-foreground); text-decoration: underline; text-decoration-color: var(--color-faint); text-underline-offset: 3px; }
 :where(.ProseMirror, .rich-text) a:hover { text-decoration-color: currentColor; }
 
-/* 이미지·영상: r10 */
-:where(.ProseMirror, .rich-text) img { max-width: 100%; height: auto; border-radius: 10px; display: block; }
-:where(.ProseMirror, .rich-text) iframe { display: block; width: min(100%, 42rem); aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 10px; }
+/* 이미지·영상: 모서리 0 */
+:where(.ProseMirror, .rich-text) img { max-width: 100%; height: auto; display: block; }
+:where(.ProseMirror, .rich-text) iframe { display: block; width: min(100%, 42rem); aspect-ratio: 16 / 9; height: auto; border: 0; }
 .ProseMirror img.ProseMirror-selectednode { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 
 /* 형광펜: 강조 옅게 면 */
@@ -490,7 +502,6 @@
   background-color: var(--color-accent);
   color: inherit;
   box-shadow: 0 0 0 2px var(--color-accent);
-  border-radius: 2px;
 }
 
 /* 최상위 포커스 아웃라인 제거 */
@@ -514,6 +525,26 @@
 }
 @utility h-app {
   height: calc(100dvh - var(--app-topbar-height));
+}
+
+/* 라벨(정함 D): Jost 12px, 라틴 대문자, 자간 0.12em, 숫자는 tabular-nums. 한글 라벨은 label-ko(자간 0.04em). */
+@utility label-caps {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+@utility label-ko {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 /* 탭·메뉴처럼 한 줄로 늘어선 조작 줄. 좁은 화면에서는 가로로만 넘기고, 세로 스크롤과
@@ -552,6 +583,32 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+    /* 포커스 링은 모든 부품에서 2px 글자색, 2px 띄움(캔버스 FamilyLook1217 ④). ring-2 utility도 바탕색 띠를 두고 그려
+       글자색으로 뒤집힌 칸(고른 탭·주 버튼)에서도 링이 보인다. ring-offset-* utility를 쓴 곳은 그 값이 이긴다. */
+    --tw-ring-offset-width: 2px;
+    --tw-ring-offset-color: var(--color-background);
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  }
+
+  /* 오류 문구(정함 B): 호박색 글자 앞에 꽉 찬 호박색 ! 표시를 붙여 색만으로 알리지 않는다. 아이콘을 직접 둔 문구는 건너뛴다.
+     읽기 프로그램에는 "!"를 읽히지 않는다(content의 대체 글자 ""). */
+  p[role="alert"].text-destructive:not(:has(svg))::before {
+    content: "!";
+    content: "!" / "";
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-right: 8px;
+    vertical-align: -3px;
+    background: var(--color-destructive);
+    color: var(--color-destructive-foreground);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
   }
 
   /* 입력 영역은 같은 글꼴 파일을 다른 이름·swap으로 등록한 별칭(components/fonts/input-font-alias.ts)을 쓴다. 본문용 block 선언을 앞에 두면 한글 조각을
@@ -566,8 +623,9 @@
   }
 }
 
+/* 라틴은 Jost(swap, 미리 받음)가 먼저 그리고, 한글은 입력 별칭으로 넘어간다. */
 :root {
-  --font-sans-input: "Portal Input Sans", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-sans-input: var(--font-jost), "Portal Input Sans", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -635,8 +693,7 @@
   border-left: 0;
   margin-block: 0;
   padding: 0.5rem 0.875rem 0.625rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--color-muted) 70%, var(--color-background));
+  background: var(--color-row);
   color: var(--color-foreground);
 }
 :where(.ProseMirror, .rich-text) > * + blockquote.lesson-transition { margin-top: 0.75rem; }
@@ -674,11 +731,12 @@
 /* 편집기 decoration이 붙인 class. 녹음 링크가 있는 노트(`data-lesson-recording`)에서만 눌러 재생하는 모양이 된다. */
 .lesson-timestamp {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.92em;
   color: var(--color-muted-foreground);
 }
 [data-lesson-recording] .lesson-timestamp {
-  color: var(--color-highlight);
+  color: var(--color-foreground);
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 3px;

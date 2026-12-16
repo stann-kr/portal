@@ -37,7 +37,7 @@ type FreeSubmissionDraft = { mediaUrl: string; text: string };
 type StoredFreeSubmissionDraft = FreeSubmissionDraft & { operationId?: string };
 
 const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
+  "min-h-32 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 
 interface FreeSubmissionFormProps {
   /** 지금 학생(작성자) ID. 초안을 계정별로 격리한다. */

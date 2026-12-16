@@ -54,7 +54,9 @@ test("입력 영역 글꼴은 별칭(swap)을 쓰고 본문은 block 하나만 �
 
   const inputVariable = css.match(/--font-sans-input:\s*([^;]+);/);
   assert.ok(inputVariable, "--font-sans-input이 정의돼야 한다");
-  assert.match(inputVariable[1], /^"Portal Input Sans"/);
+  // 라틴은 Jost(swap)가 먼저, 한글은 입력 별칭(swap)으로 넘어간다(패밀리룩 정함 D).
+  assert.match(inputVariable[1], /^var\(--font-jost\), "Portal Input Sans"/);
+  assert.match(layout, /Jost\(\{[^}]*display: "swap"/);
   // 대체 목록에 block 글꼴이 끼면 그 글꼴을 받는 동안 다시 투명해진다.
   assert.doesNotMatch(inputVariable[1], /--font-plex-sans\)|--font-sans\b|"IBM Plex Sans KR"/);
 
@@ -73,4 +75,30 @@ test("루트 layout은 화면 모드 cookie로 data-theme과 theme-color를 첫 
   assert.match(layout, /data-theme=\{theme \?\? undefined\}/);
   assert.match(layout, /export async function generateViewport/);
   assert.doesNotMatch(layout, /export const viewport/);
+});
+
+test("패밀리룩 글꼴: 글자는 Jost → IBM Plex Sans KR, 숫자 자리(font-mono)는 tabular-nums, 고정폭은 코드 블록만", () => {
+  assert.match(css, /--font-sans: var\(--font-jost\), var\(--font-plex-sans\)/);
+  assert.match(css, /--font-mono: var\(--font-jost\), var\(--font-plex-sans\)/);
+  assert.match(css, /--font-mono--font-feature-settings: "tnum";/);
+  assert.match(css, /--font-code: var\(--font-plex-mono\)/);
+  assert.match(css, /pre code \{[^}]*font-family: var\(--font-code\)/);
+  assert.match(layout, /className=\{`\$\{jost\.variable\} \$\{plexSans\.variable\} \$\{plexMono\.variable\}`\}/);
+});
+
+test("패밀리룩 token: 모서리 0, 위험·오류는 호박색, 빨강은 highlight(지금·오늘)에만, 포커스는 글자색", () => {
+  const theme = blockBody(css, "@theme");
+  for (const radius of ["xs", "sm", "md", "touch", "lg", "xl"]) assert.match(theme, new RegExp(`--radius-${radius}: 0px;`));
+  assert.match(theme, /--color-background: #fcfbf7;/);
+  assert.match(theme, /--color-destructive: #7f5200;/);
+  assert.match(theme, /--color-destructive-muted: #f6ecd8;/);
+  assert.match(theme, /--color-highlight: #c23b22;/);
+  assert.match(theme, /--color-ring: #1f1e1a;/);
+  assert.match(theme, /--shadow-segment: none;/);
+  const dark = blockBody(css, ':root[data-theme="dark"]');
+  assert.match(dark, /--color-background: #0a0a0a;/);
+  assert.match(dark, /--color-destructive: #e0a040;/);
+  assert.match(dark, /--color-destructive-muted: #271e10;/);
+  assert.match(dark, /--color-highlight: #f0574a;/);
+  assert.match(dark, /--color-ring: #edebe6;/);
 });
