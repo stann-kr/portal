@@ -28,6 +28,7 @@ let refreshes = 0;
 let targetLoads = 0;
 let columnLoads = 0;
 let targets: CreateMenuTargets = { students: [], groups: [] };
+let columnsGate: Promise<void> | null = null;
 
 const router = { push(href: string) { pushed.push(href); }, refresh() { refreshes += 1; }, replace() {}, prefetch() {}, back() {}, forward() {} };
 mock.module("next/navigation", { namedExports: {
@@ -40,7 +41,7 @@ mock.module("@/lib/actions/createMenu", { namedExports: {
   getCreateMenuTargets: async () => { targetLoads += 1; return targets; },
 } });
 mock.module("@/lib/actions/digging", { namedExports: {
-  getOrSeedColumns: async () => { columnLoads += 1; return []; },
+  getOrSeedColumns: async () => { columnLoads += 1; await columnsGate; return []; },
   createDiggingTrack: async () => { throw new Error("테스트에서는 저장하지 않습니다."); },
   fetchLinkMeta: async () => null,
 } });
@@ -190,6 +191,25 @@ test("학생 + 만들기: 6개 항목, 디깅 트랙 추가는 입력창을 바�
   assert.equal(browser.document.activeElement, trigger());
 });
 
+test("학생 + 만들기: 디깅 컬럼을 읽는 동안 연 창이 입력창으로 바뀐 뒤 닫아도 초점이 + 만들기로 돌아온다", async (context) => {
+  at("/dashboard/student?section=today");
+  const gate = Promise.withResolvers<void>();
+  columnsGate = gate.promise;
+  context.after(() => { columnsGate = null; });
+  await render(context, <CreateMenu role="student" ownerId="student-1" displayName="민지" variant="sidebar" />);
+  await openMenu();
+  await choose("digging");
+  assert.match(dialog()?.textContent ?? "", /불러오는 중입니다/u);
+  await act(async () => gate.resolve());
+  await settle();
+  assert.equal(dialog()?.querySelector("h2")?.textContent, "트랙 추가");
+  assert.doesNotMatch(dialog()?.textContent ?? "", /불러오는 중입니다/u, "읽기가 끝나면 입력창으로 바뀐다");
+  await escape();
+  await settle();
+  assert.equal(dialog(), null);
+  assert.equal(browser.document.activeElement, trigger());
+});
+
 test("학생 + 만들기: 주소 항목은 앱 안 이동으로 작성 화면을 열고, 같은 포탈 화면의 자유 제출은 주소만 바꾼다", async (context) => {
   at("/dashboard/student?section=today");
   await render(context, <CreateMenu role="student" ownerId="student-1" displayName="민지" variant="topbar" />);
@@ -205,8 +225,12 @@ test("학생 + 만들기: 주소 항목은 앱 안 이동으로 작성 화면을
   await openMenu();
   await choose("free");
   assert.equal(pushed.length, 1, "같은 화면이라 서버 이동 없이");
-  assert.equal(`${browser.location.pathname}${browser.location.search}`, "/dashboard/student?section=workspace&view=assignments&compose=free");
+  assert.equal(`${browser.location.pathname}${browser.location.search}`, "/dashboard/student?section=workspace&view=assignments");
   assert.equal(popstates, 1, "포탈 화면이 주소를 다시 읽는다");
+  let focusRequests = 0;
+  const { onFreeSubmissionFocusRequest } = await import("@/lib/free-submission-focus");
+  onFreeSubmissionFocusRequest(() => { focusRequests += 1; })();
+  assert.equal(focusRequests, 1, "과제 보기가 열리면 자유 제출 칸에 초점을 두라는 요청이 남아 있다");
   assert.equal(browser.document.activeElement, trigger());
 });
 

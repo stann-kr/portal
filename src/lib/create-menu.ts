@@ -37,9 +37,8 @@ export const CREATE_MENU_ITEMS: Record<CreateMenuRole, readonly CreateMenuItem[]
   ],
 };
 
-/** 학생 과제 탭의 자유 제출 칸을 열고 초점을 두라는 주소 값(`compose=free`). 과제 화면이 읽고 지운다. */
-export const FREE_SUBMISSION_COMPOSE = "free";
-export const STUDENT_FREE_SUBMISSION_HREF = `/dashboard/student?section=workspace&view=assignments&compose=${FREE_SUBMISSION_COMPOSE}`;
+/** 학생 과제 보기. 자유 제출 칸 초점은 주소가 아니라 `requestFreeSubmissionFocus`로 넘긴다(lib/free-submission-focus). */
+export const STUDENT_FREE_SUBMISSION_HREF = "/dashboard/student?section=workspace&view=assignments";
 
 const ADMIN_STUDENT_PATH = /^\/dashboard\/admin\/students\/([^/?#]+)(?:\/|$)/u;
 const NOT_STUDENT_IDS = new Set(["new", "archived"]);

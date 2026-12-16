@@ -22,6 +22,7 @@ import { LessonScheduleDialog } from "@/components/calendar/LessonScheduleDialog
 import type { QuickCreateGroupChoice, QuickCreateStudentChoice } from "@/components/calendar/CalendarQuickCreate";
 import type { DiggingColumnType } from "@/db/schema";
 import { getOrSeedColumns } from "@/lib/actions/digging";
+import { requestFreeSubmissionFocus } from "@/lib/free-submission-focus";
 import { getCreateMenuTargets } from "@/lib/actions/createMenu";
 import type { CreateMenuTargets } from "@/lib/admin-create-targets";
 import {
@@ -139,6 +140,7 @@ export function CreateMenu({
     const returnTo = createMenuReturnTo(window.location.pathname, window.location.search);
     const href = createItemHref(role, id, returnTo);
     if (href) {
+      if (id === "free") requestFreeSubmissionFocus();
       navigate(href);
       return;
     }
@@ -171,7 +173,14 @@ export function CreateMenu({
   };
 
   const closeDialog = (open: boolean) => {
-    if (!open) setDialog(null);
+    if (open) return;
+    setDialog(null);
+    // 불러오는 창이 실제 작성 창으로 바뀌면 작성 창이 기억한 "돌아갈 곳"이 사라진 불러오는 창이라, 닫은 뒤 초점이
+    // 문서 밖으로 빠진다. 그때만 + 만들기로 돌려놓는다(창이 제자리로 돌려놓은 초점은 건드리지 않는다).
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) triggerRef.current?.focus();
+    });
   };
 
   const refreshAfterCreate = () => router.refresh();
