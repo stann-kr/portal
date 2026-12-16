@@ -5,11 +5,11 @@ import { buttonClassName } from "@/components/ui/button";
 import { CALENDAR_SYNC_ADMIN_PATH } from "@/lib/calendar-sync/google-oauth-result";
 
 // AccountErasureCleanupControl의 OPERATION_* 줄 class와 같은 값. 그 파일은 client module이라 server page에서 상수를 import하지 않는다.
-const ROW_CLASS = "flex flex-col gap-3 border-b border-muted py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-1 md:py-6";
+const ROW_CLASS = "flex flex-col gap-3 bg-panel px-4 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-5";
 const TEXT_CLASS = "flex min-w-0 flex-col gap-1 md:flex-[1_1_360px]";
 const TITLE_CLASS = "text-md font-semibold text-foreground";
 const DESCRIPTION_CLASS = "text-body text-secondary-foreground md:text-ui";
-const TRIGGER_CLASS = "h-11 w-full rounded-touch text-body md:h-8 md:w-auto md:rounded-md md:text-ui";
+const TRIGGER_CLASS = "h-11 w-full text-body md:h-8 md:w-auto md:text-ui";
 
 export function OperationsLayout({ pending = false }: { pending?: boolean }) {
   return (
@@ -21,7 +21,7 @@ export function OperationsLayout({ pending = false }: { pending?: boolean }) {
             일상 업무와 분리된 연동 설정과 유지보수 작업입니다. 유지보수 작업은 실행하면 되돌릴 수 없으니 확인 후 진행하세요.
           </p>
         </header>
-        <div className="flex flex-col border-t border-border">
+        <div className="flex flex-col gap-0.5">
           <section aria-labelledby="calendar-sync-link-heading" className={ROW_CLASS}>
             <div className={TEXT_CLASS}>
               <h2 id="calendar-sync-link-heading" className={TITLE_CLASS}>
@@ -36,7 +36,7 @@ export function OperationsLayout({ pending = false }: { pending?: boolean }) {
               aria-describedby="calendar-sync-link-description"
               className={buttonClassName({ variant: "outline", className: TRIGGER_CLASS })}
             >
-              설정 열기
+              설정 열기 <span aria-hidden="true">→</span>
             </LayoutLink>
           </section>
           <MediaCleanupControl inactive={pending} />

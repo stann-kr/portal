@@ -27,6 +27,7 @@ import {
 import { formatLessonClock, lessonTimestampRangeText, lessonTimestampText } from "./lesson-timestamps";
 import { lessonTimerScope, useLessonTimer } from "./useLessonTimer";
 import { useLessonNoteEditor, useLessonNoteStructure } from "./useLessonNoteStructure";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 /** 비공개 메모의 학생 탭 하나(그 학생 전체 메모). */
 export type InstructorMemberMemo = {
@@ -268,7 +269,7 @@ export function InstructorLessonPanel({
         <section aria-label="지금 트랙" className="flex flex-col gap-3 bg-row p-3.5">
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">지금</span>
+              <span className="label-ko text-muted-foreground">지금</span>
               <span className="truncate text-[22px] font-semibold leading-[30px] tracking-[-0.01em] text-foreground">
                 {current ? `트랙 ${padTrack(current.number)}` : "시작 전"}
                 {current?.title ? <span className="font-normal text-muted-foreground"> · {current.title}</span> : null}
@@ -276,7 +277,7 @@ export function InstructorLessonPanel({
             </div>
             {clock ? <span className="text-[15px] leading-[22px] text-foreground">{clock}</span> : null}
           </div>
-          <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+          <label className="label-ko flex flex-col gap-1.5 text-muted-foreground">
             다음 곡 제목 (선택)
             <input
               type="text"
@@ -288,7 +289,7 @@ export function InstructorLessonPanel({
                 nextTrack();
               }}
               placeholder="비워도 됩니다"
-              className="h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 border-0 border-b-2 border-input bg-muted px-2.5 font-sans text-sm tracking-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" className="h-11 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
@@ -307,17 +308,17 @@ export function InstructorLessonPanel({
           <p className="text-xs leading-[18px] text-muted-foreground">
             다음 곡으로: 전환 칸과 다음 트랙 제목을 함께 넣고 전환 칸에 커서를 둡니다. 곡 피드백·전환 메모는 지금 트랙 구간 끝에 줄을 엽니다.
           </p>
-          {notice ? <p role="status" className="text-xs text-destructive">{notice}</p> : null}
+          {notice ? <AdminErrorText role="status" className="text-xs">{notice}</AdminErrorText> : null}
         </section>
 
         <section aria-labelledby={`${headingId}-tags`} className="flex flex-col gap-2">
-          <h3 id={`${headingId}-tags`} className="text-xs font-medium text-muted-foreground">빠른 태그 · 지금 쓰는 줄 앞에 붙습니다</h3>
+          <h3 id={`${headingId}-tags`} className="label-ko text-muted-foreground">빠른 태그 · 지금 쓰는 줄 앞에 붙습니다</h3>
           <div className="flex flex-wrap gap-1.5 touch:gap-2">{tagButtons("h-[30px]")}</div>
         </section>
 
         <section aria-labelledby={`${headingId}-set`} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <h3 id={`${headingId}-set`} className="text-xs font-medium text-muted-foreground">세트 · {structure.tracks.length}곡</h3>
+            <h3 id={`${headingId}-set`} className="label-ko text-muted-foreground">세트 · <span className="tabular-nums">{structure.tracks.length}</span>곡</h3>
             <span className="inline-flex items-center gap-2.5 text-[11px] text-muted-foreground" aria-hidden="true">
               <span>● 곡</span>
               <span>⇄ 전환</span>
@@ -342,16 +343,17 @@ export function InstructorLessonPanel({
                       aria-current={isCurrent ? "step" : undefined}
                       onClick={() => editor && focusLessonTrack(editor, track.number)}
                       className={cn(
-                        "flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left text-ui hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        isCurrent ? "bg-muted font-medium text-foreground" : empty ? "text-muted-foreground" : "text-foreground",
+                        "flex h-[30px] w-full items-center gap-2 px-2 text-left text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        // 지금 트랙은 뒤집어 보인다(패밀리룩: 현재 항목 = 반전).
+                        isCurrent ? "bg-foreground font-medium text-background" : cn("hover:bg-muted", empty ? "text-muted-foreground" : "text-foreground"),
                       )}
                     >
-                      <span className="w-[22px] font-mono text-xs text-muted-foreground">{padTrack(track.number)}</span>
+                      <span className={cn("w-[22px] font-mono text-xs tabular-nums", isCurrent ? "text-background/70" : "text-muted-foreground")}>{padTrack(track.number)}</span>
                       <span className="min-w-0 flex-1 truncate">{track.title || `트랙 ${padTrack(track.number)}`}</span>
-                      <span aria-hidden="true" className="w-7 text-right text-[10px] tracking-[1px] text-foreground">
+                      <span aria-hidden="true" className="w-7 text-right text-[10px] tracking-[1px]">
                         {"●".repeat(Math.min(track.songCount, 3))}
                       </span>
-                      <span aria-hidden="true" className="w-4 text-right text-foreground">{track.transition?.hasNotes ? "⇄" : ""}</span>
+                      <span aria-hidden="true" className="w-4 text-right">{track.transition?.hasNotes ? "⇄" : ""}</span>
                     </button>
                   </li>
                 );
@@ -375,14 +377,14 @@ export function InstructorLessonPanel({
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", timerOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             믹스 타이머
             <span className="flex-1" />
-            <span className="font-mono text-xs text-muted-foreground">
+            <span className="label-ko font-normal text-muted-foreground">
               {timer.running ? "진행 중" : timer.started ? "일시정지" : "꺼짐"} · ⌥P
             </span>
           </button>
-          <div id={`${headingId}-timer`} hidden={!timerOpen} className="py-3">
+          <div id={`${headingId}-timer`} hidden={!timerOpen} className="bg-background p-3">
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">믹스 시간</span>
+                <span className="label-ko text-muted-foreground">믹스 시간</span>
                 <span className="font-mono text-2xl tabular-nums text-foreground">{formatLessonClock(timer.elapsedSeconds)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -401,7 +403,7 @@ export function InstructorLessonPanel({
                   onClick={stampRange}
                   aria-keyshortcuts="Alt+R"
                   aria-pressed={rangeStart !== null}
-                  className={rangeStart === null ? undefined : "border-foreground bg-accent text-accent-foreground hover:bg-accent"}
+                  className={rangeStart === null ? undefined : "bg-foreground text-background hover:bg-foreground/90"}
                 >
                   {rangeStart === null ? "구간 찍기" : <>구간 끝 <span className="font-mono tabular-nums">({formatLessonClock(rangeStart)}~)</span></>}
                 </Button>
@@ -416,7 +418,7 @@ export function InstructorLessonPanel({
                   <button
                     type="button"
                     onClick={() => setRangeStart(null)}
-                    className="-my-3 inline-flex h-11 items-center rounded-sm text-xs text-secondary-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:h-auto"
+                    className="-my-3 inline-flex h-11 items-center bg-muted px-2.5 text-xs font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:h-7"
                   >
                     취소
                   </button>
@@ -437,14 +439,14 @@ export function InstructorLessonPanel({
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             비공개 메모
             <span className="flex-1" />
-            <span className="truncate text-xs text-muted-foreground">{memoSummary}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">{memoSummary}</span>
           </button>
           {/* 초안과 저장은 항상 유지하고, 무거운 편집기만 해당 탭을 처음 열 때 만든다. */}
-          <div id={`${headingId}-memos`} hidden={!memoOpen} className="flex flex-col gap-3 py-3">
+          <div id={`${headingId}-memos`} hidden={!memoOpen} className="flex flex-col gap-3 bg-background p-3">
             <div
               role="tablist"
               aria-label="메모 종류"
-              className="grid rounded-md bg-muted p-0.5 text-ui"
+              className="grid gap-0.5 text-ui"
               style={{ gridTemplateColumns: `repeat(${memoTabs.length}, minmax(0, 1fr))` }}
             >
               {memoTabs.map(({ key, label }) => (
@@ -457,7 +459,7 @@ export function InstructorLessonPanel({
                   aria-selected={memoTab === key}
                   title={label}
                   onClick={() => setMemoTab(key)}
-                  className="min-h-8 truncate rounded-sm px-2 touch:min-h-11 touch:min-w-11 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:text-background"
+                  className="min-h-8 truncate bg-muted px-2 touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:font-medium aria-selected:text-background"
                 >
                   {label}
                 </button>
@@ -525,10 +527,10 @@ export function InstructorLessonPanel({
             type="button"
             onClick={onOpen}
             aria-label="수업 도구 전체 열기"
-            className="flex min-h-11 min-w-16 flex-col items-start justify-center rounded-md px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 min-w-16 flex-col items-start justify-center px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="text-[15px] font-semibold leading-5 text-foreground">{current ? `트랙 ${padTrack(current.number)}` : "시작 전"}</span>
-            {clock ? <span className="text-xs leading-4 text-muted-foreground">{clock}</span> : null}
+            {clock ? <span className="text-xs leading-4 tabular-nums text-muted-foreground">{clock}</span> : null}
           </button>
           <Button type="button" variant="outline" className="h-11 px-3" onMouseDown={keepEditorFocus} onClick={songFeedback}>곡</Button>
           <Button type="button" variant="outline" className="h-11 px-3" onMouseDown={keepEditorFocus} onClick={transitionNote}>전환</Button>
@@ -537,7 +539,7 @@ export function InstructorLessonPanel({
             {current ? "다음 곡" : "첫 곡 시작"}
           </Button>
         </div>
-        {notice ? <p role="status" className="text-xs text-destructive">{notice}</p> : null}
+        {notice ? <AdminErrorText role="status" className="text-xs">{notice}</AdminErrorText> : null}
       </section>
     </>
   );

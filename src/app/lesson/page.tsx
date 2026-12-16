@@ -74,7 +74,7 @@ const bodyMuted = "text-[15px] leading-[26px] text-muted-foreground";
 export default function LessonInfoPage() {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground [word-break:keep-all]">
-      <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-muted bg-background/90 px-4 backdrop-blur md:h-[60px] md:px-12">
+      <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 bg-panel px-4 md:h-[60px] md:px-12">
         <Link href="/lesson" className="inline-flex items-center gap-2.5 touch:min-h-11">
           <PortalLogoMark size={24} className="shrink-0" />
           <span className="text-[15px] font-semibold">
@@ -85,14 +85,14 @@ export default function LessonInfoPage() {
           <a href="#course" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">과정·비용</a>
           <a href="#curriculum" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">커리큘럼</a>
           <Link href="/login" className="hidden items-center px-2.5 py-2 text-secondary-foreground touch:min-h-11 hover:text-foreground md:inline-flex">레슨생 로그인</Link>
-          <a href="#contact" className="ml-2 inline-flex h-9 items-center rounded-md bg-primary touch:min-h-11 px-3.5 font-medium text-primary-foreground">상담 문의</a>
+          <a href="#contact" className="ml-2 inline-flex h-9 items-center bg-primary touch:min-h-11 px-3.5 font-medium text-primary-foreground hover:bg-primary/88">상담 문의</a>
         </nav>
       </header>
 
       <div className="px-5 md:px-12">
         <div className="mx-auto flex max-w-[880px] flex-col">
           <section aria-labelledby="lesson-hero-title" className="flex flex-col gap-5 py-14 md:gap-7 md:pb-[88px] md:pt-28">
-            <p className="font-mono text-ui tracking-[0.04em] text-muted-foreground">TECHNO · HOUSE · DJ LESSON</p>
+            <p className="label-caps text-muted-foreground">TECHNO · HOUSE · DJ LESSON</p>
             <h1 id="lesson-hero-title" className="text-[32px] font-semibold leading-[42px] tracking-[-0.03em] md:text-[52px] md:leading-[64px]">
               테크노와 하우스를 위한
               <br />
@@ -106,26 +106,26 @@ export default function LessonInfoPage() {
               href={WEBSITE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 self-start font-mono text-ui leading-5 text-secondary-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 self-start text-ui font-medium leading-5 text-foreground hover:text-secondary-foreground md:min-h-0"
             >
               lumo.stann.kr
               <ArrowUpRight className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             </a>
             <div className="flex flex-wrap gap-3 pt-2">
-              <a href="#contact" className="inline-flex h-12 basis-full items-center justify-center rounded-lg bg-primary px-[22px] text-[15px] font-medium text-primary-foreground md:basis-auto">
+              <a href="#contact" className="inline-flex h-12 basis-full items-center justify-center bg-primary px-[22px] text-[15px] font-medium text-primary-foreground hover:bg-primary/88 md:basis-auto">
                 상담 문의하기
               </a>
-              <a href="#course" className="inline-flex h-12 basis-full items-center justify-center rounded-lg border border-border px-[22px] text-[15px] md:basis-auto">
-                과정과 비용 보기
+              <a href="#course" className="inline-flex h-12 basis-full items-center justify-center gap-1.5 bg-muted px-[22px] text-[15px] font-medium hover:bg-selected md:basis-auto">
+                과정과 비용 보기 <span aria-hidden="true">→</span>
               </a>
             </div>
           </section>
 
           <section aria-label="레슨 요약" className="pb-16 md:pb-24">
-            <dl className="grid grid-cols-1 border-t border-foreground md:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-0.5 md:grid-cols-3">
               {FACTS.map((fact) => (
-                <div key={fact.label} className="flex flex-col gap-1.5 border-b border-border py-5 pr-6">
-                  <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+                <div key={fact.label} className="flex flex-col gap-1.5 bg-panel px-5 py-5">
+                  <dt className="label-ko text-muted-foreground">{fact.label}</dt>
                   <dd className="text-base font-medium leading-[26px]">{fact.value}</dd>
                 </div>
               ))}
@@ -137,23 +137,24 @@ export default function LessonInfoPage() {
               <h2 id="lesson-course-title" className={sectionTitle}>과정과 비용</h2>
               <p className={bodyMuted}>두 과정 모두 4회 단위로 진행합니다. 주 1회 고정 요일을 기본으로, 공유 캘린더에서 일정을 유동적으로 조율합니다.</p>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-0.5 md:grid-cols-2">
               {COURSES.map((course) => (
                 <article
                   key={course.name}
                   className={cn(
-                    "flex flex-col gap-2.5 rounded-xl p-[22px] md:gap-3 md:p-7",
-                    course.featured ? "border-[1.5px] border-foreground" : "border border-border",
+                    "flex flex-col gap-2.5 p-[22px] md:gap-3 md:p-7",
+                    // 선 대신 바탕 톤: 대표 과정은 한 단계 짙은 키 톤, 나머지는 패널 톤.
+                    course.featured ? "bg-muted" : "bg-panel",
                   )}
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <h3 className="text-xl font-semibold leading-7">{course.name}</h3>
-                    <span className="font-mono text-ui text-muted-foreground">{course.length}</span>
+                    <span className="label-ko text-muted-foreground">{course.length}</span>
                   </div>
                   <p className={bodyMuted}>{course.desc}</p>
                   <p className="mt-2 flex items-baseline gap-2">
                     <span className="text-[30px] font-semibold leading-9 tracking-display">{course.price}</span>
-                    <span className="text-sm text-muted-foreground">4회</span>
+                    <span className="label-ko text-muted-foreground">4회</span>
                   </p>
                 </article>
               ))}
@@ -177,10 +178,10 @@ export default function LessonInfoPage() {
               <h2 id="lesson-curriculum-title" className={sectionTitle}>커리큘럼</h2>
               <p className={bodyMuted}>아래는 큰 흐름입니다. 정해진 순서를 일괄적으로 따르기보다, 경험과 관심사에 맞춰 단계를 건너뛰거나 더 머무릅니다.</p>
             </div>
-            <ol className="flex flex-col border-t border-foreground">
+            <ol className="flex flex-col">
               {STAGES.map((stage, index) => (
-                <li key={stage.title} className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-border py-6 md:grid-cols-[72px_minmax(0,1fr)] md:gap-x-6 md:py-7">
-                  <span className="font-mono text-ui leading-7 text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
+                <li key={stage.title} className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-6 even:bg-row md:grid-cols-[72px_minmax(0,1fr)] md:gap-x-6 md:px-6 md:py-7">
+                  <span className="label-caps leading-7 text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1">
                       <h3 className="text-xl font-semibold leading-7">{stage.title}</h3>
@@ -188,7 +189,7 @@ export default function LessonInfoPage() {
                     </div>
                     <ul className="flex flex-wrap gap-1.5" aria-label={`${stage.title}에서 다루는 것`}>
                       {stage.topics.map((topic) => (
-                        <li key={topic} className=" bg-muted px-2.5 py-1 text-ui text-secondary-foreground">{topic}</li>
+                        <li key={topic} className="bg-muted px-2.5 py-1 text-ui text-secondary-foreground">{topic}</li>
                       ))}
                     </ul>
                   </div>
@@ -208,10 +209,10 @@ export default function LessonInfoPage() {
                 href={INSTAGRAM_PROFILE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-12 basis-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-background px-[22px] text-[15px] font-medium text-foreground md:basis-auto"
+                className="inline-flex h-12 basis-full items-center justify-center gap-2 whitespace-nowrap bg-background px-[22px] text-[15px] font-medium text-foreground hover:bg-panel md:basis-auto"
               >
                 <Instagram className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                인스타그램에서 문의하기
+                인스타그램에서 문의하기 <span aria-hidden="true">↗</span>
               </a>
               <span className="font-mono text-sm text-primary-foreground/70">@{INSTAGRAM_HANDLE}</span>
             </div>
@@ -222,10 +223,10 @@ export default function LessonInfoPage() {
         </div>
       </div>
 
-      <footer className="border-t border-muted px-5 pb-10 pt-6 md:px-12">
+      <footer className="bg-panel px-5 pb-10 pt-6 md:px-12">
         <div className="mx-auto flex max-w-[880px] flex-wrap justify-between gap-3 text-ui text-muted-foreground">
           <span>Stann Lumo · 이태원 파우스트 탄즈바</span>
-          <Link href="/login" className="inline-flex items-center text-secondary-foreground touch:min-h-11 hover:text-foreground">레슨생 로그인</Link>
+          <Link href="/login" className="inline-flex items-center gap-1 text-secondary-foreground touch:min-h-11 hover:text-foreground">레슨생 로그인 <span aria-hidden="true">→</span></Link>
         </div>
       </footer>
     </div>

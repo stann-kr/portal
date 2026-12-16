@@ -26,7 +26,7 @@ export function RosterLayout({ notice, countLabel = <SkeletonText />, count, que
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
             <h1 className="text-display font-semibold tracking-display text-foreground">학생</h1>
-            <p className="text-body text-secondary-foreground">{countLabel}</p>
+            <p className="label-ko text-muted-foreground">{countLabel}</p>
           </div>
           {count !== 0 ? (
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
@@ -65,7 +65,7 @@ export function RosterLayout({ notice, countLabel = <SkeletonText />, count, que
         </header>
 
         {count !== 0 ? (
-          <p className="flex h-11 items-center text-ui text-muted-foreground md:hidden" aria-hidden="true">{countLabel}</p>
+          <p className="label-ko flex h-11 items-center text-muted-foreground md:hidden" aria-hidden="true">{countLabel}</p>
         ) : null}
         {count === undefined ? <RosterRows showCurriculum={isCurriculumVisible()} /> : children}
       </div>
@@ -81,10 +81,10 @@ export function RosterRows({ showCurriculum, cards, rows }: {
 }) {
   return (
     <>
-      <div className={cn("flex flex-col border-t border-border", showCurriculum ? "@min-[860px]:hidden" : "@min-[700px]:hidden")}>
+      <div className={cn("flex flex-col", showCurriculum ? "@min-[860px]:hidden" : "@min-[700px]:hidden")}>
         {cards ?? (
           <ul>
-            <SkeletonRows className="flex flex-col gap-1 border-b border-muted py-3">
+            <SkeletonRows className="flex flex-col gap-1 px-3.5 py-3 even:bg-row">
               <span className="text-md"><SkeletonText /></span>
               <span className="text-ui"><SkeletonText className="w-44" /></span>
               <span className="text-xs"><SkeletonText className="w-32" /></span>
@@ -95,22 +95,22 @@ export function RosterRows({ showCurriculum, cards, rows }: {
       <div className={cn("hidden", showCurriculum ? "@min-[860px]:block" : "@min-[700px]:block")}>
         <table className={cn("w-full table-fixed border-collapse text-left text-body", showCurriculum ? "min-w-[860px]" : "min-w-[700px]")}>
           <thead>
-            <tr className="border-b border-border">
-              <th scope="col" className="h-9 px-2 text-xs font-normal text-muted-foreground">수강생</th>
+            <tr className="bg-muted">
+              <th scope="col" className="label-ko h-9 pl-3.5 pr-2 text-muted-foreground">수강생</th>
               {showCurriculum ? (
-                <th scope="col" className="w-[22%] px-2 text-xs font-normal text-muted-foreground">현재 진도</th>
+                <th scope="col" className="label-ko w-[22%] px-2 text-muted-foreground">현재 진도</th>
               ) : null}
-              <th scope="col" className="w-40 px-2 text-xs font-normal text-muted-foreground">다음 레슨</th>
-              <th scope="col" className="w-26 px-2 text-xs font-normal text-muted-foreground">피드백 대기</th>
-              <th scope="col" className="w-26 px-2 text-xs font-normal text-muted-foreground">미답변 질문</th>
+              <th scope="col" className="label-ko w-40 px-2 text-muted-foreground">다음 레슨</th>
+              <th scope="col" className="label-ko w-26 px-2 text-muted-foreground">피드백 대기</th>
+              <th scope="col" className="label-ko w-26 px-2 text-muted-foreground">미답변 질문</th>
               <th scope="col" className="w-16 px-2"><span className="sr-only">메뉴</span></th>
             </tr>
           </thead>
           {rows ?? (
             <tbody>
               {[0, 1, 2, 3].map((index) => (
-                <tr key={index} className="border-b border-muted">
-                  <td className="h-14 px-2"><SkeletonText /></td>
+                <tr key={index} className="[&:nth-child(even)]:bg-row">
+                  <td className="h-14 pl-3.5 pr-2"><SkeletonText /></td>
                   {showCurriculum ? <td className="px-2"><SkeletonText /></td> : null}
                   <td className="px-2"><SkeletonText /></td>
                   <td className="px-2"><SkeletonText className="w-5" /></td>
