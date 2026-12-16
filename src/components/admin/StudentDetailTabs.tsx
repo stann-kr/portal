@@ -87,7 +87,8 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
       })}
     </ActiveTabRow>
     {inAssignments ? (
-      <nav aria-label="과제 하위 탭" className={cn(SUB_TAB_ROW_CLASS, "-mt-2")}>
+      // 좁은 화면 부모(StudentDetailLayout)에는 gap이 없어 음수 여백이 위 탭과 겹친다. 넓은 화면만 gap-7을 줄인다.
+      <nav aria-label="과제 하위 탭" className={cn(SUB_TAB_ROW_CLASS, "pt-2 md:-mt-2 md:pt-0")}>
         {ASSIGNMENT_SUB_TABS.map(({ key, label }) => {
           const isActive = activeTab === key;
           return (
