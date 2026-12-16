@@ -6,7 +6,7 @@ import {
 } from "@/lib/portal-status";
 
 /**
- * 캔버스 상태 표시: 6px 점 + 이름(예: 답변 대기 = Q&A 노란 점). 면·선 없이 글자는 글자 2.
+ * 캔버스 상태 표시: 6px 네모 점 + 이름(예: 답변 대기 = Q&A 노란 점). 면·선 없이 글자는 글자 2.
  * 점 색은 registry tone에서 정하고, 크기·색을 바꿔야 하면 `className`으로 덮어쓴다.
  */
 export function StatusBadge({
@@ -27,7 +27,7 @@ export function StatusBadge({
     >
       <span
         aria-hidden="true"
-        className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[definition.tone])}
+        className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[definition.tone])}
       />
       {definition.label}
     </span>

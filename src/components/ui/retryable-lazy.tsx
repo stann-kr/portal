@@ -118,7 +118,7 @@ export function LazyLoadFailed({
       style={boxed ? { minHeight } : undefined}
       className={cn(
         boxed
-          ? "flex flex-col items-start justify-center gap-2 rounded-lg border border-border p-5"
+          ? "flex flex-col items-start justify-center gap-2 bg-panel p-5"
           : "flex flex-wrap items-center gap-x-3 gap-y-2",
       )}
     >

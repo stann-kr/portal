@@ -15,7 +15,7 @@ export function SkeletonCircle({ className }: { className?: string }) {
 
 /** 파형·입력칸·카드처럼 면적이 있는 조각. */
 export function SkeletonBlock({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("skeleton-bar rounded-lg", className)} />;
+  return <span aria-hidden="true" className={cn("skeleton-bar", className)} />;
 }
 
 /** 한 줄의 높이는 실제 부모 글꼴·행간에 맡기고 그 안의 글자만 가린다. */

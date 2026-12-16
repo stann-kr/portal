@@ -60,7 +60,7 @@ export const UndoToast = forwardRef<HTMLButtonElement, {
                 ref={undoRef}
                 type="button"
                 onClick={onUndo}
-                className="h-11 shrink-0 rounded-md px-2.5 text-ui font-medium underline underline-offset-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground md:h-8"
+                className="h-11 shrink-0 bg-primary-foreground/14 px-3 text-ui font-medium hover:bg-primary-foreground/24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground md:h-8"
               >
                 {toast.undoLabel}
               </button>

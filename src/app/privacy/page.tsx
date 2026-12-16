@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <div className="mx-auto min-h-[100dvh] w-full max-w-[680px] bg-background px-5 py-12 text-foreground">
       <h1 className="text-2xl font-semibold tracking-display">개인정보처리방침</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Portal - Stann · 시행일 {EFFECTIVE_DATE}</p>
+      <p className="label-ko mt-2 text-muted-foreground">Portal - Stann · 시행일 {EFFECTIVE_DATE}</p>
 
       <Section title="1. 포탈 소개">
         <p>
@@ -140,7 +140,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-8 space-y-3 text-sm leading-relaxed [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="band text-ui font-semibold tracking-[0.02em]">{title}</h2>
       {children}
     </section>
   );

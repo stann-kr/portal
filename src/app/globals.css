@@ -93,6 +93,8 @@
   --radius-xl: 0px;
   --radius-2xl: 0px;
   --radius-3xl: 0px;
+  /* 이름 없는 `rounded`도 0(기본값 0.25rem이 남아 있었다). */
+  --radius: 0px;
 
   /* 떠 있는 메뉴·시트·확인 창만 그림자를 쓴다. 세그먼트 조각 그림자는 없앴다. */
   --shadow-segment: none;
@@ -545,6 +547,23 @@
   line-height: 16px;
   font-weight: 500;
   letter-spacing: 0.04em;
+}
+
+/* 구역 머리 띠(캔버스 FamilyLook1217 ② .band): 키 톤 36px 띠. 구역마다 한 번만 쓰고 겹쳐 쌓지 않는다. */
+@utility band {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding-inline: 0.875rem;
+  background-color: var(--color-muted);
+}
+
+/* 목록 줄 번갈아 톤(캔버스 ② .row): 선 대신 홀수 줄은 바탕, 짝수 줄은 줄 톤으로 나눈다. 직계 자식에만 건다. */
+@utility rows-alt {
+  & > :nth-child(even) {
+    background-color: var(--color-row);
+  }
 }
 
 /* 탭·메뉴처럼 한 줄로 늘어선 조작 줄. 좁은 화면에서는 가로로만 넘기고, 세로 스크롤과

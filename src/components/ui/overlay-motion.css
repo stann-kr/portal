@@ -124,3 +124,12 @@
     animation: none;
   }
 }
+
+/* 패밀리룩(캔버스 FamilyLook1217 ④): 떠 있는 메뉴·대화상자·시트는 선 없이 그림자와 바탕 톤으로 뜬다.
+   다크에서는 검은 그림자가 바탕에 묻히므로 한 단계 밝은 패널 톤(surface-elevated)을 쓴다.
+   화면마다 남은 `border` utility보다 이기도록 layer 밖에 둔다. */
+.portal-menu,
+.portal-dialog {
+  border-width: 0;
+  background-color: var(--color-surface-elevated);
+}

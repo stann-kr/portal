@@ -32,7 +32,7 @@ type ProgressCardProps = {
 function ProgressCard({ fileName, fileSize, percent, label, hint, onCancel, cancelLabel }: ProgressCardProps) {
   const value = Math.max(0, Math.min(100, Math.round(percent)));
   return (
-    <div role="status" className="flex flex-col gap-2.5 rounded-lg border border-border px-4 py-3.5">
+    <div role="status" className="flex flex-col gap-2.5 bg-panel px-4 py-3.5">
       <span className="break-all text-body font-medium text-foreground">
         {fileName} · {formatFileSize(fileSize)}
       </span>
@@ -113,7 +113,7 @@ export function AudioUploadingCard({
 
 export function AudioConvertFailedCard({ message, onPickAnother, disabled }: { message: string; onPickAnother: () => void; disabled?: boolean }) {
   return (
-    <div role="alert" className="flex flex-col gap-2.5 rounded-lg border border-border px-4 py-3.5">
+    <div role="alert" className="flex flex-col gap-2.5 bg-destructive-muted px-4 py-3.5">
       <span className="inline-flex items-center gap-1.5 text-body font-medium text-destructive">
         <AlertTriangle className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         바꾸지 못했습니다
