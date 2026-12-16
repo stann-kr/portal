@@ -25,6 +25,7 @@ import {
   navigateWithinPage,
   resolveActiveNavItem,
   resolveMobileTopBar,
+  resolveSectionTabs,
   type AppRole,
   type MobileTopBarConfig,
 } from "./navigation";
@@ -103,7 +104,7 @@ function SidebarNav({
 
   return (
     <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
-      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon }) => {
+      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon, hint }) => {
         const active = id === activeId;
         const size = variant === "desktop" ? "h-11 gap-2.5 rounded-md px-2 text-sm fine-hover:h-8" : "h-11 gap-3 rounded-touch px-3 text-md";
         // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
@@ -127,6 +128,11 @@ function SidebarNav({
           >
             <NavIcon Icon={Icon} className={variant === "desktop" ? "size-4" : "size-[18px]"} />
             <span className="flex-1 truncate">{label}</span>
+            {hint ? (
+              <span className={cn("shrink-0 truncate text-xs font-normal", active ? "text-secondary-foreground" : "text-muted-foreground")}>
+                <span className="sr-only">: </span>{hint}
+              </span>
+            ) : null}
             {id === WORK_BADGE_NAV_ID && workBadge ? (
               <span
                 role="img"
@@ -297,8 +303,48 @@ export function AppSidebar({
       </Dialog.Root>
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). */}
-      <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>{children}</RouteContentSlot>
+      <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>
+        <SectionTabs role={role} />
+        {children}
+      </RouteContentSlot>
     </TopBarContext.Provider>
+  );
+}
+
+/**
+ * 묶음 메뉴(레슨·소통·학생)의 첫 화면 위쪽 탭(캔버스 Simplify1216 ①·④). 주소에서 정하므로 본문을 불러오는 동안에도 그대로 남는다.
+ * 같은 포탈 화면 안의 탭(캘린더↔과제)은 사이드바처럼 주소만 바꾼다. data-route-chrome은 본문 빈칸 판정(RouteContentSlot)에서 뺀다.
+ */
+export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolean }) {
+  const location = useLayoutLocation(role);
+  const group = resolveSectionTabs(role, location);
+  if (!group) return null;
+  return (
+    <nav
+      aria-label={`${group.label} 탭`}
+      data-route-chrome=""
+      inert={pending}
+      className="flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
+    >
+      {group.tabs.map((tab) => {
+        const active = tab.id === group.activeId;
+        return (
+          <Link
+            key={tab.id}
+            prefetch={pending ? false : undefined}
+            href={tab.href}
+            aria-current={active ? "page" : undefined}
+            onClick={(event) => handleWithinPageClick(event, tab.href)}
+            className={cn(
+              "-mb-px flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
+              active ? "border-foreground font-medium text-foreground" : "border-transparent text-secondary-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AlertCircle, Archive, Bell, Ellipsis, FileText, KeyRound, LogOut, Trash2, X } from "lucide-react";
+import { AlertCircle, Archive, Bell, Ellipsis, FileText, KeyRound, LogOut, SlidersVertical, Trash2, X } from "lucide-react";
 import { AccountDeletionControl } from "@/components/auth/AccountDeletionControl";
 import { LocalDraftManager, type AccountDialogHandle } from "@/components/auth/LocalDraftManager";
 import { PasswordChangeControl } from "@/components/auth/PasswordChangeControl";
@@ -12,6 +12,7 @@ import { NotificationSettingsControl } from "@/components/push/NotificationSetti
 import { ThemeModeMenuGroup } from "@/components/theme/ThemeModeMenuGroup";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ADMIN_OPERATIONS_HREF } from "./navigation";
 
 type MenuChoice = "drafts" | "notifications" | "password" | "delete" | "logout";
 
@@ -20,7 +21,7 @@ const ITEM_CLASS =
   "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9";
 
 /**
- * 사이드바 아래 계정 줄의 … 메뉴(AccountDialogs·NotificationSettings 보드): 맨 위 화면 모드(시스템·라이트·다크), 이 기기의 초안, 이전 초안 보관함, 알림 설정, 비밀번호 변경, (학생) 계정 삭제, 로그아웃.
+ * 사이드바 아래 계정 줄의 … 메뉴(AccountDialogs·NotificationSettings 보드): 맨 위 화면 모드(시스템·라이트·다크), (Stann) 운영 도구(Simplify1216 ①), 이 기기의 초안, 이전 초안 보관함, 알림 설정, 비밀번호 변경, (학생) 계정 삭제, 로그아웃.
  * 메뉴의 focus scope가 끝난 뒤 고른 대화상자를 연다. 대화상자는 메뉴 밖에 두어 메뉴가 닫혀도 남는다.
  */
 export function AccountMenu({
@@ -102,6 +103,14 @@ export function AccountMenu({
           >
             <ThemeModeMenuGroup size={size} />
             <DropdownMenu.Separator className="mx-0 my-1 h-px bg-muted" />
+            {isAdmin ? (
+              <DropdownMenu.Item asChild className={ITEM_CLASS}>
+                <Link href={ADMIN_OPERATIONS_HREF}>
+                  <SlidersVertical className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
+                  운영 도구
+                </Link>
+              </DropdownMenu.Item>
+            ) : null}
             <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("drafts")}>
               <FileText className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               이 기기의 초안

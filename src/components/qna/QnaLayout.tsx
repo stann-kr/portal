@@ -14,11 +14,11 @@ export function QnaLayout({ isAdmin, context, children }: {
   const links = context ?? { parentReturnTo: "/dashboard", filter: "ALL" as const, search: "" };
   return (
     <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      {context ? <QnaListTopBar title="Q&A" newQuestion={!isAdmin} {...context} /> : null}
+      {context ? <QnaListTopBar title="1:1 질문" newQuestion={!isAdmin} {...context} /> : null}
       <div className="flex max-w-[880px] flex-col md:gap-6 md:mx-auto">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">Q&amp;A</h1>
+            <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">1:1 질문</h1>
             <p className="hidden text-body text-secondary-foreground md:block">
               {isAdmin ? "전체 학생의 질문을 관리합니다." : "Stann에게 질문을 남기고 답변을 받으세요."}
             </p>
