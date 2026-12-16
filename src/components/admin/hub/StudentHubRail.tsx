@@ -45,13 +45,13 @@ export function StudentHubFrame({ rail, children }: { rail: ReactNode; children?
 }
 
 const RAIL_CLASS =
-  "sticky top-0 hidden h-[100dvh] w-56 shrink-0 flex-col gap-0.5 self-start overflow-y-auto overscroll-contain border-r border-border px-2 py-4 xl:flex";
+  "sticky top-0 hidden h-[100dvh] w-56 shrink-0 flex-col gap-0.5 self-start overflow-y-auto overscroll-contain px-2 py-4 shadow-[inset_-1px_0_0_var(--color-muted)] xl:flex";
 
 const ITEM_CLASS =
   "flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11";
 
 function itemClass(active: boolean) {
-  return cn(ITEM_CLASS, active ? "bg-selected font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground");
+  return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground");
 }
 
 const SECTION_LABEL_CLASS = "px-2 pb-1 pt-3 text-xs text-muted-foreground";
