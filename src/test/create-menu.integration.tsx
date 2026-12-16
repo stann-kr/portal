@@ -21,6 +21,7 @@ let browser: Window;
 let CreateMenu: typeof import("@/components/app-shell/CreateMenu").CreateMenu;
 let TodaySection: typeof import("@/components/student-portal/TodaySection").TodaySection;
 let AssignmentTaskForm: typeof import("@/components/admin/assignments/AssignmentTaskForms").AssignmentTaskForm;
+let DiggingFeedbackList: typeof import("@/components/digging/DiggingFeedbackPanel").DiggingFeedbackList;
 const previousGlobals = new Map<string, PropertyDescriptor | undefined>();
 
 const pushed: string[] = [];
@@ -56,6 +57,10 @@ mock.module("@/lib/actions/assignmentTasks", { namedExports: {
 mock.module("@/lib/actions/pushNotices", { namedExports: { markPushNoticeRead: async () => undefined } });
 mock.module("@/lib/actions/mentions", { namedExports: { markMyMentionRead: async () => undefined } });
 mock.module("@/lib/actions/push", { namedExports: { getPushSetup: async () => ({ configured: false }) } });
+mock.module("@/lib/actions/digging-feedback", { namedExports: {
+  saveDiggingFeedback: async () => ({ ok: false, error: "테스트에서는 저장하지 않습니다." }),
+  deleteDiggingFeedback: async () => ({ ok: false, error: "테스트에서는 지우지 않습니다." }),
+} });
 
 before(async () => {
   browser = new Window({ url: "https://portal.test/dashboard/student?section=today" });
@@ -94,6 +99,7 @@ before(async () => {
   ({ CreateMenu } = await import("@/components/app-shell/CreateMenu"));
   ({ TodaySection } = await import("@/components/student-portal/TodaySection"));
   ({ AssignmentTaskForm } = await import("@/components/admin/assignments/AssignmentTaskForms"));
+  ({ DiggingFeedbackList } = await import("@/components/digging/DiggingFeedbackPanel"));
 });
 
 after(() => {
@@ -377,4 +383,16 @@ test("화면 안 중복 만들기 버튼: 일정 더 보기에 새 노트가 없
   const moreLinks = /const moreLinks = [\s\S]*? : \[\];/u.exec(source)?.[0] ?? "";
   assert.ok(moreLinks.length > 0);
   assert.doesNotMatch(moreLinks, /label: "새 노트"/u);
+});
+
+test("알림·홈의 디깅 피드백 주소(#digging-day-날짜)로 열면 학생 디깅 화면이 그 날짜 줄로 옮긴다", async (context) => {
+  at("/dashboard/student/digging#digging-day-2026-11-20");
+  const scrolled: string[] = [];
+  const original = browser.Element.prototype.scrollIntoView;
+  browser.Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
+  context.after(() => { browser.Element.prototype.scrollIntoView = original; });
+  const feedback = (dugOn: string) => ({ dugOn, body: `${dugOn} 피드백`, createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z") });
+  const view = await render(context, <DiggingFeedbackList feedbacks={[feedback("2026-12-01"), feedback("2026-11-20")]} />);
+  assert.ok(view.querySelector("#digging-day-2026-11-20"));
+  assert.deepEqual(scrolled, ["digging-day-2026-11-20"]);
 });
