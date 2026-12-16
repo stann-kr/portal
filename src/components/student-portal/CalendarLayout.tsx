@@ -89,10 +89,10 @@ export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, all
         <Link
           prefetch={pending ? false : undefined}
           href={allNotesHref}
-          className="inline-flex h-11 items-center gap-1.5 rounded-md px-1 text-ui text-secondary-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
+          className="inline-flex h-11 items-center gap-1.5 px-2 text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
         >
           <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-          전체 노트 보기
+          전체 노트 보기 <span aria-hidden="true">→</span>
         </Link>
       ) : null}
       <div ref={createAreaRef} className={cn(

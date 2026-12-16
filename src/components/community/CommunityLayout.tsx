@@ -31,10 +31,10 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
         if (!active) onSelect();
       }}
       className={cn(
-        "flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
+        "flex h-11 shrink-0 items-center whitespace-nowrap px-3 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
         active
-          ? "font-medium text-foreground shadow-[inset_0_-2px_0_currentColor]"
-          : "text-secondary-foreground hover:text-foreground",
+          ? "bg-primary font-medium text-primary-foreground"
+          : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
       )}
     >
       {children}
@@ -98,7 +98,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
         </header>
 
         {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-5 px-5 text-body touch:gap-3 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-x-5 md:fine-hover:gap-y-1 md:fine-hover:overflow-visible md:px-0">
+        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
           {BOARD_LINKS.map((tab) => (
             <BoardLink
               key={tab}
@@ -109,7 +109,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               {COMMUNITY_BOARD_LABELS[tab]}
             </BoardLink>
           ))}
-          {!data || categories.length > 0 ? <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" /> : null}
+          {!data || categories.length > 0 ? <span aria-hidden="true" className="w-3 shrink-0" /> : null}
           {!data ? <SkeletonText className="w-36 shrink-0" /> : null}
           {categories.map((cat) => (
             <BoardLink
@@ -118,7 +118,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               active={activeTab === "GENERAL" && cat.slug === activeCategory}
               onSelect={() => data?.changeLocation("GENERAL", cat.slug)}
             >
-              <span aria-hidden="true" className="mr-0.5 text-muted-foreground">#</span>{cat.name}
+              <span aria-hidden="true" className="mr-0.5 opacity-60">#</span>{cat.name}
             </BoardLink>
           ))}
           {data && categories.length === 0 && activeTab === "GENERAL" ? (

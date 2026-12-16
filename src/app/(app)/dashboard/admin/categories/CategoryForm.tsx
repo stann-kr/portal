@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { createCategory, type CategoryState } from "@/lib/actions/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 type CategoryFields = { name: string; slug: string; description: string; sortOrder: string };
 
@@ -98,7 +98,7 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
       </label>
 
       {state.error && (
-        <AdminErrorText role="alert">{state.error}</AdminErrorText>
+        <ErrorText role="alert">{state.error}</ErrorText>
       )}
       {state.success && (
         <p role="status" className="text-ui text-success">채널을 추가했습니다.</p>

@@ -8,7 +8,7 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setNoteStudentReadOnly } from "@/lib/actions/noteStudentAccess";
 import { cn } from "@/lib/utils";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 const OPTIONS = [
   { readOnly: false, label: "함께 쓰기" },
@@ -78,9 +78,9 @@ export function NoteStudentAccessControl({
           ? `${isGroup ? "그룹 멤버는" : "학생은"} 읽기만 해요. 쓰는 내용은 실시간으로 보여요.`
           : `${isGroup ? "그룹 멤버도" : "학생도"} 이 노트를 함께 고칠 수 있어요.`}
       </p>
-      <AdminErrorText role="status" aria-live="polite" className={cn("text-xs", !error && "sr-only")}>
+      <ErrorText role="status" aria-live="polite" className={cn("text-xs", !error && "sr-only")}>
         {error ?? ""}
-      </AdminErrorText>
+      </ErrorText>
     </section>
   );
 }

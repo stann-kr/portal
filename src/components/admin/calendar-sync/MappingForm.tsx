@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackErrorId } from "./FeedbackMessages";
 import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, FIELD_LABEL_CLASS, SELECT_CLASS } from "./calendar-sync-ui";
-import { ADMIN_ERROR_MARK_CLASS } from "@/components/admin-portal/family-look";
+import { ERROR_MARK_CLASS } from "@/components/ui/error-text";
 
 type CalendarList =
   | { phase: "idle" }
@@ -201,7 +201,7 @@ export function MappingForm({
       <p
         id={calendarHelpId}
         aria-live="polite"
-        className={cn("text-ui md:text-xs", list.phase === "error" ? ADMIN_ERROR_MARK_CLASS : "text-muted-foreground")}
+        className={cn("text-ui md:text-xs", list.phase === "error" ? ERROR_MARK_CLASS : "text-muted-foreground")}
       >
         {calendarHelp}
       </p>

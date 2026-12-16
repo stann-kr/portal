@@ -5,7 +5,7 @@ import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Button } from "@/components/ui/button";
 import { restoreStudent } from "@/lib/actions/students";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 const ARCHIVED_LIST_HREF = "/dashboard/admin/students/archived";
 
@@ -49,9 +49,9 @@ export function ArchivedStudentBanner({
       <MobileTopBar title={name} back={{ href: ARCHIVED_LIST_HREF, label: "수강 종료한 학생으로" }} />
       <ArchivedNotice name={name} archivedLabel={archivedLabel} isPending={isPending} restore={restore} />
       {error ? (
-        <AdminErrorText role="alert">
+        <ErrorText role="alert">
           {error}
-        </AdminErrorText>
+        </ErrorText>
       ) : null}
     </>
   );

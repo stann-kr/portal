@@ -80,7 +80,7 @@ export function AnalysisFields({
             {!showLinkInput ? (
               <>
                 {" · 링크를 바꾸려면 "}
-                <button type="button" onClick={onEditLink} className="inline-flex h-11 items-center text-secondary-foreground underline underline-offset-[3px]">
+                <button type="button" onClick={onEditLink} className="inline-flex h-11 items-center bg-muted px-2 font-medium text-foreground hover:bg-selected">
                   링크 고치기
                 </button>
               </>
@@ -114,7 +114,7 @@ export function AnalysisFields({
                   <button
                     type="button"
                     onClick={onEditLink}
-                    className="inline-flex h-8 items-center text-secondary-foreground underline underline-offset-[3px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[900px]:hidden"
+                    className="inline-flex h-8 items-center bg-muted px-2 font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[900px]:hidden"
                   >
                     링크 고치기
                   </button>

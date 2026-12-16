@@ -27,7 +27,7 @@ import {
 import { formatLessonClock, lessonTimestampRangeText, lessonTimestampText } from "./lesson-timestamps";
 import { lessonTimerScope, useLessonTimer } from "./useLessonTimer";
 import { useLessonNoteEditor, useLessonNoteStructure } from "./useLessonNoteStructure";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 /** 비공개 메모의 학생 탭 하나(그 학생 전체 메모). */
 export type InstructorMemberMemo = {
@@ -308,7 +308,7 @@ export function InstructorLessonPanel({
           <p className="text-xs leading-[18px] text-muted-foreground">
             다음 곡으로: 전환 칸과 다음 트랙 제목을 함께 넣고 전환 칸에 커서를 둡니다. 곡 피드백·전환 메모는 지금 트랙 구간 끝에 줄을 엽니다.
           </p>
-          {notice ? <AdminErrorText role="status" className="text-xs">{notice}</AdminErrorText> : null}
+          {notice ? <ErrorText role="status" className="text-xs">{notice}</ErrorText> : null}
         </section>
 
         <section aria-labelledby={`${headingId}-tags`} className="flex flex-col gap-2">
@@ -516,7 +516,7 @@ export function InstructorLessonPanel({
       <section
         aria-label="수업 도구 · 지금 트랙"
         className={cn(
-          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 bg-sidebar px-3 pt-2.5 shadow-[0_-8px_24px_rgba(31,30,26,0.06)]",
+          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 bg-panel px-3 pt-2.5",
           "pb-[max(1rem,env(safe-area-inset-bottom))] xl:hidden",
           open ? "hidden" : "flex",
         )}
@@ -539,7 +539,7 @@ export function InstructorLessonPanel({
             {current ? "다음 곡" : "첫 곡 시작"}
           </Button>
         </div>
-        {notice ? <AdminErrorText role="status" className="text-xs">{notice}</AdminErrorText> : null}
+        {notice ? <ErrorText role="status" className="text-xs">{notice}</ErrorText> : null}
       </section>
     </>
   );

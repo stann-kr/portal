@@ -113,7 +113,7 @@ export function ThreadList({
       className={cn(
         "flex",
         isTabs
-          ? "scroll-row -mx-5 gap-5 border-b border-muted px-5 text-body touch:gap-3 md:mx-0 md:fine-hover:gap-5 md:overflow-visible md:border-0 md:px-0 md:text-ui"
+          ? "scroll-row -mx-5 gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:overflow-visible md:px-0 md:text-ui"
           : "flex-wrap gap-1 touch:gap-2",
       )}
     >
@@ -129,10 +129,10 @@ export function ThreadList({
               "inline-flex shrink-0 items-center gap-1 whitespace-nowrap touch:min-h-11 touch:min-w-11 touch:justify-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
               isTabs
                 ? cn(
-                  "h-11 md:fine-hover:h-8",
+                  "h-11 px-3 md:fine-hover:h-8",
                   isActive
-                    ? "font-medium text-foreground shadow-[inset_0_-2px_0_currentColor]"
-                    : "text-secondary-foreground hover:text-foreground",
+                    ? "bg-primary font-medium text-primary-foreground"
+                    : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
                 )
                 : cn(
                   "h-7 gap-1.5 px-2.5 text-xs",
@@ -141,7 +141,7 @@ export function ThreadList({
             )}
           >
             {label}
-            <span className={cn("font-mono text-xs font-normal", (isActive || !isTabs) && "text-muted-foreground")}>{pending ? <SkeletonText className="w-[1ch]" /> : counts[id]}</span>
+            <span className={cn("font-mono text-xs font-normal", isTabs && isActive ? "text-primary-foreground/70" : "text-muted-foreground")}>{pending ? <SkeletonText className="w-[1ch]" /> : counts[id]}</span>
           </button>
         );
       })}

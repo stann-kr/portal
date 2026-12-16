@@ -20,7 +20,7 @@ import {
 } from "@/lib/actions/assignmentTasks";
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
 import { cn } from "@/lib/utils";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 export type AdminOpenTaskRow = {
   id: string;
@@ -110,7 +110,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
 
   return (
     <>
-      {error ? <AdminErrorText role="alert" className="mt-2 bg-destructive-muted px-3 py-2">{error}</AdminErrorText> : null}
+      {error ? <ErrorText role="alert" className="mt-2 bg-destructive-muted px-3 py-2">{error}</ErrorText> : null}
       <ul className="@container">
         {rows.map((task) => (
           <li key={task.id} className="even:bg-row">

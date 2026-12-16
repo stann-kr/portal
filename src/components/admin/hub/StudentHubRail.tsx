@@ -22,7 +22,6 @@ import {
   studentHubCounts,
   type StudentHubEntry,
 } from "@/lib/student-hub";
-import { ADMIN_LABEL_CLASS } from "@/components/admin-portal/family-look";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +54,7 @@ function itemClass(active: boolean) {
   return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground");
 }
 
-const SECTION_LABEL_CLASS = cn(ADMIN_LABEL_CLASS, "px-2 pb-1 pt-3");
+const SECTION_LABEL_CLASS = "label-ko px-2 pb-1 pt-3 text-muted-foreground";
 
 /** 찾기 칸: 패밀리룩 입력(채운 키 바탕 + 아래 2px 선, 모서리 0). */
 const SEARCH_CLASS =
@@ -97,7 +96,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
   return (
     <aside aria-label="학생 고르기" className={RAIL_CLASS}>
       <label className="flex flex-col gap-1 px-1 pb-2">
-        <span className={cn(ADMIN_LABEL_CLASS, "px-1")}>학생 찾기</span>
+        <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
         <span className="relative flex items-center">
           <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -156,7 +155,7 @@ export function StudentHubRailSkeleton() {
   return (
     <aside aria-hidden="true" className={RAIL_CLASS}>
       <span className="flex flex-col gap-1 px-1 pb-2">
-        <span className={cn(ADMIN_LABEL_CLASS, "px-1")}>학생 찾기</span>
+        <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
         <span className="h-8 border-b-2 border-input bg-muted touch:min-h-11" />
       </span>
       <span className={SECTION_LABEL_CLASS}><SkeletonText className="w-12" /></span>

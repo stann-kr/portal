@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { deleteCategory, updateCategory, type CategoryState } from "@/lib/actions/categories";
-import { AdminErrorText } from "@/components/admin-portal/family-look";
+import { ErrorText } from "@/components/ui/error-text";
 
 type Category = {
   id: string;
@@ -71,7 +71,7 @@ function EditCategoryForm({ category, onClose }: { category: Category; onClose: 
       <p className="text-xs text-muted-foreground">
         주소 식별자 <span className="font-mono">{category.slug}</span>는 기존 게시물이 사용하므로 바꿀 수 없습니다.
       </p>
-      {state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
+      {state.error ? <ErrorText role="alert">{state.error}</ErrorText> : null}
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={pending} className="h-11 md:h-8">취소</Button>
         <Button type="submit" disabled={pending} className="h-11 md:h-8">{pending ? "저장 중..." : "저장"}</Button>
@@ -171,7 +171,7 @@ export function CategoryListItem({ category }: { category: Category }) {
           className="ml-10"
         />
       ) : null}
-      {deleteError ? <AdminErrorText role="alert" className="ml-10">{deleteError}</AdminErrorText> : null}
+      {deleteError ? <ErrorText role="alert" className="ml-10">{deleteError}</ErrorText> : null}
     </li>
   );
 }
