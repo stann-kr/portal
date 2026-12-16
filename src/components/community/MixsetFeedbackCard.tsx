@@ -103,7 +103,7 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
     setLinkOpen(true);
   };
 
-  const buttonClass = "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:fine-hover:size-9";
+  const buttonClass = "flex size-11 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:fine-hover:size-9";
 
   return (
     <li className={MIX_ROW}>

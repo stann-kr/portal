@@ -160,7 +160,7 @@ function ModalPanel({
             if (!dismissible) event.preventDefault();
           }}
           className={cn(
-            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:border-l md:border-border md:shadow-[-12px_0_32px_rgb(24_24_27/0.06)]",
+            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:border-l md:border-border md:shadow-[-12px_0_32px_rgb(31_30_26/0.06)]",
             WIDTH[size],
           )}
         >
@@ -262,7 +262,7 @@ function DockedPanel({
         if (dismissible) onOpenChange(false);
       }}
       // 캔버스 Calendar 보드: 캘린더(flex 999 1 560px) 옆 flex 1 1 440px·최대 520px, 왼쪽 1px 선, 화면 높이에 붙는다.
-      className="sticky top-0 flex h-app min-w-0 flex-[1_1_440px] flex-col self-start border-l border-border bg-background shadow-[-12px_0_32px_rgb(24_24_27/0.06)] focus:outline-none md:max-w-[520px]"
+      className="sticky top-0 flex h-app min-w-0 flex-[1_1_440px] flex-col self-start border-l border-border bg-background shadow-[-12px_0_32px_rgb(31_30_26/0.06)] focus:outline-none md:max-w-[520px]"
     >
       <PanelHeader
         headerStart={headerStart}

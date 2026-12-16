@@ -162,11 +162,11 @@ export function AllItemsLayout({
                 onClick={() => toggleType(type)}
                 aria-pressed={active}
                 aria-describedby={active && activeTypes.size === 1 ? typeHintId : undefined}
-                className="flex h-11 shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 touch:min-w-11"
+                className="flex h-11 shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 touch:min-w-11"
               >
                 <span
                   className={cn(
-                    "inline-flex h-8 items-center gap-[5px] rounded-full px-2.5 text-ui transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:h-7 md:gap-1.5 md:text-xs",
+                    "inline-flex h-8 items-center gap-[5px] px-2.5 text-ui transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:h-7 md:gap-1.5 md:text-xs",
                     active ? "bg-muted text-foreground" : "text-muted-foreground line-through hover:bg-muted/60",
                   )}
                 >

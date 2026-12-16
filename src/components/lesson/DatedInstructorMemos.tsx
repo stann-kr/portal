@@ -100,7 +100,7 @@ export function DatedInstructorMemos({
               type="date"
               value={date}
               onChange={(event) => open(event.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" size="icon" variant="ghost" aria-label="다음 날" onClick={() => open(shiftMemoDateKey(date, 1))}>
@@ -115,7 +115,7 @@ export function DatedInstructorMemos({
               onClick={() => open(key)}
               aria-pressed={key === date}
               className={cn(
-                "inline-flex h-8 items-center gap-1 rounded-full touch:min-h-11 touch:min-w-11 border border-border px-3 text-xs tabular-nums text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-8 items-center gap-1 touch:min-h-11 touch:min-w-11 bg-muted px-3 text-xs tabular-nums text-secondary-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 "aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background",
               )}
             >

@@ -80,7 +80,7 @@ export function ReplyCard({ reply, action, editor }: ReplyCardProps) {
           href={reply.attachmentUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-1 inline-flex h-9 max-w-full items-center gap-1.5 self-start rounded-touch border border-border px-3 text-ui text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0 md:h-7 md:rounded-md md:px-2.5 md:text-xs md:text-secondary-foreground md:hover:text-foreground"
+          className="mt-1 inline-flex h-9 max-w-full items-center gap-1.5 self-start rounded-touch bg-muted px-3 text-ui text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0 md:h-7 md:rounded-md md:px-2.5 md:text-xs md:text-secondary-foreground md:hover:text-foreground"
         >
           <Paperclip className="size-3.5 shrink-0 md:size-[13px]" strokeWidth={1.6} aria-hidden="true" />
           <span className="truncate">{chipLabel}</span>

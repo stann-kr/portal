@@ -25,7 +25,7 @@ import { FeedbackEditForm } from "./FeedbackEditForm";
 import { FEEDBACK_CONTENT_MAX_LENGTH } from "@/lib/feedback-content";
 
 const CHIP_CLASS =
-  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden";
+  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden";
 
 export function MixAnalysisRating({ analysis }: { analysis: MixAnalysis }) {
   const stars = analysis.rating === null ? null : "★".repeat(analysis.rating) + "☆".repeat(5 - analysis.rating);
@@ -309,7 +309,7 @@ export function MixAnalysisEntries({
                       {clock}
                     </button>
                   ) : (
-                    <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-highlight">{clock}</span>
+                    <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground">{clock}</span>
                   )}
                   <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-md leading-[22px] md:text-body">{entry.memo}</p>
                   {isAdmin && entry.at !== null && firstAtThisTime ? (

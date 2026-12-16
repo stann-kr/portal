@@ -7,10 +7,10 @@ import type { QnaStatus } from "@/db/schema";
 import { QNA_STATUS_LABELS } from "@/lib/qna-status";
 import { cn } from "@/lib/utils";
 
-/** 캔버스 Qna 보드: 답변 대기 Q&A 점, 답변 완료 강조 파랑, 종료 비활성 점. */
+/** 캔버스 Qna 보드: 답변 대기 Q&A 점, 답변 완료 글자색, 종료 비활성 점. */
 export const QNA_STATUS_DOT_CLASS: Record<QnaStatus, string> = {
   OPEN: "bg-item-qna",
-  ANSWERED: "bg-highlight",
+  ANSWERED: "bg-foreground",
   CLOSED: "bg-faint",
 };
 

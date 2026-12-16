@@ -52,7 +52,7 @@ const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
 const LABEL_CLASS = "text-ui font-semibold text-secondary-foreground";
 const HINT_CLASS = "text-xs text-muted-foreground";
 const TEXTAREA_CLASS =
-  "w-full resize-y rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive-border md:rounded-md md:py-2 md:text-sm";
+  "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive-border md:rounded-md md:py-2 md:text-sm";
 // 좁은 화면 44px 터치 대상, 넓은 화면 32px 아이콘 버튼.
 const ROW_ACTION_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";

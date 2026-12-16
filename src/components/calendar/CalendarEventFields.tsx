@@ -61,7 +61,7 @@ export function CalendarEventFields({
               <span
                 className={cn(
                   "flex flex-1 items-center justify-center rounded-touch text-md text-secondary-foreground transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:rounded-sm md:text-xs",
-                  "peer-checked:bg-background peer-checked:font-medium peer-checked:text-foreground peer-checked:shadow-segment",
+                  "peer-checked:bg-foreground peer-checked:font-medium peer-checked:text-background",
                   "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50",
                 )}
               >
@@ -128,7 +128,7 @@ export function CalendarEventFields({
           maxLength={2000}
           placeholder="추가 메모..."
           disabled={disabled}
-          className="min-h-16 w-full resize-none rounded-touch border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body"
+          className="min-h-16 w-full resize-none rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body"
         />
       </label>
     </>

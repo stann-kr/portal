@@ -107,7 +107,7 @@ function SidebarNav({
     <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
       {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon, hint }) => {
         const active = id === activeId;
-        const size = variant === "desktop" ? "h-11 gap-2.5 rounded-md px-2 text-sm fine-hover:h-8" : "h-11 gap-3 rounded-touch px-3 text-md";
+        const size = variant === "desktop" ? "h-11 gap-2.5 px-2 text-sm fine-hover:h-8" : "h-11 gap-3 px-3 text-md";
         // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
         if (pending && guideHidden && id === "guide") {
           return <span key={id} className={cn("flex shrink-0 items-center", size)}><SkeletonBar className="h-3 w-[4.5rem]" /></span>;
@@ -122,8 +122,9 @@ function SidebarNav({
             className={cn(
               "flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
               size,
+              // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍 메뉴도 같다.
               active
-                ? cn("font-medium text-foreground", variant === "desktop" ? "bg-selected" : "bg-muted")
+                ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
                 : "text-secondary-foreground hover:bg-muted hover:text-foreground",
             )}
           >
@@ -285,7 +286,7 @@ export function AppSidebar({
           <Dialog.Overlay className="portal-backdrop fixed inset-0 z-40 bg-scrim" />
           <Dialog.Content
             aria-describedby={undefined}
-            className="portal-drawer fixed inset-y-0 left-0 z-50 flex w-[calc(17.5rem+env(safe-area-inset-left))] max-w-[85vw] flex-col border-r border-border bg-background pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-[calc(0.25rem+env(safe-area-inset-top))] shadow-drawer focus:outline-none"
+            className="portal-drawer fixed inset-y-0 left-0 z-50 flex w-[calc(17.5rem+env(safe-area-inset-left))] max-w-[85vw] flex-col bg-sidebar pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 pb-[calc(2.125rem+env(safe-area-inset-bottom))] pt-[calc(0.25rem+env(safe-area-inset-top))] shadow-drawer focus:outline-none"
           >
             <Dialog.Title className="sr-only">메뉴</Dialog.Title>
             <div className="flex items-center justify-between">
@@ -325,7 +326,7 @@ export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolea
     <div data-route-chrome="" inert={pending} className="flex shrink-0 flex-col">
       <nav
         aria-label={`${group.label} 탭`}
-        className="flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
+        className="flex shrink-0 gap-0.5 overflow-x-auto overscroll-x-contain px-3 pt-2 pb-1 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
       >
         {group.tabs.map((tab) => {
           const active = tab.id === group.activeId;
@@ -338,8 +339,9 @@ export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolea
               aria-current={active ? (sub ? "true" : "page") : undefined}
               onClick={(event) => handleWithinPageClick(event, tab.href)}
               className={cn(
-                "-mb-px flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
-                active ? "border-foreground font-medium text-foreground" : "border-transparent text-secondary-foreground hover:text-foreground",
+                // 위쪽 탭: 키 칸 사이 2px 틈, 지금 있는 탭은 뒤집어 보인다(캔버스 FamilyLook1217 ③).
+                "flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
+                active ? "bg-foreground font-medium text-background" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
               )}
             >
               {tab.label}
@@ -383,7 +385,7 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, children
       aria-label="사이드바"
       inert={pending}
       aria-hidden={pending}
-      className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 border-r border-border bg-sidebar px-3 py-4 md:flex"
+      className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 bg-sidebar px-3 py-4 md:flex"
     >
       <Brand role={role} size="desktop" pending={pending} />
       <SidebarNav role={role} variant="desktop" workCount={workCount} guideHidden={guideHidden} pending={pending} />

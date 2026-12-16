@@ -236,7 +236,7 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
             type="button"
             onClick={toggle}
             aria-label={playing ? "일시정지" : "재생"}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:size-10"
+            className="flex size-11 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:size-10"
           >
             {playing
               ? <Pause className="size-3.5" fill="currentColor" strokeWidth={0} aria-hidden="true" />
@@ -323,7 +323,7 @@ function SeekBar({ position, duration, onSeek }: { position: number; duration: n
       onKeyDown={handleKeyDown}
       className="flex h-6 min-w-0 flex-1 cursor-pointer touch-none items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="h-1 flex-1 overflow-hidden rounded-full bg-border">
+      <span className="h-1 flex-1 overflow-hidden bg-border">
         <span className="block h-1 bg-foreground" style={{ width: `${fraction * 100}%` }} />
       </span>
     </span>

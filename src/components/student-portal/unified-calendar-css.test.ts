@@ -13,7 +13,7 @@ test("주 보기 블록: 좁으면 시간을 숨겨 학생 이름 칩에 자리�
 });
 
 test("다크 스켈레톤 빛 띠는 어두운 막대 위에서 보이는 진하기다", () => {
-  const darkShines = [...skeleton.matchAll(/--color-skeleton: #232327;\s*--color-skeleton-shine: rgb\(255 255 255 \/ ([\d.]+)\)/g)].map((match) => Number(match[1]));
+  const darkShines = [...skeleton.matchAll(/--color-skeleton: #22211e;\s*--color-skeleton-shine: rgb\(255 255 255 \/ ([\d.]+)\)/g)].map((match) => Number(match[1]));
   assert.equal(darkShines.length, 2);
   for (const alpha of darkShines) assert.ok(alpha >= 0.12, `빛 띠 ${alpha}`);
 });

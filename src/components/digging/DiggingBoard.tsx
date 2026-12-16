@@ -309,7 +309,7 @@ function EditableCell({
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
-            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-floating outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border-0 border-b-2 border-input bg-muted px-3 text-sm text-foreground shadow-floating outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             style={{ zIndex: "var(--z-dropdown)" }}
           />
         ) : null}

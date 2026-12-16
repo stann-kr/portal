@@ -42,7 +42,7 @@ function ProgressCard({ fileName, fileSize, percent, label, hint, onCancel, canc
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        className="block h-1 overflow-hidden rounded-full bg-muted"
+        className="block h-1 overflow-hidden bg-muted"
       >
         <span
           aria-hidden="true"

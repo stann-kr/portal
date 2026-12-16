@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatMemoDate, shiftMemoDateKey } from "./memo-date";
 
 export const CHIP_CLASS = cn(
-  "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 rounded-full border border-border px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
+  "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 border border-border px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
   "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
   "aria-[current=true]:border-foreground aria-[current=true]:bg-foreground aria-[current=true]:text-background",
 );
@@ -40,7 +40,7 @@ export function MemoEntry({ href, current, date, label, children }: {
       <LayoutLink
         href={href}
         aria-current={current ? "true" : undefined}
-        className={cn(LEDGER_ROW_CLASS, "flex min-w-0 items-center gap-3 py-3 md:px-1 aria-[current=true]:bg-sidebar")}
+        className={cn(LEDGER_ROW_CLASS, "flex min-w-0 items-center gap-3 py-3 aria-[current=true]:bg-sidebar")}
       >
         {date ? (
           <span className="w-18 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{date}</span>
@@ -104,7 +104,7 @@ export function MemoLayout({ date, today, data }: {
               onChange={(event) => {
                 if (dayNumberFromKey(event.target.value) !== null) data?.onDate(event.target.value);
               }}
-              className="h-9 rounded-md border border-input bg-background px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, 1) })} aria-label="다음 날" className={buttonClassName({ variant: "ghost", size: "icon" })}>

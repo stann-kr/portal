@@ -469,7 +469,7 @@ function CommentTimeMarker({ seconds, endSeconds, onSeek }: { seconds: number; e
       // 좁은 화면은 위아래로 터치 영역을 넓힌다.
       className={cn(
         chip,
-        "relative bg-accent text-highlight transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-highlight/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden",
+        "relative bg-accent text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden",
       )}
     >
       {label}

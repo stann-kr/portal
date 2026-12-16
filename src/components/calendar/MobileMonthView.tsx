@@ -191,7 +191,7 @@ export function MobileMonthView({
                 >
                   <span
                     className={cn(
-                      "flex size-[30px] items-center justify-center rounded-full font-mono text-ui",
+                      "flex size-[30px] items-center justify-center font-mono text-ui",
                       isToday
                         ? "bg-highlight font-medium text-highlight-foreground"
                         : inMonth ? "text-foreground" : "text-muted-foreground",

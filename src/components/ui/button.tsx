@@ -1,6 +1,6 @@
 /**
  * @file button.tsx
- * @description 공통 Button UI 컴포넌트(캔버스 Tokens 보드의 저장·취소·더 보기·영구 삭제).
+ * @description 공통 Button UI 컴포넌트(캔버스 FamilyLook1217 ④: 꽉 찬 키 버튼, 모서리 0, 테두리 있는 버튼 없음).
  * variant/size 기반 스타일링. class-variance-authority 없이 직접 매핑.
  */
 import * as React from "react";
@@ -23,20 +23,20 @@ export function buttonClassName({
   className,
 }: Pick<ButtonProps, "variant" | "size" | "className"> = {}) {
   const baseClass =
-    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color] duration-[var(--duration-fast)] ease-studio motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50";
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[background-color,border-color,color] duration-[var(--duration-fast)] ease-studio motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50";
 
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
-    // 저장: 먹색 면
+    // 저장: 글자색으로 꽉 찬 키
     default: "bg-primary text-primary-foreground hover:bg-primary/88",
-    // 채움 면 위의 보조 행동
-    secondary: "bg-muted font-normal text-foreground hover:bg-selected",
-    // 취소: 흰 면 + 1px 선
-    outline: "border border-border bg-background font-normal text-foreground hover:bg-muted",
+    // 보조 행동: 한 단계 어두운(다크는 밝은) 바탕 키
+    secondary: "bg-muted text-foreground hover:bg-selected",
+    // 취소: 테두리 없이 secondary와 같은 키(패밀리룩에는 테두리 버튼이 없다)
+    outline: "bg-muted text-foreground hover:bg-selected",
     // 더 보기: 글자 2, 면 없음
     ghost: "font-normal text-secondary-foreground hover:bg-muted hover:text-foreground",
-    // 영구 삭제: 위험 선 + 위험 글자
-    destructive: "border border-destructive-border bg-background font-normal text-destructive hover:bg-destructive-muted",
-    // 삭제 확인: 위험 면
+    // 지우기(목록 안): 호박색 글자 버튼
+    destructive: "text-destructive hover:bg-destructive-muted",
+    // 지우기 확인(확인 창): 호박색으로 꽉 찬 키, 글자는 바탕색
     "destructive-solid": "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   };
 
@@ -45,8 +45,8 @@ export function buttonClassName({
     sm: "h-7 px-2.5 text-xs",
     lg: "h-10 px-4 text-sm",
     icon: "size-8 text-ui",
-    // 모바일 주 버튼: 높이 48 · r 8
-    touch: "h-12 rounded-touch px-4 text-md",
+    // 모바일 주 버튼: 높이 48
+    touch: "h-12 px-4 text-md",
   };
 
   return cn(

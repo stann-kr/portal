@@ -188,7 +188,7 @@ export default function LessonInfoPage() {
                     </div>
                     <ul className="flex flex-wrap gap-1.5" aria-label={`${stage.title}에서 다루는 것`}>
                       {stage.topics.map((topic) => (
-                        <li key={topic} className="rounded-full bg-muted px-2.5 py-1 text-ui text-secondary-foreground">{topic}</li>
+                        <li key={topic} className=" bg-muted px-2.5 py-1 text-ui text-secondary-foreground">{topic}</li>
                       ))}
                     </ul>
                   </div>
@@ -197,7 +197,7 @@ export default function LessonInfoPage() {
             </ol>
           </section>
 
-          <section id="contact" aria-labelledby="lesson-contact-title" className="mb-14 flex scroll-mt-20 flex-col gap-5 rounded-[14px] bg-primary px-6 py-7 text-primary-foreground md:mb-24 md:rounded-2xl md:p-12">
+          <section id="contact" aria-labelledby="lesson-contact-title" className="mb-14 flex scroll-mt-20 flex-col gap-5 bg-primary px-6 py-7 text-primary-foreground md:mb-24 md:p-12">
             <h2 id="lesson-contact-title" className={sectionTitle}>상담은 편하게 연락 주세요</h2>
             <p className="max-w-[560px] text-base leading-7 text-primary-foreground/80">
               장비를 한 번도 다뤄보지 않으셨어도 괜찮습니다. 궁금한 점은 인스타그램 DM으로 언제든 문의해 주세요. 원하시면 직접 만나 간단한

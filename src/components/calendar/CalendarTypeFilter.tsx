@@ -31,8 +31,8 @@ export function CalendarTypeFilter({
 }) {
   const touch = variant === "touch";
   const pill = touch
-    ? "inline-flex h-8 items-center gap-[5px] rounded-full px-2.5 text-ui"
-    : "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs";
+    ? "inline-flex h-8 items-center gap-[5px] px-2.5 text-ui"
+    : "inline-flex h-7 items-center gap-1.5 px-2.5 text-xs";
 
   return (
     <div
@@ -76,7 +76,7 @@ export function CalendarTypeFilter({
             aria-pressed={active}
             aria-label={`${label} ${active ? "숨기기" : "표시하기"}`}
             className={cn(
-              touch ? "flex h-11 shrink-0 items-center rounded-full" : face,
+              touch ? "flex h-11 shrink-0 items-center" : face,
               "touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             )}
           >

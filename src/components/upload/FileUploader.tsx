@@ -306,7 +306,7 @@ export function FileUploader({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress}
-            className="pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 overflow-hidden rounded-full bg-muted"
+            className="pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 overflow-hidden bg-muted"
           >
             <div
               aria-hidden="true"
@@ -367,7 +367,7 @@ export function FileUploader({
             <span>업로드 중</span>
             <span className="font-mono">{progress}%</span>
           </div>
-          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-1 w-full overflow-hidden bg-muted">
             <div
               aria-hidden="true"
               className="h-full origin-left bg-foreground transition-transform duration-[var(--duration-standard)] ease-linear motion-reduce:transition-none"

@@ -30,7 +30,7 @@ export function ReplyAttachmentImage({ src, name }: { src: string; name: string 
           alt=""
           loading="lazy"
           decoding="async"
-          className="block h-[120px] w-[160px] rounded-[7px] bg-muted object-cover"
+          className="block h-[120px] w-[160px] bg-muted object-cover"
         />
       </button>
       <ImageViewer

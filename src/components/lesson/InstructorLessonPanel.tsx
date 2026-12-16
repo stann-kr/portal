@@ -213,7 +213,7 @@ export function InstructorLessonPanel({
 
   const clock = timer.started ? (
     <span role="timer" aria-label="믹스 시간" className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-      {timer.running ? <span aria-hidden="true" className="size-1.5 rounded-full bg-highlight" /> : null}
+      {timer.running ? <span aria-hidden="true" className="size-2 shrink-0 bg-highlight" /> : null}
       {formatLessonClock(timer.elapsedSeconds)}
     </span>
   ) : null;
@@ -225,7 +225,7 @@ export function InstructorLessonPanel({
       onMouseDown={keepEditorFocus}
       onClick={() => tag(label)}
       className={cn(
-        "shrink-0 rounded-full border border-border bg-background px-3 text-ui touch:min-h-11 touch:min-w-11 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "shrink-0 bg-muted px-3 text-ui touch:min-h-11 touch:min-w-11 text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -265,7 +265,7 @@ export function InstructorLessonPanel({
           <NoteStudentAccessControl noteId={noteId} initialReadOnly={studentAccess.readOnly} isGroup={isGroup} />
         ) : null}
 
-        <section aria-label="지금 트랙" className="flex flex-col gap-3 rounded-[10px] border border-border p-3.5">
+        <section aria-label="지금 트랙" className="flex flex-col gap-3 border border-border p-3.5">
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">지금</span>
@@ -288,7 +288,7 @@ export function InstructorLessonPanel({
                 nextTrack();
               }}
               placeholder="비워도 됩니다"
-              className="h-9 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" className="h-11 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
@@ -401,7 +401,7 @@ export function InstructorLessonPanel({
                   onClick={stampRange}
                   aria-keyshortcuts="Alt+R"
                   aria-pressed={rangeStart !== null}
-                  className={rangeStart === null ? undefined : "border-highlight bg-accent text-highlight hover:bg-accent"}
+                  className={rangeStart === null ? undefined : "border-foreground bg-accent text-accent-foreground hover:bg-accent"}
                 >
                   {rangeStart === null ? "구간 찍기" : <>구간 끝 <span className="font-mono tabular-nums">({formatLessonClock(rangeStart)}~)</span></>}
                 </Button>
@@ -457,7 +457,7 @@ export function InstructorLessonPanel({
                   aria-selected={memoTab === key}
                   title={label}
                   onClick={() => setMemoTab(key)}
-                  className="min-h-8 truncate rounded-sm px-2 touch:min-h-11 touch:min-w-11 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
+                  className="min-h-8 truncate rounded-sm px-2 touch:min-h-11 touch:min-w-11 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:text-background"
                 >
                   {label}
                 </button>
@@ -514,7 +514,7 @@ export function InstructorLessonPanel({
       <section
         aria-label="수업 도구 · 지금 트랙"
         className={cn(
-          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 border-t border-border bg-background px-3 pt-2.5 shadow-[0_-8px_24px_rgba(24,24,27,0.06)]",
+          "lesson-live-bar fixed inset-x-0 bottom-0 z-30 md:left-60 flex-col gap-2.5 border-t border-border bg-background px-3 pt-2.5 shadow-[0_-8px_24px_rgba(31,30,26,0.06)]",
           "pb-[max(1rem,env(safe-area-inset-bottom))] xl:hidden",
           open ? "hidden" : "flex",
         )}

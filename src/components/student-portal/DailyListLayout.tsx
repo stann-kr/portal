@@ -179,15 +179,17 @@ export function DailyListLayout({
                       id={`day-${dateKey}`}
                       aria-current={dateKey === selectedDate ? "date" : undefined}
                       tabIndex={-1}
-                      className="flex items-center gap-2 text-ui font-semibold text-foreground touch:min-h-11 aria-[current=date]:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex items-center gap-2 text-ui font-semibold text-foreground touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {relative ? (
                         <span
                           className={cn(
-                            "inline-flex h-5 items-center rounded-sm px-1.5 text-[11px] font-medium",
-                            relative === "오늘" ? "bg-highlight text-highlight-foreground" : "bg-muted text-secondary-foreground",
+                            "inline-flex h-5 items-center gap-1.5 px-1.5 text-[11px] font-medium",
+                            relative === "오늘" ? "bg-muted text-foreground" : "bg-muted text-secondary-foreground",
                           )}
                         >
+                          {/* 오늘 램프: 빨강은 오늘·지금·현재 위치에만(캔버스 FamilyLook1217) */}
+                          {relative === "오늘" ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-highlight" /> : null}
                           {relative}
                         </span>
                       ) : null}
@@ -245,10 +247,10 @@ export function DailyListLayout({
                 onClick={() => selectMobileDay(dateKey)}
                 className="flex h-[68px] flex-col items-center gap-1 rounded-touch pt-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <span className={cn("text-[11px] leading-4", isToday ? "text-highlight" : "text-muted-foreground")}>{weekday}</span>
+                <span className={cn("text-[11px] leading-4", isToday ? "font-medium text-foreground" : "text-muted-foreground")}>{weekday}</span>
                 <span
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-full font-mono text-body",
+                    "flex size-8 items-center justify-center font-mono text-body",
                     isToday && "bg-highlight font-medium text-highlight-foreground",
                     isSelected && !isToday && "font-medium shadow-[inset_0_0_0_1.5px_var(--color-foreground)]",
                   )}

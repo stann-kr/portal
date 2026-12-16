@@ -57,7 +57,7 @@ export function PushNoticeCards({
           <section
             key={notice.id}
             aria-label="Stann의 알림"
-            className="flex flex-col gap-2.5 rounded-[10px] border border-border bg-sidebar px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
+            className="flex flex-col gap-2.5 border border-border bg-sidebar px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:gap-1.5">
               <p className="flex items-center gap-2 text-xs text-muted-foreground">

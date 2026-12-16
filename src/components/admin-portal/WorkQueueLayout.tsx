@@ -10,15 +10,15 @@ import { cn } from "@/lib/utils";
  */
 export const WORK_ROW_CLASS = cn(
   LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-2.5 gap-y-1 py-3 hover:bg-transparent md:min-h-13 md:flex-nowrap md:gap-x-3 md:px-1 md:py-2",
+  "flex flex-wrap items-center gap-x-2.5 gap-y-1 py-3 hover:bg-[unset] md:min-h-13 md:flex-nowrap md:gap-x-3.5 md:py-2",
 );
 
 /** 줄 오른쪽 행동 버튼(메모·수업 열기·피드백 쓰기·답하기 등). 휴대폰은 누르는 곳 44px. */
 export const WORK_ACTION_CLASS =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-background px-3 text-ui text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-muted px-3.5 font-medium text-ui text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8";
 
 /** 주 행동(지금 할 수업의 "수업 열기"). */
-export const WORK_PRIMARY_ACTION_CLASS = cn(WORK_ACTION_CLASS, "border-foreground bg-foreground text-background hover:bg-foreground/90");
+export const WORK_PRIMARY_ACTION_CLASS = cn(WORK_ACTION_CLASS, "bg-foreground text-background hover:bg-foreground/90");
 
 function SkeletonList() {
   return (
@@ -50,7 +50,7 @@ export function WorkQueueLayout({ referenceTime, data }: { referenceTime: Date; 
         {data?.banner}
         <header className="flex items-baseline gap-3">
           <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">업무함</h1>
-          <p className="font-mono text-xs text-muted-foreground md:text-ui">{formatKst(referenceTime, { month: "long", day: "numeric", weekday: "short" })}</p>
+          <p className="label-ko text-muted-foreground">{formatKst(referenceTime, { month: "long", day: "numeric", weekday: "short" })}</p>
         </header>
 
         <LedgerSection labelledBy="today-lesson-heading">
@@ -63,11 +63,10 @@ export function WorkQueueLayout({ referenceTime, data }: { referenceTime: Date; 
         </LedgerSection>
 
         <LedgerSection labelledBy="work-items-heading">
-          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
+          <div className="flex flex-col gap-2.5 pb-2.5">
             <LedgerSectionHeader
               id="work-items-heading"
               title="처리할 일"
-              className="md:border-0"
               count={<span className="font-mono font-normal text-muted-foreground">{data ? data.workCount : <SkeletonText className="w-[1ch]" />}</span>}
             />
             {data?.chips}

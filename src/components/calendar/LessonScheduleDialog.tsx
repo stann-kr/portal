@@ -155,7 +155,7 @@ export function LessonScheduleDialog({
                 onChange={(event) => setChosenStudentId(event.target.value)}
                 disabled={isPending}
                 aria-describedby={error ? "lesson-form-error" : undefined}
-                className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:px-2.5 md:fine-hover:text-ui"
+                className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:px-2.5 md:fine-hover:text-ui"
               >
                 <option value="">{groups.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
                 {groups.length > 0 ? (

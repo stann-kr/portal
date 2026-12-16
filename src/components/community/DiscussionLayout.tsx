@@ -83,7 +83,7 @@ export function ThreadStatusActions({ currentStatus, onChange, disabled, isPendi
               className={cn(
                 "h-11 rounded-sm px-3 text-ui transition-colors touch:min-w-11 md:fine-hover:h-7 duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:cursor-default",
                 isCurrent
-                  ? "bg-background font-medium text-foreground shadow-segment"
+                  ? "bg-foreground font-medium text-background"
                   : "text-secondary-foreground hover:text-foreground disabled:opacity-50",
               )}
             >

@@ -32,7 +32,7 @@ import { formatKstMonthDayTime } from "@/lib/kst-format";
 import { diggingFeedbackAnchorId } from "@/lib/student-space-routes";
 
 const TEXTAREA_CLASS =
-  "w-full resize-y rounded-touch border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm";
+  "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm";
 
 function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): string {
   const parts = [

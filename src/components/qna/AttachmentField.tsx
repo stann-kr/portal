@@ -65,7 +65,7 @@ export function AttachmentField({
             className={cn(
               "inline-flex max-w-full items-center",
               isComposer
-                ? "h-11 gap-1.5 rounded-touch border border-border pl-3 text-ui md:fine-hover:h-7 md:rounded-md md:pl-2.5 md:pr-0.5 md:text-xs"
+                ? "h-11 gap-1.5 rounded-touch bg-muted pl-3 text-ui md:fine-hover:h-7 md:rounded-md md:pl-2.5 md:pr-0.5 md:text-xs"
                 : "h-11 gap-0.5 rounded-touch bg-muted pl-3 text-ui md:fine-hover:h-8 md:gap-1 md:rounded-md md:pl-2.5 md:pr-1 md:text-xs",
             )}
           >

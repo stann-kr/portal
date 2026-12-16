@@ -82,7 +82,7 @@ const HIGHLIGHT_MS = 1500;
 
 const ASSIGNMENT_LIST_HREF = STUDENT_LEGACY_REDIRECTS.assignments;
 const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
+  "min-h-32 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
 
 const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
   open: "neutral",
@@ -438,7 +438,7 @@ function AssignmentRow({ assignment }: { assignment: StudentAssignmentSummary })
         </span>
         <span className="hidden w-[120px] shrink-0 font-mono text-xs text-muted-foreground md:block">{submittedAt}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-ui text-secondary-foreground md:w-[120px]">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-item-qna" : "bg-highlight")} />
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-item-qna" : "bg-foreground")} />
           {status}
         </span>
       </Link>

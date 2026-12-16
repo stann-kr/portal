@@ -5,20 +5,20 @@
  * 160ms를 기다리면 그동안 본문이 비어 보이고 짧은 이동에서 반쯤 투명한 상태로 바뀌어 덜 매끄러웠다(2026-11-10 QA).
  */
 @theme {
-  --color-skeleton: #e9e9e6;
+  --color-skeleton: #e7e1d4;
   --color-skeleton-shine: rgb(255 255 255 / 0.75);
 }
 
 /* 다크 값: data-theme이 없으면 시스템 설정을, 있으면 그 값을 따른다. 빛 띠는 어두운 막대 위에서 보이도록 14%. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-skeleton: #232327;
+    --color-skeleton: #22211e;
     --color-skeleton-shine: rgb(255 255 255 / 0.14);
   }
 }
 
 :root[data-theme="dark"] {
-  --color-skeleton: #232327;
+  --color-skeleton: #22211e;
   --color-skeleton-shine: rgb(255 255 255 / 0.14);
 }
 

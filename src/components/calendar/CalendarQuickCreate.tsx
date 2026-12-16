@@ -296,7 +296,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
   const caption = [formatKstDateLabel(defaults.dateKey), defaults.spanLabel, options.canCreateLesson && !studentChoices ? options.spaceLabel : null]
     .filter(Boolean)
     .join(" · ");
-  const timeInput = "h-11 w-full rounded-touch border border-input bg-background px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs";
+  const timeInput = "h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs";
 
   const form = (
     <form
@@ -338,7 +338,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             required
             aria-required="true"
             aria-invalid={error !== null && !target ? true : undefined}
-            className="h-11 w-full rounded-touch border border-input bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs"
+            className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs"
           >
             <option value="">{groupChoices.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
             {groupChoices.length > 0 ? (
@@ -400,7 +400,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
                 }}
                 className={cn(
                   "flex-1 rounded-touch text-md transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-sm md:text-xs",
-                  checked ? "bg-background font-medium text-foreground shadow-segment" : "text-secondary-foreground hover:text-foreground",
+                  checked ? "bg-foreground font-medium text-background" : "text-secondary-foreground hover:text-foreground",
                 )}
               >
                 {KIND_META[candidate].label}
@@ -507,7 +507,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
               if (pending || (kind !== "lesson" && title.trim())) event.preventDefault();
             }}
           >
-            <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-9 rounded-full bg-border" />
+            <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-9 bg-border" />
             {form}
           </ModalContent>
         </DialogPortal>
