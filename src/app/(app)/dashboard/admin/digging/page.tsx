@@ -43,9 +43,9 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
       <Link href={href} className={ROW_CLASS}>
         <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{formatDiggingDay(day.dugOn)}</span>
         <span className="truncate text-ui text-secondary-foreground md:order-first md:w-20 md:shrink-0">{studentLabel}</span>
-        <span className="shrink-0 font-mono text-xs text-muted-foreground">{counts(day)}</span>
+        <span className="label-ko shrink-0 text-muted-foreground">{counts(day)}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground md:w-28">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[done ? "success" : "warning"])} />
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[done ? "success" : "warning"])} />
           {done ? "피드백 남김" : "피드백 전"}
         </span>
       </Link>

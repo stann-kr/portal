@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { deleteCategory, updateCategory, type CategoryState } from "@/lib/actions/categories";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 type Category = {
   id: string;
@@ -55,25 +56,25 @@ function EditCategoryForm({ category, onClose }: { category: Category; onClose: 
     >
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${fieldId}-name`} className="text-xs text-secondary-foreground">채널 이름</label>
+          <label htmlFor={`${fieldId}-name`} className="label-ko text-muted-foreground">채널 이름</label>
           <Input ref={nameRef} id={`${fieldId}-name`} name="name" required maxLength={60} value={fields.name} onChange={update("name")} disabled={pending} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${fieldId}-sort`} className="text-xs text-secondary-foreground">정렬 순서</label>
+          <label htmlFor={`${fieldId}-sort`} className="label-ko text-muted-foreground">정렬 순서</label>
           <Input id={`${fieldId}-sort`} name="sortOrder" type="number" step={1} value={fields.sortOrder} onChange={update("sortOrder")} disabled={pending} className="font-mono md:text-ui" />
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${fieldId}-description`} className="text-xs text-secondary-foreground">설명 (선택)</label>
+        <label htmlFor={`${fieldId}-description`} className="label-ko text-muted-foreground">설명 (선택)</label>
         <Input id={`${fieldId}-description`} name="description" maxLength={200} value={fields.description} onChange={update("description")} disabled={pending} />
       </div>
       <p className="text-xs text-muted-foreground">
         주소 식별자 <span className="font-mono">{category.slug}</span>는 기존 게시물이 사용하므로 바꿀 수 없습니다.
       </p>
-      {state.error ? <p role="alert" className="text-ui text-destructive">{state.error}</p> : null}
+      {state.error ? <AdminErrorText role="alert">{state.error}</AdminErrorText> : null}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={pending} className="h-11 rounded-touch md:h-8 md:rounded-md">취소</Button>
-        <Button type="submit" disabled={pending} className="h-11 rounded-touch md:h-8 md:rounded-md">{pending ? "저장 중..." : "저장"}</Button>
+        <Button type="button" variant="outline" onClick={onClose} disabled={pending} className="h-11 md:h-8">취소</Button>
+        <Button type="submit" disabled={pending} className="h-11 md:h-8">{pending ? "저장 중..." : "저장"}</Button>
       </div>
     </form>
   );
@@ -108,7 +109,7 @@ export function CategoryListItem({ category }: { category: Category }) {
 
   if (editing) {
     return (
-      <li className="border-b border-muted px-1 py-4">
+      <li className="bg-panel px-3.5 py-4">
         <EditCategoryForm
           category={category}
           onClose={() => {
@@ -121,9 +122,9 @@ export function CategoryListItem({ category }: { category: Category }) {
   }
 
   return (
-    <li className="flex flex-col gap-3 border-b border-muted px-1 py-3">
+    <li className="flex flex-col gap-3 px-3.5 py-3 even:bg-row">
       <div className="flex items-center gap-4">
-        <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">
+        <span className="label-caps w-6 shrink-0 text-muted-foreground">
           <span className="sr-only">정렬 순서 </span>{category.sortOrder}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -141,7 +142,7 @@ export function CategoryListItem({ category }: { category: Category }) {
             size="sm"
             onClick={() => setEditing(true)}
             aria-label={`${category.name} 채널 수정`}
-            className="h-11 rounded-touch px-3 text-ui md:fine-hover:h-7 md:rounded-md md:px-2.5 md:text-xs"
+            className="h-11 px-3 text-ui md:fine-hover:h-7 md:px-2.5 md:text-xs"
           >
             수정
           </Button>
@@ -153,7 +154,7 @@ export function CategoryListItem({ category }: { category: Category }) {
             disabled={isDeleting}
             aria-expanded={deleteConfirm.isOpen}
             aria-label={`${category.name} 채널 삭제`}
-            className="h-11 rounded-touch px-3 text-ui text-destructive hover:bg-destructive-muted hover:text-destructive md:fine-hover:h-7 md:rounded-md md:px-2.5 md:text-xs"
+            className="h-11 px-3 text-ui text-destructive hover:bg-destructive-muted hover:text-destructive md:fine-hover:h-7 md:px-2.5 md:text-xs"
           >
             삭제
           </Button>
@@ -170,7 +171,7 @@ export function CategoryListItem({ category }: { category: Category }) {
           className="ml-10"
         />
       ) : null}
-      {deleteError ? <p role="alert" className="ml-10 text-ui text-destructive">{deleteError}</p> : null}
+      {deleteError ? <AdminErrorText role="alert" className="ml-10">{deleteError}</AdminErrorText> : null}
     </li>
   );
 }

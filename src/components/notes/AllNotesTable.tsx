@@ -30,18 +30,18 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
         <table className="w-full table-fixed border-collapse text-body">
           <caption className="sr-only">전체 학생 노트 표. 최근 수정순입니다.</caption>
           <thead>
-            <tr className="border-b border-border">
-              <th scope="col" className="h-9 px-2 text-left text-xs font-normal text-muted-foreground">제목</th>
-              <th scope="col" className="w-[140px] px-2 text-left text-xs font-normal text-muted-foreground">학생</th>
-              <th scope="col" className="w-[110px] px-2 text-left text-xs font-normal text-muted-foreground">종류</th>
-              <th scope="col" aria-sort="descending" className="w-[130px] px-2 text-left text-xs font-medium text-foreground">수정 ↓</th>
-              <th scope="col" className="w-[130px] px-2 text-left text-xs font-normal text-muted-foreground">학생 열람</th>
+            <tr className="bg-muted">
+              <th scope="col" className="label-ko h-9 pl-3.5 pr-2 text-left text-muted-foreground">제목</th>
+              <th scope="col" className="label-ko w-[140px] px-2 text-left text-muted-foreground">학생</th>
+              <th scope="col" className="label-ko w-[110px] px-2 text-left text-muted-foreground">종류</th>
+              <th scope="col" aria-sort="descending" className="label-ko w-[130px] px-2 text-left text-foreground">수정 ↓</th>
+              <th scope="col" className="label-ko w-[130px] px-2 text-left text-muted-foreground">학생 열람</th>
             </tr>
           </thead>
           <tbody>
             {!data ? <PendingNoteRows columns={5} /> : data.rows.map((row) => (
-              <tr key={row.id} className="relative border-b border-muted transition-colors hover:bg-sidebar">
-                <td className="h-11 overflow-hidden px-2">
+              <tr key={row.id} className="relative transition-colors hover:bg-muted [&:nth-child(even)]:bg-row [&:nth-child(even)]:hover:bg-muted">
+                <td className="h-11 overflow-hidden pl-3.5 pr-2">
                   <Link
                     href={buildPrivateNoteHref(row.id, data.returnTo)}
                     className="flex min-w-0 items-center gap-2.5 text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
@@ -53,20 +53,20 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
                 </td>
                 <td className="truncate px-2 text-ui text-secondary-foreground">{row.studentLabel}</td>
                 <td className="truncate px-2 text-ui text-secondary-foreground">{row.kindLabel}</td>
-                <td className="truncate px-2 text-ui text-muted-foreground">{formatListUpdatedLabel(row, data.now)}</td>
+                <td className="truncate px-2 text-ui tabular-nums text-muted-foreground">{formatListUpdatedLabel(row, data.now)}</td>
                 <td className="truncate px-2 text-ui text-muted-foreground" data-testid="note-viewed"><ViewedText label={row.viewedLabel} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <ul aria-label="노트 목록" className="flex flex-col border-t border-border @min-[750px]:hidden">
+      <ul aria-label="노트 목록" className="flex flex-col @min-[750px]:hidden">
         {!data ? <PendingNoteCards all /> : data.rows.map((row) => (
-          <li key={row.id}>
+          <li key={row.id} className="even:bg-row">
             <Link
               href={buildPrivateNoteHref(row.id, data.returnTo)}
               aria-label={`${row.title}, ${row.studentLabel}${row.groupName ? "" : " 학생"}, ${row.kindLabel}, 수정 ${formatListUpdatedLabel(row, data.now)}, 학생 열람 ${row.viewedLabel ?? "아직 안 봄"}`}
-              className="flex flex-col gap-1 border-b border-muted py-[11px] text-foreground transition-colors hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex flex-col gap-1 px-3.5 py-[11px] text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-md font-medium">{row.title}</span>

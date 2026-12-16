@@ -16,7 +16,7 @@ export const TABS: { key: ArchivedRecordTab; label: string; empty: string }[] = 
 ];
 
 const BREADCRUMB_LINK_CLASS =
-  "inline-flex items-center rounded-sm text-muted-foreground touch:min-h-11 touch:min-w-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center text-muted-foreground touch:min-h-11 touch:min-w-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ArchivedDetailLayout({ activeTab, student, counts, banner, children }: {
   activeTab: ArchivedRecordTab;
@@ -28,7 +28,7 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
   return (
     <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
       <div className="flex max-w-[880px] flex-col gap-4 md:mx-auto md:gap-6">
-        <nav aria-label="위치" className="hidden items-center gap-1.5 text-xs md:flex">
+        <nav aria-label="위치" className="label-ko hidden items-center gap-1.5 md:flex">
           <LayoutLink href={student ? "/dashboard/admin?section=students" : undefined} className={BREADCRUMB_LINK_CLASS}>학생</LayoutLink>
           <span aria-hidden="true" className="text-faint">/</span>
           <LayoutLink href={student ? "/dashboard/admin/students/archived" : undefined} className={BREADCRUMB_LINK_CLASS}>수강 종료한 학생</LayoutLink>
@@ -40,7 +40,7 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
         </header>
 
         <div className="flex flex-col">
-          <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto border-b border-border text-body">
+          <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto text-body">
             {TABS.map(({ key, label }) => {
               const isActive = key === activeTab;
               return (
@@ -49,7 +49,7 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
                   href={student ? buildArchivedStudentHref(student.id, key) : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
+                    "relative flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
                     isActive
                       ? "font-medium text-foreground after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-foreground"
                       : "text-muted-foreground hover:text-foreground",

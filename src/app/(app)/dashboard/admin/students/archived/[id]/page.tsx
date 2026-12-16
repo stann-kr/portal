@@ -40,20 +40,21 @@ function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
       <DiggingFeedbackList feedbacks={record.feedbacks} />
       {record.playlists.length > 0 ? (
         <section aria-labelledby="archived-playlists-heading" className="flex flex-col gap-2">
-          <h2 id="archived-playlists-heading" className="text-ui font-semibold text-secondary-foreground">플레이리스트</h2>
+          <h2 id="archived-playlists-heading" className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
           <ul className="flex flex-col">
             {record.playlists.map((playlist) => (
-              <li key={playlist.id} className="flex flex-col gap-0.5 border-b border-muted py-2.5">
+              <li key={playlist.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 even:bg-row">
                 <a
                   href={playlist.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="self-start rounded-sm text-body font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="self-start text-body font-medium hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {playlist.title || `${PLAYLIST_PROVIDER_LABEL[playlist.provider]} 플레이리스트`}
+                  <span aria-hidden="true"> ↗</span>
                   <span className="sr-only">(새 창에서 열기)</span>
                 </a>
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="label-ko text-muted-foreground">
                   <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PLAYLIST_PROVIDER_LABEL[playlist.provider]}
                 </span>
                 {playlist.note ? <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p> : null}
@@ -64,7 +65,7 @@ function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
       ) : null}
       {record.columns.length > 0 && record.tracks.length > 0 ? (
         <DiggingBoard
-          heading={<h2 className="text-ui font-semibold text-secondary-foreground">트랙</h2>}
+          heading={<h2 className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">트랙</h2>}
           initialColumns={record.columns.map((column) => ({ ...column, isDefault: column.isDefault ?? false, sortOrder: column.sortOrder ?? 0 }))}
           initialTracks={record.tracks}
           readonly
@@ -83,7 +84,7 @@ function AssignmentBody({ record }: { record: ArchivedAssignmentRecord }) {
             href={record.mediaUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 max-w-full items-center gap-1.5 self-start rounded-touch bg-muted px-3 text-ui text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:rounded-md md:px-2.5 md:text-xs"
+            className="inline-flex h-9 max-w-full items-center gap-1.5 self-start bg-muted px-3 text-ui text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5 md:text-xs"
           >
             <Paperclip className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span className="truncate">{record.mediaUrl.startsWith("/") ? "제출 파일" : mediaSourceLabel(record.mediaUrl)}</span>
@@ -109,8 +110,8 @@ function AssignmentBody({ record }: { record: ArchivedAssignmentRecord }) {
         ) : null}
         {record.textHtml ? <RichTextContent html={record.textHtml} className="text-body leading-6" /> : null}
       </section>
-      <section aria-label="피드백" className="flex flex-col gap-1.5 border-t border-muted pt-3">
-        <h3 className="text-xs font-normal text-muted-foreground">피드백</h3>
+      <section aria-label="피드백" className="flex flex-col gap-1.5 bg-panel p-3">
+        <h3 className="label-ko text-muted-foreground">피드백</h3>
         {record.feedbacks.length > 0 ? (
           <ul className="flex flex-col gap-1.5 text-body leading-6">
             {record.feedbacks.map((feedback) => (

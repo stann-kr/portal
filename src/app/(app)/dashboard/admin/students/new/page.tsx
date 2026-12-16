@@ -31,7 +31,7 @@ function CreatedStudent({
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="created-student-heading">
-      <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-touch bg-muted text-foreground">
+      <span aria-hidden="true" className="flex size-9 items-center justify-center bg-muted text-foreground">
         <Check className="size-[18px]" strokeWidth={1.8} />
       </span>
       <h1

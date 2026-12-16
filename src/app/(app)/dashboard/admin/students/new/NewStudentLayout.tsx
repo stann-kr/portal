@@ -5,11 +5,12 @@ import { ChevronLeft } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { AdminErrorText } from "@/components/admin-portal/family-look";
 
 const STUDENTS_HREF = "/dashboard/admin?section=students";
-/** 이 화면의 버튼: 넓은 화면 36px·r6, 좁은 화면 44px·r8. */
-export const PAGE_BUTTON_CLASS = "h-11 rounded-touch text-body md:h-9 md:rounded-md md:text-ui";
-const FIELD_LABEL_CLASS = "text-ui font-medium text-secondary-foreground";
+/** 이 화면의 버튼: 넓은 화면 36px, 좁은 화면 44px(모서리 0). */
+export const PAGE_BUTTON_CLASS = "h-11 text-body md:h-9 md:text-ui";
+const FIELD_LABEL_CLASS = "label-ko text-muted-foreground";
 
 type Field = "displayName" | "email";
 
@@ -24,11 +25,11 @@ export function NewStudentFields({ form }: {
 }) {
   const isPending = form?.isPending ?? false;
   return (
-    <form action={form?.action} className="flex flex-col gap-5" aria-busy={isPending}>
+    <form action={form?.action} className="flex flex-col gap-5 bg-panel p-4 md:p-5" aria-busy={isPending}>
       {form?.error && !isPending && (
-        <div id="new-student-error" role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-3 text-ui text-destructive">
+        <AdminErrorText id="new-student-error" role="alert" className="bg-destructive-muted px-3.5 py-3">
           {form.error}
-        </div>
+        </AdminErrorText>
       )}
 
       <div className="flex flex-col gap-1.5">
@@ -68,7 +69,7 @@ export function NewStudentFields({ form }: {
         </p>
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-muted pt-2 max-md:[&>*]:flex-1">
+      <div className="flex justify-end gap-2 pt-2 max-md:[&>*]:flex-1">
         <LayoutLink
           href={form ? STUDENTS_HREF : undefined}
           aria-disabled={isPending}
@@ -91,7 +92,7 @@ export function NewStudentLayout({ created, children }: { created?: ReactNode; c
       <div className="flex max-w-[560px] flex-col gap-7 md:mx-auto">
         <LayoutLink
           href={created || children ? STUDENTS_HREF : undefined}
-          className="-ml-1 hidden h-8 items-center gap-1.5 self-start touch:min-h-11 rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+          className="-ml-1 hidden h-8 items-center gap-1.5 self-start touch:min-h-11 pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           학생 목록으로 돌아가기
