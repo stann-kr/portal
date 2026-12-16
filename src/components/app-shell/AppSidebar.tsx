@@ -16,7 +16,6 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SUB_TAB_ROW_CLASS, subTabClass } from "@/components/ui/sub-tabs";
 import { AccountMenu } from "./AccountMenu";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
@@ -27,7 +26,6 @@ import {
   navigateWithinPage,
   resolveActiveNavItem,
   resolveMobileTopBar,
-  resolveSectionTabs,
   type AppRole,
   type MobileTopBarConfig,
 } from "./navigation";
@@ -106,7 +104,7 @@ function SidebarNav({
 
   return (
     <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
-      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon, hint }) => {
+      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon }) => {
         const active = id === activeId;
         const size = variant === "desktop" ? "h-11 gap-2.5 px-2 text-sm fine-hover:h-8" : "h-11 gap-3 px-3 text-md";
         // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
@@ -131,11 +129,6 @@ function SidebarNav({
           >
             <NavIcon Icon={Icon} className={variant === "desktop" ? "size-4" : "size-[18px]"} />
             <span className="flex-1 truncate">{label}</span>
-            {hint ? (
-              <span className={cn("shrink-0 truncate text-xs font-normal", active ? "text-secondary-foreground" : "text-muted-foreground")}>
-                <span className="sr-only">: </span>{hint}
-              </span>
-            ) : null}
             {id === WORK_BADGE_NAV_ID && workBadge ? (
               <span
                 role="img"
@@ -316,69 +309,9 @@ export function AppSidebar({
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). */}
       <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>
-        <SectionTabs role={role} />
         {children}
       </RouteContentSlot>
     </TopBarContext.Provider>
-  );
-}
-
-/**
- * 묶음 메뉴(레슨·소통·학생)의 첫 화면 위쪽 탭(캔버스 Simplify1216 ①·④). 주소에서 정하므로 본문을 불러오는 동안에도 그대로 남는다.
- * 같은 포탈 화면 안의 탭(캘린더↔과제)은 사이드바처럼 주소만 바꾼다. data-route-chrome은 본문 빈칸 판정(RouteContentSlot)에서 뺀다.
- */
-export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolean }) {
-  const location = useLayoutLocation(role);
-  const group = resolveSectionTabs(role, location);
-  if (!group) return null;
-  const { sub } = group;
-  return (
-    <div data-route-chrome="" inert={pending} className="flex shrink-0 flex-col">
-      <nav
-        aria-label={`${group.label} 탭`}
-        className="flex shrink-0 gap-0.5 overflow-x-auto overscroll-x-contain px-3 pt-2 pb-1 [scrollbar-width:none] md:px-[clamp(12px,calc(3vw-8px),32px)] md:pt-3"
-      >
-        {group.tabs.map((tab) => {
-          const active = tab.id === group.activeId;
-          return (
-            <Link
-              key={tab.id}
-              prefetch={pending ? false : undefined}
-              href={tab.href}
-              // 하위 탭이 있으면 하위 탭이 지금 화면을 가리키므로 위 탭은 "이 묶음 안"(true)으로 둔다.
-              aria-current={active ? (sub ? "true" : "page") : undefined}
-              onClick={(event) => handleWithinPageClick(event, tab.href)}
-              className={cn(
-                // 위쪽 탭: 키 칸 사이 2px 틈, 지금 있는 탭은 뒤집어 보인다(캔버스 FamilyLook1217 ③).
-                "flex h-11 shrink-0 items-center whitespace-nowrap px-4 text-sm transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10",
-                active ? "bg-foreground font-medium text-background" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {sub ? (
-        <nav aria-label={`${sub.label} 하위 탭`} className={cn(SUB_TAB_ROW_CLASS, "px-3 pt-2 md:px-[clamp(12px,calc(3vw-8px),32px)]")}>
-          {sub.tabs.map((tab) => {
-            const active = tab.id === sub.activeId;
-            return (
-              <Link
-                key={tab.id}
-                prefetch={pending ? false : undefined}
-                href={tab.href}
-                aria-current={active ? "page" : undefined}
-                onClick={(event) => handleWithinPageClick(event, tab.href)}
-                className={subTabClass(active)}
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
-        </nav>
-      ) : null}
-    </div>
   );
 }
 

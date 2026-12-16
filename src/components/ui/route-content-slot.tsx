@@ -6,7 +6,7 @@ import { Suspense, useCallback, useState, useSyncExternalStore, type ReactNode }
 function hasPage(slot: HTMLElement) {
   for (const node of slot.childNodes) {
     if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return true;
-    if (node instanceof Element && !node.matches("script, style, link, template, [hidden], [data-route-gap], [data-route-chrome]")) return true;
+    if (node instanceof Element && !node.matches("script, style, link, template, [hidden], [data-route-gap]")) return true;
   }
   return false;
 }
@@ -14,7 +14,6 @@ function hasPage(slot: HTMLElement) {
 /**
  * 서버에서 온 본문과 loading.tsx가 항상 우선이다. 내부 이동에서 둘 다 없는 동안만
  * 같은 fallback을 형제로 붙인다. 편집기 등 본문 안쪽의 변경에는 반응하지 않는다.
- * 셸이 본문 위에 두는 탭(data-route-chrome)은 화면이 아니므로 빈칸 판정에서 뺀다.
  */
 export function RouteContentSlot({ className, fallback, children }: {
   className: string;

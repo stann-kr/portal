@@ -53,3 +53,13 @@ test("window.location 이동은 세션이 바뀌는 인증 흐름과 앱 라우�
     .map(({ file }) => file);
   assert.deepEqual(offenders, []);
 });
+
+test("메뉴는 사이드바 한 단계뿐이다: 위쪽 탭·하위 탭 셸 코드가 다시 생기지 않는다(2026-12-17 사용자 결정)", () => {
+  const offenders = sources
+    .filter(({ text }) => /\bSectionTabs\b|\bresolveSectionTabs\b|\bSectionTabGroup\b|data-route-chrome|@\/components\/ui\/sub-tabs|하위 탭"/u.test(text))
+    .map(({ file }) => file);
+  assert.deepEqual(offenders, []);
+  const sidebar = readFileSync(join(root, "src/components/app-shell/AppSidebar.tsx"), "utf8");
+  // 사이드바·서랍 메뉴는 Link로 이동하고, 같은 포탈 화면 안의 보기는 주소만 바꾼다(navigateWithinPage).
+  assert.match(sidebar, /<Link\b[\s\S]*?onClick=\{\(event\) => handleWithinPageClick\(event, href, onNavigate\)\}/u);
+});
