@@ -1,24 +1,20 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
 import type { RecentNote } from "@/lib/student-today";
-import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
-import { LEDGER_ADD_ROW_CLASS, RECENT_ROW_CLASS } from "./HomeSection";
+import { RECENT_ROW_CLASS } from "./HomeSection";
 
 /**
  * 최근 노트: 넓은 화면은 제목·미리보기·날짜 한 줄, 좁은 화면은 제목과 날짜 아래 미리보기 두 줄.
- * 넓은 화면은 목록 끝에 새 노트 행을 둔다(좁은 화면은 위쪽 막대 새로 만들기).
+ * 새 노트는 "+ 만들기"가 맡는다(캔버스 Simplify1216 ⑤).
  */
 export function RecentNotesList({
   notes,
   referenceTime,
   returnTo,
-  newNoteHref,
 }: {
   notes: RecentNote[];
   referenceTime: Date;
   returnTo: string;
-  newNoteHref: string;
 }) {
   return (
     <>
@@ -44,10 +40,6 @@ export function RecentNotesList({
           ))}
         </ul>
       ) : null}
-      <Link href={newNoteHref} className={cn(LEDGER_ADD_ROW_CLASS, "hidden md:inline-flex")}>
-        <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-        새 노트
-      </Link>
     </>
   );
 }

@@ -370,6 +370,7 @@ export function AssignmentTaskForm({
   task,
   studentOptions = [],
   lessonGroup = null,
+  initialGroupAll = false,
   onDone,
   onCancel,
 }: {
@@ -377,6 +378,8 @@ export function AssignmentTaskForm({
   actorId: string;
   studentId: string;
   task?: AssignmentTaskItem;
+  /** 만들 때 받는 학생을 처음부터 그룹 전체로 고른다("+ 만들기"의 그룹 과제). 보관본이 있으면 보관본을 따른다. */
+  initialGroupAll?: boolean;
   /** 만들 때만 쓰는 "다른 학생에게도 내기" 학생 목록. */
   studentOptions?: StudentOption[];
   /** 이 학생의 그룹레슨 그룹. 있으면 "받는 학생"으로 그룹 전체를 한 번에 고른다. */
@@ -392,7 +395,15 @@ export function AssignmentTaskForm({
   // 고칠 때는 지금 마감이 없으면 "마감 없음"으로 시작한다. 새 과제는 마감을 정하는 쪽이 기본이다.
   const [noDue, setNoDue] = useState(() => Boolean(task) && task?.dueAt === null);
   const [operationId, setOperationId] = useState(createCreationOperationId);
-  const [alsoStudentIds, setAlsoStudentIds] = useState<string[]>([]);
+  // 그룹 과제로 열었으면 그룹 멤버를 처음부터 고른다. 이 처음 값은 "아직 아무것도 쓰지 않음"으로 본다(보관·이탈 보호 없음).
+  const [initialAlsoStudentIds] = useState<string[]>(() => (
+    !task && initialGroupAll && lessonGroup
+      ? studentOptions.filter((option) => option.id !== studentId && lessonGroup.memberIds.includes(option.id)).map((option) => option.id)
+      : []
+  ));
+  const [alsoStudentIds, setAlsoStudentIds] = useState<string[]>(initialAlsoStudentIds);
+  const alsoStudentsUntouched = alsoStudentIds.length === initialAlsoStudentIds.length
+    && alsoStudentIds.every((id) => initialAlsoStudentIds.includes(id));
   const creating = !task;
   const formatLocked = Boolean(task?.submission);
   // 고치기: 처음 값과 고치기 시작한 version. 보관본을 되살리면 보관본의 version을 그대로 보낸다.
@@ -406,7 +417,7 @@ export function AssignmentTaskForm({
       ? { format, title, description, dueDate, dueTime, noDue, alsoStudentIds, operationId }
       : { format, title, description, dueDate, dueTime, noDue, baseVersion },
     empty: creating
-      ? !title && !description && !dueDate && !dueTime && !noDue && alsoStudentIds.length === 0 && format === "MIX"
+      ? !title && !description && !dueDate && !dueTime && !noDue && alsoStudentsUntouched && format === "MIX"
       : format === initial.format && title === initial.title && description === initial.description && dueDate === initial.dueDate && dueTime === initial.dueTime && noDue === initial.noDue,
     restore: (saved: Record<string, unknown>) => {
       if (!creating) {

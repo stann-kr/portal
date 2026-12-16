@@ -104,11 +104,10 @@ test("roster 행은 요약 열과 더 보기 메뉴의 canonical 학생 링크�
   const menu = browserWindow.document.querySelector('[role="menu"]');
   assert.ok(menu, "메뉴가 열린다");
   const hrefs = [...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("href"));
+  assert.ok(!hrefs.some((href) => href?.includes("/notes/new") || href?.includes("compose=")), "만들기 중복 항목이 없다");
   assert.deepEqual(hrefs, [
     "/dashboard/admin/students/student-1?tab=overview",
-    // 새 노트(저장·닫기 뒤 학생 목록으로) · 과제 내기(과제 탭 폼) · 캘린더(캔버스 AdminUx1123 ③)
-    "/dashboard/admin/students/student-1/notes/new?returnTo=%2Fdashboard%2Fadmin%3Fsection%3Dstudents",
-    "/dashboard/admin/students/student-1?tab=assignments&compose=task",
+    // 캘린더(캔버스 AdminUx1123 ③). 새 노트·과제 내기는 "+ 만들기"가 맡아 여기 두지 않는다(캔버스 Simplify1216 ⑤).
     "/dashboard/admin?section=schedule&student=student-1",
     "/dashboard/admin/students/student-1?tab=assignments",
     "/dashboard/admin/students/student-1?tab=digging",

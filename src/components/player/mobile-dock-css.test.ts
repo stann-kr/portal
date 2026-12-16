@@ -59,7 +59,7 @@ test("좁은 화면 위쪽 막대는 경계선을 안쪽 그림자로 그려 높
   const path = "src/components/app-shell/AppSidebar.tsx";
   assert.match(read("src/components/app-shell/AppShellSkeleton.tsx"), /<ShellTopBar role=\{role\} pending \/>/u);
   const source = read(path);
-  assert.match(source, /<ShellTopBar role=\{role\}/u);
+  assert.match(source, /<ShellTopBar\s+role=\{role\}/u);
   const header = /sticky top-0 z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
   assert.ok(header.includes("shadow-[inset_0_-1px_0_var(--color-muted)]"), path);
   assert.doesNotMatch(header, /\bborder-b\b/u, path);

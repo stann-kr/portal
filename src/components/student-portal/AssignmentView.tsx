@@ -26,6 +26,7 @@ import { getMyFeedbacksMap } from "@/lib/actions/feedbacks";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { FreeSubmissionForm } from "@/components/student-portal/FreeSubmissionForm";
+import { clearFreeSubmissionFocusRequest, onFreeSubmissionFocusRequest } from "@/lib/free-submission-focus";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import { toStudentAssignmentSummaries, type StudentAssignmentSummary } from "@/lib/assignment-summary";
 import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
@@ -473,6 +474,33 @@ export function AssignmentView({
   }, [initialOpenTaskId]);
   const [refreshError, setRefreshError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // "+ 만들기"의 자유 제출(캔버스 Simplify1216 ⑤): 제출 칸에 초점을 둔다. 과제 보기가 막 보이기 시작한 때라
+  // 칸이 보일 때까지 잠시(최대 3초) 프레임마다 다시 본다.
+  useEffect(() => {
+    let frame = 0;
+    const focusFreeSubmission = () => {
+      const deadline = performance.now() + 3000;
+      const attempt = () => {
+        const input = inputRef.current;
+        if (input && input.getClientRects().length > 0) {
+          clearFreeSubmissionFocusRequest();
+          input.focus({ preventScroll: true });
+          const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+          input.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+          return;
+        }
+        if (performance.now() < deadline) frame = requestAnimationFrame(attempt);
+      };
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(attempt);
+    };
+    const unsubscribe = onFreeSubmissionFocusRequest(focusFreeSubmission);
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     setIsRefreshing(true);

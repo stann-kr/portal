@@ -18,6 +18,7 @@ import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SUB_TAB_ROW_CLASS, subTabClass } from "@/components/ui/sub-tabs";
 import { AccountMenu } from "./AccountMenu";
+import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
 import {
   visibleNavItems,
@@ -276,12 +277,21 @@ export function AppSidebar({
 
   return (
     <TopBarContext.Provider value={setOverride}>
-      <DesktopSidebar role={role} guideHidden={guideHidden} workCount={workCount}>
+      <DesktopSidebar
+        role={role}
+        guideHidden={guideHidden}
+        workCount={workCount}
+        create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="sidebar" />}
+      >
         <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="desktop" />
       </DesktopSidebar>
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <ShellTopBar role={role} override={override} />
+        <ShellTopBar
+          role={role}
+          override={override}
+          create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
+        />
         <Dialog.Portal>
           <Dialog.Overlay className="portal-backdrop fixed inset-0 z-40 bg-scrim" />
           <Dialog.Content
@@ -373,11 +383,13 @@ export function SectionTabs({ role, pending }: { role: AppRole; pending?: boolea
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, guideHidden, workCount, pending, children }: {
+export function DesktopSidebar({ role, guideHidden, workCount, pending, create, children }: {
   role: AppRole;
   guideHidden?: boolean;
   workCount?: number | null;
   pending?: boolean;
+  /** 메뉴 위 "+ 만들기"(캔버스 Simplify1216 ⑤). 계정 확인 전에는 같은 자리의 빈 모양을 둔다. */
+  create?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -388,13 +400,20 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, children
       className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 bg-sidebar px-3 py-4 md:flex"
     >
       <Brand role={role} size="desktop" pending={pending} />
+      <div className="-mb-3 flex shrink-0 flex-col">{create ?? <CreateMenuPlaceholder variant="sidebar" />}</div>
       <SidebarNav role={role} variant="desktop" workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );
 }
 
-export function ShellTopBar({ role, override, pending }: { role: AppRole; override?: TopBarOverride | null; pending?: boolean }) {
+export function ShellTopBar({ role, override, pending, create }: {
+  role: AppRole;
+  override?: TopBarOverride | null;
+  pending?: boolean;
+  /** 오른쪽 +가 여는 "+ 만들기" 목록(사이드바 버튼과 같은 목록, 캔버스 Simplify1216 ⑤). */
+  create?: ReactNode;
+}) {
   const location = useLayoutLocation(role);
   const routeTopBar = resolveMobileTopBar(role, location);
   const title = override?.title ?? routeTopBar.title;
@@ -454,16 +473,8 @@ export function ShellTopBar({ role, override, pending }: { role: AppRole; overri
             {menuPending || kind === "note" ? <span className={TOPBAR_BUTTON}><SkeletonBar className="h-2 w-5" /></span> : null}
           </span>
         ) : null}
-        {action ? (
-          <LayoutLink
-            href={pending ? undefined : action.href}
-            aria-label={action.label}
-            onClick={(event) => handleWithinPageClick(event, action.href)}
-            className={TOPBAR_BUTTON}
-          >
-            <Plus className="size-5" strokeWidth={1.6} aria-hidden="true" />
-          </LayoutLink>
-        ) : null}
+        {/* 오른쪽 +는 화면마다 다른 곳으로 가지 않고 "+ 만들기" 목록을 연다. 화면이 +를 숨기면(null) 두지 않는다. */}
+        {action ? create ?? <CreateMenuPlaceholder variant="topbar" /> : null}
       </div>
     </header>
   );

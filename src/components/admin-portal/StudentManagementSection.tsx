@@ -21,10 +21,8 @@ import { formatKstDot } from "@/lib/kst-format";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { clearFlashNotice, peekFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
-import { buildAdminAssignmentComposeHref, buildAdminNoteComposeHref } from "@/lib/admin-create-links";
 import { LessonGroupDialog } from "./LessonGroupDialog";
 
-const STUDENT_LIST_HREF = "/dashboard/admin?section=students";
 const ARCHIVED_STUDENTS_HREF = "/dashboard/admin/students/archived";
 
 const MENU_ITEM_CLASS =
@@ -51,8 +49,8 @@ function matchesQuery(student: StudentRosterStat, query: string): boolean {
 }
 
 /**
- * 행의 더 보기 메뉴: 학생 상세·새 노트·과제 내기·캘린더(캔버스 AdminUx1123 ③), 그 아래 학생 상세의 각 기록으로 바로 간다.
- * 노트는 학생 스페이스 노트 화면이 canonical이다. 새 노트는 저장하거나 닫으면 학생 목록으로 돌아온다.
+ * 행의 더 보기 메뉴: 학생 상세·캘린더(캔버스 AdminUx1123 ③), 그 아래 학생 상세의 각 기록으로 바로 간다.
+ * 노트는 학생 스페이스 노트 화면이 canonical이다. 새 노트·과제 내기는 "+ 만들기"가 맡는다(캔버스 Simplify1216 ⑤, 중복 버튼 정리).
  */
 function StudentRowMenu({ student }: { student: StudentRosterStat }) {
   const name = studentName(student);
@@ -60,8 +58,6 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
   const groups = [
     [
       { label: "학생 상세", href: detailHref("overview") },
-      { label: "새 노트", href: buildAdminNoteComposeHref(student.id, { returnTo: STUDENT_LIST_HREF }) },
-      { label: "과제 내기", href: buildAdminAssignmentComposeHref(student.id) },
       { label: "캘린더에서 보기", href: `/dashboard/admin?section=schedule&student=${encodeURIComponent(student.id)}` },
     ],
     [

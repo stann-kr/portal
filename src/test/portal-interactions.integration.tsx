@@ -2144,14 +2144,15 @@ test("calendar quick create closes with Escape and on an outside click while emp
 
 test("student portal reflects new server records and removals without a full reload", async (context) => {
   browser.history.replaceState({}, "", "/dashboard/student?section=today");
-  const item: UnifiedItem = { id: "before", type: "ASSIGNMENT", title: "믹스셋", date: new Date(), metadata: {},
-    space: { studentId: "student", label: "학생" }, source: { kind: "PORTAL", entity: "ASSIGNMENT", label: "포탈" } };
+  // 홈 "오늘 할 것"은 기다리는 제출을 두지 않는다(캔버스 Simplify1216 ④). 서버 항목 반영은 최근 노트 줄로 본다.
+  const item: UnifiedItem = { id: "before", type: "NOTE", title: "믹스셋", date: new Date(), metadata: {},
+    space: { studentId: "student", label: "학생" }, source: { kind: "PORTAL", entity: "PRIVATE_NOTE", label: "포탈" } };
   const portal = (items: UnifiedItem[]) => <StudentPortalClient
     initialLocation={resolvePortalLocation("student", { section: "today" })}
     announcements={[]} unifiedItems={items} curriculumModules={[]} assignments={[]}
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />;
-  const assignmentLink = (id: string) => browser.document.querySelector(`a[href="/dashboard/student/assignments/${id}?returnTo=%2Fdashboard%2Fstudent%3Fsection%3Dtoday"]`);
+  const assignmentLink = (id: string) => browser.document.querySelector(`a[href="/dashboard/notes/${id}?returnTo=%2Fdashboard%2Fstudent%3Fsection%3Dtoday"]`);
   const root = await render(context, portal([item]));
   assert.ok(assignmentLink("before"));
   await act(async () => root.render(portal([{ ...item, id: "after" }])));
