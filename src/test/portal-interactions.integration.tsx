@@ -8372,3 +8372,28 @@ test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 
   assert.ok(browser.document.querySelector(".work-tab-screen h1"));
   assert.ok(renders > 0 && renders < 5, `본문 렌더 횟수 ${renders}`);
 });
+
+test("실제 새 노트 폼의 모바일 조작을 올려도 편집 본문을 다시 마운트하지 않는다", async (context) => {
+  const { NoteFullForm } = await import("@/components/notes/NoteFullForm");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const pathname = "/dashboard/admin/students/student-header/notes/new";
+  browser.history.replaceState(null, "", pathname);
+  const actorId = "admin-new-header";
+  await render(context, (
+    <AppSidebar role="admin" displayName="Stann" ownerId={actorId} canDeleteAccount={false} pendingPage={null} workTabsEnabled workDocumentsEnabled>
+      <RouteEntry route={{ kind: "page", pathname, readAt: 1, actorId, title: "새 노트", skeleton: "new-note",
+        body: <NoteFullForm actorId={actorId} studentId="student-header" returnTo="/dashboard/admin/notes"
+          defaultDate="2026-12-18" action={async () => ({})} viewerIsAdmin
+          instructor={{ studentId: "student-header", memo: { groupId: null, members: [{ studentId: "student-header", name: "학생" }],
+            legacyMemo: null, defaultDate: "2026-12-18" } }} /> }} />
+    </AppSidebar>
+  ));
+  await settle();
+  const form = browser.document.querySelector(".work-tab-screen:not([hidden]) form");
+  assert.ok(form);
+  assert.match(browser.document.querySelector("header")?.textContent ?? "", /새 노트/u);
+  await settle();
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) form"), form);
+});

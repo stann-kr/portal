@@ -3,7 +3,7 @@
 import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -46,6 +46,31 @@ type TopBarOverride = Partial<MobileTopBarConfig> & {
 };
 
 const TopBarContext = createContext<((owner: string, override: TopBarOverride | null) => void) | null>(null);
+
+function createTopBarStore() {
+  let current: { owner: string; override: TopBarOverride } | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => current?.override ?? null,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    write(owner: string, override: TopBarOverride | null) {
+      if (!override && current?.owner !== owner) return;
+      current = override ? { owner, override } : null;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+function RegisteredTopBar({ store, override, ...props }: React.ComponentProps<typeof ShellTopBar> & {
+  store: ReturnType<typeof createTopBarStore>;
+}) {
+  // Publishing document actions must not render the document that published them.
+  const registered = useSyncExternalStore(store.subscribe, store.read, () => null);
+  return <ShellTopBar {...props} override={override ?? registered} />;
+}
 
 /**
  * 화면이 좁은 화면 위쪽 막대의 제목·뒤로·오른쪽 조작을 덮어쓴다. 넓은 화면에서는 아무것도 그리지 않는다.
@@ -359,10 +384,7 @@ export function AppSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const [workTabSlot, setWorkTabSlot] = useState<HTMLDivElement | null>(null);
-  const [topBar, setTopBar] = useState<{ owner: string; override: TopBarOverride } | null>(null);
-  const setOverride = useCallback((owner: string, override: TopBarOverride | null) => {
-    setTopBar((previous) => override ? { owner, override } : previous?.owner === owner ? null : previous);
-  }, []);
+  const [topBar] = useState(createTopBarStore);
   const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
   const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
     setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
@@ -396,7 +418,7 @@ export function AppSidebar({
   }
 
   return (
-    <TopBarContext.Provider value={setOverride}>
+    <TopBarContext.Provider value={topBar.write}>
       <DesktopSidebar
         role={role}
         guideHidden={guideHidden}
@@ -417,9 +439,10 @@ export function AppSidebar({
       </DesktopSidebar>
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <ShellTopBar
+        <RegisteredTopBar
+          store={topBar}
           role={role}
-          override={referenceOverride ?? topBar?.override}
+          override={referenceOverride}
           workTabSlot={workTabsEnabled ? setWorkTabSlot : undefined}
           create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
         />
