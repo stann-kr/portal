@@ -489,9 +489,10 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
   const { Editor } = await import("@tiptap/core");
   const { default: StarterKit } = await import("@tiptap/starter-kit");
   const note = { id: "note-with-reference", title: "오늘 노트", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
+  let foldRequests = 0;
   seedHeads.set(note.id, note);
   const device = await env.mount(
-    <PaneHost className="app-content" enabled>
+    <PaneHost className="app-content" enabled onFoldSidebar={() => { foldRequests += 1; }}>
       <NoteLessonFrame noteId={note.id} actorId="student-1" instructor={{ studentId: "student-1", memo: { groupId: null, members: [], legacyMemo: null } }}>
         {() => <>
           <NoteReferenceButton source={{ kind: "note", noteId: note.id }} scopeKey={note.id} />
@@ -523,8 +524,14 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
   await waitUntil(() => device.container.textContent?.includes("저장된 지난 수업 본문") === true, 4000, "저장본 본문");
   const pane = device.container.querySelector<HTMLElement>("#note-reference-pane");
   assert.ok(pane);
+  assert.ok(device.container.querySelector(".pane-primary[hidden][inert]"));
   assert.equal(pane.querySelector("[contenteditable]"), null);
   assert.strictEqual(bodyOf(device), originalBody);
+  assert.equal(foldRequests, 0, "저장본을 여는 동작은 메뉴를 접지 않는다");
+  const foldKey = pane.querySelector<HTMLButtonElement>(".pane-fold-key");
+  assert.ok(foldKey);
+  await act(async () => foldKey.click());
+  assert.equal(foldRequests, 1, "제안 키를 눌렀을 때만 메뉴 접기를 요청한다");
   assert.deepEqual([...openSockets], [socket]);
   assert.deepEqual([...rooms.keys()], [`note:${note.id}`]);
   const sendShortcut = (target: EventTarget, code: string) => {
