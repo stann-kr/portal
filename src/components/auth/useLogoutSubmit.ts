@@ -90,7 +90,7 @@ export function useLogoutSubmit(ownerId: string) {
   useEffect(() => stopRenewing, []);
 
   const start = () => {
-    if (pendingRef.current || deferPaneNavigation("route", start)) return;
+    if (pendingRef.current || deferPaneNavigation("logout", start)) return;
     pendingRef.current = true;
     setPending(true);
     setError(null);

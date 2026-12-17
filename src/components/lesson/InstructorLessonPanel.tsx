@@ -189,21 +189,10 @@ export function InstructorLessonPanel({
   const panelVisible = isXl ? !desktopFolded : open;
   const drawerActive = !isXl && open;
   const panes = usePaneControls();
-  const activeDateTarget = useRef<{ studentId: string; date: string } | null>(null);
-  const recordMemoDate = useCallback((target: { studentId: string; date: string } | null) => {
-    activeDateTarget.current = target;
-  }, []);
   const focusPeerDate = (studentId: string, date: string) => {
     if (!panes?.focusMemo(studentId, date)) return false;
     if (drawerActive) onClose();
     return true;
-  };
-  const openMemoSection = () => {
-    const date = memo.dateState?.candidate || memo.initialHead?.date || memo.defaultDate;
-    const member = !memo.groupId ? memo.members[0] : null;
-    const target = activeDateTarget.current ?? (date && member ? { studentId: member.studentId, date } : null);
-    if (!memoOpen && target && focusPeerDate(target.studentId, target.date)) return;
-    setMemoOpen((value) => !value);
   };
   const wasVisibleRef = useRef(panelVisible);
   const wasDrawerActiveRef = useRef(drawerActive);
@@ -795,7 +784,7 @@ export function InstructorLessonPanel({
                 type="button"
                 aria-expanded={memoOpen}
                 aria-controls={`${headingId}-memos`}
-                onClick={openMemoSection}
+                onClick={() => setMemoOpen((value) => !value)}
                 className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
@@ -813,7 +802,6 @@ export function InstructorLessonPanel({
                   visible={memoOpen}
                   reveal={revealMemo}
                   beforeRevealPeer={drawerActive ? onClose : undefined}
-                  onDateTargetChange={recordMemoDate}
                   focusPeerDate={focusPeerDate}
                   onFailureChange={setMemoFailed}
                 />

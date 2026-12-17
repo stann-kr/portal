@@ -2053,7 +2053,8 @@ test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조
     return event.defaultPrevented;
   };
   await type("<p>첫 메모</p>");
-  assert.equal(await key(field, { ctrlKey: true, isComposing: true }), false);
+  assert.equal(await key(field, { ctrlKey: true, isComposing: true }), true);
+  assert.equal(await key(field, { metaKey: true, repeat: true }), true);
   assert.equal(await key(other, { ctrlKey: true }), false);
   assert.equal(await key(field, { key: "Escape" }), false);
   assert.deepEqual(recorded, []);

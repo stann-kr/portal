@@ -24,6 +24,9 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   const [decision, setDecision] = useState<Decision | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [draftFailed, setDraftFailed] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const [queuedNotification, setQueuedNotification] = useState<PaneLeaveRequest | null>(null);
 
   const register = useCallback((check: PaneLeaveCheck) => {
     checks.current.add(check);
@@ -37,23 +40,41 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   }, []);
 
   const ask = useCallback((request: PaneLeaveRequest, travelled = false, retryFrom?: string) => {
-    if (pending.current && !travelled) return true;
+    if (pending.current && !travelled) {
+      if (request.intent === "notification") setQueuedNotification(request);
+      return true;
+    }
     const blockedChecks = blocked(request.intent, request.draftKey);
     if (!blockedChecks.length) return false;
-    for (const check of blockedChecks) {
-      check.flush?.();
-      void check.save?.().catch(() => { /* The editor keeps the save error and the input. */ });
-    }
     const next: Decision = { ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom };
     pending.current = next;
+    setSaving(false);
     setFailed(false);
+    setDraftFailed(false);
+    setInterrupted(false);
     setDecision(next);
+    const attempts = blockedChecks.map((check) => {
+      check.flush?.();
+      return check.save?.();
+    });
+    void Promise.allSettled(attempts).then((results) => {
+      if (pending.current === next && results.some((result) => result.status === "rejected" || result.value === false)) {
+        setFailed(true);
+      }
+    });
     return true;
   }, [blocked]);
 
   useEffect(() => {
     if (!enabled) return;
-    const uninstall = installPaneNavigation(ask);
+    let lastUrl = window.location.href;
+    let previousUrl = lastUrl;
+    const recordLocation = (href: string) => {
+      if (lastUrl === href) return;
+      previousUrl = lastUrl;
+      lastUrl = href;
+    };
+    const uninstall = installPaneNavigation(ask, recordLocation);
     const onLink = (event: MouseEvent) => {
       if (!isProgressNavigationClick(event, window.location)) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -61,16 +82,12 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       event.preventDefault();
       event.stopPropagation();
     };
-    let lastUrl = window.location.href;
     let approvedDestination: string | null = null;
     const { navigation: browserNavigation } = window as Window & { navigation?: BrowserNavigation };
     const onNavigate = (nativeEvent: Event) => {
       const event = nativeEvent as TraversalEvent;
-      if (event.navigationType !== "traverse" || !event.destination.sameDocument || event.hashChange) {
-        if (event.destination?.sameDocument) lastUrl = event.destination.url;
-        return;
-      }
-      if (!browserNavigation || !event.cancelable || !event.destination.key || approvedDestination === event.destination.url) return;
+      if (!browserNavigation || event.navigationType !== "traverse" || !event.destination.sameDocument ||
+          event.hashChange || !event.cancelable || !event.destination.key || approvedDestination === event.destination.url) return;
       const { key, url } = event.destination;
       if (!deferPaneNavigation("route", () => {
         approvedDestination = url;
@@ -80,9 +97,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     };
     const onPop = (event: PopStateEvent) => {
       const next = window.location.href;
-      const from = lastUrl;
-      lastUrl = next;
-      if (!event.isTrusted || from === next) return;
+      // Next may commit the destination before the native traversal event reaches the shell.
+      const from = lastUrl === next ? previousUrl : lastUrl;
+      recordLocation(next);
+      if (!event.isTrusted || from.split("#")[0] === next.split("#")[0]) return;
       if (approvedDestination === next) {
         approvedDestination = null;
         return;
@@ -99,14 +117,14 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     };
     document.addEventListener("click", onLink, true);
     browserNavigation?.addEventListener("navigate", onNavigate);
-    window.addEventListener("popstate", onPop);
+    window.addEventListener("popstate", onPop, true);
     window.addEventListener("beforeunload", onUnload);
     return () => {
       uninstall();
       pending.current = null;
       document.removeEventListener("click", onLink, true);
       browserNavigation?.removeEventListener("navigate", onNavigate);
-      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("popstate", onPop, true);
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [ask, blocked, enabled]);
@@ -124,11 +142,20 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     }
   };
 
+  const finish = (current: Decision) => {
+    pending.current = null;
+    setDecision(null);
+    setSaving(false);
+    if (current.from === window.location.href) replayPaneNavigation(current.run);
+    else setInterrupted(true);
+  };
+
   const confirm = async () => {
     const current = pending.current;
     if (!current || saving) return;
     setSaving(true);
     setFailed(false);
+    setDraftFailed(false);
     try {
       const dirty = blocked(current.intent, current.draftKey);
       await Promise.allSettled(dirty.map((check) => check.save?.()));
@@ -137,13 +164,33 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
         setFailed(true);
         return;
       }
-      pending.current = null;
-      setDecision(null);
-      if (current.from === window.location.href) replayPaneNavigation(current.run);
+      finish(current);
     } finally {
       if (!pending.current || pending.current === current) setSaving(false);
     }
   };
 
-  return { register, decision, saving, failed, cancel, confirm };
+  const leaveWithoutSaving = () => {
+    const current = pending.current;
+    if (!current || saving || !failed || (current.intent === "drafts" && !current.travelled)) return;
+    if (current.intent !== "logout") {
+      const results = blocked(current.intent, current.draftKey).map((check) => check.preserveDraft?.() ?? false);
+      if (results.some((saved) => !saved)) {
+        setDraftFailed(true);
+        return;
+      }
+    }
+    finish(current);
+  };
+
+  const openQueuedNotification = () => {
+    if (!queuedNotification) return;
+    setQueuedNotification(null);
+    if (!deferPaneNavigation("notification", queuedNotification.run)) queuedNotification.run();
+  };
+
+  return {
+    register, decision, saving, failed, draftFailed, interrupted, queuedNotification, cancel, confirm,
+    leaveWithoutSaving, openQueuedNotification, dismissNotification: () => setQueuedNotification(null),
+  };
 }

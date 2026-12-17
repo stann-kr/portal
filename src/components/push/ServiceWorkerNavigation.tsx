@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { canonicalInAppHref } from "@/lib/legacy-dashboard-routes";
 
@@ -26,7 +27,9 @@ export function ServiceWorkerNavigation() {
       const path = safeNotificationPath(data.url);
       if (!path) return;
       // 이미 보낸 알림의 예전 주소는 앱 안에서 먼저 정식 주소로 바꾼다. 서버 redirect를 거치면 hash(`#digging-day-날짜`)를 잃는다.
-      router.push(canonicalInAppHref(path));
+      const navigate = () => router.push(canonicalInAppHref(path));
+      // 답장은 앱이 이동 요청을 맡았다는 뜻이다. 확인 창이 열려도 요청을 이어서 보여 준다.
+      if (!deferPaneNavigation("notification", navigate)) navigate();
       event.ports[0]?.postMessage("navigated");
     };
     container.addEventListener("message", onMessage);

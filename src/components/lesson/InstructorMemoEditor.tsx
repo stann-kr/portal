@@ -180,6 +180,11 @@ function OwnedMemoEditor({
   }, [handleChange]);
   useLayoutEffect(() => { captureLatestRef.current = captureLatest; }, [captureLatest]);
 
+  const preserveDraft = useCallback(() => {
+    captureLatest();
+    return draft.flush();
+  }, [captureLatest, draft]);
+
   const flush = useCallback(() => {
     const latest = captureLatest();
     draft.flush();
@@ -281,6 +286,7 @@ function OwnedMemoEditor({
     latestInput.current = { scope, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved };
   });
 
+  const paneRechecksOnFocus = scope.kind === "date" && Boolean(scope.paneNoteContext);
   useEffect(() => {
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`instructor-memo:${actorId}`);
     channelRef.current = channel;
@@ -307,14 +313,14 @@ function OwnedMemoEditor({
       if (event.data === memoScopeKey(latestInput.current.scope)) void refresh();
     };
     channel?.addEventListener("message", onMessage);
-    window.addEventListener("focus", refresh);
+    if (!paneRechecksOnFocus) window.addEventListener("focus", refresh);
     return () => {
       active = false;
       window.removeEventListener("focus", refresh);
       channel?.close();
       channelRef.current = null;
     };
-  }, [acceptContent, actorId, ownerKey, replaceContent]);
+  }, [acceptContent, actorId, ownerKey, paneRechecksOnFocus, replaceContent]);
 
   useEffect(() => {
     if (initial.version <= serverRef.current.version || pendingSave.current || !draft.loaded || staleDraft || conflict ||
@@ -337,6 +343,7 @@ function OwnedMemoEditor({
       !sameContent(readLatest.current?.() ?? htmlRef.current, acceptedHtmlRef.current)),
     flush,
     save,
+    preserveDraft,
   });
   useBusyNavigationGuard(saving, scoped);
 
@@ -383,11 +390,10 @@ function OwnedMemoEditor({
 
   return (
     <div className="flex flex-col gap-2" onKeyDownCapture={(event) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s" ||
-          event.nativeEvent.isComposing || event.repeat) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
       event.stopPropagation();
-      void save();
+      if (!event.nativeEvent.isComposing && !event.repeat) void save();
     }}>
       {staleDraft ? (
         <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">

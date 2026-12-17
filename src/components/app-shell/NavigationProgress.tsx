@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { guardAppNavigation } from "./panes/pane-navigation";
+import { guardAppNavigation, recordPaneLocation } from "./panes/pane-navigation";
 import { isProgressNavigationClick } from "./navigation-progress";
 
 const START_EVENT = "portal:navigation-start";
@@ -80,6 +80,10 @@ export function NavigationProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const locationKey = `${pathname}?${searchParams?.toString() ?? ""}`;
+  useLayoutEffect(() => {
+    const current = window.location;
+    if (`${current.pathname}?${new URLSearchParams(current.search)}` === locationKey) recordPaneLocation(current.href);
+  }, [locationKey]);
   const [startedAt, setStartedAt] = useState<{ key: string; id: number } | null>(null);
   const [visible, setVisible] = useState(false);
   const locationKeyRef = useRef(locationKey);

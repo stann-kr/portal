@@ -311,6 +311,16 @@ export function PaneHost({ className, fallback, enabled, actorId, onCompactRefer
   return (
     <PaneControlsContext.Provider value={controls}>
       <div ref={host} className={className}>
+        {navigation.interrupted ? (
+          <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p>
+        ) : null}
+        {navigation.queuedNotification && !navigation.decision ? (
+          <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
+            <span role="status">열지 않은 알림이 있습니다.</span>
+            <Button type="button" variant="outline" size="sm" onClick={navigation.openQueuedNotification}>알림 화면 열기</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={navigation.dismissNotification}>알림 이동 닫기</Button>
+          </div>
+        ) : null}
         {state.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{state.notice.message}</p> : null}
         {memo && !attachedMemo ? (
           <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
@@ -417,7 +427,11 @@ export function PaneHost({ className, fallback, enabled, actorId, onCompactRefer
         </div>
       </div>
       {navigation.decision ? <PaneLeavePanel labels={navigation.decision.labels} pending={navigation.saving} failed={navigation.failed}
-        travelled={Boolean(navigation.decision.travelled)} cancel={navigation.cancel} onConfirm={() => void navigation.confirm()} /> : null}
+        draftFailed={navigation.draftFailed} travelled={Boolean(navigation.decision.travelled)}
+        logout={navigation.decision.intent === "logout"}
+        offersLeave={navigation.decision.intent !== "drafts" || Boolean(navigation.decision.travelled)}
+        notificationQueued={Boolean(navigation.queuedNotification)} cancel={navigation.cancel}
+        onConfirm={() => void navigation.confirm()} onLeave={navigation.leaveWithoutSaving} /> : null}
     </PaneControlsContext.Provider>
   );
 }

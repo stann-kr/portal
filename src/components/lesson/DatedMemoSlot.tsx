@@ -37,7 +37,7 @@ export type NoteMemoConfig = {
 type Selection = { studentId: string; kind: "date" | "student"; date: string | null };
 
 export function DatedMemoSlot({
-  config, noteId, anchorStudentId, actorId, visible, reveal, onFailureChange, beforeRevealPeer, onDateTargetChange, focusPeerDate,
+  config, noteId, anchorStudentId, actorId, visible, reveal, onFailureChange, beforeRevealPeer, focusPeerDate,
 }: {
   config: NoteMemoConfig;
   noteId: string | null;
@@ -46,7 +46,6 @@ export function DatedMemoSlot({
   visible: boolean;
   reveal: () => void;
   beforeRevealPeer?: () => void;
-  onDateTargetChange?: (target: { studentId: string; date: string } | null) => void;
   focusPeerDate?: (studentId: string, date: string) => boolean;
   /** 접힌 수업 도구 머리줄에 실패 상태만 알린다(비밀 메모 내용은 넘기지 않는다). */
   onFailureChange?: (failed: boolean) => void;
@@ -173,11 +172,6 @@ export function DatedMemoSlot({
       noteContext: independent ? undefined : context,
     };
   }, [active, context, independent]);
-
-  useLayoutEffect(() => {
-    onDateTargetChange?.(scope?.kind === "date" ? scope : null);
-    return () => onDateTargetChange?.(null);
-  }, [onDateTargetChange, scope]);
 
   const datePending = waitingForHead || candidateChanged || currentDate !== settledDate;
   const paused = active?.kind === "date" && !independent && (datePending || dateChanged || choiceRequired);
