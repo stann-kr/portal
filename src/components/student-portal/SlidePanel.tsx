@@ -212,39 +212,40 @@ function DockedPanel({
   const panelRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusInsideRef = useRef(false);
-  const wasOpenRef = useRef(false);
+  const focusedContent = useRef<{ key?: string } | null>(null);
   const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
   const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
   const label = title ?? "상세 보기";
   const work = useTabLocation();
-  const visible = work?.visible ?? work?.active ?? true;
+  const mayFocus = !work || work.active;
 
   useEffect(() => {
-    if (open && visible) {
-      wasOpenRef.current = true;
+    if (open) {
+      if (!mayFocus || (focusedContent.current && focusedContent.current.key === contentKey)) return;
+      focusedContent.current = { key: contentKey };
       const panel = panelRef.current;
       const active = document.activeElement;
       if (active instanceof HTMLElement && active !== document.body && !panel?.contains(active)) {
         returnFocusRef.current = active;
       }
-      if (panel?.closest("[data-work-calendar-dock]") && (work?.split || window.matchMedia("(max-width: 1279px)").matches)) {
+      if (panel?.closest("[data-work-calendar-dock]") && (panel.closest("[data-work-split]") || window.matchMedia("(max-width: 1279px)").matches)) {
         panel.scrollIntoView?.({ block: "nearest" });
       }
       panel?.focus({ preventScroll: true });
       return;
     }
-    if (open || !wasOpenRef.current) return;
-    wasOpenRef.current = false;
+    if (!focusedContent.current) return;
+    focusedContent.current = null;
     // 패널이 사라지면서 안의 초점이 문서로 빠졌을 때만 연 요소로 돌려준다.
     const target = returnFocusRef.current;
     const active = document.activeElement;
     const focusWasInside = focusInsideRef.current;
     returnFocusRef.current = null;
     focusInsideRef.current = false;
-    if (focusWasInside && target?.isConnected && (!active || active === document.body)) {
+    if (mayFocus && focusWasInside && target?.isConnected && (!active || active === document.body)) {
       target.focus({ preventScroll: true });
     }
-  }, [open, contentKey, visible, work?.split]);
+  }, [open, contentKey, mayFocus]);
 
   if (!open) return null;
 

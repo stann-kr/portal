@@ -8589,6 +8589,31 @@ test("공용 제출 화면은 원문 HTML을 정화하고 재생할 때에만 �
   assert.equal(stopped, 1);
 });
 
+test("열린 일정 패널과 함께 자료를 분할하면 미리보기가 새 작업의 초점을 빼앗지 않는다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  function screen(split: boolean) {
+    return <>
+      <TabLocationContext.Provider value={{ tabId: "work-40", href: "/dashboard/admin?section=schedule",
+        active: !split, visible: true, split, isCurrent: () => !split, rename: () => {} }}>
+        <SlidePanelDock data-work-calendar-dock="">
+          <SlidePanel open docked contentKey="note-one" title="일정 미리보기" onOpenChange={() => {}}>저장본</SlidePanel>
+        </SlidePanelDock>
+      </TabLocationContext.Provider>
+      <button type="button">옆에 연 노트</button>
+    </>;
+  }
+  const root = await render(context, screen(false));
+  assert.equal(browser.document.activeElement?.getAttribute("aria-label"), "일정 미리보기");
+  const preview = browser.document.querySelector('[data-slide-panel="docked"]');
+  await act(async () => {
+    button("옆에 연 노트").focus();
+    root.render(screen(true));
+  });
+  await settle();
+  assert.equal(browser.document.activeElement?.textContent, "옆에 연 노트");
+  assert.equal(browser.document.querySelector('[data-slide-panel="docked"]') === preview, true);
+});
+
 test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하고 수강 종료한 학생과 그 제출을 내린다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
