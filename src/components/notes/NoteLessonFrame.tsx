@@ -1,43 +1,119 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useOptionalPanelPreferences } from "@/components/app-shell/PanelPreferencesProvider";
+import { writePanelPreference } from "@/components/app-shell/panel-preferences";
 import { InstructorLessonPanel, type InstructorLessonPanelProps } from "@/components/lesson/InstructorLessonPanel";
 import { RecordingDock } from "@/components/lesson/RecordingDock";
-import { LessonToolsButton } from "./LessonToolsButton";
+import { cn } from "@/lib/utils";
+import { LessonToolsButton, type LessonToolsHeaderStatus } from "./LessonToolsButton";
 import { LessonColumns } from "./DocumentLayout";
 
-/** 관리자 화면에서만 서버가 넘기는 수업 도구 값. 노트 id는 화면(새 노트·문서)이 정한다. */
-export type NoteInstructorTools = Omit<InstructorLessonPanelProps, "noteId" | "actorId" | "open" | "onClose" | "onOpen">;
+/** 관리자 화면에서만 서버가 넘기는 수업 도구 값. 노트 id와 열림·접기 상태는 화면이 정한다. */
+export type NoteInstructorTools = Omit<
+  InstructorLessonPanelProps,
+  | "noteId"
+  | "actorId"
+  | "noteContainerRef"
+  | "panelId"
+  | "open"
+  | "desktopFolded"
+  | "isXl"
+  | "liveBarFolded"
+  | "onClose"
+  | "onOpen"
+  | "onFoldDesktop"
+  | "onUnfoldDesktop"
+  | "onFoldLiveBar"
+  | "onReturnFocus"
+  | "onStatusChange"
+>;
 
-/** 위쪽 막대에 둘 "수업 도구" 버튼. 넓은 화면은 패널이 늘 옆에 있어 좁은 화면에만 보인다. */
+/** 위쪽 막대에 둘 "수업 도구" 버튼. 넓은 화면은 0px 접기/펼치기, 중간·좁은 화면은 서랍을 연다. */
 export type NoteLessonToolsButton = (size: "touch" | "sm") => ReactNode;
+
+const XL_MEDIA_QUERY = "(min-width: 80rem)";
+
+function subscribeIsXl(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(XL_MEDIA_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function readIsXl(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+  return window.matchMedia(XL_MEDIA_QUERY).matches;
+}
+
+const readIsXlServer = () => true;
 
 /**
  * 노트 편집 화면(새 노트·문서) 옆에 관리자 수업 도구(타이머·비밀 메모)를 두고,
  * 누구에게나 본문의 녹음 링크로 [시점] 재생 칸을 보인다.
+ * 넓은 화면(xl) 접기 선호와 좁은·중간 화면 서랍 열림을 분리해 기기 선호가 섞이지 않게 한다.
  */
 export function NoteLessonFrame({
   noteId,
   actorId,
   instructor,
+  initialToolsFolded = false,
   children,
 }: {
   /** null이면 아직 만들지 않은 새 노트다. */
   noteId: string | null;
   actorId: string;
   instructor?: NoteInstructorTools;
+  /** PanelPreferencesProvider 밖 단독 렌더 시 초기 오른쪽 접기 상태. */
+  initialToolsFolded?: boolean;
   children: (toolsButton: NoteLessonToolsButton) => ReactNode;
 }) {
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const panelPreferences = useOptionalPanelPreferences();
+  const [localToolsFolded, setLocalToolsFolded] = useState(initialToolsFolded);
+  const desktopFolded = panelPreferences ? panelPreferences.toolsFolded : localToolsFolded;
+  const setDesktopFolded = useCallback((folded: boolean) => {
+    if (panelPreferences) {
+      panelPreferences.setToolsFolded(folded);
+      return;
+    }
+    setLocalToolsFolded(folded);
+    writePanelPreference("toolsFolded", folded);
+  }, [panelPreferences]);
+  const toggleDesktopFolded = useCallback(() => {
+    if (panelPreferences) {
+      panelPreferences.toggleToolsFolded();
+      return;
+    }
+    setLocalToolsFolded((previous) => {
+      const next = !previous;
+      writePanelPreference("toolsFolded", next);
+      return next;
+    });
+  }, [panelPreferences]);
+
+  // 좁은·중간 화면 서랍 열림과 하단 라이브 막대 접기는 화면 진입마다 초기화하며 기기 쿠키에 쓰지 않는다.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [liveBarFolded, setLiveBarFolded] = useState(false);
+  const [toolsStatus, setToolsStatus] = useState<LessonToolsHeaderStatus>({ timerRunning: false, memoFailed: false });
+  const isXl = useSyncExternalStore(subscribeIsXl, readIsXl, readIsXlServer);
+  const panelId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const smButtonRef = useRef<HTMLButtonElement>(null);
+  const touchButtonRef = useRef<HTMLButtonElement>(null);
   const hasTools = Boolean(instructor);
 
   // 태그·안내 줄·기기 안전 영역이 바뀌면 본문 여백과 녹음 칸을 같은 실측 높이만큼 올린다.
+  // 라이브 막대를 접었거나 숨겼으면 여백을 0으로 돌려 본문 끝 빈 공간을 남기지 않는다.
   useEffect(() => {
     const frame = frameRef.current;
-    const bar = frame?.querySelector<HTMLElement>(".lesson-live-bar");
-    if (!hasTools || !frame || !bar || typeof ResizeObserver === "undefined") return;
+    if (!hasTools || !frame) return;
+    if (liveBarFolded) {
+      frame.style.setProperty("--lesson-live-height", "0px");
+      return;
+    }
+    const bar = frame.querySelector<HTMLElement>(".lesson-live-bar");
+    if (!bar || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       if (bar.offsetHeight) frame.style.setProperty("--lesson-live-height", `${bar.offsetHeight}px`);
     };
@@ -45,23 +121,87 @@ export function NoteLessonFrame({
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     return () => observer.disconnect();
-  }, [hasTools]);
+  }, [hasTools, liveBarFolded]);
+
+  const focusToggleButton = useCallback(() => {
+    const candidates = [smButtonRef.current, touchButtonRef.current].filter((el): el is HTMLButtonElement => Boolean(el?.isConnected));
+    const visible = candidates.find((el) => {
+      if (el.closest("[hidden], [inert]")) return false;
+      if (el.offsetParent !== null) return true;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0;
+    }) ?? candidates[0];
+    visible?.focus({ preventScroll: true });
+  }, []);
+
+  const handleToggle = useCallback((size: "touch" | "sm") => {
+    if (size === "touch" || !isXl) {
+      setDrawerOpen((open) => {
+        const next = !open;
+        if (next) setLiveBarFolded(false);
+        return next;
+      });
+      return;
+    }
+    toggleDesktopFolded();
+  }, [isXl, toggleDesktopFolded]);
+
+  const handleStatusChange = useCallback((next: LessonToolsHeaderStatus) => {
+    setToolsStatus((previous) => (
+      previous.timerRunning === next.timerRunning && previous.memoFailed === next.memoFailed ? previous : next
+    ));
+  }, []);
+
+  const panelVisible = isXl ? !desktopFolded : drawerOpen;
+  const drawerBlocking = hasTools && !isXl && drawerOpen;
+  const frameStyle = { "--lesson-panel-width": desktopFolded ? "0px" : "340px" } as CSSProperties;
 
   const toolsButton: NoteLessonToolsButton = (size) => instructor ? (
-    <LessonToolsButton size={size} open={toolsOpen} onToggle={() => setToolsOpen((open) => !open)} />
+    <LessonToolsButton
+      ref={size === "touch" ? touchButtonRef : smButtonRef}
+      size={size}
+      open={size === "touch" ? drawerOpen : panelVisible}
+      controls={panelId}
+      status={toolsStatus}
+      onToggle={() => handleToggle(size)}
+    />
   ) : null;
+
   return (
-    <div ref={frameRef} className="contents [--lesson-live-height:7rem] touch:[--lesson-live-height:8.125rem]">
+    <div
+      ref={frameRef}
+      style={frameStyle}
+      data-lesson-tools-fold={desktopFolded ? "folded" : "open"}
+      className="contents [--lesson-live-height:7rem] touch:[--lesson-live-height:8.125rem]"
+    >
       <LessonColumns
         contentRef={contentRef}
+        liveBarVisible={hasTools && !liveBarFolded}
+        contentInert={drawerBlocking}
         tools={instructor ? (
           <InstructorLessonPanel
             {...instructor}
             noteId={noteId}
             actorId={actorId}
-            open={toolsOpen}
-            onClose={() => setToolsOpen(false)}
-            onOpen={() => setToolsOpen(true)}
+            noteContainerRef={contentRef}
+            panelId={panelId}
+            open={drawerOpen}
+            desktopFolded={desktopFolded}
+            isXl={isXl}
+            liveBarFolded={liveBarFolded}
+            onClose={() => setDrawerOpen(false)}
+            onOpen={() => {
+              setLiveBarFolded(false);
+              setDrawerOpen(true);
+            }}
+            onFoldDesktop={() => setDesktopFolded(true)}
+            onUnfoldDesktop={() => setDesktopFolded(false)}
+            onFoldLiveBar={() => {
+              setLiveBarFolded(true);
+              focusToggleButton();
+            }}
+            onReturnFocus={focusToggleButton}
+            onStatusChange={handleStatusChange}
           />
         ) : null}
       >
@@ -71,7 +211,10 @@ export function NoteLessonFrame({
       <RecordingDock
         rootRef={contentRef}
         className={instructor
-          ? "lesson-recording-dock-above-bar bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))] md:bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))] xl:bottom-[calc(1.25rem+var(--mini-player-offset,0px))] xl:pr-[360px]"
+          ? cn(
+              !liveBarFolded && "lesson-recording-dock-above-bar bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))] md:bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))]",
+              "xl:bottom-[calc(1.25rem+var(--mini-player-offset,0px))] xl:pr-[calc(1.25rem+var(--lesson-panel-width))]",
+            )
           : undefined}
       />
     </div>

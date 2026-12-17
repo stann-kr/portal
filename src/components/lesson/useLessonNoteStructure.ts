@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
 import { lessonTargetEditor } from "./lesson-insert";
 import { EMPTY_LESSON_STRUCTURE, readLessonStructure, type LessonStructure } from "./lesson-structure";
@@ -22,11 +22,14 @@ function subscribeNoteEditor(onChange: () => void): () => void {
   };
 }
 
-const readNoteEditor = () => lessonTargetEditor(document, "note");
 const readNoEditor = () => null;
 
 /** 화면의 노트 편집기(수업 도구가 세트 구조를 넣을 곳). 아직 없거나 읽기 전용이면 null. */
-export function useLessonNoteEditor(): Editor | null {
+export function useLessonNoteEditor(rootRef?: RefObject<ParentNode | null>): Editor | null {
+  const readNoteEditor = useCallback(
+    () => lessonTargetEditor(rootRef?.current ?? document, "note"),
+    [rootRef],
+  );
   return useSyncExternalStore(subscribeNoteEditor, readNoteEditor, readNoEditor);
 }
 

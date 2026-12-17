@@ -37,7 +37,7 @@ export type NoteMemoConfig = {
 type Selection = { studentId: string; kind: "date" | "student"; date: string | null };
 
 export function DatedMemoSlot({
-  config, noteId, anchorStudentId, actorId, visible, reveal,
+  config, noteId, anchorStudentId, actorId, visible, reveal, onFailureChange,
 }: {
   config: NoteMemoConfig;
   noteId: string | null;
@@ -45,6 +45,8 @@ export function DatedMemoSlot({
   actorId: string;
   visible: boolean;
   reveal: () => void;
+  /** 접힌 수업 도구 머리줄에 실패 상태만 알린다(비밀 메모 내용은 넘기지 않는다). */
+  onFailureChange?: (failed: boolean) => void;
 }) {
   const { groupId, members, dateState } = config;
   const [head, setHead] = useState(config.initialHead ?? null);
@@ -58,6 +60,16 @@ export function DatedMemoSlot({
   const [switchError, setSwitchError] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [activity, setActivity] = useState<MemoEditorActivity>("idle");
+  const onFailureChangeRef = useRef(onFailureChange);
+  useEffect(() => {
+    onFailureChangeRef.current = onFailureChange;
+  }, [onFailureChange]);
+  useEffect(() => {
+    onFailureChangeRef.current?.(activity === "error" || activity === "conflict");
+  }, [activity]);
+  useEffect(() => () => {
+    onFailureChangeRef.current?.(false);
+  }, []);
   const blocked = activity !== "idle";
   const [merging, setMerging] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
