@@ -55,14 +55,14 @@ export const STATUS_TONE_DOT_CLASS_NAMES: Record<PortalStatusTone, string> = {
   info: "bg-foreground",
 };
 
-/** 면·선·글자를 모두 칠하는 이전 칩 모양. 상태 전환 버튼처럼 눌린 상태를 면으로 보여야 하는 곳에서만 쓴다. */
+/** 면·글자를 칠하는 이전 칩 모양. 상태 전환 버튼처럼 눌린 상태를 면으로 보여야 하는 곳에서만 쓴다. */
 export const STATUS_TONE_CLASS_NAMES: Record<PortalStatusTone, string> = {
-  neutral: "border-border bg-muted text-muted-foreground",
-  accent: "border-primary/20 bg-accent text-accent-foreground",
-  success: "border-success/20 bg-success-muted text-success",
-  warning: "border-warning/20 bg-warning-muted text-warning",
-  destructive: "border-destructive/20 bg-destructive-muted text-destructive",
-  info: "border-info/20 bg-info-muted text-info",
+  neutral: "bg-muted text-muted-foreground",
+  accent: "bg-accent text-accent-foreground",
+  success: "bg-success-muted text-success",
+  warning: "bg-warning-muted text-warning",
+  destructive: "bg-destructive-muted text-destructive",
+  info: "bg-info-muted text-info",
 };
 
 /** 제출 검토 상태(getSubmissionReviewStatus)를 상태 배지로 옮긴다. */

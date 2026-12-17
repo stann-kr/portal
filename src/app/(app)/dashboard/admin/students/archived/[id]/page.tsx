@@ -193,8 +193,7 @@ export default async function ArchivedStudentDetailPage({
                   <ArchivedRecordRow key={thread.id} title={thread.title} meta={dot(thread.createdAt)}>
                     <ul
                       aria-label="질문과 답변"
-                      // 펼친 칸이 아래 줄을 그으므로 마지막 답변은 줄을 긋지 않는다.
-                      className="flex flex-col [&>li:first-child]:pt-0 [&>li:last-child]:border-b-0 [&>li:last-child]:pb-0"
+                      className="flex flex-col [&>li:first-child]:pt-0 [&>li:last-child]:pb-0"
                     >
                       {thread.replies.map((reply) => (
                         <ReplyCard key={reply.id} reply={reply} />

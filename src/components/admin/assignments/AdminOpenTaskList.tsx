@@ -62,7 +62,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="portal-menu z-50 w-40 bg-background p-1 shadow-floating"
+          className="portal-menu z-50 w-40 bg-surface-elevated p-1 shadow-floating"
           onCloseAutoFocus={(event) => {
             // 메뉴의 초점 복귀가 끝날 때 확인을 연다. 취소·Esc는 더 보기로 돌아간다.
             if (confirmOnClose.current && triggerRef.current) {

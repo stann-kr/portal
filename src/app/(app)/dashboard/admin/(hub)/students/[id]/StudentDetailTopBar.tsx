@@ -51,7 +51,7 @@ export function StudentDetailTopBar({
           sideOffset={4}
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu w-56 rounded-lg border border-border bg-background p-1 shadow-floating"
+          className="portal-menu w-56 bg-surface-elevated p-1 shadow-floating"
         >
           {onOverview ? (
             <DropdownMenu.Item asChild className={ITEM_CLASS}>

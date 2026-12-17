@@ -61,11 +61,12 @@
   /* 시트·서랍 뒤 화면을 32% 어둡게 */
   --color-scrim: rgb(31 30 26 / 0.32);
 
-  --color-success: #0b7a6e;
-  --color-success-muted: #e7f5f3;
-  --color-warning: #8a5a00;
-  --color-warning-muted: #f8f0dc;
-  --color-warning-border: #e3cf9f;
+  /* 패밀리룩: 성공은 초록 대신 글자색 + 줄 톤, 경고는 위험과 같은 호박색 계열. */
+  --color-success: #1f1e1a;
+  --color-success-muted: #efeae0;
+  --color-warning: #7f5200;
+  --color-warning-muted: #f6ecd8;
+  --color-warning-border: #d8bf8a;
   /* 지우기·오류: 호박색(빨강 아님). 채운 버튼 글자는 바탕색. */
   --color-destructive: #7f5200;
   --color-destructive-foreground: #fcfbf7;
@@ -206,11 +207,11 @@
     --color-switch-off: #3d3b37;
     --color-ring: #edebe6;
     --color-scrim: rgb(0 0 0 / 0.5);
-    --color-success: #34c3b0;
-    --color-success-muted: #10302c;
-    --color-warning: #e7b765;
-    --color-warning-muted: #2a2112;
-    --color-warning-border: #5a4520;
+    --color-success: #edebe6;
+    --color-success-muted: #1c1b19;
+    --color-warning: #e0a040;
+    --color-warning-muted: #271e10;
+    --color-warning-border: #5a4214;
     --color-destructive: #e0a040;
     --color-destructive-foreground: #0a0a0a;
     --color-destructive-muted: #271e10;
@@ -283,11 +284,11 @@
   --color-switch-off: #3d3b37;
   --color-ring: #edebe6;
   --color-scrim: rgb(0 0 0 / 0.5);
-  --color-success: #34c3b0;
-  --color-success-muted: #10302c;
-  --color-warning: #e7b765;
-  --color-warning-muted: #2a2112;
-  --color-warning-border: #5a4520;
+  --color-success: #edebe6;
+  --color-success-muted: #1c1b19;
+  --color-warning: #e0a040;
+  --color-warning-muted: #271e10;
+  --color-warning-border: #5a4214;
   --color-destructive: #e0a040;
   --color-destructive-foreground: #0a0a0a;
   --color-destructive-muted: #271e10;

@@ -99,10 +99,10 @@ export function AccountMenu({
             collisionPadding={12}
             onCloseAutoFocus={handleCloseAutoFocus}
             style={{ zIndex: "var(--z-dropdown)" }}
-            className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-1 shadow-floating"
+            className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain bg-surface-elevated p-1 shadow-floating"
           >
             <ThemeModeMenuGroup size={size} />
-            <DropdownMenu.Separator className="mx-0 my-1 h-px bg-muted" />
+            <DropdownMenu.Separator className="mx-0 my-1 h-1" />
             {isAdmin ? (
               <DropdownMenu.Item asChild className={ITEM_CLASS}>
                 <Link href={ADMIN_OPERATIONS_HREF}>
@@ -135,7 +135,7 @@ export function AccountMenu({
                 계정 삭제
               </DropdownMenu.Item>
             ) : null}
-            <DropdownMenu.Separator className="mx-0 my-1 h-px bg-muted" />
+            <DropdownMenu.Separator className="mx-0 my-1 h-1" />
             <DropdownMenu.Item className={cn(ITEM_CLASS, "data-[disabled]:opacity-50")} disabled={logout.pending} onSelect={() => choose("logout")}>
               {logout.pending ? (
                 <ButtonSpinner className="size-4 text-secondary-foreground" />

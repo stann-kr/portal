@@ -162,3 +162,17 @@ test("판별 누름 톤: 줄 hover는 바탕·줄무늬와, 키는 판과, 키 h
   assert.match(css, /@utility press-row \{/);
   assert.match(css, /@utility bg-row \{ --plate-hi: var\(--plate2-hi\);/);
 });
+
+test("패밀리룩 잔재: 성공은 초록 대신 글자색, 경고는 위험과 같은 호박색, 떠 있는 상자는 테두리·포커스 띠 없이 그 화면 모드의 그림자", () => {
+  const blocks = [blockBody(css, "@theme"), blockBody(css, ':root:not([data-theme="light"])'), blockBody(css, ':root[data-theme="dark"]')];
+  for (const block of blocks) {
+    const tokens = new Map([...block.matchAll(/(--color-[a-z-]+):\s*(#[0-9a-f]{6})/giu)].map((m) => [m[1], m[2].toLowerCase()]));
+    assert.ok(tokens.has("--color-success") && tokens.has("--color-foreground"));
+    assert.equal(tokens.get("--color-success"), tokens.get("--color-foreground"));
+    assert.equal(tokens.get("--color-warning"), tokens.get("--color-destructive"));
+    assert.equal(tokens.get("--color-warning-muted"), tokens.get("--color-destructive-muted"));
+  }
+  const overlay = readFileSync(join(process.cwd(), "src", "components", "ui", "overlay-motion.css"), "utf8");
+  assert.match(overlay, /\.portal-dialog \{[^}]*--tw-shadow: var\(--shadow-floating\)/u);
+  assert.match(overlay, /\.portal-dialog:focus-visible \{[^}]*outline: none;[^}]*--tw-ring-offset-shadow: 0 0 #0000/u);
+});
