@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useOptionalPanelPreferences } from "@/components/app-shell/PanelPreferencesProvider";
 import { writePanelPreference } from "@/components/app-shell/panel-preferences";
+import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { InstructorLessonPanel, type InstructorLessonPanelProps } from "@/components/lesson/InstructorLessonPanel";
 import { RecordingDock } from "@/components/lesson/RecordingDock";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ export type NoteInstructorTools = Omit<
   | "open"
   | "desktopFolded"
   | "isXl"
+  | "paneSplit"
   | "liveBarFolded"
   | "onClose"
   | "onOpen"
@@ -95,7 +97,10 @@ export function NoteLessonFrame({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [liveBarFolded, setLiveBarFolded] = useState(false);
   const [toolsStatus, setToolsStatus] = useState<LessonToolsHeaderStatus>({ timerRunning: false, memoFailed: false });
-  const isXl = useSyncExternalStore(subscribeIsXl, readIsXl, readIsXlServer);
+  const viewportIsXl = useSyncExternalStore(subscribeIsXl, readIsXl, readIsXlServer);
+  const paneSplit = usePaneControls()?.split ?? false;
+  const isXl = viewportIsXl && !paneSplit;
+  const liveBarHidden = liveBarFolded || paneSplit;
   const panelId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -108,7 +113,7 @@ export function NoteLessonFrame({
   useEffect(() => {
     const frame = frameRef.current;
     if (!hasTools || !frame) return;
-    if (liveBarFolded) {
+    if (liveBarHidden) {
       frame.style.setProperty("--lesson-live-height", "0px");
       return;
     }
@@ -121,7 +126,7 @@ export function NoteLessonFrame({
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     return () => observer.disconnect();
-  }, [hasTools, liveBarFolded]);
+  }, [hasTools, liveBarHidden]);
 
   const focusToggleButton = useCallback(() => {
     const candidates = [smButtonRef.current, touchButtonRef.current].filter((el): el is HTMLButtonElement => Boolean(el?.isConnected));
@@ -154,7 +159,7 @@ export function NoteLessonFrame({
 
   const panelVisible = isXl ? !desktopFolded : drawerOpen;
   const drawerBlocking = hasTools && !isXl && drawerOpen;
-  const frameStyle = { "--lesson-panel-width": desktopFolded ? "0px" : "340px" } as CSSProperties;
+  const frameStyle = { "--lesson-panel-width": desktopFolded || paneSplit ? "0px" : "340px" } as CSSProperties;
 
   const toolsButton: NoteLessonToolsButton = (size) => instructor ? (
     <LessonToolsButton
@@ -176,19 +181,20 @@ export function NoteLessonFrame({
     >
       <LessonColumns
         contentRef={contentRef}
-        liveBarVisible={hasTools && !liveBarFolded}
+        liveBarVisible={hasTools && !liveBarHidden}
         contentInert={drawerBlocking}
         tools={instructor ? (
           <InstructorLessonPanel
             {...instructor}
             noteId={noteId}
             actorId={actorId}
-            noteContainerRef={contentRef}
+            noteContainerRef={frameRef}
             panelId={panelId}
             open={drawerOpen}
             desktopFolded={desktopFolded}
             isXl={isXl}
-            liveBarFolded={liveBarFolded}
+            paneSplit={paneSplit}
+            liveBarFolded={liveBarHidden}
             onClose={() => setDrawerOpen(false)}
             onOpen={() => {
               setLiveBarFolded(false);
@@ -212,7 +218,7 @@ export function NoteLessonFrame({
         rootRef={contentRef}
         className={instructor
           ? cn(
-              !liveBarFolded && "lesson-recording-dock-above-bar bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))] md:bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))]",
+              !liveBarHidden && "lesson-recording-dock-above-bar bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))] md:bottom-[calc(var(--lesson-live-height)+0.5rem+var(--mini-player-offset,0px))]",
               "xl:bottom-[calc(1.25rem+var(--mini-player-offset,0px))] xl:pr-[calc(1.25rem+var(--lesson-panel-width))]",
             )
           : undefined}

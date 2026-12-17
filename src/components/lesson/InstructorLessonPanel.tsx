@@ -41,14 +41,16 @@ export type InstructorLessonPanelProps = {
   studentAccess?: { readOnly: boolean } | null;
   /** 패널 영역 ID(머리줄 '수업 도구' 키의 aria-controls 대상). */
   panelId?: string;
-  /** 현재 노트 본문 영역 ref(서랍이 열려 배경을 막아도 이 노트의 편집기를 명시적으로 가리킨다). */
-  noteContainerRef?: RefObject<HTMLElement | null>;
+  /** 편집 중인 노트와 수업 도구를 감싼 루트. 시점 탐색과 키 입력의 범위를 한정한다. */
+  noteContainerRef: RefObject<HTMLElement | null>;
   /** 좁은·중간 화면에서 서랍으로 열려 있는지. */
   open: boolean;
   /** 넓은 화면(xl)에서 0px로 접혀 있는지. */
   desktopFolded?: boolean;
   /** 현재 뷰포트가 xl 이상인지(넓은 화면 접기 vs 서랍 판정). */
   isXl?: boolean;
+  /** 지난 노트를 나란히 볼 때는 넓은 뷰포트에서도 서랍으로 연다. */
+  paneSplit?: boolean;
   /** 좁은·중간 화면 하단 라이브 막대를 접었는지. */
   liveBarFolded?: boolean;
   onClose: () => void;
@@ -143,6 +145,7 @@ export function InstructorLessonPanel({
   open,
   desktopFolded = false,
   isXl = true,
+  paneSplit = false,
   liveBarFolded = false,
   onClose,
   onOpen,
@@ -281,6 +284,8 @@ export function InstructorLessonPanel({
 
   // 시점·구간 찍기는 마지막으로 실제 편집 초점을 둔 편집기(공유 노트 또는 특정 메모 범위)에 넣는다.
   useEffect(() => {
+    const root = noteContainerRef.current;
+    if (!root) return;
     const remember = (event: FocusEvent) => {
       const element = event.target instanceof Element ? event.target : null;
       const privateMemo = element?.closest<HTMLElement>("[data-private-memo-editor]");
@@ -299,9 +304,9 @@ export function InstructorLessonPanel({
         setStampTarget({ kind: "memo", scopeKey: null, label: "메모" });
       }
     };
-    document.addEventListener("focusin", remember);
-    return () => document.removeEventListener("focusin", remember);
-  }, []);
+    root.addEventListener("focusin", remember);
+    return () => root.removeEventListener("focusin", remember);
+  }, [noteContainerRef]);
 
   const targetLabel = (target: LockedRangeTarget): string => (target.kind === "note" ? "노트" : target.label);
 
@@ -361,7 +366,8 @@ export function InstructorLessonPanel({
       insertLessonLine(target, text);
       return true;
     }
-    const target = editor ?? lessonTargetEditor(noteContainerRef?.current ?? document, "note");
+    const root = noteContainerRef.current;
+    const target = editor ?? (root ? lessonTargetEditor(root, "note") : null);
     if (!target || target.isDestroyed || !target.isEditable) {
       setNotice("노트 편집기가 아직 준비되지 않았습니다.");
       return false;
@@ -441,6 +447,8 @@ export function InstructorLessonPanel({
   });
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
+      const root = noteContainerRef.current;
+      if (!(event.target instanceof Node) || !root?.contains(event.target) || root.closest("[inert]")) return;
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
       // 비공개 메모 편집 중에는 공유 노트 전용 단축키(Alt+N/F/M)가 초점을 옮기지 않게 일반 입력에 맡긴다.
       const sharedNoteCommand = event.code === SHORTCUTS.next || event.code === SHORTCUTS.song || event.code === SHORTCUTS.transition;
@@ -459,7 +467,7 @@ export function InstructorLessonPanel({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, []);
+  }, [noteContainerRef]);
 
   const clock = timer.started ? (
     <span role="timer" aria-label="믹스 시간" className="inline-flex items-center gap-1.5 font-mono tabular-nums">
@@ -484,9 +492,11 @@ export function InstructorLessonPanel({
   ));
 
   // CSS xl:flex가 hidden 속성을 덮지 않도록 desktopFolded일 때는 xl:flex를 붙이지 않는다.
-  const asideDisplayClass = desktopFolded
-    ? open ? "flex xl:hidden" : "hidden"
-    : open ? "flex" : "hidden xl:flex";
+  const asideDisplayClass = cn(
+    open ? "flex" : "hidden",
+    !paneSplit && desktopFolded && open && "xl:hidden",
+    !paneSplit && !desktopFolded && !open && "xl:flex",
+  );
 
   const handleAsideKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!drawerActive) return;
@@ -524,7 +534,7 @@ export function InstructorLessonPanel({
         <div
           aria-hidden="true"
           data-lesson-drawer-backdrop=""
-          className="portal-backdrop fixed inset-0 z-30 bg-scrim xl:hidden"
+          className={cn("portal-backdrop fixed inset-0 z-30 bg-scrim", !paneSplit && "xl:hidden")}
           onClick={onClose}
         />
       ) : null}
@@ -561,8 +571,8 @@ export function InstructorLessonPanel({
           "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-sheet md:shadow-overlay",
           "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px]",
           // 넓은 화면 고정 칸은 미니 플레이어가 켜져 있으면 그 높이만큼 짧아져 끝 줄이 가려지지 않는다.
-          "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
-          LESSON_PANEL_WIDTH,
+          !paneSplit && "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
+          !paneSplit && LESSON_PANEL_WIDTH,
           asideDisplayClass,
         )}
       >
@@ -586,7 +596,7 @@ export function InstructorLessonPanel({
             />
           ) : null}
           {!isXl ? (
-            <Button type="button" variant="ghost" size="icon" data-panel-dismiss="" className="xl:hidden" onClick={onClose} aria-label="수업 도구 닫기">
+            <Button type="button" variant="ghost" size="icon" data-panel-dismiss="" className={paneSplit ? undefined : "xl:hidden"} onClick={onClose} aria-label="수업 도구 닫기">
               <X className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </Button>
           ) : null}

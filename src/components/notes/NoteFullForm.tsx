@@ -20,6 +20,7 @@ import { DeleteNoteButton } from "./DeleteNoteButton";
 import { NoteEditorForm } from "./NoteEditorForm";
 import { NoteLessonFrame, type NoteInstructorTools } from "./NoteLessonFrame";
 import { formatNoteUpdated } from "./note-display";
+import { NoteReferenceButton } from "./NoteReferencePicker";
 
 interface NoteFullFormProps {
   /** createPrivateNote.bind(null, studentId) */
@@ -126,9 +127,17 @@ export function NoteFullForm({
           document={{
             authorName,
             updatedLabel,
-            header: groupLocation ? (
-              <NoteGroupShareLine>{groupNoteShareLine(groupLocation, { id: actorId, isAdmin: viewerIsAdmin })}</NoteGroupShareLine>
-            ) : null,
+            header: <>
+              {viewerIsAdmin ? (
+                <div>
+                  <NoteReferenceButton
+                    source={createdId ? { kind: "note", noteId: createdId } : { kind: "new", studentId, groupId: groupLocation?.id ?? null }}
+                    scopeKey={JSON.stringify([studentId, groupLocation?.id ?? null])}
+                  />
+                </div>
+              ) : null}
+              {groupLocation ? <NoteGroupShareLine>{groupNoteShareLine(groupLocation, { id: actorId, isAdmin: viewerIsAdmin })}</NoteGroupShareLine> : null}
+            </>,
             renderExtraProperties: ({ noteId }) => (group && !noteId ? (
               <NoteProperty icon={FolderOpen} label="저장 위치" tall>
                 {/* 동그란 라디오 대신 두 칸 키, 고른 칸을 뒤집는다(라디오는 읽기 프로그램·키보드용으로 남긴다). */}

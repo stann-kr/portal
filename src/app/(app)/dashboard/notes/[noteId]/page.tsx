@@ -150,6 +150,7 @@ export default async function NotePage({
         groupShareLine={groupShareLine}
         canTrash={canManageLifecycle}
         studentViews={studentViews}
+        canOpenReference={session.user.role === "admin"}
       />
       </>
     );

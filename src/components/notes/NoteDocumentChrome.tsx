@@ -16,9 +16,9 @@ export const NOTE_TOPBAR_BUTTON =
 /** 넓은 화면 문서 위쪽 52px 줄: 왼쪽 위치(또는 돌아가기), 오른쪽 저장 상태와 문서 조작. 좁은 화면은 셸 위쪽 막대가 맡는다. */
 export function NoteDocumentStrip({ start, children }: { start: ReactNode; children?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 hidden h-[52px] items-center justify-between gap-3 bg-panel px-6 md:flex">
+    <div data-note-strip="" className="sticky top-0 z-20 hidden h-[52px] items-center justify-between gap-3 bg-panel px-6 md:flex">
       <div className="flex min-w-0 items-center">{start}</div>
-      <div className="flex shrink-0 items-center gap-1 touch:gap-2">{children}</div>
+      <div data-note-strip-actions="" className="flex shrink-0 items-center gap-1 touch:gap-2">{children}</div>
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function NoteDocumentBody({ children, as: Element = "div", className }: {
   className?: string;
 }) {
   return (
-    <div className="flex justify-center px-5 pb-8 pt-6 [--editor-bleed:1.25rem] [--editor-sticky-top:var(--app-topbar-height)] md:px-[clamp(20px,3vw,32px)] md:pb-24 md:pt-[72px] md:[--editor-sticky-top:3.25rem]">
+    <div className="flex justify-center px-5 pb-8 pt-6 [--editor-bleed:1.25rem] [--editor-sticky-top:var(--app-topbar-height)] md:px-[clamp(20px,3vw,32px)] md:pb-24 md:pt-[72px] md:[--editor-sticky-top:var(--note-strip-height,3.25rem)]">
       <Element className={cn("flex w-full min-w-0 max-w-[720px] flex-col gap-4 md:gap-6", className)}>{children}</Element>
     </div>
   );

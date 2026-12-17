@@ -43,7 +43,7 @@ export function NewNoteStrip({ returnTo, busy, status, spaceLabel, tools, trashH
   trashHref?: string;
 }) {
   return (
-    <div className="flex h-11 items-center justify-between gap-3 bg-panel px-5 md:sticky md:top-0 md:z-20 md:h-[52px] md:px-6">
+    <div data-note-strip="" className="flex h-11 items-center justify-between gap-3 bg-panel px-5 md:sticky md:top-0 md:z-20 md:h-[52px] md:px-6">
       <Link
         href={returnTo ?? "/dashboard"}
         prefetch={returnTo ? undefined : false}
@@ -60,7 +60,7 @@ export function NewNoteStrip({ returnTo, busy, status, spaceLabel, tools, trashH
         <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
         돌아가기
       </Link>
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-3 md:flex-none md:justify-end">
+      <div data-note-strip-actions="" className="flex min-w-0 flex-1 items-center justify-between gap-3 md:flex-none md:justify-end">
         {status}
         <div className="flex shrink-0 items-center gap-3">
           {spaceLabel ? <p className="hidden text-xs text-muted-foreground md:block">{spaceLabel}</p> : null}

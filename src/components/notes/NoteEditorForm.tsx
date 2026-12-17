@@ -525,6 +525,24 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   useDocumentTitleHeight(titleRef, title);
 
   const created = noteId !== null;
+  const hasDocumentLayout = Boolean(documentLayout);
+  useLayoutEffect(() => {
+    if (!hasDocumentLayout || typeof ResizeObserver === "undefined") return;
+    const form = formRef.current;
+    const strip = form?.querySelector<HTMLElement>("[data-note-strip]");
+    if (!form || !strip) return;
+    const measure = () => {
+      const height = strip.getBoundingClientRect().height;
+      if (height > 0) form.style.setProperty("--note-strip-height", `${height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => {
+      observer.disconnect();
+      form.style.removeProperty("--note-strip-height");
+    };
+  }, [hasDocumentLayout, created]);
   // 권한이 없어졌으면(로그아웃·권한 회수)·휴지통이면 입력을 받지 않는다(보낼 곳이 없어 사라진다). 같은 편집기를 그 자리에서 잠근다.
   // 연결 중·오프라인·동기화 중에는 잠그지 않는다(이 기기에 쌓였다가 연결되면 전송된다).
   const denied = collab.status === "denied";

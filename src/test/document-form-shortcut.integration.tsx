@@ -1950,7 +1950,7 @@ test("비공개 메모의 Alt+N/F/M은 포커스를 지키고 접힌 메모의 �
   try {
     await harness.rerender(<>
       <div key="note" data-shared-note />
-      <InstructorLessonPanel noteId={null} studentId="qa-s" actorId="qa-admin-shortcuts" open onClose={() => {}} onOpen={() => {}}
+      <InstructorLessonPanel noteId={null} studentId="qa-s" actorId="qa-admin-shortcuts" noteContainerRef={{ current: harness.container }} open onClose={() => {}} onOpen={() => {}}
         memo={{ groupId: null, legacyMemo: null, defaultDate: "2026-12-17", members: [{ studentId: "qa-s", name: "학생" }] }} />
     </>);
     const toggle = harness.container.querySelector<HTMLButtonElement>('button[aria-controls$="-memos"]')!;
