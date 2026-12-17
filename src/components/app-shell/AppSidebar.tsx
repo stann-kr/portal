@@ -64,13 +64,7 @@ function createTopBarStore() {
   };
 }
 
-function RegisteredTopBar({ store, override, ...props }: React.ComponentProps<typeof ShellTopBar> & {
-  store: ReturnType<typeof createTopBarStore>;
-}) {
-  // Publishing document actions must not render the document that published them.
-  const registered = useSyncExternalStore(store.subscribe, store.read, () => null);
-  return <ShellTopBar {...props} override={override ?? registered} />;
-}
+const emptyTopBarStore = { read: () => null, subscribe: () => () => {} };
 
 /**
  * 화면이 좁은 화면 위쪽 막대의 제목·뒤로·오른쪽 조작을 덮어쓴다. 넓은 화면에서는 아무것도 그리지 않는다.
@@ -439,9 +433,9 @@ export function AppSidebar({
       </DesktopSidebar>
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <RegisteredTopBar
-          store={topBar}
+        <ShellTopBar
           role={role}
+          store={topBar}
           override={referenceOverride}
           workTabSlot={workTabsEnabled ? setWorkTabSlot : undefined}
           create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
@@ -542,14 +536,18 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, collapse
   );
 }
 
-export function ShellTopBar({ role, override, pending, create, workTabSlot }: {
+export function ShellTopBar({ role, override: preferredOverride, pending, create, workTabSlot, store = emptyTopBarStore }: {
   role: AppRole;
   override?: TopBarOverride | null;
   workTabSlot?: (node: HTMLDivElement | null) => void;
   pending?: boolean;
+  store?: Pick<ReturnType<typeof createTopBarStore>, "read" | "subscribe">;
   /** 오른쪽 +가 여는 "+ 만들기" 목록(사이드바 버튼과 같은 목록, 캔버스 Simplify1216 ⑤). */
   create?: ReactNode;
 }) {
+  // Publishing document actions only updates this subscriber, so the form cannot render itself in a loop.
+  const registered = useSyncExternalStore(store.subscribe, store.read, emptyTopBarStore.read);
+  const override = preferredOverride ?? registered;
   const location = useLayoutLocation(role);
   const routeTopBar = resolveMobileTopBar(role, location);
   const title = override?.title ?? routeTopBar.title;
