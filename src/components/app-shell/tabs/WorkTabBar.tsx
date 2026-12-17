@@ -60,7 +60,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const mobile = (
     <div className="work-tabs-mobile">
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger className={cn(KEY_GHOST_CLASS, "flex min-h-11 items-center gap-1 px-1.5 text-ui")}>
+        <Dialog.Trigger data-work-mobile-trigger="" className={cn(KEY_GHOST_CLASS, "flex min-h-11 items-center gap-1 px-1.5 text-ui")}>
           <Layers className="size-4 shrink-0" aria-hidden="true" />
           작업 {tabs.length}개
         </Dialog.Trigger>

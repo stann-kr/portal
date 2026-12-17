@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useOptionalPanelPreferences } from "@/components/app-shell/PanelPreferencesProvider";
 import { writePanelPreference } from "@/components/app-shell/panel-preferences";
@@ -95,6 +96,8 @@ export function NoteLessonFrame({
 
   // 좁은·중간 화면 서랍 열림과 하단 라이브 막대 접기는 화면 진입마다 초기화하며 기기 쿠키에 쓰지 않는다.
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const foreground = useTabLocation()?.active ?? true;
+  if (!foreground && drawerOpen) setDrawerOpen(false);
   const [liveBarFolded, setLiveBarFolded] = useState(false);
   const [toolsStatus, setToolsStatus] = useState<LessonToolsHeaderStatus>({ timerRunning: false, memoFailed: false });
   const viewportIsXl = useSyncExternalStore(subscribeIsXl, readIsXl, readIsXlServer);
@@ -157,8 +160,8 @@ export function NoteLessonFrame({
     ));
   }, []);
 
-  const panelVisible = isXl ? !desktopFolded : drawerOpen;
-  const drawerBlocking = hasTools && !isXl && drawerOpen;
+  const panelVisible = foreground && (isXl ? !desktopFolded : drawerOpen);
+  const drawerBlocking = foreground && hasTools && !isXl && drawerOpen;
   const frameStyle = { "--lesson-panel-width": desktopFolded || paneSplit ? "0px" : "340px" } as CSSProperties;
 
   const toolsButton: NoteLessonToolsButton = (size) => instructor ? (
@@ -190,7 +193,7 @@ export function NoteLessonFrame({
             actorId={actorId}
             noteContainerRef={frameRef}
             panelId={panelId}
-            open={drawerOpen}
+            open={foreground && drawerOpen}
             desktopFolded={desktopFolded}
             isXl={isXl}
             paneSplit={paneSplit}

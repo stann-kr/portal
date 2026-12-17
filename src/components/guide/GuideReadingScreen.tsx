@@ -51,8 +51,8 @@ export function GuideReadingScreen({ article, isAdmin }: { article?: GuideReadin
         path: `/dashboard/guide/${encodeURIComponent(page.id)}`,
         title: page.title,
         updated,
-        viewers: viewers ? <GuidePageViewers pageTitle={page.title} initial={viewers} /> : null,
-        remove: <GuideDeleteButton pageId={page.id} version={version} title={page.title} />,
+        viewers: viewers ? <GuidePageViewers key={page.id} pageTitle={page.title} initial={viewers} /> : null,
+        remove: <GuideDeleteButton key={page.id} pageId={page.id} version={version} title={page.title} />,
       }}>
         <GuideReader key={page.id} {...reader} />
       </GuideArticle>

@@ -1,7 +1,8 @@
 "use client";
 
+import { NoteMountBudgetContext, type NoteMountBudget } from "@/components/app-shell/tabs/note-mount-budget";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
-import { useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
 import { useDocumentTitleHeight } from "./useDocumentTitleHeight";
@@ -195,6 +196,7 @@ function NoteEditorResource(props: NoteEditorFormProps) {
     (create ? deriveCreationResourceId(createOperationId, JSON.stringify(["private-note", actorId, create.studentId])) : "");
   const owners = useContext(NoteResourceOwners);
   const tab = useTabLocation();
+  const budget = useContext(NoteMountBudgetContext);
   if (!tab && !panel?.secondary && roomNoteId && owners?.workNotes?.has(roomNoteId)) {
     return (
       <div className="grid justify-items-start gap-2 bg-panel p-4">
@@ -213,10 +215,38 @@ function NoteEditorResource(props: NoteEditorFormProps) {
       </div>
     );
   }
-  return <NoteEditorFormContent {...props} roomNoteId={roomNoteId} createOperationId={createOperationId} />;
+  const content = { ...props, roomNoteId, createOperationId };
+  if (!budget || !roomNoteId) return <NoteEditorFormContent {...content} />;
+  return <BudgetedNoteEditor budget={budget} foreground={(tab?.active ?? true) && !panel?.background} content={content} />;
 }
 
-function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, onMemoDateChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null, roomNoteId, createOperationId }: NoteEditorFormProps & { roomNoteId: string; createOperationId: string }) {
+type NoteEditorContentProps = NoteEditorFormProps & {
+  roomNoteId: string;
+  createOperationId: string;
+  registerParkingSave?: (save: () => Promise<boolean>) => void;
+};
+
+function BudgetedNoteEditor({ budget, foreground, content }: {
+  budget: NoteMountBudget;
+  foreground: boolean;
+  content: NoteEditorContentProps;
+}) {
+  const id = useId();
+  const admission = useSyncExternalStore(budget.subscribe, () => budget.read(id), () => "waiting");
+  useLayoutEffect(() => budget.register(id), [budget, id]);
+  useLayoutEffect(() => { budget.foreground(id, foreground); }, [budget, foreground, id]);
+  const registerParkingSave = useCallback((save: () => Promise<boolean>) => budget.setSave(id, save), [budget, id]);
+  if (admission === "mounted") return <NoteEditorFormContent {...content} registerParkingSave={registerParkingSave} />;
+  if (!foreground) return null;
+  return (
+    <div className="grid justify-items-start gap-2 bg-panel p-4">
+      <p role="status">{admission === "blocked" ? "열어 둔 노트의 저장을 확인한 뒤 다시 열어 주세요." : "노트 편집을 준비하는 중입니다."}</p>
+      {admission === "blocked" ? <Button type="button" size="sm" onClick={() => budget.retry(id)}>다시 열기</Button> : null}
+    </div>
+  );
+}
+
+function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, onMemoDateChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null, roomNoteId, createOperationId, registerParkingSave }: NoteEditorContentProps) {
   const dateInputId = useId();
   const headingId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -492,7 +522,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const terminallyLocked = collab.status === "denied" || collab.status === "trashed";
   const secondaryWriteEnded = secondary && (terminallyLocked || readOnly);
   useCollabLeaveGuard(() => !secondaryWriteEnded && (
-    autosave.hasPendingSave() ||
+    autosave.hasPendingSave() || autosave.hasFailedSave() ||
     collab.hasUnsentChanges() ||
     uploading.current ||
     // 제목이나 본문이 비어 저장을 기다리는 내용도 서버에는 아직 없다.
@@ -501,17 +531,39 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const blocksPaneLeave = () => !secondaryWriteEnded && (uploading.current || collab.rebasing || collab.hasUnsentChanges() ||
     autosave.hasPendingSave() || autosave.hasFailedSave() ||
     (autosave.status === "blocked" && hasUnsavedInput()));
+  const foregroundRef = useRef(foreground);
+  useLayoutEffect(() => { foregroundRef.current = foreground; }, [foreground]);
+  const leaveSave = useRef<Promise<boolean> | null>(null);
+  const saveBeforeLeave = () => {
+    if (leaveSave.current) return leaveSave.current;
+    const attempt = async () => {
+      if (!provider || uploading.current || collab.rebasing || !collab.ready) return false;
+      const hidden = !foregroundRef.current;
+      if (hidden) provider.setForeground(true);
+      else if (provider.isPaused) provider.reconnect();
+      try {
+        if (!await provider.awaitWritable() || !await provider.awaitAcked()) return false;
+        if (uploading.current || provider.isStaging || provider.mode !== "write") return false;
+        if (!await autosave.flushForLeave()) return false;
+        return await provider.awaitAcked() && !uploading.current;
+      } finally {
+        provider.setForeground(foregroundRef.current);
+      }
+    };
+    leaveSave.current = attempt().finally(() => { leaveSave.current = null; });
+    return leaveSave.current;
+  };
+  const parkingSave = useRef<() => Promise<boolean>>(async () => false);
+  useLayoutEffect(() => {
+    parkingSave.current = async () => (!blocksPaneLeave() && !autosave.hasPendingSnapshot()) || await saveBeforeLeave();
+  });
+  useLayoutEffect(() => { registerParkingSave?.(() => parkingSave.current()); }, [registerParkingSave]);
   usePaneLeaveCheck(secondary || tab ? {
     kind: "note",
     label: secondary ? "옆 노트" : title.trim() || "노트",
     blocked: blocksPaneLeave,
     flush: autosave.flushPending,
-    save: async () => {
-      if (uploading.current || collab.rebasing) return false;
-      if (!foreground && collab.hasUnsentChanges()) return false;
-      await autosave.flush();
-      return !blocksPaneLeave();
-    },
+    save: saveBeforeLeave,
     mayPreserveDraft: () => !uploading.current && !collab.rebasing,
     preserveDraft: async () => {
       if (uploading.current || collab.rebasing) return false;

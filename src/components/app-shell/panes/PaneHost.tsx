@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteMountBudget, NoteMountBudgetContext } from "../tabs/note-mount-budget";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   onFoldSidebar?: () => void;
   children: ReactNode;
 }) {
+  const [noteBudget] = useState(() => new NoteMountBudget());
   const [state, dispatch] = useReducer(paneReducer, INITIAL_PANE_STATE);
   const host = useRef<HTMLDivElement>(null);
   const breakpoint = useRef<HTMLDivElement>(null);
@@ -187,7 +189,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const navigation = usePaneNavigation(enabled, Boolean(memo), pushInApp, focusExistingNote, workTabsEnabled ? {
     intercept: workspace.intercept,
     preserveReference: (request) => workspace.preserveReference(request) ||
-      (retainingReference && (request.intent === "traverse" || request.intent === "drafts" && !request.draftKey)),
+      (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
   } : undefined);
   const register = navigation.register;
   const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
@@ -500,6 +502,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
 
   return (
     <PaneControlsContext.Provider value={controls}>
+      <NoteMountBudgetContext.Provider value={workTabsEnabled ? noteBudget : null}>
       <div ref={host} className={className}>
         {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} /> : null}
         {navigation.interrupted ? (
@@ -628,7 +631,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
               {editing && actorId ? (
                 <div className="pane-reference-content">
                   <PaneGuards.Provider value={referenceGuards}>
-                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={!referenceForeground} />
+                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={!referenceForeground || !liveAttached} />
                   </PaneGuards.Provider>
                 </div>
               ) : memo && actorId ? (
@@ -668,11 +671,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       </div>
       {navigation.decision ? <PaneLeavePanel labels={navigation.decision.labels} pending={navigation.saving} failed={navigation.failed}
         draftFailed={navigation.draftFailed} travelled={Boolean(navigation.decision.travelled)}
-        logout={navigation.decision.intent === "logout"}
+        logout={navigation.decision.intent === "logout"} closing={navigation.decision.intent === "tab"}
         offersLeave={navigation.decision.offersLeave}
         localNoteLeave={navigation.decision.localNoteLeave}
         notificationQueued={Boolean(navigation.queuedNotification)} cancel={navigation.cancel}
         onConfirm={() => void navigation.confirm()} onLeave={navigation.leaveWithoutSaving} /> : null}
+      </NoteMountBudgetContext.Provider>
     </PaneControlsContext.Provider>
   );
 }

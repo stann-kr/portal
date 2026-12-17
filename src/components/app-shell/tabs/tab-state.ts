@@ -14,7 +14,11 @@ export function workResource(pathname: string): TabKey | null {
 }
 
 export function sameWorkPath(first: string, second: string): boolean {
-  return first.replace(/\/$/u, "") === second.replace(/\/$/u, "");
+  const normalize = (path: string) => path.replace(/\/$/u, "").split("/").map((part) => {
+    try { return encodeURIComponent(decodeURIComponent(part)); }
+    catch { return part; }
+  }).join("/");
+  return normalize(first) === normalize(second);
 }
 
 export type WorkTab<T> = {

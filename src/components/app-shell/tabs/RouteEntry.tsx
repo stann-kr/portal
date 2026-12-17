@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
 import type { NoteDocEditor } from "@/components/notes/NoteDocEditor";
+import { useTabPathname } from "./tab-location";
 import { RouteSkeleton } from "@/components/ui/route-skeletons";
 import type { GuideNavPage } from "@/components/guide/GuidePageNav";
 import type { GuideReadingScreen } from "@/components/guide/GuideReadingScreen";
@@ -19,4 +20,15 @@ export function RouteEntry({ route }: { route: WorkRoute }) {
   const token = useRef(Symbol());
   useLayoutEffect(() => register?.(route, token.current), [register, route]);
   return <RouteSkeleton kind={route.kind === "note" ? "note" : "guide-page"} role="admin" search={new URLSearchParams()} />;
+}
+
+
+export const WorkRouteUnavailableContext = createContext<((pathname: string) => void) | null>(null);
+
+/** Only committed unavailable screens report a failed work route. Loading never invalidates a tab. */
+export function WorkRouteUnavailable() {
+  const unavailable = useContext(WorkRouteUnavailableContext);
+  const pathname = useTabPathname();
+  useLayoutEffect(() => { if (pathname) unavailable?.(pathname); }, [pathname, unavailable]);
+  return null;
 }

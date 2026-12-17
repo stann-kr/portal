@@ -75,6 +75,7 @@ export function GuideReader({
   const [selection, setSelection] = useState<SelectionAnchor | null>(null);
   const [panelAnchor, setPanelAnchor] = useState<QnaGuideAnchorInput | null>(null);
   const [noteDraft, setNoteDraft] = useState<GuideNoteQuoteDraft | null>(null);
+  if (!active && noteDraft) setNoteDraft(null);
   const selecting = canAsk || canQuote;
   const [formBusy, setFormBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -342,7 +343,7 @@ export function GuideReader({
         </section>
       ) : null}
 
-      {canQuote ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
+      {canQuote && active ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
 
       {canAsk ? (
         <SlidePanel

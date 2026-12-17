@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function PaneLeavePanel({
-  labels, pending, failed, draftFailed, travelled, logout, offersLeave, localNoteLeave, notificationQueued, cancel, onConfirm, onLeave,
+  labels, pending, failed, draftFailed, travelled, logout, closing, offersLeave, localNoteLeave, notificationQueued, cancel, onConfirm, onLeave,
 }: {
   labels: string[];
   pending: boolean;
@@ -13,6 +13,7 @@ export function PaneLeavePanel({
   draftFailed: boolean;
   travelled: boolean;
   logout: boolean;
+  closing?: boolean;
   offersLeave: boolean;
   localNoteLeave: boolean;
   notificationQueued: boolean;
@@ -43,7 +44,7 @@ export function PaneLeavePanel({
                 ? "이 기기에 노트 입력을 보관할 수 있으면 닫고 나중에 다시 열어 이어 쓸 수 있습니다."
                 : offersLeave
                 ? logout
-                  ? "메모를 저장하지 못했습니다. 로그아웃하면 이 기기의 초안이 지워집니다."
+                  ? "작업을 저장하지 못했습니다. 로그아웃하면 이 기기의 초안이 지워집니다."
                   : "메모를 저장하지 못했습니다. 이 기기에 초안을 남기고 진행할 수 있습니다."
                 : "아직 저장을 마치지 못했습니다. 편집 화면에서 저장 상태를 확인해 주세요."}
           </p>
@@ -53,7 +54,7 @@ export function PaneLeavePanel({
             {travelled ? "메모 작업으로 돌아가기" : "취소"}
           </Button>
           <Button type="button" onClick={onConfirm} pending={pending} className="min-h-11">
-            {travelled ? "메모 저장" : logout ? "저장하고 로그아웃" : "저장하고 이동"}
+            {travelled ? "메모 저장" : logout ? "저장하고 로그아웃" : closing ? "저장하고 닫기" : "저장하고 이동"}
           </Button>
           {offersLeave && failed ? (
             <Button type="button" variant="ghost" onClick={onLeave} disabled={pending} className="min-h-11">

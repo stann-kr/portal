@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mostRecentTab, registerTab, removeTab, RETAINED_TAB_LIMIT, workResource, type Tabs } from "./tab-state";
+import { mostRecentTab, registerTab, removeTab, RETAINED_TAB_LIMIT, sameWorkPath, workResource, type Tabs } from "./tab-state";
 
 test("관리자 작업 종류는 노트의 정규 ID와 가이드 읽기이며 편집·휴지통·다른 화면은 분리한다", () => {
   assert.equal(workResource("/dashboard/notes/one%2Dtwo/"), "note:one-two");
+  assert.equal(sameWorkPath("/dashboard/notes/one%2Dtwo/", "/dashboard/notes/one-two"), true);
   assert.equal(workResource("/dashboard/guide"), "guide");
   assert.equal(workResource("/dashboard/guide/page-1"), "guide");
   for (const href of ["/dashboard/notes/one/history", "/dashboard/notes/%", "/dashboard/guide/trash", "/dashboard/guide/page/edit", "/dashboard/admin"]) {

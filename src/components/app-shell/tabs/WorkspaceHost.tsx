@@ -5,7 +5,7 @@ import { pushInApp, replaceInApp } from "../NavigationProgress";
 import { PaneGuards } from "../panes/pane-guards";
 import { deferPaneNavigation, replayPaneNavigation, type PaneLeaveCheck, type PaneLeaveRequest } from "../panes/pane-navigation";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
-import { RouteEntryContext, type WorkRoute } from "./RouteEntry";
+import { RouteEntryContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
 import { TabLocationContext } from "./tab-location";
 import { GUIDE_ROOT, mostRecentTab, registerTab, removeTab, RETAINED_TAB_LIMIT, sameWorkPath, workResource, type TabId, type Tabs, type WorkTab } from "./tab-state";
 import { WorkTabBar } from "./WorkTabBar";
@@ -35,13 +35,14 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
     focusTarget.current = null;
     return true;
   }, []);
-  const current = useRef({ state, actorId, enabled });
+  const current = useRef({ state, actorId, enabled, onClose });
+  const failedGuidePath = useRef<string | null>(null);
   const requested = useRef<string | null>(null);
   const closingPath = useRef<string | null>(null);
   const surfaceId = useId();
   const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id) : undefined;
 
-  useLayoutEffect(() => { current.current = { state, actorId, enabled }; }, [state, actorId, enabled]);
+  useLayoutEffect(() => { current.current = { state, actorId, enabled, onClose }; }, [state, actorId, enabled, onClose]);
   useEffect(() => {
     if (!enabled) return;
     const sync = () => {
@@ -87,12 +88,29 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
       const confirmed = stale ? previous.entry : entry;
       return registerTab(before, { id, resource, href, title: previous?.title ?? title, entry: confirmed });
     });
+    if (entry.kind === "guide") failedGuidePath.current = null;
     setAttached({ token, id, pathname: entry.pathname });
     setCapacityPath(null);
     requested.current = null;
     setNotice(null);
     return () => setAttached((previous) => previous?.token === token ? null : previous);
   }, [atCapacity, secondaryId]);
+
+  const unavailable = useCallback((pathname: string) => {
+    const { enabled, state, onClose } = current.current;
+    if (!enabled) return;
+    const resource = workResource(pathname);
+    if (resource === "guide") {
+      failedGuidePath.current = pathname;
+      return;
+    }
+    const tab = state.tabs.find((item) => item.resource === resource);
+    if (!tab) return;
+    onClose(tab);
+    identities.current.delete(tab.resource);
+    setState((previous) => removeTab(previous, tab.id));
+    setAttached((previous) => previous?.id === tab.id ? null : previous);
+  }, []);
 
   const titleChanged = useCallback((id: string, title: string) => {
     setState((previous) => {
@@ -129,7 +147,10 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
       setNotice(null);
       if (id !== active?.id) {
         requestAnimationFrame(() => {
-          if (document.activeElement === document.body) document.querySelector<HTMLButtonElement>('.work-tabs-desktop [aria-current="page"]')?.focus();
+          if (document.activeElement !== document.body) return;
+          const desktop = document.querySelector<HTMLButtonElement>('.work-tabs-desktop [aria-current="page"]');
+          const target = desktop?.getClientRects().length ? desktop : document.querySelector<HTMLButtonElement>("[data-work-mobile-trigger]");
+          target?.focus({ preventScroll: true });
         });
         return;
       }
@@ -161,7 +182,10 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
       // explicitly carry a quote, a body focus request, or a block anchor.
       const followAnchor = resource !== "guide" && (url.hash || url.searchParams.has("focus") || url.searchParams.has("guideQuote"));
       if (request.launch) window.dispatchEvent(new Event("portal:work-launch"));
-      select(existing.id, followAnchor ? url.pathname + url.search + url.hash : undefined);
+      const recoverGuide = resource === "guide" && url.pathname === GUIDE_ROOT &&
+        failedGuidePath.current !== null &&
+        sameWorkPath(new URL(existing.href, url.origin).pathname, failedGuidePath.current);
+      select(existing.id, followAnchor || recoverGuide ? url.pathname + url.search + url.hash : undefined);
       return true;
     }
     if (composing()) {
@@ -172,9 +196,9 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
   };
 
   return {
-    active, state, capacityBlocked: atCapacity && capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close, notice, intercept, titleChanged, claimFocus,
+    active, state, capacityBlocked: atCapacity && capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close, notice, intercept, titleChanged, claimFocus, unavailable,
     preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) =>
-      (request.intent === "route" || request.intent === "notification" || request.intent === "traverse" || request.intent === "drafts" && !request.draftKey) &&
+      (request.intent === "route" || request.intent === "notification" || request.intent === "traverse" || request.intent === "popstate") &&
       Boolean(ownsReference(active)),
   };
 }
@@ -238,7 +262,9 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   useEffect(() => {
     if (!active) return;
     const pane = primary.current;
-    const capture = () => scrolls.current.set(active, { window: window.scrollY, pane: pane?.scrollTop ?? 0 });
+    const capture = () => {
+      if (currentId.current === active) scrolls.current.set(active, { window: window.scrollY, pane: pane?.scrollTop ?? 0 });
+    };
     window.addEventListener("scroll", capture, { passive: true });
     pane?.addEventListener("scroll", capture, { passive: true });
     return () => {
@@ -249,16 +275,19 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
 
   return (
     <RouteEntryContext.Provider value={workspace.register}>
-      <div className="work-tab-route" hidden={Boolean(active) || workspace.capacityBlocked}
-        inert={Boolean(active) || workspace.capacityBlocked}>
-        {duplicate ? (
-          <><div hidden>{children}</div>{duplicate}</>
-        ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
-      </div>
-      {workspace.state.tabs.map((tab) => (
-        <WorkSurface key={tab.id} id={workspace.surfaceId} tab={tab} active={active === tab.id}
-          currentId={currentId} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback} />
-      ))}
+      <WorkRouteUnavailableContext.Provider value={workspace.unavailable}>
+        <div className="work-tab-route" hidden={Boolean(active) || workspace.capacityBlocked}
+          inert={Boolean(active) || workspace.capacityBlocked}>
+          {duplicate ? (
+            <><div hidden>{children}</div>{duplicate}</>
+          ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
+        </div>
+        {workspace.capacityBlocked ? <p className="bg-panel p-6 text-ui">작업 탭을 닫으면 이 화면을 열 수 있습니다.</p> : null}
+        {workspace.state.tabs.map((tab) => (
+          <WorkSurface key={tab.id} id={workspace.surfaceId} tab={tab} active={active === tab.id}
+            currentId={currentId} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback} />
+        ))}
+      </WorkRouteUnavailableContext.Provider>
     </RouteEntryContext.Provider>
   );
 }

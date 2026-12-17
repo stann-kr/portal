@@ -14,7 +14,7 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { groupNoteShareLine } from "@/lib/lesson-group-rules";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { LiveNoteArticle } from "@/components/notes/LiveNoteArticle";
-import { RouteEntry } from "@/components/app-shell/tabs/RouteEntry";
+import { RouteEntry, WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { NoteDocEditor } from "@/components/notes/NoteDocEditor";
 import type { NoteInstructorTools } from "@/components/notes/NoteLessonFrame";
@@ -154,6 +154,7 @@ export default async function NotePage({
   if (!note.deletedAt) {
     return (
       <>
+        <WorkRouteUnavailable />
         {session.user.role === "student" ? <NoteViewRecorder noteId={note.id} /> : null}
         <MobileTopBar
           hideTitle
@@ -181,6 +182,7 @@ export default async function NotePage({
 
   return (
     <>
+      <WorkRouteUnavailable />
       <MobileTopBar
         hideTitle
         back={{ href: parent.href, label: parent.backLabel }}

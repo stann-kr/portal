@@ -2,7 +2,7 @@ import type { TabId } from "../tabs/tab-state";
 
 export type PaneSide = "primary" | "reference";
 export type PaneScope = PaneSide | TabId;
-export type PaneLeaveIntent = "route" | "reference" | "switch" | "drafts" | "notification" | "logout" | "tab" | "traverse" | "unload";
+export type PaneLeaveIntent = "route" | "reference" | "switch" | "drafts" | "notification" | "logout" | "tab" | "traverse" | "popstate" | "unload";
 
 export type PaneLeaveCheck = {
   side: PaneScope;
@@ -17,7 +17,8 @@ export type PaneLeaveCheck = {
   preserveDraft?: () => boolean | Promise<boolean>;
 };
 
-export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind">, scope?: PaneScope, preserveReference = false, includeReference = false): boolean {
+export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind" | "draftKey">, scope?: PaneScope, preserveReference = false, includeReference = false): boolean {
+  if (intent === "drafts") return "draftKey" in check && Boolean(check.draftKey);
   if (intent === "tab") return check.side === scope || includeReference && check.side === "reference";
   if (check.side !== "primary" && check.side !== "reference") return intent === "logout" || intent === "unload";
   if (check.side === "reference" && preserveReference) return false;
@@ -29,7 +30,8 @@ export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, chec
 export function affectedPanes(intent: PaneLeaveIntent, hasMemo: boolean): readonly PaneSide[] {
   if (intent === "switch") return [];
   if (intent === "reference") return ["reference"];
-  if (intent === "drafts") return hasMemo ? ["reference"] : [];
+  if (intent === "drafts") return ["primary", "reference"];
+  if (intent === "popstate") return hasMemo ? ["reference"] : [];
   return hasMemo ? ["primary", "reference"] : [];
 }
 

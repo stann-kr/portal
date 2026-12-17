@@ -4,6 +4,7 @@
  * 저장·휴지통 이동·날짜 이동이 원자 쓰기 안에서 거절된다. 관리자와 작성자 본인은 그대로 쓴다.
  */
 import assert from "node:assert/strict";
+import React from "react";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
@@ -36,6 +37,7 @@ mock.module("@/db/client", {
 mock.module("next/cache", { namedExports: { revalidatePath: () => undefined } });
 mock.module("next/navigation", {
   namedExports: {
+    notFound: () => { throw new Error("NOTE_NOT_FOUND"); },
     redirect: (path: string) => {
       throw new Error(`예상하지 않은 redirect: ${path}`);
     },
@@ -224,4 +226,29 @@ test("버전 편집자: 공동 편집 저장은 저장 담당이 아니라 room�
     ],
     "저장 영수증의 actor는 그대로 저장한 사람이고, 보이는 이름만 실제 편집자다",
   );
+});
+
+test("노트 작업 탭은 관리자에게만 등록되고 학생 소유권 및 없는 노트 판정을 통과해야 한다", async (context) => {
+  await setupDatabase(context);
+  const { default: NotePage } = await import("@/app/(app)/dashboard/notes/[noteId]/page");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "React");
+  Object.defineProperty(globalThis, "React", { configurable: true, value: React });
+  context.after(() => {
+    if (previous) Object.defineProperty(globalThis, "React", previous);
+    else Reflect.deleteProperty(globalThis, "React");
+  });
+  as("student-a");
+  const created = await notes.createPrivateNote("student-a", {}, createForm("내 노트"));
+  assert.ok(created.note?.id);
+  const props = { params: Promise.resolve({ noteId: created.note.id }), searchParams: Promise.resolve({}) };
+  const student = await NotePage(props);
+  assert.notEqual(student.type, RouteEntry);
+  as("student-b");
+  await assert.rejects(NotePage(props), /NOTE_NOT_FOUND/u);
+  as("admin-1", "admin");
+  const administrator = await NotePage(props);
+  assert.equal(administrator.type, RouteEntry);
+  assert.equal(administrator.props.route.actorId, "admin-1");
+  await assert.rejects(NotePage({ ...props, params: Promise.resolve({ noteId: "missing-note" }) }), /NOTE_NOT_FOUND/u);
 });

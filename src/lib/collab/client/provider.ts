@@ -554,6 +554,25 @@ export class CollabProvider {
     });
   }
 
+  /** Explicit saves wait for token authorization and the first room sync. */
+  awaitWritable(timeoutMs = 5000): Promise<boolean> {
+    const ready = () => this.mode === "write" &&
+      (this.status === "solo" || this.status === "connected" && this.synced && this.staging === null);
+    if (ready()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const done = (value: boolean) => {
+        clearTimeout(timer);
+        unsubscribe();
+        resolve(value);
+      };
+      const unsubscribe = this.on("status", (status) => {
+        if (status === "connected" || status === "solo") done(ready());
+        else if (status === "denied" || status === "trashed" || status === "too-large" || status === "offline") done(false);
+      });
+      const timer = setTimeout(() => done(false), timeoutMs);
+    });
+  }
+
   /** 보낸 update가 모두 room에 저장(ack)될 때까지 기다린다. */
   awaitAcked(timeoutMs = 5000): Promise<boolean> {
     this.flushOutgoing();
@@ -1032,6 +1051,8 @@ export class CollabProvider {
     if (origin && typeof origin === "object" && "whenSynced" in origin) return;
     // 쉬는 중 들어온 입력(업로드 완료 등)은 미전송으로 남기고 다시 붙는다. 다음 동기화(step2)가 보낸다.
     if (this.paused) {
+      // D1 already accepted this snapshot. Its bookkeeping can ride the next sync.
+      if (origin === "collab-autosave-meta") return;
       this.hasPendingLocalChanges = true;
       this.lastActivity = Date.now();
       this.resume();

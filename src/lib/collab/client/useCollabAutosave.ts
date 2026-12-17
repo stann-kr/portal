@@ -119,10 +119,10 @@ export function useCollabAutosave<S>({
     idleTimerRef.current = null;
   };
 
-  const runSave = useCallback(async (): Promise<void> => {
+  const runSave = useCallback(async (explicit = false): Promise<void> => {
     clearTimer();
     firstPendingAtRef.current = null;
-    if (!activeRef.current || !doc) return;
+    if ((!explicit && !activeRef.current) || !doc || doc.isDestroyed) return;
     priorityDeadlineRef.current = null;
     if (savingRef.current) {
       rerunRef.current = true;
@@ -265,8 +265,8 @@ export function useCollabAutosave<S>({
   /** 저장 대기·진행 중인지(이탈 보호). room이 보관하는 동안의 저장 대기는 잃을 내용이 없어 막지 않는다. */
   const hasPendingSave = useCallback(
     () =>
-      activeRef.current &&
-      ((!roomBackedRef.current && Boolean(idleTimerRef.current)) || Boolean(savingRef.current)),
+      Boolean(savingRef.current) ||
+      (activeRef.current && !roomBackedRef.current && Boolean(idleTimerRef.current)),
     [],
   );
 
@@ -275,6 +275,21 @@ export function useCollabAutosave<S>({
     if (idleTimerRef.current) void runSave();
   }, [runSave]);
 
+  // The caller has already checked room authorization. A user-confirmed save
+  // can run before React has published the reconnect's new saver election.
+  const flushForLeave = useCallback(async () => {
+    await savingRef.current;
+    await runSave(true);
+    if (!doc || doc.isDestroyed || failedHashRef.current !== null) return false;
+    const current = readRef.current();
+    return current !== null && doc.getMap(COLLAB_META).get(COLLAB_META_SAVED_HASH) === collabSnapshotHash(current);
+  }, [doc, runSave]);
+
+  const hasPendingSnapshot = useCallback(() => {
+    if (!doc || doc.isDestroyed) return false;
+    const current = readRef.current();
+    return current !== null && doc.getMap(COLLAB_META).get(COLLAB_META_SAVED_HASH) !== collabSnapshotHash(current);
+  }, [doc]);
   const hasFailedSave = useCallback(() => failedHashRef.current !== null, []);
-  return { status, error, savedAt, retry, flush: runSave, flushPending, hasPendingSave, hasFailedSave };
+  return { status, error, savedAt, retry, flush: runSave, flushForLeave, flushPending, hasPendingSave, hasPendingSnapshot, hasFailedSave };
 }

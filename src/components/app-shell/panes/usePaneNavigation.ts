@@ -64,9 +64,9 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     const localNoteLeave = hasNoteCheck && (request.intent === "reference" || request.intent === "tab");
     const next: Decision = {
       ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom,
-      offersLeave: localNoteLeave
+      offersLeave: request.intent === "logout" || (localNoteLeave
         ? blockedChecks.every((check) => check.mayPreserveDraft?.())
-        : !hasNoteCheck && (request.intent !== "drafts" || travelled),
+        : !hasNoteCheck && request.intent !== "drafts"),
       localNoteLeave,
     };
     pending.current = next;
@@ -128,7 +128,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
         return;
       }
       // A native traversal may already have committed. Preserve the memo and offer to return.
-      ask({ intent: "drafts", from: next, run: () => {}, trigger: null }, true, from);
+      ask({ intent: "popstate", from: next, run: () => {}, trigger: null }, true, from);
     };
     const onUnload = (event: BeforeUnloadEvent) => {
       const dirty = blocked({ intent: "unload" });
@@ -180,10 +180,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     setDraftFailed(false);
     try {
       const dirty = blocked(current);
-      await Promise.allSettled(dirty.map((check) => check.save?.()));
+      const results = await Promise.allSettled(dirty.map((check) => check.save?.()));
       if (pending.current !== current) return;
       const remaining = blocked(current);
-      if (remaining.length) {
+      if (remaining.length || results.some((result) => result.status === "rejected" || result.value === false)) {
         if (current.localNoteLeave) setDecision({ ...current, offersLeave: remaining.every((check) => check.mayPreserveDraft?.()) });
         setFailed(true);
         return;

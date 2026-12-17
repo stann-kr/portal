@@ -7,7 +7,7 @@ test("칸 전환에는 이탈 대상이 없고 보조 날짜 변경은 주 노�
   assert.deepEqual(affectedPanes("reference", true), ["reference"]);
   assert.deepEqual(affectedPanes("route", false), []);
   assert.deepEqual(affectedPanes("route", true), ["primary", "reference"]);
-  assert.deepEqual(affectedPanes("drafts", true), ["reference"]);
+  assert.deepEqual(affectedPanes("popstate", true), ["reference"]);
 });
 
 test("셸 해제 또는 확인 뒤 재호출에서 이전 이탈 판단을 실행하지 않는다", () => {
@@ -43,4 +43,13 @@ test("작업 닫기는 그 탭과 소유한 보조 칸만 검사하고 로그아
     assert.equal(affectsPaneCheck("logout", true, check), true);
     assert.equal(affectsPaneCheck("unload", true, check), true);
   }
+});
+
+test("초안 폐기는 보조 메모와 작업 메모를 검사하고 popstate와 분리한다", () => {
+  const tab = { side: "work-1", draftKey: "note-memo" } as const;
+  const reference = { side: "reference", draftKey: "date-memo" } as const;
+  assert.equal(affectsPaneCheck("drafts", true, tab), true);
+  assert.equal(affectsPaneCheck("drafts", true, reference, undefined, true), true);
+  assert.equal(affectsPaneCheck("popstate", true, tab), false);
+  assert.equal(affectsPaneCheck("popstate", true, reference, undefined, true), false);
 });
