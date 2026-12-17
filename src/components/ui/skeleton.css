@@ -58,7 +58,7 @@ html[data-client-nav] .skeleton-region {
   display: none;
 }
 
-header:has(~ .app-content .skeleton-region) {
+header:has(~ .app-content .skeleton-region:not([hidden], [hidden] *)) {
   .topbar-pending { display: inline-flex; }
   .topbar-loaded-title { display: none; }
   .topbar-editor-actions { flex: 1; }
