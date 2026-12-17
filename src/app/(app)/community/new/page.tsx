@@ -2,6 +2,8 @@
  * @file src/app/(app)/community/new/page.tsx
  * @description 권한과 draft 소유자를 서버에서 확정하는 게시물 작성 페이지.
  */
+import { getRequestNow } from "@/lib/request-time";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { NewPostForm, type PostBoardType } from "@/components/community/NewPostForm";
@@ -32,7 +34,7 @@ export default async function NewPostPage({
   // 글 본문 편집기의 @ 목록(수강 중 학생·Stann, 나는 빼고).
   const mentionCandidates = await getMentionCandidates();
 
-  return (
+  const body = (
     <MentionCandidatesProvider candidates={mentionCandidates}>
     <NewPostForm
       actorId={session.user.id}
@@ -42,5 +44,12 @@ export default async function NewPostPage({
       returnTo={returnTo}
     />
     </MentionCandidatesProvider>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/community/new"}
+      title="새 게시물" skeleton="new-post" readAt={getRequestNow()} params={query}>
+      {body}
+    </WorkPage>
   );
 }

@@ -2,6 +2,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NoteMountBudget } from "./note-mount-budget";
 
+test("파생 ID와 같은 노트를 따로 열어도 기존 작성본을 파킹하거나 중복 연결하지 않는다", async () => {
+  const budget = new NoteMountBudget();
+  const release = budget.register("draft", "note:derived-id");
+  budget.register("direct", "note:derived-id");
+  budget.register("guide", "guide:page");
+  budget.setSave("draft", async () => assert.fail("같은 문서는 기존 실시간 편집기의 자리를 빼앗으면 안 된다"));
+  budget.foreground("draft", true);
+  budget.foreground("draft", false);
+  budget.foreground("direct", true);
+  budget.foreground("guide", true);
+  assert.equal(budget.read("draft"), "mounted");
+  assert.equal(budget.read("direct"), "blocked");
+  assert.equal(budget.read("guide"), "mounted");
+  release();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(budget.read("direct"), "mounted");
+});
+
 test("세 번째 실시간 문서는 가장 오래된 숨은 노트의 저장 뒤 자리를 받는다", async () => {
   const budget = new NoteMountBudget();
   const saved: string[] = [];

@@ -8,7 +8,10 @@
  */
 import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
 import { useDocumentTitleHeight } from "@/components/notes/useDocumentTitleHeight";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
+import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { GuideEditNotice } from "@/components/notes/DocumentLayout";
@@ -24,7 +27,7 @@ import {
   NoteDocumentBody,
   NoteDocumentStrip,
 } from "@/components/notes/NoteDocumentChrome";
-import { buttonClassName } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { getGuidePage, type UpdateGuidePageState } from "@/lib/actions/guide";
 import { COLLAB_EPOCH_FIELD } from "@/lib/collab/protocol";
 import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
@@ -65,7 +68,15 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const roomKey = formatCollabDocKey({ kind: "guide", id: page.id });
-  const request = useMemo(() => ({ key: roomKey }), [roomKey]);
+  const tab = useTabLocation();
+  const foreground = tab?.visible ?? tab?.active ?? true;
+  const foregroundRef = useRef(foreground);
+  const [workDocument] = useState<true | undefined>(() => tab?.documentEditing ? true : undefined);
+  const parkRef = useRef<() => Promise<boolean>>(async () => false);
+  const park = useCallback(() => parkRef.current(), []);
+  const budget = useWorkDraftBudget(tab ? roomKey : null, foreground, park);
+  const admitted = budget.admission === "mounted";
+  const request = useMemo(() => admitted ? { key: roomKey, workDocument } : null, [admitted, roomKey, workDocument]);
   const extensionsRef = useRef<ReturnType<typeof createFullEditorExtensions> | null>(null);
   const getExtensions = useCallback(() => {
     extensionsRef.current ??= createFullEditorExtensions({ preserveBlockIds: true });
@@ -73,9 +84,10 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   }, []);
   const collab = useCollabDocument({
     offlineWritable: true,
+    foreground,
     ownerId: actorId,
     request,
-    storageKey: roomKey,
+    storageKey: admitted ? roomKey : null,
     user: { name: "", colorIndex: 0 },
     extensions: getExtensions,
     // 연결돼 있으면 서버의 최신 페이지로 시드한다(못 읽으면 화면이 받은 페이지).
@@ -89,8 +101,12 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
     },
   });
   const { doc, provider } = collab;
+  useLayoutEffect(() => { foregroundRef.current = foreground; }, [foreground]);
+  useEffect(() => { if (tab) provider?.setForeground(foreground); }, [foreground, provider, tab]);
   const readLifecycle = collab.readLifecycle;
   const [title, setTitle] = useCollabMetaField(doc, "title", page.title);
+  const rename = tab?.rename;
+  useEffect(() => { rename?.(`${normalizeTitle(title) || page.title} · 편집`); }, [page.title, rename, title]);
   const head = useCollabHeadVersion(doc, page.version);
   const [isEditorUploading, setIsEditorUploading] = useState(false);
 
@@ -142,8 +158,27 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
     onSaved: (stateVector) => provider?.reportSaved(stateVector),
     onAccepted: (stateVector) => provider?.reportSavedUpto(stateVector),
   });
-  useCollabLeaveGuard(() => autosave.hasPendingSave() || collab.hasUnsentChanges() || isEditorUploading);
-  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !writable, onSave: () => void autosave.flush() });
+  const blocked = () => autosave.hasPendingSave() || collab.hasUnsentChanges() || isEditorUploading || collab.rebasing;
+  const saveBeforeLeave = async () => {
+    if (!blocked()) return true;
+    if (!provider || isEditorUploading || collab.rebasing) return false;
+    provider.setForeground(true);
+    try {
+      return await provider.awaitWritable() && await provider.awaitAcked() &&
+        await autosave.flushForLeave() && await provider.awaitAcked() && !blocked();
+    } finally {
+      provider.setForeground(foregroundRef.current);
+    }
+  };
+  useLayoutEffect(() => { parkRef.current = saveBeforeLeave; });
+  useCollabLeaveGuard(() => !tab && blocked());
+  usePaneLeaveCheck(tab ? {
+    kind: "draft", label: title.trim() || "가이드 편집", blocked, save: saveBeforeLeave,
+    flush: autosave.flushPending,
+    mayPreserveDraft: () => Boolean(doc && !isEditorUploading && !collab.rebasing),
+    preserveDraft: collab.preserveLocalDocument,
+  } : undefined);
+  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !writable || !foreground, onSave: () => void autosave.flush() });
 
   useDocumentTitleHeight(titleRef, title);
 
@@ -176,6 +211,13 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   );
   const viewHref = guidePagePath(page.id);
   const currentTitle = normalizeTitle(title) || "제목 없음";
+
+  if (!admitted) return foreground ? (
+    <div className="grid justify-items-start gap-2 bg-panel p-4">
+      <p role="status">{budget.admission === "blocked" ? "열어 둔 문서의 저장을 확인한 뒤 다시 열어 주세요." : "가이드 편집을 준비하는 중입니다."}</p>
+      {budget.admission === "blocked" ? <Button type="button" size="sm" onClick={budget.retry}>다시 열기</Button> : null}
+    </div>
+  ) : null;
 
   return (
     <form

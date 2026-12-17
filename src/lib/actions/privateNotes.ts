@@ -326,13 +326,17 @@ export async function getPrivateNoteCollabSeed(noteId: string): Promise<PrivateN
   };
 }
 
-export type PrivateNoteHead = { id: string; version: number; updatedAt: Date | null };
+export type PrivateNoteHead = {
+  id: string; version: number; updatedAt: Date | null;
+  /** 새 노트를 저장한 관리자가 같은 편집기에서 접근 제어를 열 때만 사용한다. */
+  studentReadOnly?: boolean;
+};
 
 /**
- * 읽기 전용 실시간 보기(live view)의 가벼운 head 조회: 본문 없이 id·version·updatedAt만.
+ * 읽기 전용 실시간 보기와 첫 저장에 쓰는 가벼운 head 조회. 본문은 읽지 않는다.
  * 권한 경계는 `getPrivateNote`와 같다(개인 노트는 본인 학생·관리자, 그룹 노트는 관리자·지금 멤버, 그 밖은 throw). 휴지통·없는 노트는 null.
  */
-export async function getPrivateNoteHead(noteId: string): Promise<PrivateNoteHead | null> {
+export async function getPrivateNoteHead(noteId: string, options?: { studentAccess?: boolean }): Promise<PrivateNoteHead | null> {
   const session = await requireAuth();
   const db = createDb();
   const [head] = await db
@@ -350,7 +354,11 @@ export async function getPrivateNoteHead(noteId: string): Promise<PrivateNoteHea
     .limit(1);
   if (!head) return null;
   await requireNoteAccess(session, head);
-  return { id: head.id, version: head.version, updatedAt: head.updatedAt };
+  return {
+    id: head.id, version: head.version, updatedAt: head.updatedAt,
+    ...(options?.studentAccess && session.user.role === "admin" && session.user.id === head.authorId
+      ? { studentReadOnly: head.studentReadOnly } : {}),
+  };
 }
 
 const noteHeaderColumns = {

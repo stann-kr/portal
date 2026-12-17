@@ -2336,6 +2336,9 @@ test("노트 head 조회는 본인 학생·관리자만 읽고 본문 없이 ver
   // 관리자(Stann)도 같은 결과.
   activeSession = createSession("admin-1", "admin");
   assert.deepEqual(await getPrivateNoteHead("live-note"), { id: "live-note", version: 3, updatedAt });
+  assert.equal((await getPrivateNoteHead("live-note", { studentAccess: true }))?.studentReadOnly, false);
+  activeSession = createSession("student-1", "student");
+  assert.equal((await getPrivateNoteHead("live-note", { studentAccess: true }))?.studentReadOnly, undefined);
 
   // 다른 학생·비로그인은 거부(getPrivateNote와 같은 경계).
   activeSession = createSession("student-2", "student");

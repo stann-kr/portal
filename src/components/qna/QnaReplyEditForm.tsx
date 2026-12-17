@@ -17,8 +17,7 @@ import { useEditorExtensions } from "@/components/editor/useEditorExtensions";
 import { editQnaReply } from "@/lib/actions/qna";
 import { canonicalCollabHtml, replaceCollabDocHtml } from "@/lib/collab/client/doc-html";
 import { describeCollabStatus, isCollabEditorPending } from "@/lib/collab/client/collab-status";
-import { useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
-import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
+import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +56,7 @@ export function QnaReplyEditForm({
   const refresh = useTabRefresh();
   const tab = useTabLocation();
   const formRef = useRef<HTMLFormElement>(null);
-  useBusyNavigationGuard(isPending || isEditorUploading);
+  useCollabDraftBusy(isPending || isEditorUploading, draft.setParkingBlocked);
 
   // 지난번에 고치다 만 내용 없이 기준만 옛 본문이면(다른 기기에서 저장한 뒤 room이 뒤처진 경우) 지금 본문으로 맞춘다.
   const alignedRef = useRef(false);

@@ -3,6 +3,7 @@
  * 노트 없이 학생·날짜마다 남기는 메모를 날짜 먼저 고르는 화면에서 쓴다. 그날 레슨 학생이 먼저 보인다.
  * 학생 상세 개요의 "날짜별 메모"와 같은 메모를 읽고 쓴다(2026-11-27 사용자 요청 "접근이 너무 깊다").
  */
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { MemoPage } from "@/components/lesson/MemoLayout";
@@ -30,10 +31,17 @@ export default async function AdminMemosPage({
     now: new Date(getRequestNow()),
   });
 
-  return (
+  const body = (
     <MemoPage>
       <MobileTopBar title="메모" />
       <AdminMemoBoard board={board} actorId={session.user.id} />
     </MemoPage>
+  );
+
+  return (
+    <WorkPage feature="memos" role={session.user.role} actorId={session.user.id} pathname={"/dashboard/admin/memos"}
+      title="메모" skeleton="memos" readAt={getRequestNow()} params={params}>
+      {body}
+    </WorkPage>
   );
 }

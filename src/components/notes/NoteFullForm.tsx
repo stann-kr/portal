@@ -9,19 +9,22 @@
 import type { NoteMemoDateState } from "@/components/lesson/DatedMemoSlot";
 import { useEffect, useState } from "react";
 import { NewNoteStrip } from "./DocumentLayout";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { FolderOpen } from "lucide-react";
 import { NoteBreadcrumb, NoteDocumentStrip, NoteGroupShareLine, NoteHistoryLink, NoteProperty, resolveNoteParent } from "./NoteDocumentChrome";
 import { formatGroupLabel, groupNoteShareLine, type StudentLessonGroup } from "@/lib/lesson-group-rules";
 import { PRIVATE_NOTE_GROUP_FIELD } from "@/lib/private-note-continuity";
-import { updatePrivateNote, type CreateNoteState } from "@/lib/actions/privateNotes";
+import { getPrivateNoteHead, updatePrivateNote, type CreateNoteState } from "@/lib/actions/privateNotes";
+import { getNoteViews } from "@/lib/actions/noteViews";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { DeleteNoteButton } from "./DeleteNoteButton";
 import { NoteEditorForm } from "./NoteEditorForm";
 import { NoteLessonFrame, type NoteInstructorTools } from "./NoteLessonFrame";
-import { formatNoteUpdated } from "./note-display";
+import { formatNoteUpdated, formatNoteViewed } from "./note-display";
 import { NoteReferenceButton } from "./NoteReferencePicker";
 import { NoteDateMemoButton } from "./NoteDateMemoButton";
+import { NoteStudentViewsProperty } from "./NoteStudentViewsProperty";
 
 interface NoteFullFormProps {
   /** createPrivateNote.bind(null, studentId) */
@@ -76,11 +79,12 @@ export function NoteFullForm({
   viewerIsAdmin = false,
   defaultLocation = "personal",
 }: NoteFullFormProps) {
-  const router = useRouter();
+  const router = useProgressRouter();
+  const tab = useTabLocation();
   // 제자리 생성이 `history.replaceState`로 주소를 바꾸면 Next는 그 history 항목에 작성 화면 트리를 복사해 둔다.
   // 변경 이력 등으로 이동했다가 뒤로 오면 노트 주소에서 작성 화면이 복원되므로, 입력 전에 실제 문서 페이지로 바꾼다
   // (이때는 입력 중이 아니라 편집기 remount가 괜찮다). 그 사이에는 폼을 그리지 않아 두 번째 노트가 생기지 않는다.
-  const [restoredAtDocumentPath] = useState(isRestoredAtNoteDocumentPath);
+  const [restoredAtDocumentPath] = useState(() => !tab && isRestoredAtNoteDocumentPath());
   useEffect(() => {
     if (!restoredAtDocumentPath) return;
     const { pathname, search, hash } = window.location;
@@ -90,10 +94,30 @@ export function NoteFullForm({
   const [updatedLabel, setUpdatedLabel] = useState<string | null>(null);
   // 첫 자동 저장이 만든 노트 id. 수업 도구의 이 수업 메모가 이때부터 열린다.
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [studentReadOnly, setStudentReadOnly] = useState<boolean | null>(null);
+  const [views, setViews] = useState<Map<string, string> | null>(null);
   const [location, setLocation] = useState<"personal" | "group">(group && defaultLocation === "group" ? "group" : "personal");
   const [memoDateState, setMemoDateState] = useState<NoteMemoDateState>();
   const groupLocation = group && location === "group" ? group : null;
   const tools = groupLocation ? groupInstructor : instructor;
+  const active = !tab || tab.active;
+  useEffect(() => {
+    if (!viewerIsAdmin || !createdId || !active) return;
+    let current = true;
+    void getPrivateNoteHead(createdId, { studentAccess: true }).then((head) => {
+      if (current) setStudentReadOnly(head?.studentReadOnly ?? null);
+    }).catch(() => {});
+    void getNoteViews([createdId]).then((result) => {
+      if (!current) return;
+      const now = Date.now();
+      setViews(new Map((result[createdId] ?? []).map((view) =>
+        [view.studentId, formatNoteViewed(view.lastViewedAt, now)])));
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [active, createdId, viewerIsAdmin]);
+  const studentViews = views && tools?.memo.members.map(({ studentId, name }) =>
+    ({ id: studentId, name, viewed: views.get(studentId) ?? null }));
+  const studentAccess = studentReadOnly === null ? null : { readOnly: studentReadOnly, onChange: setStudentReadOnly };
   const createAction = (previous: CreateNoteState, formData: FormData) => {
     if (groupLocation) formData.set(PRIVATE_NOTE_GROUP_FIELD, groupLocation.id);
     return action(previous, formData);
@@ -107,7 +131,7 @@ export function NoteFullForm({
 
   return (
     // 저장 위치를 바꿔도 같은 수업 도구를 두고 메모 탭만 바꾼다(같은 학생의 메모 편집기는 그대로 남는다).
-    <NoteLessonFrame noteId={createdId} actorId={actorId} instructor={tools ? { ...tools, memo: { ...tools.memo, dateState: memoDateState } } : undefined}>
+    <NoteLessonFrame noteId={createdId} actorId={actorId} instructor={tools ? { ...tools, studentAccess, memo: { ...tools.memo, dateState: memoDateState } } : undefined}>
       {(toolsButton) => (
         <NoteEditorForm
           actorId={actorId}
@@ -138,9 +162,10 @@ export function NoteFullForm({
                   {tools ? <NoteDateMemoButton config={{ ...tools.memo, dateState: memoDateState }} studentId={studentId} noteId={createdId} /> : null}
                 </div>
               ) : null}
-              {groupLocation ? <NoteGroupShareLine>{groupNoteShareLine(groupLocation, { id: actorId, isAdmin: viewerIsAdmin })}</NoteGroupShareLine> : null}
+              {groupLocation ? <NoteGroupShareLine>{groupNoteShareLine(groupLocation, { id: actorId, isAdmin: viewerIsAdmin },
+                { studentReadOnly: studentReadOnly ?? false })}</NoteGroupShareLine> : null}
             </>,
-            renderExtraProperties: ({ noteId }) => (group && !noteId ? (
+            renderExtraProperties: ({ noteId }) => (noteId && studentViews ? <NoteStudentViewsProperty views={studentViews} /> : group && !noteId ? (
               <NoteProperty icon={FolderOpen} label="저장 위치" tall>
                 {/* 동그란 라디오 대신 두 칸 키, 고른 칸을 뒤집는다(라디오는 읽기 프로그램·키보드용으로 남긴다). */}
                 <div role="radiogroup" aria-label="저장 위치" className="flex flex-wrap items-center gap-0.5">

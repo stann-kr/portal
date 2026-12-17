@@ -1,22 +1,25 @@
 import type { ReactNode } from "react";
-import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
+import { isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { RouteEntry, type WorkRoute } from "./RouteEntry";
 
-export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children }: {
+export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children, feature }: {
   role: string | undefined;
   actorId: string;
   pathname: string;
   title: string;
   skeleton: Extract<WorkRoute, { kind: "page" }>["skeleton"];
   readAt: number;
-  params: Record<string, string | string[] | undefined>;
+  params?: Record<string, string | string[] | undefined>;
   children: ReactNode;
+  feature?: "documents" | "memos";
 }) {
-  if (!isWorkTabsEnabled(role)) return children;
+  const enabled = feature === "documents" ? isWorkDocumentsEnabled(role)
+    : feature === "memos" ? isWorkMemosEnabled(role) : isWorkTabsEnabled(role);
+  if (!enabled) return children;
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(params ?? {})) {
     for (const item of typeof value === "string" ? [value] : value ?? []) query.append(key, item);
   }
   query.sort();
-  return <RouteEntry route={{ kind: "page", actorId, pathname, title, skeleton, readAt, search: query.toString(), body: children }} />;
+  return <RouteEntry route={{ kind: "page", actorId, pathname, title, skeleton, readAt, search: params ? query.toString() : undefined, body: children }} />;
 }

@@ -14,11 +14,14 @@ const launchers = [
   { title: "가이드", href: "/dashboard/guide" },
   { title: "커뮤니티", href: "/community" },
   { title: "1:1 질문", href: "/dashboard/qna" },
+  { title: "새 노트", href: "/dashboard/admin/notes/new" },
+  { title: "새 게시물", href: "/community/new" },
+  { title: "메모", href: "/dashboard/admin/memos" },
 ];
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -29,6 +32,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   pair: WorkPair | null;
   canSplit: boolean;
   splitEnabled: boolean;
+  documentsEnabled?: boolean;
+  memosEnabled?: boolean;
   beside: (id: string) => void;
   swap: () => void;
   stopSplit: () => void;
@@ -165,7 +170,10 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   );
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
-  const shortcuts = launchers.filter(({ title, href }) => matches(title) && !tabs.some((tab) => tab.resource === workResource(href)));
+  const shortcuts = launchers.filter(({ title, href }) => {
+    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled });
+    return resource && matches(title) && !tabs.some((tab) => tab.resource === resource);
+  });
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (
     <>

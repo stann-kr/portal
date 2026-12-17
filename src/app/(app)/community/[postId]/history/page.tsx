@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import {
@@ -55,7 +56,7 @@ export default async function PostHistoryPage({
   const canRestore = !post.deletedAt;
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="post-history" backHref={postHref}
       subtitle={<>{post.title} · 현재 <span className="font-mono">{post.version}</span>번 버전</>}
     >
@@ -109,5 +110,12 @@ export default async function PostHistoryPage({
         })}
       </RecordList>
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/community/${encodeURIComponent(postId)}/history`}
+      title="게시물 변경 이력" skeleton="post-history" readAt={now} params={query}>
+      {body}
+    </WorkPage>
   );
 }

@@ -3,7 +3,7 @@
 import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -46,6 +46,25 @@ type TopBarOverride = Partial<MobileTopBarConfig> & {
 };
 
 const TopBarContext = createContext<((owner: string, override: TopBarOverride | null) => void) | null>(null);
+
+function createTopBarStore() {
+  let current: { owner: string; override: TopBarOverride } | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => current?.override ?? null,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    write(owner: string, override: TopBarOverride | null) {
+      if (!override && current?.owner !== owner) return;
+      current = override ? { owner, override } : null;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+const emptyTopBarStore = { read: () => null, subscribe: () => () => {} };
 
 /**
  * 화면이 좁은 화면 위쪽 막대의 제목·뒤로·오른쪽 조작을 덮어쓴다. 넓은 화면에서는 아무것도 그리지 않는다.
@@ -332,6 +351,8 @@ export function AppSidebar({
   noteEditingEnabled = false,
   workTabsEnabled = false,
   workSplitEnabled = false,
+  workDocumentsEnabled = false,
+  workMemosEnabled = false,
   pendingPage,
   children,
 }: {
@@ -350,15 +371,14 @@ export function AppSidebar({
   noteEditingEnabled?: boolean;
   workTabsEnabled?: boolean;
   workSplitEnabled?: boolean;
+  workDocumentsEnabled?: boolean;
+  workMemosEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [workTabSlot, setWorkTabSlot] = useState<HTMLDivElement | null>(null);
-  const [topBar, setTopBar] = useState<{ owner: string; override: TopBarOverride } | null>(null);
-  const setOverride = useCallback((owner: string, override: TopBarOverride | null) => {
-    setTopBar((previous) => override ? { owner, override } : previous?.owner === owner ? null : previous);
-  }, []);
+  const [topBar] = useState(createTopBarStore);
   const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
   const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
     setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
@@ -392,7 +412,7 @@ export function AppSidebar({
   }
 
   return (
-    <TopBarContext.Provider value={setOverride}>
+    <TopBarContext.Provider value={topBar.write}>
       <DesktopSidebar
         role={role}
         guideHidden={guideHidden}
@@ -415,7 +435,8 @@ export function AppSidebar({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <ShellTopBar
           role={role}
-          override={referenceOverride ?? topBar?.override}
+          store={topBar}
+          override={referenceOverride}
           workTabSlot={workTabsEnabled ? setWorkTabSlot : undefined}
           create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
         />
@@ -451,6 +472,8 @@ export function AppSidebar({
         noteEditingEnabled={noteEditingEnabled}
         workTabsEnabled={workTabsEnabled}
         workSplitEnabled={workSplitEnabled}
+        workDocumentsEnabled={workDocumentsEnabled}
+        workMemosEnabled={workMemosEnabled}
         workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}
@@ -513,14 +536,18 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, collapse
   );
 }
 
-export function ShellTopBar({ role, override, pending, create, workTabSlot }: {
+export function ShellTopBar({ role, override: preferredOverride, pending, create, workTabSlot, store = emptyTopBarStore }: {
   role: AppRole;
   override?: TopBarOverride | null;
   workTabSlot?: (node: HTMLDivElement | null) => void;
   pending?: boolean;
+  store?: Pick<ReturnType<typeof createTopBarStore>, "read" | "subscribe">;
   /** 오른쪽 +가 여는 "+ 만들기" 목록(사이드바 버튼과 같은 목록, 캔버스 Simplify1216 ⑤). */
   create?: ReactNode;
 }) {
+  // Publishing document actions only updates this subscriber, so the form cannot render itself in a loop.
+  const registered = useSyncExternalStore(store.subscribe, store.read, emptyTopBarStore.read);
+  const override = preferredOverride ?? registered;
   const location = useLayoutLocation(role);
   const routeTopBar = resolveMobileTopBar(role, location);
   const title = override?.title ?? routeTopBar.title;

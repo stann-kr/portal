@@ -8,6 +8,7 @@ import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { asDocumentReadDb } from "@/lib/document-lifecycle-atomic";
 import { isCurrentLessonGroupMember, readNoteAccess } from "@/lib/note-access";
 import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
+import { isWorkDocumentsEnabled } from "@/lib/work-tabs-rollout";
 
 export type NoteReferenceSource =
   | { kind: "note"; noteId: string }
@@ -134,8 +135,10 @@ export async function readNoteReference(
 export async function openNoteReferenceEditor(
   source: NoteReferenceSource,
   noteId: string,
+  workTab = false,
 ): Promise<NoteReferenceResult<NoteReferenceEditorSeed>> {
-  return isNotePaneEditingEnabled() ? readScopedNote(source, noteId, true) : DENIED;
+  const enabled = workTab ? isWorkDocumentsEnabled("admin") : isNotePaneEditingEnabled();
+  return enabled ? readScopedNote(source, noteId, true) : DENIED;
 }
 
 async function readScopedNote(

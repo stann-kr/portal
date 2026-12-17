@@ -34,6 +34,8 @@ import { formatNoteLongDate, formatNoteUpdated, formatNoteViewed, formatTrashDea
 import { PRIVATE_NOTE_TRASH_RETENTION_SECONDS } from "@/lib/private-note-continuity";
 import { getRequestNow } from "@/lib/request-time";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
+import { openNoteReferenceEditor } from "@/lib/actions/noteReferences";
+import { noteReferenceSearch, workNoteSource } from "@/lib/work-note-links";
 
 export const metadata = { title: "노트" };
 
@@ -76,18 +78,21 @@ export default async function NotePage({
   searchParams,
 }: {
   params: Promise<{ noteId: string }>;
-  searchParams: Promise<{ returnTo?: string; focus?: string }>;
+  searchParams: Promise<{ returnTo?: string; focus?: string; fromNote?: string; fromStudent?: string; fromGroup?: string }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
 
   const { noteId } = await params;
+  const query = await searchParams;
+  const source = workNoteSource(query);
+  if (source && (await openNoteReferenceEditor(source, noteId, true)).status !== "ok") notFound();
   // 남의 노트(권한 없음)는 오류 화면 대신 없는 노트처럼 404로 보인다. 다른 오류는 그대로 올린다.
   const note = await missingWhenAccessDenied(getPrivateNoteIncludingTrash(noteId));
   if (!note) notFound();
 
   const fallback = session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student/notes";
-  const { returnTo: requestedReturnTo, focus } = await searchParams;
+  const { returnTo: requestedReturnTo, focus } = query;
   const returnTo = safeReturnPath(requestedReturnTo, fallback);
   const parent = resolveNoteParent(returnTo);
   const historyHref = `/dashboard/notes/${note.id}/history?returnTo=${encodeURIComponent(returnTo)}`;
@@ -140,6 +145,7 @@ export default async function NotePage({
       return <RouteEntry route={{
         kind: "note", pathname: `/dashboard/notes/${encodeURIComponent(note.id)}`,
         actorId: session.user.id, readAt: now, data,
+        referenceSearch: source ? noteReferenceSearch(query) : undefined,
       }} />;
     }
     return (

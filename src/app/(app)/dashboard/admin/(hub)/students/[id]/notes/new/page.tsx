@@ -1,3 +1,5 @@
+import { getRequestNow } from "@/lib/request-time";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getStudentById } from "@/lib/actions/students";
@@ -32,7 +34,7 @@ export default async function AdminStudentNewNotePage({
   const personalMembers = [{ studentId, name: studentName }];
   const groupMembers = group?.members.map(({ id, name }) => ({ studentId: id, name })) ?? [];
 
-  return (
+  const body = (
     <NoteFullForm
       action={createPrivateNote.bind(null, studentId)}
       actorId={session.user.id}
@@ -52,5 +54,12 @@ export default async function AdminStudentNewNotePage({
       viewerIsAdmin
       defaultLocation={query.space === "group" ? "group" : "personal"}
     />
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/admin/students/${encodeURIComponent(studentId)}/notes/new`}
+      title="새 노트" skeleton="new-note" readAt={getRequestNow()} params={query}>
+      {body}
+    </WorkPage>
   );
 }

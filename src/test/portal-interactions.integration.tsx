@@ -346,7 +346,7 @@ mock.module("@/lib/actions/accountPrivacy", { namedExports: {
   deleteOwnAccount: async () => ({ ok: false, error: "테스트 미설정" }),
 } });
 mock.module("@/lib/actions/noteStudentAccess", { namedExports: {
-  setNoteStudentReadOnly: async () => ({ ok: true, readOnly: false }),
+  setNoteStudentReadOnly: async (_noteId: string, studentReadOnly: boolean) => ({ ok: true, studentReadOnly }),
 } });
 mock.module("@/lib/actions/instructorMemos", { namedExports: {
   saveInstructorMemoAction: (...args: Parameters<SaveInstructorMemoAction>) => saveInstructorMemoMock(...args),
@@ -8311,6 +8311,49 @@ test("빈 작업 막대를 그리지 않고 정원 초과 뒤 탭을 닫으면 �
   assert.equal(routerPushes.at(-1), "/dashboard/qna");
 });
 
+test("숨은 새 노트의 첫 저장은 그 탭만 정식 ID로 맞추고 같은 편집기를 유지한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  const previous = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", previous));
+  const compose = "/dashboard/admin/students/student-a/notes/new";
+  const guide = "/dashboard/guide";
+  const note = "/dashboard/notes/derived-note";
+  let acknowledge: (() => void) | undefined;
+  function Draft() {
+    const tab = useTabLocation();
+    React.useLayoutEffect(() => {
+      acknowledge = () => tab?.promoteNote?.("derived-note", note);
+    }, [tab]);
+    return <input aria-label="새 노트 입력" />;
+  }
+  function screen(pathname: string) {
+    const creating = pathname === compose;
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="work-author">
+      <RouteEntry route={{ kind: "page", pathname, title: creating ? "새 노트" : "가이드", actorId: "work-author",
+        readAt: 1, skeleton: creating ? "new-note" : "guide-page", body: creating ? <Draft /> : <h1>가이드</h1> }} />
+    </PaneHost></>;
+  }
+  browser.history.replaceState(null, "", compose);
+  const root = await render(context, screen(compose));
+  await settle();
+  const input = browser.document.querySelector('[aria-label="새 노트 입력"]');
+  assert.ok(input instanceof browser.HTMLInputElement);
+  input.value = "첫 저장 이후에도 남는 입력";
+  browser.history.replaceState(null, "", guide);
+  await act(async () => root.render(screen(guide)));
+  await settle();
+  assert.ok(input.closest("[hidden]"));
+  assert.ok(acknowledge);
+  await act(async () => acknowledge?.());
+  assert.equal(browser.location.pathname, guide);
+  assert.equal(browser.document.querySelector('[aria-label="새 노트 입력"]'), input);
+  assert.equal(input.value, "첫 저장 이후에도 남는 입력");
+  await press("새 노트");
+  assert.equal(routerReplacements.at(-1), note);
+});
+
 test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 않는다", async (context) => {
   const { MobileTopBar } = await import("@/components/app-shell/AppSidebar");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
@@ -8328,4 +8371,193 @@ test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 
   </AppSidebar>);
   assert.ok(browser.document.querySelector(".work-tab-screen h1"));
   assert.ok(renders > 0 && renders < 5, `본문 렌더 횟수 ${renders}`);
+});
+
+test("실제 새 노트 폼의 모바일 조작을 올려도 편집 본문을 다시 마운트하지 않는다", async (context) => {
+  const { NoteFullForm } = await import("@/components/notes/NoteFullForm");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const pathname = "/dashboard/admin/students/student-header/notes/new";
+  browser.history.replaceState(null, "", pathname);
+  const actorId = "admin-new-header";
+  await render(context, (
+    <AppSidebar role="admin" displayName="Stann" ownerId={actorId} canDeleteAccount={false} pendingPage={null} workTabsEnabled workDocumentsEnabled>
+      <RouteEntry route={{ kind: "page", pathname, readAt: 1, actorId, title: "새 노트", skeleton: "new-note",
+        body: <NoteFullForm actorId={actorId} studentId="student-header" returnTo="/dashboard/admin/notes"
+          defaultDate="2026-12-18" action={async () => ({})} viewerIsAdmin
+          instructor={{ studentId: "student-header", memo: { groupId: null, members: [{ studentId: "student-header", name: "학생" }],
+            legacyMemo: null, defaultDate: "2026-12-18" } }} /> }} />
+    </AppSidebar>
+  ));
+  await settle();
+  const form = browser.document.querySelector(".work-tab-screen:not([hidden]) form");
+  assert.ok(form);
+  assert.match(browser.document.querySelector("header")?.textContent ?? "", /새 노트/u);
+  await settle();
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) form"), form);
+});
+
+test("작업 탭에서 주 노트를 닫아도 남은 노트를 선택하지 않고 다음 단독 노트를 주 노트로 연다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  function Lesson() {
+    return <p>{useTabLocation()?.noteLesson?.selected ? "주 수업" : "별도 노트"}</p>;
+  }
+  const paths = ["first", "second", "third"].map((id) => `/dashboard/admin/students/${id}/notes/new`);
+  function screen(index: number) {
+    const pathname = paths[index]!;
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="lesson-admin">
+      <RouteEntry route={{ kind: "page", pathname, title: `수업 ${index + 1}`, actorId: "lesson-admin", readAt: 1,
+        skeleton: "new-note", body: <Lesson /> }} />
+    </PaneHost></>;
+  }
+  browser.history.replaceState(null, "", paths[0]!);
+  const root = await render(context, screen(0));
+  const commit = async (index: number) => {
+    browser.history.replaceState(null, "", paths[index]!);
+    await act(async () => root.render(screen(index)));
+    await settle();
+  };
+  const lesson = () => browser.document.querySelector(".work-tab-screen:not([hidden]) p")?.textContent;
+  assert.equal(lesson(), "주 수업");
+  await commit(1);
+  assert.equal(lesson(), "별도 노트");
+  await press("수업 1 탭 닫기");
+  assert.equal(lesson(), "별도 노트");
+  await press("수업 2 탭 닫기");
+  await commit(2);
+  assert.equal(lesson(), "주 수업");
+});
+
+test("같은 학생의 하루 메모에서 날짜를 바꾸면 작업 제목과 브라우저 제목도 바뀐다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  function screen(date: string) {
+    const pathname = `/dashboard/admin/memos/day/2026-12-${date}/student-a`;
+    browser.history.replaceState(null, "", pathname);
+    const title = `학생 · 12월 ${date}일`;
+    return <PaneHost className="app-content" enabled workTabsEnabled workMemosEnabled pathname={pathname} actorId="memo-author">
+      <RouteEntry route={{ kind: "page", pathname, title, actorId: "memo-author", readAt: 1, skeleton: "memos", body: <h1>{title}</h1> }} />
+    </PaneHost>;
+  }
+  const root = await render(context, screen("18"));
+  const original = browser.document.querySelector(".work-tab-screen");
+  assert.match(browser.document.title, /18일/u);
+  await act(async () => root.render(screen("17")));
+  await settle();
+  assert.equal(browser.document.querySelector(".work-tab-screen"), original);
+  assert.equal(original?.getAttribute("aria-label"), "학생 · 12월 17일");
+  assert.match(browser.document.title, /17일/u);
+});
+
+test("개인 또는 기본 날짜 요청은 그룹·다른 날짜 새 노트에 인용을 전달하지 않는다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const compose = "/dashboard/admin/students/student-a/notes/new";
+  const guide = "/dashboard/guide";
+  function screen(pathname: string, title: string, body: React.ReactNode) {
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="quote-admin">
+      <RouteEntry route={{ kind: "page", pathname, title, actorId: "quote-admin", readAt: 1, skeleton: "new-note", body }} />
+    </PaneHost></>;
+  }
+  const draft = `${compose}?space=group&date=2026-12-18`;
+  browser.history.replaceState(null, "", draft);
+  const root = await render(context, screen(compose, "그룹 작성본", <h1>그룹 입력</h1>));
+  browser.history.replaceState(null, "", guide);
+  const requests = [
+    ["개인 인용", "?date=2026-12-18&guideQuote=personal", draft],
+    ["날짜 없는 인용", "?space=group&guideQuote=default-date", draft],
+    ["같은 그룹 날짜 인용", "?space=group&date=2026-12-18&guideQuote=same", draft + "&guideQuote=same"],
+  ] as const;
+  const guideBody = <>{requests.map(([title, query]) => <a key={title} href={compose + query}>{title}</a>)}</>;
+  for (const [title, , expected] of requests) {
+    browser.history.replaceState(null, "", guide);
+    await act(async () => root.render(screen(guide, "가이드", guideBody)));
+    await settle();
+    const link = [...browser.document.querySelectorAll(".work-tab-screen a")].find((a) => a.textContent === title);
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    await act(async () => link.click());
+    assert.equal(routerReplacements.at(-1), expected);
+    browser.history.replaceState(null, "", expected);
+    await act(async () => root.render(screen(compose, "그룹 작성본", <h1>그룹 입력</h1>)));
+    await settle();
+    assert.equal(browser.document.body.textContent?.includes("탭에서 날짜와 저장 위치를 확인해 주세요."), expected === draft);
+  }
+});
+
+test("승격된 지난 노트가 권한 확인용 출발값을 떼고 같은 탭에 정식 주소를 남긴다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const destination = "/dashboard/notes/validated-target";
+  const snapshot = destination + "/snapshot";
+  const source = "fromStudent=student-a&fromGroup=group-a";
+  const remaining = "?returnTo=%2Fdashboard%2Fadmin%2Fnotes#mark";
+  const actorId = "admin-reference";
+  function screen(pathname: string) {
+    return <PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId={actorId}>
+      <RouteEntry route={pathname === snapshot
+        ? { kind: "page", pathname, title: "지난 노트", actorId, readAt: 1, skeleton: "note", body: <p>저장본</p> }
+        : { kind: "note", pathname, actorId, readAt: 2, referenceSearch: source, data: {
+          note: { id: "validated-target", title: "지난 노트", contentHtml: "<p>본문</p>", noteDate: null, version: 1 },
+          actorId, action: async () => ({}), updatedLabel: "", authorName: "관리자", historyHref: destination + "/history",
+          parent: { href: "/dashboard/admin/notes", label: "노트", backLabel: "노트로" }, canTrash: true,
+        } }} />
+    </PaneHost>;
+  }
+  browser.history.replaceState(null, "", snapshot + "?" + source);
+  const root = await render(context, screen(snapshot));
+  const tabId = browser.document.querySelector(".work-tab-screen")?.id;
+  browser.history.replaceState(null, "", destination + "?" + source + "&" + remaining.slice(1));
+  await act(async () => root.render(screen(destination)));
+  await settle();
+  assert.equal(browser.location.pathname + browser.location.search + browser.location.hash, destination + remaining);
+  assert.equal(browser.document.querySelector(".work-tab-screen")?.id, tabId);
+});
+
+test("다른 칸에서 완료한 새 게시물은 작성 폼을 내리고 그 작업에 실제 게시물 제목을 남긴다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const compose = "/community/new", guide = "/dashboard/guide", post = "/community/published-post";
+  let complete: (() => void) | undefined;
+  function Composer() {
+    const tab = useTabLocation();
+    React.useLayoutEffect(() => { complete = () => tab?.finishDraft?.(post, "제출한 제목"); }, [tab]);
+    return <form aria-label="작성 중인 게시물" />;
+  }
+  function screen(pathname: string) {
+    browser.history.replaceState(null, "", pathname);
+    const title = pathname === compose ? "새 게시물" : pathname === guide ? "가이드" : "서버에서 받은 제목";
+    const body = pathname === compose ? <Composer /> : <h1>{title}</h1>;
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="post-admin">
+      <RouteEntry route={{ kind: "page", pathname, title, actorId: "post-admin", readAt: 1, skeleton: "post", body }} />
+    </PaneHost></>;
+  }
+  const root = await render(context, screen(compose));
+  const form = browser.document.querySelector('form[aria-label="작성 중인 게시물"]');
+  assert.ok(form);
+  await act(async () => root.render(screen(guide)));
+  await settle();
+  assert.ok(complete);
+  await act(async () => complete?.());
+  assert.equal(browser.location.pathname, guide);
+  assert.equal(form.isConnected, false);
+  await press("제출한 제목 다시 불러오기");
+  assert.equal(routerReplacements.at(-1), post);
+  await act(async () => root.render(screen(post)));
+  await settle();
+  assert.match(browser.document.title, /서버에서 받은 제목/u);
+  assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="서버에서 받은 제목"] h1'));
 });

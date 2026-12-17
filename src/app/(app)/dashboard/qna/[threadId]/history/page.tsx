@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import {
@@ -55,7 +56,7 @@ export default async function QnaHistoryPage({
   const threadHref = `/dashboard/qna/${threadId}?returnTo=${encodeURIComponent(returnTo)}`;
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="qna-history" backHref={threadHref}
       subtitle={<>{thread.title} · 현재 <span className="font-mono">{thread.version}</span>번 이벤트</>}
     >
@@ -107,5 +108,12 @@ export default async function QnaHistoryPage({
         ))}
       </RecordList>
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}/history`}
+      title="Q&A 변경 이력" skeleton="qna-history" readAt={now} params={query}>
+      {body}
+    </WorkPage>
   );
 }

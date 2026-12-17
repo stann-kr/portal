@@ -12,6 +12,7 @@ import { useCollabLeaveGuard } from "./useCollabLeaveGuard";
 import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
 import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 
 /**
  * 버튼으로 등록하는 작성본(새 게시물·새 질문·답글, 게시물 수정)의 공동 편집 room.
@@ -42,6 +43,7 @@ export type CollabFormDraft<F extends CollabFormFields> = {
   ready: boolean;
   budgetBlocked: boolean;
   retryBudget: () => void;
+  setParkingBlocked: (busy: boolean) => void;
   fields: F;
   setField: <K extends keyof F & string>(name: K, value: string) => void;
   /** 200ms 늦게 따라오는 본문 HTML(버튼 활성 판단용). 제출은 `readHtml()`로 최신 값을 읽는다. */
@@ -66,13 +68,17 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
   const { room } = options;
   const key = room ? ("postId" in room ? formatCollabDocKey({ kind: "post", id: room.postId }) : formatCollabDocKey({ kind: "draft", ...room })) : null;
   const tab = useTabLocation();
+  const [workDocument] = useState<true | undefined>(() =>
+    tab?.documentEditing && room && "draftKind" in room && room.draftKind === "post" && room.scope === "new" ? true : undefined);
   const foreground = (tab?.visible ?? tab?.active ?? true) && !(tab && options.background);
   const foregroundRef = useRef(foreground);
+  const parkingBlocked = useRef(false);
+  const setParkingBlocked = useCallback((busy: boolean) => { parkingBlocked.current = busy; }, []);
   const parkRef = useRef<() => Promise<boolean>>(async () => false);
   const park = useCallback(() => parkRef.current(), []);
   const budget = useWorkDraftBudget(tab ? key : null, foreground, park);
   const admitted = budget.admission === "mounted";
-  const request = useMemo(() => (key && admitted ? { key } : null), [admitted, key]);
+  const request = useMemo(() => (key && admitted ? { key, workDocument } : null), [admitted, key, workDocument]);
   const optionsRef = useRef(options);
   useEffect(() => {
     optionsRef.current = options;
@@ -125,7 +131,8 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
   useLayoutEffect(() => {
     // Logout clears this account's local data. Keep the provider and its leave
     // check until all input has reached the room.
-    parkRef.current = async () => await save() && !collab.hasUnsentChanges();
+    parkRef.current = async () => !parkingBlocked.current && await save() &&
+      !parkingBlocked.current && !collab.hasUnsentChanges();
   });
   usePaneLeaveCheck(tab && key ? {
     kind: "draft",
@@ -251,6 +258,7 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     ready: collab.ready,
     budgetBlocked: budget.admission === "blocked",
     retryBudget: budget.retry,
+    setParkingBlocked,
     fields,
     setField,
     contentHtml,
@@ -262,4 +270,9 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     clearSubmitted,
     collaboration,
   };
+}
+
+export function useCollabDraftBusy(busy: boolean, setParkingBlocked: (busy: boolean) => void) {
+  useBusyNavigationGuard(busy);
+  useLayoutEffect(() => { setParkingBlocked(busy); }, [busy, setParkingBlocked]);
 }

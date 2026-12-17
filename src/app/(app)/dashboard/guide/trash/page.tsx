@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -16,7 +17,7 @@ export default async function GuideTrashPage() {
   if (session.user.role !== "admin") redirect("/dashboard/guide");
   const pages = await getTrashedGuidePages();
   const now = getRequestNow();
-  return (
+  const body = (
     <RecordPageFrame kind="guide-trash" backHref={"/dashboard/guide"}>
       {pages.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
@@ -35,5 +36,12 @@ export default async function GuideTrashPage() {
         </RecordList>
       )}
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/dashboard/guide/trash"}
+      title="가이드 휴지통" skeleton="guide-trash" readAt={now}>
+      {body}
+    </WorkPage>
   );
 }

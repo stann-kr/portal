@@ -16,6 +16,24 @@ test("관리자 작업은 정규 리소스별이고 작성·이력·휴지통·�
   }
 });
 
+test("문서 작성과 하루 메모의 진입 플래그가 독립적으로 정식 리소스를 연다", () => {
+  const docs = { documents: true };
+  const memos = { memos: true };
+  assert.equal(workResource("/dashboard/admin/students/student-a/notes/new", docs), "new-note:student-a");
+  assert.equal(workResource("/dashboard/notes/note-a/snapshot", docs), "note:note-a");
+  assert.equal(workResource("/dashboard/notes/note-a", docs), "note:note-a");
+  assert.equal(workResource("/dashboard/notes/trash", docs), "trash:dashboard/notes");
+  assert.equal(workResource("/dashboard/guide/guide-a/edit", docs), "guide-edit:guide-a");
+  assert.equal(workResource("/dashboard/qna/question-a/history", docs), "history:dashboard/qna:question-a");
+  assert.equal(workResource("/community/new", docs), "new-post");
+  assert.equal(workResource("/dashboard/qna/new", docs), null, "관리자가 학생의 새 질문 작성 경로를 열 수 없다");
+  assert.equal(workResource("/dashboard/admin/memos", docs), null);
+  assert.equal(workResource("/dashboard/admin/memos", memos), "memo-board");
+  assert.equal(workResource("/dashboard/admin/memos/day/2026-12-18/student-a", memos), "day-memo:student-a");
+  assert.equal(workResource("/dashboard/admin/memos/day/2026-12-19/student-a", memos), "day-memo:student-a");
+  assert.equal(workResource("/dashboard/guide/guide-a/edit", memos), null);
+});
+
 test("리소스마다 탭 ID가 유지되고 가이드 내부 이동과 재등록은 탭을 추가하지 않는다", () => {
   let state: Tabs<number> = { tabs: [], active: null, visit: 0 };
   state = registerTab(state, { id: "work-1", resource: "note:a", href: "/dashboard/notes/a", title: "노트 A", entry: 1 });

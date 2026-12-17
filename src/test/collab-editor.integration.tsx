@@ -11,7 +11,7 @@ import * as decoding from "lib0/decoding";
 import { isCollabNotifyLive } from "@/components/app-shell/collab-notify-live";
 import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import { deriveCreationResourceId } from "@/lib/creation-operation";
-import { COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "@/lib/collab/protocol";
+import { COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC, COLLAB_RENEW_INTERVAL_MS } from "@/lib/collab/protocol";
 import { RoomCore, type RoomSocket, type RoomSocketAttachment, type RoomStorage } from "@/lib/collab/room-core";
 import type { UpdateNoteState } from "@/lib/actions/privateNotes";
 
@@ -362,6 +362,7 @@ let tokenPolicy: { collab: boolean; mode: "read" | "write"; userId: string; disp
   displayName: "김학생",
 };
 const tokenRequests: unknown[] = [];
+let tokenHandler: ((init?: RequestInit) => Promise<Response>) | undefined;
 /** true면 토큰 요청이 네트워크 오류로 끝난다(오프라인). */
 let tokenOffline = false;
 /** true면 토큰 요청이 401(로그아웃)으로 끝난다. */
@@ -377,6 +378,7 @@ function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   if (tokenTrashed) return Promise.resolve(Response.json({ error: "TRASHED" }, { status: 410 }));
   const body = JSON.parse(String(init?.body ?? "{}")) as { key?: string; notePane?: boolean; createNote?: { operationId: string; studentId: string } };
   tokenRequests.push(body);
+  if (tokenHandler) return tokenHandler(init);
   if (body.notePane && secondaryToken === "offline") return Promise.reject(new TypeError("Failed to fetch"));
   if (body.notePane && secondaryToken === "trashed") return Promise.resolve(Response.json({ error: "TRASHED" }, { status: 410 }));
   if (body.notePane && secondaryToken === "denied") return Promise.resolve(Response.json({ error: "UNAUTHORIZED" }, { status: 401 }));
@@ -450,6 +452,7 @@ function setupBrowser(context: TestContext): Env {
   mountedDocs.length = 0;
   editorMounts = 0;
   tokenRequests.length = 0;
+  tokenHandler = undefined;
   tokenOffline = false;
   tokenDenied = false;
   tokenTrashed = false;
@@ -2348,4 +2351,138 @@ test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그�
   assert.ok(paneButton("저장하고 로그아웃"));
   assert.equal(forms.get(first)?.collab.doc, before, "미전송 답글의 provider와 초안을 유지한다");
   assert.equal(budget.read("third"), "blocked", "이미 보이는 문서와 미전송 문서는 해제할 수 없다");
+});
+
+test("실제 노트와 게시물·답글 작성본은 승인된 단계의 스위치만 따라 토큰을 갱신한다", async (context) => {
+  const env = setupBrowser(context);
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { useCollabFormDraft } = await import("@/lib/collab/client/useCollabFormDraft");
+  const { createCollabTokenHandler } = await import("@/lib/collab/token-handler");
+  const { isWorkDocumentsEnabled } = await import("@/lib/work-tabs-rollout");
+  const { isNotePaneEditingEnabled } = await import("@/lib/note-pane-rollout");
+  const actorId = "admin-rollout";
+  const original = [process.env.WORK_DOCUMENTS_ENABLED, process.env.NOTE_PANE_EDIT_ENABLED];
+  context.after(() => {
+    for (const [index, key] of ["WORK_DOCUMENTS_ENABLED", "NOTE_PANE_EDIT_ENABLED"].entries()) {
+      if (original[index] === undefined) delete process.env[key];
+      else process.env[key] = original[index];
+    }
+  });
+  type ClientToken = { collab: true; key: string; mode: "read" | "write"; userId: string };
+  const returned: { key: string; mode: "read" | "write"; renew: boolean }[] = [];
+  const handler = createCollabTokenHandler({
+    getActor: async () => ({ id: actorId, isAdmin: true, displayName: "관리자" }),
+    getSecret: () => "synthetic-switch-test-secret-for-signing",
+    isCollabAvailable: () => true,
+    isWorkDocumentEnabled: () => isWorkDocumentsEnabled("admin"),
+    isNotePaneEnabled: isNotePaneEditingEnabled,
+    loaders: {
+      findNote: async () => ({ authorId: actorId, studentId: "student-1", groupId: null, studentReadOnly: false, deletedAt: null, lifecycle: 0 }),
+      findPost: async () => ({ authorId: actorId, deletedAt: null, lifecycle: 0 }),
+      findGuidePage: async () => null,
+      findQnaThread: async () => ({ studentId: "student-1", deletedAt: null }),
+      findQnaReply: async () => ({ authorId: actorId, threadDeletedAt: null }),
+      isActiveStudent: async () => true,
+      isGroupMember: async () => false,
+    },
+  });
+  tokenHandler = async (init) => {
+    const request = new Request("https://portal.test/api/collab/token", init);
+    const sent = await request.clone().json() as { renew?: boolean };
+    const response = await handler(request);
+    if (!response.ok) return response;
+    const result = await response.json() as ClientToken;
+    returned.push({ key: result.key, mode: result.mode, renew: sent.renew === true });
+    return Response.json({ ...result, token: JSON.stringify(result) });
+  };
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  const tab = { tabId: "work-1" as const, href: "/dashboard/notes/note-1", active: true, visible: true,
+    isCurrent: () => true, rename: () => {}, documentEditing: true };
+  function Draft({ room }: { room: Parameters<typeof useCollabFormDraft>[0]["room"] }) {
+    const draft = useCollabFormDraft({ room, ownerId: actorId, fields: { title: "초안" }, extensions: createFullEditorExtensions });
+    return <span data-ready={draft.ready} data-mode={draft.collab.mode} />;
+  }
+  const note = { id: "note-1", title: "수업", contentHtml: "<p>편집 본문</p>", noteDate: null, version: 1 };
+  seedHeads.set(note.id, note);
+  function Note({ additional = false, legacy = false }: { additional?: boolean; legacy?: boolean }) {
+    const body = <NoteEditorForm note={note} actorId={actorId} action={async () => ({})} panel={legacy ? { statusSlot: null, secondary: true } : undefined} />;
+    return <TabLocationContext.Provider value={legacy ? null : { ...tab, additionalNote: additional }}>{body}</TabLocationContext.Provider>;
+  }
+  const cases = [
+    { name: "단독 노트", lane: "base", body: <Note /> },
+    { name: "게시물 수정", lane: "base", body: <Draft room={{ postId: "post-edit" }} /> },
+    { name: "질문 답글", lane: "base", body: <Draft room={{ draftKind: "qna-reply", ownerId: actorId, scope: "thread-1" }} /> },
+    { name: "답글 수정", lane: "base", body: <Draft room={{ draftKind: "qna-reply-edit", ownerId: actorId, scope: "reply-1" }} /> },
+    { name: "새 게시물", lane: "work", body: <Draft room={{ draftKind: "post", ownerId: actorId, scope: "new" }} /> },
+    { name: "두 번째 노트", lane: "work", body: <Note additional /> },
+    { name: "기존 보조 노트", lane: "legacy", body: <Note legacy /> },
+  ];
+  for (const { name, lane, body } of cases) {
+    for (const [work, legacy] of [["0", "1"], ["1", "0"], ["0", "0"]]) {
+      process.env.WORK_DOCUMENTS_ENABLED = process.env.NOTE_PANE_EDIT_ENABLED = "1";
+      const before = returned.length;
+      const device = await env.mount(<TabLocationContext.Provider value={tab}>{body}</TabLocationContext.Provider>);
+      await waitUntil(() => openSockets.size === 1 && returned.length === before + 1, 4000, name + " 첫 연결");
+      await waitUntil(() => Boolean(device.container.querySelector('[data-collab-status="connected"], [data-ready="true"]')), 5000, name + " 시작");
+      assert.equal(returned[before]?.mode, "write");
+      const editor = bodyOf(device);
+      const doc = editor && editorDocs.get(editor);
+      process.env.WORK_DOCUMENTS_ENABLED = work;
+      process.env.NOTE_PANE_EDIT_ENABLED = legacy;
+      await act(async () => { context.mock.timers.tick(COLLAB_RENEW_INTERVAL_MS); });
+      await waitUntil(() => returned.length > before + 1, 5000, name + " 토큰 갱신");
+      assert.deepEqual(returned.at(-1), {
+        key: returned[before]?.key,
+        mode: (lane === "work" && work === "0") || (lane === "legacy" && legacy === "0") ? "read" : "write",
+        renew: true,
+      }, `${name} work=${work} legacy=${legacy}`);
+      if (editor && lane === "base") {
+        assert.equal(bodyOf(device), editor);
+        assert.equal(editorDocs.get(editor), doc);
+      }
+      await device.unmount();
+    }
+  }
+});
+
+test("가이드 편집 제목은 장 제목을 따르고 업로드가 진행 중인 편집기는 대기로 보내지 않는다", async (context) => {
+  const env = setupBrowser(context);
+  tokenPolicy = { ...tokenPolicy, collab: false };
+  context.mock.module("next/dynamic", { defaultExport: () => EditorStub });
+  const { GuideEditorForm } = await import("@/components/guide/GuideEditorForm");
+  const { NoteMountBudget, NoteMountBudgetContext } = await import("@/components/app-shell/tabs/note-mount-budget");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const budget = new NoteMountBudget();
+  const names: string[] = [];
+  const rename = (title: string) => names.push(title);
+  const page = { id: "guide-with-upload", title: "선곡 연습", contentHtml: "<p>본문</p>", version: 1 };
+  function screen(visible: boolean) {
+    return <NoteMountBudgetContext.Provider value={budget}>
+      <TabLocationContext.Provider value={{
+        tabId: "work-1", href: "/dashboard/guide/guide-with-upload/edit", active: visible, visible,
+        isCurrent: () => visible, documentEditing: true, rename,
+      }}>
+        <GuideEditorForm page={page} actorId="student-1" action={async () => ({})} />
+      </TabLocationContext.Provider>
+    </NoteMountBudgetContext.Provider>;
+  }
+  const device = await env.mount(screen(true));
+  await waitUntil(() => Boolean(device.container.querySelector('form[data-collab-status="solo"][aria-busy="false"]')), 5000, "가이드 편집 연결");
+  assert.ok(bodyOf(device), device.container.textContent ?? "편집기 없음");
+  const editor = bodyOf(device)!;
+  const doc = editorDocs.get(editor);
+  assert.equal(names.at(-1), "선곡 연습 · 편집");
+  const uploading = editorUploads.get(editor);
+  assert.ok(uploading);
+  await act(async () => uploading(true));
+  await device.rerender(screen(false));
+  await act(async () => {
+    budget.register("left", "note:left");
+    budget.foreground("left", true);
+    budget.register("right", "note:right");
+    budget.foreground("right", true);
+  });
+  await waitUntil(() => budget.read("right") === "blocked", 5000, "두 번째 노트는 업로드 중인 가이드를 내리지 않는다");
+  assert.equal(bodyOf(device), editor);
+  assert.equal(editorDocs.get(editor), doc);
 });

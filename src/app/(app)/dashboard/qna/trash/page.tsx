@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -25,11 +26,12 @@ export default async function QnaTrashPage({ searchParams }: {
   if (!session?.user?.id) redirect("/login");
   const threads = await getTrashedQnaThreads();
   const isAdmin = session.user.role === "admin";
-  const returnTo = safeReturnPath((await searchParams).returnTo, "/dashboard/qna");
+  const query = await searchParams;
+  const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
   const trashHref = `/dashboard/qna/trash?returnTo=${encodeURIComponent(returnTo)}`;
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="qna-trash" backHref={returnTo}>
       {threads.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
@@ -70,5 +72,12 @@ export default async function QnaTrashPage({ searchParams }: {
         </RecordList>
       )}
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/dashboard/qna/trash"}
+      title="Q&A 휴지통" skeleton="qna-trash" readAt={now} params={query}>
+      {body}
+    </WorkPage>
   );
 }

@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import type { NoteMemoDateState } from "@/components/lesson/DatedMemoSlot";
-import { Eye } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import type { UpdateNoteState } from "@/lib/actions/privateNotes";
 import { DeleteNoteButton } from "./DeleteNoteButton";
-import { NoteBreadcrumb, NoteDocumentStrip, NoteGroupShareLine, NoteHistoryLink, NoteProperty, type NoteParent } from "./NoteDocumentChrome";
+import { NoteBreadcrumb, NoteDocumentStrip, NoteGroupShareLine, NoteHistoryLink, type NoteParent } from "./NoteDocumentChrome";
 import { NoteEditorForm } from "./NoteEditorForm";
 import { NoteLessonFrame, type NoteInstructorTools } from "./NoteLessonFrame";
 import { formatNoteUpdated } from "./note-display";
 import { NoteReferenceButton } from "./NoteReferencePicker";
 import { NoteDateMemoButton } from "./NoteDateMemoButton";
+import { NoteStudentViewsProperty, type NoteStudentViews } from "./NoteStudentViewsProperty";
 
 /**
  * 노트 문서 편집 화면(NoteDoc·MobileNoteDoc 보드). 넓은 화면은 위치·저장 상태·변경 이력·더 보기 줄을,
@@ -56,7 +56,7 @@ export function NoteDocEditor({
    * 학생 열람(관리자 화면에서만 서버가 넘긴다, 0044): 개인 노트는 그 학생, 그룹 노트는 멤버마다 이름과 마지막으로 연 때.
    * `viewed`가 null이면 아직 열지 않았다.
    */
-  studentViews?: { id: string; name: string; viewed: string | null }[] | null;
+  studentViews?: NoteStudentViews | null;
   canOpenReference?: boolean;
 }) {
   // 자동 저장은 route를 다시 렌더하지 않으므로 "수정" 줄은 저장 응답의 시각으로 여기서 맞춘다.
@@ -87,19 +87,7 @@ export function NoteDocEditor({
               ) : null}
               {groupShareLine ? <NoteGroupShareLine>{groupShareLine}</NoteGroupShareLine> : null}
             </>,
-            renderExtraProperties: studentViews && studentViews.length > 0
-              ? () => (
-                  <NoteProperty icon={Eye} label="학생 열람">
-                    <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 py-1" data-testid="note-student-views">
-                      {studentViews.map((view) => (
-                        <span key={view.id} className="whitespace-nowrap">
-                          {view.name} · <span className={view.viewed ? undefined : "text-muted-foreground"}>{view.viewed ?? "아직 안 봄"}</span>
-                        </span>
-                      ))}
-                    </span>
-                  </NoteProperty>
-                )
-              : undefined,
+            renderExtraProperties: studentViews ? () => <NoteStudentViewsProperty views={studentViews} /> : undefined,
             renderBars: ({ status, title, version }) => (
               <>
                 <MobileTopBar

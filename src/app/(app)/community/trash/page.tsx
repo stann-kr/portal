@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -22,7 +23,7 @@ export default async function CommunityTrashPage() {
   const posts = await getTrashedPosts();
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="post-trash" backHref={"/community"}>
       {posts.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
@@ -63,5 +64,12 @@ export default async function CommunityTrashPage() {
         </RecordList>
       )}
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/community/trash"}
+      title="게시물 휴지통" skeleton="post-trash" readAt={now}>
+      {body}
+    </WorkPage>
   );
 }

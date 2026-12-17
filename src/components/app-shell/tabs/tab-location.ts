@@ -11,6 +11,12 @@ export const TabLocationContext = createContext<{
   visible?: boolean;
   isCurrent: () => boolean;
   requestRefresh?: () => void;
+  activate?: () => void;
+  noteLesson?: { selected: boolean; select: () => void };
+  promoteNote?: (noteId: string, href: string) => void;
+  finishDraft?: (href: string, title: string) => void;
+  documentEditing?: boolean;
+  additionalNote?: boolean;
   rename: (title: string) => void;
 } | null>(null);
 

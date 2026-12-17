@@ -1,16 +1,81 @@
 "use client";
 
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Columns2 } from "lucide-react";
 import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { REFERENCE_PANE_ID } from "@/components/app-shell/panes/PaneHeader";
 import { Button } from "@/components/ui/button";
 import { PRESS_ROW_CLASS } from "@/components/ui/plate";
-import type { NoteReferencePage, NoteReferenceSource } from "@/lib/actions/noteReferences";
+import { listNoteReferences, type NoteReferencePage, type NoteReferenceSource } from "@/lib/actions/noteReferences";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { workSnapshotHref } from "@/lib/work-note-links";
 import { formatKstDot } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
 
 export function NoteReferenceButton({ source, scopeKey }: { source: NoteReferenceSource; scopeKey: string }) {
+  const controls = usePaneControls();
+  const tab = useTabLocation();
+  if (tab && controls?.workReferences && controls.openWorkBeside) {
+    return <WorkReferenceButton key={scopeKey} source={source} visible={tab.visible ?? tab.active}
+      choose={(id) => controls.openWorkBeside?.(workSnapshotHref(id, source), tab.tabId)} />;
+  }
+  return <LegacyReferenceButton source={source} scopeKey={scopeKey} />;
+}
+
+function WorkReferenceButton({ source, visible, choose }: {
+  source: NoteReferenceSource;
+  visible: boolean;
+  choose: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<NoteReferencePage | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const sequence = useRef(0);
+  if (open && !visible) setOpen(false);
+  const load = async (cursor: NoteReferencePage["next"] = null) => {
+    const request = ++sequence.current;
+    setPending(true);
+    setFailed(false);
+    try {
+      const result = await listNoteReferences(source, cursor);
+      if (request !== sequence.current) return;
+      if (result.status !== "ok") { setFailed(true); return; }
+      const data = result.data;
+      setPage((previous) => cursor && previous ? { rows: [...previous.rows, ...data.rows], next: data.next } : data);
+    } catch {
+      if (request === sequence.current) setFailed(true);
+    } finally {
+      if (request === sequence.current) setPending(false);
+    }
+  };
+  return (
+    <Dialog open={visible && open} onOpenChange={(next) => {
+      setOpen(next);
+      if (next) { setPage(null); void load(); }
+      else { ++sequence.current; setPending(false); }
+    }}>
+      <DialogTrigger asChild>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 md:fine-hover:min-h-8">
+          <Columns2 className="size-4" aria-hidden="true" />옆에 열기
+        </Button>
+      </DialogTrigger>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>지난 노트</DialogTitle></DialogHeader>
+        {failed ? <Button type="button" variant="outline" onClick={() => void load()}>지난 노트 다시 확인</Button> : null}
+        {pending && !page ? <p role="status">지난 노트를 불러오는 중…</p> : null}
+        <NoteReferencePicker page={page} pending={pending} onChoose={(id) => {
+          ++sequence.current;
+          setOpen(false);
+          choose(id);
+        }} onMore={() => { if (page?.next) void load(page.next); }} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LegacyReferenceButton({ source, scopeKey }: { source: NoteReferenceSource; scopeKey: string }) {
   const owner = useId();
   const controls = usePaneControls();
   const open = controls?.open;

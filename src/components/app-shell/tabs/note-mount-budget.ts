@@ -6,6 +6,7 @@ export const LIVE_NOTE_LIMIT = 2;
 
 type Admission = "waiting" | "mounted" | "parked" | "blocked";
 type EditorSlot = {
+  resource?: string;
   foreground: boolean;
   lastUsed: number;
   admission: Admission;
@@ -28,8 +29,8 @@ export class NoteMountBudget {
     return this.slots.get(id)?.admission ?? "waiting";
   }
 
-  register(id: string) {
-    const slot: EditorSlot = { foreground: false, lastUsed: 0, admission: "waiting" };
+  register(id: string, resource?: string) {
+    const slot: EditorSlot = { resource, foreground: false, lastUsed: 0, admission: "waiting" };
     this.slots.set(id, slot);
     return () => {
       if (this.slots.get(id) !== slot) return;
@@ -78,8 +79,15 @@ export class NoteMountBudget {
         const slots = [...this.slots.values()];
         const mounted = slots.filter((slot) => slot.admission === "mounted");
         const available = mounted.length < LIVE_NOTE_LIMIT;
-        const incoming = slots.find((slot) => slot.foreground &&
-          (slot.admission === "waiting" || slot.admission === "parked" || available && slot.admission === "blocked"));
+        const incoming = slots.find((slot) => {
+          if (!slot.foreground || slot.admission === "mounted") return false;
+          if (slot.resource && mounted.some((owner) => owner.resource === slot.resource)) {
+            // A duplicate never evicts its owner, even when that editor is hidden.
+            if (slot.admission !== "blocked") this.update(slot, "blocked");
+            return false;
+          }
+          return slot.admission !== "blocked" || available;
+        });
         if (!incoming) return;
         if (available) {
           this.update(incoming, "mounted");
@@ -120,7 +128,7 @@ export function useWorkDraftBudget(key: string | null, foreground: boolean, save
   const id = useId();
   const admission = useSyncExternalStore(budget?.subscribe ?? noSubscription,
     () => !budget || !key ? "mounted" : budget.read(id), () => !budget || !key ? "mounted" : "waiting");
-  useLayoutEffect(() => key ? budget?.register(id) : undefined, [budget, id, key]);
+  useLayoutEffect(() => key ? budget?.register(id, key) : undefined, [budget, id, key]);
   useLayoutEffect(() => { if (key) budget?.foreground(id, foreground); }, [budget, id, key, foreground]);
   useLayoutEffect(() => { if (key) budget?.setSave(id, save); }, [budget, id, key, save]);
   return { admission, retry: () => budget?.retry(id) };

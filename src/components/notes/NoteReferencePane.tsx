@@ -5,10 +5,11 @@ import type { NoteReferenceSnapshot } from "@/lib/actions/noteReferences";
 import { formatKstClock, formatKstDot } from "@/lib/kst-format";
 import { formatNoteLongDate } from "./note-display";
 
-export function NoteReferencePane({ snapshot, editPending, onEdit }: {
+export function NoteReferencePane({ snapshot, editPending, onEdit, editHref }: {
   snapshot: NoteReferenceSnapshot;
   editPending?: boolean;
   onEdit?: () => void;
+  editHref?: string;
 }) {
   return (
     <article className="min-w-0">
@@ -21,9 +22,11 @@ export function NoteReferencePane({ snapshot, editPending, onEdit }: {
           저장된 버전 · <time dateTime={snapshot.updatedAt.toISOString()}>{formatKstDot(snapshot.updatedAt)} {formatKstClock(snapshot.updatedAt)}</time>
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm" className="min-h-11 md:fine-hover:min-h-8">
+          {!editHref ? <Button asChild variant="outline" size="sm" className="min-h-11 md:fine-hover:min-h-8">
             <Link prefetch={false} href={`/dashboard/notes/${encodeURIComponent(snapshot.id)}`}>이 노트로 이동</Link>
-          </Button>
+          </Button> : <Button asChild size="sm" className="min-h-11 md:fine-hover:min-h-8">
+            <Link prefetch={false} href={editHref}>여기서 편집</Link>
+          </Button>}
           {onEdit ? (
             <Button type="button" size="sm" className="min-h-11 md:fine-hover:min-h-8"
               disabled={editPending} onClick={onEdit}>{editPending ? "편집 권한 확인 중…" : "여기서 편집"}</Button>
