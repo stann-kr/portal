@@ -160,7 +160,7 @@ function ModalPanel({
             if (!dismissible) event.preventDefault();
           }}
           className={cn(
-            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:border-l md:border-border md:shadow-[-12px_0_32px_rgb(31_30_26/0.06)]",
+            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:shadow-overlay",
             WIDTH[size],
           )}
         >

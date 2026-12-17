@@ -106,7 +106,7 @@ export function TodayLayout({ referenceTime, data }: { referenceTime: Date; data
               <LedgerSectionHeader
                 id="announcement-heading"
                 title="공지"
-                aside={<Link prefetch={data ? undefined : false} href={ANNOUNCEMENTS_HREF} className={LEDGER_HEADER_LINK_CLASS}>전체</Link>}
+                aside={<Link prefetch={data ? undefined : false} href={ANNOUNCEMENTS_HREF} className={LEDGER_HEADER_LINK_CLASS}>전체 <span aria-hidden="true" className="ml-1">→</span></Link>}
               />
               {data ? data.announcements : <ul><SkeletonRows className={POST_ROW_CLASS}><SkeletonLines /></SkeletonRows></ul>}
             </LedgerSection>

@@ -275,7 +275,7 @@ export function UnifiedItemDetail({
           className={linkButton}
         >
           <Disc3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-          {canManageEvents ? "디깅 보드에서 편집" : "디깅 보드에서 보기"}
+          {canManageEvents ? "디깅 보드에서 편집" : "디깅 보드에서 보기"} <span aria-hidden="true">→</span>
         </Link>
       ) : null}
 
@@ -284,7 +284,7 @@ export function UnifiedItemDetail({
           href={`/dashboard/qna/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
           className={linkButton}
         >
-          전체 대화에서 이어보기
+          전체 대화에서 이어보기 <span aria-hidden="true">→</span>
         </Link>
       ) : null}
 
@@ -296,7 +296,7 @@ export function UnifiedItemDetail({
             : buildAdminStudentDetailHref(item.space.studentId, "assignments")}
           className={linkButton}
         >
-          {canManageEvents ? "과제 화면에서 제출하기" : "학생 과제 관리"}
+          {canManageEvents ? "과제 화면에서 제출하기" : "학생 과제 관리"} <span aria-hidden="true">→</span>
         </Link>
       ) : item.type === "ASSIGNMENT" ? (
         <Link
@@ -306,7 +306,7 @@ export function UnifiedItemDetail({
           <MessageSquareText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           {metaMediaUrl === null
             ? canManageEvents ? "제출과 피드백 보기" : "제출 보고 피드백 작성"
-            : canManageEvents ? "재생하며 피드백 보기" : "재생하며 피드백 작성"}
+            : canManageEvents ? "재생하며 피드백 보기" : "재생하며 피드백 작성"} <span aria-hidden="true">→</span>
         </Link>
       ) : null}
     </div>

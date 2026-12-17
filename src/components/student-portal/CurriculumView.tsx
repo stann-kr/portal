@@ -143,7 +143,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
                 aria-hidden="true"
                 className={cn(
                   "flex size-[22px] items-center justify-center transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:size-5",
-                  m.isCompleted ? "bg-primary text-primary-foreground" : "border-[1.5px] border-faint bg-background",
+                  m.isCompleted ? "bg-primary text-primary-foreground" : "border-2 border-input bg-background",
                 )}
               >
                 {m.isCompleted ? <Check className="size-3" strokeWidth={3} /> : null}

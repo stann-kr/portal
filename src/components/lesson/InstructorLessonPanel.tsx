@@ -241,7 +241,7 @@ export function InstructorLessonPanel({
         className={cn(
           "z-40 flex-col gap-5 overflow-y-auto bg-sidebar p-4",
           // 좁은 화면: 아래에서 올라오는 서랍, 중간 화면: 오른쪽 서랍, 넓은 화면: 노트 옆 고정 칸
-          "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-lg",
+          "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-sheet md:shadow-overlay",
           "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px]",
           // 넓은 화면 고정 칸은 미니 플레이어가 켜져 있으면 그 높이만큼 짧아져 끝 줄이 가려지지 않는다.
           "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",

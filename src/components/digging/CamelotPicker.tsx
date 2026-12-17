@@ -104,7 +104,7 @@ export function CamelotPicker({
       onClick={() => choose(key)}
       className={cn(
         "h-8 rounded-sm font-mono text-xs font-medium touch:min-h-11 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        value === key ? "bg-accent text-accent-foreground" : "bg-muted text-foreground hover:bg-selected",
+        value === key ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-selected",
       )}
     >
       {key}

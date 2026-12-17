@@ -52,25 +52,25 @@ export function MonthDates({ activeDate, today }: { activeDate: string; today: s
 export function WeekDates({ activeDate, today }: { activeDate: string; today: string }) {
   const days = weekKeys(weekStartKey(activeDate));
   return (
-    <div aria-hidden="true" className="fc-timeGridWeek-view absolute inset-0 grid grid-cols-[auto_repeat(7,minmax(0,1fr))] content-start overflow-hidden border-b border-border">
-      <span className="bg-muted" />
+    <div aria-hidden="true" className="fc-timeGridWeek-view absolute inset-0 grid grid-cols-[auto_repeat(7,minmax(0,1fr))] content-start overflow-hidden">
+      <span className="border-b-2 border-background bg-muted" />
       {days.map((date, i) => (
-        <div key={date} className={cn("fc-col-header-cell border-l-2 border-background leading-normal", date === today && "fc-day-today")}>
+        <div key={date} className={cn("fc-col-header-cell border-b-2 border-l-2 border-background leading-normal", date === today && "fc-day-today")}>
           <WeekdayTitle weekday={WEEKDAYS[i]} day={Number(date.slice(-2))} />
         </div>
       ))}
-      <span className="fc-timegrid-axis-cushion border-b border-border">종일</span>
-      {days.map((date) => (
-        <div key={date} className="fc-daygrid-body border-b border-l border-border">
+      <span className="fc-timegrid-axis-cushion border-b-2 border-background">종일</span>
+      {days.map((date, i) => (
+        <div key={date} className={cn("fc-daygrid-body border-b-2 border-l-2 border-background", date === today ? "bg-muted" : i === 0 || i === 6 ? "bg-row" : "bg-panel")}>
           <div className="fc-daygrid-day-frame"><SkeletonBar className="mx-1 mt-1 h-2 w-1/2" /></div>
         </div>
       ))}
       {Array.from({ length: 24 - WEEK_START_HOUR }, (_, i) => (
         <Fragment key={i}>
           <span className="fc-timegrid-slot-label-cushion">{calendarHour(i + WEEK_START_HOUR)}</span>
-          {days.map((date) => (
-            <div key={date} className={cn("fc-timegrid-col border-b border-l border-muted", date === today && "fc-day-today")}>
-              <div className="fc-timegrid-slot" />
+          {days.map((date, col) => (
+            <div key={date} className={cn("fc-timegrid-col border-l-2 border-background", col === 0 && "fc-day-sun", col === 6 && "fc-day-sat", date === today && "fc-day-today")}>
+              <div className="fc-timegrid-slot border-t border-muted" />
               <div className="fc-timegrid-slot" />
             </div>
           ))}

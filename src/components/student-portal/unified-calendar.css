@@ -160,8 +160,11 @@
 .fc-notion .fc-popover-header {
   background-color: var(--color-muted);
   padding: 8px 10px;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 /* ── 항목 칩: 점 6px · 시각 Mono · 제목, 높이 24 · r4 ── */
@@ -281,6 +284,7 @@
 
 .fc-notion .fc-timeGridWeek-view .fc-scrollgrid {
   border-top: 0;
+  border-bottom: 0;
 }
 
 .fc-notion .calendar-dayhead {
@@ -496,10 +500,11 @@
   white-space: nowrap;
 }
 
-/* 칸을 끌어 고르는 선택 미리보기: 점선 글자색 블록(AdminSchedule "새 레슨") */
+/* 칸을 끌어 고르는 선택 미리보기(AdminSchedule "새 레슨"): 패밀리룩은 점선 대신 진한 톤 면과 왼쪽 2px 글자색 막대 */
 .fc-notion .fc-timegrid-event.fc-event-mirror:not(.calendar-event) {
-  border: 1.5px dashed var(--color-foreground);
-  background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  border: 0;
+  border-left: 2px solid var(--color-foreground);
+  background-color: var(--color-accent);
   box-shadow: none;
 }
 
