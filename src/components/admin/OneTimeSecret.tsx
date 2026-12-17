@@ -40,9 +40,9 @@ export function OneTimeSecret({
       <div className="flex flex-col gap-1.5">
         {label ? <span className="text-ui font-medium text-secondary-foreground">{label}</span> : null}
         <div className="flex gap-2">
-          <code className="flex h-11 min-w-0 flex-1 select-all items-center overflow-x-auto whitespace-nowrap rounded-touch border border-border bg-sidebar px-3 font-mono text-xs text-foreground md:h-10 md:rounded-md">
+          <code className="flex h-11 min-w-0 flex-1 select-all items-center overflow-x-auto whitespace-nowrap bg-row px-3 font-mono text-xs text-foreground md:h-10 md:rounded-md">
             {href ? (
-              <a href={href} className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <a href={href} className="hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {value}
               </a>
             ) : value}

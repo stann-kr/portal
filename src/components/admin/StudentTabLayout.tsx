@@ -104,7 +104,7 @@ export const TASK_ICON_BUTTON = "-my-1 shrink-0 max-md:size-11";
 export function TaskStatus({ tone, label }: { tone?: PortalStatusTone; label?: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground">
-      {tone ? <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_TONE_DOT_CLASS_NAMES[tone])} /> : <SkeletonCircle className="size-1.5" />}
+      {tone ? <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[tone])} /> : <SkeletonCircle className="size-1.5" />}
       {label ?? <SkeletonText className="w-16" />}
     </span>
   );
@@ -195,7 +195,7 @@ export const DIGGING_TAB_BODY = "flex flex-col gap-8";
 export const DIGGING_DAY_ROW = "flex scroll-mt-24 flex-col gap-3 px-3.5 py-3 even:bg-row";
 export const DIGGING_DAY_HEAD = "flex flex-wrap items-center gap-x-3 gap-y-1";
 export const DIGGING_DAY_ACTION =
-  "inline-flex h-11 items-center rounded-sm px-2 text-ui text-secondary-foreground underline-offset-[3px] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8";
+  "inline-flex h-11 items-center px-2 text-ui text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8";
 
 export function PendingDiggingDay() {
   return (

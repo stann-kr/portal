@@ -123,7 +123,7 @@ export function OwnerlessLegacyDraftCleanup({ inactive = false }: { inactive?: b
       {phase === "confirm" ? (
         <div
           id="ownerless-draft-cleanup-confirmation"
-          className="mt-3 rounded-md border border-destructive/20 bg-destructive-muted p-3"
+          className="mt-3 bg-destructive-muted p-3"
         >
           <p id="ownerless-draft-cleanup-warning" className="text-xs leading-5 text-destructive">
             현재 계정과 연결되지 않은 이전 포탈 초안 {candidates.length}개를 이 기기에서만 삭제합니다.

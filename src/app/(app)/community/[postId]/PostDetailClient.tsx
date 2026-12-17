@@ -425,7 +425,7 @@ export function PostDetailClient({
           readPlaybackPosition={mixsetMedia ? readPlaybackPosition : undefined}
           className={cn(
             "sticky-dock sticky bottom-0 -mx-5 mt-auto bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
-            "md:static md:mx-0 md:-mt-3 md:border-0 md:p-0",
+            "md:static md:mx-0 md:-mt-3 md:p-0",
           )}
         />
       ) : null}

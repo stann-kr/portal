@@ -81,7 +81,7 @@ export function StudentSwitcherMenu({ studentId, name, tab, students, groups }: 
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
           aria-label="학생 고르기"
-          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto bg-background p-1.5 shadow-floating"
+          className="portal-menu flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-60 flex-col gap-0.5 overflow-y-auto bg-surface-elevated p-1.5 shadow-floating"
         >
           {sections.map((section) => (
             <DropdownMenu.Group key={section.key} className="flex flex-col gap-0.5">

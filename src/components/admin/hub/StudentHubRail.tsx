@@ -45,13 +45,13 @@ export function StudentHubFrame({ rail, children }: { rail: ReactNode; children?
 }
 
 const RAIL_CLASS =
-  "sticky top-0 hidden h-[100dvh] w-56 shrink-0 flex-col gap-0.5 self-start overflow-y-auto overscroll-contain px-2 py-4 shadow-[inset_-1px_0_0_var(--color-muted)] xl:flex";
+  "sticky top-0 hidden h-[100dvh] w-56 shrink-0 flex-col gap-0.5 self-start overflow-y-auto overscroll-contain bg-panel px-2 py-4 xl:flex";
 
 const ITEM_CLASS =
   "flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11";
 
 function itemClass(active: boolean) {
-  return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground");
+  return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground");
 }
 
 const SECTION_LABEL_CLASS = "label-ko px-2 pb-1 pt-3 text-muted-foreground";
@@ -135,7 +135,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
           </p>
         ) : null}
       </nav>
-      <div className="mt-auto flex flex-col gap-0.5 pt-3 shadow-[inset_0_1px_0_var(--color-muted)]">
+      <div className="mt-auto flex flex-col gap-0.5 pt-4">
         <Link href={ADMIN_NEW_STUDENT_HREF} className={itemClass(false)}>
           <UserPlus className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">수강생 추가</span>

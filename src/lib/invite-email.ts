@@ -58,12 +58,12 @@ export function buildInviteEmail({
   const name = escapeHtml(displayName);
   const url = escapeHtml(inviteUrl);
   const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',sans-serif;font-size:15px;line-height:1.7;color:#18181b;max-width:520px">',
+    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',sans-serif;font-size:15px;line-height:1.7;color:#1f1e1a;max-width:520px">',
     `<p>${name}님, 안녕하세요. Stann입니다.</p>`,
     "<p>레슨 포털 계정을 만들었습니다. 아래 버튼에서 비밀번호를 정하면 바로 로그인할 수 있습니다.</p>",
-    `<p><a href="${url}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#18181b;color:#ffffff;text-decoration:none;font-weight:600">비밀번호 정하고 가입하기</a></p>`,
-    `<p style="font-size:13px;color:#6b6b73">버튼이 열리지 않으면 이 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all">${url}</span></p>`,
-    `<p style="font-size:13px;color:#6b6b73">링크는 ${escapeHtml(expires)}까지 한 번만 쓸 수 있습니다. 만료됐다면 Stann에게 새 링크를 요청해 주세요. 이 메일에 답장하시면 Stann에게 전달됩니다.</p>`,
+    `<p><a href="${url}" style="display:inline-block;padding:12px 20px;background:#1f1e1a;color:#fcfbf7;text-decoration:none;font-weight:600">비밀번호 정하고 가입하기 →</a></p>`,
+    `<p style="font-size:13px;color:#59554b">버튼이 열리지 않으면 이 주소를 브라우저에 붙여 넣어 주세요.<br><span style="word-break:break-all">${url}</span></p>`,
+    `<p style="font-size:13px;color:#59554b">링크는 ${escapeHtml(expires)}까지 한 번만 쓸 수 있습니다. 만료됐다면 Stann에게 새 링크를 요청해 주세요. 이 메일에 답장하시면 Stann에게 전달됩니다.</p>`,
     "</div>",
   ].join("");
   return { subject, text: lines.join("\n"), html };

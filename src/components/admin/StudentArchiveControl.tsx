@@ -74,7 +74,7 @@ export function StudentArchiveControl({
   const preview = upcomingLessons?.preview.slice(0, PREVIEW_LIMIT) ?? [];
   const rest = upcomingCount - preview.length;
   const upcomingDetail = upcomingLessons && upcomingCount > 0 ? (
-    <label className="flex items-start gap-2.5 border-t border-border pb-0.5 pt-2.5 text-body leading-5 text-foreground md:text-ui">
+    <label className="flex items-start gap-2.5 bg-row px-3 py-2.5 text-body leading-5 text-foreground md:text-ui">
       <input
         type="checkbox"
         checked={deleteUpcoming}

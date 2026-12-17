@@ -223,7 +223,7 @@ export function CreateMenu({
               triggerRef.current?.focus({ preventScroll: true });
               run(id);
             }}
-            className="portal-menu z-50 w-64 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto rounded-lg border border-border bg-background p-1 shadow-floating"
+            className="portal-menu z-50 w-64 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto bg-surface-elevated p-1 shadow-floating"
           >
             {CREATE_MENU_ITEMS[role].map((item) => (
               <DropdownMenu.Item
@@ -428,7 +428,7 @@ function TargetDialog({ item, targets, onRetry, onOpenChange, hrefOf, onChoose }
 function TargetSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1">
-      <h3 className="flex items-baseline gap-2 px-2.5 text-xs font-semibold text-secondary-foreground">
+      <h3 className="flex items-baseline gap-2 px-2.5 label-ko text-secondary-foreground">
         {title}
         {hint ? <span className="font-normal text-muted-foreground">{hint}</span> : null}
       </h3>

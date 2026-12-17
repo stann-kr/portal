@@ -132,4 +132,14 @@
 .portal-dialog {
   border-width: 0;
   background-color: var(--color-surface-elevated);
+  /* shadow-floating utility는 밝은 화면 값을 그대로 박아 넣으므로 다크의 짙은 그림자 token을 변수로 다시 건다. */
+  --tw-shadow: var(--shadow-floating);
+}
+
+/* 메뉴·대화상자가 열리며 받는 포커스는 상자 자체에 간다. 전역 포커스 링의 2px 바탕색 띠가 상자 둘레에 테두리처럼 그려지므로
+   상자 자체에는 링을 그리지 않는다. 안의 항목·조작은 그대로 2px 글자색 링(메뉴 항목은 hover 톤)을 받는다. */
+.portal-menu:focus-visible,
+.portal-dialog:focus-visible {
+  outline: none;
+  --tw-ring-offset-shadow: 0 0 #0000;
 }

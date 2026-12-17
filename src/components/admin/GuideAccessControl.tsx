@@ -124,7 +124,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
               <label
                 key={page.id}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2.5 border-b border-muted py-1.5 text-body md:fine-hover:min-h-8 md:text-ui",
+                  "flex min-h-11 cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-body even:bg-row press-row md:fine-hover:min-h-8 md:text-ui",
                   checked ? "text-foreground" : "text-secondary-foreground",
                 )}
               >

@@ -86,7 +86,7 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
   return (
     <section
       aria-labelledby="push-prompt-title"
-      className="flex flex-col gap-3 rounded-touch border border-border bg-sidebar px-4 py-3.5 md:flex-row md:items-center md:gap-4"
+      className="flex flex-col gap-3 bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-4"
     >
       <div className="flex min-w-0 flex-1 gap-2.5 md:items-center md:gap-4">
         <Bell className="mt-0.5 size-[18px] shrink-0 text-secondary-foreground md:mt-0" strokeWidth={1.6} aria-hidden="true" />
@@ -104,7 +104,7 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
         <Button
           type="button"
           variant="outline"
-          className="h-11 flex-1 rounded-touch text-md md:h-8 md:flex-none md:rounded-md md:border-0 md:bg-transparent md:text-ui md:text-secondary-foreground"
+          className="h-11 flex-1 rounded-touch text-md md:h-8 md:flex-none md:rounded-md md:bg-transparent md:text-ui md:text-secondary-foreground"
           disabled={pending}
           onClick={dismiss}
         >

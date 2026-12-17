@@ -84,7 +84,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
           sideOffset={4}
           collisionPadding={12}
           style={{ zIndex: "var(--z-dropdown)" }}
-          className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-48 overflow-y-auto bg-background p-1 shadow-floating"
+          className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-48 overflow-y-auto bg-surface-elevated p-1 shadow-floating"
         >
           {groups.map((links, index) => (
             <DropdownMenu.Group key={index}>

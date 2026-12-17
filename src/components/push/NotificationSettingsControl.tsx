@@ -35,7 +35,7 @@ type DeviceState =
 
 type Feedback = { tone: "status" | "error"; text: string } | null;
 
-const DEVICE_BOX_CLASS = "flex flex-col gap-3 rounded-touch border border-border p-4";
+const DEVICE_BOX_CLASS = "flex flex-col gap-3 bg-row p-4";
 const DEVICE_BUTTON_CLASS = "h-11 rounded-touch text-body md:h-8 md:rounded-md md:text-ui";
 
 type CategoryRow = { category: PushCategory; label: string; description: string };
@@ -257,12 +257,12 @@ function CategorySection({
   return (
     <fieldset className="m-0 flex flex-col border-0 p-0">
       <legend className="mb-1 p-0 text-xs text-secondary-foreground">받을 알림 · 이 계정의 모든 기기</legend>
-      {rows.map((row, index) => {
+      {rows.map((row) => {
         const labelId = `push-category-${row.category}`;
         return (
           <div
             key={row.category}
-            className={`flex min-h-11 items-center justify-between gap-3 py-1.5 md:min-h-0 md:py-2 ${index < rows.length - 1 ? "border-b border-muted" : ""}`}
+            className="flex min-h-11 items-center justify-between gap-3 px-3 py-1.5 even:bg-row md:min-h-0 md:py-2"
           >
             <div className="flex flex-col gap-0.5">
               <span id={labelId} className="text-md text-foreground md:text-body">{row.label}</span>
