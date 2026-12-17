@@ -81,7 +81,7 @@ export default async function QnaHistoryPage({
                     href={event.replyAttachmentUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-fit bg-muted px-2 py-1 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-fit bg-plate-key px-2 py-1 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     첨부 파일 열기
                   </a>

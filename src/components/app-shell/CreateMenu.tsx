@@ -50,11 +50,11 @@ const STUDENT_PORTAL_PATH = "/dashboard/student";
 const SIDEBAR_TRIGGER_CLASS = buttonClassName({ variant: "outline", className: "h-9 w-full shrink-0 font-medium" });
 /** 위쪽 막대 +: 44px 정사각. */
 export const TOPBAR_CREATE_CLASS =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted";
+  "flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted";
 const MENU_ITEM_CLASS =
-  "flex min-h-11 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-[highlighted]:bg-muted";
+  "flex min-h-11 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-[highlighted]:bg-plate-hi";
 const TARGET_ROW_CLASS =
-  "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2.5 text-left text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2.5 text-left text-ui text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /** 계정 확인을 기다리는 동안 같은 자리를 지키는 모양(누를 수 없다). */
 export function CreateMenuPlaceholder({ variant }: { variant: CreateMenuVariant }) {

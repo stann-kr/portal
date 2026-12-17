@@ -74,7 +74,7 @@ interface AssignmentDetailClientProps {
 }
 
 const MENU_ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-touch px-3 text-md text-foreground outline-none data-[highlighted]:bg-muted";
+  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-touch px-3 text-md text-foreground outline-none data-[highlighted]:bg-plate-hi";
 
 /** 좁은 화면 위쪽 막대 오른쪽의 더 보기: (링크 제출이면) 원본 열기와 (피드백 전 본인 제출이면) 제출 삭제. */
 function AssignmentMoreMenu({
@@ -95,7 +95,7 @@ function AssignmentMoreMenu({
           ref={triggerRef}
           type="button"
           aria-label="더 보기"
-          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
+          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
         >
           <Ellipsis className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -229,7 +229,7 @@ export function AssignmentDetailClient({
     <>
       {spaceLink ? (
         <>
-          <Link href={spaceLink.href} className="font-medium text-foreground hover:bg-muted">
+          <Link href={spaceLink.href} className="font-medium text-foreground hover:bg-plate-key">
             {spaceLink.label} →
           </Link>
           <span aria-hidden="true">&nbsp;·&nbsp;</span>
@@ -249,7 +249,7 @@ export function AssignmentDetailClient({
             href={mediaUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-1 px-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
+            className="inline-flex h-11 items-center gap-1 px-1 font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-auto"
           >
             원본 열기 <span aria-hidden="true">↗</span>
           </a>

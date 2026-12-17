@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
-import { AccountLayout, DesktopSidebar, ShellTopBar } from "./AppSidebar";
+import { APP_CONTENT_CLASS, AccountLayout, DesktopSidebar, ShellTopBar } from "./AppSidebar";
 import { LoadingRoleProvider } from "./LoadingRole";
 import type { AppRole } from "./navigation";
 
@@ -16,7 +16,7 @@ export function AppShellSkeleton({ role }: { role: AppRole }) {
       <Dialog.Root>
         <ShellTopBar role={role} pending />
       </Dialog.Root>
-      <div className="app-content min-w-0 flex-1">
+      <div className={APP_CONTENT_CLASS}>
         <SectionRouteSkeleton />
       </div>
     </LoadingRoleProvider>

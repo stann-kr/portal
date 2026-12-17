@@ -51,7 +51,7 @@ const ITEM_CLASS =
   "flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11";
 
 function itemClass(active: boolean) {
-  return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground");
+  return cn(ITEM_CLASS, active ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground");
 }
 
 const SECTION_LABEL_CLASS = "label-ko px-2 pb-1 pt-3 text-muted-foreground";

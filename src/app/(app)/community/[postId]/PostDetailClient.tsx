@@ -276,7 +276,7 @@ export function PostDetailClient({
                   disabled={isBusy}
                   aria-expanded={movingChannel}
                   aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
-                  className="inline-flex items-center gap-1 px-1 text-secondary-foreground touch:min-h-11 touch:min-w-11 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-1 px-1 text-secondary-foreground touch:min-h-11 touch:min-w-11 hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   # {channelName ?? post.category}
                   <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />

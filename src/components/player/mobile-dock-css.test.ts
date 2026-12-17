@@ -12,8 +12,9 @@ test("좁은 화면 아래 입력줄은 미니 플레이어 위로 올라가고 
   assert.match(css, /html\[data-mini-player="on"\] \.app-content \{\s*padding-bottom: calc\(var\(--mini-player-height, 58px\) \+ env\(safe-area-inset-bottom\)\);/u);
   assert.match(css, /html\[data-mini-player="on"\] body:not\(:has\(\.app-content\)\) \{\s*padding-bottom: calc\(var\(--mini-player-height, 58px\) \+ env\(safe-area-inset-bottom\)\);/u);
   assert.doesNotMatch(css, /html\[data-mini-player="on"\] body \{/u);
+  assert.match(read("src/components/app-shell/AppSidebar.tsx"), /export const APP_CONTENT_CLASS = "app-content [^"]*min-w-0 flex-1[^"]*"/u);
   for (const path of ["src/components/app-shell/AppSidebar.tsx", "src/components/app-shell/AppShellSkeleton.tsx"]) {
-    assert.match(read(path), /className="app-content min-w-0 flex-1"/u, path);
+    assert.match(read(path), /className=\{APP_CONTENT_CLASS\}/u, path);
   }
   assert.match(
     css,
@@ -55,14 +56,15 @@ test("가로 화면 안전 영역: 본문·미니 플레이어·서랍·옆 패�
   assert.match(read("src/components/student-portal/SlidePanel.tsx"), /portal-panel [^"]*pr-\[env\(safe-area-inset-right\)\]/u);
 });
 
-test("좁은 화면 위쪽 막대는 경계선을 안쪽 그림자로 그려 높이가 --app-topbar-height와 같다", () => {
+test("좁은 화면 위쪽 막대는 선 없이 패널 톤으로 본문과 나뉘고 높이가 --app-topbar-height와 같다", () => {
   const path = "src/components/app-shell/AppSidebar.tsx";
   assert.match(read("src/components/app-shell/AppShellSkeleton.tsx"), /<ShellTopBar role=\{role\} pending \/>/u);
   const source = read(path);
   assert.match(source, /<ShellTopBar\s+role=\{role\}/u);
   const header = /sticky top-0 z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
-  assert.ok(header.includes("shadow-[inset_0_-1px_0_var(--color-muted)]"), path);
-  assert.doesNotMatch(header, /\bborder-b\b/u, path);
+  // 패밀리룩(2026-12-17): 1px 선·안쪽 그림자 대신 패널 톤. 테두리가 없어 높이가 52px + 안전 영역 그대로다.
+  assert.ok(header.includes("bg-panel"), path);
+  assert.doesNotMatch(header, /\bborder-b\b|shadow-\[inset/u, path);
 });
 
 test("미니 플레이어가 있으면 화면 높이를 꽉 쓰는 h-app 화면도 그만큼 줄인다", () => {

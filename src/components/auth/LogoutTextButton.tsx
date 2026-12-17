@@ -29,7 +29,7 @@ export function LogoutLabel({ label, pending = false }: { label: string; pending
       type="submit"
       disabled={pending}
       aria-busy={pending || undefined}
-      className="inline-flex h-11 items-center gap-1.5 bg-muted px-3 text-body font-medium text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 motion-reduce:transition-none md:h-auto md:text-ui"
+      className="inline-flex h-11 items-center gap-1.5 bg-plate-key px-3 text-body font-medium text-foreground transition-colors hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 motion-reduce:transition-none md:h-auto md:text-ui"
     >
       {pending ? <ButtonSpinner /> : null}
       {label}

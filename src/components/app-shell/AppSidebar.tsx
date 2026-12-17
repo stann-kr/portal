@@ -119,7 +119,7 @@ function SidebarNav({
               // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍 메뉴도 같다.
               active
                 ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
-                : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+                : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
             )}
           >
             <NavIcon Icon={Icon} className={variant === "desktop" ? "size-4" : "size-[18px]"} />
@@ -174,7 +174,8 @@ export function AccountLayout({ variant, role, initial, displayName, children }:
     <div
       className={cn(
         "mt-auto flex shrink-0 items-center",
-        variant === "desktop" ? "gap-2.5 border-t border-border p-2" : "gap-3 border-t border-muted pl-2 pt-3",
+        // 메뉴와 계정 줄은 선 없이 틈과 위치(mt-auto)로만 나눈다(패밀리룩: 1px 선 대신 톤·틈).
+        variant === "desktop" ? "gap-2.5 p-2" : "gap-3 pl-2 pt-3",
       )}
     >
       <span
@@ -203,7 +204,7 @@ function Brand({ size, role, onNavigate, pending }: { pending?: boolean; size: "
       href={role === "admin" ? "/dashboard/admin" : "/dashboard/student"}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         size === "desktop" ? "shrink-0 px-2 py-1 touch:min-h-11" : "h-[3.25rem] pl-2",
       )}
     >
@@ -213,8 +214,16 @@ function Brand({ size, role, onNavigate, pending }: { pending?: boolean; size: "
   );
 }
 
+/**
+ * 셸 안 화면 영역. 안쪽 스크롤 영역(h-app 화면·업무함)에 든 화면 읽기용 숨은 상자(sr-only, position:absolute)는
+ * 위치 기준 조상이 없으면 문서 기준으로 목록 끝 자리에 놓여 문서를 늘렸다. 끝까지 내리면 셸 전체가 밀려 아래에
+ * 바탕색 띠가 드러났다(2026-12-17). relative로 기준을 이 영역에 두고 overflow:clip으로 영역 밖 넘침이 문서 높이에
+ * 들어가지 않게 한다. clip은 스크롤 영역을 만들지 않아 안쪽 sticky(작성 화면 아래 막대)는 그대로 화면에 붙는다.
+ */
+export const APP_CONTENT_CLASS = "app-content relative min-w-0 flex-1 overflow-clip";
+
 export const TOPBAR_BUTTON =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex size-11 shrink-0 items-center justify-center text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function CommunityNoticeButton({ onOpen }: { onOpen?: () => void }) {
   return (
@@ -291,7 +300,7 @@ export function AppSidebar({
               <Brand size="drawer" role={role} onNavigate={() => setOpen(false)} />
               <Dialog.Close
                 aria-label="메뉴 닫기"
-                className="-mr-1 flex size-11 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-mr-1 flex size-11 items-center justify-center text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
               </Dialog.Close>
@@ -302,8 +311,8 @@ export function AppSidebar({
         </Dialog.Portal>
       </Dialog.Root>
 
-      {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). */}
-      <RouteContentSlot className="app-content min-w-0 flex-1" fallback={pendingPage}>
+      {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). APP_CONTENT_CLASS가 문서 스크롤을 막는다. */}
+      <RouteContentSlot className={APP_CONTENT_CLASS} fallback={pendingPage}>
         {children}
       </RouteContentSlot>
     </TopBarContext.Provider>
@@ -361,7 +370,7 @@ export function ShellTopBar({ role, override, pending, create }: {
   const lessonTools = role === "admin" && (kind === "note" || kind === "new-note");
 
   return (
-    <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-background px-1 shadow-[inset_0_-1px_0_var(--color-muted)] md:hidden">
+    <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-panel px-1 md:hidden">
       {back ? (
         <LayoutLink
           href={pending ? undefined : back.href}

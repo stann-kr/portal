@@ -470,7 +470,7 @@ export function OverviewTab({
           <Link
             href={`/dashboard/admin/students/${encodeURIComponent(studentId)}?tab=overview`}
             replace
-            className="flex h-11 shrink-0 items-center rounded-touch px-3 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 shrink-0 items-center rounded-touch px-3 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             편집 완료
           </Link>

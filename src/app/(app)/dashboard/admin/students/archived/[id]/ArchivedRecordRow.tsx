@@ -27,7 +27,7 @@ export function ArchivedRecordRow({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-body"
+        className="flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-md text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-body"
       >
         <ChevronRight
           aria-hidden="true"

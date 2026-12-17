@@ -169,7 +169,7 @@ export function LocalDraftManager({
       {hideTrigger ? null : <DialogTrigger asChild>
         <button
           type="button"
-          className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
+          className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
           aria-label="이 기기의 초안 관리"
           title="이 기기의 초안"
         >
