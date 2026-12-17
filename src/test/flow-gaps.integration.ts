@@ -2,6 +2,7 @@
  * 반쪽 흐름 보완(캔버스 FlowGaps1123)을 격리 D1(실제 D1 SQL)에서 확인한다.
  * - 과제 완료·다시 열기·지우기: 제출 막기, 정기 회차를 지우면 다시 만들지 않기, 다른 학생 범위 거절
  * - 디깅 피드백: 관리자만 쓰기, 학생은 자기 것만 읽기, 고치기·지우기 compare-and-set, 디깅한 날 모으기(KST 날짜)
+ * - 디깅한 날 확인(업무함 "✓ 확인"·모두 확인): 처리할 일에서 빼기, 취소하면 돌아오기, 확인 뒤 새 디깅이면 다시 올라오기
  * - 댓글 고치기: 작성자 본인만, 본 내용과 같을 때만
  * - 디깅 컬럼 이름 고치기·순서 바꾸기: 학생 본인 컬럼만
  */
@@ -18,6 +19,7 @@ import {
   assignments,
   comments,
   diggingColumns,
+  diggingDayAcks,
   diggingFeedbacks,
   diggingPlaylists,
   diggingTracks,
@@ -275,6 +277,97 @@ test("디깅 피드백은 관리자만 날짜마다 하나 남기고, 학생은 
   const latest = edited.ok ? edited.feedback!.updatedAt.getTime() : 0;
   assert.equal((await feedbackActions.deleteDiggingFeedback("student-1", { dugOn: "2026-11-23", expectedUpdatedAt: latest })).ok, true);
   assert.equal((await db.select().from(diggingFeedbacks)).length, 0);
+});
+
+test("디깅한 날 확인: 관리자만 하고, 확인한 날은 처리할 일·배지에서 빠지며, 취소하면 돌아오고, 확인 뒤 새 디깅이 올라오면 다시 올라온다", async (context) => {
+  const db = await setup(context);
+  const waiting = await import("@/lib/digging-waiting-query");
+  const roster = await import("@/lib/student-roster");
+  // 2026-11-23(KST): 01:00Z(10:00 KST) 트랙. 2026-11-20: 준호 트랙. 수강 종료한 학생의 날은 처음부터 없다.
+  await db.insert(diggingTracks).values([
+    { id: "track-1", userId: "student-1", values: "{}", createdAt: new Date("2026-11-23T01:00:00.000Z") },
+    { id: "track-2", userId: "student-2", values: "{}", createdAt: new Date("2026-11-20T01:00:00.000Z") },
+    { id: "track-old", userId: "student-old", values: "{}", createdAt: new Date("2026-11-20T01:00:00.000Z") },
+  ]);
+  await db.insert(diggingPlaylists).values({
+    id: "playlist-1", userId: "student-1", provider: "beatport", url: "https://www.beatport.com/playlists/share/1", dugOn: "2026-11-21",
+    createdAt: new Date("2026-11-21T01:00:00.000Z"), updatedAt: new Date("2026-11-21T01:00:00.000Z"),
+  });
+  const waitingKeys = async () => (await feedbackActions.getAdminDiggingWaiting()).days.map((day) => `${day.studentId}:${day.dugOn}`);
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21", "student-1:2026-11-23"]);
+  assert.equal(await roster.queryAdminWorkCount(db), 3);
+
+  // 학생은 확인·취소·모두 확인을 하지 못한다.
+  activeSession = createSession("student-1", "student");
+  await assert.rejects(feedbackActions.ackDiggingDay("student-1", "2026-11-23"));
+  await assert.rejects(feedbackActions.unackDiggingDay("student-1", "2026-11-23"));
+  await assert.rejects(feedbackActions.ackAllDiggingDays());
+  await assert.rejects(feedbackActions.unackDiggingDays([{ studentId: "student-1", dugOn: "2026-11-23" }]));
+  activeSession = createSession("admin-1", "admin");
+  // 수강 종료·없는 학생, 관리자 계정, 잘못된 날짜는 표시하지 않는다.
+  assert.equal((await feedbackActions.ackDiggingDay("student-old", "2026-11-20")).success, false);
+  assert.equal((await feedbackActions.ackDiggingDay("nobody", "2026-11-20")).success, false);
+  assert.equal((await feedbackActions.ackDiggingDay("admin-1", "2026-11-20")).success, false);
+  assert.equal((await feedbackActions.ackDiggingDay("student-1", "2026-02-30")).success, false);
+  assert.equal((await feedbackActions.ackDiggingDay("student-1", "2999-01-01")).success, false);
+  assert.equal((await db.select().from(diggingDayAcks)).length, 0);
+
+  // 확인: 처리할 일·배지에서 빠지고, 다시 보내도 성공이다(한 줄만 남는다). 학생에게 알리지 않는다.
+  assert.deepEqual(await feedbackActions.ackDiggingDay("student-1", "2026-11-23"), { success: true });
+  assert.deepEqual(await feedbackActions.ackDiggingDay("student-1", "2026-11-23"), { success: true });
+  assert.equal((await db.select().from(diggingDayAcks)).length, 1);
+  assert.equal(sent.length, 0, "확인은 학생에게 알리지 않는다");
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21"]);
+  assert.equal((await feedbackActions.getAdminDiggingWaiting()).total, 2);
+  assert.equal(await roster.queryAdminWorkCount(db), 2);
+  // 관리자 디깅 화면·학생 상세는 확인한 날에 확인 시각을 준다.
+  const acked = (await feedbackActions.getStudentDiggingDays("student-1")).find((day) => day.dugOn === "2026-11-23");
+  assert.ok(acked?.ackedAt instanceof Date);
+  assert.equal(acked?.feedback, null);
+  const overview = await feedbackActions.getAdminDiggingOverview();
+  assert.deepEqual(
+    overview.days.map((day) => [day.dugOn, day.ackedAt !== null]),
+    [["2026-11-21", false], ["2026-11-20", false], ["2026-11-23", true]],
+    "확인한 날은 피드백 남긴 날처럼 기다리는 날 뒤에 둔다",
+  );
+
+  // 취소: 다시 처리할 일에 온다. 확인이 없어도 성공이다.
+  assert.deepEqual(await feedbackActions.unackDiggingDay("student-1", "2026-11-23"), { success: true });
+  assert.deepEqual(await feedbackActions.unackDiggingDay("student-1", "2026-11-23"), { success: true });
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21", "student-1:2026-11-23"]);
+
+  // 확인 뒤 그날 새 트랙이 올라오면 다시 올라온다. 확인 전에 있던 트랙은 다시 올리지 않는다.
+  await db.insert(diggingDayAcks).values({ studentId: "student-1", dugOn: "2026-11-23", ackedAt: new Date("2026-11-23T02:00:00.000Z") });
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21"]);
+  await db.insert(diggingTracks).values({ id: "track-late", userId: "student-1", values: "{}", createdAt: new Date("2026-11-23T03:00:00.000Z") });
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21", "student-1:2026-11-23"], "확인 뒤 새 트랙");
+  assert.equal((await feedbackActions.getStudentDiggingDays("student-1")).find((day) => day.dugOn === "2026-11-23")?.ackedAt, null, "옛 확인은 확인함으로 보이지 않는다");
+  // 다시 확인하면 확인 시각이 지금으로 바뀌어 빠진다.
+  assert.deepEqual(await feedbackActions.ackDiggingDay("student-1", "2026-11-23"), { success: true });
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21"]);
+  // 플레이리스트: 확인 뒤 고치거나 이 날로 옮겨도(updated_at) 다시 올라온다.
+  await db.insert(diggingDayAcks).values({ studentId: "student-1", dugOn: "2026-11-21", ackedAt: new Date("2026-11-22T00:00:00.000Z") });
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20"]);
+  await db.update(diggingPlaylists).set({ updatedAt: new Date("2026-11-22T01:00:00.000Z") }).where(eq(diggingPlaylists.id, "playlist-1"));
+  assert.deepEqual(await waitingKeys(), ["student-2:2026-11-20", "student-1:2026-11-21"], "확인 뒤 고친 플레이리스트");
+
+  // 피드백은 확인과 상관없이 처리한 날이다.
+  await db.delete(diggingDayAcks);
+  assert.equal((await feedbackActions.saveDiggingFeedback("student-2", { dugOn: "2026-11-20", body: "좋아요", expectedUpdatedAt: null })).ok, true);
+  assert.deepEqual(await waitingKeys(), ["student-1:2026-11-21", "student-1:2026-11-23"]);
+
+  // 모두 확인: 기다리는 날(수강 중인 학생)만 표시하고 그 날들을 돌려준다. 되돌리기는 그 날들만 취소한다.
+  const all = await feedbackActions.ackAllDiggingDays();
+  assert.equal(all.success, true);
+  assert.deepEqual(all.success ? all.days.map((day) => `${day.studentId}:${day.dugOn}`).sort() : [], ["student-1:2026-11-21", "student-1:2026-11-23"]);
+  assert.deepEqual(await waitingKeys(), []);
+  assert.equal(await waiting.countDiggingDaysAwaitingFeedback(db), 0);
+  assert.equal(await roster.queryAdminWorkCount(db), 0);
+  assert.equal((await db.select().from(diggingDayAcks)).some((ack) => ack.studentId === "student-old"), false, "수강 종료한 학생의 날은 표시하지 않는다");
+  assert.deepEqual(await feedbackActions.ackAllDiggingDays(), { success: true, days: [] }, "기다리는 날이 없으면 아무것도 바꾸지 않는다");
+  assert.deepEqual(await feedbackActions.unackDiggingDays(all.success ? all.days : []), { success: true });
+  assert.deepEqual(await waitingKeys(), ["student-1:2026-11-21", "student-1:2026-11-23"]);
+  assert.equal((await feedbackActions.unackDiggingDays(Array.from({ length: 501 }, () => ({ studentId: "student-1", dugOn: "2026-11-21" })))).success, false);
 });
 
 test("댓글은 작성자 본인만 고치고, 고치기 시작할 때 본 내용과 같을 때만 바꾸며 고친 시각을 남긴다", async (context) => {

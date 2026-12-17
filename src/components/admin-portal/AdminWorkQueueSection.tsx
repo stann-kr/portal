@@ -11,6 +11,7 @@ import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
 import { LEDGER_ADD_ROW_CLASS, LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
+import { ackAllDiggingDays, ackDiggingDay, unackDiggingDay, unackDiggingDays, type DiggingDayRef } from "@/lib/actions/digging-feedback";
 import { markMyMentionRead } from "@/lib/actions/mentions";
 import type { StudentRosterStat } from "@/lib/actions/students";
 import {
@@ -56,8 +57,40 @@ const HOUR_MS = 60 * 60 * 1000;
 /** 이 시간 안에 시작했거나 시작할 수업을 "지금 할 수업"으로 보고 수업 열기를 주 버튼으로 둔다. */
 const CURRENT_LESSON_WINDOW_MS = 90 * 60 * 1000;
 
-/** 되돌리기 안내. assignmentId가 있으면 그 행의 확인을 되돌릴 수 있고, 오류 안내는 null이다. */
-type AckToast = UndoToastMessage & { assignmentId: string | null };
+/** 되돌리기 안내. rowKey가 있으면 그 행의 확인을 되돌릴 수 있고, 오류 안내는 null이다. */
+type AckToast = UndoToastMessage & { rowKey: string | null };
+
+type AckRequest = () => Promise<{ success: true } | { success: false; error: string }>;
+
+/** 확인 한 건: 행 key, 안내 문구, 표시·취소 요청. focusKey는 되돌린 뒤 focus를 받을 버튼(없으면 그 행의 확인 버튼). */
+type AckEntry = {
+  rowKey: string;
+  focusKey?: string;
+  message: string;
+  ack: AckRequest;
+  unack: AckRequest;
+  undoErrorMessage: string;
+};
+
+/** 디깅 확인 action. 테스트가 바꿔 끼운다. */
+export type DiggingAckActions = {
+  ack: typeof ackDiggingDay;
+  unack: typeof unackDiggingDay;
+  ackAll: typeof ackAllDiggingDays;
+  unackMany: typeof unackDiggingDays;
+};
+
+const DEFAULT_DIGGING_ACK: DiggingAckActions = {
+  ack: ackDiggingDay,
+  unack: unackDiggingDay,
+  ackAll: ackAllDiggingDays,
+  unackMany: unackDiggingDays,
+};
+
+/** "모두 확인" 버튼과 그 확인의 key. */
+const DIGGING_ALL_KEY = "digging:all";
+const feedbackKey = (assignmentId: string) => `feedback:${assignmentId}`;
+const diggingKey = (day: Pick<DiggingWaitingDay, "studentId" | "dugOn">) => `digging:${day.studentId}:${day.dugOn}`;
 
 type KindFilter = WorkItemKind | "all";
 
@@ -115,6 +148,7 @@ export function AdminWorkQueueSection({
   pushOwnerId,
   lessonGroups = [],
   setReviewed = setAssignmentReviewed,
+  diggingAck = DEFAULT_DIGGING_ACK,
 }: {
   students: StudentRosterStat[];
   threads: AdminQueueThread[];
@@ -138,9 +172,12 @@ export function AdminWorkQueueSection({
   lessonGroups?: readonly LessonGroupSummary[];
   /** 확인함 표시·취소 action. 테스트가 바꿔 끼운다. */
   setReviewed?: typeof setAssignmentReviewed;
+  /** 디깅한 날 확인·취소 action. 테스트가 바꿔 끼운다. */
+  diggingAck?: DiggingAckActions;
 }) {
-  // 확인함으로 표시한 제출은 서버 응답을 기다리지 않고 목록에서 뺀다(되돌리면 다시 보인다).
-  const [acknowledgedIds, setAcknowledgedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // 확인함으로 표시한 제출·디깅한 날은 서버 응답을 기다리지 않고 목록에서 뺀다(되돌리면 다시 보인다). 줄 key(WorkItem id)로 둔다.
+  // "모두 확인"은 DIGGING_ALL_KEY 하나로 디깅 줄 전체를 뺀다.
+  const [acknowledgedKeys, setAcknowledgedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [ackToast, setAckToast] = useState<AckToast | null>(null);
   const ackToastRef = useRef<AckToast | null>(null);
   // 다른 행의 되돌리기 안내가 떠 있는 동안 도착한 오류(행마다 하나, 도착 순서). 그 안내가 닫히거나 되돌리기를 누르면
@@ -149,14 +186,22 @@ export function AdminWorkQueueSection({
   const ackChains = useRef(new Map<string, Promise<unknown>>());
   // 행별 마지막 요청 번호. 늦게 도착한 앞선 요청의 결과는 행 상태·안내를 바꾸지 않는다.
   const latestRequest = useRef(new Map<string, number>());
+  // 행별 확인 취소 방법(되돌리기가 부른다).
+  const undoEntries = useRef(new Map<string, AckEntry>());
+  // "모두 확인"이 서버에서 표시한 날들. 되돌리기는 이 날들의 확인만 취소한다.
+  const ackAllDays = useRef<DiggingDayRef[]>([]);
   const ackButtons = useRef(new Map<string, HTMLButtonElement>());
   const undoButtonRef = useRef<HTMLButtonElement>(null);
   const toastSeq = useRef(0);
-  const pendingRows = sortPendingAssignments(pendingAssignments.filter((assignment) => !acknowledgedIds.has(assignment.id)));
-  const setAcknowledged = (assignmentId: string, hidden: boolean) => setAcknowledgedIds((current) => {
+  const pendingRows = sortPendingAssignments(pendingAssignments.filter((assignment) => !acknowledgedKeys.has(feedbackKey(assignment.id))));
+  const allDiggingAcked = acknowledgedKeys.has(DIGGING_ALL_KEY);
+  const visibleDiggingDays = allDiggingAcked ? [] : diggingDays.filter((day) => !acknowledgedKeys.has(diggingKey(day)));
+  const setAcknowledged = (rowKey: string, hidden: boolean) => setAcknowledgedKeys((current) => {
     const next = new Set(current);
-    if (hidden) next.add(assignmentId);
-    else next.delete(assignmentId);
+    if (hidden) next.add(rowKey);
+    else next.delete(rowKey);
+    // 모두 확인을 되돌리면 그 확인이 표시한 날들도 다시 보인다.
+    if (rowKey === DIGGING_ALL_KEY && !hidden) ackAllDays.current.forEach((day) => next.delete(diggingKey(day)));
     return next;
   });
   const showToast = (next: AckToast | null) => {
@@ -169,46 +214,46 @@ export function AdminWorkQueueSection({
       showToast(null);
       return;
     }
-    const [assignmentId, deferred] = next.value;
-    deferredErrors.current.delete(assignmentId);
+    const [rowKey, deferred] = next.value;
+    deferredErrors.current.delete(rowKey);
     showToast(deferred);
   };
-  const showError = (kind: "ack-error" | "undo-error", assignmentId: string, message: string) => {
-    const error: AckToast = { key: `${kind}:${assignmentId}:${++toastSeq.current}`, assignmentId: null, message, tone: "error" };
+  const showError = (kind: "ack-error" | "undo-error", rowKey: string, message: string) => {
+    const error: AckToast = { key: `${kind}:${rowKey}:${++toastSeq.current}`, rowKey: null, message, tone: "error" };
     const current = ackToastRef.current;
-    if (current?.assignmentId && current.assignmentId !== assignmentId) {
-      deferredErrors.current.delete(assignmentId);
-      deferredErrors.current.set(assignmentId, error);
+    if (current?.rowKey && current.rowKey !== rowKey) {
+      deferredErrors.current.delete(rowKey);
+      deferredErrors.current.set(rowKey, error);
     } else {
       showToast(error);
     }
   };
-  // 같은 제출의 표시·취소 요청은 보낸 순서대로 처리하고, 결과는 그 행의 마지막 요청만 반영한다.
-  const runReview = (assignmentId: string, reviewed: boolean) => {
-    const seq = (latestRequest.current.get(assignmentId) ?? 0) + 1;
-    latestRequest.current.set(assignmentId, seq);
-    deferredErrors.current.delete(assignmentId);
-    const previous = ackChains.current.get(assignmentId) ?? Promise.resolve();
-    const request = previous.catch(() => undefined).then(() => setReviewed(assignmentId, reviewed));
-    ackChains.current.set(assignmentId, request);
-    return { request, isLatest: () => latestRequest.current.get(assignmentId) === seq };
+  // 같은 행의 표시·취소 요청은 보낸 순서대로 처리하고, 결과는 그 행의 마지막 요청만 반영한다.
+  const runAck = (rowKey: string, perform: AckRequest) => {
+    const seq = (latestRequest.current.get(rowKey) ?? 0) + 1;
+    latestRequest.current.set(rowKey, seq);
+    deferredErrors.current.delete(rowKey);
+    const previous = ackChains.current.get(rowKey) ?? Promise.resolve();
+    const request = previous.catch(() => undefined).then(perform);
+    ackChains.current.set(rowKey, request);
+    return { request, isLatest: () => latestRequest.current.get(rowKey) === seq };
   };
-  const acknowledge = (assignment: PendingFeedbackAssignment, title: string) => {
+  const acknowledge = (entry: AckEntry, ackableKeys: readonly string[]) => {
     // 행이 사라지므로 focus를 다음 행의 확인 버튼(없으면 되돌리기)으로 옮긴다.
-    const rows = pendingRows;
-    const index = rows.findIndex((row) => row.id === assignment.id);
-    const nextId = rows[index + 1]?.id ?? rows[index - 1]?.id;
-    setAcknowledged(assignment.id, true);
-    showToast({ key: `ack:${assignment.id}:${++toastSeq.current}`, assignmentId: assignment.id, message: `'${title}'를 확인함으로 표시했습니다`, undoLabel: "되돌리기" });
+    const index = ackableKeys.indexOf(entry.rowKey);
+    const nextKey = index < 0 ? undefined : ackableKeys[index + 1] ?? ackableKeys[index - 1];
+    undoEntries.current.set(entry.rowKey, entry);
+    setAcknowledged(entry.rowKey, true);
+    showToast({ key: `ack:${entry.rowKey}:${++toastSeq.current}`, rowKey: entry.rowKey, message: entry.message, undoLabel: "되돌리기" });
     requestAnimationFrame(() => {
-      const target = (nextId ? ackButtons.current.get(nextId) : null) ?? undoButtonRef.current;
+      const target = (nextKey ? ackButtons.current.get(nextKey) : null) ?? undoButtonRef.current;
       target?.focus();
     });
-    const { request, isLatest } = runReview(assignment.id, true);
+    const { request, isLatest } = runAck(entry.rowKey, entry.ack);
     const fail = (message: string) => {
       if (!isLatest()) return;
-      setAcknowledged(assignment.id, false);
-      showError("ack-error", assignment.id, message);
+      setAcknowledged(entry.rowKey, false);
+      showError("ack-error", entry.rowKey, message);
     };
     void request.then(
       (result) => {
@@ -219,29 +264,66 @@ export function AdminWorkQueueSection({
   };
   /**
    * 되돌리기는 안내에 남아 있는 마지막 확인 한 건만 취소한다. 안내가 보이는 사이 다른 행을 확인하면 안내가 새 행으로 바뀌고,
-   * 앞 행은 확인함으로 남는다(서버에도 저장되어 사라지지 않으며, 과제 화면의 "확인 취소"로 되돌린다).
+   * 앞 행은 확인함으로 남는다(서버에도 저장되어 사라지지 않으며, 과제 화면·디깅 화면의 "확인 취소"로 되돌린다).
    * 앞 행의 저장이 그 사이 실패하면 앞 행은 바로 목록에 돌아오고, 오류 안내는 지금 안내가 닫힌 뒤 보인다.
    * 취소 저장이 실패하면 서버는 여전히 확인함이므로 행을 다시 빼고 이유를 알린다.
    */
   const undoAcknowledge = () => {
-    const assignmentId = ackToast?.assignmentId;
-    if (!assignmentId) return;
+    const rowKey = ackToast?.rowKey;
+    const entry = rowKey ? undoEntries.current.get(rowKey) : undefined;
+    if (!rowKey || !entry) return;
     dismissToast();
-    setAcknowledged(assignmentId, false);
-    requestAnimationFrame(() => ackButtons.current.get(assignmentId)?.focus());
-    const { request, isLatest } = runReview(assignmentId, false);
+    setAcknowledged(rowKey, false);
+    requestAnimationFrame(() => (ackButtons.current.get(rowKey) ?? ackButtons.current.get(entry.focusKey ?? ""))?.focus());
+    const { request, isLatest } = runAck(rowKey, entry.unack);
     const fail = (message: string) => {
       if (!isLatest()) return;
-      setAcknowledged(assignmentId, true);
-      showError("undo-error", assignmentId, message);
+      setAcknowledged(rowKey, true);
+      showError("undo-error", rowKey, message);
     };
     void request.then(
       (result) => {
         if (!result.success) fail(result.error);
       },
-      () => fail("확인 취소를 저장하지 못했습니다. 과제 화면에서 다시 시도해 주세요."),
+      () => fail(entry.undoErrorMessage),
     );
   };
+  const acknowledgeAssignment = (assignment: PendingFeedbackAssignment, title: string, ackableKeys: readonly string[]) => acknowledge({
+    rowKey: feedbackKey(assignment.id),
+    message: `'${title}'를 확인함으로 표시했습니다`,
+    ack: () => setReviewed(assignment.id, true),
+    unack: () => setReviewed(assignment.id, false),
+    undoErrorMessage: "확인 취소를 저장하지 못했습니다. 과제 화면에서 다시 시도해 주세요.",
+  }, ackableKeys);
+  const acknowledgeDiggingDay = (day: DiggingWaitingDay, label: string, ackableKeys: readonly string[]) => acknowledge({
+    rowKey: diggingKey(day),
+    message: `${label} 디깅을 확인함으로 표시했습니다`,
+    ack: () => diggingAck.ack(day.studentId, day.dugOn),
+    unack: () => diggingAck.unack(day.studentId, day.dugOn),
+    undoErrorMessage: "확인 취소를 저장하지 못했습니다. 디깅 화면에서 다시 시도해 주세요.",
+  }, ackableKeys);
+  const acknowledgeAllDigging = (count: number) => acknowledge({
+    rowKey: DIGGING_ALL_KEY,
+    focusKey: DIGGING_ALL_KEY,
+    message: `디깅 ${count}건을 모두 확인함으로 표시했습니다`,
+    ack: async () => {
+      const result = await diggingAck.ackAll();
+      if (result.success) {
+        ackAllDays.current = result.days;
+        // 저장되면 표시한 날만 빼 둔다. 그 뒤 새로 올라오는 디깅 줄은 다시 보인다(되돌렸으면 바꾸지 않는다).
+        setAcknowledgedKeys((current) => {
+          if (!current.has(DIGGING_ALL_KEY)) return current;
+          const next = new Set(current);
+          next.delete(DIGGING_ALL_KEY);
+          result.days.forEach((day) => next.add(diggingKey(day)));
+          return next;
+        });
+      }
+      return result;
+    },
+    unack: () => diggingAck.unackMany(ackAllDays.current),
+    undoErrorMessage: "확인 취소를 저장하지 못했습니다. 디깅 화면에서 다시 시도해 주세요.",
+  }, []);
   const [openedMentions, setOpenedMentions] = useState<ReadonlySet<string>>(() => new Set());
   const [kind, setKind] = useState<KindFilter>("all");
   const [showAll, setShowAll] = useState(false);
@@ -262,14 +344,21 @@ export function AdminWorkQueueSection({
 
   const studentById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const visibleMentions = mentions.filter((mention) => !openedMentions.has(mention.id));
-  const items = buildWorkItems({ pendingAssignments: pendingRows, threads, diggingDays, mentions: visibleMentions });
+  const items = buildWorkItems({ pendingAssignments: pendingRows, threads, diggingDays: visibleDiggingDays, mentions: visibleMentions });
   const counts = countWorkItems(items, {
-    digging: diggingTotal,
+    // 확인해 뺀 줄만큼 서버가 센 전체 수에서도 뺀다(모두 확인이면 0).
+    digging: allDiggingAcked ? 0 : Math.max(0, diggingTotal - (diggingDays.length - visibleDiggingDays.length)),
     mention: Math.max(0, mentionTotal - openedMentions.size),
   });
   const filtered = kind === "all" ? items : items.filter((item) => item.kind === kind);
   const shown = showAll ? filtered : filtered.slice(0, WORK_PREVIEW_COUNT);
   const hiddenCount = filtered.length - shown.length;
+  // 확인 버튼이 있는 줄(피드백·디깅)의 key. 확인한 줄 다음 줄로 focus를 옮길 때 쓴다.
+  const ackableKeys = filtered.filter((item) => item.kind === "feedback" || item.kind === "digging").map((item) => item.id);
+  const setAckButton = (rowKey: string, node: HTMLButtonElement | null) => {
+    if (node) ackButtons.current.set(rowKey, node);
+    else ackButtons.current.delete(rowKey);
+  };
 
   // 이번 주 레슨: 오늘이 지난 뒤 7일 안의 학생별 다음 레슨(그룹은 한 줄).
   const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups).upcomingLessons
@@ -296,13 +385,10 @@ export function AdminWorkQueueSection({
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-2">
               <button
-                ref={(node) => {
-                  if (node) ackButtons.current.set(assignment.id, node);
-                  else ackButtons.current.delete(assignment.id);
-                }}
+                ref={(node) => setAckButton(item.id, node)}
                 type="button"
                 aria-label={`${name} ${title} 확인함으로 표시`}
-                onClick={() => acknowledge(assignment, title)}
+                onClick={() => acknowledgeAssignment(assignment, title, ackableKeys)}
                 className={WORK_ACTION_CLASS}
               >
                 <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
@@ -347,13 +433,25 @@ export function AdminWorkQueueSection({
             <WorkTag>디깅</WorkTag>
             <span className="shrink-0 font-medium">{name}</span>
             <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">{dayLabel} {parts}</span>
-            <Link
-              href={`${buildAdminStudentDetailHref(day.studentId, "digging")}#${diggingFeedbackAnchorId(day.dugOn)}`}
-              aria-label={`${name} ${dayLabel} 디깅 보기`}
-              className={cn(WORK_ACTION_CLASS, "ml-auto")}
-            >
-              보기
-            </Link>
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <button
+                ref={(node) => setAckButton(item.id, node)}
+                type="button"
+                aria-label={`${name} ${dayLabel} 디깅 확인함으로 표시`}
+                onClick={() => acknowledgeDiggingDay(day, `${name} ${dayLabel}`, ackableKeys)}
+                className={WORK_ACTION_CLASS}
+              >
+                <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
+                확인
+              </button>
+              <Link
+                href={`${buildAdminStudentDetailHref(day.studentId, "digging")}#${diggingFeedbackAnchorId(day.dugOn)}`}
+                aria-label={`${name} ${dayLabel} 디깅 보기`}
+                className={WORK_ACTION_CLASS}
+              >
+                보기
+              </Link>
+            </span>
           </li>
         );
       }
@@ -428,6 +526,21 @@ export function AdminWorkQueueSection({
         ),
         items: (
           <>
+            {kind === "digging" && filtered.length > 0 ? (
+              // 디깅 칩을 골랐을 때만 한 번에 확인한다. 서버가 그 순간 기다리는 날을 모두 표시하고, 되돌리기로 한꺼번에 취소한다.
+              <div className="flex justify-end px-3.5 py-2">
+                <button
+                  ref={(node) => setAckButton(DIGGING_ALL_KEY, node)}
+                  type="button"
+                  onClick={() => acknowledgeAllDigging(counts.digging)}
+                  aria-label={`디깅 ${counts.digging}건 모두 확인함으로 표시`}
+                  className={WORK_ACTION_CLASS}
+                >
+                  <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
+                  모두 확인
+                </button>
+              </div>
+            ) : null}
             {filtered.length === 0 ? (
               <LedgerEmptyRow>
                 {kind === "all" ? "처리할 일이 없습니다. 모두 처리했습니다." : `${WORK_ITEM_KINDS.find((chip) => chip.kind === kind)?.label} 처리할 일이 없습니다.`}
@@ -469,7 +582,7 @@ export function AdminWorkQueueSection({
           <UndoToast
             ref={undoButtonRef}
             toast={ackToast}
-            onUndo={ackToast?.assignmentId ? undoAcknowledge : undefined}
+            onUndo={ackToast?.rowKey ? undoAcknowledge : undefined}
             onDismiss={dismissToast}
           />
         ),

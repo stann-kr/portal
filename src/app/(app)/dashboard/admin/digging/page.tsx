@@ -1,13 +1,14 @@
 /**
  * 관리자 디깅(캔버스 FlowGaps1123 ②). 사이드바 "디깅"이 이 화면을 연다.
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트 수와
- * 피드백 여부를 둔다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
+ * 피드백·확인 여부를 둔다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
  */
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
+import { DiggingAckButton } from "@/components/digging/DiggingAckButton";
 import { formatDiggingDay } from "@/lib/digging-day";
 import { ActivityLayout, ActivitySection, DIGGING_ROW as ROW_CLASS } from "@/components/admin/ActivityLayout";
 import {
@@ -38,17 +39,25 @@ function counts(day: DiggingDay): string {
 function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }) {
   const href = `${buildAdminStudentDetailHref(day.studentId, "digging")}#${diggingFeedbackAnchorId(day.dugOn)}`;
   const done = day.feedback !== null;
+  const acked = !done && day.ackedAt !== null;
+  const dayLabel = formatDiggingDay(day.dugOn);
   return (
-    <li>
-      <Link href={href} className={ROW_CLASS}>
-        <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{formatDiggingDay(day.dugOn)}</span>
+    // 줄은 학생 상세로 가는 링크와 그 옆 확인 키다. 키 칸도 줄 줄무늬·hover 색을 따른다.
+    <li className="flex">
+      <Link href={href} className={cn(ROW_CLASS, "min-w-0 flex-1")}>
+        <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{dayLabel}</span>
         <span className="truncate text-ui text-secondary-foreground md:order-first md:w-20 md:shrink-0">{studentLabel}</span>
         <span className="label-ko shrink-0 text-muted-foreground">{counts(day)}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground md:w-28">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[done ? "success" : "warning"])} />
-          {done ? "피드백 남김" : "피드백 전"}
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[done || acked ? "success" : "warning"])} />
+          {done ? "피드백 남김" : acked ? "확인함" : "피드백 전"}
         </span>
       </Link>
+      {done ? null : (
+        <span className="flex shrink-0 items-center pr-3.5 [li:nth-child(even)>&]:bg-row [li:has(>a:hover)>&]:bg-muted">
+          <DiggingAckButton studentId={day.studentId} dugOn={day.dugOn} acked={acked} label={`${studentLabel} ${dayLabel}`} />
+        </span>
+      )}
     </li>
   );
 }
@@ -70,8 +79,9 @@ export default async function AdminDiggingPage({
   const label = (id: string) => labels.get(id) ?? "학생";
   const selectedLabel = selectedStudentId ? label(selectedStudentId) : null;
 
-  const waiting = days.filter((day) => day.feedback === null);
-  const done = days.filter((day) => day.feedback !== null);
+  // 피드백도 확인도 없는 날만 기다린다. 확인한 날은 피드백 남긴 날과 함께 아래 목록에 둔다.
+  const waiting = days.filter((day) => day.feedback === null && day.ackedAt === null);
+  const done = days.filter((day) => day.feedback !== null || day.ackedAt !== null);
   // 최근 7일(오늘 포함, KST 날짜) 동안 넣은 트랙 수.
   const today = toKstDateInputValue(new Date(getRequestNow()));
   const weekStart = toKstDateInputValue(new Date(Date.parse(`${today}T00:00:00+09:00`) - 6 * DAY_MS));
@@ -84,7 +94,7 @@ export default async function AdminDiggingPage({
       <ActivitySection id="admin-digging-waiting-heading" count={waiting.length}>
         {waiting.length === 0 ? (
           <LedgerEmptyRow>
-            {days.length === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남겼습니다."}
+            {days.length === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남기거나 확인했습니다."}
           </LedgerEmptyRow>
         ) : (
           <ul>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
@@ -93,7 +103,7 @@ export default async function AdminDiggingPage({
 
       <ActivitySection id="admin-digging-done-heading" count={done.length}>
         {done.length === 0 ? (
-          <LedgerEmptyRow>아직 피드백을 남긴 날이 없습니다.</LedgerEmptyRow>
+          <LedgerEmptyRow>아직 피드백을 남기거나 확인한 날이 없습니다.</LedgerEmptyRow>
         ) : (
           <ul>{done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
         )}

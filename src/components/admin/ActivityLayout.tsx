@@ -22,7 +22,7 @@ const SECTIONS = {
   "admin-open-heading": ["아직 안 낸 과제", "마감이 가까운 순"],
   "admin-reviewed-heading": ["최근 확인한 제출", "최근 30일"],
   "admin-digging-waiting-heading": ["피드백 전", "최근 디깅한 날 순"],
-  "admin-digging-done-heading": ["피드백 남긴 날", null],
+  "admin-digging-done-heading": ["피드백·확인한 날", null],
 } as const;
 
 export function ActivitySection({ id, count, children }: {

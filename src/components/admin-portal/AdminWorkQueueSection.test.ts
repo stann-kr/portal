@@ -525,3 +525,141 @@ test("업무함 처리할 일: 피드백·질문·디깅·멘션을 한 목록�
   assert.deepEqual(tags(), [], "읽은 멘션은 목록에서 빠진다");
   assert.match(container.querySelector('section[aria-labelledby="work-items-heading"]')?.textContent ?? "", /멘션 처리할 일이 없습니다/u);
 });
+
+test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며, 되돌리기는 확인을 취소하고, 디깅 칩의 모두 확인은 한꺼번에 표시·되돌린다", async (context) => {
+  const browserWindow = new Window({ url: "https://portal.test/dashboard/admin?section=work" });
+  const values: Record<string, unknown> = {
+    window: browserWindow,
+    self: browserWindow,
+    document: browserWindow.document,
+    navigator: browserWindow.navigator,
+    Event: browserWindow.Event,
+    CustomEvent: browserWindow.CustomEvent,
+    KeyboardEvent: browserWindow.KeyboardEvent,
+    PointerEvent: browserWindow.PointerEvent,
+    Node: browserWindow.Node,
+    Element: browserWindow.Element,
+    HTMLElement: browserWindow.HTMLElement,
+    HTMLInputElement: browserWindow.HTMLInputElement,
+    MutationObserver: browserWindow.MutationObserver,
+    ResizeObserver: browserWindow.ResizeObserver,
+    getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
+    requestAnimationFrame: browserWindow.requestAnimationFrame.bind(browserWindow),
+    cancelAnimationFrame: browserWindow.cancelAnimationFrame.bind(browserWindow),
+    IS_REACT_ACT_ENVIRONMENT: true,
+    React,
+  };
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const name of Object.keys(values)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: values[name] });
+  }
+  const { createRoot } = await import("react-dom/client");
+  const { AdminWorkQueueSection } = await import("./AdminWorkQueueSection");
+  const container = browserWindow.document.createElement("div");
+  browserWindow.document.body.append(container);
+  const root = createRoot(container as unknown as HTMLElement);
+  context.after(async () => {
+    await act(async () => root.unmount());
+    browserWindow.close();
+    for (const name of [...Object.keys(values)].reverse()) {
+      const descriptor = previous.get(name);
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  });
+
+  const calls: string[] = [];
+  let failNext = false;
+  const respond = (call: string) => {
+    calls.push(call);
+    if (failNext) {
+      failNext = false;
+      return Promise.resolve({ success: false as const, error: "학생을 찾을 수 없습니다. 목록을 새로고침해 주세요." });
+    }
+    return Promise.resolve({ success: true as const });
+  };
+  const days = [
+    { studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0 },
+    { studentId: "s2", dugOn: "2026-11-15", trackCount: 0, playlistCount: 1 },
+  ];
+  let ackedAll: { studentId: string; dugOn: string }[] = [];
+  const diggingAck = {
+    ack: (studentId: string, dugOn: string) => respond(`ack ${studentId} ${dugOn}`),
+    unack: (studentId: string, dugOn: string) => respond(`unack ${studentId} ${dugOn}`),
+    ackAll: async () => {
+      calls.push("ackAll");
+      ackedAll = days.map(({ studentId, dugOn }) => ({ studentId, dugOn }));
+      return { success: true as const, days: ackedAll };
+    },
+    unackMany: (list: { studentId: string; dugOn: string }[]) => respond(`unackMany ${list.map((day) => day.dugOn).join(",")}`),
+  };
+  const student = (id: string, name: string) => ({
+    id, email: `${id}@example.test`, displayName: name, createdAt: null, currentModule: null,
+    nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0,
+  });
+  await act(async () => {
+    root.render(React.createElement(AdminWorkQueueSection, {
+      students: [student("s1", "김학생"), student("s2", "이학생")],
+      threads: [],
+      pendingAssignments: [],
+      diggingDays: days,
+      diggingTotal: 2,
+      referenceTime: new Date("2026-11-20T06:00:00.000Z"),
+      onOpenSchedule: () => undefined,
+      pushOwnerId: "admin-1",
+      diggingAck,
+    }));
+  });
+  const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  const chips = () => [...container.querySelectorAll('[role="group"][aria-label="처리할 일 종류"] button')];
+  const ackButtons = () => [...container.querySelectorAll('button[aria-label$="디깅 확인함으로 표시"]')] as unknown as HTMLButtonElement[];
+  const undoButton = () => [...container.querySelectorAll("button")].find((button) => button.textContent === "되돌리기");
+  const statusText = () => container.querySelector('[role="status"]')?.textContent ?? "";
+  const alertText = () => container.querySelector('[role="alert"]')?.textContent ?? "";
+  const allButton = () => [...container.querySelectorAll("button")].find((button) => button.textContent === "모두 확인");
+
+  assert.equal(ackButtons().length, 2, "디깅 줄마다 확인 버튼이 있다");
+  assert.equal(allButton(), undefined, "모두 확인은 디깅 칩을 골랐을 때만 보인다");
+  assert.deepEqual(chips().map((chip) => chip.textContent), ["전체2", "피드백0", "질문0", "디깅2", "멘션0"]);
+
+  // 한 줄 확인: 바로 빠지고 수가 줄며 focus는 다음 줄의 확인 버튼으로 간다.
+  const second = ackButtons()[1]!;
+  await act(async () => { ackButtons()[0]!.click(); });
+  await flush();
+  assert.deepEqual(calls, ["ack s1 2026-11-14"]);
+  assert.equal(ackButtons().length, 1);
+  assert.deepEqual(chips().map((chip) => chip.textContent), ["전체1", "피드백0", "질문0", "디깅1", "멘션0"]);
+  assert.match(statusText(), /김학생 .+ 디깅을 확인함으로 표시했습니다/u);
+  assert.equal(browserWindow.document.activeElement, second, "다음 줄의 확인 버튼으로 focus를 옮긴다");
+
+  // 되돌리기: 확인을 취소하고 줄과 수가 돌아온다.
+  await act(async () => { undoButton()?.click(); });
+  await flush();
+  assert.deepEqual(calls.at(-1), "unack s1 2026-11-14");
+  assert.equal(ackButtons().length, 2);
+  assert.equal(chips()[3]?.textContent, "디깅2");
+
+  // 서버가 거절하면 줄을 되돌리고 이유를 알린다.
+  failNext = true;
+  await act(async () => { ackButtons()[1]!.click(); });
+  await flush();
+  assert.equal(ackButtons().length, 2, "실패하면 줄이 돌아온다");
+  assert.match(alertText(), /학생을 찾을 수 없습니다/u);
+
+  // 디깅 칩: 모두 확인은 서버가 기다리는 날을 모두 표시하고, 되돌리기는 그 날들만 취소한다.
+  await act(async () => (chips()[3] as unknown as HTMLButtonElement).click());
+  assert.ok(allButton(), "디깅 칩을 고르면 모두 확인이 보인다");
+  await act(async () => { allButton()?.click(); });
+  await flush();
+  assert.equal(calls.at(-1), "ackAll");
+  assert.equal(ackButtons().length, 0);
+  assert.equal(chips()[3]?.textContent, "디깅0");
+  assert.match(statusText(), /디깅 2건을 모두 확인함으로 표시했습니다/u);
+  assert.match(container.querySelector('section[aria-labelledby="work-items-heading"]')?.textContent ?? "", /디깅 처리할 일이 없습니다/u);
+  await act(async () => { undoButton()?.click(); });
+  await flush();
+  assert.equal(calls.at(-1), "unackMany 2026-11-14,2026-11-15");
+  assert.equal(ackButtons().length, 2, "되돌리면 모든 디깅 줄이 돌아온다");
+  assert.equal(chips()[3]?.textContent, "디깅2");
+});
