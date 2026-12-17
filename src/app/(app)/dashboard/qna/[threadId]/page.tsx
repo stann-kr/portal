@@ -5,6 +5,10 @@
 export const dynamic = "force-dynamic";
 
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
+import Link from "next/link";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
+import { buttonClassName } from "@/components/ui/button";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getOpenQnaQueue, getQnaThreadIncludingTrash } from "@/lib/actions/qna";
@@ -16,6 +20,7 @@ import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh"
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import type { QnaStatus } from "@/db/schema";
 import { safeReturnPath } from "@/lib/safe-return-path";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 
 type QnaReply = NonNullable<Awaited<ReturnType<typeof getQnaThreadIncludingTrash>>>["replies"][number];
 
@@ -37,7 +42,16 @@ export default async function QnaThreadPage({
   const renderedAt = new Date().getTime();
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
   const thread = await getQnaThreadIncludingTrash(threadId);
-  if (!thread) redirect("/dashboard/qna");
+  if (!thread) {
+    if (!isWorkTabsEnabled(session.user.role)) redirect("/dashboard/qna");
+    return <DiscussionFrame question>
+      <WorkRouteUnavailable />
+      <div className="grid justify-items-start gap-3">
+        <h1 className="text-xl font-semibold tracking-title">대화를 찾을 수 없습니다</h1>
+        <Link href={returnTo} className={buttonClassName({ variant: "outline" })}>목록으로</Link>
+      </div>
+    </DiscussionFrame>;
+  }
 
   const isAdmin = session.user.role === "admin";
   const status = thread.status as QnaStatus;
@@ -66,32 +80,34 @@ export default async function QnaThreadPage({
     thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "학생";
 
   return (
-    <DiscussionFrame question>
-      {/* 다른 창의 답글·상태 변경을 새로고침 없이 바로 받는다. 알림이 끊겨도 30초 재조회로 따라온다. */}
-      <CollabNotifyRefresh topic="qna" id={threadId} since={renderedAt} />
-      <RouteAutoRefresh />
-      <ThreadDetailClient
-        threadId={threadId}
-        status={status}
-        version={thread.version}
-        deletedAt={thread.deletedAt?.toISOString() ?? null}
-        restoreLocked={thread.restoreLocked}
-        replies={thread.replies.map((r: QnaReply) => ({
-          ...r,
-          authorRole: r.authorRole ?? null,
-        }))}
-        isAdmin={isAdmin}
-        isAuthor={!isAdmin && thread.studentId === session.user.id}
-        actorId={session.user.id!}
-        title={thread.title}
-        studentName={studentName}
-        studentHref={isAdmin ? buildAdminStudentDetailHref(thread.studentId, "qna") : null}
-        createdAt={thread.createdAt?.toISOString() ?? null}
-        returnTo={returnTo}
-        backToWorkQueue={returnTo === ADMIN_WORK_QUEUE_PATH}
-        queueNext={queueNext}
-        guideAnchor={thread.guideAnchor}
-      />
-    </DiscussionFrame>
+    <WorkPage role={session.user.role} actorId={session.user.id!} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={thread.title} skeleton="qna-thread" readAt={renderedAt} params={query}>
+      <DiscussionFrame question>
+        {/* 다른 창의 답글·상태 변경을 새로고침 없이 바로 받는다. 알림이 끊겨도 30초 재조회로 따라온다. */}
+        <CollabNotifyRefresh topic="qna" id={threadId} since={renderedAt} />
+        <RouteAutoRefresh />
+        <ThreadDetailClient
+          threadId={threadId}
+          status={status}
+          version={thread.version}
+          deletedAt={thread.deletedAt?.toISOString() ?? null}
+          restoreLocked={thread.restoreLocked}
+          replies={thread.replies.map((r: QnaReply) => ({
+            ...r,
+            authorRole: r.authorRole ?? null,
+          }))}
+          isAdmin={isAdmin}
+          isAuthor={!isAdmin && thread.studentId === session.user.id}
+          actorId={session.user.id!}
+          title={thread.title}
+          studentName={studentName}
+          studentHref={isAdmin ? buildAdminStudentDetailHref(thread.studentId, "qna") : null}
+          createdAt={thread.createdAt?.toISOString() ?? null}
+          returnTo={returnTo}
+          backToWorkQueue={returnTo === ADMIN_WORK_QUEUE_PATH}
+          queueNext={queueNext}
+          guideAnchor={thread.guideAnchor}
+        />
+      </DiscussionFrame>
+    </WorkPage>
   );
 }

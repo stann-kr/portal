@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { guardAppNavigation, recordPaneLocation } from "./panes/pane-navigation";
-import { useTabLocation } from "./tabs/tab-location";
+import { useTabLocation, useTabRefresh } from "./tabs/tab-location";
 import { isProgressNavigationClick } from "./navigation-progress";
 
 const START_EVENT = "portal:navigation-start";
@@ -51,24 +51,25 @@ function changesLocation(href: string): boolean {
 export function useProgressRouter() {
   const router = useRouter();
   const tab = useTabLocation();
+  const refresh = useTabRefresh();
   return useMemo(() => ({
     ...router,
-    refresh: () => { if (!tab || tab.isCurrent()) router.refresh(); },
+    refresh,
     push: (...args: Parameters<typeof router.push>) => {
-      if (tab && !tab.isCurrent()) return;
+      if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.push(...args);
-      });
+      }, tab?.tabId);
     },
     replace: (...args: Parameters<typeof router.replace>) => {
-      if (tab && !tab.isCurrent()) return;
+      if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.replace(...args);
-      });
+      }, tab?.tabId);
     },
-  }), [router, tab]);
+  }), [refresh, router, tab]);
 }
 
 /** 지금 화면에 불러오는 중 스켈레톤(loading.tsx·셸 스켈레톤)이 있는지. */

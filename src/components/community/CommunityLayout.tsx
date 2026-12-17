@@ -44,7 +44,7 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
 
 function communityHref(boardType: CommunityBoardType, category: string): string {
   const params = new URLSearchParams({ boardType });
-  if (category) params.set("category", category);
+  if (boardType === "GENERAL" && category) params.set("category", category);
   return `/community?${params.toString()}`;
 }
 

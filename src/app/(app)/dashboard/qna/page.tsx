@@ -5,6 +5,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { QnaLayout } from "@/components/qna/QnaLayout";
@@ -38,8 +39,9 @@ export default async function QnaPage({
 }: {
   searchParams: Promise<{ returnTo?: string; qnaStatus?: string | string[]; qnaQuery?: string | string[]; qnaStudent?: string | string[] }>;
 }) {
+  const readAt = new Date().getTime();
   const session = await getActiveAuthSession();
-  if (!session?.user) redirect("/login");
+  if (!session?.user?.id) redirect("/login");
 
   const isAdmin = session.user.role === "admin";
   const query = await searchParams;
@@ -66,16 +68,18 @@ export default async function QnaPage({
   const context = { parentReturnTo, filter, search, student };
 
   return (
-    <QnaLayout isAdmin={isAdmin} context={context}>
-      <ThreadList
-        variant="tabs"
-        threads={threads}
-        isAdmin={isAdmin}
-        returnTo={listHref}
-        filter={filter}
-        query={search}
-        studentFilter={isAdmin && studentOptions.length > 1 ? { options: studentOptions, selected: student } : undefined}
-      />
-    </QnaLayout>
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname="/dashboard/qna" title="1:1 질문" skeleton="qna" readAt={readAt} params={query}>
+      <QnaLayout isAdmin={isAdmin} context={context}>
+        <ThreadList
+          variant="tabs"
+          threads={threads}
+          isAdmin={isAdmin}
+          returnTo={listHref}
+          filter={filter}
+          query={search}
+          studentFilter={isAdmin && studentOptions.length > 1 ? { options: studentOptions, selected: student } : undefined}
+        />
+      </QnaLayout>
+    </WorkPage>
   );
 }

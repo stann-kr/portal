@@ -1,0 +1,22 @@
+import type { ReactNode } from "react";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
+import { RouteEntry, type WorkRoute } from "./RouteEntry";
+
+export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children }: {
+  role: string | undefined;
+  actorId: string;
+  pathname: string;
+  title: string;
+  skeleton: Extract<WorkRoute, { kind: "page" }>["skeleton"];
+  readAt: number;
+  params: Record<string, string | string[] | undefined>;
+  children: ReactNode;
+}) {
+  if (!isWorkTabsEnabled(role)) return children;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of typeof value === "string" ? [value] : value ?? []) query.append(key, item);
+  }
+  query.sort();
+  return <RouteEntry route={{ kind: "page", actorId, pathname, title, skeleton, readAt, search: query.toString(), body: children }} />;
+}

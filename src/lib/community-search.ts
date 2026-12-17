@@ -66,7 +66,7 @@ export function communitySearchHref(input: {
   scope?: CommunitySearchScope;
 }): string {
   const params = new URLSearchParams({ boardType: input.boardType });
-  if (input.category) params.set("category", input.category);
+  if (input.boardType === "GENERAL" && input.category) params.set("category", input.category);
   if (input.query) params.set("q", input.query);
   if (input.query && input.scope === "all") params.set("scope", "all");
   return `/community?${params.toString()}`;

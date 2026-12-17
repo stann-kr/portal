@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Bell, Hash, MessageSquare, Music2, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -63,6 +64,8 @@ function listKey(boardType: CommunityBoardType, category: string): string | null
 export default function CommunityClient({ isAdmin, initial, search = null, initialNotices = [] }: CommunityClientProps) {
   // 검색을 끝내고 게시판을 옮길 때도 위쪽 이동 막대를 켠다.
   const router = useProgressRouter();
+  const tab = useTabLocation();
+  const tabHref = tab?.href;
   const [activeTab, setActiveTab] = useState<CommunityBoardType>(initial.boardType);
   const [activeCategory, setActiveCategory] = useState<string>(initial.category);
   const [categories, setCategories] = useState<Category[]>(initial.categories);
@@ -108,7 +111,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
   // tab·category를 URL에서 복원해 상세·작성 화면을 다녀와도 같은 목록 문맥을 유지한다.
   useEffect(() => {
     const restore = () => {
-      const params = new URLSearchParams(window.location.search);
+      const params = new URL(tabHref ?? window.location.href, window.location.origin).searchParams;
       setActiveTab(resolveCommunityBoardType(params.get("boardType")));
 
       const requestedCategory = params.get("category");
@@ -118,9 +121,10 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
     };
 
     restore();
+    if (tabHref) return;
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [categories]);
+  }, [categories, tabHref]);
 
   // 현재 위치의 목록이 없거나 다시 시도를 요청했을 때만 읽는다.
   useEffect(() => {
@@ -200,7 +204,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
       .finally(() => setLoadingMore(false));
   };
   const currentCat = categories.find((c) => c.slug === activeCategory);
-  const returnTo = `/community?boardType=${activeTab}&category=${encodeURIComponent(activeCategory)}`;
+  const returnTo = communitySearchHref({ boardType: activeTab, category: activeCategory, query: "" });
   const trashHref = `/community/trash?returnTo=${encodeURIComponent(returnTo)}`;
   const searchReturnTo = search
     ? communitySearchHref({ boardType: activeTab, category: activeCategory, query: search.query, scope: search.scope })
@@ -219,10 +223,13 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
     }
     setActiveTab(nextTab);
     setActiveCategory(nextCategory);
-    const url = new URL(window.location.href);
+    const url = new URL(tabHref ?? window.location.href, window.location.origin);
     url.searchParams.set("boardType", nextTab);
-    if (nextCategory) url.searchParams.set("category", nextCategory);
-    window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    if (nextTab === "GENERAL" && nextCategory) url.searchParams.set("category", nextCategory);
+    else url.searchParams.delete("category");
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    if (tabHref) router.push(href);
+    else window.history.pushState({}, "", href);
   };
 
   const { canWrite, canSendNotice } = communityHeaderActions(isAdmin, activeTab, Boolean(search), hasNoChannel);

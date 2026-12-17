@@ -96,7 +96,8 @@ export function NoteLessonFrame({
 
   // 좁은·중간 화면 서랍 열림과 하단 라이브 막대 접기는 화면 진입마다 초기화하며 기기 쿠키에 쓰지 않는다.
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const foreground = useTabLocation()?.active ?? true;
+  const tab = useTabLocation();
+  const foreground = tab?.visible ?? tab?.active ?? true;
   if (!foreground && drawerOpen) setDrawerOpen(false);
   const [liveBarFolded, setLiveBarFolded] = useState(false);
   const [toolsStatus, setToolsStatus] = useState<LessonToolsHeaderStatus>({ timerRunning: false, memoFailed: false });

@@ -9,7 +9,7 @@ export type PaneLeaveCheck = {
   label: string;
   draftKey?: string;
   /** 셸에 남는 실시간 노트는 보조 교체·닫기와 로그아웃에서만 검사한다. */
-  kind?: "note";
+  kind?: "note" | "draft";
   blocked: () => boolean;
   flush?: () => void;
   save?: () => Promise<unknown>;
@@ -75,10 +75,10 @@ export function replayPaneNavigation(run: () => void) {
   try { run(); } finally { replaying = false; }
 }
 
-export function guardAppNavigation(href: string, run: () => void) {
+export function guardAppNavigation(href: string, run: () => void, scope?: PaneScope) {
   const target = new URL(href, window.location.href);
   const current = window.location;
   if (target.origin === current.origin && (target.pathname !== current.pathname || target.search !== current.search) &&
-      deferPaneNavigation("route", run, undefined, target.href)) return;
+      deferPaneNavigation("route", run, undefined, target.href, scope)) return;
   run();
 }

@@ -10,7 +10,9 @@ import { DiscussionHead, THREAD_BODY, ThreadStatusActions } from "@/components/c
 import { GuideAnchorNote, type QnaGuideAnchorView } from "@/components/qna/GuideAnchorNote";
 import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
+import { hasCollabDraftToResume } from "@/lib/collab/client/local-store";
+import { formatCollabDocKey } from "@/lib/collab/doc-key";
 import { ArrowLeft, ArrowUp, Check, History, RotateCcw, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
@@ -130,9 +132,15 @@ function ThreadDetailContent({
 }: ThreadDetailClientProps) {
   // 같은 사람의 이 질문 답글 작성본은 기기와 관계없이 하나다(room `draft:qna-reply:<본인>:<질문>`).
   const getExtensions = useEditorExtensions();
+  const tab = useTabLocation();
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
+  const replyRoom = { draftKind: "qna-reply" as const, ownerId: actorId, scope: threadId };
+  const [replyRequested, setReplyRequested] = useState(() => Boolean(tab && hasCollabDraftToResume(actorId, formatCollabDocKey({ kind: "draft", ...replyRoom }))));
+  const replyOpen = !tab || replyRequested;
   const draft = useCollabFormDraft({
     ownerId: actorId,
-    room: { draftKind: "qna-reply", ownerId: actorId, scope: threadId },
+    room: tab && (deletedAt || !replyOpen) ? null : replyRoom,
+    background: editingReplyId !== null,
     fields: REPLY_FIELDS,
     extensions: getExtensions,
   });
@@ -155,7 +163,7 @@ function ThreadDetailContent({
   const formRef = useRef<HTMLFormElement>(null);
   const contentInputRef = useRef<HTMLInputElement>(null);
   const handledReplyIdRef = useRef<string | null>(null);
-  const router = useRouter();
+  const refresh = useTabRefresh();
 
   const [replyState, replyAction, isReplying] = useActionState<
     CreateReplyState,
@@ -180,7 +188,7 @@ function ThreadDetailContent({
       // 등록한 작성본은 모든 기기에서 비운다(제출 뒤 바뀐 입력이 있으면 남긴다).
       draft.clearSubmitted();
       setAttachmentError("");
-      router.refresh();
+      refresh();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyState.replyId]);
@@ -197,7 +205,6 @@ function ThreadDetailContent({
   // 종료된 질문: 학생은 쓰던 초안만 보고(등록 불가), Stann은 답변 칸이 열려 있어 등록하면 "답변 완료"로 다시 열린다(2026-11-13 사용자 결정).
   const showReplyComposer = currentStatus !== "CLOSED" || hasReplyDraft || isAdmin;
   const isTrashed = Boolean(deletedAt);
-  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
 
   // 관리자는 어떤 상태로든, 질문한 학생은 해결됨으로 닫기(ANSWERED→CLOSED)·다시 열기(CLOSED→OPEN)만 한다.
   const handleStatusChange = (newStatus: QnaStatus) => {
@@ -216,7 +223,7 @@ function ThreadDetailContent({
             : await reopenMyQnaThread(threadId, statusOperationId, currentVersion);
         if (!result.success) {
           setStatusError(result.error ?? "상태를 변경하지 못했습니다.");
-          if (result.currentRevision) router.refresh();
+          if (result.currentRevision) refresh();
           return;
         }
         statusOperationIdsRef.current.delete(operationKey);
@@ -441,7 +448,7 @@ function ThreadDetailContent({
         <ThreadStatusActions
           currentStatus={currentStatus}
           onChange={handleStatusChange}
-          disabled={!loaded || isReplyFormBusy}
+          disabled={(!tab && !loaded) || isReplyFormBusy}
           isPending={isPending}
         />
       ) : null}
@@ -482,7 +489,13 @@ function ThreadDetailContent({
       {queueNext ? <QueueNextBar queueNext={queueNext} kind="qna" /> : null}
 
       {/* 답변 작성 폼: 넓은 화면은 r10 상자 하나(QnaThread), 좁은 화면은 화면 아래 입력 막대(MobileQnaThread) */}
-      {showReplyComposer && !isTrashed && (
+      {showReplyComposer && !isTrashed && !replyOpen ? (
+        <Button type="button" variant="outline" onClick={() => setReplyRequested(true)}>답글 쓰기</Button>
+      ) : null}
+      {showReplyComposer && !isTrashed && replyOpen && draft.budgetBlocked ? (
+        <Button type="button" variant="outline" onClick={draft.retryBudget}>작성본 다시 열기</Button>
+      ) : null}
+      {showReplyComposer && !isTrashed && replyOpen && !draft.budgetBlocked && (
         <form
           ref={formRef}
           action={replyAction}
@@ -539,7 +552,7 @@ function ThreadDetailContent({
               <CreationConflictActions
                 existingLabel="현재 답변 새로고침"
                 separateLabel="별도 답변으로 등록"
-                onOpenExisting={() => router.refresh()}
+                onOpenExisting={() => refresh()}
                 onSeparate={() => {
                   if (attachmentObjectId) {
                     void abandonMediaUpload(attachmentObjectId).catch(() => undefined);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { AnyExtension } from "@tiptap/core";
 import { createCreationOperationId, parseCreationOperationId } from "@/lib/creation-operation";
 import type { CollabDraftKind } from "../doc-key";
@@ -9,6 +9,9 @@ import { collabDocHtml } from "./doc-html";
 import { COLLAB_FRAGMENT, COLLAB_META } from "./seed";
 import { useCollabDocument, type CollabDocumentState } from "./useCollabDocument";
 import { useCollabLeaveGuard } from "./useCollabLeaveGuard";
+import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
+import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 
 /**
  * 버튼으로 등록하는 작성본(새 게시물·새 질문·답글, 게시물 수정)의 공동 편집 room.
@@ -30,12 +33,15 @@ export type CollabFormDraftOptions<F extends CollabFormFields> = {
   /** 연결된 상태에서 시드할 최신 서버 내용(lifecycle 포함). 없으면 처음 값으로 시드한다. */
   loadLatest?: () => Promise<{ html: string; fields: Partial<F>; version: number; lifecycle?: number } | null>;
   extensions: () => AnyExtension[];
+  background?: boolean;
 };
 
 export type CollabFormDraft<F extends CollabFormFields> = {
   collab: CollabDocumentState;
   key: string | null;
   ready: boolean;
+  budgetBlocked: boolean;
+  retryBudget: () => void;
   fields: F;
   setField: <K extends keyof F & string>(name: K, value: string) => void;
   /** 200ms 늦게 따라오는 본문 HTML(버튼 활성 판단용). 제출은 `readHtml()`로 최신 값을 읽는다. */
@@ -59,15 +65,23 @@ const META_OPERATION = "operationId";
 export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFormDraftOptions<F>): CollabFormDraft<F> {
   const { room } = options;
   const key = room ? ("postId" in room ? formatCollabDocKey({ kind: "post", id: room.postId }) : formatCollabDocKey({ kind: "draft", ...room })) : null;
-  const request = useMemo(() => (key ? { key } : null), [key]);
+  const tab = useTabLocation();
+  const foreground = (tab?.visible ?? tab?.active ?? true) && !(tab && options.background);
+  const foregroundRef = useRef(foreground);
+  const parkRef = useRef<() => Promise<boolean>>(async () => false);
+  const park = useCallback(() => parkRef.current(), []);
+  const budget = useWorkDraftBudget(tab ? key : null, foreground, park);
+  const admitted = budget.admission === "mounted";
+  const request = useMemo(() => (key && admitted ? { key } : null), [admitted, key]);
   const optionsRef = useRef(options);
   useEffect(() => {
     optionsRef.current = options;
   });
   const collab = useCollabDocument({
     offlineWritable: true,
+    foreground,
     request,
-    storageKey: key,
+    storageKey: admitted ? key : null,
     ownerId: options.ownerId,
     user: { name: "", colorIndex: 0 },
     extensions: options.extensions,
@@ -95,6 +109,32 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     },
   });
   const { doc } = collab;
+  const provider = collab.provider;
+  useLayoutEffect(() => { foregroundRef.current = foreground; }, [foreground]);
+  useEffect(() => { if (tab) provider?.setForeground(foreground); }, [foreground, provider, tab]);
+  const save = async () => {
+    if (!collab.hasUnsentChanges()) return true;
+    if (!provider) return false;
+    provider.setForeground(true);
+    try {
+      return await provider.awaitWritable() && await provider.awaitAcked();
+    } finally {
+      provider.setForeground(foregroundRef.current);
+    }
+  };
+  useLayoutEffect(() => {
+    // Logout clears this account's local data. Keep the provider and its leave
+    // check until all input has reached the room.
+    parkRef.current = async () => await save() && !collab.hasUnsentChanges();
+  });
+  usePaneLeaveCheck(tab && key ? {
+    kind: "draft",
+    label: "실시간 작성본",
+    blocked: collab.hasUnsentChanges,
+    save,
+    mayPreserveDraft: () => Boolean(doc),
+    preserveDraft: collab.preserveLocalDocument,
+  } : undefined);
 
   const subscribeMeta = useCallback(
     (onChange: () => void) => {
@@ -197,7 +237,7 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     clear();
   }, [clear, rotateOperation, snapshotKey]);
 
-  useCollabLeaveGuard(() => collab.hasUnsentChanges());
+  useCollabLeaveGuard(() => !tab && collab.hasUnsentChanges());
 
   const solo = collab.status === "solo";
   const collaboration = useMemo(
@@ -209,6 +249,8 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     collab,
     key,
     ready: collab.ready,
+    budgetBlocked: budget.admission === "blocked",
+    retryBudget: budget.retry,
     fields,
     setField,
     contentHtml,

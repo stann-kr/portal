@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 import { useEditorExtensions } from "@/components/editor/useEditorExtensions";
@@ -54,9 +54,10 @@ export function QnaReplyEditForm({
   const [conflictHtml, setConflictHtml] = useState<string | null>(null);
   const [isEditorUploading, setIsEditorUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
+  const refresh = useTabRefresh();
+  const tab = useTabLocation();
   const formRef = useRef<HTMLFormElement>(null);
-  useBusyNavigationGuard(isPending);
+  useBusyNavigationGuard(isPending || isEditorUploading);
 
   // 지난번에 고치다 만 내용 없이 기준만 옛 본문이면(다른 기기에서 저장한 뒤 room이 뒤처진 경우) 지금 본문으로 맞춘다.
   const alignedRef = useRef(false);
@@ -78,7 +79,7 @@ export function QnaReplyEditForm({
   // 편집기가 준비되면 한 번 글 끝에 초점을 둔다(고치기 버튼을 누른 흐름을 이어 간다).
   const focusedRef = useRef(false);
   useEffect(() => {
-    if (!loaded || focusedRef.current) return;
+    if (!loaded || focusedRef.current || tab?.active === false) return;
     const editable = formRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
     if (!editable) return;
     focusedRef.current = true;
@@ -119,7 +120,7 @@ export function QnaReplyEditForm({
         // 저장한 본문을 새 기준으로 둔다(다음 고치기는 여기서 시작한다).
         resetTo(result.contentHtml);
         onClose();
-        router.refresh();
+        refresh();
       } catch {
         setError(`${label}을 고치지 못했습니다. 다시 시도해 주세요.`);
       }
@@ -136,6 +137,7 @@ export function QnaReplyEditForm({
     manual: true,
   });
 
+  if (draft.budgetBlocked) return <Button type="button" variant="outline" onClick={draft.retryBudget}>작성본 다시 열기</Button>;
   return (
     <form
       ref={formRef}
@@ -181,7 +183,7 @@ export function QnaReplyEditForm({
                 resetTo(conflictHtml);
                 setConflictHtml(null);
                 setError(null);
-                router.refresh();
+                refresh();
               }}
               className="h-11 px-2.5 text-ui bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
             >

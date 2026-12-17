@@ -44,3 +44,19 @@ test("저장 실패한 숨은 문서를 유지하고 명시 재시도 때 저장
   assert.equal(budget.read("keep"), "mounted");
   assert.equal(budget.read("new"), "mounted");
 });
+
+test("오래된 숨은 문서를 보관할 수 없으면 다음 숨은 후보를 검사한다", async () => {
+  const budget = new NoteMountBudget();
+  const attempted: string[] = [];
+  for (const id of ["old", "next", "incoming"]) budget.register(id);
+  budget.setSave("old", async () => { attempted.push("old"); return false; });
+  budget.setSave("next", async () => { attempted.push("next"); return true; });
+  for (const id of ["old", "next"]) budget.foreground(id, true);
+  for (const id of ["old", "next"]) budget.foreground(id, false);
+  budget.foreground("incoming", true);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(attempted, ["old", "next"]);
+  assert.equal(budget.read("old"), "mounted");
+  assert.equal(budget.read("next"), "parked");
+  assert.equal(budget.read("incoming"), "mounted");
+});

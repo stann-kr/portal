@@ -1,13 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import type { TabId } from "./tab-state";
 
 export const TabLocationContext = createContext<{
-  tabId: string;
+  tabId: TabId;
   href: string;
   active: boolean;
+  visible?: boolean;
   isCurrent: () => boolean;
+  requestRefresh?: () => void;
   rename: (title: string) => void;
 } | null>(null);
 
@@ -19,8 +22,29 @@ export function useTabRefresh() {
   const router = useRouter();
   const tab = useTabLocation();
   return useCallback(() => {
-    if (!tab || tab.isCurrent()) router.refresh();
+    if (tab?.requestRefresh) tab.requestRefresh();
+    else if (!tab || tab.isCurrent()) router.refresh();
   }, [router, tab]);
+}
+
+/** Keep mutation refreshes with their surface even when the action form closes. */
+export function useWorkRefresh(active: boolean, isCurrent: () => boolean) {
+  const router = useRouter();
+  const pending = useRef(false);
+  const run = useCallback(() => {
+    if (!isCurrent()) return;
+    pending.current = false;
+    router.refresh();
+  }, [isCurrent, router]);
+  useEffect(() => { if (active && pending.current) run(); }, [active, run]);
+  return useCallback(() => {
+    pending.current = true;
+    run();
+  }, [run]);
+}
+
+export function useTabHref() {
+  return useTabLocation()?.href;
 }
 
 export function useTabPathname() {

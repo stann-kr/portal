@@ -14,7 +14,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useTabLocation, useTabRefresh } from "./tabs/tab-location";
 import { formatCollabDocKey, type CollabNotifyTopic } from "@/lib/collab/doc-key";
 import { shouldSkipRouteRefresh } from "./RouteAutoRefresh";
 import { markCollabNotifyLive } from "./collab-notify-live";
@@ -47,17 +47,21 @@ export function CollabNotifyRefresh({
   keepPollingInterval?: boolean;
   load?: () => Promise<CollabNotifyModules>;
 }) {
-  const router = useRouter();
-  const routerRef = useRef(router);
+  const tab = useTabLocation();
+  const active = tab?.active ?? true;
+  const tabId = tab?.tabId;
+  const refresh = useTabRefresh();
+  const refreshRef = useRef(refresh);
   const sinceRef = useRef(since);
   const loadRef = useRef(load);
   useEffect(() => {
-    routerRef.current = router;
+    refreshRef.current = refresh;
     sinceRef.current = since;
     loadRef.current = load;
   });
 
   useEffect(() => {
+    if (!active) return;
     let key: string;
     try {
       key = formatCollabDocKey({ kind: "notify", topic, id });
@@ -93,13 +97,13 @@ export function CollabNotifyRefresh({
           timer = setTimeout(run, wait);
           return;
         }
-        if (document.visibilityState === "hidden" || shouldSkipRouteRefresh(document)) {
+        if (document.visibilityState === "hidden" || shouldSkipRouteRefresh(document, tabId)) {
           timer = setTimeout(run, COLLAB_NOTIFY_DEFER_MS);
           return;
         }
         pending = false;
         lastRefreshAt = Date.now();
-        routerRef.current.refresh();
+        refreshRef.current();
       };
       const request = () => {
         pending = true;
@@ -170,7 +174,7 @@ export function CollabNotifyRefresh({
       if (onOnline) window.removeEventListener("online", onOnline);
       teardown?.();
     };
-  }, [id, topic, keepPollingInterval]);
+  }, [active, id, topic, keepPollingInterval, tabId]);
 
   return null;
 }

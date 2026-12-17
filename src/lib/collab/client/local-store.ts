@@ -359,6 +359,11 @@ function writeOpened(storage: CollabStorage, owner: string, entries: Record<stri
   else storage.setItem(key, JSON.stringify(entries));
 }
 
+export function hasCollabDraftToResume(owner: string, roomKey: string): boolean {
+  const storage = readStorage();
+  return Boolean(storage && readOpened(storage, owner)[roomKey]?.clean === false);
+}
+
 /**
  * 이 문서를 열었다(clean=false: 닫힐 때 모두 맞췄는지 모른다) / 닫았다(clean=true면 room과 모두 맞추고 보낼 것이 없다).
  * owner가 잠겨 있으면 남기지 않는다.

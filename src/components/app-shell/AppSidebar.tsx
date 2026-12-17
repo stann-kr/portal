@@ -331,6 +331,7 @@ export function AppSidebar({
   initialNavRail = false,
   noteEditingEnabled = false,
   workTabsEnabled = false,
+  workSplitEnabled = false,
   pendingPage,
   children,
 }: {
@@ -348,6 +349,7 @@ export function AppSidebar({
   initialNavRail?: boolean;
   noteEditingEnabled?: boolean;
   workTabsEnabled?: boolean;
+  workSplitEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
@@ -448,6 +450,7 @@ export function AppSidebar({
         enabled={role === "admin"}
         noteEditingEnabled={noteEditingEnabled}
         workTabsEnabled={workTabsEnabled}
+        workSplitEnabled={workSplitEnabled}
         workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}

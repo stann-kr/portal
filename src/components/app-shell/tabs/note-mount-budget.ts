@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useSyncExternalStore } from "react";
 
 export const LIVE_NOTE_LIMIT = 2;
 
@@ -72,6 +72,7 @@ export class NoteMountBudget {
   private async allocate() {
     if (this.allocating) return;
     this.allocating = true;
+    const failed = new Set<EditorSlot>();
     try {
       for (;;) {
         const slots = [...this.slots.values()];
@@ -84,18 +85,18 @@ export class NoteMountBudget {
           this.update(incoming, "mounted");
           continue;
         }
-        const oldest = mounted.filter((slot) => !slot.foreground && slot.save).sort((a, b) => a.lastUsed - b.lastUsed)[0];
+        const oldest = mounted.filter((slot) => !slot.foreground && slot.save && !failed.has(slot)).sort((a, b) => a.lastUsed - b.lastUsed)[0];
         if (!oldest?.save) {
           // The editor can still be registering its save callback in this commit.
-          if (mounted.some((slot) => !slot.foreground)) return;
+          if (mounted.some((slot) => !slot.foreground && !slot.save)) return;
           this.update(incoming, "blocked");
           continue;
         }
         const saved = await oldest.save().catch(() => false);
         // The tab may have been selected, closed or replaced during its save.
-        if (!this.hasSlot(oldest) || oldest.foreground) continue;
+        if (!this.hasSlot(oldest) || oldest.foreground || !this.hasSlot(incoming) || !incoming.foreground) continue;
         if (!saved) {
-          if (this.hasSlot(incoming) && incoming.foreground) this.update(incoming, "blocked");
+          failed.add(oldest);
           continue;
         }
         this.update(oldest, "parked");
@@ -111,3 +112,16 @@ export class NoteMountBudget {
 }
 
 export const NoteMountBudgetContext = createContext<NoteMountBudget | null>(null);
+
+const noSubscription = () => () => {};
+
+export function useWorkDraftBudget(key: string | null, foreground: boolean, save: () => Promise<boolean>) {
+  const budget = useContext(NoteMountBudgetContext);
+  const id = useId();
+  const admission = useSyncExternalStore(budget?.subscribe ?? noSubscription,
+    () => !budget || !key ? "mounted" : budget.read(id), () => !budget || !key ? "mounted" : "waiting");
+  useLayoutEffect(() => key ? budget?.register(id) : undefined, [budget, id, key]);
+  useLayoutEffect(() => { if (key) budget?.foreground(id, foreground); }, [budget, id, key, foreground]);
+  useLayoutEffect(() => { if (key) budget?.setSave(id, save); }, [budget, id, key, save]);
+  return { admission, retry: () => budget?.retry(id) };
+}

@@ -135,7 +135,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   const titleErrorId = useId();
   const linkFieldId = useId();
   const visibleTitleError = title.trim() ? "" : titleError;
-  useBusyNavigationGuard(isPending || isReverting);
+  useBusyNavigationGuard(isPending || isReverting || isEditorUploading);
 
   useEffect(() => {
     onBusyChange?.(isPending || isReverting || isEditorUploading);
@@ -305,6 +305,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   const linkHintId = `${linkFieldId}-hint`;
   const linkErrorId = `${linkFieldId}-error`;
 
+  if (draft.budgetBlocked) return <Button type="button" variant="outline" onClick={draft.retryBudget}>작성본 다시 열기</Button>;
   return (
     <form
       aria-busy={!loaded || isPending}

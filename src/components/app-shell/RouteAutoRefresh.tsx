@@ -74,13 +74,14 @@ function installHistoryReturnListener() {
  * history 복귀(뒤로/앞으로 직후 mount)와 bfcache 복원(`pageshow` persisted)에서 `onReturn`을 한 번 부른다.
  * 서버 props를 state로 옮겨 쓰는 화면(관리자 홈 캘린더)은 `router.refresh()`로 갱신되지 않으므로 직접 다시 받는다.
  */
-export function useHistoryReturn(onReturn: () => void) {
+export function useHistoryReturn(onReturn: () => void, enabled = true) {
   const onReturnRef = useRef(onReturn);
   useEffect(() => {
     onReturnRef.current = onReturn;
   }, [onReturn]);
 
   useEffect(() => {
+    if (!enabled) return;
     installHistoryReturnListener();
     // bfcache 복원은 컴포넌트를 다시 mount하지 않으므로 pageshow에서 직접 받는다.
     const onPageShow = (event: PageTransitionEvent) => {
@@ -101,11 +102,12 @@ export function useHistoryReturn(onReturn: () => void) {
       historyReturnSubscribers.delete(subscriber);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, []);
+  }, [enabled]);
 }
 
 /** 사용자가 글을 쓰고 있거나 form이 제출 중이면 서버 데이터를 다시 받지 않는다. */
-export function shouldSkipRouteRefresh(doc: Document): boolean {
+export function shouldSkipRouteRefresh(doc: Document, workTabId?: string): boolean {
+  const scope = workTabId ? doc.querySelector(`[data-work-surface="${workTabId}"]`) : doc;
   const active = doc.activeElement;
   if (active && active !== doc.body) {
     const tag = active.tagName.toLowerCase();
@@ -113,7 +115,7 @@ export function shouldSkipRouteRefresh(doc: Document): boolean {
     if (tag === "input" && !NON_TEXT_INPUT_TYPES.has((active.getAttribute("type") ?? "text").toLowerCase())) return true;
     if (active.closest('[contenteditable]:not([contenteditable="false"])')) return true;
   }
-  return [...doc.querySelectorAll('form[aria-busy="true"]')].some((form) => !form.closest('[hidden]'));
+  return [...scope?.querySelectorAll('form[aria-busy="true"]') ?? []].some((form) => !form.closest('[hidden]'));
 }
 
 export function RouteAutoRefresh({
@@ -126,20 +128,21 @@ export function RouteAutoRefresh({
 }) {
   const tab = useTabLocation();
   const active = tab?.active ?? true;
+  const tabId = tab?.tabId;
   const refreshRoute = useTabRefresh();
 
   const lastRefreshedAtRef = useRef(0);
   const refresh = useCallback(() => {
     if (!active || document.visibilityState === "hidden") return;
     if (navigator.onLine === false) return;
-    if (shouldSkipRouteRefresh(document)) return;
+    if (shouldSkipRouteRefresh(document, tabId)) return;
     const now = Date.now();
     if (now - lastRefreshedAtRef.current < minGapMs) return;
     lastRefreshedAtRef.current = now;
     refreshRoute();
-  }, [active, minGapMs, refreshRoute]);
+  }, [active, minGapMs, refreshRoute, tabId]);
   // history 복귀(뒤로/앞으로) 직후의 mount와 bfcache 복원이면 되살린 옛 payload 대신 한 번 다시 받는다.
-  useHistoryReturn(refresh);
+  useHistoryReturn(refresh, active);
   // 알림 room이 연결돼 있으면 주기 재조회를 늘린다(알림이 주요 변경을 바로 알린다).
   const notifyLive = useSyncExternalStore(subscribeCollabNotifyLive, isCollabNotifyLive, () => false);
   const effectiveIntervalMs = resolveRouteRefreshInterval(intervalMs, notifyLive);

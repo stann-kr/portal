@@ -31,7 +31,8 @@ function selectedMeta(student: GuidePageViewer, totalPages: number): string {
 
 export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; initial: GuidePageViewersView }) {
   const [open, setOpen] = useState(false);
-  const foreground = useTabLocation()?.active ?? true;
+  const tab = useTabLocation();
+  const foreground = tab?.visible ?? tab?.active ?? true;
   if (!foreground && open) setOpen(false);
   const [view, setView] = useState(initial);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
