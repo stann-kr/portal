@@ -91,7 +91,7 @@ test("미니 플레이어가 있으면 수업 노트의 아래 수업 막대·�
   assert.match(css, /html\[data-mini-player="on"\]\[data-editor-dock\] \.lesson-recording-dock-above-bar \{\s*bottom: calc\(max\(var\(--keyboard-inset, 0px\), var\(--mini-player-offset\)\) \+ 3\.5rem \+ var\(--lesson-live-height\)\);/u);
   assert.match(read("src/components/notes/NoteLessonFrame.tsx"), /bottom-\[calc\(var\(--lesson-live-height\)\+0\.5rem\+var\(--mini-player-offset,0px\)\)\]/u);
   assert.match(read("src/components/notes/DocumentLayout.tsx"), /max-xl:pb-\[var\(--lesson-live-height\)\]/u);
-  assert.match(read("src/components/lesson/InstructorLessonPanel.tsx"), /xl:h-\[calc\(100dvh-var\(--mini-player-offset,0px\)\)\]/u);
+  assert.match(read("src/components/lesson/InstructorLessonPanel.tsx"), /xl:h-\[calc\(100dvh-var\(--mini-player-offset,0px\)-var\(--work-sticky-offset,0px\)\)\]/u);
 });
 
 test("넓은 화면 왼쪽 레일 폭은 --app-sidebar-width 하나로 사이드바·미니 플레이어·수업 막대가 공유하고, 녹음 칸 우측 여백은 --lesson-panel-width를 따른다", () => {

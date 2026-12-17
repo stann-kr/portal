@@ -47,6 +47,7 @@ export const COLLAB_META_LIFECYCLE = "lifecycle";
 export type CollabDocumentOptions = {
   /** null이면 연결하지 않는다(예: 아직 키를 정하지 못함). */
   request: CollabTokenRequest | null;
+  foreground?: boolean;
   /** room key. 기기 보관 이름에 쓴다. */
   storageKey: string | null;
   /** 기기 보관 계정(서버 렌더의 세션 사용자). 없으면 기기 보관 없이 연결만 한다(읽기 전용 보기 등). */
@@ -758,7 +759,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
 
     void (async () => {
       // 기기 보관본을 여는 동안 토큰을 함께 받는다(첫 연결이 두 일을 차례로 기다리지 않게).
-      const initialToken = typeof window === "undefined" ? null : requestCollabToken(parsedRequest);
+      const initialToken = typeof window === "undefined" || optionsRef.current.foreground === false ? null : requestCollabToken(parsedRequest);
       initialToken?.catch(() => undefined);
       if (docName && confirmedName && owner && rememberCollabDbName(owner, docName) && rememberCollabDbName(owner, confirmedName)) {
         // 연 시각을 남기고(닫을 때 모두 맞췄는지 다시 적는다), 오래 열지 않은 다른 문서의 보관본을 뒤에서 정리한다.
@@ -793,6 +794,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         localEpoch: stored ? stored.gen : null,
         confirmed,
         initialToken,
+        foreground: optionsRef.current.foreground,
         // 서버와 한 번도 맞춘 적 없는 기기 상태(오프라인 첫 열기 선시드)는 room에 바로 합치지 않는다.
         shouldHold: () => !syncedRecorded && isCollabDocSeeded(doc),
       });

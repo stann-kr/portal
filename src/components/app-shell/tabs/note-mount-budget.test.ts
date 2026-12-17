@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { NoteMountBudget } from "./note-mount-budget";
+
+test("세 번째 실시간 문서는 가장 오래된 숨은 노트의 저장 뒤 자리를 받는다", async () => {
+  const budget = new NoteMountBudget();
+  const saved: string[] = [];
+  budget.register("primary");
+  budget.register("reference");
+  budget.register("next");
+  const save = (id: string) => async () => { saved.push(id); return true; };
+  budget.setSave("primary", save("primary"));
+  budget.setSave("reference", save("reference"));
+  budget.foreground("primary", true);
+  budget.foreground("reference", true);
+  budget.foreground("primary", false);
+  budget.foreground("reference", false);
+  budget.foreground("next", true);
+  assert.equal(budget.read("next"), "waiting");
+  assert.equal(budget.read("primary"), "mounted");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(saved, ["primary"]);
+  assert.equal(budget.read("primary"), "parked");
+  assert.equal(budget.read("reference"), "mounted");
+  assert.equal(budget.read("next"), "mounted");
+});
+
+test("저장 실패한 숨은 문서를 유지하고 명시 재시도 때 저장을 다시 확인한다", async () => {
+  const budget = new NoteMountBudget();
+  for (const id of ["old", "keep", "new"]) budget.register(id);
+  let succeeds = false;
+  budget.setSave("old", async () => succeeds);
+  budget.foreground("old", true);
+  budget.foreground("keep", true);
+  budget.foreground("old", false);
+  budget.foreground("new", true);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(budget.read("old"), "mounted");
+  assert.equal(budget.read("new"), "blocked");
+  succeeds = true;
+  budget.retry("new");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(budget.read("old"), "parked");
+  assert.equal(budget.read("keep"), "mounted");
+  assert.equal(budget.read("new"), "mounted");
+});

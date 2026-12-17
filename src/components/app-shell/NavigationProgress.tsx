@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { guardAppNavigation, recordPaneLocation } from "./panes/pane-navigation";
+import { useTabLocation } from "./tabs/tab-location";
 import { isProgressNavigationClick } from "./navigation-progress";
 
 const START_EVENT = "portal:navigation-start";
@@ -13,6 +14,13 @@ const GIVE_UP_MS = 15_000;
 
 /** 루트 NavigationProgress가 붙어 있는 동안의 앱 라우터 push. 라우터 밖(테스트·라우터 없는 렌더)에서는 없다. */
 let appRouterPush: ((href: string) => void) | null = null;
+let appRouterReplace: ((href: string) => void) | null = null;
+
+/** Switch to a retained work through a regular App Router navigation. */
+export function replaceInApp(href: string) {
+  if (changesLocation(href)) startNavigationProgress();
+  appRouterReplace?.(href);
+}
 
 /**
  * 라우터 hook을 쓸 수 없는 곳(본문 HTML 위임 클릭 등)에서 앱 안 이동을 한다. 라우터가 없으면 문서 이동으로 대신한다.
@@ -42,26 +50,30 @@ function changesLocation(href: string): boolean {
 /** `router.push`·`replace` 전에 위쪽 막대를 켜는 router. 새로고침(`refresh`)은 주소가 그대로라 막대를 켜지 않는다. */
 export function useProgressRouter() {
   const router = useRouter();
+  const tab = useTabLocation();
   return useMemo(() => ({
     ...router,
+    refresh: () => { if (!tab || tab.isCurrent()) router.refresh(); },
     push: (...args: Parameters<typeof router.push>) => {
+      if (tab && !tab.isCurrent()) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.push(...args);
       });
     },
     replace: (...args: Parameters<typeof router.replace>) => {
+      if (tab && !tab.isCurrent()) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.replace(...args);
       });
     },
-  }), [router]);
+  }), [router, tab]);
 }
 
 /** 지금 화면에 불러오는 중 스켈레톤(loading.tsx·셸 스켈레톤)이 있는지. */
 function hasLoadingSkeleton(): boolean {
-  return document.querySelector(".skeleton-region") !== null;
+  return [...document.querySelectorAll(".skeleton-region")].some((element) => !element.closest("[hidden]"));
 }
 
 /**
@@ -73,8 +85,10 @@ export function NavigationProgress() {
   const router = useRouter();
   useEffect(() => {
     appRouterPush = (href) => router.push(href);
+    appRouterReplace = (href) => router.replace(href, { scroll: false });
     return () => {
       appRouterPush = null;
+      appRouterReplace = null;
     };
   }, [router]);
   const pathname = usePathname();
@@ -82,7 +96,10 @@ export function NavigationProgress() {
   const locationKey = `${pathname}?${searchParams?.toString() ?? ""}`;
   useLayoutEffect(() => {
     const current = window.location;
-    if (`${current.pathname}?${new URLSearchParams(current.search)}` === locationKey) recordPaneLocation(current.href);
+    if (`${current.pathname}?${new URLSearchParams(current.search)}` === locationKey) {
+      recordPaneLocation(current.href);
+      window.dispatchEvent(new Event("portal:route-location"));
+    }
   }, [locationKey]);
   const [startedAt, setStartedAt] = useState<{ key: string; id: number } | null>(null);
   const [visible, setVisible] = useState(false);
@@ -109,7 +126,7 @@ export function NavigationProgress() {
         finish();
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
     return () => observer.disconnect();
   }, [arrived]);
 

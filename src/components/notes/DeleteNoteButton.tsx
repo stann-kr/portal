@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, Trash2 } from "lucide-react";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -14,7 +14,7 @@ const MENU_ITEM_CLASS =
 
 /** 휴지통 이동 요청. 응답을 잃은 재시도는 같은 operation ID를, 새 version은 새 ID를 쓴다. */
 function useTrashNote(noteId: string, version: number) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const requestKey = JSON.stringify([noteId, version]);
@@ -35,7 +35,7 @@ function useTrashNote(noteId: string, version: number) {
           return;
         }
         setError(null);
-        router.refresh();
+        refresh();
       } catch {
         setError("노트를 휴지통으로 이동한 결과를 확인하지 못했습니다. 다시 시도해 주세요.");
       }

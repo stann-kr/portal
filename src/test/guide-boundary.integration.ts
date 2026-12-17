@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import React from "react";
 import { COLLAB_EPOCH_FIELD } from "@/lib/collab/protocol";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
@@ -140,6 +141,37 @@ test("가이드 쓰기는 관리자만, 읽기는 로그인한 사용자만 할 
   assert.deepEqual((await guideActions.getGuidePages()).map((page) => page.id), ["guide-2", created.pageId!, "guide-1"]);
   const stale = await guideActions.reorderGuidePages(["guide-1", "guide-2"]);
   assert.equal(stale.ok, false);
+});
+
+test("가이드 작업 탭 등록은 관리자만 받고 서버 열람 판정을 그대로 거친다", async (context) => {
+  const db = await setupDatabase(context, createSession("admin-1", "admin"));
+  const { GuidePageScreen } = await import("@/app/(app)/dashboard/guide/GuidePageScreen");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { GuideClosedNotice } = await import("@/components/guide/GuideClosedNotice");
+  const { GuideReadingScreen } = await import("@/components/guide/GuideReadingScreen");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "React");
+  Object.defineProperty(globalThis, "React", { configurable: true, value: React });
+  context.after(() => {
+    if (previous) Object.defineProperty(globalThis, "React", previous);
+    else Reflect.deleteProperty(globalThis, "React");
+  });
+
+  const admin = await GuidePageScreen({ pageId: "guide-1", session: activeSession! });
+  assert.equal(admin.type, RouteEntry);
+  assert.equal(admin.props.route.actorId, "admin-1");
+  assert.equal(admin.props.route.data.article.reader.page.title, "장비 소개");
+  await db.delete(guidePages).where(eq(guidePages.id, "guide-2"));
+  await assert.rejects(GuidePageScreen({ pageId: "guide-2", session: activeSession! }), { digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+
+  activeSession = createSession("student-new", "student");
+  const closed = await GuidePageScreen({ pageId: "guide-1", session: activeSession });
+  assert.equal(closed.type, GuideClosedNotice);
+  assert.equal(closed.props.route, undefined);
+  activeSession = createSession("student-a", "student");
+  const open = await GuidePageScreen({ pageId: "guide-1", session: activeSession });
+  assert.equal(open.type, GuideReadingScreen);
+  assert.equal(open.props.article.viewers, null);
+  assert.equal(open.props.isAdmin, false);
 });
 
 test("오래된 기준 버전으로 저장하면 VERSION_CONFLICT와 서버 최신본을 돌려준다", { concurrency: false }, async (context) => {

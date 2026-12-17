@@ -16,6 +16,7 @@ import {
   type InstructorMemoSnapshot,
 } from "@/lib/actions/instructorMemos";
 import { createDocumentDraftKey } from "@/lib/form-draft";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useDocumentAutosave } from "@/lib/hooks/useDocumentAutosave";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
@@ -72,6 +73,7 @@ type MemoEditorProps = {
   onSaved?: (memo: InstructorMemoSnapshot) => void;
   controlRef?: RefObject<MemoEditorControl | null>;
   paused?: boolean;
+  background?: boolean;
   insertEnabled?: boolean;
   reveal?: () => void;
   beforeRevealPeer?: () => void;
@@ -112,7 +114,7 @@ export function InstructorMemoEditor(props: MemoEditorProps) {
 
 function OwnedMemoEditor({
   scope, initial, actorId, label, placeholder, visible = true, minHeight = "200px",
-  onSaved, onActivity, onReady, controlRef, paused = false, insertEnabled = true, ownerKey,
+  onSaved, onActivity, onReady, controlRef, paused = false, background = false, insertEnabled = true, ownerKey,
 }: MemoEditorProps & { ownerKey: string }) {
   const [editorMounted, setEditorMounted] = useState(visible);
   // 접거나 탭을 바꿔도 첫 입력 이후의 선택·실행 취소 기록과 저장 대기는 계속 유지한다.
@@ -281,9 +283,11 @@ function OwnedMemoEditor({
     publishMemoEditorState(ownerKey, { html });
   }, [ownerKey, html]);
 
-  const latestInput = useRef({ scope, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved });
+  const tab = useTabLocation();
+  const foreground = (tab?.active ?? true) && !background;
+  const latestInput = useRef({ scope, foreground, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved });
   useLayoutEffect(() => {
-    latestInput.current = { scope, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved };
+    latestInput.current = { scope, foreground, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved };
   });
 
   const paneRechecksOnFocus = scope.kind === "date" && Boolean(scope.paneNoteContext);
@@ -293,7 +297,7 @@ function OwnedMemoEditor({
     let active = true;
     const isClean = () => {
       const input = latestInput.current;
-      return input.draftLoaded && !input.paused && !input.staleDraft && !input.conflict && !pendingSave.current &&
+      return input.foreground && input.draftLoaded && !input.paused && !input.staleDraft && !input.conflict && !pendingSave.current &&
         sameContent(readLatest.current?.() ?? htmlRef.current, acceptedHtmlRef.current);
     };
     const refresh = async () => {

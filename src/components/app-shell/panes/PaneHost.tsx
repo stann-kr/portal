@@ -1,5 +1,6 @@
 "use client";
 
+import { NoteMountBudget, NoteMountBudgetContext } from "../tabs/note-mount-budget";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,9 @@ import { deferPaneNavigation, replayPaneNavigation, type PaneSide } from "./pane
 import { clampPaneRatio, INITIAL_PRIMARY_RATIO, loadMemoPaneSession, paneRatioBounds, writeMemoPaneSession, type MemoPaneSession } from "./pane-session";
 import { usePaneNavigation } from "./usePaneNavigation";
 import { NoteResourceOwners, noteIdFromPath } from "./resource-owners";
+import { WorkspaceBar, WorkspaceHost, useWorkspace } from "../tabs/WorkspaceHost";
+import type { WorkRoute } from "../tabs/RouteEntry";
+import type { WorkTab } from "../tabs/tab-state";
 
 type OpenMemo = { binding: DateMemoBinding; target: DateMemoTarget };
 type EditingNote = { binding: PaneBinding; note: NoteReferenceEditorSeed; anchor: string; pathname: string; scopeChanged?: boolean };
@@ -51,17 +55,20 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
   actorId?: string;
   noteEditingEnabled?: boolean;
+  workTabsEnabled?: boolean;
+  workTabSlot?: HTMLDivElement | null;
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
   onFoldSidebar?: () => void;
   children: ReactNode;
 }) {
+  const [noteBudget] = useState(() => new NoteMountBudget());
   const [state, dispatch] = useReducer(paneReducer, INITIAL_PANE_STATE);
   const host = useRef<HTMLDivElement>(null);
   const breakpoint = useRef<HTMLDivElement>(null);
@@ -97,10 +104,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   };
 
   const [memo, setMemo] = useState<OpenMemo | null>(null);
-  const [binding, setBinding] = useState<DateMemoBinding | null>(null);
+  const [bindings, setBindings] = useState<ReadonlyMap<string, DateMemoBinding>>(() => new Map());
   const [memoSelected, setMemoSelected] = useState(false);
   const [recovery, setRecovery] = useState<MemoPaneSession | null>(null);
-  const attachedMemo = memo && binding && matchesMemoBinding(memo, binding) ? binding : null;
+  const binding = memo ? bindings.get(memo.binding.owner) : undefined;
+  const attachedMemo = memo && binding && matchesMemoBinding(memo, binding) &&
+    (!workTabsEnabled || pathname === binding.anchor) ? binding : null;
 
   useEffect(() => {
     if (!actorId) return;
@@ -117,9 +126,14 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     writeMemoPaneSession(null);
   }, []);
   const bindMemo = useCallback((next: DateMemoBinding) => {
-    setBinding(next);
+    setBindings((previous) => new Map(previous).set(next.owner, next));
     setMemo((current) => current && current.binding !== next && matchesMemoBinding(current, next) ? { ...current, binding: next } : current);
-    return () => setBinding((current) => current === next ? null : current);
+    return () => setBindings((previous) => {
+      if (previous.get(next.owner) !== next) return previous;
+      const remaining = new Map(previous);
+      remaining.delete(next.owner);
+      return remaining;
+    });
   }, []);
 
   useEffect(() => {
@@ -145,15 +159,45 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     focusSecondary();
     return true;
   }, [focusSecondary]);
-  const navigation = usePaneNavigation(enabled, Boolean(memo), pushInApp, focusExistingNote);
+  const afterComposition = useCallback((run: () => void, owner?: string) => {
+    if (composing.current) deferredOpen.current = { run, owner };
+    else run();
+  }, []);
+  const reference = state.reference;
+  const referenceSource = editing?.binding.source ?? reference?.binding.source ?? memo?.binding.context;
+  const referenceNoteId = referenceSource && "noteId" in referenceSource ? referenceSource.noteId : null;
+  const ownsReference = (tab?: WorkTab<WorkRoute>) => Boolean(referenceNoteId && tab?.resource === `note:${referenceNoteId}`);
+  const workspace = useWorkspace({
+    enabled: Boolean(enabled && workTabsEnabled), actorId, pathname, afterComposition, secondaryId: editingId,
+    composing: () => composing.current,
+    ownsReference: (tab) => Boolean(referenceNoteId && (
+      ownsReference(tab) || tab === undefined && noteIdFromPath(pathname) === referenceNoteId
+    )),
+    onClose: (tab) => {
+      if (!ownsReference(tab)) return;
+      if (memo) dismissRecovery();
+      setMemo(null);
+      setEditing(null);
+      setRevealedOnPath(null);
+      dispatch({ type: "close" });
+    },
+  });
+  const retainingReference = Boolean(workTabsEnabled && referenceNoteId &&
+    workspace.state.tabs.some((tab) => tab.resource === `note:${referenceNoteId}`));
+  const secondaryRoute = Boolean(workTabsEnabled && editingId && noteIdFromPath(pathname) === editingId);
+  const referenceForeground = !retainingReference || ownsReference(workspace.active) || pathname === revealedOnPath || secondaryRoute;
+  const navigation = usePaneNavigation(enabled, Boolean(memo), pushInApp, focusExistingNote, workTabsEnabled ? {
+    intercept: workspace.intercept,
+    preserveReference: (request) => workspace.preserveReference(request) ||
+      (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
+  } : undefined);
   const register = navigation.register;
   const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
   const referenceGuards = useMemo(() => enabled ? { side: "reference" as PaneSide, register } : null, [enabled, register]);
-  const reference = state.reference;
   const liveAttached = Boolean(editing && (
     (pathname === editing.pathname && !editing.scopeChanged) || noteIdFromPath(pathname) === editingId || pathname === revealedOnPath
   ));
-  const openPane = Boolean(reference || attachedMemo || liveAttached);
+  const openPane = referenceForeground && Boolean(reference || attachedMemo || liveAttached);
   const showingReference = editing ? noteSelected : memo ? memoSelected : state.selected === "reference";
   const compactReference = openPane && !wide && showingReference;
   const split = openPane && wide;
@@ -174,10 +218,6 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     return () => observer.disconnect();
   }, [enabled]);
 
-  const afterComposition = useCallback((run: () => void, owner?: string) => {
-    if (composing.current) deferredOpen.current = { run, owner };
-    else run();
-  }, []);
   const guardReference = useCallback((run: () => void) => {
     if (!deferPaneNavigation("reference", run)) run();
   }, []);
@@ -317,9 +357,19 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       if (noteIdFromPath(window.location.pathname) !== editingId) replayPaneNavigation(() => pushInApp(path));
     }));
   }, [afterComposition, editingId, guardReference]);
-  const owners = useMemo(() => enabled && (noteEditingEnabled || editingId) ? {
+  const workNoteIds = useMemo(() => new Set(workspace.state.tabs.flatMap((tab) =>
+    tab.entry.kind === "note" ? [tab.entry.data.note.id] : [])), [workspace.state.tabs]);
+  const workspaceRef = useRef(workspace);
+  useLayoutEffect(() => { workspaceRef.current = workspace; }, [workspace]);
+  const focusWorkNote = useCallback((id: string) => {
+    const instance = workspaceRef.current;
+    const tab = instance.state.tabs.find((tab) => tab.resource === `note:${id}`);
+    if (tab) instance.select(tab.id);
+  }, []);
+  const owners = useMemo(() => enabled && (noteEditingEnabled || editingId || workTabsEnabled) ? {
     secondaryId: editingId, registerPrimary, focusSecondary, openSecondaryInPrimary,
-  } : null, [editingId, enabled, focusSecondary, noteEditingEnabled, openSecondaryInPrimary, registerPrimary]);
+    workNotes: workNoteIds, focusWorkNote,
+  } : null, [editingId, enabled, focusSecondary, focusWorkNote, noteEditingEnabled, openSecondaryInPrimary, registerPrimary, workNoteIds, workTabsEnabled]);
   const chooseOtherNote = () => {
     if (!editing) return;
     afterComposition(() => guardReference(() => {
@@ -373,19 +423,19 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const requestSource = reference?.requestSource;
   const sequence = reference?.sequence;
   useEffect(() => {
-    if (sequence === undefined || !pendingRequest || !requestSource) return;
+    if (!referenceForeground || sequence === undefined || !pendingRequest || !requestSource) return;
     let disposed = false;
     const settle = (result: PaneResult) => {
       if (!disposed) dispatch({ type: "settle", sequence, result });
     };
     void loadReference(requestSource, pendingRequest).then(settle, () => settle({ kind: "error" }));
     return () => { disposed = true; };
-  }, [sequence, pendingRequest, requestSource]);
+  }, [sequence, pendingRequest, requestSource, referenceForeground]);
 
   const hiddenAt = useRef<number | null>(null);
   const loadedRequest = reference?.result?.kind === "read" ? reference.request : null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !referenceForeground) return;
     const checkReferenceOnReturn = () => {
       if (document.hidden) {
         hiddenAt.current = Date.now();
@@ -399,7 +449,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     };
     document.addEventListener("visibilitychange", checkReferenceOnReturn);
     return () => document.removeEventListener("visibilitychange", checkReferenceOnReturn);
-  }, [enabled, loadedRequest]);
+  }, [enabled, loadedRequest, referenceForeground]);
 
   const failure = reference?.result?.kind;
   const snapshot = reference?.snapshot;
@@ -413,6 +463,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     if (!noteEditingEnabled || !actorId || !reference || !snapshot || reference.result?.kind !== "read") return;
     const id = snapshot.id;
     const focusPrimary = () => {
+      const latest = workspaceRef.current;
+      const tab = latest.state.tabs.find((tab) => tab.resource === `note:${id}`);
+      if (tab && latest.active?.id !== tab.id) {
+        latest.select(tab.id);
+        return true;
+      }
       const focus = primaryNotes.current.get(id)?.values().next().value;
       if (!focus) return false;
       showPrimary();
@@ -428,7 +484,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       if (latestReference.current === reference) setEditAttempt({ sequence: reference.sequence, status: "error" });
       return;
     }
-    if (latestReference.current !== reference) {
+    if (latestReference.current !== reference || workTabsEnabled && window.location.pathname !== pathname) {
       setEditAttempt((attempt) => attempt?.sequence === reference.sequence ? null : attempt);
       return;
     }
@@ -446,7 +502,9 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
 
   return (
     <PaneControlsContext.Provider value={controls}>
+      <NoteMountBudgetContext.Provider value={workTabsEnabled ? noteBudget : null}>
       <div ref={host} className={className}>
+        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} /> : null}
         {navigation.interrupted ? (
           <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p>
         ) : null}
@@ -458,7 +516,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
           </div>
         ) : null}
         {state.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{state.notice.message}</p> : null}
-        {editing && !liveAttached ? (
+        {editing && !liveAttached && !retainingReference ? (
           <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
             <span>옆 노트 작업이 열려 있습니다.</span>
             <div ref={setEditorStatusSlot} className="empty:hidden" />
@@ -469,7 +527,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
             <Button type="button" variant="ghost" size="sm" onClick={close}>옆 노트 닫기</Button>
           </div>
         ) : null}
-        {memo && !attachedMemo ? (
+        {memo && !attachedMemo && !retainingReference ? (
           <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
             <span>옆 메모 작업이 열려 있습니다.</span>
             <Button type="button" variant="outline" size="sm" onClick={() => {
@@ -480,7 +538,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
             <Button type="button" variant="ghost" size="sm" onClick={close}>날짜 메모 닫기</Button>
           </div>
         ) : null}
-        <div className="pane-host" data-pane-layout={layout} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
+        <div className="pane-host" data-pane-layout={layout} data-work-tabs={workspace.state.tabs.length ? (workTabSlot ? "topbar" : "row") : undefined} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
           onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           {enabled ? (
             <div className="pane-width-probe" aria-hidden="true">
@@ -504,7 +562,18 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
           >
             <PaneGuards.Provider value={primaryGuards}>
               <NoteResourceOwners.Provider value={owners}>
-                <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>
+                {workTabsEnabled ? (
+                  <WorkspaceHost workspace={workspace} register={register} fallback={fallback} primary={primary}
+                    duplicate={secondaryRoute ? (
+                      <div className="grid justify-items-start gap-2 bg-panel p-4">
+                        <p role="status">옆 칸에서 이 노트를 편집 중입니다.</p>
+                        <Button type="button" size="sm" onClick={focusSecondary}>편집 중인 곳으로</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={openSecondaryInPrimary}>주 화면에서 열기</Button>
+                      </div>
+                    ) : null}>
+                    {children}
+                  </WorkspaceHost>
+                ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
               </NoteResourceOwners.Provider>
             </PaneGuards.Provider>
           </div>
@@ -562,7 +631,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
               {editing && actorId ? (
                 <div className="pane-reference-content">
                   <PaneGuards.Provider value={referenceGuards}>
-                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} />
+                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={workTabsEnabled && (!referenceForeground || !liveAttached)} />
                   </PaneGuards.Provider>
                 </div>
               ) : memo && actorId ? (
@@ -602,11 +671,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       </div>
       {navigation.decision ? <PaneLeavePanel labels={navigation.decision.labels} pending={navigation.saving} failed={navigation.failed}
         draftFailed={navigation.draftFailed} travelled={Boolean(navigation.decision.travelled)}
-        logout={navigation.decision.intent === "logout"}
+        logout={navigation.decision.intent === "logout"} closing={navigation.decision.intent === "tab"}
         offersLeave={navigation.decision.offersLeave}
         localNoteLeave={navigation.decision.localNoteLeave}
         notificationQueued={Boolean(navigation.queuedNotification)} cancel={navigation.cancel}
         onConfirm={() => void navigation.confirm()} onLeave={navigation.leaveWithoutSaving} /> : null}
+      </NoteMountBudgetContext.Provider>
     </PaneControlsContext.Provider>
   );
 }

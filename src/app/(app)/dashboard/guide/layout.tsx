@@ -6,11 +6,13 @@
 import { redirect } from "next/navigation";
 import { GuideShell } from "@/components/guide/GuideShell";
 import { getGuidePages } from "@/lib/actions/guide";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 
 export default async function GuideLayout({ children }: { children: React.ReactNode }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
+  if (isWorkTabsEnabled(session.user.role)) return <>{children}</>;
   const pages = await getGuidePages();
   return (
     <GuideShell pages={pages.map(({ id, title }) => ({ id, title }))} canManage={session.user.role === "admin"}>

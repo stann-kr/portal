@@ -8,7 +8,7 @@
  * 관리자는 학생 또는 그룹을 먼저 고르고, 그 학생(그룹은 멤버 일부)에게 닫힌 페이지면 경고와 "함께 열기" 체크가 뜬다.
  */
 import { useCallback, useEffect, useId, useState } from "react";
-import { pushInApp } from "@/components/app-shell/NavigationProgress";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -58,6 +58,7 @@ export function GuideNoteQuoteDialog({
 }
 
 function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNoteQuoteDraft; isAdmin: boolean; onClose: () => void }) {
+  const router = useProgressRouter();
   const fieldId = useId();
   const [requestedSpace, setRequestedSpace] = useState<GuideQuoteSpace | null>(null);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -144,7 +145,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
           : guideQuoteNoteHref({ token, returnTo, target: { kind: "note", noteId: choice } });
       window.getSelection()?.removeAllRanges();
       onClose();
-      pushInApp(href);
+      router.push(href);
     } catch {
       setError("노트로 넘기지 못했습니다. 다시 시도해 주세요.");
     } finally {

@@ -17,7 +17,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useTabLocation, useTabRefresh } from "./tabs/tab-location";
 import { isCollabNotifyLive, resolveRouteRefreshInterval, subscribeCollabNotifyLive } from "./collab-notify-live";
 
 export const ROUTE_AUTO_REFRESH_INTERVAL_MS = 30_000;
@@ -113,7 +113,7 @@ export function shouldSkipRouteRefresh(doc: Document): boolean {
     if (tag === "input" && !NON_TEXT_INPUT_TYPES.has((active.getAttribute("type") ?? "text").toLowerCase())) return true;
     if (active.closest('[contenteditable]:not([contenteditable="false"])')) return true;
   }
-  return doc.querySelector('form[aria-busy="true"]') !== null;
+  return [...doc.querySelectorAll('form[aria-busy="true"]')].some((form) => !form.closest('[hidden]'));
 }
 
 export function RouteAutoRefresh({
@@ -124,22 +124,20 @@ export function RouteAutoRefresh({
   intervalMs?: number | null;
   minGapMs?: number;
 }) {
-  const router = useRouter();
-  const routerRef = useRef(router);
-  useEffect(() => {
-    routerRef.current = router;
-  }, [router]);
+  const tab = useTabLocation();
+  const active = tab?.active ?? true;
+  const refreshRoute = useTabRefresh();
 
   const lastRefreshedAtRef = useRef(0);
   const refresh = useCallback(() => {
-    if (document.visibilityState === "hidden") return;
+    if (!active || document.visibilityState === "hidden") return;
     if (navigator.onLine === false) return;
     if (shouldSkipRouteRefresh(document)) return;
     const now = Date.now();
     if (now - lastRefreshedAtRef.current < minGapMs) return;
     lastRefreshedAtRef.current = now;
-    routerRef.current.refresh();
-  }, [minGapMs]);
+    refreshRoute();
+  }, [active, minGapMs, refreshRoute]);
   // history 복귀(뒤로/앞으로) 직후의 mount와 bfcache 복원이면 되살린 옛 payload 대신 한 번 다시 받는다.
   useHistoryReturn(refresh);
   // 알림 room이 연결돼 있으면 주기 재조회를 늘린다(알림이 주요 변경을 바로 알린다).
@@ -147,6 +145,7 @@ export function RouteAutoRefresh({
   const effectiveIntervalMs = resolveRouteRefreshInterval(intervalMs, notifyLive);
 
   useEffect(() => {
+    if (!active) return;
     const onVisibilityChange = () => {
       if (document.visibilityState !== "hidden") refresh();
     };
@@ -158,7 +157,7 @@ export function RouteAutoRefresh({
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [effectiveIntervalMs, refresh]);
+  }, [active, effectiveIntervalMs, refresh]);
 
   return null;
 }

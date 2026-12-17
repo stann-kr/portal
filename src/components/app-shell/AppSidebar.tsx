@@ -1,8 +1,9 @@
 "use client";
 
+import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -44,20 +45,23 @@ type TopBarOverride = Partial<MobileTopBarConfig> & {
   returnToPrimary?: () => void;
 };
 
-const TopBarContext = createContext<((override: TopBarOverride | null) => void) | null>(null);
+const TopBarContext = createContext<((owner: string, override: TopBarOverride | null) => void) | null>(null);
 
 /**
  * 화면이 좁은 화면 위쪽 막대의 제목·뒤로·오른쪽 조작을 덮어쓴다. 넓은 화면에서는 아무것도 그리지 않는다.
  * 서버 렌더링 때는 주소에서 정한 기본값이 보이고, 연결된 뒤 이 값으로 바뀐다.
  */
 export function MobileTopBar(props: TopBarOverride) {
-  const setOverride = useContext(TopBarContext);
+  const owner = useId();
+  const register = useContext(TopBarContext);
+  const tab = useTabLocation();
+  const setOverride = tab && !tab.active ? null : register;
   const { title, back, create, actions, hideTitle, titleSlot } = props;
   const backHref = back?.href;
   const backLabel = back?.label;
   useLayoutEffect(() => {
     if (!setOverride) return;
-    setOverride({
+    setOverride(owner, {
       title,
       back: backHref && backLabel ? { href: backHref, label: backLabel } : undefined,
       create,
@@ -65,8 +69,8 @@ export function MobileTopBar(props: TopBarOverride) {
       hideTitle,
       titleSlot,
     });
-  }, [setOverride, title, backHref, backLabel, create, actions, hideTitle, titleSlot]);
-  useLayoutEffect(() => () => setOverride?.(null), [setOverride]);
+  }, [setOverride, owner, title, backHref, backLabel, create, actions, hideTitle, titleSlot]);
+  useLayoutEffect(() => () => setOverride?.(owner, null), [owner, setOverride]);
   return null;
 }
 
@@ -144,6 +148,7 @@ function SidebarNav({
               prefetch={pending ? false : undefined}
               href={href}
               aria-current={active ? "page" : undefined}
+              data-work-launch=""
               onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
               className={cn(
                 "relative flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
@@ -325,6 +330,7 @@ export function AppSidebar({
   guideHidden = false,
   initialNavRail = false,
   noteEditingEnabled = false,
+  workTabsEnabled = false,
   pendingPage,
   children,
 }: {
@@ -341,11 +347,16 @@ export function AppSidebar({
   /** PanelPreferencesProvider 밖 단독 렌더 시 초기 레일 접기 상태. */
   initialNavRail?: boolean;
   noteEditingEnabled?: boolean;
+  workTabsEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [override, setOverride] = useState<TopBarOverride | null>(null);
+  const [workTabSlot, setWorkTabSlot] = useState<HTMLDivElement | null>(null);
+  const [topBar, setTopBar] = useState<{ owner: string; override: TopBarOverride } | null>(null);
+  const setOverride = useCallback((owner: string, override: TopBarOverride | null) => {
+    setTopBar((previous) => override ? { owner, override } : previous?.owner === owner ? null : previous);
+  }, []);
   const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
   const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
     setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
@@ -367,6 +378,11 @@ export function AppSidebar({
   }, [panelPreferences]);
 
   // 경로가 바뀌면(메뉴 링크로 이동하면) 모바일 메뉴를 닫는다. 렌더 중 이전 경로와 비교해 바로 맞춘다.
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener("portal:work-launch", close);
+    return () => window.removeEventListener("portal:work-launch", close);
+  }, []);
   const [openedPathname, setOpenedPathname] = useState(pathname);
   if (openedPathname !== pathname) {
     setOpenedPathname(pathname);
@@ -397,7 +413,8 @@ export function AppSidebar({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <ShellTopBar
           role={role}
-          override={referenceOverride ?? override}
+          override={referenceOverride ?? topBar?.override}
+          workTabSlot={workTabsEnabled ? setWorkTabSlot : undefined}
           create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
         />
         <Dialog.Portal>
@@ -430,6 +447,8 @@ export function AppSidebar({
         fallback={pendingPage}
         enabled={role === "admin"}
         noteEditingEnabled={noteEditingEnabled}
+        workTabsEnabled={workTabsEnabled}
+        workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}
         onFoldSidebar={navRail ? undefined : toggleNavRail}
@@ -491,9 +510,10 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, collapse
   );
 }
 
-export function ShellTopBar({ role, override, pending, create }: {
+export function ShellTopBar({ role, override, pending, create, workTabSlot }: {
   role: AppRole;
   override?: TopBarOverride | null;
+  workTabSlot?: (node: HTMLDivElement | null) => void;
   pending?: boolean;
   /** 오른쪽 +가 여는 "+ 만들기" 목록(사이드바 버튼과 같은 목록, 캔버스 Simplify1216 ⑤). */
   create?: ReactNode;
@@ -547,6 +567,7 @@ export function ShellTopBar({ role, override, pending, create }: {
           <SkeletonText className={student ? "w-24" : "w-16"} />
         </span>
       ) : null}
+      {workTabSlot ? <div ref={workTabSlot} className="shrink-0 empty:hidden" /> : null}
       <div className={cn("flex min-w-11 items-center justify-end", override?.hideTitle && "flex-1", editor && "topbar-editor-actions")}>
         {override?.actions}
         {editor || menuPending || lessonTools || kind === "board" || board?.canSendNotice ? (

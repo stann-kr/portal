@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { LESSON_PANEL_WIDTH } from "@/components/notes/DocumentLayout";
 import type { LessonToolsHeaderStatus } from "@/components/notes/LessonToolsButton";
 import { PanelToggle } from "@/components/ui/PanelToggle";
@@ -186,8 +187,9 @@ export function InstructorLessonPanel({
   // 구간 찍기: 시작 시각과 원래 대상(노트·메모 범위)을 함께 고정해, 접거나 초점을 옮겨도 비밀 메모 구간이 다른 곳에 들어가지 않게 한다.
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null);
 
-  const panelVisible = isXl ? !desktopFolded : open;
-  const drawerActive = !isXl && open;
+  const foreground = useTabLocation()?.active ?? true;
+  const panelVisible = foreground && (isXl ? !desktopFolded : open);
+  const drawerActive = foreground && !isXl && open;
   const panes = usePaneControls();
   const focusPeerDate = (studentId: string, date: string) => {
     if (!panes?.focusMemo(studentId, date)) return false;
@@ -212,7 +214,7 @@ export function InstructorLessonPanel({
 
   // 1280px 미만 서랍 모드: 같은 패널 인스턴스를 유지한 채 바깥 영역 전체(사이드바·상단 막대·본문·녹음 칸·미니 플레이어)를 inert/aria-hidden으로 막는다.
   // 아래 초점 복귀 effect보다 먼저 선언해 닫힐 때 바깥 inert가 먼저 풀린 뒤 열기 버튼으로 초점이 돌아가게 한다.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!drawerActive) return;
     const aside = asideRef.current;
     if (!aside) return;
@@ -241,7 +243,7 @@ export function InstructorLessonPanel({
     };
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;
-      if (target instanceof Node && aside.contains(target)) return;
+      if (aside.closest("[hidden], [inert]") || target instanceof Node && aside.contains(target)) return;
       const first = visibleFocusables(aside)[0];
       (first ?? aside).focus({ preventScroll: true });
     };
@@ -270,7 +272,7 @@ export function InstructorLessonPanel({
     if (!panelVisible) {
       const hadFocusInside = focusInsideRef.current || Boolean(aside?.contains(document.activeElement));
       focusInsideRef.current = false;
-      if (hadFocusInside || previousDrawer) onReturnFocus?.();
+      if (foreground && (hadFocusInside || previousDrawer)) onReturnFocus?.();
       return;
     }
     if (!aside) return;
@@ -284,7 +286,7 @@ export function InstructorLessonPanel({
       const first = visibleFocusables(aside)[0];
       (first ?? aside).focus({ preventScroll: true });
     }
-  }, [drawerActive, onReturnFocus, panelVisible]);
+  }, [foreground, drawerActive, onReturnFocus, panelVisible]);
 
   const current = structure.tracks.at(-1) ?? null;
   const upcoming = nextTrackNumber(structure);
@@ -578,7 +580,7 @@ export function InstructorLessonPanel({
           "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-sheet md:shadow-overlay",
           "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px]",
           // 넓은 화면 고정 칸은 미니 플레이어가 켜져 있으면 그 높이만큼 짧아져 끝 줄이 가려지지 않는다.
-          !paneSplit && "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
+          !paneSplit && "xl:sticky xl:top-[var(--work-sticky-offset,0px)] xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px)-var(--work-sticky-offset,0px))] xl:shadow-none",
           !paneSplit && LESSON_PANEL_WIDTH,
           asideDisplayClass,
         )}

@@ -3,6 +3,7 @@
 @import "../components/image-viewer/image-viewer.css";
 @import "../components/app-shell/navigation-progress.css";
 @import "../components/app-shell/panes/panes.css";
+@import "../components/app-shell/tabs/tabs.css";
 @import "../components/ui/skeleton.css";
 @import "../components/player/player.css";
 @import "../components/student-portal/unified-calendar.css";

@@ -71,8 +71,10 @@ test("내용을 그리는 모든 page는 셸과 같은 주소 분기 또는 정�
     } else if (kind === "login" || kind === "password" || kind === "invite") {
       assert.match(source, /resolveRouteSkeletonKind\(usePathname\(\)\)/u);
     } else {
-      assert.match(source, /SectionRouteSkeleton/u, relative(root, loading));
-      assert.equal(source.includes("guideArticleOnly"), kind === "guide-page", relative(root, page));
+      const loadingSource = source.includes('export { default } from "../loading"')
+        ? readFileSync(join(dirname(loading), "..", "loading.tsx"), "utf8") : source;
+      assert.match(loadingSource, /SectionRouteSkeleton/u, relative(root, loading));
+      assert.equal(loadingSource.includes("guideArticleOnly"), kind === "guide-page", relative(root, page));
     }
   }
 });

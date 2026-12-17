@@ -584,6 +584,20 @@ async function chooseUploadFile() {
 
 test("앱 내부 이동에서 본문과 loading이 모두 없을 때만 같은 자리의 대기 화면을 한 번 표시한다", async (context) => {
   const { RouteContentSlot } = await import("@/components/ui/route-content-slot");
+  const originalObserver = globalThis.MutationObserver;
+  let observed: { target: Node; options?: MutationObserverInit } | undefined;
+  let deliverMutation: (() => void) | undefined;
+  // Happy DOM의 observer 내부 콜백은 약한 참조라 전체 묶음에서 GC 뒤 유실될 수 있다.
+  globalThis.MutationObserver = class implements MutationObserver {
+    constructor(private readonly callback: MutationCallback) {}
+    observe(target: Node, options?: MutationObserverInit) {
+      observed = { target, options };
+      deliverMutation = () => this.callback([], this);
+    }
+    disconnect() { deliverMutation = undefined; }
+    takeRecords(): MutationRecord[] { return []; }
+  };
+  context.after(() => { globalThis.MutationObserver = originalObserver; });
   const slot = (children: React.ReactNode) => (
     <RouteContentSlot className="check-route-slot" fallback={<span role="status">대기</span>}>
       {children}
@@ -599,15 +613,15 @@ test("앱 내부 이동에서 본문과 loading이 모두 없을 때만 같은 �
   }
   const root = await render(context, slot(<Route />));
   const element = browser.document.querySelector(".check-route-slot")!;
+  assert.equal(observed?.target, element);
+  assert.deepEqual(observed?.options, { childList: true });
   const move = async (phase: Parameters<typeof show>[0]) => {
     await act(async () => show(phase));
-    // 이 테스트는 라우터 쪽 자식만 갱신한다. DOM 감시와 React 반영이 모두 끝난 시점을 기다린다.
-    // 전체 통합 묶음의 부하에서는 관찰 콜백이 늦게 올 수 있어 횟수 대신 시간으로 기다린다.
-    const deadline = Date.now() + 5000;
-    while (Boolean(element.querySelector("[data-route-gap]")) !== (phase === "empty") && Date.now() < deadline) {
-      await settle();
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-    }
+    // 라우터 자식의 DOM 반영 뒤 브라우저의 변경 알림을 전달한다.
+    await act(async () => {
+      assert.ok(deliverMutation);
+      deliverMutation();
+    });
   };
   assert.equal(element.querySelector("[role=status]"), null);
   await move("empty");
@@ -8031,4 +8045,121 @@ test("재검토 P2: 1280→1024 모달 전환 시 서랍 초기 초점 부여 �
     /시점 찍기\(⌥T\)는 노트에, 진행 중인 구간 끝\(⌥R\)은 학생A 2026-12-17 날짜별 메모에 넣습니다/u,
     "하단 안내 문구가 시점(노트)과 진행 중인 구간 끝(학생A 날짜별 메모)을 구분해 정확히 표시",
   );
+});
+
+test("숨은 작업 닫기는 해당 탭의 저장만 확인하고 로그아웃은 열려 있는 작업을 함께 확인한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const saves: string[] = [];
+  let closed = false;
+  function WorkChecks() {
+    const guards = React.useContext(PaneGuards);
+    useEffect(() => {
+      if (!guards) return;
+      const a = guards.register({
+        side: "work-1", kind: "note", label: "숨은 수업 노트", blocked: () => true,
+        save: async () => { saves.push("work-1"); return false; },
+      });
+      const b = guards.register({
+        side: "work-2", kind: "note", label: "다른 수업 노트", blocked: () => true,
+        save: async () => { saves.push("work-2"); return false; },
+      });
+      return () => { a(); b(); };
+    }, [guards]);
+    return <>
+      <button onClick={() => {
+        if (!deferPaneNavigation("tab", () => { closed = true; }, undefined, undefined, "work-1")) closed = true;
+      }}>숨은 작업 닫기</button>
+      <button onClick={() => deferPaneNavigation("logout", () => {})}>로그아웃 검사</button>
+    </>;
+  }
+  await render(context,
+    <PaneHost className="app-content" actorId="work-leave-admin" enabled workTabsEnabled pathname="/dashboard/admin">
+      <WorkChecks />
+    </PaneHost>,
+  );
+  await press("숨은 작업 닫기");
+  const dialog = () => browser.document.querySelector('[role="dialog"]');
+  assert.match(dialog()?.textContent ?? "", /숨은 수업 노트/u);
+  assert.doesNotMatch(dialog()?.textContent ?? "", /다른 수업 노트/u);
+  assert.deepEqual(saves, ["work-1"]);
+  assert.equal(closed, false);
+  await press("취소");
+  await press("로그아웃 검사");
+  assert.match(dialog()?.textContent ?? "", /숨은 수업 노트/u);
+  assert.match(dialog()?.textContent ?? "", /다른 수업 노트/u);
+  assert.deepEqual(saves, ["work-1", "work-1", "work-2"]);
+});
+
+test("가이드 장이 바뀌면 열람 인원과 삭제 확인은 새 장에서 시작하며 숨은 장의 포털은 닫힌다", async (context) => {
+  const { GuideReadingScreen } = await import("@/components/guide/GuideReadingScreen");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const viewers = (id: string, count: number) => ({
+    pageId: id, totalPages: 2,
+    students: Array.from({ length: count }, (_, index) => ({
+      studentId: `student-${index}`, name: `학생 ${index}`, setting: "ALL" as const, canView: true, openCount: 2,
+    })),
+  });
+  const view = (id: string, count: number, active = true) => (
+    <TabLocationContext.Provider value={{ tabId: "work-1", href: `/dashboard/guide/${id}`, active, isCurrent: () => active, rename: () => {} }}>
+      <GuideReadingScreen isAdmin article={{
+        version: 1, updated: "오늘", viewers: viewers(id, count),
+        reader: { page: { id, title: id, contentHtml: "<p>가이드 본문</p>" }, blockIds: [], questions: [], canAsk: false,
+          actorId: "admin-1", showStudentNames: true, isAdmin: true },
+      }} />
+    </TabLocationContext.Provider>
+  );
+  const root = await render(context, view("guide-1", 2));
+  await press("삭제");
+  assert.ok(browser.document.body.textContent?.includes("‘guide-1’ 페이지를 휴지통으로 옮길까요?"));
+  await act(async () => root.render(view("guide-2", 1)));
+  assert.equal(browser.document.body.textContent?.includes("페이지를 휴지통으로 옮길까요?"), false);
+  await press("열람 학생 1명");
+  assert.ok(browser.document.querySelector('[role="dialog"]'));
+  await act(async () => root.render(view("guide-2", 1, false)));
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+  await act(async () => root.render(view("guide-2", 1)));
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+});
+
+test("초안 관리자 개별 삭제는 해당 작업만 확인하고 모두 삭제는 작업 탭과 보조 메모를 확인한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const { LocalDraftManager } = await import("@/components/auth/LocalDraftManager");
+  const actorId = "draft-guard-admin";
+  const note = createDocumentDraftKey("instructor-memo", actorId, "work-note");
+  const reference = createDocumentDraftKey("instructor-memo", actorId, "reference-note");
+  const storage = browser.localStorage;
+  storage.setItem(note, serializeFormDraft({ contentHtml: "<p>작업 메모 초안</p>" }));
+  storage.setItem(reference, serializeFormDraft({ contentHtml: "<p>보조 메모 초안</p>" }));
+  context.after(() => { storage.removeItem(note); storage.removeItem(reference); });
+  function Checks() {
+    const guards = React.useContext(PaneGuards);
+    useEffect(() => {
+      if (!guards) return;
+      const work = guards.register({ side: "work-1", label: "수업 도구 메모", draftKey: note, blocked: () => true, save: async () => false });
+      const auxiliary = guards.register({ side: "reference", label: "옆 날짜 메모", draftKey: reference, blocked: () => true, save: async () => false });
+      return () => { work(); auxiliary(); };
+    }, [guards]);
+    return <LocalDraftManager ownerId={actorId} />;
+  }
+  await render(context, <PaneHost className="app-content" actorId={actorId} enabled workTabsEnabled pathname="/dashboard/admin"><Checks /></PaneHost>);
+  await press("이 기기의 초안 관리");
+  await act(async () => {
+    const row = [...browser.document.querySelectorAll("[aria-label='로컬 초안 목록'] li")].find((item) => item.textContent?.includes("작업 메모 초안"));
+    row?.querySelector("button")?.click();
+  });
+  await press("삭제 확인");
+  const guard = () => [...browser.document.querySelectorAll('[role="dialog"]')].find((node) => node.textContent?.includes("저장 중인 작업"));
+  assert.match(guard()?.textContent ?? "", /수업 도구 메모/u);
+  assert.doesNotMatch(guard()?.textContent ?? "", /옆 날짜 메모/u);
+  assert.ok(storage.getItem(note));
+  await act(async () => guard()?.querySelector("button")?.click());
+  await press("모두 삭제");
+  await press("모두 삭제 확인");
+  assert.match(guard()?.textContent ?? "", /수업 도구 메모/u);
+  assert.match(guard()?.textContent ?? "", /옆 날짜 메모/u);
+  assert.ok(storage.getItem(note));
+  assert.ok(storage.getItem(reference));
 });

@@ -128,7 +128,7 @@ function MemoBody({ actorId, scope, label, attached, visible, reveal, selectDate
         <div hidden={access !== "allowed"} inert={access !== "allowed"}>
           <InstructorMemoEditor scope={scope} initial={initial} actorId={actorId} label={label}
             placeholder="진도와 다음 수업에 참고할 메모" minHeight="160px"
-            visible={visible && access === "allowed"} insertEnabled={false} reveal={reveal} />
+            visible={visible && access === "allowed"} background={!attached} insertEnabled={false} reveal={reveal} />
         </div>
       ) : null}
       {access === "checking" ? <p role="status" className="text-ui">메모를 불러오는 중…</p> : null}

@@ -63,3 +63,12 @@ test("메뉴는 사이드바 한 단계뿐이다: 위쪽 탭·하위 탭 셸 코
   // 사이드바·서랍 메뉴는 Link로 이동하고, 같은 포탈 화면 안의 보기는 주소만 바꾼다(navigateWithinPage).
   assert.match(sidebar, /<Link\b[\s\S]*?onClick=\{\(event\) => handleWithinPageClick\(event, href, onNavigate\)\}/u);
 });
+
+test("작업 탭 경로는 공통 셸에 등록하고 기존 작업 선택은 scroll 없는 replace를 쓴다", () => {
+  const source = (suffix: string) => sources.find(({ file }) => file.endsWith(suffix))?.text ?? "";
+  assert.match(source("/dashboard/notes/[noteId]/page.tsx"), /isWorkTabsEnabled[\s\S]+return <RouteEntry route=/u);
+  assert.match(source("/dashboard/guide/GuidePageScreen.tsx"), /if \(tabsEnabled\)\s*\{\s*return <RouteEntry/u);
+  assert.match(source("/NavigationProgress.tsx"), /router\.replace\(href, \{ scroll: false \}\)/u);
+  assert.match(source("/panes/PaneHost.tsx"), /<WorkspaceHost workspace=\{workspace\}/u);
+  assert.match(source("/tabs/WorkspaceHost.tsx"), /<WorkSurface key=\{tab\.id\}/u);
+});

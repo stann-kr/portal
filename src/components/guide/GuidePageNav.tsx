@@ -109,7 +109,7 @@ export function GuidePageNav({
           id={listId}
           aria-label="가이드 페이지"
           className={cn(
-            "mt-2 flex-col gap-3 @min-[748px]/guide:sticky @min-[748px]/guide:top-6 @min-[748px]/guide:mt-0 @min-[748px]/guide:flex @min-[748px]/guide:max-h-[calc(100dvh-3rem)] @min-[748px]/guide:overflow-y-auto",
+            "mt-2 flex-col gap-3 @min-[748px]/guide:sticky @min-[748px]/guide:top-[calc(1.5rem+var(--work-sticky-offset,0px))] @min-[748px]/guide:mt-0 @min-[748px]/guide:flex @min-[748px]/guide:max-h-[calc(100dvh-3rem-var(--work-sticky-offset,0px))] @min-[748px]/guide:overflow-y-auto",
             expanded ? "flex" : "hidden",
           )}
         >

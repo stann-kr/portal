@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
 import { CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
@@ -63,6 +64,10 @@ export function GuideReader({
   showStudentNames: boolean;
   actorId: string;
 }) {
+  const tab = useTabLocation();
+  const active = tab?.active ?? true;
+  const hash = tab?.href.split("#")[1];
+  const lastFocus = useRef<{ html: string; hash: string } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [markerTops, setMarkerTops] = useState<Record<string, number>>({});
@@ -70,6 +75,7 @@ export function GuideReader({
   const [selection, setSelection] = useState<SelectionAnchor | null>(null);
   const [panelAnchor, setPanelAnchor] = useState<QnaGuideAnchorInput | null>(null);
   const [noteDraft, setNoteDraft] = useState<GuideNoteQuoteDraft | null>(null);
+  if (!active && noteDraft) setNoteDraft(null);
   const selecting = canAsk || canQuote;
   const [formBusy, setFormBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -108,20 +114,23 @@ export function GuideReader({
   }, [byBlock]);
 
   useLayoutEffect(() => {
+    if (!active) return;
     measure();
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measure());
     observer.observe(container);
     return () => observer.disconnect();
-  }, [measure, page.contentHtml]);
+  }, [active, measure, page.contentHtml]);
 
   // 주소의 #블록식별자(Q&A에서 돌아온 경우)로 그 블록을 보이고 잠시 표시한다.
   useEffect(() => {
+    if (!active) return;
     const focusHash = () => {
       const content = contentRef.current;
       const raw = window.location.hash.slice(1);
-      if (!content || !raw) return;
+      if (!content || !raw) { lastFocus.current = null; return; }
+      if (lastFocus.current?.html === page.contentHtml && lastFocus.current.hash === raw) return;
       let blockId = raw;
       try {
         blockId = decodeURIComponent(raw);
@@ -130,6 +139,7 @@ export function GuideReader({
       }
       const block = queryBlock(content, blockId);
       if (!block) return;
+      lastFocus.current = { html: page.contentHtml, hash: raw };
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       block.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
       block.setAttribute("data-guide-focus", "");
@@ -138,11 +148,11 @@ export function GuideReader({
     focusHash();
     window.addEventListener("hashchange", focusHash);
     return () => window.removeEventListener("hashchange", focusHash);
-  }, [page.contentHtml]);
+  }, [active, hash, page.contentHtml]);
 
   // 본문 안에서 고른 구간을 질문 위치(학생)와 노트 인용(학생·관리자)으로 잡는다.
   useEffect(() => {
-    if (!selecting) return;
+    if (!active || !selecting) return;
     let frame = 0;
     const read = () => {
       frame = 0;
@@ -185,16 +195,16 @@ export function GuideReader({
       document.removeEventListener("selectionchange", schedule);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [canAsk, canQuote, selecting]);
+  }, [active, canAsk, canQuote, selecting]);
 
   useEffect(() => {
-    if (!openMarker) return;
+    if (!active || !openMarker) return;
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpenMarker(null);
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [openMarker]);
+  }, [active, openMarker]);
 
   const openQuestion = (anchor: QnaGuideAnchorInput) => {
     setNotice(null);
@@ -333,7 +343,7 @@ export function GuideReader({
         </section>
       ) : null}
 
-      {canQuote ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
+      {canQuote && active ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
 
       {canAsk ? (
         <SlidePanel

@@ -7,6 +7,7 @@
  * "전체"·"닫힘" 학생은 상태만 보이고 학생 상세로 보낸다. 이 패널은 학생의 닫힘·전체·선택을 바꾸지 않는다.
  * 목록은 페이지와 함께 받아 바로 보이고, 패널을 열 때 한 번 다시 읽는다. 저장이 하나라도 실패하면 서버 값으로 되돌린다.
  */
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Check, Users } from "lucide-react";
@@ -30,6 +31,8 @@ function selectedMeta(student: GuidePageViewer, totalPages: number): string {
 
 export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; initial: GuidePageViewersView }) {
   const [open, setOpen] = useState(false);
+  const foreground = useTabLocation()?.active ?? true;
+  if (!foreground && open) setOpen(false);
   const [view, setView] = useState(initial);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +97,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
   };
 
   const changeOpen = (next: boolean) => {
+    if (next && !foreground) return;
     setOpen(next);
     if (!next) return;
     setStatus("idle");
@@ -106,7 +110,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
   const others = view.students.filter((student) => student.setting !== "SELECTED");
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog open={foreground && open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button type="button" variant="ghost">
           <Users className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
