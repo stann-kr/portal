@@ -49,6 +49,8 @@ export const STUDENT_DELETION_RECORD_COLUMNS: readonly ProfileReference[] = [
   ["calendar_connections", "owner_id"],
   ["digging_playlists", "user_id"],
   ["digging_feedbacks", "student_id"],
+  // 디깅한 날 확인(0046). 디깅한 날이 있어야 생기므로 디깅 기록이 있는 학생에게만 있다.
+  ["digging_day_acks", "student_id"],
   ["digging_tracks", "user_id"],
   ["digging_columns", "user_id"],
   ["qna_threads", "student_id"],
