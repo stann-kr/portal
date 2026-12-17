@@ -29,6 +29,12 @@ const globalStyles = await readFile(join(sourceRoot, "app", "globals.css"), "utf
 const definedColorTokens = new Set([...globalStyles.matchAll(/--color-([a-z0-9-]+)\s*:/gu)].map((match) => match[1]));
 const foregroundUtilityPattern = /(?<![\w-])(?:bg|text|border|ring|fill|stroke|outline|decoration|divide|placeholder|caret)-([a-z]+(?:-[a-z]+)*-foreground)(?![\w-])/gu;
 const mainOwners = [];
+const auxiliaryEditorFiles = new Set([
+  "src/components/notes/NotePane.tsx",
+  "src/components/notes/NoteEditorForm.tsx",
+  "src/components/notes/NoteDateField.tsx",
+  "src/components/editor/FullEditor.tsx",
+]);
 const forbiddenPatterns = [
   { label: "hardcoded hex color", pattern: /#[0-9a-f]{3,8}\b/giu },
   { label: "raw semantic Tailwind color", pattern: /\b(?:text|bg|border|ring)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|gray|slate|zinc|neutral|stone)-[0-9]{2,3}(?:\/\d{1,3})?\b/gu },
@@ -45,7 +51,8 @@ for (const file of tsxFiles) {
   if (auxiliaryPaneFile && /\.refresh\s*\(/u.test(text)) {
     failures.push(`${path}: a reference pane must not refresh the app route`);
   }
-  if (path.endsWith("/NotePane.tsx") && /addEventListener\s*\(\s*["']keydown["']|\bid=["']/u.test(text)) {
+  if (auxiliaryEditorFiles.has(path) &&
+      /addEventListener\s*\(\s*["'`]key(?:down|up|press)["'`]|\bid\s*=\s*(?:["']|\{\s*["'`])/u.test(text)) {
     failures.push(`${path}: the auxiliary editor uses local keyboard handling and generated DOM IDs`);
   }
   if (path.endsWith("/PaneDivider.tsx") && ![

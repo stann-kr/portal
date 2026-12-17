@@ -372,7 +372,7 @@ export function FullEditor({
     [uploadImagesForCurrentContent],
   );
   const imageUploadBusy = imageUpload.pendingCount > 0 || deferredImageCount > 0;
-  useBusyNavigationGuard(imageUploadBusy, secondaryPane);
+  useBusyNavigationGuard(imageUploadBusy && !(secondaryPane && disabled), secondaryPane);
   const onUploadingChangeRef = useRef(onUploadingChange);
   useEffect(() => {
     onUploadingChangeRef.current = onUploadingChange;

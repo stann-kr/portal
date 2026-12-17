@@ -23,6 +23,7 @@ export function usePaneLeaveCheck(check?: Omit<PaneLeaveCheck, "side">): boolean
       blocked: () => current.current?.blocked() ?? false,
       flush: () => current.current?.flush?.(),
       save: () => current.current?.save?.() ?? Promise.resolve(),
+      mayPreserveDraft: () => current.current?.mayPreserveDraft?.() ?? false,
       preserveDraft: () => current.current?.preserveDraft?.() ?? false,
     });
   }, [enabled, context]);

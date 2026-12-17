@@ -275,5 +275,6 @@ export function useCollabAutosave<S>({
     if (idleTimerRef.current) void runSave();
   }, [runSave]);
 
-  return { status, error, savedAt, retry, flush: runSave, flushPending, hasPendingSave };
+  const hasFailedSave = useCallback(() => failedHashRef.current !== null, []);
+  return { status, error, savedAt, retry, flush: runSave, flushPending, hasPendingSave, hasFailedSave };
 }

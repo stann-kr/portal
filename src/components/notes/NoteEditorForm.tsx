@@ -470,24 +470,31 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     return (typeof rawTitle === "string" && rawTitle.trim() !== "") || !isRichTextEmpty(collabDocHtml(doc, getExtensions()));
   };
   const terminallyLocked = collab.status === "denied" || collab.status === "trashed";
-  useCollabLeaveGuard(
-    () =>
-      autosave.hasPendingSave() ||
-      collab.hasUnsentChanges() ||
-      uploading.current ||
-      // 제목이나 본문이 비어 저장을 기다리는 내용도 서버에는 아직 없다.
-      (autosave.status === "blocked" && hasUnsavedInput()),
-  );
+  const secondaryWriteEnded = secondary && (terminallyLocked || readOnly);
+  useCollabLeaveGuard(() => !secondaryWriteEnded && (
+    autosave.hasPendingSave() ||
+    collab.hasUnsentChanges() ||
+    uploading.current ||
+    // 제목이나 본문이 비어 저장을 기다리는 내용도 서버에는 아직 없다.
+    (autosave.status === "blocked" && hasUnsavedInput())
+  ));
+  const blocksPaneLeave = () => !secondaryWriteEnded && (uploading.current || collab.rebasing || collab.hasUnsentChanges() ||
+    autosave.hasPendingSave() || (writable && (autosave.hasFailedSave() ||
+      (autosave.status === "blocked" && hasUnsavedInput()))));
   usePaneLeaveCheck(secondary ? {
     kind: "note",
     label: "옆 노트",
-    blocked: () => !terminallyLocked && (uploading.current || collab.rebasing || collab.hasUnsentChanges() ||
-      autosave.hasPendingSave() || (writable && (autosave.status === "error" ||
-        (autosave.status === "blocked" && hasUnsavedInput())))),
+    blocked: blocksPaneLeave,
     save: async () => {
       if (uploading.current || collab.rebasing) return false;
       await autosave.flush();
-      return !collab.hasUnsentChanges();
+      return !blocksPaneLeave();
+    },
+    mayPreserveDraft: () => !uploading.current && !collab.rebasing,
+    preserveDraft: async () => {
+      if (uploading.current || collab.rebasing) return false;
+      const kept = await collab.preserveLocalDocument();
+      return kept && !uploading.current;
     },
   } : undefined);
 

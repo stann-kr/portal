@@ -14,7 +14,13 @@ type TraversalEvent = Event & {
   hashChange: boolean;
 };
 
-type Decision = PaneLeaveRequest & { labels: string[]; offersLeave: boolean; travelled?: boolean; retryFrom?: string };
+type Decision = PaneLeaveRequest & {
+  labels: string[];
+  offersLeave: boolean;
+  localNoteLeave: boolean;
+  travelled?: boolean;
+  retryFrom?: string;
+};
 
 export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void, focusExistingNote?: (href: string) => boolean) {
   const checks = useRef(new Set<PaneLeaveCheck>());
@@ -46,9 +52,14 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     if (request.href && focusExistingNote?.(request.href)) return true;
     const blockedChecks = blocked(request.intent, request.draftKey);
     if (!blockedChecks.length) return false;
+    const hasNoteCheck = blockedChecks.some((check) => check.kind === "note");
+    const localNoteLeave = hasNoteCheck && request.intent === "reference";
     const next: Decision = {
       ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom,
-      offersLeave: (request.intent !== "drafts" || travelled) && blockedChecks.every((check) => check.kind !== "note"),
+      offersLeave: localNoteLeave
+        ? blockedChecks.every((check) => check.mayPreserveDraft?.())
+        : !hasNoteCheck && (request.intent !== "drafts" || travelled),
+      localNoteLeave,
     };
     pending.current = next;
     setSaving(false);
@@ -163,7 +174,9 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       const dirty = blocked(current.intent, current.draftKey);
       await Promise.allSettled(dirty.map((check) => check.save?.()));
       if (pending.current !== current) return;
-      if (blocked(current.intent, current.draftKey).length) {
+      const remaining = blocked(current.intent, current.draftKey);
+      if (remaining.length) {
+        if (current.localNoteLeave) setDecision({ ...current, offersLeave: remaining.every((check) => check.mayPreserveDraft?.()) });
         setFailed(true);
         return;
       }
@@ -173,17 +186,28 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     }
   };
 
-  const leaveWithoutSaving = () => {
+  const leaveWithoutSaving = async () => {
     const current = pending.current;
-    if (!current?.offersLeave || saving || !failed) return;
-    if (current.intent !== "logout") {
-      const results = blocked(current.intent, current.draftKey).map((check) => check.preserveDraft?.() ?? false);
+    if (!current || !decision?.offersLeave || saving || !failed) return;
+    if (current.intent === "logout") {
+      finish(current);
+      return;
+    }
+    setSaving(true);
+    setDraftFailed(false);
+    try {
+      const results = await Promise.all(blocked(current.intent, current.draftKey).map((check) => check.preserveDraft?.() ?? false));
+      if (pending.current !== current) return;
       if (results.some((saved) => !saved)) {
         setDraftFailed(true);
         return;
       }
+      finish(current);
+    } catch {
+      if (pending.current === current) setDraftFailed(true);
+    } finally {
+      if (!pending.current || pending.current === current) setSaving(false);
     }
-    finish(current);
   };
 
   const openQueuedNotification = () => {
@@ -191,7 +215,6 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     setQueuedNotification(null);
     if (!deferPaneNavigation("notification", queuedNotification.run, undefined, queuedNotification.href)) queuedNotification.run();
   };
-
   return {
     register, decision, saving, failed, draftFailed, interrupted, queuedNotification, cancel, confirm,
     leaveWithoutSaving, openQueuedNotification, dismissNotification: () => setQueuedNotification(null),

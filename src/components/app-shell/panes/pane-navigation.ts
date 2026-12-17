@@ -10,7 +10,8 @@ export type PaneLeaveCheck = {
   blocked: () => boolean;
   flush?: () => void;
   save?: () => Promise<unknown>;
-  preserveDraft?: () => boolean;
+  mayPreserveDraft?: () => boolean;
+  preserveDraft?: () => boolean | Promise<boolean>;
 };
 
 export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind">): boolean {
