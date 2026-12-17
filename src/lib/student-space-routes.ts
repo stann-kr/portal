@@ -46,6 +46,11 @@ export function assignmentTaskHref(taskId: string, options: { analysis?: boolean
   return `${STUDENT_LEGACY_REDIRECTS.assignments}&task=${encodeURIComponent(taskId)}`;
 }
 
+/** 홈 "오늘 할 것"에서 도착 항목 하나를 가리키는 화면 키(종류·항목). 연 것·확인한 것을 걷을 때 쓴다. */
+export function homeArrivalKey(arrival: { kind: string; id: string }): string {
+  return `${arrival.kind}:${arrival.id}`;
+}
+
 /**
  * 홈 "오늘 할 것"의 도착한 줄이 여는 자리: 과제 피드백은 제출 상세, 디깅 피드백은 디깅 보드의 그 날짜 줄(`#digging-day-날짜`),
  * 답변은 Q&A 스레드. 모두 돌아올 곳(returnTo)을 함께 넘긴다.

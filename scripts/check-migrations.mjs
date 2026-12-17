@@ -72,6 +72,7 @@ import { validateDatedInstructorMemosUpgrade } from "./migration-check/dated-ins
 import { validateNoteViewsUpgrade } from "./migration-check/note-views.mjs";
 import { validateCommunityMentionsUpgrade } from "./migration-check/community-mentions.mjs";
 import { validateDiggingDayAcksUpgrade } from "./migration-check/digging-day-acks.mjs";
+import { validateStudentHomeArrivalReadsUpgrade } from "./migration-check/student-home-arrival-reads.mjs";
 import { validateListQueryIndexesUpgrade } from "./migration-check/list-query-indexes.mjs";
 import {
   validateAccountPrivacyAtomicSource,
@@ -254,6 +255,8 @@ async function main() {
   console.log("PASS populated 0044 → 0045 community_mentions (one per post body/comment·person via partial uniques, no self, cascades with profile·post·comment), push_muted_categories rebuilt with 'mention' keeping rows, other tables/triggers and rows preserved");
   await validateDiggingDayAcksUpgrade(migrationFiles);
   console.log("PASS populated 0045 → 0046 digging_day_acks (one per student·date, re-ack updates the time, 10-char date, cascades with profile), other tables/triggers and rows preserved");
+  await validateStudentHomeArrivalReadsUpgrade(migrationFiles);
+  console.log("PASS populated 0046 → 0047 student_home_arrival_reads (one per student·kind·item, re-see updates the time, kind/item checks, cascades with profile), other tables/triggers and rows preserved");
 }
 
 try {
