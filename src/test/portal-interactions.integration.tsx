@@ -530,9 +530,9 @@ async function escape() {
   await settle();
 }
 
-function feedbackField(name: "content" | "timeMarker"): HTMLInputElement {
-  const field = browser.document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-  assert.ok(field);
+function feedbackField(name: "content" | "timeMarker") {
+  const field = browser.document.querySelector(`input[name="${name}"]`);
+  assert.ok(field instanceof browser.HTMLInputElement);
   return field;
 }
 
@@ -8641,11 +8641,14 @@ test("나란한 제출의 피드백 위치 버튼·레이블·입력이 각각 �
         readPlaybackPosition={async () => position} />
     </section>,
   )}</>);
-  const [first, second] = [...browser.document.querySelectorAll<HTMLElement>('section[aria-label="20"], section[aria-label="55"]')].map((section) => {
-    const input = section.querySelector<HTMLInputElement>('input[name="content"]')!;
-    const marker = section.querySelector<HTMLInputElement>('input[name="timeMarker"]')!;
+  const [first, second] = [...browser.document.querySelectorAll('section[aria-label="20"], section[aria-label="55"]')].map((section) => {
+    const input = section.querySelector('input[name="content"]');
+    const marker = section.querySelector('input[name="timeMarker"]');
+    assert.ok(input instanceof browser.HTMLInputElement && marker instanceof browser.HTMLInputElement);
     const button = [...section.querySelectorAll("button")].find((item) => item.textContent === "현재 위치")!;
-    assert.equal(section.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)?.control, input);
+    const label = section.querySelector(`label[for="${input.id}"]`);
+    assert.ok(label instanceof browser.HTMLLabelElement);
+    assert.equal(label.control, input);
     assert.ok(button);
     return { input, marker, button };
   });
