@@ -1,6 +1,8 @@
 /** 폼별 React 상태와 draft 저장·복원·이탈 처리를 조정한다. */
 "use client";
 
+import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import {
   type FormDraftStatus,
   type FormDraftRecoverySummary,
@@ -1848,6 +1850,15 @@ export function useFormDraft<T>(
       writerId,
     ],
   );
+
+  const workTab = useTabLocation();
+  usePaneLeaveCheck(workTab ? {
+    draftKey: key,
+    label: "이 기기의 초안",
+    blocked: () => pendingRef.current !== null || status === "error",
+    flush,
+    save: async () => flush(),
+  } : undefined);
 
   return {
     loaded: loadedKey === key,

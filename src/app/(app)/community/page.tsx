@@ -6,6 +6,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getCategories } from "@/lib/actions/categories";
@@ -24,6 +25,7 @@ export default async function CommunityPage({
 }: {
   searchParams: Promise<{ boardType?: string | string[]; category?: string | string[]; q?: string | string[]; scope?: string | string[] }>;
 }) {
+  const readAt = new Date().getTime();
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
   const isAdmin = session.user.role === "admin";
@@ -45,11 +47,13 @@ export default async function CommunityPage({
   ]);
 
   return (
-    <CommunityClient
-      isAdmin={isAdmin}
-      initial={{ boardType, category, categories, posts: page.posts, nextCursor: page.nextCursor }}
-      search={search ? { query, scope, posts: search.posts } : null}
-      initialNotices={notices}
-    />
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname="/community" title="커뮤니티" skeleton="community" readAt={readAt} params={params}>
+      <CommunityClient
+        isAdmin={isAdmin}
+        initial={{ boardType, category, categories, posts: page.posts, nextCursor: page.nextCursor }}
+        search={search ? { query, scope, posts: search.posts } : null}
+        initialNotices={notices}
+      />
+    </WorkPage>
   );
 }

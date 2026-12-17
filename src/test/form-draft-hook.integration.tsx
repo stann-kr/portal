@@ -3,6 +3,9 @@ import { test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { PaneGuards } from "@/components/app-shell/panes/pane-guards";
+import { affectsPaneCheck, type PaneLeaveCheck } from "@/components/app-shell/panes/pane-navigation";
+import { TabLocationContext } from "@/components/app-shell/tabs/tab-location";
 import { loadMemoPaneSession, writeMemoPaneSession } from "@/components/app-shell/panes/pane-session";
 import {
   FORM_DRAFT_CLEAR_MARKER_TTL_MS,
@@ -90,7 +93,25 @@ type DraftHookTimingOptions = {
   maxWaitMs?: number;
   blockLocalStorageAccessor?: boolean;
   deferArtifactSweepIdleWork?: boolean;
+  scope?: { register: (check: PaneLeaveCheck) => () => void };
 };
+
+test("숨은 글의 댓글 초안은 자기 탭을 닫을 때만 확인하고 그 키로 즉시 보관한다", async (context) => {
+  const checks = new Set<PaneLeaveCheck>();
+  const first = createDocumentDraftKey("community-comment", "tab-admin", "first-post");
+  const second = createDocumentDraftKey("community-comment", "tab-admin", "second-post");
+  const harness = await createDraftHookHarness(context, [first, second], undefined, 2, { scope: {
+    register: (check) => { checks.add(check); return () => { checks.delete(check); }; },
+  } });
+  await act(async () => { harness.getResult(1).save(draft("숨은 글의 작성 중 답글")); });
+  const dirty = [...checks].filter((check) => check.blocked());
+  assert.deepEqual(dirty.map(({ side, draftKey }) => [side, draftKey]), [["work-2", second]]);
+  assert.equal(affectsPaneCheck("tab", false, dirty[0]!, "work-1"), false);
+  assert.equal(affectsPaneCheck("tab", false, dirty[0]!, "work-2"), true);
+  await act(async () => { assert.equal(await dirty[0]!.save?.(), true); });
+  assert.match(harness.browserWindow.localStorage.getItem(second) ?? "", /숨은 글의 작성 중 답글/u);
+  assert.equal(harness.browserWindow.localStorage.getItem(first), null);
+});
 
 function draft(title: string): DraftData {
   return { title, contentHtml: `<p>${title}</p>` };
@@ -214,6 +235,18 @@ async function createDraftHookHarness(
     return null;
   }
 
+  function ScopedProbe({ draftKey, index }: { draftKey: string; index: number }) {
+    if (!timing.scope) return <Probe draftKey={draftKey} index={index} />;
+    const tabId = `work-${index + 1}` as const;
+    return (
+      <TabLocationContext.Provider value={{ tabId, href: "/community/article", active: index === 0, isCurrent: () => index === 0, rename: () => {} }}>
+        <PaneGuards.Provider value={{ side: tabId, register: timing.scope.register }}>
+          <Probe draftKey={draftKey} index={index} />
+        </PaneGuards.Provider>
+      </TabLocationContext.Provider>
+    );
+  }
+
   const renderKeys = async (draftKeys: readonly string[]) => {
     assert.equal(mounted, true, "unmount된 hook harness는 다시 render할 수 없습니다.");
     assert.equal(draftKeys.length, activeInstanceCount);
@@ -221,7 +254,7 @@ async function createDraftHookHarness(
       root.render(
         <>
           {Array.from({ length: activeInstanceCount }, (_, index) => (
-            <Probe
+            <ScopedProbe
               key={`${renderGeneration}:${index}`}
               draftKey={draftKeys[index]!}
               index={index}

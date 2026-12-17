@@ -8053,6 +8053,7 @@ test("숨은 작업 닫기는 해당 탭의 저장만 확인하고 로그아웃�
   const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const saves: string[] = [];
   let closed = false;
+  let notified = 0;
   function WorkChecks() {
     const guards = React.useContext(PaneGuards);
     useEffect(() => {
@@ -8085,7 +8086,13 @@ test("숨은 작업 닫기는 해당 탭의 저장만 확인하고 로그아웃�
   assert.doesNotMatch(dialog()?.textContent ?? "", /다른 수업 노트/u);
   assert.deepEqual(saves, ["work-1"]);
   assert.equal(closed, false);
+  await act(async () => {
+    assert.equal(deferPaneNavigation("notification", () => { notified += 1; }, undefined, "/community/next#comment-1"), true);
+  });
+  assert.equal(notified, 0);
   await press("취소");
+  await press("알림 화면 열기");
+  assert.equal(notified, 1);
   await press("로그아웃 검사");
   assert.match(dialog()?.textContent ?? "", /숨은 수업 노트/u);
   assert.match(dialog()?.textContent ?? "", /다른 수업 노트/u);
@@ -8162,4 +8169,69 @@ test("초안 관리자 개별 삭제는 해당 작업만 확인하고 모두 삭
   assert.match(guard()?.textContent ?? "", /옆 날짜 메모/u);
   assert.ok(storage.getItem(note));
   assert.ok(storage.getItem(reference));
+});
+
+test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 입력을 유지한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const previousHref = browser.location.href;
+  const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
+  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  let width = 1200;
+  let measure = () => {};
+  Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) {
+      if (target.matches(".app-content, .pane-breakpoint")) { measure = this.notify; measure(); }
+    }
+    disconnect() {}
+  } });
+  context.after(() => {
+    browser.history.replaceState(null, "", previousHref);
+    if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size);
+    else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
+    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize);
+  });
+  const readAt = Date.now();
+  function screen(pathname: string, title: string, skeleton: "post" | "qna-thread" | "community") {
+    const route = { kind: "page", pathname, title, actorId: "work-split-admin", readAt, skeleton,
+      body: <article><h1>{title}</h1><input aria-label={`${title} 입력`} /></article> } satisfies React.ComponentProps<typeof RouteEntry>["route"];
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled pathname={pathname} actorId="work-split-admin">
+      <RouteEntry route={route} />
+    </PaneHost></>;
+  }
+  const post = "/community/article-one";
+  const thread = "/dashboard/qna/thread-one";
+  browser.history.replaceState(null, "", post);
+  const root = await render(context, screen(post, "첫 글", "post"));
+  const commit = async (pathname: string, title: string, skeleton: "post" | "qna-thread" | "community") => {
+    browser.history.replaceState(null, "", pathname);
+    await act(async () => root.render(screen(pathname, title, skeleton)));
+    await settle();
+  };
+  const position = (title: string) => browser.document.querySelector<HTMLElement>(`.work-tab-screen[aria-label="${title}"]`)?.dataset.workPosition;
+  await commit(thread, "첫 대화", "qna-thread");
+  await act(async () => {
+    const trigger = browser.document.querySelector<HTMLElement>('.work-tabs-desktop button[aria-label="첫 글 작업 메뉴"]')!;
+    trigger.focus();
+    trigger.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  await settle();
+  await act(async () => [...browser.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent === "옆에 열기")!.click());
+  assert.equal(routerReplacements.at(-1), post);
+  await commit(post, "첫 글", "post");
+  assert.equal(position("첫 대화"), "left");
+  assert.equal(position("첫 글"), "right");
+  const input = browser.document.querySelector<HTMLInputElement>('input[aria-label="첫 대화 입력"]')!;
+  await act(async () => { input.value = "등록 전 답글"; });
+  await commit("/community", "목록", "community");
+  assert.equal(position("목록"), "right");
+  assert.equal(position("첫 대화"), "left");
+  await act(async () => { width = 960; measure(); });
+  assert.equal(browser.document.querySelector("[data-work-split]"), null);
+  assert.ok(input.closest("[hidden]"));
+  await act(async () => { width = 1200; measure(); });
+  assert.equal(position("첫 대화"), "left");
+  assert.equal(input.value, "등록 전 답글");
 });

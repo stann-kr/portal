@@ -55,18 +55,18 @@ export function useProgressRouter() {
     ...router,
     refresh: () => { if (!tab || tab.isCurrent()) router.refresh(); },
     push: (...args: Parameters<typeof router.push>) => {
-      if (tab && !tab.isCurrent()) return;
+      if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.push(...args);
-      });
+      }, tab?.tabId);
     },
     replace: (...args: Parameters<typeof router.replace>) => {
-      if (tab && !tab.isCurrent()) return;
+      if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.replace(...args);
-      });
+      }, tab?.tabId);
     },
   }), [router, tab]);
 }

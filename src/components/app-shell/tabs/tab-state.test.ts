@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mostRecentTab, registerTab, removeTab, RETAINED_TAB_LIMIT, sameWorkPath, workResource, type Tabs } from "./tab-state";
+import { mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, sameWorkPath, workResource, type Tabs } from "./tab-state";
 
-test("관리자 작업 종류는 노트의 정규 ID와 가이드 읽기이며 편집·휴지통·다른 화면은 분리한다", () => {
+test("관리자 작업은 정규 리소스별이고 작성·이력·휴지통·다른 화면은 분리한다", () => {
   assert.equal(workResource("/dashboard/notes/one%2Dtwo/"), "note:one-two");
   assert.equal(sameWorkPath("/dashboard/notes/one%2Dtwo/", "/dashboard/notes/one-two"), true);
   assert.equal(workResource("/dashboard/guide"), "guide");
   assert.equal(workResource("/dashboard/guide/page-1"), "guide");
-  for (const href of ["/dashboard/notes/one/history", "/dashboard/notes/%", "/dashboard/guide/trash", "/dashboard/guide/page/edit", "/dashboard/admin"]) {
+  assert.equal(workResource("/community"), "community");
+  assert.equal(workResource("/community/post%2D1"), "post:post-1");
+  assert.equal(workResource("/dashboard/qna"), "qna");
+  assert.equal(workResource("/dashboard/qna/thread-1"), "thread:thread-1");
+  for (const href of ["/dashboard/notes/one/history", "/dashboard/notes/%", "/dashboard/guide/trash", "/dashboard/guide/page/edit", "/dashboard/admin", "/community/new", "/community/one/history", "/dashboard/qna/trash", "/dashboard/qna/new"]) {
     assert.equal(workResource(href), null, href);
   }
 });
@@ -24,13 +28,36 @@ test("리소스마다 탭 ID가 유지되고 가이드 내부 이동과 재등�
   assert.equal(removeTab(state, "work-1").active, "work-2");
 });
 
-test("유지 한도에서 새 작업을 거절해도 기존 탭 선택과 갱신은 계속된다", () => {
+test("목록 한도에서 새 작업을 거절해도 기존 탭 선택과 갱신은 계속된다", () => {
   let state: Tabs<number> = { tabs: [], active: null, visit: 0 };
-  for (let i = 0; i < RETAINED_TAB_LIMIT; i += 1) {
+  for (let i = 0; i < OPEN_TAB_LIMIT; i += 1) {
     state = registerTab(state, { id: `work-${i}`, resource: `note:${i}`, href: `/dashboard/notes/${i}`, title: "노트", entry: i });
   }
   assert.equal(registerTab(state, { id: "work-20", resource: "guide", href: "/dashboard/guide", title: "가이드", entry: 0 }), state);
   const switched = registerTab(state, { id: "work-21", resource: "note:0", href: "/dashboard/notes/0?focus=end", title: "노트", entry: 2 });
   assert.equal(switched.active, "work-0");
-  assert.equal(switched.tabs.length, RETAINED_TAB_LIMIT);
+  assert.equal(switched.tabs.length, OPEN_TAB_LIMIT);
+});
+
+test("고정 탭은 앞쪽으로 옮기고 구역을 유지하며 칸 교체는 다른 칸을 보존한다", () => {
+  let state: Tabs<number> = { tabs: [], active: null, visit: 0 };
+  for (const id of [1, 2, 3]) state = registerTab(state, { id: `work-${id}`, resource: `post:${id}`, href: `/community/${id}`, title: String(id), entry: id });
+  state = pinTab(state, "work-3");
+  assert.deepEqual(state.tabs.map(({ id }) => id), ["work-3", "work-1", "work-2"]);
+  assert.equal(moveTab(state, "work-1", "work-3"), state);
+  assert.deepEqual(moveTab(state, "work-2", "work-1").tabs.map(({ id }) => id), ["work-3", "work-2", "work-1"]);
+  assert.deepEqual(replaceWorkPane(["work-1", "work-2"], "work-2", "work-3"), ["work-1", "work-3"]);
+  assert.deepEqual(replaceWorkPane(["work-1", "work-2"], "work-2", "work-1"), ["work-1", "work-2"]);
+});
+
+test("탭 안쪽 탐색 기록은 다른 탭과 분리되고 뒤로 간 뒤 새 탐색하면 앞으로 기록을 버린다", () => {
+  const initial: Tabs<number> = { tabs: [], active: null, visit: 0 };
+  const route = (href: string) => ({ id: "work-1" as const, resource: "qna" as const, href, title: "질문", entry: 1 });
+  const first = registerTab(initial, route("/dashboard/qna"));
+  const next = registerTab(first, route("/dashboard/qna?qnaStatus=OPEN"));
+  const back = registerTab(next, route("/dashboard/qna"), 0);
+  assert.equal(back.tabs[0]?.history?.index, 0);
+  assert.equal(back.tabs[0]?.history?.hrefs.length, 2);
+  const other = registerTab(back, route("/dashboard/qna?qnaStatus=CLOSED"));
+  assert.deepEqual(other.tabs[0]?.history?.hrefs, ["/dashboard/qna", "/dashboard/qna?qnaStatus=CLOSED"]);
 });

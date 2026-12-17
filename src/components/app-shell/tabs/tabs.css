@@ -1,9 +1,20 @@
-.work-tabs-desktop {
+.work-bar {
   position: sticky;
   inset-block-start: 0;
   z-index: 25;
   display: flex;
   min-width: 0;
+  height: 2.75rem;
+}
+
+.work-bar > button:disabled {
+  opacity: 0.35;
+}
+
+.work-tabs-desktop {
+  display: flex;
+  min-width: 0;
+  flex: 1;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -14,7 +25,46 @@
 }
 
 .work-tabs-desktop .work-tab-key {
-  flex: 0 0 clamp(7.5rem, 22%, 14rem);
+  flex: 0 0 clamp(7.5rem, 25%, 14rem);
+}
+
+.work-tab-key [data-work-select] {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.work-tabs-desktop .work-tab-menu-key,
+.work-tabs-desktop .work-tab-close-key {
+  width: 2rem;
+}
+
+.work-surfaces {
+  display: contents;
+}
+
+.work-split {
+  display: grid;
+  height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px) - var(--work-tab-height, 0px));
+  --work-sticky-offset: 0px;
+}
+
+.work-split > .work-tab-screen {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: work-pane / inline-size;
+  grid-row: 1;
+}
+
+.work-split > [data-work-position="left"] { grid-column: 1; }
+.work-split > .pane-divider-slot { grid-column: 2; grid-row: 1; }
+.work-split > [data-work-position="right"] { grid-column: 3; }
+
+.work-picker {
+  inset-inline: max(1rem, calc(50% - 14rem));
+  inset-block-start: 4rem;
 }
 
 .work-tabs-mobile {
@@ -45,11 +95,15 @@
     --work-tab-height: 0px;
   }
 
-  .work-tabs-desktop {
+  .work-bar {
     display: none;
   }
 
   .work-tabs-mobile {
     display: flex;
   }
+}
+
+@media (48rem <= width < 64rem) {
+  .work-split-key { display: none; }
 }

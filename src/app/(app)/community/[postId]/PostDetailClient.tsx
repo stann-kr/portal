@@ -10,7 +10,7 @@
 import { DiscussionHead, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { BookOpen, ChevronDown, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
 import { PostChannelMove, type PostChannelOption } from "@/components/community/PostChannelMove";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -80,7 +80,7 @@ export function PostDetailClient({
   const [isEditPending, setIsEditPending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteOperation = useRef<{ key: string; id: string } | null>(null);
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const postDeleteConfirm = useConfirmAction();
   // 시점 요청은 그 요청을 만든 매체 주소에 묶는다. 링크를 바꿔 저장하면 새 플레이어가 예전 시점으로 재생하지 않는다.
   const [seekState, setSeekState] = useState<{ url: string; request: MediaSeekRequest }>();
@@ -173,7 +173,7 @@ export function PostDetailClient({
   const isBusy = isPending || isEditPending;
   const historyHref = `/community/${post.id}/history?returnTo=${encodeURIComponent(returnTo)}`;
   const postPath = `/community/${encodeURIComponent(post.id)}`;
-  const refreshComments = useCallback(() => router.refresh(), [router]);
+  const refreshComments = useCallback(() => refresh(), [refresh]);
   // 저장 action(updatePostContent)이 revalidatePath로 새 화면을 같은 응답에 담아 보내므로 따로 다시 받지 않는다.
   const handleSaved = useCallback(() => {
     setIsEditing(false);

@@ -1,15 +1,16 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { NoteDocEditor } from "@/components/notes/NoteDocEditor";
 import { useTabPathname } from "./tab-location";
 import { RouteSkeleton } from "@/components/ui/route-skeletons";
 import type { GuideNavPage } from "@/components/guide/GuidePageNav";
 import type { GuideReadingScreen } from "@/components/guide/GuideReadingScreen";
 
-export type WorkRoute = { pathname: string; actorId: string; readAt: number } & (
+export type WorkRoute = { pathname: string; actorId: string; readAt: number; search?: string } & (
   | { kind: "note"; data: ComponentProps<typeof NoteDocEditor> }
   | { kind: "guide"; pages: readonly GuideNavPage[]; data: ComponentProps<typeof GuideReadingScreen> }
+  | { kind: "page"; title: string; body: ReactNode; skeleton: "community" | "post" | "qna" | "qna-thread" }
 );
 
 export const RouteEntryContext = createContext<((route: WorkRoute, token: symbol) => () => void) | null>(null);
@@ -19,7 +20,7 @@ export function RouteEntry({ route }: { route: WorkRoute }) {
   const register = useContext(RouteEntryContext);
   const token = useRef(Symbol());
   useLayoutEffect(() => register?.(route, token.current), [register, route]);
-  return <RouteSkeleton kind={route.kind === "note" ? "note" : "guide-page"} role="admin" search={new URLSearchParams()} />;
+  return <RouteSkeleton kind={route.kind === "page" ? route.skeleton : route.kind === "note" ? "note" : "guide-page"} role="admin" search={new URLSearchParams()} />;
 }
 
 

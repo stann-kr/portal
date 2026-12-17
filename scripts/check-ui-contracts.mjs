@@ -29,7 +29,8 @@ const globalStyles = await readFile(join(sourceRoot, "app", "globals.css"), "utf
 const definedColorTokens = new Set([...globalStyles.matchAll(/--color-([a-z0-9-]+)\s*:/gu)].map((match) => match[1]));
 const foregroundUtilityPattern = /(?<![\w-])(?:bg|text|border|ring|fill|stroke|outline|decoration|divide|placeholder|caret)-([a-z]+(?:-[a-z]+)*-foreground)(?![\w-])/gu;
 const mainOwners = [];
-const workTabBodies = /^src\/components\/(?:app-shell\/tabs\/WorkTabContent|guide\/(?:GuideReadingScreen|GuideShell|GuideReader|GuidePageNav|GuideNewPageButton|GuideDeleteButton|GuidePageViewers|GuideArticle|GuideNoteQuoteDialog)|notes\/(?:NoteDocEditor|NoteEditorForm|DeleteNoteButton|NoteLessonFrame|NoteReferencePicker|NoteDateMemoButton)|lesson\/(?:NoteStudentAccessControl|InstructorLessonPanel|DatedMemoSlot|InstructorMemoEditor|RecordingDock))\.tsx$/u;
+const workTabBodies = (/^src\/components\/(?:app-shell\/(?:tabs\/WorkTabContent|CollabNotifyRefresh|RouteAutoRefresh)|guide\/(?:GuideReadingScreen|GuideShell|GuideReader|GuidePageNav|GuideNewPageButton|GuideDeleteButton|GuidePageViewers|GuideArticle|GuideNoteQuoteDialog)|community\/(?:AnnouncementList|PostChannelMove|PostEditForm|CommentForm|CommentEditForm)|qna\/(?:ThreadDetailClient|ThreadList|QnaLayout|QnaReplyEditForm)|notes\/(?:NoteDocEditor|NoteEditorForm|DeleteNoteButton|NoteLessonFrame|NoteReferencePicker|NoteDateMemoButton)|lesson\/(?:NoteStudentAccessControl|InstructorLessonPanel|DatedMemoSlot|InstructorMemoEditor|RecordingDock))\.tsx$/u);
+const workRouteClients = /^src\/app\/\(app\)\/community\/(?:CommunityClient|\[postId\]\/PostDetailClient)\.tsx$/u;
 const auxiliaryEditorFiles = new Set([
   "src/components/notes/NotePane.tsx",
   "src/components/notes/NoteEditorForm.tsx",
@@ -45,7 +46,7 @@ const forbiddenPatterns = [
 for (const file of tsxFiles) {
   const text = await readFile(file, "utf8");
   const path = repoPath(file);
-  if (workTabBodies.test(path) && /(?:from\s*|import\s*\()(["'])next\/navigation\1/u.test(text)) {
+  if ((workTabBodies.test(path) || workRouteClients.test(path)) && /(?:from\s*|import\s*\()(["'])next\/navigation\1/u.test(text)) {
     failures.push(`${path}: work tab bodies use the tab location and active-tab refresh`);
   }
   const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane)/u.test(path);
@@ -60,8 +61,8 @@ for (const file of tsxFiles) {
     failures.push(`${path}: the auxiliary editor uses local keyboard handling and generated DOM IDs`);
   }
   if (path.endsWith("/PaneDivider.tsx") && ![
-    'role="separator"', 'aria-label="편집 노트 너비"', "tabIndex={0}",
-    "aria-valuemin=", "aria-valuemax=", "aria-valuenow=", "ArrowLeft", "ArrowRight", "Home", "End",
+    'role="separator"', "aria-label=", "aria-controls=", "tabIndex={0}",
+    "aria-valuemin=", "aria-valuemax=", "aria-valuenow=", "ArrowLeft", "ArrowRight", "Home", "End", "Escape",
   ].every((token) => text.includes(token))) {
     failures.push(`${path}: the divider needs a focusable named separator with its keyboard range`);
   }

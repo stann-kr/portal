@@ -4,11 +4,14 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { clampPaneRatio, type paneRatioBounds } from "./pane-session";
 
-export function PaneDivider({ ratio, bounds, onPreview, onCommit }: {
+export function PaneDivider({ ratio, bounds, onPreview, onCommit, leftId = "portal-primary-pane", left = "편집 노트", right }: {
   ratio: number;
   bounds: ReturnType<typeof paneRatioBounds>;
   onPreview: (value: number) => void;
   onCommit: (value: number) => void;
+  leftId?: string;
+  left?: string;
+  right?: string;
 }) {
   const drag = useRef<{ id: number; start: number; ratio: number; next: number } | null>(null);
   return (
@@ -17,14 +20,20 @@ export function PaneDivider({ ratio, bounds, onPreview, onCommit }: {
         className="pane-divider focus-visible:outline-2 focus-visible:outline-ring"
         role="separator"
         tabIndex={0}
-        aria-label="편집 노트 너비"
+        aria-label={`${left} 너비`}
         aria-orientation="vertical"
-        aria-controls="portal-primary-pane"
+        aria-controls={leftId}
         aria-valuemin={Number(bounds.min.toFixed(1))}
         aria-valuemax={Number(bounds.max.toFixed(1))}
         aria-valuenow={Number(ratio.toFixed(1))}
-        aria-valuetext={`편집 노트 ${Math.round(ratio)}%`}
+        aria-valuetext={`${left} ${Math.round(ratio)}%`}
         onKeyDown={(event) => {
+          if (event.key === "Escape" && drag.current) {
+            event.preventDefault();
+            onPreview(drag.current.ratio);
+            drag.current = null;
+            return;
+          }
           const step = bounds.available ? 1600 / bounds.available : 0;
           const value = { ArrowLeft: ratio - step, ArrowRight: ratio + step, Home: bounds.min, End: bounds.max }[event.key];
           if (value === undefined || event.nativeEvent.isComposing) return;
@@ -54,9 +63,9 @@ export function PaneDivider({ ratio, bounds, onPreview, onCommit }: {
         }}
       />
       <div className="pane-ratio-keys" aria-label="칸 너비 바로 조절">
-        <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.max)}>주 화면 넓게</Button>
+        <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.max)}>{right ? `${left} 넓게` : "주 화면 넓게"}</Button>
         <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(clampPaneRatio(50, bounds))}>반반</Button>
-        <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.min)}>옆 화면 넓게</Button>
+        <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.min)}>{right ? `${right} 넓게` : "옆 화면 넓게"}</Button>
       </div>
     </div>
   );

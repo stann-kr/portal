@@ -6,7 +6,7 @@
  * 한 칸짜리 짧은 form이라 local draft를 두지 않는다. 같은 판의 같은 이동은 같은 요청 id로 보내 재전송해도 한 번만 반영된다.
  */
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { movePostToChannel } from "@/lib/actions/posts";
 import { createCreationOperationId } from "@/lib/creation-operation";
@@ -27,7 +27,7 @@ export function PostChannelMove({
   onClose: () => void;
 }) {
   const fieldId = useId();
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const others = channels.filter((channel) => channel.slug !== currentSlug);
   const [target, setTarget] = useState(others[0]?.slug ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function PostChannelMove({
           return;
         }
         onClose();
-        router.refresh();
+        refresh();
       } catch {
         setError("채널을 옮기지 못했습니다. 다시 시도해 주세요.");
       }

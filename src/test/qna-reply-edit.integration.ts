@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
+import { isValidElement } from "react";
 import { profiles, qnaReplies, qnaReplyRevisions } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { eq } from "drizzle-orm";
@@ -141,4 +142,28 @@ test("Q&A 고치기: 휴지통에 있는 질문의 글은 고칠 수 없다", { 
   const result = await qna.editQnaReply(question.id, { expectedHtml: question.contentHtml, contentHtml: "<p>바꿈</p>" });
   assert.equal(result.ok, false);
   assert.equal((await db.select().from(qnaReplyRevisions)).length, 0);
+});
+
+test("작업 탭을 쓰는 관리자는 기존 질문 읽기와 답글 수정 권한을 그대로 적용받는다", { concurrency: false }, async (context) => {
+  const { threadId, question, answer } = await setup(context);
+  const [{ default: page }, { WorkPage }] = await Promise.all([
+    import("@/app/(app)/dashboard/qna/[threadId]/page"),
+    import("@/components/app-shell/tabs/WorkPage"),
+  ]);
+  const input = { params: Promise.resolve({ threadId }), searchParams: Promise.resolve({ from: "work" }) };
+  activeSession = createSession("admin-1", "admin");
+  const admin = await page(input);
+  assert.equal(admin.type, WorkPage);
+  const work = WorkPage(admin.props);
+  assert.ok(isValidElement<{ route: { pathname: string } }>(work));
+  assert.equal(work.props.route.pathname, `/dashboard/qna/${threadId}`);
+  const denied = await qna.editQnaReply(question.id, { expectedHtml: question.contentHtml, contentHtml: "<p>다른 사람의 글</p>" });
+  assert.equal(denied.ok, false);
+  const edited = await qna.editQnaReply(answer.id, { expectedHtml: answer.contentHtml, contentHtml: "<p>관리자의 답글</p>" });
+  assert.equal(edited.ok, true);
+  activeSession = createSession("student-1", "student");
+  const student = await page(input);
+  assert.equal(WorkPage(student.props), student.props.children);
+  activeSession = createSession("student-2", "student");
+  await assert.rejects(page(input), /예상하지 않은 redirect: \/dashboard\/qna/u);
 });

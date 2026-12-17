@@ -2,11 +2,13 @@
 
 import { createContext, useCallback, useContext } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import type { TabId } from "./tab-state";
 
 export const TabLocationContext = createContext<{
-  tabId: string;
+  tabId: TabId;
   href: string;
   active: boolean;
+  visible?: boolean;
   isCurrent: () => boolean;
   rename: (title: string) => void;
 } | null>(null);
@@ -21,6 +23,10 @@ export function useTabRefresh() {
   return useCallback(() => {
     if (!tab || tab.isCurrent()) router.refresh();
   }, [router, tab]);
+}
+
+export function useTabHref() {
+  return useTabLocation()?.href;
 }
 
 export function useTabPathname() {

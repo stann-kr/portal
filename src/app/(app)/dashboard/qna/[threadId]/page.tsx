@@ -5,6 +5,7 @@
 export const dynamic = "force-dynamic";
 
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getOpenQnaQueue, getQnaThreadIncludingTrash } from "@/lib/actions/qna";
@@ -66,32 +67,34 @@ export default async function QnaThreadPage({
     thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "학생";
 
   return (
-    <DiscussionFrame question>
-      {/* 다른 창의 답글·상태 변경을 새로고침 없이 바로 받는다. 알림이 끊겨도 30초 재조회로 따라온다. */}
-      <CollabNotifyRefresh topic="qna" id={threadId} since={renderedAt} />
-      <RouteAutoRefresh />
-      <ThreadDetailClient
-        threadId={threadId}
-        status={status}
-        version={thread.version}
-        deletedAt={thread.deletedAt?.toISOString() ?? null}
-        restoreLocked={thread.restoreLocked}
-        replies={thread.replies.map((r: QnaReply) => ({
-          ...r,
-          authorRole: r.authorRole ?? null,
-        }))}
-        isAdmin={isAdmin}
-        isAuthor={!isAdmin && thread.studentId === session.user.id}
-        actorId={session.user.id!}
-        title={thread.title}
-        studentName={studentName}
-        studentHref={isAdmin ? buildAdminStudentDetailHref(thread.studentId, "qna") : null}
-        createdAt={thread.createdAt?.toISOString() ?? null}
-        returnTo={returnTo}
-        backToWorkQueue={returnTo === ADMIN_WORK_QUEUE_PATH}
-        queueNext={queueNext}
-        guideAnchor={thread.guideAnchor}
-      />
-    </DiscussionFrame>
+    <WorkPage role={session.user.role} actorId={session.user.id!} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={thread.title} skeleton="qna-thread" readAt={renderedAt} params={query}>
+      <DiscussionFrame question>
+        {/* 다른 창의 답글·상태 변경을 새로고침 없이 바로 받는다. 알림이 끊겨도 30초 재조회로 따라온다. */}
+        <CollabNotifyRefresh topic="qna" id={threadId} since={renderedAt} />
+        <RouteAutoRefresh />
+        <ThreadDetailClient
+          threadId={threadId}
+          status={status}
+          version={thread.version}
+          deletedAt={thread.deletedAt?.toISOString() ?? null}
+          restoreLocked={thread.restoreLocked}
+          replies={thread.replies.map((r: QnaReply) => ({
+            ...r,
+            authorRole: r.authorRole ?? null,
+          }))}
+          isAdmin={isAdmin}
+          isAuthor={!isAdmin && thread.studentId === session.user.id}
+          actorId={session.user.id!}
+          title={thread.title}
+          studentName={studentName}
+          studentHref={isAdmin ? buildAdminStudentDetailHref(thread.studentId, "qna") : null}
+          createdAt={thread.createdAt?.toISOString() ?? null}
+          returnTo={returnTo}
+          backToWorkQueue={returnTo === ADMIN_WORK_QUEUE_PATH}
+          queueNext={queueNext}
+          guideAnchor={thread.guideAnchor}
+        />
+      </DiscussionFrame>
+    </WorkPage>
   );
 }

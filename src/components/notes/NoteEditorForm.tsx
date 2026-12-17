@@ -217,7 +217,7 @@ function NoteEditorResource(props: NoteEditorFormProps) {
   }
   const content = { ...props, roomNoteId, createOperationId };
   if (!budget || !roomNoteId) return <NoteEditorFormContent {...content} />;
-  return <BudgetedNoteEditor budget={budget} foreground={(tab?.active ?? true) && !panel?.background} content={content} />;
+  return <BudgetedNoteEditor budget={budget} foreground={(tab?.visible ?? tab?.active ?? true) && !panel?.background} content={content} />;
 }
 
 type NoteEditorContentProps = NoteEditorFormProps & {
@@ -270,7 +270,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const secondary = Boolean(panelLayout?.secondary);
   const registerPrimary = useContext(NoteResourceOwners)?.registerPrimary;
   const tab = useTabLocation();
-  const foreground = (tab?.active ?? true) && !panelLayout?.background;
+  const foreground = (tab?.visible ?? tab?.active ?? true) && !panelLayout?.background;
   useLayoutEffect(() => {
     if (secondary || !roomNoteId) return;
     return registerPrimary?.(roomNoteId, () => {

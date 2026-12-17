@@ -30,7 +30,7 @@ export function ServiceWorkerNavigation() {
       const href = canonicalInAppHref(path);
       const navigate = () => router.push(href);
       // 답장은 앱이 이동 요청을 맡았다는 뜻이다. 확인 창이 열려도 요청을 이어서 보여 준다.
-      if (!deferPaneNavigation("notification", navigate, undefined, href)) navigate();
+      if (!deferPaneNavigation("notification", navigate, undefined, href, undefined, true)) navigate();
       event.ports[0]?.postMessage("navigated");
     };
     container.addEventListener("message", onMessage);

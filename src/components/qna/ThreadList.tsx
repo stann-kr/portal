@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, MessageCircle } from "lucide-react";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import type { QnaStatus } from "@/db/schema";
 import { QNA_FILTER_TABS, type QnaFilterTab } from "@/lib/qna-status";
@@ -70,6 +71,7 @@ export function ThreadList({
   studentFilter,
 }: ThreadListProps) {
   const router = useProgressRouter();
+  const tab = useTabLocation();
   // 서버가 다시 그리면(검색·뒤로가기·새로고침) 그때 주소의 필터를 따른다. 화면 안 탭 변경은 주소도 함께 바꾸므로 어긋나지 않는다.
   const [rendered, setRendered] = useState({ filter, threads });
   const [current, setCurrent] = useState(filter);
@@ -79,19 +81,21 @@ export function ThreadList({
   }
   // 서버가 새로 그리면 머리 링크도 서버 값을 따르게 비우고, 화면을 떠나면 지운다.
   useEffect(() => {
-    if (pending) return;
+    if (pending || tab?.active === false) return;
     setQnaListFilter(null);
     return () => setQnaListFilter(null);
-  }, [pending, rendered]);
+  }, [pending, rendered, tab?.active]);
   const selectFilter = (next: QnaFilterTab) => {
     if (next === current) return;
     setCurrent(next);
     setQnaListFilter(next);
     // 주소의 qnaStatus만 바꾼다(앱 라우터가 history 변경을 받아 useSearchParams도 맞춘다). 다른 값·hash는 그대로.
-    const url = new URL(window.location.href);
+    const url = new URL(tab?.href ?? window.location.href, window.location.origin);
     if (next === "ALL") url.searchParams.delete("qnaStatus");
     else url.searchParams.set("qnaStatus", next);
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    if (tab) router.push(href);
+    else window.history.replaceState(window.history.state, "", href);
   };
   const listHref = buildQnaSearchHref(buildQnaFilterHref(returnTo, current), query);
   const listUrl = new URL(listHref, "https://portal.local");

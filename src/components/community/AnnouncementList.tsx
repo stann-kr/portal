@@ -8,7 +8,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Megaphone, Pin } from "lucide-react";
 import { ButtonSpinner, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -77,7 +77,7 @@ export function AnnouncementList({
   const [error, setError] = useState<string | null>(null);
   const [pendingPostId, setPendingPostId] = useState<string | null>(null);
   const operationIdsRef = useRef(new Map<string, string>());
-  const router = useRouter();
+  const refresh = useTabRefresh();
 
   if (posts.length === 0 && notices.length === 0) {
     return (
@@ -110,7 +110,7 @@ export function AnnouncementList({
         operationIdsRef.current.delete(postId);
         setError(null);
         if (onChanged) onChanged();
-        else router.refresh();
+        else refresh();
       } catch {
         setError("공지 고정 상태를 변경하지 못했습니다. 다시 시도해 주세요.");
       }

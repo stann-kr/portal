@@ -21,7 +21,7 @@ import { PaneDivider } from "./PaneDivider";
 import { PaneLeavePanel } from "./PaneLeavePanel";
 import { PaneGuards } from "./pane-guards";
 import { deferPaneNavigation, replayPaneNavigation, type PaneSide } from "./pane-navigation";
-import { clampPaneRatio, INITIAL_PRIMARY_RATIO, loadMemoPaneSession, paneRatioBounds, writeMemoPaneSession, type MemoPaneSession } from "./pane-session";
+import { clampPaneRatio, INITIAL_PRIMARY_RATIO, loadMemoPaneSession, paneRatioBounds, workPaneRatioBounds, writeMemoPaneSession, type MemoPaneSession } from "./pane-session";
 import { usePaneNavigation } from "./usePaneNavigation";
 import { NoteResourceOwners, noteIdFromPath } from "./resource-owners";
 import { WorkspaceBar, WorkspaceHost, useWorkspace } from "../tabs/WorkspaceHost";
@@ -55,13 +55,14 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
   actorId?: string;
   noteEditingEnabled?: boolean;
   workTabsEnabled?: boolean;
+  workSplitEnabled?: boolean;
   workTabSlot?: HTMLDivElement | null;
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
@@ -96,6 +97,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, []);
   const [wide, setWide] = useState(false);
   const [bounds, setBounds] = useState(() => paneRatioBounds(0, 16));
+  const [splitBounds, setSplitBounds] = useState(() => workPaneRatioBounds(0, 16));
   const [preferredRatio, setPreferredRatio] = useState(INITIAL_PRIMARY_RATIO);
   const ratio = clampPaneRatio(preferredRatio, bounds);
   const commitRatio = (value: number) => {
@@ -167,8 +169,10 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const referenceSource = editing?.binding.source ?? reference?.binding.source ?? memo?.binding.context;
   const referenceNoteId = referenceSource && "noteId" in referenceSource ? referenceSource.noteId : null;
   const ownsReference = (tab?: WorkTab<WorkRoute>) => Boolean(referenceNoteId && tab?.resource === `note:${referenceNoteId}`);
+  const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
   const workspace = useWorkspace({
-    enabled: Boolean(enabled && workTabsEnabled), actorId, pathname, afterComposition, secondaryId: editingId,
+    enabled: Boolean(enabled && workTabsEnabled), splitEnabled: workSplitEnabled, actorId, pathname, afterComposition, secondaryId: editingId,
+    canPark: (tab) => canPark.current(tab),
     composing: () => composing.current,
     ownsReference: (tab) => Boolean(referenceNoteId && (
       ownsReference(tab) || tab === undefined && noteIdFromPath(pathname) === referenceNoteId
@@ -192,6 +196,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
   } : undefined);
   const register = navigation.register;
+  useLayoutEffect(() => { canPark.current = (tab) => !ownsReference(tab) && navigation.canPark(tab.id); });
   const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
   const referenceGuards = useMemo(() => enabled ? { side: "reference" as PaneSide, register } : null, [enabled, register]);
   const liveAttached = Boolean(editing && (
@@ -201,7 +206,10 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const showingReference = editing ? noteSelected : memo ? memoSelected : state.selected === "reference";
   const compactReference = openPane && !wide && showingReference;
   const split = openPane && wide;
+  const canWorkSplit = !openPane && !secondaryRoute && splitBounds.available > 0;
+  const workSplit = Boolean(canWorkSplit && workspace.active && workspace.pair?.includes(workspace.active.id));
   const layout = split ? "split" : compactReference ? "reference" : openPane ? "primary" : "single";
+
 
   useLayoutEffect(() => {
     const element = host.current;
@@ -211,7 +219,9 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     // The CSS container query owns the breakpoint, including changes to the root font size.
     const observer = new ResizeObserver(() => {
       setWide(getComputedStyle(probe).display !== "none");
-      setBounds(paneRatioBounds(element.clientWidth, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setBounds(paneRatioBounds(element.clientWidth, rem));
+      setSplitBounds(workPaneRatioBounds(element.clientWidth, rem));
     });
     observer.observe(element);
     observer.observe(probe);
@@ -324,8 +334,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     return true;
   }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
-    () => enabled ? { activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
-    [enabled, activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
+    () => enabled ? { activeOwner, memoOwner, recovery, split: split || workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
   );
 
   const showPrimary = useCallback(() => {
@@ -504,7 +514,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     <PaneControlsContext.Provider value={controls}>
       <NoteMountBudgetContext.Provider value={workTabsEnabled ? noteBudget : null}>
       <div ref={host} className={className}>
-        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} /> : null}
+        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} canSplit={canWorkSplit} /> : null}
         {navigation.interrupted ? (
           <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p>
         ) : null}
@@ -564,6 +574,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
               <NoteResourceOwners.Provider value={owners}>
                 {workTabsEnabled ? (
                   <WorkspaceHost workspace={workspace} register={register} fallback={fallback} primary={primary}
+                    splitBounds={splitBounds} canSplit={canWorkSplit}
                     duplicate={secondaryRoute ? (
                       <div className="grid justify-items-start gap-2 bg-panel p-4">
                         <p role="status">옆 칸에서 이 노트를 편집 중입니다.</p>

@@ -60,7 +60,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     if (currentWorkspace.current?.intercept(request)) return true;
     const blockedChecks = blocked(request);
     if (!blockedChecks.length) return false;
-    const hasNoteCheck = blockedChecks.some((check) => check.kind === "note");
+    const hasNoteCheck = blockedChecks.some((check) => check.kind === "note" || check.kind === "draft");
     const localNoteLeave = hasNoteCheck && (request.intent === "reference" || request.intent === "tab");
     const next: Decision = {
       ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom,
@@ -100,7 +100,9 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     const onLink = (event: MouseEvent) => {
       if (!isProgressNavigationClick(event, window.location)) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href, undefined, anchor.hasAttribute("data-work-launch"))) return;
+      const source = anchor?.closest<HTMLElement>("[data-work-surface]")?.dataset.workSurface;
+      const scope = source?.startsWith("work-") ? source as PaneLeaveCheck["side"] : undefined;
+      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href, scope, anchor.hasAttribute("data-work-launch"))) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -224,6 +226,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     if (!deferPaneNavigation("notification", queuedNotification.run, undefined, queuedNotification.href)) queuedNotification.run();
   };
   return {
+    canPark: (scope: PaneLeaveCheck["side"]) => blocked({ intent: "tab", scope }).length === 0,
     register, decision, saving, failed, draftFailed, interrupted, queuedNotification, cancel, confirm,
     leaveWithoutSaving, openQueuedNotification, dismissNotification: () => setQueuedNotification(null),
   };

@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clampPaneRatio, paneRatioBounds, readMemoPaneSession } from "./pane-session";
+import { clampPaneRatio, paneRatioBounds, readMemoPaneSession, workPaneRatioBounds } from "./pane-session";
+
+test("일반 분할은 메뉴를 뺀 실측 61rem 이상에서 30rem씩 확보한다", () => {
+  assert.equal(workPaneRatioBounds(975, 16).available, 0);
+  assert.deepEqual(workPaneRatioBounds(976, 16), { min: 50, max: 50, available: 960 });
+  assert.equal(workPaneRatioBounds(1919, 32).available, 0);
+  const bounds = workPaneRatioBounds(1200, 16);
+  assert.equal(clampPaneRatio(50, bounds), 50);
+  assert.equal(Math.round(clampPaneRatio(20, bounds) * bounds.available / 100), 480);
+});
 
 test("분할 양쪽은 30rem과 22.5rem을 확보하며 기기 폭이 작아지면 저장 비율을 제한한다", () => {
   const minimum = paneRatioBounds(856, 16);

@@ -2,6 +2,7 @@
 
 import type { ComponentPropsWithoutRef } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabHref } from "@/components/app-shell/tabs/tab-location";
 
 /** 제출한 form 값(누른 버튼의 name·value 포함)으로 이동할 주소를 만든다. 파일 칸은 이름만(브라우저 GET form과 같다). */
 export function softGetFormHref(form: HTMLFormElement, submitter: HTMLElement | null, base: string): string {
@@ -32,14 +33,15 @@ export function softGetFormHref(form: HTMLFormElement, submitter: HTMLElement | 
  */
 export function SoftGetForm({ onSubmit, ...props }: Omit<ComponentPropsWithoutRef<"form">, "method"> & { action: string }) {
   const router = useProgressRouter();
+  const tabHref = useTabHref();
   const handleSubmit: NonNullable<ComponentPropsWithoutRef<"form">["onSubmit"]> = (event) => {
     onSubmit?.(event);
     if (event.defaultPrevented) return;
     event.preventDefault();
     const submitter = (event.nativeEvent as unknown as { submitter?: HTMLElement | null }).submitter ?? null;
-    const href = softGetFormHref(event.currentTarget, submitter, window.location.href);
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (href === current) return;
+    const current = new URL(tabHref ?? window.location.href, window.location.origin);
+    const href = softGetFormHref(event.currentTarget, submitter, current.href);
+    if (href === `${current.pathname}${current.search}${current.hash}`) return;
     // useProgressRouter.push가 위쪽 이동 막대를 켠다.
     router.push(href);
   };

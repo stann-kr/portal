@@ -137,6 +137,8 @@ export function useCollabAutosave<S>({
     const hash = collabSnapshotHash(snapshot);
     const meta = doc.getMap(COLLAB_META);
     if (meta.get(COLLAB_META_SAVED_HASH) === hash) {
+      failedHashRef.current = null;
+      setError(null);
       setStatus((previous) => (previous === "idle" ? "idle" : "saved"));
       reportSavedIfCurrent(hash);
       return;
