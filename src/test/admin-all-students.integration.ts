@@ -10,6 +10,7 @@ import {
   assignments,
   assignmentTasks,
   calendarEvents,
+  externalCalendarSubscriptions,
   lessons,
   privateNotes,
   profiles,
@@ -331,4 +332,43 @@ test("전체 노트는 학생이 100명을 넘어도 학생 id를 bind하지 않
   activeSession = createSession("student-1", "student");
   await assert.rejects(() => notesActions.getAllStudentNotes());
   await assert.rejects(() => notesActions.getAllStudentNotes({ studentId: "student-1", query: "연습" }));
+});
+
+test("보조 칸 7일 일정은 외부 캘린더 feed를 호출하지 않고 대상 학생의 DB 일정만 돌려준다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context);
+  const now = new Date();
+  await db.insert(privateNotes).values({
+    id: "note-s1-agenda",
+    studentId: "student-1",
+    authorId: "admin-1",
+    title: "민지 수업",
+    contentHtml: "<p>본문</p>",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(externalCalendarSubscriptions).values({
+    id: "ext-sub-1",
+    studentId: "student-1",
+    provider: "GOOGLE",
+    label: "외부 구글",
+    encryptedUrl: "cipher",
+    urlIv: "iv",
+  });
+  await db.insert(lessons).values([
+    { id: "lesson-s1-now", studentId: "student-1", scheduledAt: now },
+    { id: "lesson-s2-now", studentId: "student-2", scheduledAt: now },
+  ]);
+
+  const paneActions = await import("@/lib/actions/paneViews");
+  const agenda = await paneActions.readStudentAgendaPane({ kind: "note", noteId: "note-s1-agenda" }, "student-1", null);
+  assert.equal(agenda.status, "ok");
+  if (agenda.status === "ok") {
+    assert.ok(agenda.data.items.some((item) => item.id === "lesson-s1-now"));
+    assert.equal(agenda.data.items.some((item) => item.id === "lesson-s2-now"), false);
+    assert.ok(agenda.data.items.every((item) => item.source.kind === "PORTAL"));
+  }
+  assert.deepEqual(
+    await paneActions.readStudentAgendaPane({ kind: "note", noteId: "note-s1-agenda" }, "student-2", null),
+    { status: "denied" },
+  );
 });

@@ -2621,3 +2621,37 @@ test("메모 날짜에서 선택 학생과 현재 그룹 노트만 KST·UTC 경�
   }
   await assert.rejects(getMemoDayNotes("archived", date), /Student not found/);
 });
+
+test("보조 칸 학생 요약·과제·7일 일정은 학생 세션을 거절하고 관리자도 노트 범위 밖 학생을 읽지 못한다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  await seedProfile(db, "admin-1", "admin");
+  await seedProfile(db, "student-1");
+  await seedProfile(db, "student-2");
+  await db.insert(privateNotes).values({
+    id: "boundary-note-s1",
+    studentId: "student-1",
+    authorId: "admin-1",
+    title: "민지 노트",
+    contentHtml: "<p>내용</p>",
+  });
+  await db.insert(assignments).values({
+    id: "boundary-sub-s2",
+    studentId: "student-2",
+    textHtml: "<p>준호 제출</p>",
+  });
+  const paneActions = await import("@/lib/actions/paneViews");
+  const source = { kind: "note", noteId: "boundary-note-s1" } as const;
+
+  // 학생 세션은 모든 보조 보기 액션을 거절당한다.
+  assert.deepEqual(await paneActions.resolvePaneTarget(source), { status: "denied" });
+  assert.deepEqual(await paneActions.readStudentSummaryPane(source, "student-1"), { status: "denied" });
+  assert.deepEqual(await paneActions.listStudentSubmissionsPane(source, "student-1"), { status: "denied" });
+  assert.deepEqual(await paneActions.readSubmissionDetailPane(source, "student-1", "boundary-sub-s2"), { status: "denied" });
+  assert.deepEqual(await paneActions.readStudentAgendaPane(source, "student-1"), { status: "denied" });
+
+  // 관리자도 노트 범위(student-1) 밖의 student-2나 그 제출은 읽지 못한다.
+  activeSession = createSession("admin-1", "admin");
+  assert.deepEqual(await paneActions.readStudentSummaryPane(source, "student-2"), { status: "denied" });
+  assert.deepEqual(await paneActions.readSubmissionDetailPane(source, "student-1", "boundary-sub-s2"), { status: "denied" });
+  assert.equal((await paneActions.readStudentSummaryPane(source, "student-1")).status, "ok");
+});

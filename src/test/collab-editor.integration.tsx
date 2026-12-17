@@ -142,6 +142,15 @@ mock.module("@/lib/actions/noteReferences", {
     openNoteReferenceEditor: async () => ({ status: "ok", data: { ...referenceNote, contentHtml: "<p>지난 수업 본문</p>", version: 1 } }),
   },
 });
+mock.module("@/lib/actions/paneViews", {
+  namedExports: {
+    resolvePaneTarget: async () => ({ status: "denied" }),
+    readStudentSummaryPane: async () => ({ status: "denied" }),
+    listStudentSubmissionsPane: async () => ({ status: "denied" }),
+    readSubmissionDetailPane: async () => ({ status: "denied" }),
+    readStudentAgendaPane: async () => ({ status: "denied" }),
+  },
+});
 
 let NoteEditorForm: typeof import("@/components/notes/NoteEditorForm").NoteEditorForm;
 let LiveNoteArticle: typeof import("@/components/notes/LiveNoteArticle").LiveNoteArticle;

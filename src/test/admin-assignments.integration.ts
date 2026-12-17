@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
-import { assignments, assignmentTasks, feedbacks, profiles } from "@/db/schema";
+import { assignments, assignmentRecurrences, assignmentTasks, feedbacks, privateNotes, profiles } from "@/db/schema";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
 type PortalTestDb = IsolatedPortalD1["db"];
@@ -127,4 +127,50 @@ test("전체 과제는 관리자만 읽는다", { concurrency: false }, async (c
   await setupDatabase(context);
   activeSession = createSession("student-1", "student");
   await assert.rejects(() => actions.getAdminAssignmentsOverview({}, NOW));
+});
+
+test("보조 칸 과제 제출 목록·상세는 회차를 생성하지 않고 다른 학생 제출·피드백 혼동을 차단한다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context);
+  await db.insert(privateNotes).values({
+    id: "note-student-1",
+    studentId: "student-1",
+    authorId: "admin-1",
+    title: "민지 노트",
+    contentHtml: "<p>수업</p>",
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
+  await db.insert(assignmentRecurrences).values({
+    id: "rec-student-1",
+    studentId: "student-1",
+    title: "주간 과제",
+    descriptionHtml: "<p>설명</p>",
+    submissionFormat: "MIX",
+    startDate: "2025-01-01",
+    intervalWeeks: 1,
+    weekdays: 0b1111111,
+    dueTime: "23:59",
+    hasDue: true,
+    createdById: "admin-1",
+  });
+  await db.insert(feedbacks).values({ id: "fb-s2", assignmentId: "a-pending-new", content: "준호 전용 피드백" });
+
+  const paneActions = await import("@/lib/actions/paneViews");
+  const tasksBefore = (await db.select().from(assignmentTasks)).length;
+
+  const list = await paneActions.listStudentSubmissionsPane({ kind: "note", noteId: "note-student-1" }, "student-1");
+  assert.equal(list.status, "ok");
+  if (list.status === "ok") {
+    assert.ok(list.data.rows.every((row) => row.id !== "a-pending-new" && row.id !== "a-ack"));
+  }
+  assert.deepEqual(
+    await paneActions.readSubmissionDetailPane({ kind: "note", noteId: "note-student-1" }, "student-1", "a-pending-new"),
+    { status: "denied" },
+  );
+  const detail = await paneActions.readSubmissionDetailPane({ kind: "note", noteId: "note-student-1" }, "student-1", "a-fb");
+  assert.equal(detail.status, "ok");
+  if (detail.status === "ok") {
+    assert.deepEqual(detail.data.feedbacks.map((f) => f.id), ["fb-1"]);
+  }
+  assert.equal((await db.select().from(assignmentTasks)).length, tasksBefore, "보조 칸 조회는 정기 과제 회차를 생성하지 않는다");
 });

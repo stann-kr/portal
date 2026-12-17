@@ -161,6 +161,18 @@ mock.module("@/lib/actions/noteReferences", { namedExports: {
   listNoteReferences: async () => ({ status: "ok", data: { rows: [], next: null } }),
   readNoteReference: async () => ({ status: "denied" }),
 } });
+let paneTargetImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
+let paneSummaryImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
+let paneSubmissionsImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
+let paneSubmissionDetailImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
+let paneAgendaImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
+mock.module("@/lib/actions/paneViews", { namedExports: {
+  resolvePaneTarget: (...args: unknown[]) => paneTargetImpl(...args),
+  readStudentSummaryPane: (...args: unknown[]) => paneSummaryImpl(...args),
+  listStudentSubmissionsPane: (...args: unknown[]) => paneSubmissionsImpl(...args),
+  readSubmissionDetailPane: (...args: unknown[]) => paneSubmissionDetailImpl(...args),
+  readStudentAgendaPane: (...args: unknown[]) => paneAgendaImpl(...args),
+} });
 // Browser/provider loading is exercised separately; this boundary exposes v3's HTML media API.
 const HtmlMediaBoundary = React.forwardRef<HTMLVideoElement, ReactPlayerProps>((props, ref) => (
   <video ref={ref} src={props.src} controls={props.controls} data-playing={props.playing ? "true" : "false"} onLoadedMetadata={props.onLoadedMetadata} onCanPlay={props.onCanPlay} onPlay={props.onPlay} onPause={props.onPause} onError={props.onError} />
@@ -8031,4 +8043,216 @@ test("재검토 P2: 1280→1024 모달 전환 시 서랍 초기 초점 부여 �
     /시점 찍기\(⌥T\)는 노트에, 진행 중인 구간 끝\(⌥R\)은 학생A 2026-12-17 날짜별 메모에 넣습니다/u,
     "하단 안내 문구가 시점(노트)과 진행 중인 구간 끝(학생A 날짜별 메모)을 구분해 정확히 표시",
   );
+});
+
+test("보조 칸 5단계: 학생 요약·과제 제출 상세·7일 일정과 그룹 멤버 전환을 읽기 전용으로 오가고 전역 refresh·두 번째 플레이어 host를 만들지 않는다", async (context) => {
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const prevTarget = paneTargetImpl;
+  const prevSummary = paneSummaryImpl;
+  const prevSubs = paneSubmissionsImpl;
+  const prevDetail = paneSubmissionDetailImpl;
+  const prevAgenda = paneAgendaImpl;
+  context.after(() => {
+    paneTargetImpl = prevTarget;
+    paneSummaryImpl = prevSummary;
+    paneSubmissionsImpl = prevSubs;
+    paneSubmissionDetailImpl = prevDetail;
+    paneAgendaImpl = prevAgenda;
+  });
+
+  const agendaCalls: Array<string | null> = [];
+  paneTargetImpl = async (source: unknown) => {
+    const typed = source as { kind: string; noteId?: string; groupId?: string | null };
+    if (typed.noteId === "group-note-1") {
+      return {
+        status: "ok",
+        data: {
+          isGroup: true,
+          groupName: "화목반",
+          defaultStudent: null,
+          members: [{ id: "student-a", name: "민지" }, { id: "student-b", name: "준호" }],
+        },
+      };
+    }
+    return {
+      status: "ok",
+      data: {
+        isGroup: false,
+        groupName: null,
+        defaultStudent: { id: "student-a", name: "민지" },
+        members: [{ id: "student-a", name: "민지" }],
+      },
+    };
+  };
+  paneSummaryImpl = async (_source: unknown, studentId: unknown) => ({
+    status: "ok",
+    data: {
+      studentId: String(studentId),
+      studentName: studentId === "student-b" ? "준호" : "민지",
+      studentEmail: `${String(studentId)}@example.com`,
+      groupName: "화목반",
+      nextLesson: { id: "l-1", scheduledAt: new Date("2026-12-20T10:00:00.000Z") },
+      upcomingLessonCount: 2,
+      assignments: {
+        pendingFeedbackCount: studentId === "student-b" ? 0 : 1,
+        openTaskCount: 1,
+        totalSubmissionCount: 1,
+        recentSubmissions: [{
+          id: `sub-${String(studentId)}`,
+          title: studentId === "student-b" ? "준호 믹스셋" : "민지 긴 제출 제목 ".repeat(4),
+          mediaUrl: "https://youtu.be/abc12345678",
+          hasText: true,
+          submittedAt: new Date("2026-12-16T10:00:00.000Z"),
+          reviewedAt: null,
+          feedbackCount: 0,
+        }],
+      },
+      studentMemo: {
+        preview: studentId === "student-b" ? "준호 전체 메모 미리보기" : "민지 전체 메모 앞부분…",
+        truncated: studentId !== "student-b",
+        updatedAt: new Date("2026-12-16T09:00:00.000Z"),
+      },
+    },
+  });
+  paneSubmissionsImpl = async (_source: unknown, studentId: unknown) => ({
+    status: "ok",
+    data: {
+      studentId: String(studentId),
+      studentName: studentId === "student-b" ? "준호" : "민지",
+      rows: [{
+        id: `sub-${String(studentId)}`,
+        title: studentId === "student-b" ? "준호 믹스셋" : "민지 믹스셋 제출",
+        mediaUrl: "https://youtu.be/abc12345678",
+        hasText: true,
+        submittedAt: new Date("2026-12-16T10:00:00.000Z"),
+        reviewedAt: null,
+        feedbackCount: 0,
+      }],
+      next: null,
+    },
+  });
+  paneSubmissionDetailImpl = async (_source: unknown, studentId: unknown, assignmentId: unknown) => ({
+    status: "ok",
+    data: {
+      id: String(assignmentId),
+      studentId: String(studentId),
+      studentName: studentId === "student-b" ? "준호" : "민지",
+      title: "민지 믹스셋 제출",
+      mediaUrl: "https://youtu.be/abc12345678",
+      textHtml: "<p>매우긴문자열".repeat(5) + "</p>",
+      submittedAt: new Date("2026-12-16T10:00:00.000Z"),
+      updatedAt: null,
+      reviewedAt: null,
+      analysis: null,
+      task: {
+        id: "t-1",
+        title: "주간 믹스",
+        descriptionHtml: "<p>전환 구간 위주로 녹음</p>",
+        submissionFormat: "MIX",
+        dueAt: new Date("2026-12-18T14:59:00.000Z"),
+        late: false,
+      },
+      feedbacks: [],
+    },
+  });
+  paneAgendaImpl = async (_source: unknown, studentId: unknown, startDate: unknown) => {
+    const startKey = typeof startDate === "string" && startDate ? startDate : "2026-12-13";
+    agendaCalls.push(startKey);
+    return {
+      status: "ok",
+      data: {
+        studentId: String(studentId),
+        studentName: studentId === "student-b" ? "준호" : "민지",
+        startKey,
+        endKey: startKey === "2026-12-13" ? "2026-12-19" : "2026-12-26",
+        todayKey: "2026-12-17",
+        days: startKey === "2026-12-13"
+          ? ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"]
+          : ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"],
+        items: startKey === "2026-12-13" ? [{
+          id: "ev-midnight",
+          type: "EVENT",
+          title: "자정 연습 일정",
+          date: new Date("2026-12-17T15:00:00.000Z"), // 2026-12-18 00:00 KST
+          metadata: { eventType: "PRACTICE" },
+          space: { studentId: String(studentId), label: "민지" },
+          source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
+        }] : [],
+        truncated: false,
+      },
+    };
+  };
+
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/group-note-1");
+  routerRefreshes = 0;
+  await render(context, (
+    <AppSidebar role="admin" displayName="Stann" ownerId="admin-1" canDeleteAccount={false} pendingPage={null}>
+      <NoteReferenceButton source={{ kind: "note", noteId: "group-note-1" }} scopeKey="group-note-1" />
+    </AppSidebar>
+  ));
+
+  await press("옆에 열기");
+  const pane = () => browser.document.getElementById("note-reference-pane")!;
+  assert.ok(pane());
+
+  // 1) 그룹 노트에서 '학생 요약'을 고르면 멤버를 자동 선택하지 않고 멤버 고르기를 먼저 보인다.
+  await press("학생 요약");
+  await settle();
+  assert.ok(pane().querySelector('[data-testid="pane-member-picker"]'), "그룹 노트는 멤버를 먼저 선택해야 한다");
+  assert.doesNotMatch(pane().textContent ?? "", /민지 전체 메모/u, "멤버를 고르기 전에 학생 내용을 보이지 않는다");
+
+  // 2) 민지 선택 → 학생 요약 표시 (편집 입력 없음, 학생 상세로 링크 있음)
+  const pickMinji = [...pane().querySelectorAll("button")].find((button) => button.textContent?.includes("민지"));
+  assert.ok(pickMinji);
+  await act(async () => pickMinji.click());
+  await settle();
+  assert.match(pane().textContent ?? "", /민지 전체 메모 앞부분/u);
+  assert.match(pane().textContent ?? "", /학생 상세로/u);
+  assert.equal(pane().querySelector("form, textarea, [contenteditable]"), null, "보조 칸에 편집 입력을 두지 않는다");
+
+  // 3) '다른 멤버' → 준호로 전환 시 이전 학생 내용이 남지 않고 준호 요약이 열린다.
+  await press("다른 멤버");
+  await settle();
+  assert.doesNotMatch(pane().textContent ?? "", /민지 전체 메모/u);
+  const pickJunho = [...pane().querySelectorAll("button")].find((button) => button.textContent?.includes("준호"));
+  assert.ok(pickJunho);
+  await act(async () => pickJunho.click());
+  await settle();
+  assert.match(pane().textContent ?? "", /준호 전체 메모 미리보기/u);
+
+  // 4) '과제' → 목록 → 제출 상세 → 빈 피드백 안내·정식 화면 링크·명시적 재생 열기
+  await press("과제");
+  await settle();
+  assert.match(pane().textContent ?? "", /준호 믹스셋/u);
+  const openSub = [...pane().querySelectorAll("button")].find((button) => button.textContent?.includes("준호 믹스셋"));
+  assert.ok(openSub);
+  await act(async () => openSub.click());
+  await settle();
+  assert.match(pane().textContent ?? "", /아직 피드백이 없습니다/u);
+  assert.match(pane().textContent ?? "", /정식 화면에서 열기/u);
+  assert.equal(pane().querySelector("video"), null, "명시적 클릭 전에는 플레이어를 띄우지 않는다");
+  assert.equal(pane().querySelector(".mini-player"), null, "보조 칸 안에 두 번째 미니 플레이어 host가 없다");
+  await press("여기서 재생");
+  await settle();
+  assert.ok(pane().querySelector("video"), "명시적 클릭으로 기존 VideoPlayer 규칙으로 재생을 연다");
+
+  // 5) '일정' → 자정 KST 일정 표시 + 다음 7일 빈 상태 전환
+  await press("일정");
+  await settle();
+  assert.match(pane().textContent ?? "", /자정 연습 일정/u);
+  assert.match(pane().textContent ?? "", /00:00/u);
+  const nextWeekButton = pane().querySelector('button[aria-label="다음 7일"]');
+  assert.ok(nextWeekButton instanceof browser.HTMLButtonElement);
+  await act(async () => nextWeekButton.click());
+  await settle();
+  assert.match(pane().textContent ?? "", /이 7일 동안 등록된 일정이 없습니다/u);
+  assert.deepEqual(agendaCalls, ["2026-12-13", "2026-12-20"]);
+
+  // 6) 닫기 및 전역 refresh 0 확인
+  const closeButton = pane().querySelector('button[aria-label="일정 닫기"]');
+  assert.ok(closeButton instanceof browser.HTMLButtonElement);
+  await act(async () => closeButton.click());
+  await settle();
+  assert.equal(browser.document.getElementById("note-reference-pane"), null);
+  assert.equal(routerRefreshes, 0, "보조 칸 탐색 중 전역 router.refresh가 호출되지 않는다");
 });
