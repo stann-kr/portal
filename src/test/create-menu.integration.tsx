@@ -396,3 +396,29 @@ test("알림·홈의 디깅 피드백 주소(#digging-day-날짜)로 열면 학�
   assert.ok(view.querySelector("#digging-day-2026-11-20"));
   assert.deepEqual(scrolled, ["digging-day-2026-11-20"]);
 });
+
+test("아이콘 레일 + 만들기: 44×44 버튼과 툴팁(Esc 해제)·메뉴 왕복 후 초점 복귀를 유지한다", async (context) => {
+  at("/dashboard/admin?section=work");
+  targets = TARGETS;
+  await render(context, <CreateMenu role="admin" ownerId="admin-1" displayName="Stann" variant="sidebar" collapsed />);
+  const button = trigger();
+  assert.equal(button.getAttribute("aria-label"), "만들기");
+  assert.match(button.className, /\bsize-11\b/u, "레일 만들기 버튼 44×44 누름 영역");
+
+  await act(async () => {
+    button.focus();
+  });
+  await settle();
+  const tooltip = () => browser.document.querySelector('[role="tooltip"][data-rail-tooltip]');
+  assert.equal(tooltip()?.textContent, "만들기");
+
+  await escape();
+  assert.equal(tooltip(), null, "Esc로 레일 툴팁을 닫는다");
+
+  const menu = await openMenu();
+  assert.deepEqual(menuLabels(menu), ["수업 노트", "레슨 예약", "과제 내기", "공지·글쓰기", "수강생 추가"]);
+  assert.equal(tooltip(), null, "메뉴가 열리면 툴팁을 숨긴다");
+  await escape();
+  assert.equal(browser.document.querySelector('[role="menu"]'), null);
+  assert.equal(browser.document.activeElement, button, "메뉴를 닫으면 레일 + 버튼으로 초점이 돌아온다");
+});

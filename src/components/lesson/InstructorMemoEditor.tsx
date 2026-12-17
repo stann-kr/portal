@@ -83,7 +83,7 @@ export function InstructorMemoEditor(props: MemoEditorProps) {
   const { state, ownsEditor } = useMemoEditorOwner(ownerKey, root, props.reveal);
   const initial = state.saved && state.saved.version >= props.initial.version ? state.saved : props.initial;
   return (
-    <div ref={root} tabIndex={-1} data-private-memo-editor="">
+    <div ref={root} tabIndex={-1} data-private-memo-editor="" data-memo-scope={memoScopeKey(props.scope)} data-memo-label={props.label}>
       {ownsEditor ? (
         <OwnedMemoEditor key={ownerKey} {...props} initial={initial} ownerKey={ownerKey} />
       ) : state.owner ? (

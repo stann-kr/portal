@@ -12,7 +12,7 @@ const LABELS: Record<ThemePreference, string> = { system: "시스템", light: "�
  * 계정 메뉴 맨 위 '화면 모드'(개선 2차 시안 2번): [시스템 | 라이트 | 다크] 세 칸.
  * 메뉴 안이라 Radix 메뉴 radio(menuitemradio)로 두어 화살표 키로 옮겨 다닌다. 고르면 메뉴를 닫지 않고 바로 적용한다.
  */
-export function ThemeModeMenuGroup({ size }: { size: "md" | "touch" }) {
+export function ThemeModeMenuGroup({ size }: { size: "md" | "touch" | "rail" }) {
   const preference = useThemePreference();
   const labelId = useId();
   return (

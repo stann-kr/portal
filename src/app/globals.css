@@ -587,13 +587,22 @@
 .ProseMirror:focus { outline: none; }
 
 /* 좁은 화면에서만 사이드바 대신 위쪽 막대(52px, MobileSpec)가 있다. 화면 높이를 쓰는 영역은 이 높이를 뺀다.
-   viewport-fit=cover라 상태 막대가 화면 위를 덮는 기기에서는 막대가 그만큼 아래로 늘어난다(보통 0). */
+   viewport-fit=cover라 상태 막대가 화면 위를 덮는 기기에서는 막대가 그만큼 아래로 늘어난다(보통 0).
+   넓은 화면(md 이상)의 왼쪽 사이드바 실효 폭(--app-sidebar-width)은 셸의 data-nav-rail 속성 하나로 계산해
+   사이드바·루트 미니 플레이어·수업 도구 아래 막대가 같은 폭을 쓰게 한다. */
 :root {
   --app-topbar-height: calc(3.25rem + env(safe-area-inset-top));
+  --app-sidebar-width: 0px;
 }
 @media (min-width: 48rem) {
   :root {
     --app-topbar-height: 0px;
+  }
+  body {
+    --app-sidebar-width: 15rem;
+  }
+  body:has([data-nav-rail="collapsed"]) {
+    --app-sidebar-width: 4rem;
   }
 }
 /* 문서 편집 중(좁은 화면): 화면에 고정한 서식 줄(44px)이 본문 끝을 가리지 않게 아래 여백을 둔다. keyboard-inset.ts가 표시한다. */

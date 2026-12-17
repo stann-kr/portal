@@ -13,6 +13,7 @@ import { ThemeModeMenuGroup } from "@/components/theme/ThemeModeMenuGroup";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ADMIN_OPERATIONS_HREF } from "./navigation";
+import { RailTooltip } from "./RailTooltip";
 
 type MenuChoice = "drafts" | "notifications" | "password" | "delete" | "logout";
 
@@ -30,6 +31,8 @@ export function AccountMenu({
   canDeleteAccount,
   isAdmin,
   size = "md",
+  avatarInitial,
+  tooltipLabel,
 }: {
   ownerId: string;
   /** 비밀번호 변경 form의 암호 관리자용 사용자 이름. */
@@ -37,8 +40,12 @@ export function AccountMenu({
   canDeleteAccount: boolean;
   /** 알림 설정의 "받는 알림" 안내를 역할에 맞춘다. */
   isAdmin: boolean;
-  /** md: 데스크톱 32×32, touch: 모바일 서랍 44×44 */
-  size?: "md" | "touch";
+  /** md: 데스크톱 32×32, touch: 모바일 서랍 44×44, rail: 아이콘 레일 44×44 */
+  size?: "md" | "touch" | "rail";
+  /** 레일 모드에서 버튼 안에 표시할 계정 이니셜. */
+  avatarInitial?: string;
+  /** 레일 모드 툴팁 이름(기본 "계정 메뉴"). */
+  tooltipLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -72,30 +79,43 @@ export function AccountMenu({
   return (
     <>
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
-        <DropdownMenu.Trigger asChild>
-          <button
-            ref={triggerRef}
-            type="button"
-            aria-label={logout.pending ? "계정 메뉴, 로그아웃 중" : "계정 메뉴"}
-            aria-busy={logout.pending || undefined}
-            className={cn(
-              "flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-selected data-[state=open]:text-foreground",
-              size === "touch" ? "size-11 rounded-touch" : "size-11 rounded-md fine-hover:size-8",
-            )}
-          >
-            {/* 메뉴가 닫힌 뒤에도 로그아웃을 기다리는 중임을 같은 자리의 회전 표시로 보인다. */}
-            {logout.pending ? (
-              <ButtonSpinner className={size === "touch" ? "size-[18px]" : "size-4"} />
-            ) : (
-              <Ellipsis className={size === "touch" ? "size-[18px]" : "size-4"} aria-hidden="true" />
-            )}
-          </button>
-        </DropdownMenu.Trigger>
+        <RailTooltip enabled={size === "rail"} suppressed={open} label={tooltipLabel ?? "계정 메뉴"}>
+          <DropdownMenu.Trigger asChild>
+            <button
+              ref={triggerRef}
+              type="button"
+              aria-label={logout.pending ? "계정 메뉴, 로그아웃 중" : "계정 메뉴"}
+              aria-busy={logout.pending || undefined}
+              className={cn(
+                "flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-selected data-[state=open]:text-foreground",
+                size === "touch"
+                  ? "size-11 rounded-touch"
+                  : size === "rail"
+                    ? "size-11"
+                    : "size-11 rounded-md fine-hover:size-8",
+              )}
+            >
+              {/* 메뉴가 닫힌 뒤에도 로그아웃을 기다리는 중임을 같은 자리의 회전 표시로 보인다. */}
+              {logout.pending ? (
+                <ButtonSpinner className={size === "md" ? "size-4" : "size-[18px]"} />
+              ) : size === "rail" && avatarInitial ? (
+                <span
+                  aria-hidden="true"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-secondary-foreground"
+                >
+                  {avatarInitial}
+                </span>
+              ) : (
+                <Ellipsis className={size === "md" ? "size-4" : "size-[18px]"} aria-hidden="true" />
+              )}
+            </button>
+          </DropdownMenu.Trigger>
+        </RailTooltip>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            side="top"
-            align={size === "touch" ? "end" : "start"}
-            sideOffset={6}
+            side={size === "rail" ? "right" : "top"}
+            align={size === "touch" || size === "rail" ? "end" : "start"}
+            sideOffset={size === "rail" ? 8 : 6}
             collisionPadding={12}
             onCloseAutoFocus={handleCloseAutoFocus}
             style={{ zIndex: "var(--z-dropdown)" }}

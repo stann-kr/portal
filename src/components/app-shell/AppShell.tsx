@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { LOADING_ROLE_HEADER } from "@/lib/loading-role";
 import { LoadingRoleProvider } from "./LoadingRole";
 import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
@@ -12,6 +12,8 @@ import { resolveGuideViewerAccess } from "@/lib/guide-access";
 import { queryAdminWorkCount } from "@/lib/student-roster";
 import { AppShellSkeleton } from "./AppShellSkeleton";
 import { AppSidebar } from "./AppSidebar";
+import { PanelPreferencesProvider } from "./PanelPreferencesProvider";
+import { readPanelPreferences } from "./panel-preferences";
 
 /**
  * 로그인한 화면의 공통 골격: 왼쪽 사이드바(좁은 화면은 위쪽 막대와 메뉴 서랍)와 그 옆의 화면 영역.
@@ -24,13 +26,17 @@ import { AppSidebar } from "./AppSidebar";
  * 이미 보인 경계를 fallback으로 되돌리지 않으므로 이 스켈레톤은 첫 진입에만 보인다.
  */
 export async function AppShell({ children }: { children: ReactNode }) {
-  const loadingRole = (await headers()).get(LOADING_ROLE_HEADER) === "admin" ? "admin" : "student";
+  const [headerStore, cookieStore] = await Promise.all([headers(), cookies()]);
+  const loadingRole = headerStore.get(LOADING_ROLE_HEADER) === "admin" ? "admin" : "student";
+  const initialPreferences = readPanelPreferences(cookieStore);
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground md:flex-row">
-      <Suspense fallback={<AppShellSkeleton role={loadingRole} />}>
-        <AuthenticatedShell>{children}</AuthenticatedShell>
-      </Suspense>
-    </div>
+    <PanelPreferencesProvider initial={initialPreferences}>
+      <div className="flex min-h-[100dvh] flex-col bg-background text-foreground md:flex-row">
+        <Suspense fallback={<AppShellSkeleton role={loadingRole} />}>
+          <AuthenticatedShell>{children}</AuthenticatedShell>
+        </Suspense>
+      </div>
+    </PanelPreferencesProvider>
   );
 }
 

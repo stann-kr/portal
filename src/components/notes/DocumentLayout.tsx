@@ -5,14 +5,26 @@ import { cn } from "@/lib/utils";
 import { NoteDocumentBody, NoteProperties, NoteProperty } from "./NoteDocumentChrome";
 
 /** 계정과 문서 확인을 마친 뒤에만 실제 수업 도구와 녹음·편집 상태를 연결한다. */
-export function LessonColumns({ children, contentRef, tools }: {
+export function LessonColumns({
+  children,
+  contentRef,
+  tools,
+  liveBarVisible = Boolean(tools),
+  contentInert = false,
+}: {
   children: ReactNode;
   contentRef?: Ref<HTMLDivElement>;
   tools?: ReactNode;
+  liveBarVisible?: boolean;
+  contentInert?: boolean;
 }) {
   return (
     <div className="xl:flex xl:items-start">
-      <div ref={contentRef} className={cn("min-w-0 xl:flex-1", tools && "max-xl:pb-[var(--lesson-live-height)]")}>
+      <div
+        ref={contentRef}
+        inert={contentInert || undefined}
+        className={cn("min-w-0 xl:flex-1", liveBarVisible && "max-xl:pb-[var(--lesson-live-height)]")}
+      >
         {children}
       </div>
       {tools}

@@ -93,3 +93,24 @@ test("미니 플레이어가 있으면 수업 노트의 아래 수업 막대·�
   assert.match(read("src/components/notes/DocumentLayout.tsx"), /max-xl:pb-\[var\(--lesson-live-height\)\]/u);
   assert.match(read("src/components/lesson/InstructorLessonPanel.tsx"), /xl:h-\[calc\(100dvh-var\(--mini-player-offset,0px\)\)\]/u);
 });
+
+test("넓은 화면 왼쪽 레일 폭은 --app-sidebar-width 하나로 사이드바·미니 플레이어·수업 막대가 공유하고, 녹음 칸 우측 여백은 --lesson-panel-width를 따른다", () => {
+  const globals = read("src/app/globals.css");
+  assert.match(globals, /--app-sidebar-width:\s*0px;/u);
+  assert.match(globals, /body\s*\{\s*--app-sidebar-width:\s*15rem;/u);
+  assert.match(globals, /body:has\(\[data-nav-rail="collapsed"\]\)\s*\{\s*--app-sidebar-width:\s*4rem;/u);
+
+  const playerCss = read("src/components/player/player.css");
+  const playerRules = playerCss.replace(/\/\*[\s\S]*?\*\//gu, "");
+  assert.doesNotMatch(playerRules, /\b15rem\b/u);
+  assert.match(playerCss, /\.mini-player\s*\{\s*left:\s*calc\(var\(--app-sidebar-width\)\s*\+\s*env\(safe-area-inset-left\)\);/u);
+  assert.match(playerCss, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.mini-player\s*\{\s*transition: none;/u);
+
+  const panel = read("src/components/lesson/InstructorLessonPanel.tsx");
+  assert.doesNotMatch(panel, /\bmd:left-60\b/u);
+  assert.match(panel, /md:left-\[calc\(var\(--app-sidebar-width\)\+env\(safe-area-inset-left\)\)\]/u);
+
+  const frame = read("src/components/notes/NoteLessonFrame.tsx");
+  assert.match(frame, /"--lesson-panel-width":\s*desktopFolded \? "0px" : "340px"/u);
+  assert.match(frame, /xl:pr-\[calc\(1\.25rem\+var\(--lesson-panel-width\)\)\]/u);
+});
