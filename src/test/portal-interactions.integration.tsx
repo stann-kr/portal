@@ -530,6 +530,12 @@ async function escape() {
   await settle();
 }
 
+function feedbackField(name: "content" | "timeMarker"): HTMLInputElement {
+  const field = browser.document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+  assert.ok(field);
+  return field;
+}
+
 async function fill(id: string, value: string) {
   const input = browser.document.getElementById(id) ?? browser.document.querySelector(`input[name="${id}"]`);
   assert.ok(input instanceof browser.HTMLInputElement);
@@ -2977,11 +2983,11 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
   context.after(() => { saveFeedback = async () => ({}); });
   const screen = () => <TimelineFeedback assignmentId="assignment" actorId="admin-1" feedbackList={[]} isAdmin onRefresh={() => { refreshes++; }} />;
   const root = await render(context, screen());
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "전환 지점에서 저음을 천천히 교환해 주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "전환 지점에서 저음을 천천히 교환해 주세요.");
   await press("추가");
-  assert.equal((browser.document.getElementById("feedback-time-marker") as unknown as HTMLInputElement).value, "01:30");
-  assert.match((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, /저음을/);
+  assert.equal(feedbackField("timeMarker").value, "01:30");
+  assert.match(feedbackField("content").value, /저음을/);
   assert.equal(refreshes, 0);
   assert.ok(operationIds[0]);
   await act(async () => root.render(<div />));
@@ -2992,10 +2998,10 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
   saveFeedback = async (_id, _previous, data) => { operationIds.push(data.get("operationId")); return { success: true }; };
   await press("추가");
   assert.deepEqual(operationIds, [operationIds[0], operationIds[0], operationIds[0]], "실패·remount 후 재시도는 같은 제출이다");
-  assert.equal((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, "");
+  assert.equal(feedbackField("content").value, "");
   assert.equal(refreshes, 1);
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "전환 지점에서 저음을 천천히 교환해 주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "전환 지점에서 저음을 천천히 교환해 주세요.");
   await press("추가");
   assert.notEqual(operationIds[3], operationIds[0], "성공 뒤 의도적인 새 피드백은 새 제출이다");
 });
@@ -3009,7 +3015,7 @@ test("feedback time can be filled from the current playback position", async (co
   position = 2715.9;
   await press("현재 위치");
   assert.equal(inputValue("timeMarker"), "45:15", "초 단위 내림으로 MM:SS를 채운다");
-  assert.equal(browser.document.activeElement?.id, "feedback-content", "이어서 피드백 내용을 입력한다");
+  assert.equal(browser.document.activeElement, feedbackField("content"), "이어서 피드백 내용을 입력한다");
   assert.equal(browser.document.querySelector('[role="alert"]'), null);
 });
 
@@ -3034,7 +3040,7 @@ test("과제 믹스를 들으며 시점만 찍어 두고, 나중에 고른 시�
   position = 30;
   // 입력 칸에 있어도 Option+M으로 찍는다.
   await act(async () => {
-    browser.document.getElementById("feedback-content")!.dispatchEvent(
+    feedbackField("content").dispatchEvent(
       new browser.KeyboardEvent("keydown", { code: "KeyM", key: "µ", altKey: true, bubbles: true }),
     );
   });
@@ -3053,8 +3059,8 @@ test("과제 믹스를 들으며 시점만 찍어 두고, 나중에 고른 시�
   await press("01:23 시점으로 피드백 쓰기");
   assert.equal(inputValue("timeMarker"), "01:23");
   assert.deepEqual(seeks, [83], "고른 시점부터 다시 들을 수 있다");
-  assert.equal(browser.document.activeElement?.id, "feedback-content");
-  await fill("feedback-content", "여기서 하이를 너무 빨리 열었어요.");
+  assert.equal(browser.document.activeElement, feedbackField("content"));
+  await fill(feedbackField("content").id, "여기서 하이를 너무 빨리 열었어요.");
   await press("추가");
   assert.deepEqual(chips(), ["00:30"], "쓴 시점은 목록에서 빠진다");
   await press("00:30 찍어 둔 시점 지우기");
@@ -3199,8 +3205,8 @@ test("feedback draft survives leaving the assignment before submitting", async (
   browser.localStorage.clear();
   const screen = (actorId = "admin-1", assignmentId = "feedback-draft-assignment") => <TimelineFeedback assignmentId={assignmentId} actorId={actorId} feedbackList={[]} isAdmin />;
   const root = await render(context, screen());
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "다음 전환에서는 저음을 천천히 바꿔주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "다음 전환에서는 저음을 천천히 바꿔주세요.");
   await act(async () => root.render(<div />));
   await act(async () => root.render(screen("admin-2")));
   await settle();
@@ -3210,8 +3216,8 @@ test("feedback draft survives leaving the assignment before submitting", async (
   assert.equal(inputValue("content"), "");
   await act(async () => root.render(screen()));
   await settle();
-  assert.equal((browser.document.getElementById("feedback-time-marker") as unknown as HTMLInputElement).value, "01:30");
-  assert.match((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, /저음을/);
+  assert.equal(feedbackField("timeMarker").value, "01:30");
+  assert.match(feedbackField("content").value, /저음을/);
   saveFeedback = async () => ({ success: true });
   context.after(() => { saveFeedback = async () => ({}); });
   await press("추가");
@@ -8624,4 +8630,33 @@ test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하�
   assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) h1")?.textContent, "업무함");
   assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]'), original);
   assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label="일정"]').length, 1);
+});
+
+
+test("나란한 제출의 피드백 위치 버튼·레이블·입력이 각각 자기 폼을 가리킨다", async (context) => {
+  const { TimelineFeedback } = await import("@/components/feedback/TimelineFeedback");
+  await render(context, <>{[20, 55].map((position) =>
+    <section key={position} aria-label={String(position)}>
+      <TimelineFeedback assignmentId={`submission-${position}`} actorId="admin-1" feedbackList={[]} isAdmin
+        readPlaybackPosition={async () => position} />
+    </section>,
+  )}</>);
+  const [first, second] = [...browser.document.querySelectorAll<HTMLElement>('section[aria-label="20"], section[aria-label="55"]')].map((section) => {
+    const input = section.querySelector<HTMLInputElement>('input[name="content"]')!;
+    const marker = section.querySelector<HTMLInputElement>('input[name="timeMarker"]')!;
+    const button = [...section.querySelectorAll("button")].find((item) => item.textContent === "현재 위치")!;
+    assert.equal(section.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)?.control, input);
+    assert.ok(button);
+    return { input, marker, button };
+  });
+  assert.ok(first && second);
+  assert.notEqual(first.input.id, second.input.id);
+  await fill(first.input.id, "첫째 학생 피드백");
+  await act(async () => second.button.click());
+  await settle();
+  assert.equal(browser.document.activeElement, second.input);
+  assert.equal(second.marker.value, "00:55");
+  assert.equal(first.marker.value, "");
+  assert.equal(second.input.value, "");
+  assert.equal(first.input.value, "첫째 학생 피드백");
 });
