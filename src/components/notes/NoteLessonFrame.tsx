@@ -10,6 +10,7 @@ import { RecordingDock } from "@/components/lesson/RecordingDock";
 import { cn } from "@/lib/utils";
 import { LessonToolsButton, type LessonToolsHeaderStatus } from "./LessonToolsButton";
 import { LessonColumns } from "./DocumentLayout";
+import { Button } from "@/components/ui/button";
 
 /** 관리자 화면에서만 서버가 넘기는 수업 도구 값. 노트 id와 열림·접기 상태는 화면이 정한다. */
 export type NoteInstructorTools = Omit<
@@ -97,14 +98,15 @@ export function NoteLessonFrame({
   // 좁은·중간 화면 서랍 열림과 하단 라이브 막대 접기는 화면 진입마다 초기화하며 기기 쿠키에 쓰지 않는다.
   const [drawerOpen, setDrawerOpen] = useState(false);
   const tab = useTabLocation();
+  const lessonSelected = tab?.noteLesson?.selected ?? true;
   const foreground = tab?.visible ?? tab?.active ?? true;
   if (!foreground && drawerOpen) setDrawerOpen(false);
   const [liveBarFolded, setLiveBarFolded] = useState(false);
   const [toolsStatus, setToolsStatus] = useState<LessonToolsHeaderStatus>({ timerRunning: false, memoFailed: false });
   const viewportIsXl = useSyncExternalStore(subscribeIsXl, readIsXl, readIsXlServer);
   const paneSplit = usePaneControls()?.split ?? false;
-  const isXl = viewportIsXl && !paneSplit;
-  const liveBarHidden = liveBarFolded || paneSplit;
+  const isXl = viewportIsXl && !paneSplit && lessonSelected;
+  const liveBarHidden = liveBarFolded || paneSplit || !lessonSelected;
   const panelId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -163,9 +165,9 @@ export function NoteLessonFrame({
 
   const panelVisible = foreground && (isXl ? !desktopFolded : drawerOpen);
   const drawerBlocking = foreground && hasTools && !isXl && drawerOpen;
-  const frameStyle = { "--lesson-panel-width": desktopFolded || paneSplit ? "0px" : "340px" } as CSSProperties;
+  const frameStyle = { "--lesson-panel-width": desktopFolded || paneSplit || !lessonSelected ? "0px" : "340px" } as CSSProperties;
 
-  const toolsButton: NoteLessonToolsButton = (size) => instructor ? (
+  const toolsButton: NoteLessonToolsButton = (size) => instructor && lessonSelected ? (
     <LessonToolsButton
       ref={size === "touch" ? touchButtonRef : smButtonRef}
       size={size}
@@ -174,6 +176,10 @@ export function NoteLessonFrame({
       status={toolsStatus}
       onToggle={() => handleToggle(size)}
     />
+  ) : instructor && tab?.noteLesson ? (
+    <Button type="button" size="sm" variant="ghost" className="min-h-11 shrink-0"
+      title={toolsStatus.timerRunning ? "이 노트의 타이머가 진행 중입니다." : undefined}
+      onClick={tab.noteLesson.select}>이 노트에서 수업</Button>
   ) : null;
 
   return (
@@ -198,6 +204,7 @@ export function NoteLessonFrame({
             desktopFolded={desktopFolded}
             isXl={isXl}
             paneSplit={paneSplit}
+            lessonSelected={lessonSelected}
             liveBarFolded={liveBarHidden}
             onClose={() => setDrawerOpen(false)}
             onOpen={() => {

@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getGuidePageHistory } from "@/lib/actions/guide";
@@ -34,7 +35,7 @@ export default async function GuidePageHistoryPage({ params }: { params: Promise
   const { page, revisions } = history;
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="guide-history" backHref={guidePagePath(page.id)}
       subtitle={<>{page.title} · 현재 <span className="font-mono">{page.version}</span>판</>}
     >
@@ -68,5 +69,12 @@ export default async function GuidePageHistoryPage({ params }: { params: Promise
         </RecordList>
       )}
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/guide/${encodeURIComponent(pageId)}/history`}
+      title="가이드 변경 이력" skeleton="guide-history" readAt={now}>
+      {body}
+    </WorkPage>
   );
 }

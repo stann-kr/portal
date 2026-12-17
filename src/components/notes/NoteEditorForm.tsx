@@ -233,7 +233,8 @@ function BudgetedNoteEditor({ budget, foreground, content }: {
 }) {
   const id = useId();
   const admission = useSyncExternalStore(budget.subscribe, () => budget.read(id), () => "waiting");
-  useLayoutEffect(() => budget.register(id), [budget, id]);
+  const resource = formatCollabDocKey({ kind: "note", id: content.roomNoteId });
+  useLayoutEffect(() => budget.register(id, resource), [budget, id, resource]);
   useLayoutEffect(() => { budget.foreground(id, foreground); }, [budget, foreground, id]);
   const registerParkingSave = useCallback((save: () => Promise<boolean>) => budget.setSave(id, save), [budget, id]);
   if (admission === "mounted") return <NoteEditorFormContent {...content} registerParkingSave={registerParkingSave} />;
@@ -271,6 +272,8 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const registerPrimary = useContext(NoteResourceOwners)?.registerPrimary;
   const tab = useTabLocation();
   const foreground = (tab?.visible ?? tab?.active ?? true) && !panelLayout?.background;
+  const promoteNote = tab?.promoteNote;
+  const [workDocument] = useState<true | undefined>(() => tab?.documentEditing ? true : undefined);
   useLayoutEffect(() => {
     if (secondary || !roomNoteId) return;
     return registerPrimary?.(roomNoteId, () => {
@@ -281,9 +284,9 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const roomKey = roomNoteId ? formatCollabDocKey({ kind: "note", id: roomNoteId }) : null;
   const collabRequest = useMemo<CollabTokenRequest | null>(() => {
     if (!roomKey) return null;
-    if (note) return secondary ? { key: roomKey, notePane: true } : { key: roomKey };
-    return create ? { createNote: { operationId: createOperationId, studentId: create.studentId } } : null;
-  }, [create, createOperationId, note, roomKey, secondary]);
+    if (note) return secondary ? { key: roomKey, notePane: true } : { key: roomKey, workDocument };
+    return create ? { createNote: { operationId: createOperationId, studentId: create.studentId }, workDocument } : null;
+  }, [create, createOperationId, note, roomKey, secondary, workDocument]);
 
   const initialDefaultDate = create ? resolveNoteCreateDefaultDate(create.defaultDate, new Date()) : "";
   const initialTitle = note?.title ?? create?.defaultTitle ?? "";
@@ -469,9 +472,9 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       forgetNewNoteOperationId(actorId, create.studentId);
       // state를 null로 넘겨야 Next가 내부 상태를 복사하고 router의 현재 주소(usePathname)도 함께 맞춘다.
       // 앱 안 이동으로 이미 다른 화면이면 그 화면의 주소를 노트 주소로 바꾸지 않는다(노트는 만들어졌고 목록에는 알린다).
-      if (mountedRef.current) {
-        window.history.replaceState(null, "", `/dashboard/notes/${createdId}?returnTo=${encodeURIComponent(create.returnTo)}`);
-      }
+      const href = `/dashboard/notes/${encodeURIComponent(createdId)}?returnTo=${encodeURIComponent(create.returnTo)}`;
+      if (mountedRef.current && promoteNote) promoteNote(createdId, href);
+      else if (mountedRef.current) window.history.replaceState(null, "", href);
       if (state.note) {
         publishHeadVersion(state.note.version);
         onSavedRef.current?.({
@@ -489,7 +492,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       if (head) headVersionRef.current = head.version;
       return runUpdate(createdId, snapshot);
     },
-    [actorId, create, createOperationId, publishHeadVersion, runUpdate],
+    [actorId, create, createOperationId, promoteNote, publishHeadVersion, runUpdate],
   );
 
   const writable = !readOnly && collab.ready && (collab.status === "connected" || collab.status === "solo");
@@ -605,7 +608,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
 
   const focusedBodyRef = useRef(false);
   useEffect(() => {
-    if (!foreground || !focusBodyEnd || !collab.ready || focusedBodyRef.current) return;
+    if (!foreground || (tab && !tab.isCurrent()) || !focusBodyEnd || !collab.ready || focusedBodyRef.current) return;
     // 편집기 DOM은 room이 준비된 뒤에 생긴다.
     let attempts = 0;
     const timer = window.setInterval(() => {
@@ -627,18 +630,18 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     }, 50);
     return () => window.clearInterval(timer);
-  }, [collab.ready, focusBodyEnd, foreground]);
+  }, [collab.ready, focusBodyEnd, foreground, tab]);
   // 가이드 화면의 "넣고 노트 열기"로 넘어온 인용(주소의 일회용 token). 문서 페이지에서만 한 번 꺼내 편집기에 넘긴다.
   const [pendingGuideQuote, setPendingGuideQuote] = useState<string | null>(null);
   useEffect(() => {
-    if (!documentLayout || !foreground) return;
+    if (!documentLayout || !foreground || (tab && !tab.isCurrent())) return;
     const token = new URL(tab?.href ?? window.location.href, window.location.origin).searchParams.get(GUIDE_QUOTE_PARAM);
     if (!token) return;
     const html = takeGuideQuote(token);
     stripGuideQuoteParam();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 이 탭의 sessionStorage 보관은 mount 뒤에만 꺼낼 수 있다(꺼내면 지운다).
     if (html) setPendingGuideQuote(html);
-  }, [documentLayout, foreground, tab?.href]);
+  }, [documentLayout, foreground, tab]);
   const clearPendingGuideQuote = useCallback(() => setPendingGuideQuote(null), []);
   const guideQuoteTarget = useMemo<GuideQuotePickerTarget | null>(
     () => secondary ? null : (noteId ? { kind: "note", noteId } : guideQuoteSpace),

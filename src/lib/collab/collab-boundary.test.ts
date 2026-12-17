@@ -258,6 +258,27 @@ test("보조 노트 토큰은 관리자와 활성 학생의 개인 노트만 허
   assert.equal((await fetchToken({ key: input.key })).mode, "write");
 });
 
+test("작업 탭 문서와 기존 보조 노트는 토큰 갱신 때 각자의 스위치만 따른다", async () => {
+  for (const workEnabled of [true, false]) {
+    const handler = createCollabTokenHandler({
+      loaders: loaders(), getSecret: () => SECRET, isCollabAvailable: () => true,
+      isNotePaneEnabled: () => !workEnabled, isWorkDocumentEnabled: () => workEnabled,
+      getActor: async () => ({ ...admin, displayName: "관리자" }),
+    });
+    const getMode = async (flags: { workDocument?: boolean; notePane?: boolean }) => {
+      const response = await handler(new Request("https://portal.test/api/collab/token", {
+        method: "POST", body: JSON.stringify({ key: "note:mine", renew: true, ...flags }),
+      }));
+      assert.equal(response.status, 200);
+      const body: { token: string } = await response.json();
+      return (await verifyCollabToken(body.token, "note:mine", SECRET))?.m;
+    };
+    assert.equal(await getMode({}), "write");
+    assert.equal(await getMode({ workDocument: true }), workEnabled ? "write" : "read");
+    assert.equal(await getMode({ notePane: true }), workEnabled ? "read" : "write");
+  }
+});
+
 type FakeStub = { requests: Request[]; fetch(input: string | Request): Promise<Response> };
 function fakeNamespace() {
   const stub: FakeStub = {

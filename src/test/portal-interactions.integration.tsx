@@ -8311,6 +8311,49 @@ test("빈 작업 막대를 그리지 않고 정원 초과 뒤 탭을 닫으면 �
   assert.equal(routerPushes.at(-1), "/dashboard/qna");
 });
 
+test("숨은 새 노트의 첫 저장은 그 탭만 정식 ID로 맞추고 같은 편집기를 유지한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  const previous = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", previous));
+  const compose = "/dashboard/admin/students/student-a/notes/new";
+  const guide = "/dashboard/guide";
+  const note = "/dashboard/notes/derived-note";
+  let acknowledge: (() => void) | undefined;
+  function Draft() {
+    const tab = useTabLocation();
+    React.useLayoutEffect(() => {
+      acknowledge = () => tab?.promoteNote?.("derived-note", note);
+    }, [tab]);
+    return <input aria-label="새 노트 입력" />;
+  }
+  function screen(pathname: string) {
+    const creating = pathname === compose;
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="work-author">
+      <RouteEntry route={{ kind: "page", pathname, title: creating ? "새 노트" : "가이드", actorId: "work-author",
+        readAt: 1, skeleton: creating ? "new-note" : "guide-page", body: creating ? <Draft /> : <h1>가이드</h1> }} />
+    </PaneHost></>;
+  }
+  browser.history.replaceState(null, "", compose);
+  const root = await render(context, screen(compose));
+  await settle();
+  const input = browser.document.querySelector('[aria-label="새 노트 입력"]');
+  assert.ok(input instanceof browser.HTMLInputElement);
+  input.value = "첫 저장 이후에도 남는 입력";
+  browser.history.replaceState(null, "", guide);
+  await act(async () => root.render(screen(guide)));
+  await settle();
+  assert.ok(input.closest("[hidden]"));
+  assert.ok(acknowledge);
+  await act(async () => acknowledge?.());
+  assert.equal(browser.location.pathname, guide);
+  assert.equal(browser.document.querySelector('[aria-label="새 노트 입력"]'), input);
+  assert.equal(input.value, "첫 저장 이후에도 남는 입력");
+  await press("새 노트");
+  assert.equal(routerReplacements.at(-1), note);
+});
+
 test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 않는다", async (context) => {
   const { MobileTopBar } = await import("@/components/app-shell/AppSidebar");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");

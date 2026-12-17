@@ -14,7 +14,6 @@ import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { getPostCollabSeed, updatePostContent } from "@/lib/actions/posts";
 import { COLLAB_EPOCH_FIELD } from "@/lib/collab/protocol";
-import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { CREATION_OPERATION_FIELD, createCreationOperationId } from "@/lib/creation-operation";
 import {
   createDocumentSnapshotFingerprint,
@@ -23,7 +22,7 @@ import {
 import { POST_BASE_REVISION_FIELD } from "@/lib/post-continuity";
 import { classifyMixsetMedia, MIXSET_LINK_FIELD, normalizeMixsetLinkUrl } from "@/lib/community-mixset-media";
 import { isImplicitSubmitEnter } from "@/components/community/empty-title-enter";
-import { useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
+import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { COLLAB_FRAGMENT, COLLAB_META } from "@/lib/collab/client/seed";
 import { canonicalCollabHtml, collabDocHtml } from "@/lib/collab/client/doc-html";
 import type * as Y from "yjs";
@@ -135,7 +134,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   const titleErrorId = useId();
   const linkFieldId = useId();
   const visibleTitleError = title.trim() ? "" : titleError;
-  useBusyNavigationGuard(isPending || isReverting || isEditorUploading);
+  useCollabDraftBusy(isPending || isReverting || isEditorUploading, draft.setParkingBlocked);
 
   useEffect(() => {
     onBusyChange?.(isPending || isReverting || isEditorUploading);

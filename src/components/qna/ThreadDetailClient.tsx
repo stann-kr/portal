@@ -28,7 +28,7 @@ import { QnaReplyEditForm } from "./QnaReplyEditForm";
 import { AttachmentField } from "./AttachmentField";
 import { MobileMoreMenu, type MobileMoreMenuItem } from "@/components/ui/mobile-more-menu";
 import { QnaStatusLabel } from "./qna-display";
-import { useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
+import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { describeCollabStatus, isCollabEditorPending } from "@/lib/collab/client/collab-status";
 import { useEditorExtensions } from "@/components/editor/useEditorExtensions";
 import { CollabPresence } from "@/components/editor/CollabPresence";
@@ -42,7 +42,6 @@ import {
 import type { QnaStatus } from "@/db/schema";
 import type { MediaAttachmentKind } from "@/lib/media-lifecycle";
 import { isRichTextEmpty } from "@/lib/rich-text";
-import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
 import { CREATION_OPERATION_FIELD, createCreationOperationId } from "@/lib/creation-operation";
 import { CreationConflictActions } from "@/components/editor/CreationConflictActions";
@@ -176,7 +175,7 @@ function ThreadDetailContent({
     }
   }, {});
   const isReplyFormBusy = isReplying || isUploading || isPending;
-  useBusyNavigationGuard(isReplyFormBusy);
+  useCollabDraftBusy(isReplyFormBusy || isEditorUploading, draft.setParkingBlocked);
 
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
   const handleReplySaveShortcut = useDocumentSaveShortcut({ disabled: !loaded, onSave: () => undefined });

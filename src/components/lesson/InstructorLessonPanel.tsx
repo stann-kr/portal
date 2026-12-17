@@ -53,6 +53,7 @@ export type InstructorLessonPanelProps = {
   isXl?: boolean;
   /** 지난 노트를 나란히 볼 때는 넓은 뷰포트에서도 서랍으로 연다. */
   paneSplit?: boolean;
+  lessonSelected?: boolean;
   /** 좁은·중간 화면 하단 라이브 막대를 접었는지. */
   liveBarFolded?: boolean;
   onClose: () => void;
@@ -148,6 +149,7 @@ export function InstructorLessonPanel({
   desktopFolded = false,
   isXl = true,
   paneSplit = false,
+  lessonSelected = true,
   liveBarFolded = false,
   onClose,
   onOpen,
@@ -328,6 +330,7 @@ export function InstructorLessonPanel({
   const focusNoteOnInsert = !drawerActive;
 
   const withEditor = (run: (target: NonNullable<typeof editor>) => void) => {
+    if (!lessonSelected) return;
     if (!editor || editor.isDestroyed) {
       setNotice("노트 편집기가 아직 준비되지 않았습니다.");
       return;
@@ -349,6 +352,7 @@ export function InstructorLessonPanel({
   const tag = (label: string) => withEditor((target) => insertLessonTag(target, label, { focus: focusNoteOnInsert }));
 
   const insertStampForTarget = (lockedTarget: LockedRangeTarget, text: string, isRangeCompletion = false) => {
+    if (!lessonSelected) return false;
     if (lockedTarget.kind === "memo") {
       // 닫힌 수업 도구나 접힌 메모·다른 메모 범위로 시점을 넣지 않으며, 비밀 메모용 입력이 공유 노트로 떨어지지도 않게 한다.
       if (!panelVisible || !memoOpen) {
@@ -389,6 +393,7 @@ export function InstructorLessonPanel({
   };
 
   const stamp = () => {
+    if (!lessonSelected) return;
     const target = stampTarget;
     if (target.kind === "memo") {
       if (!panelVisible || !memoOpen) {
@@ -406,6 +411,7 @@ export function InstructorLessonPanel({
   };
 
   const stampRange = () => {
+    if (!lessonSelected) return;
     if (activeRange === null) {
       const target = stampTarget;
       if (target.kind === "memo") {
@@ -458,7 +464,7 @@ export function InstructorLessonPanel({
   });
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
-      if (!active) return;
+      if (!active || !lessonSelected) return;
       const root = noteContainerRef.current;
       if (!(event.target instanceof Node) || !root?.contains(event.target) || root.closest("[inert]")) return;
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
@@ -479,7 +485,7 @@ export function InstructorLessonPanel({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, [active, noteContainerRef]);
+  }, [active, lessonSelected, noteContainerRef]);
 
   const clock = timer.started ? (
     <span role="timer" aria-label="믹스 시간" className="inline-flex items-center gap-1.5 font-mono tabular-nums">
@@ -591,7 +597,7 @@ export function InstructorLessonPanel({
         <div className="flex items-center justify-between gap-2">
           <h2 id={headingId} className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
             <Lock className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            <span className="shrink-0">수업 도구</span>
+            <span className="shrink-0">{lessonSelected ? "수업 도구" : "비공개 메모"}</span>
             <span className="truncate text-xs font-normal text-muted-foreground">
               {isGroup ? `· 그룹레슨 · ${groupName}` : "· 나만 보기"}
             </span>
@@ -614,11 +620,11 @@ export function InstructorLessonPanel({
           ) : null}
         </div>
 
-        {noteId && studentAccess ? (
+        {lessonSelected && noteId && studentAccess ? (
           <NoteStudentAccessControl noteId={noteId} initialReadOnly={studentAccess.readOnly} isGroup={isGroup} />
         ) : null}
 
-        <section aria-label="지금 트랙" className="flex flex-col gap-3 bg-row p-3.5">
+        <section aria-label="지금 트랙" hidden={!lessonSelected} className={cn("flex-col gap-3 bg-row p-3.5", lessonSelected && "flex")}>
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="label-ko text-muted-foreground">지금</span>
@@ -663,12 +669,12 @@ export function InstructorLessonPanel({
           {notice ? <ErrorText role="status" className="text-xs">{notice}</ErrorText> : null}
         </section>
 
-        <section aria-labelledby={`${headingId}-tags`} className="flex flex-col gap-2">
+        <section aria-labelledby={`${headingId}-tags`} hidden={!lessonSelected} className={cn("flex-col gap-2", lessonSelected && "flex")}>
           <h3 id={`${headingId}-tags`} className="label-ko text-muted-foreground">빠른 태그 · 지금 쓰는 줄 앞에 붙습니다</h3>
           <div className="flex flex-wrap gap-1.5 touch:gap-2">{tagButtons("h-[30px]")}</div>
         </section>
 
-        <section aria-labelledby={`${headingId}-set`} className="flex flex-col gap-1.5">
+        <section aria-labelledby={`${headingId}-set`} hidden={!lessonSelected} className={cn("flex-col gap-1.5", lessonSelected && "flex")}>
           <div className="flex items-center justify-between">
             <h3 id={`${headingId}-set`} className="label-ko text-muted-foreground">세트 · <span className="tabular-nums">{structure.tracks.length}</span>곡</h3>
             <span className="inline-flex items-center gap-2.5 text-[11px] text-muted-foreground" aria-hidden="true">
@@ -721,6 +727,7 @@ export function InstructorLessonPanel({
         <section aria-label="보조 도구" className="flex flex-col gap-0.5">
           <button
             type="button"
+            hidden={!lessonSelected}
             aria-expanded={timerOpen}
             aria-controls={`${headingId}-timer`}
             onClick={() => setTimerOpen((value) => !value)}
@@ -733,7 +740,7 @@ export function InstructorLessonPanel({
               {timer.running ? "진행 중" : timer.started ? "일시정지" : "꺼짐"} · ⌥P
             </span>
           </button>
-          <div id={`${headingId}-timer`} hidden={!timerOpen} className="bg-background p-3">
+          <div id={`${headingId}-timer`} hidden={!lessonSelected || !timerOpen} className="bg-background p-3">
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="label-ko text-muted-foreground">믹스 시간</span>

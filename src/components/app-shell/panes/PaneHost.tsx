@@ -55,7 +55,7 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
@@ -63,6 +63,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   noteEditingEnabled?: boolean;
   workTabsEnabled?: boolean;
   workSplitEnabled?: boolean;
+  workDocumentsEnabled?: boolean;
+  workMemosEnabled?: boolean;
   workTabSlot?: HTMLDivElement | null;
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
@@ -173,6 +175,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
   const workspace = useWorkspace({
     enabled: Boolean(enabled && workTabsEnabled), splitEnabled: workSplitEnabled, actorId, pathname, afterComposition, secondaryId: editingId,
+    documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled,
     canPark: (tab) => canPark.current(tab),
     composing: () => composing.current,
     ownsReference: (tab) => Boolean(referenceNoteId && (
@@ -208,6 +211,11 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const compactReference = openPane && !wide && showingReference;
   const split = openPane && wide;
   const canWorkSplit = !openPane && !secondaryRoute && splitBounds.available > 0;
+  const workspaceRef = useRef(workspace);
+  useLayoutEffect(() => { workspaceRef.current = workspace; }, [workspace]);
+  const openWorkBeside = useCallback((href: string, source?: import("../tabs/tab-state").TabId) => {
+    workspaceRef.current.launchBeside(href, canWorkSplit && Boolean(workSplitEnabled), source);
+  }, [canWorkSplit, workSplitEnabled]);
   const workSplit = Boolean(canWorkSplit && workspace.pair && !workspace.failed && !workspace.capacityBlocked &&
     (workspace.active ? workspace.pair.includes(workspace.active.id) : workspace.pendingResource));
   const layout = split ? "split" : compactReference ? "reference" : openPane ? "primary" : "single";
@@ -337,8 +345,9 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     return true;
   }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
-    () => enabled ? { activeOwner, memoOwner, recovery, split: split || workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
-    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
+    () => enabled ? { activeOwner, memoOwner, recovery, split: split || workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount,
+      workReferences: workDocumentsEnabled, workMemos: workMemosEnabled, openWorkBeside } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount, workDocumentsEnabled, workMemosEnabled, openWorkBeside],
   );
 
   const showPrimary = useCallback(() => {
@@ -372,8 +381,6 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, [afterComposition, editingId, guardReference]);
   const workNoteIds = useMemo(() => new Set(workspace.state.tabs.flatMap((tab) =>
     tab.resource.startsWith("note:") ? [tab.resource.slice(5)] : [])), [workspace.state.tabs]);
-  const workspaceRef = useRef(workspace);
-  useLayoutEffect(() => { workspaceRef.current = workspace; }, [workspace]);
   const focusWorkNote = useCallback((id: string) => {
     const instance = workspaceRef.current;
     const tab = instance.state.tabs.find((tab) => tab.resource === `note:${id}`);

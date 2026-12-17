@@ -83,8 +83,12 @@ type MemoEditorProps = {
 
 export function InstructorMemoEditor(props: MemoEditorProps) {
   const root = useRef<HTMLDivElement>(null);
+  const tab = useTabLocation();
   const ownerKey = JSON.stringify([props.actorId, memoScopeKey(props.scope)]);
-  const { state, ownsEditor } = useMemoEditorOwner(ownerKey, root, props.reveal);
+  const { state, ownsEditor } = useMemoEditorOwner(ownerKey, root, () => {
+    if (tab && !tab.active) tab.activate?.();
+    props.reveal?.();
+  });
   const initial = state.saved && state.saved.version >= props.initial.version ? state.saved : props.initial;
   return (
     <div ref={root} tabIndex={-1} data-private-memo-editor="" data-memo-scope={memoScopeKey(props.scope)} data-memo-label={props.label}>

@@ -19,6 +19,7 @@ export type CollabTokenHandlerDeps = {
   getSecret(): string | undefined;
   isCollabAvailable(): boolean;
   isNotePaneEnabled?(): boolean;
+  isWorkDocumentEnabled?(actor: CollabActor): boolean;
   /**
    * 권한 확인 뒤, room이 D1 lifecycle보다 뒤처졌으면(복원 commit 뒤 room 적용 전에 action이 끝남) 같은 문서에 복원을 다시 적용한다.
    * 실패해도 토큰은 준다(옛 lifecycle 저장은 거부되고 다음 발급이 다시 시도한다).
@@ -47,7 +48,9 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       return json({ error: "BAD_REQUEST" }, 400);
     }
     if (!body || typeof body !== "object") return json({ error: "BAD_REQUEST" }, 400);
-    const { key, createNote, renew, notePane } = body as { key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown };
+    const { key, createNote, renew, notePane, workDocument } = body as {
+      key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown; workDocument?: unknown;
+    };
     const result = await authorizeCollabRequest(actor, { key, createNote, notePane }, deps.loaders);
     if (!result.ok) {
       if (result.reason === "BAD_REQUEST") return json({ error: "BAD_REQUEST" }, 400);
@@ -56,7 +59,9 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       return json({ error: "NOT_FOUND_OR_FORBIDDEN" }, 403);
     }
     // 진입을 끄면 이미 열린 보조 room은 다음 발급 때 읽기 권한으로 내려간다.
-    const mode = notePane === true && deps.isNotePaneEnabled?.() === false ? "read" : result.mode;
+    const disabledPane = notePane === true && deps.isNotePaneEnabled?.() === false;
+    const disabledWorkDocument = workDocument === true && deps.isWorkDocumentEnabled?.(actor) === false;
+    const mode = disabledPane || disabledWorkDocument ? "read" : result.mode;
     const secret = deps.getSecret();
     if (!deps.isCollabAvailable() || !secret) {
       const response: CollabTokenResponse = {

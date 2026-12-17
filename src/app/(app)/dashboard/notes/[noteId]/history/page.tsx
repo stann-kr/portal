@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNoteHistory } from "@/lib/actions/privateNotes";
@@ -45,7 +46,7 @@ export default async function NoteHistoryPage({
   const noteHref = `/dashboard/notes/${noteId}?returnTo=${encodeURIComponent(returnTo)}`;
   const now = getRequestNow();
 
-  return (
+  const body = (
     <RecordPageFrame kind="note-history" backHref={noteHref}
       subtitle={<>{note.title} · 현재 <span className="font-mono">{note.version}</span>번 버전</>}
     >
@@ -75,5 +76,12 @@ export default async function NoteHistoryPage({
         ))}
       </RecordList>
     </RecordPageFrame>
+  );
+
+  return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/notes/${encodeURIComponent(noteId)}/history`}
+      title="노트 변경 이력" skeleton="note-history" readAt={now}>
+      {body}
+    </WorkPage>
   );
 }

@@ -4,12 +4,34 @@ export const RETAINED_TAB_LIMIT = 6;
 export const OPEN_TAB_LIMIT = 8;
 export const GUIDE_ROOT = "/dashboard/guide";
 export type TabId = `work-${number}`;
-export type TabKey = "guide" | "community" | "qna" | `note:${string}` | `post:${string}` | `thread:${string}`;
+export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-picker" | "new-post" |
+  `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
+  `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}`;
 
-export function workResource(pathname: string): TabKey | null {
-  const noteId = noteIdFromPath(pathname);
-  if (noteId) return `note:${noteId}`;
+export function workResource(pathname: string, { documents = false, memos = false } = {}): TabKey | null {
   const path = pathname.replace(/\/$/u, "");
+  if (memos && path === "/dashboard/admin/memos") return "memo-board";
+  if (memos) {
+    const memo = /^\/dashboard\/admin\/memos\/day\/(\d{4}-\d\d-\d\d)\/([^/]+)$/u.exec(path);
+    const studentId = decodeSegment(memo?.[2]);
+    if (memo && studentId) return `day-memo:${studentId}`;
+  }
+  if (documents) {
+    if (path === "/dashboard/admin/notes/new") return "new-note-picker";
+    if (path === "/community/new") return "new-post";
+    const draft = decodeSegment(/^\/dashboard\/admin\/students\/([^/]+)\/notes\/new$/u.exec(path)?.[1]);
+    if (draft) return `new-note:${draft}`;
+    const guide = decodeSegment(/^\/dashboard\/guide\/([^/]+)\/edit$/u.exec(path)?.[1]);
+    if (guide) return `guide-edit:${guide}`;
+    const snapshot = decodeSegment(/^\/dashboard\/notes\/([^/]+)\/snapshot$/u.exec(path)?.[1]);
+    if (snapshot) return `note:${snapshot}`;
+    const record = /^\/(community|dashboard\/(?:notes|guide|qna))\/(?:([^/]+)\/history|(trash))$/u.exec(path);
+    if (record?.[3]) return `trash:${record[1]}`;
+    const documentId = decodeSegment(record?.[2]);
+    if (record && documentId) return `history:${record[1]}:${documentId}`;
+  }
+  const noteId = noteIdFromPath(path);
+  if (noteId && noteId !== "trash" && !noteId.includes("/")) return `note:${noteId}`;
   if (path === GUIDE_ROOT || /^\/dashboard\/guide\/(?!trash$)[^/]+$/u.test(path)) return "guide";
   if (path === "/community") return "community";
   if (path === "/dashboard/qna") return "qna";
@@ -21,6 +43,18 @@ export function workResource(pathname: string): TabKey | null {
     } catch { return null; }
   }
   return null;
+}
+
+function decodeSegment(segment: string | undefined): string | null {
+  if (!segment) return null;
+  try {
+    const value = decodeURIComponent(segment);
+    return value.includes("/") ? null : value;
+  } catch { return null; }
+}
+
+export function isWorkNote(resource: TabKey) {
+  return resource.startsWith("note:") || resource.startsWith("new-note:");
 }
 
 export function sameWorkPath(first: string, second: string): boolean {

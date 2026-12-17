@@ -332,6 +332,8 @@ export function AppSidebar({
   noteEditingEnabled = false,
   workTabsEnabled = false,
   workSplitEnabled = false,
+  workDocumentsEnabled = false,
+  workMemosEnabled = false,
   pendingPage,
   children,
 }: {
@@ -350,6 +352,8 @@ export function AppSidebar({
   noteEditingEnabled?: boolean;
   workTabsEnabled?: boolean;
   workSplitEnabled?: boolean;
+  workDocumentsEnabled?: boolean;
+  workMemosEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
@@ -451,6 +455,8 @@ export function AppSidebar({
         noteEditingEnabled={noteEditingEnabled}
         workTabsEnabled={workTabsEnabled}
         workSplitEnabled={workSplitEnabled}
+        workDocumentsEnabled={workDocumentsEnabled}
+        workMemosEnabled={workMemosEnabled}
         workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}

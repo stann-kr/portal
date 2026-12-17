@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KEY_CLASS } from "@/components/ui/plate";
 import { getInstructorMemo, getRecentPaneMemoDates, type InstructorMemoScope, type InstructorMemoSnapshot, type NoteMemoContext } from "@/lib/actions/instructorMemos";
-import { validNoteMemoDate } from "@/lib/note-memo-date";
+import { adjacentNoteMemoDate } from "@/lib/note-memo-date";
 import { cn } from "@/lib/utils";
 import { InstructorMemoEditor } from "./InstructorMemoEditor";
 import { formatMemoDate } from "./memo-date";
@@ -21,13 +21,6 @@ export type DateMemoBinding = {
 };
 
 export type DateMemoTarget = { studentId: string | null; date: string };
-
-function adjacentDate(date: string, delta: number) {
-  const day = new Date(`${date}T12:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + delta);
-  const next = day.toISOString().slice(0, 10);
-  return validNoteMemoDate(next) ? next : date;
-}
 
 export function DateMemoPane({ actorId, binding, target, attached, visible, onTarget, reveal }: {
   actorId: string;
@@ -60,12 +53,12 @@ export function DateMemoPane({ actorId, binding, target, attached, visible, onTa
       {member ? <p className="break-words text-ui text-muted-foreground">{member.name} · 나만 보기</p> : null}
       <div className="flex flex-wrap items-center gap-2" aria-label="메모 날짜">
         <Button type="button" variant="ghost" size="icon" aria-label="전날" className="min-h-11 min-w-11"
-          onClick={() => onTarget({ ...target, date: adjacentDate(target.date, -1) })}>
+          onClick={() => onTarget({ ...target, date: adjacentNoteMemoDate(target.date, -1) })}>
           <ChevronLeft aria-hidden="true" />
         </Button>
         <time dateTime={target.date} className="min-w-0 text-ui tabular-nums">{formatMemoDate(target.date)}</time>
         <Button type="button" variant="ghost" size="icon" aria-label="다음 날" className="min-h-11 min-w-11"
-          onClick={() => onTarget({ ...target, date: adjacentDate(target.date, 1) })}>
+          onClick={() => onTarget({ ...target, date: adjacentNoteMemoDate(target.date, 1) })}>
           <ChevronRight aria-hidden="true" />
         </Button>
       </div>

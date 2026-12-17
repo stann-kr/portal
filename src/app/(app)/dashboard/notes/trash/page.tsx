@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -29,6 +31,7 @@ export default async function NoteTrashPage({
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
+  const { id: actorId, role } = session.user;
   const query = await searchParams;
   const studentId =
     session.user.role === "admin" ? query.studentId : session.user.id;
@@ -38,12 +41,17 @@ export default async function NoteTrashPage({
       : "/dashboard/student?section=workspace&view=all";
   const returnTo = safeReturnPath(query.returnTo, fallback);
 
+  const render = (body: ReactNode) => (
+    <WorkPage feature="documents" role={role} actorId={actorId} pathname="/dashboard/notes/trash"
+      title="노트 휴지통" skeleton="note-trash" readAt={getRequestNow()} params={query}>{body}</WorkPage>
+  );
+
   if (session.user.role === "admin" && query.groupId) {
     const trash = await getTrashedGroupNotes(query.groupId);
     if (!trash) notFound();
     const now = getRequestNow();
     const trashHref = groupTrashHref(trash.group.id, returnTo);
-    return (
+    return render(
       <RecordPageFrame
         kind="note-trash"
         backHref={returnTo}
@@ -91,7 +99,7 @@ export default async function NoteTrashPage({
   if (!studentId) {
     // 관리자 첫 화면: 학생은 학생 노트 화면에서 고르고, 그룹 노트는 여기서 그룹을 고른다(해제한 그룹 포함).
     const groups = session.user.role === "admin" ? await getTrashGroupChoices() : [];
-    return (
+    return render(
       <RecordPageFrame kind="note-trash" backHref={returnTo}>
         <NoteTrashChoice />
         {groups.length > 0 ? (
@@ -123,7 +131,7 @@ export default async function NoteTrashPage({
   const now = getRequestNow();
   const trashHref = `/dashboard/notes/trash?studentId=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`;
 
-  return (
+  return render(
     <RecordPageFrame kind="note-trash" backHref={returnTo}>
       {notes.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>

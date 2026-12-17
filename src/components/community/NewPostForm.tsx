@@ -14,6 +14,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, POST_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, BOARD_TYPES, ChannelLoading, MIXSET_MEDIA_MODES, type MixsetMediaMode } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { Music2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -22,10 +23,9 @@ import { CollabDraftStatus } from "@/components/editor/CollabDraftStatus";
 import { useEditorExtensions } from "@/components/editor/useEditorExtensions";
 import { createPost, type CreatePostState } from "@/lib/actions/posts";
 import { getCategories } from "@/lib/actions/categories";
-import { useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
+import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
 import { isRichTextEmpty } from "@/lib/rich-text";
-import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { CreationConflictActions } from "@/components/editor/CreationConflictActions";
 import { abandonMediaUpload } from "@/lib/actions/upload";
@@ -131,11 +131,12 @@ function NewPostFormContent({
   const contentInputRef = useRef<HTMLInputElement>(null);
   const handledPostIdRef = useRef<string | null>(null);
   const router = useProgressRouter();
+  const finishDraft = useTabLocation()?.finishDraft;
   // 등록에 성공하면 상세 화면으로 넘어갈 때까지 계속 막아 두 번 등록하지 않게 한다.
   const isRedirecting = Boolean(state.postId);
   const isFormBusy = isPending || isUploading || isRedirecting;
   // 등록에 성공한 뒤에는 이탈 막기를 풀어, 하드 이동(배포 버전 차이 등)에서 나가기 확인이 뜨거나 링크가 막히지 않게 한다.
-  useBusyNavigationGuard(isPending || isUploading);
+  useCollabDraftBusy(isPending || isUploading || isEditorUploading, draft.setParkingBlocked);
 
   const isLinkMode = boardType === "FEEDBACK" && mixsetMediaMode === "link";
   const isSubmitBlocked = !loaded || isFormBusy || isEditorUploading || !operationId;
@@ -163,7 +164,9 @@ function NewPostFormContent({
     }
     // 게시한 작성본은 모든 기기에서 비운다(제출 뒤 바뀐 입력이 있으면 남긴다).
     draft.clearSubmitted();
-    router.replace(`/community/${state.postId}?returnTo=${encodeURIComponent(returnTo)}`);
+    const href = `/community/${encodeURIComponent(state.postId)}?returnTo=${encodeURIComponent(returnTo)}`;
+    if (finishDraft) finishDraft(href);
+    else router.replace(href);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 게시 성공(postId)에만 반응한다.
   }, [state.postId]);
 

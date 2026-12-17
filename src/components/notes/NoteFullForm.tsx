@@ -9,7 +9,8 @@
 import type { NoteMemoDateState } from "@/components/lesson/DatedMemoSlot";
 import { useEffect, useState } from "react";
 import { NewNoteStrip } from "./DocumentLayout";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { FolderOpen } from "lucide-react";
 import { NoteBreadcrumb, NoteDocumentStrip, NoteGroupShareLine, NoteHistoryLink, NoteProperty, resolveNoteParent } from "./NoteDocumentChrome";
 import { formatGroupLabel, groupNoteShareLine, type StudentLessonGroup } from "@/lib/lesson-group-rules";
@@ -76,11 +77,12 @@ export function NoteFullForm({
   viewerIsAdmin = false,
   defaultLocation = "personal",
 }: NoteFullFormProps) {
-  const router = useRouter();
+  const router = useProgressRouter();
+  const tab = useTabLocation();
   // 제자리 생성이 `history.replaceState`로 주소를 바꾸면 Next는 그 history 항목에 작성 화면 트리를 복사해 둔다.
   // 변경 이력 등으로 이동했다가 뒤로 오면 노트 주소에서 작성 화면이 복원되므로, 입력 전에 실제 문서 페이지로 바꾼다
   // (이때는 입력 중이 아니라 편집기 remount가 괜찮다). 그 사이에는 폼을 그리지 않아 두 번째 노트가 생기지 않는다.
-  const [restoredAtDocumentPath] = useState(isRestoredAtNoteDocumentPath);
+  const [restoredAtDocumentPath] = useState(() => !tab && isRestoredAtNoteDocumentPath());
   useEffect(() => {
     if (!restoredAtDocumentPath) return;
     const { pathname, search, hash } = window.location;

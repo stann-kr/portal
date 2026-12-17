@@ -4,11 +4,15 @@ import { createContext, useContext } from "react";
 import type { DateMemoBinding } from "@/components/lesson/DateMemoPane";
 import type { MemoPaneSession } from "./pane-session";
 import type { PaneBinding } from "./pane-state";
+import type { TabId } from "../tabs/tab-state";
 
 type PaneControls = {
   split: boolean;
   activeOwner: string | null;
   referenceVisible: boolean;
+  workReferences?: boolean;
+  workMemos?: boolean;
+  openWorkBeside?: (href: string, source?: TabId) => void;
   memoOwner: string | null;
   recovery: MemoPaneSession | null;
   openMemo: (binding: DateMemoBinding, trigger: HTMLButtonElement, recovery?: MemoPaneSession) => void;
