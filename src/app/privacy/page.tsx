@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           평가, AI·머신러닝 모델 학습에는 사용하지 않으며, 사람이 읽는 것은 사용자의 동의가 있거나 보안·법적 의무 또는 오류 해결에 필요한
           경우로 한정합니다. 포탈의 Google API 정보 사용과 다른 앱으로의 전송은{" "}
           <a
-            className="font-medium text-foreground hover:bg-muted"
+            className="font-medium text-foreground hover:bg-plate-key"
             href="https://developers.google.com/terms/api-services-user-data-policy"
             rel="noreferrer"
             target="_blank"
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
           <li>
             Stann은 포탈의 캘린더 동기화 설정에서 언제든 외부 캘린더 연결을 해제할 수 있습니다. 해제하면 저장한 로그인 정보와 동기화 기록을
             삭제합니다. Google 쪽 권한은{" "}
-            <a className="font-medium text-foreground hover:bg-muted" href="https://myaccount.google.com/permissions" rel="noreferrer" target="_blank">
+            <a className="font-medium text-foreground hover:bg-plate-key" href="https://myaccount.google.com/permissions" rel="noreferrer" target="_blank">
               Google 계정 권한 페이지 <span aria-hidden="true">↗</span>
             </a>
             에서도 철회할 수 있습니다.
@@ -127,7 +127,7 @@ export default function PrivacyPage() {
       <Section title="7. 문의">
         <p>
           개인정보 관련 문의는{" "}
-          <a className="font-medium text-foreground hover:bg-muted" href={`mailto:${CONTACT_EMAIL}`}>
+          <a className="font-medium text-foreground hover:bg-plate-key" href={`mailto:${CONTACT_EMAIL}`}>
             {CONTACT_EMAIL}
           </a>
           로 보내 주세요. 방침이 바뀌면 이 페이지의 시행일과 내용을 갱신합니다.

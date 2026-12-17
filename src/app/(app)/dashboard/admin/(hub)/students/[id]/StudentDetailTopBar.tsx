@@ -13,7 +13,7 @@ import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import type { StudentDetailTab } from "@/lib/student-space-routes";
 
 const ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-touch px-3 text-md text-foreground outline-none data-[highlighted]:bg-muted";
+  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-touch px-3 text-md text-foreground outline-none data-[highlighted]:bg-plate-hi";
 
 /**
  * 좁은 화면 학생 상세 위쪽 막대(MobileAdminStudentDetail 보드): 뒤로 "학생 목록으로" · 학생 · 더 보기.
@@ -40,7 +40,7 @@ export function StudentDetailTopBar({
         <button
           type="button"
           aria-label="더 보기"
-          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
+          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
         >
           <Ellipsis className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
         </button>

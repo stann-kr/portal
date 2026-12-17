@@ -120,7 +120,7 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
           <>
             <ul className="flex flex-col @min-[560px]:hidden" aria-label="수강 종료한 학생">
               {rows.map((student, index) => (
-                <li key={student?.id ?? index} className="flex items-center gap-3 px-3.5 py-2.5 even:bg-row">
+                <li key={student?.id ?? index} className="flex items-center gap-3 px-3.5 py-2.5 even:bg-row press-row">
                   <LayoutLink
                     href={student ? archivedDetailHref(student.id) : undefined}
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -163,7 +163,7 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
                 </thead>
                 <tbody>
                   {rows.map((student, index) => (
-                    <tr key={student?.id ?? index} className="[&:nth-child(even)]:bg-row">
+                    <tr key={student?.id ?? index} className="press-row [&:nth-child(even)]:bg-row">
                       <td className="h-13 pl-3.5 pr-2">
                         <span className="flex min-w-0 items-center gap-2.5">
                           <span

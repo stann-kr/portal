@@ -62,4 +62,4 @@ export function buildGroupLessonNoteLink({
 
 /** 레슨 행의 수업 노트 링크 모양(UsabilityBundle ⑤). 학생 상세 레슨 목록과 업무함 다가오는 레슨이 함께 쓴다. */
 export const LESSON_NOTE_LINK_CLASS =
-  "inline-flex h-11 shrink-0 items-center justify-center touch:min-w-11 gap-1.5 rounded-md bg-muted px-2.5 text-xs text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-7";
+  "inline-flex h-11 shrink-0 items-center justify-center touch:min-w-11 gap-1.5 rounded-md bg-plate-key px-2.5 text-xs text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-7";

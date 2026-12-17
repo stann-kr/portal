@@ -102,3 +102,63 @@ test("패밀리룩 token: 모서리 0, 위험·오류는 호박색, 빨강은 hi
   assert.match(dark, /--color-highlight: #f0574a;/);
   assert.match(dark, /--color-ring: #edebe6;/);
 });
+
+/** WCAG 상대 휘도 대비. 톤 구별(1.1:1 등)과 글자 대비(4.5:1)를 같은 식으로 잰다. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
+      .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function tokenMap(body: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const line of declarations(body)) {
+    const match = /^(--[a-z0-9-]+):\s*(#[0-9a-f]{6})$/u.exec(line);
+    if (match) map.set(match[1], match[2]);
+  }
+  return map;
+}
+
+test("판별 누름 톤: 줄 hover는 바탕·줄무늬와, 키는 판과, 키 hover는 키와 구별되고 hover 줄 위 흐린 글자는 읽힌다", () => {
+  const theme = tokenMap(blockBody(css, "@theme"));
+  const lightPlates = tokenMap(blockBody(css, ":root", css.indexOf("--plate0-hi") - 200));
+  const darkBody = tokenMap(blockBody(css, ':root[data-theme="dark"]'));
+  const modes = [
+    { name: "light", tones: new Map([...theme, ...lightPlates]) },
+    { name: "dark", tones: darkBody },
+  ];
+  for (const { name, tones } of modes) {
+    const get = (key: string) => {
+      const value = tones.get(key);
+      assert.ok(value, `${name} ${key}`);
+      return value;
+    };
+    const plates = [
+      { id: "plate0", base: get("--color-background") },
+      { id: "plate1", base: get("--color-panel") },
+      { id: "plate2", base: get("--color-row") },
+      { id: "plate3", base: get("--color-muted") },
+    ];
+    const stripe = get("--color-row");
+    for (const plate of plates) {
+      const hi = get(`--${plate.id}-hi`);
+      const key = get(`--${plate.id}-key`);
+      const keyHi = get(`--${plate.id}-key-hi`);
+      assert.ok(contrast(hi, plate.base) >= 1.1, `${name} ${plate.id} hover vs plate`);
+      if (plate.id !== "plate3") assert.ok(contrast(hi, stripe) >= 1.1, `${name} ${plate.id} hover vs stripe`);
+      assert.ok(contrast(key, plate.base) >= 1.15, `${name} ${plate.id} key vs plate`);
+      assert.ok(contrast(keyHi, key) >= 1.1, `${name} ${plate.id} key hover vs key`);
+      assert.ok(contrast(get("--color-foreground"), keyHi) >= 4.5, `${name} ${plate.id} key text`);
+      if (plate.id !== "plate3") assert.ok(contrast(get("--color-muted-foreground"), hi) >= 4.5, `${name} ${plate.id} muted text on hover`);
+      // hover 줄 안의 키는 hover 톤과 구별된다(키 톤 띠 위 줄은 hover로 알리는 목록에 쓰지 않는다).
+      if (plate.id !== "plate3") assert.ok(contrast(get("--platehi-key"), hi) >= 1.15, `${name} ${plate.id} key on hovered row`);
+    }
+  }
+  // 시스템 다크와 수동 다크가 같은 판 값을 쓴다(위 테스트가 전체 블록 동일성을 지킨다).
+  assert.match(css, /@utility press-row \{/);
+  assert.match(css, /@utility bg-row \{ --plate-hi: var\(--plate2-hi\);/);
+});

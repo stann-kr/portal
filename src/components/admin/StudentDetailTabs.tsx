@@ -58,7 +58,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
               "relative flex h-11 shrink-0 items-center whitespace-nowrap px-4 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-10",
               isActive
                 ? "bg-foreground font-medium text-background"
-                : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
+                : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
             )}
           >
             {label}

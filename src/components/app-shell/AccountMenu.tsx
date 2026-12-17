@@ -18,7 +18,7 @@ type MenuChoice = "drafts" | "notifications" | "password" | "delete" | "logout";
 
 // 데스크톱 36px 행, 메뉴 서랍(좁은 화면)에서는 누르는 곳 44px.
 const ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9";
+  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-plate-hi md:fine-hover:h-9";
 
 /**
  * 사이드바 아래 계정 줄의 … 메뉴(AccountDialogs·NotificationSettings 보드): 맨 위 화면 모드(시스템·라이트·다크), (Stann) 운영 도구(Simplify1216 ①), 이 기기의 초안, 이전 초안 보관함, 알림 설정, 비밀번호 변경, (학생) 계정 삭제, 로그아웃.

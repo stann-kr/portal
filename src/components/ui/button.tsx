@@ -7,6 +7,7 @@ import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { KEY_CLASS, KEY_GHOST_CLASS } from "./plate";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   asChild?: boolean;
@@ -28,12 +29,12 @@ export function buttonClassName({
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     // 저장: 글자색으로 꽉 찬 키
     default: "bg-primary text-primary-foreground hover:bg-primary/88",
-    // 보조 행동: 한 단계 어두운(다크는 밝은) 바탕 키
-    secondary: "bg-muted text-foreground hover:bg-selected",
+    // 보조 행동: 지금 판의 키 톤(ui/plate.ts). 줄무늬 줄·패널 위에서도 판과 구별되고 hover도 판마다 다르다.
+    secondary: KEY_CLASS,
     // 취소: 테두리 없이 secondary와 같은 키(패밀리룩에는 테두리 버튼이 없다)
-    outline: "bg-muted text-foreground hover:bg-selected",
-    // 더 보기: 글자 2, 면 없음
-    ghost: "font-normal text-secondary-foreground hover:bg-muted hover:text-foreground",
+    outline: KEY_CLASS,
+    // 더 보기: 글자 2, 면 없음. hover하면 그 판의 키 톤.
+    ghost: `font-normal text-secondary-foreground hover:text-foreground ${KEY_GHOST_CLASS}`,
     // 지우기(목록 안): 호박색 글자 버튼
     destructive: "text-destructive hover:bg-destructive-muted",
     // 지우기 확인(확인 창): 호박색으로 꽉 찬 키, 글자는 바탕색

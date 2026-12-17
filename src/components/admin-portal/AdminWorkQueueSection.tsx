@@ -416,7 +416,7 @@ export function AdminWorkQueueSection({
                   }}
                   className={cn(
                     "inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8",
-                    pressed ? "bg-foreground text-background" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
+                    pressed ? "bg-foreground text-background" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
                   )}
                 >
                   {chip.label}
@@ -460,7 +460,7 @@ export function AdminWorkQueueSection({
                 ))}
               </ul>
             )}
-            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center self-start px-3.5 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8">
+            <button type="button" onClick={onOpenSchedule} className="inline-flex min-h-11 items-center self-start px-3.5 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-8">
               일정에서 보기 →
             </button>
           </div>
@@ -534,14 +534,14 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
                 sideOffset={6}
                 collisionPadding={12}
                 style={{ zIndex: "var(--z-dropdown)" }}
-                className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto overscroll-contain bg-background p-1 shadow-floating"
+                className="portal-menu max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto overscroll-contain bg-surface-elevated p-1 shadow-floating"
               >
                 <DropdownMenu.Label className="label-ko px-2.5 pb-1 pt-1.5 text-muted-foreground">오늘 노트 <span className="tabular-nums">{choices.length}</span>개</DropdownMenu.Label>
                 {choices.map((choice) => (
                   <DropdownMenu.Item key={choice.id} asChild>
                     <Link
                       href={`/dashboard/notes/${encodeURIComponent(choice.id)}?returnTo=${back}`}
-                      className="flex h-11 w-full cursor-default select-none items-center gap-2.5 px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted md:fine-hover:h-9"
+                      className="flex h-11 w-full cursor-default select-none items-center gap-2.5 px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-plate-hi md:fine-hover:h-9"
                     >
                       <WorkTag>{choice.space}</WorkTag>
                       <span className="min-w-0 truncate">{choice.title || "제목 없음"}</span>

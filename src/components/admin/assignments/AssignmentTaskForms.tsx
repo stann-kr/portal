@@ -275,7 +275,7 @@ function AlsoStudentsField({
                 tabIndex={(choice.value ? groupAll : !groupAll) ? 0 : -1}
                 data-group-all={String(choice.value)}
                 onClick={() => onChange(choice.value ? partners.map((option) => option.id) : [])}
-                className="h-11 bg-muted px-3 text-ui text-secondary-foreground hover:bg-selected aria-checked:bg-foreground aria-checked:font-medium aria-checked:text-background md:fine-hover:h-8"
+                className="h-11 bg-plate-key px-3 text-ui text-secondary-foreground hover:bg-plate-key-hi aria-checked:bg-foreground aria-checked:font-medium aria-checked:text-background md:fine-hover:h-8"
               >
                 {choice.label}
               </button>
@@ -637,7 +637,7 @@ export function AssignmentRecurrenceForm({
                 key={day}
                 className={cn(
                   "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center px-3 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:text-xs md:fine-hover:h-[30px] md:fine-hover:min-w-[30px]",
-                  checked ? "bg-primary font-medium text-primary-foreground" : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
+                  checked ? "bg-primary font-medium text-primary-foreground" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
                 )}
               >
                 <input

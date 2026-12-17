@@ -84,7 +84,7 @@ function AssignmentBody({ record }: { record: ArchivedAssignmentRecord }) {
             href={record.mediaUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 max-w-full items-center gap-1.5 self-start bg-muted px-3 text-ui text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5 md:text-xs"
+            className="inline-flex h-9 max-w-full items-center gap-1.5 self-start bg-plate-key px-3 text-ui text-foreground transition-colors hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-7 md:px-2.5 md:text-xs"
           >
             <Paperclip className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span className="truncate">{record.mediaUrl.startsWith("/") ? "제출 파일" : mediaSourceLabel(record.mediaUrl)}</span>

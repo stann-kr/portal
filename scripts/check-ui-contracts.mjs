@@ -53,6 +53,45 @@ for (const file of tsxFiles) {
   }
 }
 
+// 판별 누름 톤(2026-12-17): 줄무늬 줄의 hover가 바탕·줄무늬와 같아지지 않게 한다. 줄무늬(even:bg-row·[..even..]:bg-row)와
+// 같은 class 문자열에 hover:bg-muted·row·background·transparent·selected를 두지 않고 ui/plate.ts의 PRESS_ROW_CLASS(press-row)를 쓴다.
+// hover:bg-[unset]은 홀수 줄 hover를 없애므로 어디에도 쓰지 않는다.
+// 아래 목록은 이 계약을 넣을 때(2026-12-17) 다른 작업 영역에 남아 있던 곳이다. 고치면 목록에서 지운다.
+const stripeHoverPending = new Set([
+  "src/components/notes/AllNotesTable.tsx",
+  "src/components/student-portal/today/HomeSection.tsx",
+  "src/components/student-portal/AssignmentView.tsx",
+  "src/components/community/CommunityPostRow.tsx",
+]);
+const stringLiteralPattern = /"[^"\n]*"|`[^`]*`/gu;
+const stripePattern = /(?<![\w-])(?:even|\[[^\]\s]*nth-child\(even\)[^\]\s]*\]):bg-row\b/u;
+const sameToneHoverPattern = /(?<![\w-])hover:bg-(?:muted|row|background|transparent|selected)(?![\w-])/u;
+for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
+  const path = repoPath(file);
+  if (/\.test\.tsx?$|\/src\/test\//u.test(path) || stripeHoverPending.has(path)) continue;
+  const text = await readFile(file, "utf8");
+  for (const match of text.matchAll(/(?<![\w-])hover:bg-\[unset\]/gu)) {
+    failures.push(`${path}:${findLine(text, match.index ?? 0)} row hover removed (hover:bg-[unset]); use PRESS_ROW_CLASS`);
+  }
+  for (const match of text.matchAll(stringLiteralPattern)) {
+    if (stripePattern.test(match[0]) && sameToneHoverPattern.test(match[0])) {
+      failures.push(`${path}:${findLine(text, match.index ?? 0)} striped row hover can equal a stripe tone; use PRESS_ROW_CLASS (ui/plate.ts)`);
+    }
+  }
+}
+
+// 셸 안 화면 영역이 문서를 늘리지 않는다(2026-12-17 하단 빈 띠): 안쪽 스크롤 영역의 absolute 숨은 상자가 문서 기준으로 놓이지 않게
+// 화면 영역이 위치 기준(relative)이고 넘침을 자른다(overflow-clip).
+{
+  const sidebar = await readFile(join(sourceRoot, "components", "app-shell", "AppSidebar.tsx"), "utf8");
+  const appContent = /export const APP_CONTENT_CLASS = "([^"]*)"/u.exec(sidebar)?.[1] ?? "";
+  for (const token of ["app-content", "relative", "overflow-clip"]) {
+    if (!appContent.split(/\s+/u).includes(token)) failures.push(`src/components/app-shell/AppSidebar.tsx APP_CONTENT_CLASS must include ${token} (document must not scroll past the shell)`);
+  }
+  const skeleton = await readFile(join(sourceRoot, "components", "app-shell", "AppShellSkeleton.tsx"), "utf8");
+  if (!skeleton.includes("className={APP_CONTENT_CLASS}")) failures.push("src/components/app-shell/AppShellSkeleton.tsx must use APP_CONTENT_CLASS");
+}
+
 // Destructive and confirm steps use the in-page cancel-first ConfirmPanel, not blocking browser dialogs.
 const nativeDialogPattern = /(?<![\w.$])(?:window\.)?(?:confirm|alert|prompt)\(/gu;
 for (const file of tsxFiles.filter((path) => !/\.test\.tsx$|\/src\/test\//u.test(path.replaceAll("\\", "/")))) {

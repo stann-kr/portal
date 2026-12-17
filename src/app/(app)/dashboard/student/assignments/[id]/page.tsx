@@ -56,7 +56,7 @@ export default async function AssignmentDetailPage({
           <p className="text-body text-secondary-foreground">과제를 찾을 수 없습니다.</p>
           <Link
             href={returnTo}
-            className="inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-muted md:min-h-0"
+            className="inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-plate-key md:min-h-0"
           >
             이전 화면으로 돌아가기
           </Link>

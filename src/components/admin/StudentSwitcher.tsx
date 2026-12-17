@@ -47,7 +47,7 @@ function optionClass(current: boolean, touch: boolean) {
   return cn(
     "flex w-full items-center justify-between gap-2 rounded-md px-2 text-left text-foreground outline-none",
     touch ? "h-11 rounded-touch px-3 text-md" : "h-9 text-ui touch:min-h-11",
-    current ? "bg-muted font-medium" : "hover:bg-muted data-[highlighted]:bg-muted focus-visible:bg-muted",
+    current ? "bg-muted font-medium" : "hover:bg-plate-key data-[highlighted]:bg-plate-hi focus-visible:bg-plate-hi",
   );
 }
 
@@ -68,7 +68,7 @@ export function StudentSwitcherMenu({ studentId, name, tab, students, groups }: 
         <button
           type="button"
           aria-label={`${name}, 다른 학생 고르기`}
-          className="-ml-1 inline-flex h-8 min-w-0 items-center touch:min-h-11 gap-1 rounded-md px-2 text-ui font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
+          className="-ml-1 inline-flex h-8 min-w-0 items-center touch:min-h-11 gap-1 rounded-md px-2 text-ui font-semibold text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
         >
           <span className="min-w-0 truncate">{name}</span>
           <ChevronDown className="size-3.5 shrink-0 text-secondary-foreground" strokeWidth={1.8} aria-hidden="true" />
@@ -117,7 +117,7 @@ export function StudentSwitcherSheet({ studentId, name, tab, students, groups }:
         aria-expanded={open}
         aria-label={`${name}, 다른 학생 고르기`}
         onClick={() => setOpen(true)}
-        className="inline-flex h-11 min-w-0 items-center gap-1 rounded-touch px-2 text-md font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 min-w-0 items-center gap-1 rounded-touch px-2 text-md font-semibold text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="min-w-0 truncate">{name}</span>
         <ChevronDown className="size-4 shrink-0 text-secondary-foreground" strokeWidth={1.8} aria-hidden="true" />

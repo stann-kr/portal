@@ -11,7 +11,6 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LEDGER_ROW_CLASS } from "@/components/student-portal/today/HomeSection";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
   closeAssignmentTask,
@@ -35,7 +34,7 @@ export type AdminOpenTaskRow = {
 };
 
 const ACTION_CLASS =
-  "inline-flex h-11 items-center bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
+  "inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
 function TaskMenu({ task, pending, onCloseTask, onDelete }: {
   task: AdminOpenTaskRow;
@@ -45,7 +44,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const confirmOnClose = useRef(false);
-  const itemClass = "flex min-h-11 cursor-pointer items-center px-3 text-ui outline-none data-[highlighted]:bg-muted";
+  const itemClass = "flex min-h-11 cursor-pointer items-center px-3 text-ui outline-none data-[highlighted]:bg-plate-hi";
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -54,7 +53,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
           type="button"
           disabled={pending}
           aria-label={`${task.studentLabel} ${task.title} 더 보기`}
-          className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[680px]:hidden"
+          className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[680px]:hidden"
         >
           <Ellipsis className="size-4" aria-hidden="true" />
         </button>
@@ -113,14 +112,11 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
       {error ? <ErrorText role="alert" className="mt-2 bg-destructive-muted px-3 py-2">{error}</ErrorText> : null}
       <ul className="@container">
         {rows.map((task) => (
-          <li key={task.id} className="even:bg-row">
+          <li key={task.id} className="even:bg-row press-row">
             <div className="flex items-center gap-2">
               <Link
                 href={task.href}
-                className={cn(
-                  LEDGER_ROW_CLASS,
-                  "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 border-b-0 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0",
-                )}
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0"
               >
                 <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>
                 <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-20 @min-[680px]:shrink-0">{task.studentLabel}</span>

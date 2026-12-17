@@ -124,6 +124,13 @@
   --ease-studio: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* 판별 누름 톤 utility: bg-plate-hi(줄 hover), bg-plate-key(키), bg-plate-key-hi(키 hover). inline이라 각 요소에서 지금 판 값을 읽는다. */
+@theme inline {
+  --color-plate-hi: var(--plate-hi);
+  --color-plate-key: var(--plate-key);
+  --color-plate-key-hi: var(--plate-key-hi);
+}
+
 :root {
   color-scheme: light;
   --duration-fast: 120ms;
@@ -135,6 +142,35 @@
   --z-overlay: 50;
   --z-dropdown: 55;
   --z-toast: 60;
+}
+
+/* 판(plate)별 누름 톤(코디네이터 지시 2026-12-17, terminal-web의 판마다 --hi·--control·--control-hi 규칙).
+   판 = 바탕(0)·패널(1)·짝수 줄(2)·키 톤 띠(3). 판마다 줄 hover(hi), 키(key), 키 hover(key-hi)가 그 판과 서로 모두 구별된다.
+   줄을 hover하면 그 줄이 hi 판이 되어 안의 키는 hover 키 톤(hover-key)으로 바뀐다. 값은 라이트·다크 대비를 재어 골랐다
+   (줄 hover는 바탕·줄무늬와 1.1:1 이상, 키는 판과 1.18:1 이상, hover 줄 위 흐린 글자 4.5:1 이상). */
+:root {
+  --plate0-hi: #e4dfd2;
+  --plate0-key: #ebe6da;
+  --plate0-key-hi: #d6cfbd;
+  --plate1-hi: #e4dfd2;
+  --plate1-key: #e6e0d3;
+  --plate1-key-hi: #d6cfbd;
+  --plate2-hi: #e4dfd2;
+  --plate2-key: #dcd5c5;
+  --plate2-key-hi: #cbc3b0;
+  --plate3-hi: #e0dacb;
+  --plate3-key: #d6cfbd;
+  --plate3-key-hi: #cbc3b0;
+  --platehi-key: #d6cfbd;
+  --platehi-key-hi: #cbc3b0;
+  /* 떠 있는 판(메뉴·시트): 라이트는 바탕 톤, 다크는 패널 톤 */
+  --plateup-hi: var(--plate0-hi);
+  --plateup-key: var(--plate0-key);
+  --plateup-key-hi: var(--plate0-key-hi);
+  /* 지금 판. 문서 기본은 바탕 판이고 bg-panel·bg-row 등 판 바탕 utility가 자기 값으로 바꾼다. */
+  --plate-hi: var(--plate0-hi);
+  --plate-key: var(--plate0-key);
+  --plate-key-hi: var(--plate0-key-hi);
 }
 
 /* 화면 모드(계정 메뉴): 시스템이면 <html>에 data-theme이 없고 기기 설정을 따른다. 라이트·다크를 고르면 서버 layout이
@@ -195,6 +231,26 @@
     --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
     --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.4);
     --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.5);
+    --plate0-hi: #272624;
+    --plate0-key: #201f1d;
+    --plate0-key-hi: #33322f;
+    --plate1-hi: #272624;
+    --plate1-key: #2a2926;
+    --plate1-key-hi: #3a3935;
+    --plate2-hi: #272624;
+    --plate2-key: #33322f;
+    --plate2-key-hi: #43423e;
+    --plate3-hi: #2c2b28;
+    --plate3-key: #3a3935;
+    --plate3-key-hi: #4a4944;
+    --platehi-key: #3a3935;
+    --platehi-key-hi: #4a4944;
+    --plateup-hi: var(--plate1-hi);
+    --plateup-key: var(--plate1-key);
+    --plateup-key-hi: var(--plate1-key-hi);
+    --plate-hi: var(--plate0-hi);
+    --plate-key: var(--plate0-key);
+    --plate-key-hi: var(--plate0-key-hi);
   }
 }
 
@@ -252,6 +308,26 @@
   --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5);
   --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 0.4);
   --shadow-drawer: 12px 0 32px rgb(0 0 0 / 0.5);
+  --plate0-hi: #272624;
+  --plate0-key: #201f1d;
+  --plate0-key-hi: #33322f;
+  --plate1-hi: #272624;
+  --plate1-key: #2a2926;
+  --plate1-key-hi: #3a3935;
+  --plate2-hi: #272624;
+  --plate2-key: #33322f;
+  --plate2-key-hi: #43423e;
+  --plate3-hi: #2c2b28;
+  --plate3-key: #3a3935;
+  --plate3-key-hi: #4a4944;
+  --platehi-key: #3a3935;
+  --platehi-key-hi: #4a4944;
+  --plateup-hi: var(--plate1-hi);
+  --plateup-key: var(--plate1-key);
+  --plateup-key-hi: var(--plate1-key-hi);
+  --plate-hi: var(--plate0-hi);
+  --plate-key: var(--plate0-key);
+  --plate-key-hi: var(--plate0-key-hi);
 }
 
 @keyframes section-in {
@@ -563,6 +639,40 @@
 @utility rows-alt {
   & > :nth-child(even) {
     background-color: var(--color-row);
+    --plate-hi: var(--plate2-hi);
+    --plate-key: var(--plate2-key);
+    --plate-key-hi: var(--plate2-key-hi);
+  }
+}
+
+/* 판 바탕 utility가 판 변수도 바꾼다(테마 색 utility와 합쳐지므로 even:·hover:·[li:nth-child(even)>&]: 등 모든 변형에 따라온다). */
+@utility bg-background { --plate-hi: var(--plate0-hi); --plate-key: var(--plate0-key); --plate-key-hi: var(--plate0-key-hi); }
+@utility bg-canvas { --plate-hi: var(--plate0-hi); --plate-key: var(--plate0-key); --plate-key-hi: var(--plate0-key-hi); }
+@utility bg-card { --plate-hi: var(--plate0-hi); --plate-key: var(--plate0-key); --plate-key-hi: var(--plate0-key-hi); }
+@utility bg-surface { --plate-hi: var(--plate0-hi); --plate-key: var(--plate0-key); --plate-key-hi: var(--plate0-key-hi); }
+@utility bg-surface-elevated { --plate-hi: var(--plateup-hi); --plate-key: var(--plateup-key); --plate-key-hi: var(--plateup-key-hi); }
+@utility bg-panel { --plate-hi: var(--plate1-hi); --plate-key: var(--plate1-key); --plate-key-hi: var(--plate1-key-hi); }
+@utility bg-sidebar { --plate-hi: var(--plate1-hi); --plate-key: var(--plate1-key); --plate-key-hi: var(--plate1-key-hi); }
+@utility bg-row { --plate-hi: var(--plate2-hi); --plate-key: var(--plate2-key); --plate-key-hi: var(--plate2-key-hi); }
+@utility bg-muted { --plate-hi: var(--plate3-hi); --plate-key: var(--plate3-key); --plate-key-hi: var(--plate3-key-hi); }
+@utility bg-secondary { --plate-hi: var(--plate3-hi); --plate-key: var(--plate3-key); --plate-key-hi: var(--plate3-key-hi); }
+@utility bg-plate-hi { --plate-key: var(--platehi-key); --plate-key-hi: var(--platehi-key-hi); }
+
+/* 누르는 줄(ui/plate.ts PRESS_ROW_CLASS): hover하면 지금 판의 hi 톤. 줄무늬 짝수 줄도 자기 판의 hi라 바탕·줄무늬와 늘 다르다.
+   [li:nth-child(even)>&]:bg-row(특정도 0,2,1)보다 이기도록 자기 class를 두 번 겹친다. 현재 항목(뒤집힌 칸)은 건드리지 않는다.
+   hover가 되는 포인터에서만 켠다(터치에서 누른 뒤 남지 않는다). */
+@utility press-row {
+  transition-property: background-color, color;
+  transition-duration: var(--duration-fast);
+  @media (hover: hover) {
+    &&:hover:not([aria-current="page"], [aria-current="true"], [aria-selected="true"], [data-state="active"], [data-state="open"]) {
+      background-color: var(--plate-hi);
+      --plate-key: var(--platehi-key);
+      --plate-key-hi: var(--platehi-key-hi);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0s;
   }
 }
 

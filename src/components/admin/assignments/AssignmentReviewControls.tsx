@@ -77,7 +77,7 @@ export function AssignmentReviewStatusRow({
               onClick={() => change(false)}
               disabled={isPending}
               aria-busy={isPending || undefined}
-              className="inline-flex h-11 items-center bg-muted px-3 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
+              className="inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
             >
               확인 취소
             </button>

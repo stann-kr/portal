@@ -115,7 +115,7 @@ export default function LessonInfoPage() {
               <a href="#contact" className="inline-flex h-12 basis-full items-center justify-center bg-primary px-[22px] text-[15px] font-medium text-primary-foreground hover:bg-primary/88 md:basis-auto">
                 상담 문의하기
               </a>
-              <a href="#course" className="inline-flex h-12 basis-full items-center justify-center gap-1.5 bg-muted px-[22px] text-[15px] font-medium hover:bg-selected md:basis-auto">
+              <a href="#course" className="inline-flex h-12 basis-full items-center justify-center gap-1.5 bg-plate-key px-[22px] text-[15px] font-medium hover:bg-plate-key-hi md:basis-auto">
                 과정과 비용 보기 <span aria-hidden="true">→</span>
               </a>
             </div>

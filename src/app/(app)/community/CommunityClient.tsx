@@ -283,7 +283,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                 {search.posts.length === 0 && search.scope !== "all" ? (
                   <Link
                     href={communitySearchHref({ boardType: activeTab, category: activeCategory, query: search.query, scope: "all" })}
-                    className="inline-flex items-center px-1 font-medium text-foreground hover:bg-muted touch:min-h-11"
+                    className="inline-flex items-center px-1 font-medium text-foreground hover:bg-plate-key touch:min-h-11"
                   >
                     전체에서 찾기 →
                   </Link>

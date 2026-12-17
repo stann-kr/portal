@@ -25,7 +25,7 @@ export type MobileMoreMenuItem = {
 };
 
 const ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-3 rounded-touch px-3 text-md text-foreground outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted";
+  "flex h-11 w-full cursor-default select-none items-center gap-3 rounded-touch px-3 text-md text-foreground outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-plate-hi";
 
 export function MobileMoreMenu({
   label,
@@ -50,7 +50,7 @@ export function MobileMoreMenu({
           ref={triggerRef}
           type="button"
           aria-label={label}
-          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=open]:bg-muted data-[state=open]:text-foreground"
         >
           <Ellipsis className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
         </button>

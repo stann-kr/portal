@@ -241,7 +241,7 @@ export function PasswordChangeControl({
       {hideTrigger ? null : <DialogTrigger asChild>
         <button
           type="button"
-          className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
+          className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
           aria-label="비밀번호 변경"
           title="비밀번호 변경"
         >

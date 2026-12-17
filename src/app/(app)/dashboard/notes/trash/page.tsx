@@ -102,7 +102,7 @@ export default async function NoteTrashPage({
                 <li key={group.id}>
                   <Link
                     href={groupTrashHref(group.id, returnTo)}
-                    className="flex min-h-11 items-center justify-between gap-3 px-3.5 py-3 text-md font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 items-center justify-between gap-3 px-3.5 py-3 text-md font-medium text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="min-w-0 truncate">
                       {formatGroupLabel(group.name)}

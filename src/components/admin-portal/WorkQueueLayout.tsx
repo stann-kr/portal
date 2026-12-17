@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { LEDGER_ROW_CLASS, LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
+import { LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
+import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
@@ -9,13 +10,15 @@ import { cn } from "@/lib/utils";
  * 좁은 화면은 종류·학생 아래 내용, 행동은 오른쪽. DOM은 종류 → 학생 → 내용 → 행동 순서로 읽힌다.
  */
 export const WORK_ROW_CLASS = cn(
-  LEDGER_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-2.5 gap-y-1 py-3 hover:bg-[unset] md:min-h-13 md:flex-nowrap md:gap-x-3.5 md:py-2",
+  // 줄무늬(짝수 줄 row 톤) + 판별 hover(ui/plate.ts): 홀수·짝수 줄 모두 hover 톤이 바탕·줄무늬와 다르다.
+  "px-3.5 text-foreground even:bg-row",
+  PRESS_ROW_CLASS,
+  "flex flex-wrap items-center gap-x-2.5 gap-y-1 py-3 md:min-h-13 md:flex-nowrap md:gap-x-3.5 md:py-2",
 );
 
 /** 줄 오른쪽 행동 버튼(메모·수업 열기·피드백 쓰기·답하기 등). 휴대폰은 누르는 곳 44px. */
 export const WORK_ACTION_CLASS =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-muted px-3.5 font-medium text-ui text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8";
+  `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 font-medium text-ui ${KEY_CLASS} transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8`;
 
 /** 주 행동(지금 할 수업의 "수업 열기"). */
 export const WORK_PRIMARY_ACTION_CLASS = cn(WORK_ACTION_CLASS, "bg-foreground text-background hover:bg-foreground/90");

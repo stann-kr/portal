@@ -26,7 +26,7 @@ import { LessonGroupDialog } from "./LessonGroupDialog";
 const ARCHIVED_STUDENTS_HREF = "/dashboard/admin/students/archived";
 
 const MENU_ITEM_CLASS =
-  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-muted";
+  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-plate-hi";
 
 function studentName(student: StudentRosterStat): string {
   return student.displayName?.trim() || "이름 미등록";
@@ -73,7 +73,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
         <button
           type="button"
           aria-label={`${name} 메뉴`}
-          className="flex size-11 shrink-0 items-center justify-center fine-hover:size-8 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center fine-hover:size-8 text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
         >
           <Ellipsis className="size-4" strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -104,7 +104,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
 
 /** 처리할 일 숫자. 0이 아니면 그 학생의 해당 탭(과제·Q&A)으로 가는 링크다(캔버스 AdminUx1123 ③). */
 const COUNT_LINK_CLASS =
-  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-muted px-2 font-mono text-xs tabular-nums text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-plate-key px-2 font-mono text-xs tabular-nums text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function PendingFeedback({ studentId, name, count }: { studentId: string; name: string; count: number }) {
   const dot = (
@@ -282,7 +282,7 @@ export function StudentManagementSection({
                             type="button"
                             onClick={() => setDialog({ open: true, group: block.group })}
                             aria-label={`${block.group.name} 그룹 관리`}
-                            className="ml-auto h-11 min-w-11 bg-muted px-3.5 text-ui font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="ml-auto h-11 min-w-11 bg-plate-key px-3.5 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             관리
                           </button>
@@ -290,7 +290,7 @@ export function StudentManagementSection({
                       ) : null}
                       <ul className="flex flex-col" aria-label={block.group ? `${block.group.name} 멤버` : "수강생 목록"}>
                         {block.members.map((student) => (
-                          <li key={student.id} className={cn("flex items-center gap-2 px-3.5 even:bg-row", block.group && "pl-7")}>
+                          <li key={student.id} className={cn("flex items-center gap-2 px-3.5 even:bg-row press-row", block.group && "pl-7")}>
                             <Link
                               href={buildAdminStudentDetailHref(student.id, "overview")}
                               className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -337,7 +337,7 @@ export function StudentManagementSection({
                                 type="button"
                                 onClick={() => setDialog({ open: true, group: block.group })}
                                 aria-label={`${block.group.name} 그룹 관리`}
-                                className="h-8 bg-muted px-3 text-ui font-medium text-foreground touch:min-h-11 touch:min-w-11 hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="h-8 bg-plate-key px-3 text-ui font-medium text-foreground touch:min-h-11 touch:min-w-11 hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 관리
                               </button>
@@ -345,7 +345,7 @@ export function StudentManagementSection({
                           </tr>
                         ) : null}
                         {block.members.map((student) => (
-                          <tr key={student.id} className="[&:nth-child(even)]:bg-row">
+                          <tr key={student.id} className="press-row [&:nth-child(even)]:bg-row">
                             <td className={cn("h-14 pl-3.5 pr-2", block.group && "pl-8")}>
                               <Link
                                 href={buildAdminStudentDetailHref(student.id, "overview")}
