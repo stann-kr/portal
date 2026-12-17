@@ -584,8 +584,9 @@ export function OverviewTab({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "size-[18px] shrink-0 rounded-full md:size-4",
-                          m.isCompleted ? "bg-foreground" : "border-[1.5px] border-faint",
+                          // 캔버스 lamp: 켜짐은 꽉 찬 네모, 꺼짐은 안쪽 1.5px 테(둥근 고리 대신).
+                          "size-2.5 shrink-0",
+                          m.isCompleted ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--color-muted-foreground)]",
                         )}
                       />
                       <span className="sr-only">{m.isCompleted ? "완료" : "진행 전"}</span>
