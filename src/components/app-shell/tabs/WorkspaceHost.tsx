@@ -42,6 +42,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const resourceAt = useCallback((path: string) => workResource(path, { documents: documentsEnabled, memos: memosEnabled }), [documentsEnabled, memosEnabled]);
   const [attached, setAttached] = useState<{ token: symbol; pathname: string; id: TabId } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [draftTargetMismatch, setDraftTargetMismatch] = useState<TabId | null>(null);
   const [recent, setRecent] = useState<{ href: string; title: string }[]>([]);
   const [capacityPath, setCapacityPath] = useState<string | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
@@ -207,6 +208,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (!tab) return;
     onClose(tab);
     identities.current.delete(tab.resource);
+    setDraftTargetMismatch((previous) => previous === tab.id ? null : previous);
     setState((previous) => removeTab(previous, tab.id));
     setPair((previous) => previous?.includes(tab.id) ? null : previous);
     removeLessonTab(tab.id, state.tabs);
@@ -224,6 +226,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     const entry = { ...tab.entry, pathname: target.pathname, promotedNote: noteId, search: undefined };
     identities.current.delete(tab.resource);
     identities.current.set(resource, id);
+    setDraftTargetMismatch((previous) => previous === id ? null : previous);
     setState((previous) => ({
       ...previous,
       active: previous.active === duplicate?.id ? id : previous.active,
@@ -300,6 +303,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       if (id === active?.id) closingPath.current = pathname;
       onClose(tab);
       identities.current.delete(tab.resource);
+      setDraftTargetMismatch((previous) => previous === tab.id ? null : previous);
       removeLessonTab(tab.id, current.current.state.tabs);
       const closedPath = new URL(tab.href, window.location.origin).pathname;
       if (resourceAt(new URL(closedPath, window.location.origin).pathname)) setRecent((previous) => [{ href: closedPath, title: tab.title }, ...previous.filter((item) => item.href !== closedPath)].slice(0, 5));
@@ -358,7 +362,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       const currentDraft = new URL(existing.href, url.origin);
       const changesTarget = (url.searchParams.get("space") === "group") !== (currentDraft.searchParams.get("space") === "group") ||
         (url.searchParams.get("date") ?? "") !== (currentDraft.searchParams.get("date") ?? "");
-      if (changesTarget) setNotice("이 학생의 작성 중인 노트가 있습니다. 탭에서 날짜와 저장 위치를 확인해 주세요.");
+      setDraftTargetMismatch(changesTarget ? existing.id : null);
       const quote = url.searchParams.get("guideQuote");
       if (quote && !changesTarget) currentDraft.searchParams.set("guideQuote", quote);
       select(existing.id, currentDraft.pathname + currentDraft.search + currentDraft.hash);
@@ -465,7 +469,11 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     swap: () => setPair((previous) => previous ? [previous[1], previous[0]] : null), stopSplit: () => setPair(null),
     pin: (id: string) => setState((previous) => pinTab(previous, id)),
     move: (id: string, target: string) => setState((previous) => moveTab(previous, id, target)),
-    capacityBlocked: capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close, notice, intercept, titleChanged, claimFocus, unavailable,
+    capacityBlocked: capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close,
+    notice: active?.id === draftTargetMismatch
+      ? "이 학생의 작성 중인 노트가 있습니다. 탭에서 날짜와 저장 위치를 확인해 주세요."
+      : notice,
+    intercept, titleChanged, claimFocus, unavailable,
     preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) =>
       (request.intent === "route" || request.intent === "notification" || request.intent === "traverse" || request.intent === "popstate") &&
       Boolean(ownsReference(active)),

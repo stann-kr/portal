@@ -8477,13 +8477,19 @@ test("개인 또는 기본 날짜 요청은 그룹·다른 날짜 새 노트에 
     ["날짜 없는 인용", "?space=group&guideQuote=default-date", draft],
     ["같은 그룹 날짜 인용", "?space=group&date=2026-12-18&guideQuote=same", draft + "&guideQuote=same"],
   ] as const;
-  await act(async () => root.render(screen(guide, "가이드", <>{requests.map(([title, query]) => <a key={title} href={compose + query}>{title}</a>)}</>)));
-  await settle();
+  const guideBody = <>{requests.map(([title, query]) => <a key={title} href={compose + query}>{title}</a>)}</>;
   for (const [title, , expected] of requests) {
+    browser.history.replaceState(null, "", guide);
+    await act(async () => root.render(screen(guide, "가이드", guideBody)));
+    await settle();
     const link = [...browser.document.querySelectorAll(".work-tab-screen a")].find((a) => a.textContent === title);
     assert.ok(link instanceof browser.HTMLAnchorElement);
     await act(async () => link.click());
     assert.equal(routerReplacements.at(-1), expected);
+    browser.history.replaceState(null, "", expected);
+    await act(async () => root.render(screen(compose, "그룹 작성본", <h1>그룹 입력</h1>)));
+    await settle();
+    assert.equal(browser.document.body.textContent?.includes("탭에서 날짜와 저장 위치를 확인해 주세요."), expected === draft);
   }
 });
 
