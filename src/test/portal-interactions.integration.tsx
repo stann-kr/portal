@@ -7062,7 +7062,7 @@ test("오른쪽 수업 도구 접기: 언마운트 없이 hidden/inert 전환·�
   const memoBefore = memoPm.editor!.getText();
   const noteBefore = notePm.editor!.getText();
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyT", altKey: true, bubbles: true, cancelable: true }));
+    headerToggle.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyT", altKey: true, bubbles: true, cancelable: true }));
   });
   await settle();
   assert.equal(memoPm.editor!.getText(), memoBefore, "닫힌 메모로 시점 삽입 금지");
@@ -7191,7 +7191,7 @@ test("비밀 메모에서 시작한 구간은 접기·공유 노트 초점 이�
   });
   await settle();
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    studentMemoPm.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   assert.match(aside.textContent ?? "", /구간 끝/u, "메모 대상 구간 시작");
@@ -7211,7 +7211,7 @@ test("비밀 메모에서 시작한 구간은 접기·공유 노트 초점 이�
     notePm.dispatchEvent(new browser.FocusEvent("focusin", { bubbles: true }) as unknown as Event);
   });
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    notePm.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   assert.equal(notePm.editor!.getText(), noteBefore, "접힌 메모에서 시작한 구간이 공유 본문으로 넘어가지 않는다");
@@ -7229,7 +7229,7 @@ test("비밀 메모에서 시작한 구간은 접기·공유 노트 초점 이�
   await act(async () => {
     dateMemoPm.focus();
     dateMemoPm.dispatchEvent(new browser.FocusEvent("focusin", { bubbles: true }) as unknown as Event);
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    dateMemoPm.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   assert.equal(dateMemoPm.editor!.getText(), otherMemoBefore, "다른 메모 범위로 구간이 넘어가지 않는다");
@@ -7242,7 +7242,7 @@ test("비밀 메모에서 시작한 구간은 접기·공유 노트 초점 이�
   const restoredStudentMemoPm = aside.querySelector('[data-lesson-target="memo"] .ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
   assert.ok(restoredStudentMemoPm?.editor);
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    restoredStudentMemoPm.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   assert.match(restoredStudentMemoPm.editor!.getText(), /\[00:00~00:0\d\]/u, "원래 메모 범위에서만 구간이 완료된다");
@@ -7255,7 +7255,7 @@ test("비밀 메모에서 시작한 구간은 접기·공유 노트 초점 이�
   });
   await settle();
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyT", altKey: true, bubbles: true, cancelable: true }));
+    notePm.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyT", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   assert.match(notePm.editor!.getText(), /\[00:0\d\]/u, "공유 본문 단일 시점 정상 삽입");
@@ -7680,12 +7680,12 @@ test("재검토 P2: 1280→1024 모달 전환 시 서랍 초기 초점 부여 �
   assert.ok(memoPmB?.editor);
   const memoBBefore = memoPmB.editor!.getText();
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    memberSelect.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
   });
   await settle();
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1100)); });
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    memberSelect.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
   });
   await settle();
   assert.equal(memoPmB.editor!.getText(), memoBBefore, "선택만 바꾼 학생B 메모로 구간이 시작·저장되지 않는다");
@@ -7706,7 +7706,7 @@ test("재검토 P2: 1280→1024 모달 전환 시 서랍 초기 초점 부여 �
   });
   await settle();
   await act(async () => {
-    browser.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }));
+    restoredMemoPmA.dispatchEvent(new browser.KeyboardEvent("keydown", { code: "KeyR", altKey: true, bubbles: true, cancelable: true }) as unknown as Event);
   });
   await settle();
   const notePm = browser.document.querySelector('[data-lesson-target="note"] .ProseMirror') as (HTMLElement & { editor?: Editor }) | null;

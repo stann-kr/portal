@@ -421,7 +421,14 @@ export function AppSidebar({
       </Dialog.Root>
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). APP_CONTENT_CLASS가 문서 스크롤을 막는다. */}
-      <PaneHost key={`${role}:${ownerId}`} className={APP_CONTENT_CLASS} fallback={pendingPage} enabled={role === "admin"} onCompactReference={updateReferenceTopBar}>
+      <PaneHost
+        key={`${role}:${ownerId}`}
+        className={APP_CONTENT_CLASS}
+        fallback={pendingPage}
+        enabled={role === "admin"}
+        onCompactReference={updateReferenceTopBar}
+        onFoldSidebar={navRail ? undefined : toggleNavRail}
+      >
         {children}
       </PaneHost>
     </TopBarContext.Provider>

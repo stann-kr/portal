@@ -43,7 +43,8 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
   const [wide, setWide] = useState(false);
   const reference = state.reference;
   const compactReference = Boolean(reference && !wide && state.selected === "reference");
-  const layout = reference ? wide ? "split" : compactReference ? "reference" : "primary" : "single";
+  const split = Boolean(reference && wide);
+  const layout = split ? "split" : compactReference ? "reference" : reference ? "primary" : "single";
 
   useLayoutEffect(() => {
     const element = host.current;
@@ -98,7 +99,10 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
     dispatch({ type: "unmount", owner });
   }, []);
   const activeOwner = reference?.binding.owner ?? null;
-  const controls = useMemo(() => enabled ? { activeOwner, open, update, unmount } : null, [enabled, activeOwner, open, update, unmount]);
+  const controls = useMemo(
+    () => enabled ? { activeOwner, split, open, update, unmount } : null,
+    [enabled, activeOwner, split, open, update, unmount],
+  );
 
   const showPrimary = useCallback(() => {
     queuedFocus.current = "primary";

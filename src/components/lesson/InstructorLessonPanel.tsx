@@ -49,6 +49,8 @@ export type InstructorLessonPanelProps = {
   desktopFolded?: boolean;
   /** 현재 뷰포트가 xl 이상인지(넓은 화면 접기 vs 서랍 판정). */
   isXl?: boolean;
+  /** 지난 노트를 나란히 볼 때는 넓은 뷰포트에서도 서랍으로 연다. */
+  paneSplit?: boolean;
   /** 좁은·중간 화면 하단 라이브 막대를 접었는지. */
   liveBarFolded?: boolean;
   onClose: () => void;
@@ -143,6 +145,7 @@ export function InstructorLessonPanel({
   open,
   desktopFolded = false,
   isXl = true,
+  paneSplit = false,
   liveBarFolded = false,
   onClose,
   onOpen,
@@ -489,9 +492,11 @@ export function InstructorLessonPanel({
   ));
 
   // CSS xl:flex가 hidden 속성을 덮지 않도록 desktopFolded일 때는 xl:flex를 붙이지 않는다.
-  const asideDisplayClass = desktopFolded
-    ? open ? "flex xl:hidden" : "hidden"
-    : open ? "flex" : "hidden xl:flex";
+  const asideDisplayClass = cn(
+    open ? "flex" : "hidden",
+    !paneSplit && desktopFolded && open && "xl:hidden",
+    !paneSplit && !desktopFolded && !open && "xl:flex",
+  );
 
   const handleAsideKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!drawerActive) return;
@@ -529,7 +534,7 @@ export function InstructorLessonPanel({
         <div
           aria-hidden="true"
           data-lesson-drawer-backdrop=""
-          className="portal-backdrop fixed inset-0 z-30 bg-scrim xl:hidden"
+          className={cn("portal-backdrop fixed inset-0 z-30 bg-scrim", !paneSplit && "xl:hidden")}
           onClick={onClose}
         />
       ) : null}
@@ -566,8 +571,8 @@ export function InstructorLessonPanel({
           "fixed inset-x-0 bottom-0 max-h-[78dvh] shadow-sheet md:shadow-overlay",
           "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[360px]",
           // 넓은 화면 고정 칸은 미니 플레이어가 켜져 있으면 그 높이만큼 짧아져 끝 줄이 가려지지 않는다.
-          "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
-          LESSON_PANEL_WIDTH,
+          !paneSplit && "xl:sticky xl:top-0 xl:z-auto xl:h-[calc(100dvh-var(--mini-player-offset,0px))] xl:shadow-none",
+          !paneSplit && LESSON_PANEL_WIDTH,
           asideDisplayClass,
         )}
       >
@@ -591,7 +596,7 @@ export function InstructorLessonPanel({
             />
           ) : null}
           {!isXl ? (
-            <Button type="button" variant="ghost" size="icon" data-panel-dismiss="" className="xl:hidden" onClick={onClose} aria-label="수업 도구 닫기">
+            <Button type="button" variant="ghost" size="icon" data-panel-dismiss="" className={paneSplit ? undefined : "xl:hidden"} onClick={onClose} aria-label="수업 도구 닫기">
               <X className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </Button>
           ) : null}

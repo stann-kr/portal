@@ -108,11 +108,6 @@
   }
 }
 
-/* Keep the primary note's fixed mobile controls out of the reference column. */
-.pane-host[data-pane-layout="split"] .lesson-live-bar {
-  display: none;
-}
-
 .pane-host[data-pane-layout="split"] [data-note-strip] {
   flex-wrap: wrap;
   height: auto;
