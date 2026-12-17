@@ -2,7 +2,7 @@
 
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -12,6 +12,7 @@ import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
 import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
 import { resolveRouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PanelToggle } from "@/components/ui/PanelToggle";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
@@ -19,6 +20,9 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
+import { useOptionalPanelPreferences } from "./PanelPreferencesProvider";
+import { RailTooltip } from "./RailTooltip";
+import { writePanelPreference } from "./panel-preferences";
 import {
   visibleNavItems,
   WORK_BADGE_NAV_ID,
@@ -79,16 +83,20 @@ function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
 }
 
 function SidebarNav({
+  id,
   pending,
   role,
   variant,
+  collapsed = false,
   workCount,
   guideHidden,
   onNavigate,
 }: {
+  id?: string;
   role: AppRole;
   pending?: boolean;
   variant: "desktop" | "drawer";
+  collapsed?: boolean;
   workCount?: number | null;
   guideHidden?: boolean;
   onNavigate?: () => void;
@@ -96,44 +104,74 @@ function SidebarNav({
   const location = useLayoutLocation(role);
   const activeId = resolveActiveNavItem(role, location);
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
+  const isRail = variant === "desktop" && collapsed;
 
   return (
-    <nav aria-label="주요 메뉴" className={cn("flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2", variant === "drawer" && "mt-3")}>
-      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id, label, href, Icon }) => {
-        const active = id === activeId;
-        const size = variant === "desktop" ? "h-11 gap-2.5 px-2 text-sm fine-hover:h-8" : "h-11 gap-3 px-3 text-md";
+    <nav
+      id={id}
+      aria-label="주요 메뉴"
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2",
+        variant === "drawer" && "mt-3",
+        isRail && "w-full items-center gap-1",
+      )}
+    >
+      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id: itemId, label, href, Icon }) => {
+        const active = itemId === activeId;
+        const size = isRail
+          ? "size-11 justify-center p-0"
+          : variant === "desktop"
+            ? "h-11 gap-2.5 px-2 text-sm fine-hover:h-8"
+            : "h-11 gap-3 px-3 text-md";
         // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
-        if (pending && guideHidden && id === "guide") {
-          return <span key={id} className={cn("flex shrink-0 items-center", size)}><SkeletonBar className="h-3 w-[4.5rem]" /></span>;
+        if (pending && guideHidden && itemId === "guide") {
+          return (
+            <span key={itemId} className={cn("flex shrink-0 items-center", size)}>
+              <SkeletonBar className={isRail ? "size-4" : "h-3 w-[4.5rem]"} />
+            </span>
+          );
         }
+        const tooltipLabel = itemId === WORK_BADGE_NAV_ID && workBadge ? `${label} · ${workBadge.text}` : label;
         return (
-          <Link
-            key={id}
-            prefetch={pending ? false : undefined}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
-            className={cn(
-              "flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
-              size,
-              // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍 메뉴도 같다.
-              active
-                ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
-                : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
-            )}
+          <RailTooltip
+            key={itemId}
+            enabled={isRail}
+            label={tooltipLabel}
+            className={isRail ? undefined : "w-full"}
           >
-            <NavIcon Icon={Icon} className={variant === "desktop" ? "size-4" : "size-[18px]"} />
-            <span className="flex-1 truncate">{label}</span>
-            {id === WORK_BADGE_NAV_ID && workBadge ? (
-              <span
-                role="img"
-                aria-label={workBadge.label}
-                className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-foreground px-1.5 font-mono text-[11px] font-normal text-background"
-              >
-                {workBadge.text}
-              </span>
-            ) : null}
-          </Link>
+            <Link
+              prefetch={pending ? false : undefined}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
+              className={cn(
+                "relative flex shrink-0 items-center transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                !isRail && "w-full",
+                size,
+                // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍·레일 메뉴도 같다.
+                active
+                  ? "bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
+                  : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
+              )}
+            >
+              <NavIcon Icon={Icon} className={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} />
+              <span className={isRail ? "sr-only" : "flex-1 truncate"}>{label}</span>
+              {itemId === WORK_BADGE_NAV_ID && workBadge ? (
+                <span
+                  role="img"
+                  aria-label={workBadge.label}
+                  className={cn(
+                    "inline-flex shrink-0 items-center justify-center rounded-full bg-foreground font-mono font-normal text-background",
+                    isRail
+                      ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1 text-[10px] leading-none"
+                      : "h-5 min-w-5 px-1.5 text-[11px]",
+                  )}
+                >
+                  {workBadge.text}
+                </span>
+              ) : null}
+            </Link>
+          </RailTooltip>
         );
       })}
     </nav>
@@ -147,6 +185,7 @@ function AccountRow({
   accountEmail,
   canDeleteAccount,
   variant,
+  collapsed = false,
 }: {
   role: AppRole;
   displayName: string;
@@ -154,22 +193,49 @@ function AccountRow({
   accountEmail: string | null;
   canDeleteAccount: boolean;
   variant: "desktop" | "drawer";
+  collapsed?: boolean;
 }) {
   const initial = Array.from(displayName.trim())[0] ?? (role === "admin" ? "S" : "학");
+  const isRail = variant === "desktop" && collapsed;
   return (
-    <AccountLayout variant={variant} role={role} initial={initial} displayName={displayName}>
-      <AccountMenu ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} isAdmin={role === "admin"} size={variant === "desktop" ? "md" : "touch"} />
+    <AccountLayout variant={variant} role={role} initial={initial} displayName={displayName} collapsed={isRail}>
+      <AccountMenu
+        ownerId={ownerId}
+        accountEmail={accountEmail}
+        canDeleteAccount={canDeleteAccount}
+        isAdmin={role === "admin"}
+        size={variant === "drawer" ? "touch" : isRail ? "rail" : "md"}
+        avatarInitial={isRail ? initial : undefined}
+        tooltipLabel={isRail ? `${displayName} · 계정 메뉴` : undefined}
+      />
     </AccountLayout>
   );
 }
 
-export function AccountLayout({ variant, role, initial, displayName, children }: {
+export function AccountLayout({ variant, role, initial, displayName, collapsed = false, children }: {
   variant: "desktop" | "drawer";
   role: AppRole;
   initial?: ReactNode;
   displayName?: ReactNode;
+  collapsed?: boolean;
   children?: ReactNode;
 }) {
+  if (variant === "desktop" && collapsed) {
+    return (
+      <div className="mt-auto flex shrink-0 items-center justify-center pt-1">
+        {children ?? (
+          <span className="inline-flex size-11 items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-secondary-foreground"
+            >
+              {initial}
+            </span>
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -196,7 +262,14 @@ export function AccountLayout({ variant, role, initial, displayName, children }:
   );
 }
 
-function Brand({ size, role, onNavigate, pending }: { pending?: boolean; size: "desktop" | "drawer"; role: AppRole; onNavigate?: () => void }) {
+function Brand({ size, role, collapsed = false, onNavigate, pending }: {
+  pending?: boolean;
+  size: "desktop" | "drawer";
+  role: AppRole;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const isRail = size === "desktop" && collapsed;
   return (
     <Link
       // 역할별 첫 화면으로 바로 간다("/"는 proxy redirect를 한 번 더 거친다).
@@ -204,12 +277,16 @@ function Brand({ size, role, onNavigate, pending }: { pending?: boolean; size: "
       href={role === "admin" ? "/dashboard/admin" : "/dashboard/student"}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        size === "desktop" ? "shrink-0 px-2 py-1 touch:min-h-11" : "h-[3.25rem] pl-2",
+        "flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isRail
+          ? "size-11 shrink-0 justify-center p-0 hover:bg-plate-key"
+          : size === "desktop"
+            ? "min-w-0 shrink gap-2.5 px-2 py-1 touch:min-h-11"
+            : "h-[3.25rem] gap-2.5 pl-2",
       )}
     >
       <PortalLogoMark size={size === "desktop" ? 24 : 28} className="shrink-0" />
-      <PortalWordmark className={size === "desktop" ? "text-sm" : "text-md"} />
+      <PortalWordmark className={isRail ? "sr-only" : size === "desktop" ? "text-sm" : "text-md"} />
     </Link>
   );
 }
@@ -234,8 +311,8 @@ export function CommunityNoticeButton({ onOpen }: { onOpen?: () => void }) {
 }
 
 /**
- * 로그인한 모든 화면의 골격(Sidebar·MobileSpec·MobileMenu 보드). 넓은 화면은 240px 사이드바,
- * 좁은 화면은 52px 위쪽 막대와 왼쪽에서 열리는 280px 메뉴 서랍이다.
+ * 로그인한 모든 화면의 골격(Sidebar·MobileSpec·MobileMenu 보드). 넓은 화면은 240px 사이드바(접으면 64px 아이콘 레일),
+ * 좁은 화면은 52px 위쪽 막대와 왼쪽에서 열리는 280px 메뉴 서랍이다. 서랍 닫기는 데스크톱 선호를 바꾸지 않는다.
  */
 export function AppSidebar({
   role,
@@ -245,6 +322,7 @@ export function AppSidebar({
   canDeleteAccount,
   workCount = null,
   guideHidden = false,
+  initialNavRail = false,
   pendingPage,
   children,
 }: {
@@ -258,12 +336,28 @@ export function AppSidebar({
   guideHidden?: boolean;
   /** Stann 업무함 처리할 일 수(검토 대기 제출 + 답변 대기 질문). 학생은 null. */
   workCount?: number | null;
+  /** PanelPreferencesProvider 밖 단독 렌더 시 초기 레일 접기 상태. */
+  initialNavRail?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [override, setOverride] = useState<TopBarOverride | null>(null);
   const pathname = usePathname();
+  const panelPreferences = useOptionalPanelPreferences();
+  const [localNavRail, setLocalNavRail] = useState(initialNavRail);
+  const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
+  const toggleNavRail = useCallback(() => {
+    if (panelPreferences) {
+      panelPreferences.toggleNavRail();
+      return;
+    }
+    setLocalNavRail((previous) => {
+      const next = !previous;
+      writePanelPreference("navRail", next);
+      return next;
+    });
+  }, [panelPreferences]);
 
   // 경로가 바뀌면(메뉴 링크로 이동하면) 모바일 메뉴를 닫는다. 렌더 중 이전 경로와 비교해 바로 맞춘다.
   const [openedPathname, setOpenedPathname] = useState(pathname);
@@ -278,9 +372,19 @@ export function AppSidebar({
         role={role}
         guideHidden={guideHidden}
         workCount={workCount}
-        create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="sidebar" />}
+        collapsed={navRail}
+        onToggleCollapse={toggleNavRail}
+        create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="sidebar" collapsed={navRail} />}
       >
-        <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="desktop" />
+        <AccountRow
+          role={role}
+          displayName={displayName}
+          ownerId={ownerId}
+          accountEmail={accountEmail}
+          canDeleteAccount={canDeleteAccount}
+          variant="desktop"
+          collapsed={navRail}
+        />
       </DesktopSidebar>
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -320,25 +424,51 @@ export function AppSidebar({
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, guideHidden, workCount, pending, create, children }: {
+export function DesktopSidebar({ role, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
   role: AppRole;
   guideHidden?: boolean;
   workCount?: number | null;
   pending?: boolean;
+  /** true면 64px 아이콘 레일, false면 240px 전체 메뉴. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   /** 메뉴 위 "+ 만들기"(캔버스 Simplify1216 ⑤). 계정 확인 전에는 같은 자리의 빈 모양을 둔다. */
   create?: ReactNode;
   children: ReactNode;
 }) {
+  const navId = useId();
+  const toggleLabel = collapsed ? "메뉴 펼치기" : "메뉴 접기";
   return (
     <aside
       aria-label="사이드바"
+      data-nav-rail={collapsed ? "collapsed" : "expanded"}
       inert={pending}
       aria-hidden={pending}
-      className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col gap-6 bg-sidebar px-3 py-4 md:flex"
+      className={cn(
+        "sticky top-0 hidden h-[100dvh] w-[var(--app-sidebar-width)] shrink-0 flex-col bg-sidebar transition-[width] duration-[var(--duration-standard)] ease-studio motion-reduce:transition-none md:flex",
+        collapsed ? "items-center gap-3 px-2.5 py-3" : "gap-6 px-3 py-4",
+      )}
     >
-      <Brand role={role} size="desktop" pending={pending} />
-      <div className="-mb-3 flex shrink-0 flex-col">{create ?? <CreateMenuPlaceholder variant="sidebar" />}</div>
-      <SidebarNav role={role} variant="desktop" workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      <div className={cn("flex shrink-0", collapsed ? "flex-col items-center gap-1" : "items-center justify-between gap-1")}>
+        <RailTooltip enabled={collapsed} label="Portal - Stann" className={collapsed ? undefined : "min-w-0"}>
+          <Brand role={role} size="desktop" collapsed={collapsed} pending={pending} />
+        </RailTooltip>
+        <RailTooltip enabled={collapsed} label={toggleLabel}>
+          <PanelToggle
+            side="left"
+            expanded={!collapsed}
+            controls={navId}
+            size={collapsed ? "rail" : "default"}
+            label={toggleLabel}
+            onClick={onToggleCollapse}
+            disabled={pending}
+          />
+        </RailTooltip>
+      </div>
+      <div className={cn("flex shrink-0 flex-col", collapsed ? "items-center" : "-mb-3")}>
+        {create ?? <CreateMenuPlaceholder variant="sidebar" collapsed={collapsed} />}
+      </div>
+      <SidebarNav id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );

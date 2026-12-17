@@ -13,6 +13,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Plus } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { navigateWithinPage } from "@/components/app-shell/navigation";
+import { RailTooltip } from "./RailTooltip";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
@@ -48,6 +49,8 @@ const STUDENT_PORTAL_PATH = "/dashboard/student";
 
 /** 사이드바 버튼: 캔버스의 36px 선 버튼, 터치 기기는 44px. */
 const SIDEBAR_TRIGGER_CLASS = buttonClassName({ variant: "outline", className: "h-9 w-full shrink-0 font-medium" });
+/** 레일(64px) 만들기 버튼: 44×44 정사각 누름 영역. */
+const RAIL_TRIGGER_CLASS = buttonClassName({ variant: "outline", className: "size-11 shrink-0 p-0" });
 /** 위쪽 막대 +: 44px 정사각. */
 export const TOPBAR_CREATE_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted";
@@ -57,7 +60,14 @@ const TARGET_ROW_CLASS =
   "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2.5 text-left text-ui text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /** 계정 확인을 기다리는 동안 같은 자리를 지키는 모양(누를 수 없다). */
-export function CreateMenuPlaceholder({ variant }: { variant: CreateMenuVariant }) {
+export function CreateMenuPlaceholder({ variant, collapsed = false }: { variant: CreateMenuVariant; collapsed?: boolean }) {
+  if (variant === "sidebar" && collapsed) {
+    return (
+      <span aria-hidden="true" data-create-menu-placeholder="rail" className={RAIL_TRIGGER_CLASS}>
+        <Plus className="size-[18px]" strokeWidth={1.8} />
+      </span>
+    );
+  }
   return variant === "sidebar" ? (
     <span aria-hidden="true" data-create-menu-placeholder="" className={SIDEBAR_TRIGGER_CLASS}>
       <Plus className="size-3.5" strokeWidth={1.8} />만들기
@@ -72,6 +82,7 @@ export function CreateMenu({
   ownerId,
   displayName,
   variant,
+  collapsed = false,
 }: {
   role: CreateMenuRole;
   /** 학생 본인 id(디깅 트랙·일정의 주인). */
@@ -79,6 +90,8 @@ export function CreateMenu({
   /** 학생 본인 표시 이름(일정 항목의 스페이스 이름). */
   displayName: string;
   variant: CreateMenuVariant;
+  /** true면 64px 아이콘 레일에 맞춰 44×44 + 버튼으로 보인다. */
+  collapsed?: boolean;
 }) {
   const router = useProgressRouter();
   const pathname = usePathname();
@@ -185,7 +198,12 @@ export function CreateMenu({
 
   const refreshAfterCreate = () => router.refresh();
 
-  const trigger = variant === "sidebar" ? (
+  const isRail = variant === "sidebar" && collapsed;
+  const trigger = isRail ? (
+    <Button ref={triggerRef} type="button" variant="outline" aria-label="만들기" className={RAIL_TRIGGER_CLASS} data-create-menu-trigger="">
+      <Plus className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+    </Button>
+  ) : variant === "sidebar" ? (
     <Button ref={triggerRef} type="button" variant="outline" className={SIDEBAR_TRIGGER_CLASS} data-create-menu-trigger="">
       <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />만들기
     </Button>
@@ -207,11 +225,14 @@ export function CreateMenu({
   return (
     <>
       <DropdownMenu.Root open={menuOpen} onOpenChange={changeMenuOpen}>
-        <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+        <RailTooltip enabled={isRail} suppressed={menuOpen} label="만들기" className={variant === "sidebar" && !isRail ? "w-full" : undefined}>
+          <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+        </RailTooltip>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
+            side={isRail ? "right" : undefined}
             align={variant === "sidebar" ? "start" : "end"}
-            sideOffset={6}
+            sideOffset={isRail ? 8 : 6}
             collisionPadding={12}
             aria-label="만들기"
             onCloseAutoFocus={(event) => {
