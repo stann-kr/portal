@@ -157,9 +157,14 @@ mock.module("next/navigation", { namedExports: {
     if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) throw error;
   },
 } });
+let noteRefListCalls = 0;
 mock.module("@/lib/actions/noteReferences", { namedExports: {
-  listNoteReferences: async () => ({ status: "ok", data: { rows: [], next: null } }),
+  listNoteReferences: async () => {
+    noteRefListCalls += 1;
+    return { status: "ok", data: { rows: [], next: null } };
+  },
   readNoteReference: async () => ({ status: "denied" }),
+  openNoteReferenceEditor: async () => ({ status: "denied" }),
 } });
 let paneTargetImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
 let paneSummaryImpl: (...args: unknown[]) => Promise<unknown> = async () => ({ status: "denied" });
@@ -8255,4 +8260,263 @@ test("보조 칸 5단계: 학생 요약·과제 제출 상세·7일 일정과 �
   await settle();
   assert.equal(browser.document.getElementById("note-reference-pane"), null);
   assert.equal(routerRefreshes, 0, "보조 칸 탐색 중 전역 router.refresh가 호출되지 않는다");
+});
+
+test("보조 칸 5단계 검토: 지난 노트 스위치 비활성화 시 목록 조회 0·기본 보기 전환과 전 종류 비활성화 시 진입점 숨김", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const prevTarget = paneTargetImpl;
+  const prevSummary = paneSummaryImpl;
+  context.after(() => {
+    paneTargetImpl = prevTarget;
+    paneSummaryImpl = prevSummary;
+  });
+
+  paneTargetImpl = async () => ({
+    status: "ok",
+    data: {
+      isGroup: false,
+      groupName: null,
+      defaultStudent: { id: "student-a", name: "민지" },
+      members: [{ id: "student-a", name: "민지" }],
+    },
+  });
+  paneSummaryImpl = async () => ({
+    status: "ok",
+    data: {
+      studentId: "student-a",
+      studentName: "민지",
+      studentEmail: "a@example.com",
+      groupName: null,
+      nextLesson: null,
+      upcomingLessonCount: 0,
+      assignments: { pendingFeedbackCount: 0, openTaskCount: 0, totalSubmissionCount: 0, recentSubmissions: [] },
+      studentMemo: null,
+    },
+  });
+
+  // 1) '지난 노트'만 끈 경우: 목록 조회(listNoteReferences) 0회, 바로 '학생 요약'으로 열리고 '지난 노트' 탭이 없다.
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/note-a");
+  noteRefListCalls = 0;
+  const root = await render(context, (
+    <PaneHost className="min-w-0" enabled actorId="admin-1" paneKindOverrides={{ note: false }}>
+      <NoteReferenceButton source={{ kind: "note", noteId: "note-a" }} scopeKey="note-a" />
+    </PaneHost>
+  ));
+  await press("옆에 열기");
+  await settle();
+  const pane = browser.document.getElementById("note-reference-pane");
+  assert.ok(pane);
+  assert.equal(noteRefListCalls, 0, "지난 노트 스위치가 꺼지면 listNoteReferences를 호출하지 않는다");
+  assert.equal([...pane.querySelectorAll('[role="tablist"] button')].some((el) => el.textContent?.includes("지난 노트")), false);
+  assert.match(pane.textContent ?? "", /민지/u);
+  assert.match(pane.textContent ?? "", /예정된 레슨이 없습니다/u);
+
+  // 2) 네 종류 모두 끈 경우: '옆에 열기' 진입점이 숨고 '날짜 메모 옆에 열기'는 그대로 유지된다.
+  noteRefListCalls = 0;
+  await act(async () => {
+    root.render(
+      <PaneHost
+        className="min-w-0"
+        enabled
+        actorId="admin-1"
+        paneKindOverrides={{ note: false, student: false, submissions: false, agenda: false }}
+      >
+        <NoteReferenceButton source={{ kind: "note", noteId: "note-a" }} scopeKey="note-a" />
+        <NoteDateMemoButton
+          studentId="student-a"
+          noteId="note-a"
+          config={{ groupId: null, defaultDate: "2026-12-17", members: [{ studentId: "student-a", name: "민지" }], legacyMemo: null }}
+        />
+      </PaneHost>,
+    );
+  });
+  await settle();
+  const allButtons = [...browser.document.querySelectorAll("button")].map((el) => el.textContent?.trim());
+  assert.equal(allButtons.includes("옆에 열기"), false, "모든 보조 보기가 꺼지면 옆에 열기 버튼을 숨긴다");
+  assert.equal(allButtons.includes("날짜 메모 옆에 열기"), true, "날짜 메모 진입점은 독립적으로 유지한다");
+  assert.equal(noteRefListCalls, 0);
+});
+
+test("보조 칸 5단계 검토: 7일 일정 주 이동·일정 닫기 초점 보존과 과제 제출 HTML 정화·재생 소유권 핸드오프", async (context) => {
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const prevTarget = paneTargetImpl;
+  const prevSubs = paneSubmissionsImpl;
+  const prevDetail = paneSubmissionDetailImpl;
+  const prevAgenda = paneAgendaImpl;
+  context.after(() => {
+    paneTargetImpl = prevTarget;
+    paneSubmissionsImpl = prevSubs;
+    paneSubmissionDetailImpl = prevDetail;
+    paneAgendaImpl = prevAgenda;
+    playerStore.resetPlayerForTests();
+  });
+
+  paneTargetImpl = async () => ({
+    status: "ok",
+    data: {
+      isGroup: false,
+      groupName: null,
+      defaultStudent: { id: "student-a", name: "민지" },
+      members: [{ id: "student-a", name: "민지" }],
+    },
+  });
+  paneAgendaImpl = async (_source: unknown, _studentId: unknown, startDate: unknown) => {
+    const startKey = typeof startDate === "string" && startDate ? startDate : "2026-12-13";
+    return {
+      status: "ok",
+      data: {
+        studentId: "student-a",
+        studentName: "민지",
+        startKey,
+        endKey: startKey === "2026-12-13" ? "2026-12-19" : "2026-12-26",
+        todayKey: "2026-12-17",
+        days: startKey === "2026-12-13"
+          ? ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"]
+          : ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"],
+        items: startKey === "2026-12-13" ? [{
+          id: "ev-focus-row",
+          type: "EVENT",
+          title: "초점 복원 연습",
+          date: new Date("2026-12-17T15:00:00.000Z"),
+          metadata: { eventType: "PRACTICE" },
+          space: { studentId: "student-a", label: "민지" },
+          source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
+        }] : [],
+        truncated: false,
+      },
+    };
+  };
+  paneSubmissionsImpl = async () => ({
+    status: "ok",
+    data: {
+      studentId: "student-a",
+      studentName: "민지",
+      rows: [{
+        id: "sub-xss-1",
+        title: "정화 검증 제출",
+        mediaUrl: "https://youtu.be/abc12345678",
+        hasText: true,
+        submittedAt: new Date("2026-12-16T10:00:00.000Z"),
+        reviewedAt: null,
+        feedbackCount: 1,
+      }],
+      next: null,
+    },
+  });
+  paneSubmissionDetailImpl = async () => ({
+    status: "ok",
+    data: {
+      id: "sub-xss-1",
+      studentId: "student-a",
+      studentName: "민지",
+      title: "정화 검증 제출",
+      mediaUrl: "https://youtu.be/abc12345678",
+      textHtml: '<p><strong>핵심</strong><script>window.__xss=1</script><a href="javascript:alert(1)">위험</a><img src="javascript:alert(1)" onerror="alert(1)" /></p>',
+      submittedAt: new Date("2026-12-16T10:00:00.000Z"),
+      updatedAt: null,
+      reviewedAt: null,
+      analysis: null,
+      task: {
+        id: "task-xss-1",
+        title: "과제 설명 정화",
+        descriptionHtml: "<p><em>과제 안내</em><script>bad()</script></p>",
+        submissionFormat: "MIX",
+        dueAt: null,
+        late: false,
+      },
+      feedbacks: [{
+        id: "fb-xss-1",
+        timeMarker: null,
+        timeMarkerEnd: null,
+        content: "<img src=x onerror=alert(1)>피드백",
+        createdAt: new Date("2026-12-16T11:00:00.000Z"),
+        updatedAt: null,
+      }],
+    },
+  });
+
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/note-a");
+  await render(context, (
+    <AppSidebar role="admin" displayName="Stann" ownerId="admin-1" canDeleteAccount={false} pendingPage={null}>
+      <NoteReferenceButton source={{ kind: "note", noteId: "note-a" }} scopeKey="note-a" />
+    </AppSidebar>
+  ));
+  await press("옆에 열기");
+  const pane = () => browser.document.getElementById("note-reference-pane")!;
+
+  // 1) 7일 일정 주 이동 초점 보존 + '이번 주' 복귀 시 주 제목 이동 + 일정 닫기 시 원래 행 버튼 복귀
+  await press("일정");
+  await settle();
+  const nextWeekButton = pane().querySelector('button[aria-label="다음 7일"]');
+  assert.ok(nextWeekButton instanceof browser.HTMLButtonElement);
+  await act(async () => {
+    nextWeekButton.focus();
+    nextWeekButton.click();
+  });
+  await settle();
+  assert.equal(browser.document.activeElement, nextWeekButton, "다음 7일 클릭 뒤에도 같은 버튼 DOM에 초점을 유지한다");
+
+  const todayWeekButton = [...pane().querySelectorAll("button")].find((el) => el.textContent?.trim() === "이번 주");
+  assert.ok(todayWeekButton instanceof browser.HTMLButtonElement);
+  await act(async () => {
+    todayWeekButton.focus();
+    todayWeekButton.click();
+  });
+  await settle();
+  const weekHeading = pane().querySelector('h3[tabindex="-1"]');
+  assert.ok(weekHeading instanceof browser.HTMLElement);
+  assert.equal(browser.document.activeElement, weekHeading, "이번 주로 돌아오면 비활성화되는 버튼 대신 주 제목으로 초점을 옮긴다");
+
+  const agendaRowButton = [...pane().querySelectorAll("button")].find((el) => el.textContent?.includes("초점 복원 연습"));
+  assert.ok(agendaRowButton instanceof browser.HTMLButtonElement);
+  await act(async () => {
+    agendaRowButton.focus();
+    agendaRowButton.click();
+  });
+  await settle();
+  const closeDetailButton = pane().querySelector('button[aria-label="선택한 일정 닫기"]');
+  assert.ok(closeDetailButton instanceof browser.HTMLButtonElement);
+  await act(async () => {
+    closeDetailButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  await settle();
+  assert.equal(browser.document.activeElement, agendaRowButton, "일정 상세를 닫으면 눌렀던 일정 행 버튼으로 초점이 돌아온다");
+
+  // 2) 과제 제출 상세: HTML 정화(textHtml·descriptionHtml·feedback 이스케이프) 및 재생 소유권 핸드오프
+  await press("과제");
+  await settle();
+  const openSubmission = [...pane().querySelectorAll("button")].find((el) => el.textContent?.includes("정화 검증 제출"));
+  assert.ok(openSubmission instanceof browser.HTMLButtonElement);
+  await act(async () => openSubmission.click());
+  await settle();
+
+  assert.equal(pane().querySelector("strong")?.textContent, "핵심");
+  assert.equal(pane().querySelector("em")?.textContent, "과제 안내");
+  assert.equal(pane().querySelectorAll("script").length, 0, "script 태그는 제거한다");
+  assert.equal(pane().querySelectorAll('[href^="javascript:"]').length, 0, "javascript: 링크는 제거한다");
+  assert.equal(pane().querySelectorAll('[src^="javascript:"]').length, 0, "javascript: 이미지 src는 제거한다");
+  assert.equal(pane().querySelectorAll("[onerror]").length, 0, "onerror 핸들러는 제거한다");
+  const feedbackSection = pane().querySelector('section[aria-labelledby="pane-submission-feedback-heading"]');
+  assert.ok(feedbackSection instanceof browser.HTMLElement);
+  assert.equal(feedbackSection.querySelectorAll("img").length, 0, "피드백 문자열의 HTML 태그는 요소로 렌더되지 않는다");
+  assert.match(feedbackSection.textContent ?? "", /<img src=x onerror=alert\(1\)>피드백/u, "피드백 본문은 문자열 그대로 표시한다");
+
+  // 재생 소유권: 기존 로컬 재생 주인을 등록한 뒤 보조 칸에서 재생 시작 → 기존 주인 pause 호출 → 플레이어 닫기 시 정리
+  playerStore.resetPlayerForTests();
+  let competingPaused = 0;
+  playerStore.claimLocalPlayback({ pause: () => { competingPaused += 1; } });
+  await press("여기서 재생");
+  await settle();
+  const video = pane().querySelector("video");
+  assert.ok(video);
+  await act(async () => {
+    video.dispatchEvent(new browser.Event("play"));
+  });
+  assert.equal(competingPaused, 1, "보조 칸에서 재생을 시작하면 기존 로컬 재생을 멈춘다");
+  await press("플레이어 닫기");
+  await settle();
+  assert.equal(pane().querySelectorAll("video").length, 0);
 });

@@ -5,6 +5,7 @@
  */
 "use client";
 
+import type { Ref } from "react";
 import { SkeletonCircle, SkeletonText } from "@/components/ui/skeleton";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import {
@@ -37,14 +38,14 @@ function RowContent({ item, when, date, showStudentChip, showTimeRange, compact 
   const kind = item ? getUnifiedItemKindLabel(item) : <SkeletonText className="w-[2em]" />;
   return (
     <>
-      <span className={cn("flex shrink-0 flex-col gap-0.5", showTimeRange ? "w-[84px]" : "w-10 md:w-12")}>
+      <span className={cn("flex shrink-0 flex-col gap-0.5", showTimeRange ? (compact ? "w-[84px]" : "w-[88px]") : "w-10 md:w-12")}>
         {date ? <span className="text-[11px] text-muted-foreground">{date}</span> : null}
         <span className={cn("font-mono text-xs text-muted-foreground", compact ? "leading-5" : "leading-[22px] md:leading-normal")}>
           {when ?? <SkeletonText className="w-full" />}
         </span>
         <span className={cn("truncate text-[11px] leading-4 text-muted-foreground", !compact && "md:hidden")}>{kind}</span>
       </span>
-      <span className={cn("mt-1.5 flex shrink-0", !compact && "mt-2 md:mt-0")}>
+      <span className={cn("flex shrink-0", compact ? "mt-1.5" : "mt-2 md:mt-0")}>
         {item ? <UnifiedItemDot item={item} /> : <SkeletonCircle className="size-1.5" />}
       </span>
       {showStudentChip ? <UnifiedItemStudentChip label={item?.space.label ?? <SkeletonText className="w-13" />} /> : null}
@@ -77,12 +78,14 @@ export function CalendarAgendaRow({
   showDate = false,
   showStudentChip = false,
   compact = false,
+  buttonRef,
   onOpen,
 }: RowOptions & {
   item: UnifiedItem;
   showSpaceContext: boolean;
   /** 자정을 사이에 둔 겹침 목록은 시각만으로 날짜를 구별할 수 없다. */
   showDate?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
   onOpen: (item: UnifiedItem) => void;
 }) {
   const start = formatItemTime(item);
@@ -93,6 +96,7 @@ export function CalendarAgendaRow({
   return (
     <li>
       <button
+        ref={buttonRef}
         type="button"
         aria-label={describeUnifiedItemRow(item, item.type === "EVENT" ? `${getUnifiedItemKindLabel(item)}, ${moment}` : moment, showSpaceContext)}
         onClick={() => onOpen(item)}

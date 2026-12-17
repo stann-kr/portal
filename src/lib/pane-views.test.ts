@@ -15,6 +15,7 @@ import {
   kstWeekStartKey,
   resolveAgendaItemDateKey,
   resolveAgendaWeekRange,
+  resolveDefaultAuxiliaryPaneKind,
   truncatePlainText,
 } from "./pane-views";
 
@@ -32,6 +33,13 @@ test("보조 보기 종류는 진입점 단위로 개별 비활성화할 수 있
   assert.deepEqual(
     enabledAuxiliaryPaneKinds({ note: false, student: false, submissions: false, agenda: false }),
     [],
+  );
+  assert.equal(resolveDefaultAuxiliaryPaneKind(), "note");
+  assert.equal(resolveDefaultAuxiliaryPaneKind({ note: false }), "student");
+  assert.equal(resolveDefaultAuxiliaryPaneKind({ note: false, student: false }), "submissions");
+  assert.equal(
+    resolveDefaultAuxiliaryPaneKind({ note: false, student: false, submissions: false, agenda: false }),
+    null,
   );
 });
 

@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { CalendarAgendaRow } from "@/components/calendar/CalendarAgendaRow";
@@ -60,6 +60,12 @@ export function AgendaPane({
   onOpenSubmission?: (assignmentId: string) => void;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const weekHeadingRef = useRef<HTMLHeadingElement>(null);
+  const prevButtonRef = useRef<HTMLButtonElement>(null);
+  const todayButtonRef = useRef<HTMLButtonElement>(null);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const rowButtonsRef = useRef(new Map<string, HTMLButtonElement>());
+  const lastNavControlRef = useRef<"prev" | "today" | "next" | null>(null);
 
   const grouped = useMemo(() => {
     const byDay = new Map<string, UnifiedItem[]>(agenda.days.map((day) => [day, []]));
@@ -77,59 +83,95 @@ export function AgendaPane({
     ? agenda.items.find((item) => getUnifiedItemKey(item) === selectedKey) ?? null
     : null;
 
-  const canPrev = !pending && canShiftAgendaWeek(agenda.startKey, -7, agenda.todayKey);
-  const canNext = !pending && canShiftAgendaWeek(agenda.startKey, 7, agenda.todayKey);
+  const canShiftPrev = canShiftAgendaWeek(agenda.startKey, -7, agenda.todayKey);
+  const canShiftNext = canShiftAgendaWeek(agenda.startKey, 7, agenda.todayKey);
   const currentWeekStart = kstWeekStartKey(agenda.todayKey);
   const isCurrentWeek = agenda.startKey === currentWeekStart;
   const scheduleHref = `/dashboard/admin?section=schedule&student=${encodeURIComponent(agenda.studentId)}`;
   const daysWithItems = grouped.filter((entry) => entry.items.length > 0);
 
+  // 주 이동 완료 뒤 누른 버튼이 끝 주·이번 주 상태가 되어 비활성화되면 주 제목으로 초점을 옮겨 초점 유실을 막는다.
+  useEffect(() => {
+    if (pending || !lastNavControlRef.current) return;
+    const nav = lastNavControlRef.current;
+    lastNavControlRef.current = null;
+    const button = nav === "prev" ? prevButtonRef.current : nav === "next" ? nextButtonRef.current : todayButtonRef.current;
+    const boundaryDisabled = (nav === "prev" && !canShiftPrev)
+      || (nav === "next" && !canShiftNext)
+      || (nav === "today" && isCurrentWeek);
+    if (boundaryDisabled) {
+      weekHeadingRef.current?.focus({ preventScroll: true });
+    } else if (button && document.activeElement !== button) {
+      button.focus({ preventScroll: true });
+    }
+  }, [pending, agenda.startKey, canShiftPrev, canShiftNext, isCurrentWeek]);
+
+  const closeSelectedItem = () => {
+    const returnKey = selectedKey;
+    setSelectedKey(null);
+    if (returnKey) {
+      requestAnimationFrame(() => rowButtonsRef.current.get(returnKey)?.focus({ preventScroll: true }));
+    }
+  };
+
   return (
     <article className="grid min-w-0 gap-3.5">
       <header className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="min-w-0 break-words text-base font-semibold text-foreground">
+          <h3 ref={weekHeadingRef} tabIndex={-1} className="min-w-0 break-words text-base font-semibold text-foreground focus-visible:outline-ring">
             {formatDayHeading(agenda.startKey)} – {formatDayHeading(agenda.endKey)}
           </h3>
           <div className="flex items-center gap-1">
             <Button
+              ref={prevButtonRef}
               type="button"
               variant="outline"
               size="sm"
-              disabled={!canPrev}
+              disabled={!canShiftPrev}
+              aria-disabled={pending || !canShiftPrev}
               aria-label="이전 7일"
               onClick={() => {
+                if (pending || !canShiftPrev) return;
+                lastNavControlRef.current = "prev";
                 setSelectedKey(null);
                 onNavigateWeek(shiftKstDateKey(agenda.startKey, -7));
               }}
-              className="min-h-11 min-w-11 px-2 md:fine-hover:min-h-8 md:fine-hover:min-w-8"
+              className="min-h-11 min-w-11 px-2 aria-disabled:opacity-50 md:fine-hover:min-h-8 md:fine-hover:min-w-8"
             >
               <ChevronLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
             </Button>
             <Button
+              ref={todayButtonRef}
               type="button"
               variant="outline"
               size="sm"
-              disabled={pending || isCurrentWeek}
+              disabled={isCurrentWeek}
+              aria-disabled={pending || isCurrentWeek}
               onClick={() => {
+                if (pending || isCurrentWeek) return;
+                lastNavControlRef.current = "today";
                 setSelectedKey(null);
                 onNavigateWeek(currentWeekStart);
               }}
-              className="min-h-11 md:fine-hover:min-h-8"
+              className="min-h-11 aria-disabled:opacity-50 md:fine-hover:min-h-8"
             >
               이번 주
             </Button>
             <Button
+              ref={nextButtonRef}
               type="button"
               variant="outline"
               size="sm"
-              disabled={!canNext}
+              disabled={!canShiftNext}
+              aria-disabled={pending || !canShiftNext}
               aria-label="다음 7일"
               onClick={() => {
+                if (pending || !canShiftNext) return;
+                lastNavControlRef.current = "next";
                 setSelectedKey(null);
                 onNavigateWeek(shiftKstDateKey(agenda.startKey, 7));
               }}
-              className="min-h-11 min-w-11 px-2 md:fine-hover:min-h-8 md:fine-hover:min-w-8"
+              className="min-h-11 min-w-11 px-2 aria-disabled:opacity-50 md:fine-hover:min-h-8 md:fine-hover:min-w-8"
             >
               <ChevronRight className="size-4" strokeWidth={1.6} aria-hidden="true" />
             </Button>
@@ -169,7 +211,7 @@ export function AgendaPane({
               variant="ghost"
               size="icon"
               aria-label="선택한 일정 닫기"
-              onClick={() => setSelectedKey(null)}
+              onClick={closeSelectedItem}
               className="min-h-11 min-w-11 shrink-0 md:fine-hover:min-h-8 md:fine-hover:min-w-8"
             >
               <X className="size-4" strokeWidth={1.6} aria-hidden="true" />
@@ -244,6 +286,10 @@ export function AgendaPane({
                         showSpaceContext={false}
                         showTimeRange
                         compact
+                        buttonRef={(node) => {
+                          if (node) rowButtonsRef.current.set(key, node);
+                          else rowButtonsRef.current.delete(key);
+                        }}
                         onOpen={(clicked) => setSelectedKey(getUnifiedItemKey(clicked))}
                       />
                     );

@@ -27,7 +27,7 @@ export function NoteReferenceButton({ source, scopeKey }: { source: NoteReferenc
   }, [currentId, studentId, groupId, update, owner, scopeKey]);
   useLayoutEffect(() => () => unmount?.(owner), [unmount, owner]);
 
-  if (!open) return null;
+  if (!open || !controls?.canOpenReference) return null;
   const attached = controls.activeOwner === owner;
   return (
     <Button

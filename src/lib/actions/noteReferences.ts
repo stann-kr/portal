@@ -8,6 +8,7 @@ import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { asDocumentReadDb } from "@/lib/document-lifecycle-atomic";
 import { isCurrentLessonGroupMember, readNoteAccess } from "@/lib/note-access";
 import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
+import { isAuxiliaryPaneKindEnabled } from "@/lib/pane-views";
 
 export type NoteReferenceSource =
   | { kind: "note"; noteId: string }
@@ -100,6 +101,7 @@ export async function listNoteReferences(
   source: NoteReferenceSource,
   cursor: NoteReferenceCursor | null = null,
 ): Promise<NoteReferenceResult<NoteReferencePage>> {
+  if (!isAuxiliaryPaneKindEnabled("note")) return DENIED;
   const scope = await resolveReferenceScope(source);
   if (!scope || (cursor !== null && !validCursor(cursor))) return DENIED;
   const boundary = cursor ? new Date(cursor.createdAt) : null;
@@ -143,6 +145,7 @@ async function readScopedNote(
   noteId: string,
   requireWrite: boolean,
 ): Promise<NoteReferenceResult<NoteReferenceEditorSeed>> {
+  if (!isAuxiliaryPaneKindEnabled("note")) return DENIED;
   const scope = await resolveReferenceScope(source);
   if (!scope || !validId(noteId)) return DENIED;
   if (scope.sourceId === noteId) return DUPLICATE;

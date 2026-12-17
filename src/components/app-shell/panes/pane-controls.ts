@@ -9,6 +9,7 @@ type PaneControls = {
   split: boolean;
   activeOwner: string | null;
   referenceVisible: boolean;
+  canOpenReference: boolean;
   memoOwner: string | null;
   recovery: MemoPaneSession | null;
   openMemo: (binding: DateMemoBinding, trigger: HTMLButtonElement, recovery?: MemoPaneSession) => void;

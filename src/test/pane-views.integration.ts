@@ -10,6 +10,8 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import * as schema from "@/db/schema";
 import {
   assignmentRecurrences,
   assignmentTasks,
@@ -25,6 +27,7 @@ import {
   profiles,
 } from "@/db/schema";
 import type { AuthSession } from "@/lib/auth-guard";
+import { encryptExternalCalendarUrl } from "@/lib/external-calendar";
 import { AGENDA_MAX_ITEMS, STUDENT_MEMO_PREVIEW_MAX_CHARS, SUBMISSION_LIST_LIMIT } from "@/lib/pane-views";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
@@ -65,13 +68,35 @@ function signIn(id: string, role: "admin" | "student") {
 
 async function setup(t: TestContext) {
   const isolated = await createIsolatedPortalD1();
-  activeDb = isolated.db;
+  const executedSql: string[] = [];
+  const spiedBinding = new Proxy(isolated.binding, {
+    get(target, prop, receiver) {
+      if (prop === "prepare") {
+        return (query: string) => {
+          executedSql.push(query);
+          return target.prepare(query);
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  activeDb = drizzle(spiedBinding, { schema });
   fetchCalls = 0;
-  t.after(() => isolated.dispose());
+
+  const testCalendarKeyBytes = new Uint8Array(32).fill(7);
+  const previousCalendarKey = process.env.EXTERNAL_CALENDAR_ENCRYPTION_KEY;
+  process.env.EXTERNAL_CALENDAR_ENCRYPTION_KEY = Buffer.from(testCalendarKeyBytes).toString("base64url");
+  t.after(async () => {
+    if (previousCalendarKey === undefined) delete process.env.EXTERNAL_CALENDAR_ENCRYPTION_KEY;
+    else process.env.EXTERNAL_CALENDAR_ENCRYPTION_KEY = previousCalendarKey;
+    await isolated.dispose();
+  });
 
   const now = new Date();
   const futureLesson = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1_000);
   const pastLesson = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000);
+  const farFutureLesson = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1_000);
 
   await activeDb.insert(profiles).values([
     { id: "admin", role: "admin", email: "admin@example.com", displayName: "Stann" },
@@ -112,24 +137,32 @@ async function setup(t: TestContext) {
     createdById: "admin",
   });
 
-  // 외부 캘린더 구독 feed가 있어도 외부 fetch 호출은 0이어야 한다.
+  // 실제로 복호화 가능한 외부 캘린더 구독 feed가 있어도 보조 보기 조회는 외부 fetch 호출이 0이어야 한다.
+  const encryptedFeed = await encryptExternalCalendarUrl({
+    url: "https://calendar.google.com/calendar/ical/test%40example.com/public/basic.ics",
+    studentId: "a",
+    provider: "GOOGLE",
+    key: testCalendarKeyBytes,
+  });
   await activeDb.insert(externalCalendarSubscriptions).values({
     id: "feed-a",
     studentId: "a",
     provider: "GOOGLE",
     label: "외부 일정",
-    encryptedUrl: "encrypted-placeholder",
-    urlIv: "iv-placeholder",
+    encryptedUrl: encryptedFeed.encryptedUrl,
+    urlIv: encryptedFeed.urlIv,
   });
 
   await activeDb.insert(lessons).values([
     { id: "lesson-past", studentId: "a", scheduledAt: pastLesson },
     { id: "lesson-next", studentId: "a", scheduledAt: futureLesson },
     { id: "lesson-b", studentId: "b", scheduledAt: futureLesson },
+    { id: "lesson-b-far", studentId: "b", scheduledAt: farFutureLesson },
   ]);
 
   await activeDb.insert(assignmentTasks).values([
     { id: "task-open-a", studentId: "a", title: "미제출 과제", submissionFormat: "TEXT", dueAt: futureLesson },
+    { id: "task-closed-a", studentId: "a", title: "닫힌 과제", submissionFormat: "TEXT", dueAt: futureLesson, closedAt: pastLesson },
     { id: "task-done-a", studentId: "a", title: "완료 과제", submissionFormat: "MIX", dueAt: futureLesson },
     { id: "task-b", studentId: "b", title: "준호 과제", submissionFormat: "MIX", dueAt: futureLesson },
   ]);
@@ -166,7 +199,7 @@ async function setup(t: TestContext) {
   ]);
 
   signIn("admin", "admin");
-  return { now, futureLesson };
+  return { now, futureLesson, executedSql };
 }
 
 const personal = { kind: "note", noteId: "note-a" } as const;
@@ -217,7 +250,7 @@ test("학생 요약은 DB 다음 레슨·과제 상태·전체 메모 미리보�
   assert.equal(summary.data.nextLesson?.id, "lesson-next");
   assert.equal(summary.data.upcomingLessonCount, 1);
   assert.equal(summary.data.assignments.pendingFeedbackCount, 0);
-  assert.equal(summary.data.assignments.openTaskCount, 1);
+  assert.equal(summary.data.assignments.openTaskCount, 1, "닫힌(closedAt) 미제출 과제는 집계에서 제외한다");
   assert.equal(summary.data.assignments.totalSubmissionCount, 1);
   assert.equal(summary.data.assignments.recentSubmissions[0]?.id, "sub-a-1");
   assert.ok(summary.data.studentMemo);
@@ -309,11 +342,49 @@ test("과제 제출 목록은 커서 페이지네이션을 지원하고 회차�
   assert.equal(fetchCalls, 0);
 });
 
-test("7일 일정은 DB 일정만 자정 KST 경계로 읽고 기간 상한·잘림·외부 feed 호출 0을 지킨다", async (t) => {
-  await setup(t);
+test("7일 일정은 DB 일정만 자정 KST 경계로 읽고 D1 조회 범위·기간 상한·잘림·회차 생성 0·외부 feed 호출 0을 지킨다", async (t) => {
+  const { executedSql } = await setup(t);
+  const taskCountBefore = (await activeDb.select().from(assignmentTasks)).length;
+  const lessonCountBefore = (await activeDb.select().from(lessons)).length;
+  const eventCountBefore = (await activeDb.select().from(calendarEvents)).length;
+
+  executedSql.length = 0;
   const initial = await actions.readStudentAgendaPane(personal, "a", null);
   assert.equal(initial.status, "ok");
   if (initial.status !== "ok") return;
+
+  // D1 조회 범위 보호: 7일 일정은 그룹 레슨 전체를 스캔하지 않고, 모든 lessons 조회가 기간 하한·상한을 가진다.
+  const agendaSql = [...executedSql];
+  assert.equal(
+    agendaSql.some((sql) => /\blesson_group_members\b/iu.test(sql)),
+    false,
+    `7일 일정 조회 중 lesson_group_members 전체 조회가 없어야 한다: ${agendaSql.join(" | ")}`,
+  );
+  const lessonQueries = agendaSql.filter((sql) => /\bfrom\s+"?lessons"?/iu.test(sql));
+  assert.ok(lessonQueries.length >= 1, "lessons 조회가 실행되어야 한다");
+  for (const sql of lessonQueries) {
+    assert.match(sql, />=/u, `lessons 조회는 기간 하한(>=)을 포함해야 한다: ${sql}`);
+    assert.match(sql, /<=/u, `lessons 조회는 기간 상한(<=)을 포함해야 한다: ${sql}`);
+  }
+  assert.equal((await activeDb.select().from(assignmentTasks)).length, taskCountBefore, "회차 생성 0");
+  assert.equal((await activeDb.select().from(lessons)).length, lessonCountBefore, "레슨 생성 0");
+  assert.equal((await activeDb.select().from(calendarEvents)).length, eventCountBefore, "일정 생성 0");
+  assert.equal(fetchCalls, 0);
+
+  // 그룹 노트 맥락에서도 7일 일정은 선택한 한 학생의 7일 범위 lessons만 조회한다(기간 밖 그룹 레슨 스캔 금지).
+  executedSql.length = 0;
+  const groupAgenda = await actions.readStudentAgendaPane(group, "a", null);
+  assert.equal(groupAgenda.status, "ok");
+  const groupLessonQueries = executedSql.filter((sql) => /\bfrom\s+"?lessons"?/iu.test(sql));
+  assert.ok(groupLessonQueries.length >= 1);
+  for (const sql of groupLessonQueries) {
+    assert.match(sql, />=/u, `그룹 노트 일정 lessons 조회도 기간 하한(>=)이 있어야 한다: ${sql}`);
+    assert.match(sql, /<=/u, `그룹 노트 일정 lessons 조회도 기간 상한(<=)이 있어야 한다: ${sql}`);
+  }
+  if (groupAgenda.status === "ok") {
+    assert.equal(groupAgenda.data.items.some((item) => item.id === "lesson-b" || item.id === "lesson-b-far"), false);
+  }
+  assert.equal(fetchCalls, 0);
 
   const { startKey, endKey, days } = initial.data;
   assert.equal(days.length, 7);

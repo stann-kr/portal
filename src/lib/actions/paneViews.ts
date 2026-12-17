@@ -25,8 +25,6 @@ import { fromStoredAssignmentFormat, type AssignmentSubmissionFormatValue } from
 import { isLateSubmission } from "@/lib/assignment-submission";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { asDocumentReadDb } from "@/lib/document-lifecycle-atomic";
-import { tagMemberGroupLessons } from "@/lib/group-lesson-items";
-import { readStudentHomeLessonGroup } from "@/lib/lesson-groups";
 import { parseStoredMixAnalysis, type MixAnalysis } from "@/lib/mix-analysis";
 import { isCurrentLessonGroupMember, readNoteAccess } from "@/lib/note-access";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
@@ -353,6 +351,7 @@ export async function readStudentSummaryPane(
       .from(assignmentTasks)
       .where(and(
         eq(assignmentTasks.studentId, student.id),
+        isNull(assignmentTasks.closedAt),
         notExists(
           db
             .select({ one: sql`1` })
@@ -602,7 +601,7 @@ export async function readStudentAgendaPane(
   const resolved = await resolveScopedStudent(source, studentId);
   if (!resolved) return DENIED;
 
-  const { context, db } = resolved.scope;
+  const { db } = resolved.scope;
   const { student } = resolved;
 
   const { items: rawItems, truncated } = await queryInternalUnifiedItemsForStudents(db, [student.id], {
@@ -613,11 +612,7 @@ export async function readStudentAgendaPane(
     perSourceLimit: AGENDA_MAX_ITEMS,
   });
 
-  const tagged = rawItems.some((item) => item.source.entity === "LESSON")
-    ? tagMemberGroupLessons(rawItems, await readStudentHomeLessonGroup(context, student.id, range.start))
-    : rawItems;
-
-  const items = filterAgendaItemsToDays(tagged, range.days);
+  const items = filterAgendaItemsToDays(rawItems, range.days);
 
   return {
     status: "ok",

@@ -50,6 +50,15 @@ export function enabledAuxiliaryPaneKinds(
   return AUXILIARY_PANE_KINDS.filter((kind) => isAuxiliaryPaneKindEnabled(kind, overrides));
 }
 
+/** 켜진 보조 보기 중 기본으로 열 종류를 고른다. 모두 꺼져 있으면 null을 돌려준다. */
+export function resolveDefaultAuxiliaryPaneKind(
+  overrides?: AuxiliaryPaneOverrides,
+): AuxiliaryPaneKind | null {
+  const enabled = enabledAuxiliaryPaneKinds(overrides);
+  if (enabled.length === 0) return null;
+  return enabled.includes("note") ? "note" : enabled[0]!;
+}
+
 export const STUDENT_MEMO_PREVIEW_MAX_CHARS = 240;
 export const SUBMISSION_LIST_LIMIT = 15;
 export const STUDENT_SUMMARY_RECENT_SUBMISSIONS_LIMIT = 5;

@@ -33,6 +33,7 @@ import {
   PANE_EMPTY_MESSAGES,
   enabledAuxiliaryPaneKinds,
   isAuxiliaryPaneKindEnabled,
+  resolveDefaultAuxiliaryPaneKind,
   type AuxiliaryPaneKind,
   type AuxiliaryPaneOverrides,
 } from "@/lib/pane-views";
@@ -46,7 +47,7 @@ type SubmissionsSubView =
   | { mode: "detail"; assignmentId: string };
 
 type WorkspaceState = {
-  kind: AuxiliaryPaneKind;
+  kind: AuxiliaryPaneKind | null;
   target: PaneTargetInfo | null;
   targetStatus: LoadStatus;
   targetSeq: number;
@@ -81,8 +82,8 @@ type WorkspaceAction =
   | { type: "settle-agenda"; seq: number; status: "ready"; data: StudentAgendaPaneData }
   | { type: "settle-agenda"; seq: number; status: "denied" | "error" };
 
-function initialWorkspaceState(defaultKind: AuxiliaryPaneKind): WorkspaceState {
-  const needsTarget = defaultKind !== "note";
+function initialWorkspaceState(defaultKind: AuxiliaryPaneKind | null): WorkspaceState {
+  const needsTarget = defaultKind !== null && defaultKind !== "note";
   return {
     kind: defaultKind,
     target: null,
@@ -141,7 +142,7 @@ function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): Works
         };
       }
       const autoStudent = !action.target.isGroup ? action.target.defaultStudent : null;
-      const startView = autoStudent !== null && state.kind !== "note";
+      const startView = autoStudent !== null && state.kind !== null && state.kind !== "note";
       return {
         ...state,
         target: action.target,
@@ -163,8 +164,8 @@ function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): Works
         agendaData: null,
         submissionsView: { mode: "list", cursor: null },
         agendaStartKey: null,
-        viewStatus: state.kind !== "note" ? "loading" : "idle",
-        viewSeq: state.kind !== "note" ? state.viewSeq + 1 : state.viewSeq,
+        viewStatus: state.kind !== null && state.kind !== "note" ? "loading" : "idle",
+        viewSeq: state.kind !== null && state.kind !== "note" ? state.viewSeq + 1 : state.viewSeq,
       };
     }
     case "open-member-picker":
@@ -206,7 +207,7 @@ function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): Works
         viewSeq: state.selectedStudent ? state.viewSeq + 1 : state.viewSeq,
       };
     case "refresh": {
-      if (!state.selectedStudent || state.kind === "note" || state.viewStatus === "loading") return state;
+      if (!state.selectedStudent || state.kind === null || state.kind === "note" || state.viewStatus === "loading") return state;
       if (state.kind === "submissions" && state.submissionsView.mode === "list" && state.submissionsView.cursor !== null) {
         return {
           ...state,
@@ -313,7 +314,7 @@ export function AuxiliaryPaneWorkspace({
   flagOverrides?: AuxiliaryPaneOverrides;
 }) {
   const enabledKinds = enabledAuxiliaryPaneKinds(flagOverrides);
-  const defaultKind: AuxiliaryPaneKind = enabledKinds.includes("note") ? "note" : (enabledKinds[0] ?? "note");
+  const defaultKind = resolveDefaultAuxiliaryPaneKind(flagOverrides);
   const [state, dispatch] = useReducer(workspaceReducer, defaultKind, initialWorkspaceState);
 
   const sourceRef = useRef(source);
@@ -345,7 +346,7 @@ export function AuxiliaryPaneWorkspace({
 
   // 선택된 학생과 종류에 맞는 보조 데이터 읽기.
   useEffect(() => {
-    if (state.viewStatus !== "loading" || state.kind === "note" || !state.selectedStudent) return;
+    if (state.viewStatus !== "loading" || state.kind === null || state.kind === "note" || !state.selectedStudent) return;
     let disposed = false;
     const seq = state.viewSeq;
     const studentId = state.selectedStudent.id;
@@ -408,6 +409,16 @@ export function AuxiliaryPaneWorkspace({
   }, [state.viewStatus, state.viewSeq, state.kind, state.selectedStudent, state.submissionsView, state.agendaStartKey]);
 
   const { kind, target, targetStatus, selectedStudent, viewStatus, summaryData, submissionsView, submissionPage, submissionDetail, agendaData } = state;
+  if (kind === null) {
+    return (
+      <>
+        <PaneHeader headingRef={headingRef} title="보조 보기" onBack={onBack} onClose={onClose} />
+        <div className="pane-reference-content">
+          <p role="status" className="text-ui text-muted-foreground">사용할 수 있는 보조 보기가 없습니다.</p>
+        </div>
+      </>
+    );
+  }
   const title = AUXILIARY_PANE_LABELS[kind];
   const canShowSubmissions = isAuxiliaryPaneKindEnabled("submissions", flagOverrides);
   const canShowAgenda = isAuxiliaryPaneKindEnabled("agenda", flagOverrides);
@@ -605,7 +616,7 @@ export function AuxiliaryPaneWorkspace({
 
             {kind === "agenda" && agendaData && agendaData.studentId === selectedStudent?.id ? (
               <AgendaPane
-                key={`${agendaData.studentId}:${agendaData.startKey}`}
+                key={agendaData.studentId}
                 agenda={agendaData}
                 pending={viewStatus === "loading"}
                 onNavigateWeek={(nextStartKey) => dispatch({ type: "agenda-week", startKey: nextStartKey })}

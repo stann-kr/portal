@@ -62,7 +62,7 @@ for (const file of tsxFiles) {
     if (/\b(?:StudentHubRail|StudentHubFrame)\b/u.test(codeOnly)) {
       failures.push(`${path}: auxiliary pane must not mount a second StudentHubRail`);
     }
-    if (/from\s+["'](?:@\/app\/|\.\.?\/)[^"']*\/page(?:\.tsx?)?["']/u.test(codeOnly)) {
+    if (/(?:from\s+|import\s*\(\s*)["'](?:@\/app\/|\.\.?\/)[^"']*\/page(?:\.tsx?)?["']/u.test(codeOnly)) {
       failures.push(`${path}: auxiliary pane must not import full page modules`);
     }
     if (/\.refresh\s*\(/u.test(codeOnly)) {

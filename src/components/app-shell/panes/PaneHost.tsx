@@ -12,6 +12,7 @@ import { NoteReferencePicker } from "@/components/notes/NoteReferencePicker";
 import { NoteReferencePane } from "@/components/notes/NoteReferencePane";
 import { NotePane } from "@/components/notes/NotePane";
 import { listNoteReferences, openNoteReferenceEditor, readNoteReference, type NoteReferenceEditorSeed, type NoteReferenceSource } from "@/lib/actions/noteReferences";
+import { enabledAuxiliaryPaneKinds, isAuxiliaryPaneKindEnabled, type AuxiliaryPaneOverrides } from "@/lib/pane-views";
 import { PaneHeader, REFERENCE_HEADING_ID, REFERENCE_PANE_ID } from "./PaneHeader";
 import { AuxiliaryPaneWorkspace } from "./AuxiliaryPaneWorkspace";
 import { PaneControlsContext } from "./pane-controls";
@@ -52,7 +53,7 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, pathname = "", onCompactReference, onFoldSidebar, paneKindOverrides, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
@@ -61,8 +62,11 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
   onFoldSidebar?: () => void;
+  paneKindOverrides?: AuxiliaryPaneOverrides;
   children: ReactNode;
 }) {
+  const noteKindEnabled = isAuxiliaryPaneKindEnabled("note", paneKindOverrides);
+  const canOpenReference = enabledAuxiliaryPaneKinds(paneKindOverrides).length > 0;
   const [state, dispatch] = useReducer(paneReducer, INITIAL_PANE_STATE);
   const host = useRef<HTMLDivElement>(null);
   const breakpoint = useRef<HTMLDivElement>(null);
@@ -210,6 +214,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, [enabled, layout]);
 
   const open = useCallback((source: PaneBinding, button: HTMLButtonElement) => {
+    if (!canOpenReference) return;
     afterComposition(() => {
       if (editing && editing.binding.scopeKey === source.scopeKey && sameNoteSource(editing.binding.source, source.source)) {
         trigger.current = button;
@@ -227,7 +232,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
         dispatch({ type: "open", binding: source, sequence: ++nextSequence.current });
       });
     }, source.owner);
-  }, [afterComposition, dismissRecovery, editing, focusSecondary, guardReference, memo]);
+  }, [afterComposition, canOpenReference, dismissRecovery, editing, focusSecondary, guardReference, memo]);
 
   const openMemo = useCallback((next: DateMemoBinding, button: HTMLButtonElement, restored?: MemoPaneSession) => {
     const focus = () => {
@@ -285,8 +290,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     return true;
   }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
-    () => enabled ? { activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
-    [enabled, activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
+    () => enabled ? { activeOwner, memoOwner, recovery, split, referenceVisible, canOpenReference, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, referenceVisible, canOpenReference, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
   );
 
   const showPrimary = useCallback(() => {
@@ -374,19 +379,19 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const requestSource = reference?.requestSource;
   const sequence = reference?.sequence;
   useEffect(() => {
-    if (sequence === undefined || !pendingRequest || !requestSource) return;
+    if (!noteKindEnabled || sequence === undefined || !pendingRequest || !requestSource) return;
     let disposed = false;
     const settle = (result: PaneResult) => {
       if (!disposed) dispatch({ type: "settle", sequence, result });
     };
     void loadReference(requestSource, pendingRequest).then(settle, () => settle({ kind: "error" }));
     return () => { disposed = true; };
-  }, [sequence, pendingRequest, requestSource]);
+  }, [noteKindEnabled, sequence, pendingRequest, requestSource]);
 
   const hiddenAt = useRef<number | null>(null);
   const loadedRequest = reference?.result?.kind === "read" ? reference.request : null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !noteKindEnabled) return;
     const checkReferenceOnReturn = () => {
       if (document.hidden) {
         hiddenAt.current = Date.now();
@@ -400,7 +405,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     };
     document.addEventListener("visibilitychange", checkReferenceOnReturn);
     return () => document.removeEventListener("visibilitychange", checkReferenceOnReturn);
-  }, [enabled, loadedRequest]);
+  }, [enabled, noteKindEnabled, loadedRequest]);
 
   const failure = reference?.result?.kind;
   const snapshot = reference?.snapshot;
@@ -411,7 +416,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, [reference]);
   const currentAttempt = editAttempt?.sequence === sequence ? editAttempt : null;
   const startEditing = async () => {
-    if (!noteEditingEnabled || !actorId || !reference || !snapshot || reference.result?.kind !== "read") return;
+    if (!noteKindEnabled || !noteEditingEnabled || !actorId || !reference || !snapshot || reference.result?.kind !== "read") return;
     const id = snapshot.id;
     const focusPrimary = () => {
       const focus = primaryNotes.current.get(id)?.values().next().value;
@@ -575,7 +580,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
                     </PaneGuards.Provider>
                   </div>
                 </>
-              ) : reference ? (
+              ) : reference && canOpenReference ? (
                 <AuxiliaryPaneWorkspace
                   key={reference.binding.scopeKey}
                   source={reference.binding.source}
@@ -583,6 +588,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
                   onBack={showPrimary}
                   onClose={close}
                   onFoldSidebar={onFoldSidebar}
+                  flagOverrides={paneKindOverrides}
                   noteView={{
                     headerActions: reference.request.kind === "read" ? (
                       <div className="flex flex-wrap gap-2 pt-2">
@@ -602,7 +608,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
                               onMore={() => request({ kind: "list", cursor: reference.page?.next ?? null }, false)}
                             />
                           ) : snapshot ? <NoteReferencePane key={snapshot.id} snapshot={snapshot}
-                            onEdit={noteEditingEnabled && reference.result?.kind === "read" ? () => void startEditing() : undefined}
+                            onEdit={noteKindEnabled && noteEditingEnabled && reference.result?.kind === "read" ? () => void startEditing() : undefined}
                             editPending={currentAttempt?.status === "opening"} /> : null}
                         </div>
                         {currentAttempt?.status === "error" ? (
