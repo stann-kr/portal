@@ -141,7 +141,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
             ref={promptRef}
             type="button"
             onClick={() => setExpanded(true)}
-            className="flex h-11 w-full items-center gap-2 px-2 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+            className="flex h-11 w-full items-center gap-2 px-2 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] press-row hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             링크를 붙여넣어 트랙 추가
@@ -265,7 +265,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
             title="트랙 추가 (Enter)"
             aria-label="디깅 트랙 추가"
             aria-busy={isPending || undefined}
-            className="flex size-6 items-center justify-center rounded-sm text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="flex size-6 items-center justify-center rounded-sm text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             {isPending ? <ButtonSpinner /> : <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />}
           </button>
@@ -274,7 +274,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
             onClick={collapse}
             disabled={isPending}
             aria-label="트랙 추가 행 닫기"
-            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           </button>

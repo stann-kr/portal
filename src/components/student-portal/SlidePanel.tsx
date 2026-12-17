@@ -79,7 +79,7 @@ const WIDTH: Record<NonNullable<SlidePanelProps["size"]>, string> = {
 };
 
 const CLOSE_BUTTON =
-  "flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
+  "flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
 
 /** 52px 머리: 왼쪽(start 자리·headerStart 또는 제목), 오른쪽(end 자리·닫기). 모달과 docked가 같이 쓴다. */
 function PanelHeader({

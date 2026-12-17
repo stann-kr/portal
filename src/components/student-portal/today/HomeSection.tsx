@@ -40,7 +40,7 @@ export const LEDGER_HEADER_NOTE_CLASS = "shrink-0 text-xs text-muted-foreground"
 /** 목록 행 공통: 1px `muted` 아래 선, hover 면, 보이는 초점. */
 /** 목록 줄: 선 대신 번갈아 바뀌는 바탕 톤(짝수 줄 row)으로 나눈다(캔버스 FamilyLook1217 ②). 줄이 li 안의 링크여도 li 순서를 따른다. */
 export const LEDGER_ROW_CLASS =
-  "px-3.5 text-foreground even:bg-row [li:nth-child(even)>&]:bg-row transition-colors duration-[var(--duration-fast)] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "px-3.5 text-foreground even:bg-row [li:nth-child(even)>&]:bg-row transition-colors duration-[var(--duration-fast)] press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 export const TODO_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex items-start gap-3 py-[13px] md:gap-2.5 md:py-3");
 export const RECENT_ROW_CLASS = cn(LEDGER_ROW_CLASS, "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 md:flex md:items-baseline");
@@ -48,7 +48,7 @@ export const POST_ROW_CLASS = cn(LEDGER_ROW_CLASS, "flex flex-col gap-0.5 py-3")
 
 /** 목록 끝의 조용한 행 버튼(새 노트·모듈 추가처럼 + 아이콘과 13px 글자 3). */
 export const LEDGER_ADD_ROW_CLASS =
-  "inline-flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10 md:text-ui md:text-muted-foreground";
+  "inline-flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-10 md:text-ui md:text-muted-foreground";
 
 /** 화면 구역(섹션 머리 + 목록). */
 export function LedgerSection({
@@ -79,4 +79,4 @@ export function LedgerEmptyRow({ children, actions }: { children: ReactNode; act
 
 /** 빈 안내 줄 안의 이어서 할 행동 링크. */
 export const LEDGER_INLINE_LINK_CLASS =
-  "inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0";
+  "inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0";

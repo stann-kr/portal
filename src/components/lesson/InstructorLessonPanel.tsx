@@ -226,7 +226,7 @@ export function InstructorLessonPanel({
       onMouseDown={keepEditorFocus}
       onClick={() => tag(label)}
       className={cn(
-        "shrink-0 bg-muted px-3 text-ui touch:min-h-11 touch:min-w-11 text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "shrink-0 bg-plate-key px-3 text-ui touch:min-h-11 touch:min-w-11 text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -345,7 +345,7 @@ export function InstructorLessonPanel({
                       className={cn(
                         "flex h-[30px] w-full items-center gap-2 px-2 text-left text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         // 지금 트랙은 뒤집어 보인다(패밀리룩: 현재 항목 = 반전).
-                        isCurrent ? "bg-foreground font-medium text-background" : cn("hover:bg-muted", empty ? "text-muted-foreground" : "text-foreground"),
+                        isCurrent ? "bg-foreground font-medium text-background" : cn("press-row", empty ? "text-muted-foreground" : "text-foreground"),
                       )}
                     >
                       <span className={cn("w-[22px] font-mono text-xs tabular-nums", isCurrent ? "text-background/70" : "text-muted-foreground")}>{padTrack(track.number)}</span>
@@ -372,7 +372,7 @@ export function InstructorLessonPanel({
             aria-expanded={timerOpen}
             aria-controls={`${headingId}-timer`}
             onClick={() => setTimerOpen((value) => !value)}
-            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", timerOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             믹스 타이머
@@ -418,7 +418,7 @@ export function InstructorLessonPanel({
                   <button
                     type="button"
                     onClick={() => setRangeStart(null)}
-                    className="-my-3 inline-flex h-11 items-center bg-muted px-2.5 text-xs font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:h-7"
+                    className="-my-3 inline-flex h-11 items-center bg-plate-key px-2.5 text-xs font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:h-7"
                   >
                     취소
                   </button>
@@ -434,7 +434,7 @@ export function InstructorLessonPanel({
             aria-expanded={memoOpen}
             aria-controls={`${headingId}-memos`}
             onClick={() => setMemoOpen((value) => !value)}
-            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
             비공개 메모
@@ -459,7 +459,7 @@ export function InstructorLessonPanel({
                   aria-selected={memoTab === key}
                   title={label}
                   onClick={() => setMemoTab(key)}
-                  className="min-h-8 truncate bg-muted px-2 touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:font-medium aria-selected:text-background"
+                  className="min-h-8 truncate bg-plate-key px-2 touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:font-medium aria-selected:text-background"
                 >
                   {label}
                 </button>

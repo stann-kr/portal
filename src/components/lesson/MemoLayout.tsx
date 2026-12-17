@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { formatMemoDate, shiftMemoDateKey } from "./memo-date";
 
 export const CHIP_CLASS = cn(
-  "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-muted px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
-  "hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+  "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-plate-key px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
+  "hover:bg-plate-key-hi hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
   // 지금 고른 학생은 뒤집어 보인다(패밀리룩 칩).
   "aria-[current=true]:bg-foreground aria-[current=true]:font-medium aria-[current=true]:text-background",
 );

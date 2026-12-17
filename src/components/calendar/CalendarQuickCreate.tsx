@@ -318,7 +318,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           onClick={onClose}
           disabled={pending}
           aria-label="빠른 만들기 닫기"
-          className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
         >
           <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
         </button>

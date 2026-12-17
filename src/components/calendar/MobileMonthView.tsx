@@ -81,7 +81,7 @@ export function MobilePeriodBar({
   onToday: () => void;
   onNext: () => void;
 }) {
-  const iconButton = "flex size-11 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const iconButton = "flex size-11 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <div className="flex h-14 items-center justify-between pl-5 pr-1">
       <h2 className="text-lg/[26px] font-semibold tracking-title" aria-live="polite">{title}</h2>
@@ -92,7 +92,7 @@ export function MobilePeriodBar({
         <button
           type="button"
           onClick={onToday}
-          className="h-11 rounded-touch px-2.5 text-body font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-11 rounded-touch px-2.5 text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           오늘
         </button>
@@ -224,7 +224,7 @@ export function MobileMonthView({
             <button
               type="button"
               aria-label={`${formatDayHeading(selected)}에 추가`}
-              className="hidden h-11 items-center gap-1 px-2 text-ui text-secondary-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+              className="hidden h-11 items-center gap-1 px-2 text-ui text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
               onClick={(event) => onCreateForDay(selected, event.currentTarget)}
             >
               <Plus className="size-3.5" aria-hidden="true" />

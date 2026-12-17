@@ -206,7 +206,7 @@ export function TodaySection({
                 {upcoming.totalCount > upcoming.shownCount ? (
                   <p className="pt-2 text-xs text-muted-foreground md:px-1">
                     외 {upcoming.totalCount - upcoming.shownCount}개 일정은{" "}
-                    <WithinPageLink href={CALENDAR_HREF} className="font-medium text-foreground hover:bg-muted">
+                    <WithinPageLink href={CALENDAR_HREF} className="font-medium text-foreground hover:bg-plate-key">
                       캘린더 →
                     </WithinPageLink>
                     에서 확인할 수 있습니다.

@@ -169,7 +169,7 @@ export function AllItemsLayout({
                   className={cn(
                     "inline-flex h-8 items-center gap-[5px] px-2.5 text-ui transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:h-7 md:gap-1.5 md:text-xs",
                     // 패밀리룩 칩: 켜진 유형은 뒤집어(글자색 바탕) 보이고, 꺼진 유형은 키 톤에 옅은 글자다(취소선 없음).
-                    active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-selected hover:text-foreground",
+                    active ? "bg-primary text-primary-foreground" : "bg-plate-key text-muted-foreground hover:bg-plate-key-hi hover:text-foreground",
                   )}
                 >
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
@@ -206,7 +206,7 @@ export function AllItemsLayout({
                 setQuery("");
                 searchRef.current?.focus();
               }}
-              className="inline-flex h-11 items-center bg-muted px-3.5 text-ui font-medium text-foreground hover:bg-selected md:fine-hover:h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex h-11 items-center bg-plate-key px-3.5 text-ui font-medium text-foreground hover:bg-plate-key-hi md:fine-hover:h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               검색어 지우기
             </button>
@@ -242,7 +242,7 @@ export function AllItemsLayout({
                 <tr
                   key={getUnifiedItemKey(item)}
                   onClick={() => onOpen?.(item)}
-                  className="cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-selected! motion-reduce:transition-none"
+                  className="cursor-pointer transition-colors duration-[var(--duration-fast)] press-row motion-reduce:transition-none"
                 >
                   <td className="h-11 overflow-hidden px-3.5">
                     <button

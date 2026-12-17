@@ -196,7 +196,7 @@ export function UnifiedItemDetail({
               href={metaLinkUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="block truncate text-foreground hover:bg-muted"
+              className="block truncate text-foreground hover:bg-plate-key"
             >
               {metaLinkUrl}
             </a>
@@ -214,7 +214,7 @@ export function UnifiedItemDetail({
               href={metaMediaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-foreground hover:bg-muted"
+              className="font-medium text-foreground hover:bg-plate-key"
             >
               원본 열기 <span aria-hidden="true">↗</span>
             </a>

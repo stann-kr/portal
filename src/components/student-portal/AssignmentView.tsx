@@ -353,7 +353,7 @@ function TaskRow({
             {submission ? (
               <Link
                 href={assignmentDetailHref(submission.id)}
-                className="inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
+                className="inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
               >
                 {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
               </Link>
@@ -422,7 +422,7 @@ function AssignmentRow({ assignment }: { assignment: StudentAssignmentSummary })
     <li>
       <Link
         href={assignmentDetailHref(assignment.id)}
-        className="flex min-h-16 items-center gap-3 px-3.5 py-2.5 text-foreground transition-colors duration-[var(--duration-fast)] [li:nth-child(even)>&]:bg-row hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-14 md:min-h-0 md:gap-3.5 md:py-0"
+        className="flex min-h-16 items-center gap-3 px-3.5 py-2.5 text-foreground transition-colors duration-[var(--duration-fast)] [li:nth-child(even)>&]:bg-row press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:h-14 md:min-h-0 md:gap-3.5 md:py-0"
       >
         <span
           aria-hidden="true"

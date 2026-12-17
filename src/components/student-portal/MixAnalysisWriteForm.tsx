@@ -325,7 +325,7 @@ export function MixAnalysisWriteForm({
                   aria-label={`${label} 줄 지우기`}
                   onClick={() => update((previous) => ({ entries: previous.entries.filter((item) => item.key !== entry.key) }))}
                   disabled={disabled}
-                  className="flex size-11 items-center justify-center rounded-touch text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:size-8 @min-[900px]:rounded-md"
+                  className="flex size-11 items-center justify-center rounded-touch text-muted-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:size-8 @min-[900px]:rounded-md"
                 >
                   <X className="size-4 @min-[900px]:size-3.5" strokeWidth={1.8} aria-hidden="true" />
                 </button>

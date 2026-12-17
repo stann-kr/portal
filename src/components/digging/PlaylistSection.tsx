@@ -55,7 +55,7 @@ const TEXTAREA_CLASS =
   "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive-border md:rounded-md md:py-2 md:text-sm";
 // 좁은 화면 44px 터치 대상, 넓은 화면 32px 아이콘 버튼.
 const ROW_ACTION_CLASS =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
+  "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
 /** 서버 목록과 같은 순서: 디깅한 날 최근 순, 같은 날은 최근 등록순. */
 function sortPlaylists(playlists: DiggingPlaylist[]): DiggingPlaylist[] {
   return [...playlists].sort((a, b) => (
@@ -272,7 +272,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                           href={playlist.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
                         >
                           <span className="break-words">{name}</span>
                           <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>

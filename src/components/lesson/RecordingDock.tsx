@@ -89,7 +89,7 @@ export function RecordingDock({
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex min-h-9 items-center gap-2 px-2 text-left text-ui hover:bg-muted touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-9 items-center gap-2 px-2 text-left text-ui hover:bg-plate-key touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Headphones className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">

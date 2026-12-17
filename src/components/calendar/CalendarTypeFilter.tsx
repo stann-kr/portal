@@ -61,7 +61,7 @@ export function CalendarTypeFilter({
           pill,
           "transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none",
           // 패밀리룩 칩: 켜진 유형은 뒤집어 보이고, 꺼진 유형은 키 톤에 옅은 글자(취소선 없음).
-          active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-selected hover:text-foreground",
+          active ? "bg-primary text-primary-foreground" : "bg-plate-key text-muted-foreground hover:bg-plate-key-hi hover:text-foreground",
         );
         const content = (
           <>

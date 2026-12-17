@@ -202,7 +202,7 @@ export function CreateEntryDropdown({
                 <DropdownMenu.Item
                   key={id}
                   onSelect={() => handleSelect(id)}
-                  className="flex min-h-11 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-[highlighted]:bg-muted"
+                  className="flex min-h-11 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-[highlighted]:bg-plate-hi"
                 >
                   <Icon className="size-4 shrink-0 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
                   <span className="flex min-w-0 flex-col">

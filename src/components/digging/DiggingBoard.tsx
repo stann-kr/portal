@@ -174,7 +174,7 @@ function EditableCell({
           target="_blank"
           rel="noreferrer"
           aria-label={`${linkName(columnName)} 열기`}
-          className="text-ui font-medium text-foreground hover:bg-muted"
+          className="text-ui font-medium text-foreground hover:bg-plate-key"
         >
           링크 <span aria-hidden="true">↗</span>
         </a>
@@ -198,7 +198,7 @@ function EditableCell({
   // 표 칸은 글자처럼 보이다가 누르면 바로 고친다. 카드 칸은 터치 높이 44와 16px 글자(확대 방지)를 쓴다.
   const fieldClass = cn(
     "w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground transition-colors duration-[var(--duration-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none",
-    table ? "h-11 px-1 hover:bg-selected focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] px-2 text-base hover:bg-selected",
+    table ? "h-11 px-1 hover:bg-plate-hi focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] px-2 text-base hover:bg-plate-hi",
     emphasis ? cn("font-medium text-foreground", !table && "font-semibold") : table ? "text-secondary-foreground" : "text-foreground",
   );
 
@@ -281,7 +281,7 @@ function EditableCell({
             target="_blank"
             rel="noreferrer"
             aria-label={`${linkName(columnName)} 새 창에서 열기`}
-            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ExternalLink className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           </a>
@@ -294,7 +294,7 @@ function EditableCell({
           disabled={isPending}
           onClick={() => setEditingLink(true)}
           className={cn(
-            "flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+            "flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-plate-key hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
             text && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
           )}
         >
@@ -511,7 +511,7 @@ export function DiggingBoard({
       type="button"
       aria-label="트랙 추가"
       onClick={() => setAddOpen(true)}
-      className="flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex size-11 shrink-0 items-center justify-center rounded-touch text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Plus className="size-5" strokeWidth={1.6} aria-hidden="true" />
     </button>
@@ -584,7 +584,7 @@ export function DiggingBoard({
                   type="button"
                   onClick={() => toggleDate(date)}
                   aria-expanded={!collapsed}
-                  className="band h-11 w-full justify-between gap-3 text-left text-ui font-semibold tracking-[0.02em] text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="band h-11 w-full justify-between gap-3 text-left text-ui font-semibold tracking-[0.02em] text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span id={labelId}>{date}</span>
                   <span className="font-mono font-normal text-muted-foreground">{dateRows.length}곡</span>
@@ -638,7 +638,7 @@ export function DiggingBoard({
                                   href={link}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex h-11 items-center gap-1.5 px-1 text-body font-medium text-foreground hover:bg-muted"
+                                  className="inline-flex h-11 items-center gap-1.5 px-1 text-body font-medium text-foreground hover:bg-plate-key"
                                 >
                                   링크 열기 <span aria-hidden="true">↗</span>
                                 </a>
@@ -709,7 +709,7 @@ export function DiggingBoard({
                         type="button"
                         onClick={() => toggleDate(date)}
                         aria-expanded={!collapsed}
-                        className="min-h-8 px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-8 px-1 hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {date} <span className="font-mono text-muted-foreground">· {dateRows.length}곡</span>
                       </button>
