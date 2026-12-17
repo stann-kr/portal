@@ -1,6 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
-import { StudentHubContent } from "../../../StudentHubContent";
+import { renderStudentHubContent } from "../../../StudentHubContent";
 /**
  * 관리자 학생 스페이스의 canonical 노트 목록(AdminStudentNotes 보드). 학생 상세의 노트 탭이 이 화면으로 온다.
  * 머리는 다른 탭과 같은 학생 상세 머리(학생 바꾸기·새 노트·과제 내기·탭, 캔버스 AdminUx1123 ②)를 쓰고,
@@ -124,6 +124,6 @@ export default async function AdminStudentNotesPage({
   if (!isAdminWorkspaceEnabled(session.user.role)) return body;
   return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
     pathname={listPath} params={paramsQuery} title={`${name} · 노트`} skeleton="student-notes" readAt={now}>
-    <StudentHubContent groups={switcherGroups}>{body}</StudentHubContent>
+    {await renderStudentHubContent(body, switcherGroups)}
   </WorkPage>;
 }

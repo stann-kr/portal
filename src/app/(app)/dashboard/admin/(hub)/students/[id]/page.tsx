@@ -1,6 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
-import { StudentHubContent } from "../../StudentHubContent";
+import { renderStudentHubContent } from "../../StudentHubContent";
 import { validNoteMemoDate } from "@/lib/note-memo-date";
 /**
  * @file src/app/(app)/dashboard/admin/students/[id]/page.tsx
@@ -415,6 +415,6 @@ export default async function StudentDetailPage({
   return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!}
     pathname={`/dashboard/admin/students/${encodeURIComponent(studentId)}`} params={rawSearchParams}
     title={name} skeleton="student-detail" readAt={referenceTime.getTime()}>
-    <StudentHubContent groups={switcherGroups}>{body}</StudentHubContent>
+    {await renderStudentHubContent(body, switcherGroups)}
   </WorkPage>;
 }

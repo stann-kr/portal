@@ -10,7 +10,7 @@ import { getArchivedStudentCount, getStudentHubRoster } from "@/lib/actions/stud
 import { getLessonGroups } from "@/lib/actions/lessonGroups";
 import { StudentHubFrame, StudentHubRail } from "@/components/admin/hub/StudentHubRail";
 
-export async function StudentHubContent({ children, groups: knownGroups }: { children: ReactNode; groups?: LessonGroupSummary[] }) {
+export async function renderStudentHubContent(children: ReactNode, knownGroups?: LessonGroupSummary[]) {
   // 목록을 읽지 못해도 본문은 연다(목록만 비어 보인다).
   const [students, groups, archivedCount] = await Promise.all([
     getStudentHubRoster().catch(() => []),

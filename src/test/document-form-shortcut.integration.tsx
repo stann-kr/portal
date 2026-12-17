@@ -187,6 +187,8 @@ mock.module("@/lib/actions/students", { namedExports: {
   getStudentById: async (id: string) => ({ id, role: "student", displayName: "대상 학생" }),
   getStudentWorkCounts: async () => ({ pendingFeedbackCount: 0, openQnaCount: 0 }),
   getStudentOptions: async () => [],
+  getStudentHubRoster: async () => [],
+  getArchivedStudentCount: async () => 0,
 } });
 
 // 학생이 패널에서 노트를 열면 열람(관리자만 보기, 0044)을 남긴다.
@@ -254,6 +256,7 @@ mock.module("next/link", {
 mock.module("next/navigation", {
   namedExports: {
     useRouter: () => router,
+    usePathname: () => window.location.pathname,
     // 학생 상세 노트 탭 머리(StudentDetailTopBar)가 주소의 탭·편집 상태를 읽는다.
     useSearchParams: () => new URLSearchParams(),
     notFound: () => { throw new Error("notFound"); },
@@ -580,8 +583,8 @@ test("학생·관리자 노트 검색은 본문을 찾고 상세·작성·휴지
     const form = harness.container.querySelector('form[role="search"]')!;
     assert.equal(form.getAttribute("action"), base);
     assert.equal(form.getAttribute("method"), "get");
-    assert.equal(harness.container.querySelector('label[for="note-search"]')?.textContent, "제목·본문 검색");
-    const input = harness.container.querySelector<HTMLInputElement>('input[name="q"]')!;
+    const input = form.querySelector<HTMLInputElement>('input[name="q"]')!;
+    assert.equal(form.querySelector(`label[for="${input.id}"]`)?.textContent, "제목·본문 검색");
     assert.equal(input.value, "비트매칭");
     const links = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].map((link) => new URL(link.href, "https://portal.test"));
     const listHref = `${base}?q=${encodeURIComponent("비트매칭")}`;
@@ -598,6 +601,19 @@ test("학생·관리자 노트 검색은 본문을 찾고 상세·작성·휴지
     assert.equal(harness.container.querySelector<HTMLInputElement>('input[name="q"]')?.value, "a".repeat(119));
     assert.match(harness.container.textContent ?? "", /검색 결과가 없습니다/u);
   }
+
+  const first = await AdminStudentNotesPage({ params: Promise.resolve({ id: "student-first" }), searchParams: Promise.resolve({ q: "" }) });
+  const second = await AdminStudentNotesPage({ params: Promise.resolve({ id: "student-second" }), searchParams: Promise.resolve({ q: "" }) });
+  await harness.rerender(<>{first}{second}</>);
+  const searches = Array.from(harness.container.querySelectorAll<HTMLFormElement>('form[role="search"]'));
+  assert.equal(searches.length, 2);
+  const searchIds = searches.map((form) => {
+    const input = form.querySelector<HTMLInputElement>('input[name="q"]')!;
+    assert.equal(form.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)?.control, input);
+    assert.ok(form.closest("section")?.querySelector(`[id="${input.getAttribute("aria-describedby")}"]`));
+    return input.id;
+  });
+  assert.notEqual(searchIds[0], searchIds[1]);
 });
 
 test("Q&A 목록은 URL 상태 필터와 상세·작성·휴지통의 복귀 문맥을 첫 렌더부터 보존한다", { concurrency: false }, async (context) => {

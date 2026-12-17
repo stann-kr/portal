@@ -4,7 +4,7 @@
  * Notion database처럼 노트를 표·목록으로 보고, 열 머리로 정렬하고, 맨 아래 행에서 제목만 적어 바로 작성을 시작한다(Notes·MobileNotes 보드).
  * 데이터 소유권은 서버 page가 이미 검증한 행만 받는 것으로 유지하며, 이 component는 서버에 쓰지 않는다.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -337,6 +337,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
   children?: React.ReactNode;
 }) {
   const { scopeFilter, view = DEFAULT_NOTES_VIEW_MODE, sort = DEFAULT_NOTES_SORT, scope = "all", searchAction = "/dashboard/student/notes" } = data ?? {};
+  const searchId = useId();
   const layout = showViews
     ? { controls: "@min-[760px]:flex", wide: "@min-[760px]:block", compact: "@min-[760px]:hidden" }
     : { controls: "@min-[640px]:flex", wide: "@min-[640px]:block", compact: "@min-[640px]:hidden" };
@@ -383,18 +384,18 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
           </div>
         ) : null}
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
-          <NoteSearch action={searchAction} query={query} />
+          <NoteSearch id={searchId} action={searchAction} query={query} />
           {/* 좁은 화면에서는 개수 줄 오른쪽에 같은 정렬을 둔다. */}
-          <SortSelect id="notes-sort" sort={sort} onChange={(value) => data?.setSort(value)} className={cn("hidden", layout.controls)} />
+          <SortSelect id={`${searchId}-sort`} sort={sort} onChange={(value) => data?.setSort(value)} className={cn("hidden", layout.controls)} />
         </div>
       </div>
 
       <div className="flex h-11 items-center justify-between gap-3 md:h-auto">
         <p className="text-ui text-muted-foreground md:text-xs">
           {data ? <span role="status">{data.countLabel}</span> : <SkeletonText className="w-16" />}{" "}
-          <span id="note-search-scope" className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
+          <span id={`${searchId}-scope`} className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
         </p>
-        <SortSelect id="notes-sort-mobile" sort={sort} onChange={(value) => data?.setSort(value)} compact className={cn("flex", layout.compact)} />
+        <SortSelect id={`${searchId}-sort-mobile`} sort={sort} onChange={(value) => data?.setSort(value)} compact className={cn("flex", layout.compact)} />
       </div>
 
       <div>
