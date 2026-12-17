@@ -110,7 +110,10 @@
 
 .work-split [data-student-hub-rail] { display: none; }
 
-.work-split [data-work-calendar-dock] { flex-direction: column; }
+.work-split [data-work-calendar-dock] {
+  flex-direction: column;
+  align-items: stretch;
+}
 .work-split [data-work-calendar-dock] [data-slide-panel="docked"] {
   position: relative;
   order: -1;
