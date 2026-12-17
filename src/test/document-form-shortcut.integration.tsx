@@ -210,6 +210,7 @@ let saveMemo: typeof import("@/lib/actions/instructorMemos").saveInstructorMemoA
 mock.module("@/lib/actions/instructorMemos", { namedExports: {
   getInstructorMemo: (...args: Parameters<typeof readMemo>) => readMemo(...args),
   getInstructorMemoRevisions: async () => [],
+  getRecentPaneMemoDates: async () => [],
   getDatedInstructorMemos: async () => [],
   getNoteMemoHead: (...args: Parameters<typeof readMemoHead>) => readMemoHead(...args),
   mergeLegacyNoteMemoAction: (...args: Parameters<typeof mergeMemo>) => mergeMemo(...args),
@@ -2024,6 +2025,43 @@ test("같은 메모는 편집기 하나를 유지하고 beforeunload와 소유�
   await type("<p>편집기 인계 직전 입력</p>");
   await harness.rerender(view(false));
   assert.equal(second!.querySelector("textarea")?.value, "<p>편집기 인계 직전 입력</p>");
+});
+
+test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조합과 Esc를 가로채지 않는다", { concurrency: false }, async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const previousSave = saveMemo;
+  const recorded: string[] = [];
+  saveMemo = async (_scope, input) => {
+    recorded.push(input.contentHtml);
+    return { ok: true, memo: { ...emptyMemo, contentHtml: input.contentHtml, version: recorded.length } };
+  };
+  context.after(() => { saveMemo = previousSave; });
+  const scope = { kind: "date" as const, studentId: "editor-keys", date: "2026-12-17" };
+  const harness = await renderForm(context, <div>
+    <input aria-label="주 화면" />
+    <InstructorMemoEditor scope={scope} initial={emptyMemo} actorId="memo-key-owner" label="날짜 메모" placeholder="" />
+  </div>);
+  const field = harness.container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const other = harness.container.querySelector<HTMLInputElement>("input")!;
+  const type = async (value: string) => act(async () => {
+    field.value = value;
+    field.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  const key = async (element: HTMLElement, flags: KeyboardEventInit) => {
+    const event = new window.KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true, ...flags });
+    await act(async () => { element.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  await type("<p>첫 메모</p>");
+  assert.equal(await key(field, { ctrlKey: true, isComposing: true }), true);
+  assert.equal(await key(field, { metaKey: true, repeat: true }), true);
+  assert.equal(await key(other, { ctrlKey: true }), false);
+  assert.equal(await key(field, { key: "Escape" }), false);
+  assert.deepEqual(recorded, []);
+  assert.equal(await key(field, { ctrlKey: true }), true);
+  await type("<p>둘째 메모</p>");
+  assert.equal(await key(field, { metaKey: true }), true);
+  assert.deepEqual(recorded, ["<p>첫 메모</p>", "<p>둘째 메모</p>"]);
 });
 
 test("날짜가 연달아 바뀌어 옛 head가 늦게 와도 닫았다 연 메모의 원래 초안을 유지한다", { concurrency: false }, async (context) => {

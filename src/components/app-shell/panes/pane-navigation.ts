@@ -1,0 +1,63 @@
+export type PaneSide = "primary" | "reference";
+export type PaneLeaveIntent = "route" | "reference" | "switch" | "drafts" | "notification" | "logout";
+
+export type PaneLeaveCheck = {
+  side: PaneSide;
+  label: string;
+  draftKey?: string;
+  blocked: () => boolean;
+  flush?: () => void;
+  save?: () => Promise<unknown>;
+  preserveDraft?: () => boolean;
+};
+
+export function affectedPanes(intent: PaneLeaveIntent, hasMemo: boolean): readonly PaneSide[] {
+  if (intent === "switch") return [];
+  if (intent === "reference") return ["reference"];
+  if (intent === "drafts") return hasMemo ? ["reference"] : [];
+  return hasMemo ? ["primary", "reference"] : [];
+}
+
+export type PaneLeaveRequest = {
+  intent: PaneLeaveIntent;
+  from: string;
+  run: () => void;
+  trigger: HTMLElement | null;
+  draftKey?: string;
+};
+
+type Handler = (request: PaneLeaveRequest) => boolean;
+let shell: { handle: Handler; recordLocation?: (href: string) => void } | null = null;
+let replaying = false;
+
+export function installPaneNavigation(handle: Handler, recordLocation?: (href: string) => void) {
+  const installed = { handle, recordLocation };
+  shell = installed;
+  return () => { if (shell === installed) shell = null; };
+}
+
+export function recordPaneLocation(href: string) {
+  shell?.recordLocation?.(href);
+}
+
+/** A true result means the shell owns this attempt, including cancellation. */
+export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string): boolean {
+  if (!shell || replaying) return false;
+  return shell.handle({
+    intent, from: window.location.href, run, draftKey,
+    trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  });
+}
+
+export function replayPaneNavigation(run: () => void) {
+  replaying = true;
+  try { run(); } finally { replaying = false; }
+}
+
+export function guardAppNavigation(href: string, run: () => void) {
+  const target = new URL(href, window.location.href);
+  const current = window.location;
+  if (target.origin === current.origin && (target.pathname !== current.pathname || target.search !== current.search) &&
+      deferPaneNavigation("route", run)) return;
+  run();
+}

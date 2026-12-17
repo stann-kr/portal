@@ -90,6 +90,9 @@ const testRouter = { push: () => undefined, refresh: () => { refreshCount += 1; 
 mock.module("next/navigation", {
   namedExports: { useRouter: () => testRouter },
 });
+mock.module("@/lib/actions/instructorMemos", { namedExports: {
+  getInstructorMemo: async () => ({ memoId: null, contentHtml: "", version: 0, updatedAt: null }),
+} });
 /** 연결된 기기가 시드할 때 읽는 서버 head(lifecycle 포함). 테스트가 노트별로 채운다. */
 const seedHeads = new Map<string, { title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle?: number }>();
 /** 0보다 크면 그 횟수만큼 head 조회가 실패한다(복원 뒤 조회 실패 재현). */
@@ -1487,6 +1490,40 @@ async function goOffline(env: Env, device: Device): Promise<void> {
   await waitUntil(() => formOf(device).dataset.collabStatus === "offline", 4000, "오프라인이 돼야 합니다.");
   void env;
 }
+
+test("옆 메모가 있어도 주 노트의 오프라인 입력은 앱 이동을 보류하지 않고 문서 이탈을 보호한다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const { useProgressRouter } = await import("@/components/app-shell/NavigationProgress");
+  const note = { id: "note-1", title: "제목", contentHtml: "<p>처음</p>", noteDate: null, version: 1 };
+  const push = context.mock.method(testRouter, "push");
+  seedHeads.set(note.id, note);
+  function Move() {
+    const router = useProgressRouter();
+    return <button type="button" data-go-to-notes onClick={() => router.push("/dashboard/admin/notes")}>노트 목록</button>;
+  }
+  const device = await env.mount(<PaneHost className="app-content" actorId="student-1" enabled>
+    <Move />
+    <NoteDateMemoButton noteId={note.id} studentId="memo-student" config={{
+      groupId: null, defaultDate: "2026-12-17", legacyMemo: null, members: [{ studentId: "memo-student", name: "테스트 학생" }],
+    }} />
+    <NoteEditorForm actorId="student-1" note={note} action={async () => ({})} />
+  </PaneHost>);
+  await waitReady(device);
+  await waitUntil(() => formOf(device).dataset.collabStatus === "connected", 3000, "노트 실시간 연결");
+  await act(async () => device.container.querySelector<HTMLButtonElement>("button[aria-expanded=false]")!.click());
+  await waitUntil(() => Boolean(device.container.querySelector("#note-reference-pane [data-private-memo-editor]")), 3000, "옆 메모 열기");
+  await goOffline(env, device);
+  await act(async () => setFragmentText(mountedDocs[0]!, "보관할 오프라인 입력"));
+  const beforeUnload = new env.browserWindow.Event("beforeunload", { cancelable: true });
+  await act(async () => env.browserWindow.dispatchEvent(beforeUnload));
+  assert.equal(beforeUnload.defaultPrevented, true);
+  await act(async () => device.container.querySelector<HTMLButtonElement>('button[aria-label="편집 노트 보기"]')!.click());
+  await act(async () => device.container.querySelector<HTMLButtonElement>("[data-go-to-notes]")!.click());
+  assert.equal(push.mock.callCount(), 1);
+  assert.equal(device.container.querySelector('[role="dialog"]'), null);
+});
 
 test("다시 연결했을 때 읽기 권한으로 바뀌면 같은 편집기가 그 자리에서 읽기 전용이 되고, 보내지 못한 오프라인 입력은 보관함 사본으로 남는다", { concurrency: false }, async (context) => {
   const env = setupBrowser(context);

@@ -17,14 +17,13 @@
 @container note-panes (min-width: 53.5rem) {
   .pane-breakpoint {
     display: block;
-    inline-size: 1px;
+    inline-size: 1rem;
   }
 }
 
 .pane-host[data-pane-layout="split"] {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 55fr) 1rem minmax(0, 45fr);
   height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px));
 }
 
@@ -119,4 +118,48 @@
 .pane-host[data-pane-layout="split"] [data-note-strip-actions] {
   max-width: 100%;
   flex-wrap: wrap;
+}
+
+.pane-divider-slot {
+  position: relative;
+  min-height: 0;
+}
+
+.pane-divider {
+  block-size: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.pane-divider::before {
+  content: "";
+  inline-size: 2px;
+  block-size: 2.5rem;
+  background: var(--color-muted-foreground);
+}
+
+.pane-ratio-keys {
+  display: none;
+  position: absolute;
+  inset-block-start: 3rem;
+  inset-inline-start: 50%;
+  translate: -50%;
+  z-index: 5;
+  background: var(--color-panel);
+}
+
+.pane-divider-slot:focus-within .pane-ratio-keys {
+  display: grid;
+}
+
+@media (pointer: coarse) {
+  .pane-ratio-keys {
+    display: grid;
+  }
+
+  .pane-ratio-keys button {
+    min-height: 44px;
+  }
 }

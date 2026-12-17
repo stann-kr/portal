@@ -8,6 +8,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { ArrowLeftRight, ChevronDown, ChevronRight, Lock, Pause, Play, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { DatedMemoSlot, type NoteMemoConfig } from "./DatedMemoSlot";
 import { NoteStudentAccessControl } from "./NoteStudentAccessControl";
 import {
@@ -187,6 +188,12 @@ export function InstructorLessonPanel({
 
   const panelVisible = isXl ? !desktopFolded : open;
   const drawerActive = !isXl && open;
+  const panes = usePaneControls();
+  const focusPeerDate = (studentId: string, date: string) => {
+    if (!panes?.focusMemo(studentId, date)) return false;
+    if (drawerActive) onClose();
+    return true;
+  };
   const wasVisibleRef = useRef(panelVisible);
   const wasDrawerActiveRef = useRef(drawerActive);
 
@@ -794,6 +801,8 @@ export function InstructorLessonPanel({
                   actorId={actorId}
                   visible={memoOpen}
                   reveal={revealMemo}
+                  beforeRevealPeer={drawerActive ? onClose : undefined}
+                  focusPeerDate={focusPeerDate}
                   onFailureChange={setMemoFailed}
                 />
               </div>

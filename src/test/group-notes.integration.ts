@@ -449,6 +449,14 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   const groupScope = { ...shared, noteContext: { noteId: noteA, groupId } };
   assert.equal((await save({ ...groupScope, studentId: "student-c" }, "<p>다른 그룹</p>")).ok, false);
   assert.equal((await save({ ...groupScope, date: "2000-02-29" }, "<p>다른 날짜</p>")).ok, false);
+  const paneScope = { ...shared, date: "2000-02-29", paneNoteContext: { noteId: noteA, groupId } };
+  const paneVersion = await save(paneScope, "<p>전날 수업 메모</p>");
+  assert.equal(paneVersion.ok, true);
+  assert.equal((await memos.getInstructorMemo(paneScope))?.contentHtml, "<p>전날 수업 메모</p>");
+  assert.ok((await memos.getRecentPaneMemoDates(paneScope))?.includes(paneScope.date));
+  assert.equal(await memos.getRecentPaneMemoDates({ ...paneScope, studentId: "student-c" }), null);
+  assert.equal(await memos.getInstructorMemo({ ...paneScope, studentId: "student-c" }), null);
+  assert.equal((await save({ ...paneScope, studentId: "student-c" }, "<p>다른 그룹</p>")).ok, false);
   const previous = await memos.getInstructorMemo(shared);
   const savedDate = await save(groupScope, "<p>그룹 수업 진도</p>", previous?.version ?? 0);
   assert.deepEqual(await memos.getInstructorMemo(shared), savedDate.ok && savedDate.memo);
@@ -461,6 +469,7 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   // 멤버 학생은 그룹 노트를 고칠 수 있어도 메모는 읽지도 쓰지도 못한다.
   as("student-a");
   await assert.rejects(memos.getInstructorMemo({ kind: "note", noteId: noteA }), /Admin only|Unauthorized/);
+  await assert.rejects(memos.getInstructorMemo(paneScope), /Admin only|Unauthorized/);
   await assert.rejects(memos.getInstructorGroupMemos(groupId), /Admin only|Unauthorized/);
   await assert.rejects(save({ kind: "note", noteId: noteA }, "<p>덮어쓰기</p>", 1), /Admin only|Unauthorized/);
 
@@ -478,6 +487,7 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-c", groupId } }), null);
   assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-a", groupId } }), null);
   await db.update(lessonGroups).set({ dissolvedAt: new Date() }).where(eq(lessonGroups.id, groupId));
+  assert.equal(await memos.getInstructorMemo(paneScope), null);
   assert.equal(await memos.getInstructorMemo(newScope), null);
   assert.equal((await memos.mergeLegacyNoteMemoAction({ noteId: noteA, studentId: "student-b", groupId, date, baseVersion: 1 })).ok, false);
   await db.update(lessonGroups).set({ dissolvedAt: null }).where(eq(lessonGroups.id, groupId));

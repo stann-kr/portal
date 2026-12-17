@@ -1,12 +1,20 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { DateMemoBinding } from "@/components/lesson/DateMemoPane";
+import type { MemoPaneSession } from "./pane-session";
 import type { PaneBinding } from "./pane-state";
 
 type PaneControls = {
   split: boolean;
   activeOwner: string | null;
   referenceVisible: boolean;
+  memoOwner: string | null;
+  recovery: MemoPaneSession | null;
+  openMemo: (binding: DateMemoBinding, trigger: HTMLButtonElement, recovery?: MemoPaneSession) => void;
+  bindMemo: (binding: DateMemoBinding) => () => void;
+  dismissRecovery: () => void;
+  focusMemo: (studentId: string, date: string) => boolean;
   open: (binding: PaneBinding, trigger: HTMLButtonElement) => void;
   update: (binding: PaneBinding) => void;
   unmount: (owner: string) => void;

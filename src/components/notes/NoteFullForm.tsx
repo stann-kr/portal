@@ -21,6 +21,7 @@ import { NoteEditorForm } from "./NoteEditorForm";
 import { NoteLessonFrame, type NoteInstructorTools } from "./NoteLessonFrame";
 import { formatNoteUpdated } from "./note-display";
 import { NoteReferenceButton } from "./NoteReferencePicker";
+import { NoteDateMemoButton } from "./NoteDateMemoButton";
 
 interface NoteFullFormProps {
   /** createPrivateNote.bind(null, studentId) */
@@ -129,11 +130,12 @@ export function NoteFullForm({
             updatedLabel,
             header: <>
               {viewerIsAdmin ? (
-                <div>
+                <div className="flex flex-wrap gap-2">
                   <NoteReferenceButton
                     source={createdId ? { kind: "note", noteId: createdId } : { kind: "new", studentId, groupId: groupLocation?.id ?? null }}
                     scopeKey={JSON.stringify([studentId, groupLocation?.id ?? null])}
                   />
+                  {tools ? <NoteDateMemoButton config={{ ...tools.memo, dateState: memoDateState }} studentId={studentId} noteId={createdId} /> : null}
                 </div>
               ) : null}
               {groupLocation ? <NoteGroupShareLine>{groupNoteShareLine(groupLocation, { id: actorId, isAdmin: viewerIsAdmin })}</NoteGroupShareLine> : null}

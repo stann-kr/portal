@@ -144,9 +144,10 @@ let LoginForm: typeof import("@/components/auth/LoginForm").LoginForm;
 const previousGlobals = new Map<string, PropertyDescriptor | undefined>();
 
 const routerReplacements: string[] = [];
+const routerPushes: string[] = [];
 let routerRefreshes = 0;
 mock.module("next/navigation", { namedExports: {
-  useRouter: () => ({ push() {}, refresh() { routerRefreshes += 1; }, replace(href: string) { routerReplacements.push(href); } }),
+  useRouter: () => ({ push(href: string) { routerPushes.push(href); }, refresh() { routerRefreshes += 1; }, replace(href: string) { routerReplacements.push(href); } }),
   // 관리자 학생 상세의 좁은 화면 편집 모드(`?edit=1`)처럼 주소 값을 읽는 화면용. 테스트 창의 현재 주소를 준다.
   useSearchParams: () => new URLSearchParams((globalThis.window as { location?: { search: string } } | undefined)?.location?.search ?? ""),
   usePathname: () => (globalThis.window as { location?: { pathname: string } } | undefined)?.location?.pathname ?? "/",
@@ -353,6 +354,7 @@ mock.module("@/lib/actions/instructorMemos", { namedExports: {
   getNoteMemoHead: async () => ({ date: "2026-12-17", createdAt: new Date("2026-12-17T00:00:00Z"), version: 1, groupId: null }),
   mergeLegacyNoteMemoAction: async () => ({ ok: false, error: "테스트 미설정" }),
   getInstructorMemoRevisions: async () => [],
+  getRecentPaneMemoDates: async () => [],
 } });
 // Exercise the actual shell, calendar tabs and FullCalendar without unrelated editors/I/O.
 // 일별 보기는 실제 화면 대신 받은 props만 기록한다(전체 학생 보기의 기간 추가 조회 연결 확인용).
@@ -6870,6 +6872,276 @@ test("좁은 화면의 상단 막대에서 주 노트로 돌아오고 다른 경
   browser.happyDOM.setURL("https://portal.test/dashboard/admin?section=work");
   await act(async () => root.render(shell(null, false)));
   assert.doesNotMatch(browser.document.body.textContent ?? "", /노트의 저장 위치가 바뀌어 지난 노트를 닫았습니다/u);
+});
+
+test("옆 날짜 메모의 저장을 먼저 시도하고 날짜·앱 이동은 취소할 수 있다", async (context) => {
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const { useProgressRouter } = await import("@/components/app-shell/NavigationProgress");
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/qa-side");
+  const previousSave = saveInstructorMemoMock;
+  let release: (() => void) | undefined;
+  let called = 0;
+  saveInstructorMemoMock = async (_scope, payload) => {
+    called += 1;
+    await new Promise<void>((resolve) => { release = resolve; });
+    return { ok: true, memo: { memoId: "side", contentHtml: payload.contentHtml, version: 1, updatedAt: new Date() } };
+  };
+  context.after(() => { saveInstructorMemoMock = previousSave; release?.(); });
+  function MoveButton() {
+    const router = useProgressRouter();
+    return <button type="button" onClick={() => router.replace("/dashboard/admin/notes")}>다른 화면으로</button>;
+  }
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="qa-side-admin" canDeleteAccount={false} pendingPage={null}>
+    <input aria-label="주 노트 입력" defaultValue="유지할 입력" />
+    <MoveButton />
+    <NoteDateMemoButton studentId="side-student" noteId="qa-side" config={{
+      groupId: null, defaultDate: "2026-12-17", legacyMemo: null, members: [{ studentId: "side-student", name: "메모 학생" }],
+    }} />
+  </AppSidebar>);
+  const noteInput = browser.document.querySelector('input[aria-label="주 노트 입력"]');
+  await press("날짜 메모 옆에 열기");
+  const section = browser.document.getElementById("note-reference-pane");
+  const editor = section?.querySelector(".ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  assert.ok(editor?.editor);
+  await act(async () => {
+    editor.editor!.commands.setContent("<p>보조 칸 저장 대기</p>", { emitUpdate: true });
+  });
+  await press("다음 날");
+  assert.equal(called, 1, "날짜를 바꾸기 전에 현재 편집기의 저장을 먼저 시도한다");
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /저장 중인 작업/u);
+  assert.equal(browser.document.activeElement?.textContent, "취소");
+  await press("취소");
+  assert.equal(section?.querySelector("time")?.getAttribute("datetime"), "2026-12-17");
+
+  const before = routerReplacements.length;
+  await press("편집 노트 보기");
+  await press("다른 화면으로");
+  assert.equal(routerReplacements.length, before);
+  assert.equal(called, 1, "저장 중에는 동일 요청을 다시 보내지 않는다");
+  assert.strictEqual(browser.document.querySelector('input[aria-label="주 노트 입력"]'), noteInput);
+  await act(async () => { release?.(); });
+  await press("저장하고 이동");
+  assert.deepEqual(routerReplacements.slice(before), ["/dashboard/admin/notes"]);
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+});
+
+test("같은 날짜를 옆에 열어도 수업 도구의 메모 묶음과 학생 전체 탭을 열 수 있다", async (context) => {
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/memo-bundle");
+  const memo = {
+    groupId: null,
+    initialHead: { date: "2026-12-17", createdAt: new Date("2026-12-17T00:00:00Z"), version: 1, groupId: null },
+    legacyMemo: null, members: [{ studentId: "bundle-student", name: "메모 학생" }],
+  };
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="bundle-admin" canDeleteAccount={false} pendingPage={null}>
+    <NoteLessonFrame noteId="memo-bundle" actorId="bundle-admin" instructor={{ studentId: "bundle-student", memo }}>
+      {(toolsButton) => <div>
+        {toolsButton("sm")}
+        <NoteDateMemoButton config={memo} noteId="memo-bundle" studentId="bundle-student" />
+      </div>}
+    </NoteLessonFrame>
+  </AppSidebar>);
+  await press("날짜 메모 옆에 열기");
+  const side = browser.document.getElementById("note-reference-pane");
+  const originalEditor = side?.querySelector(".ProseMirror");
+  assert.ok(originalEditor);
+  await press("편집 노트 보기");
+  await press("수업 도구");
+  const toolMemo = [...browser.document.querySelectorAll("aside button")].find((item) => item.textContent?.includes("비공개 메모"));
+  assert.ok(toolMemo instanceof browser.HTMLButtonElement);
+  const openBundle = async () => {
+    await act(async () => toolMemo.click());
+    await settle();
+    assert.equal(toolMemo.getAttribute("aria-expanded"), "true");
+  };
+  await openBundle();
+  const bundle = browser.document.getElementById(toolMemo.getAttribute("aria-controls")!);
+  assert.equal(bundle?.querySelector(".ProseMirror"), null);
+  assert.match(bundle?.textContent ?? "", /편집 중인 곳으로/u);
+  await press("편집 중인 곳으로");
+  assert.equal(side?.hasAttribute("hidden"), false);
+  assert.strictEqual(side?.querySelector(".ProseMirror"), originalEditor);
+  await press("편집 노트 보기");
+  await press("수업 도구");
+  await press("학생 전체");
+  assert.ok(bundle?.querySelector(".ProseMirror"));
+  await act(async () => toolMemo.click());
+  await settle();
+  await openBundle();
+  assert.equal(bundle?.querySelector('button[aria-pressed="true"]')?.textContent, "학생 전체");
+  assert.strictEqual(side?.querySelector(".ProseMirror"), originalEditor);
+});
+
+test("충돌한 옆 메모는 닫기와 교체 전에 취소할 수 있고 초안을 보관한 뒤 이동한다", async (context) => {
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const draftKey = createDocumentDraftKey("instructor-memo", "conflict-admin", "date:conflict-student:2026-12-17");
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/conflict-side");
+  const previousSave = saveInstructorMemoMock;
+  saveInstructorMemoMock = async () => ({
+    ok: false, error: "충돌", conflict: { memoId: "side", contentHtml: "<p>다른 기기</p>", version: 1, updatedAt: null },
+  });
+  context.after(() => { saveInstructorMemoMock = previousSave; });
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="conflict-admin" canDeleteAccount={false} pendingPage={null}>
+    <NoteReferenceButton source={{ kind: "note", noteId: "conflict-side" }} scopeKey="conflict-side" />
+    <NoteDateMemoButton studentId="conflict-student" noteId="conflict-side" config={{
+      groupId: null, defaultDate: "2026-12-17", legacyMemo: null, members: [{ studentId: "conflict-student", name: "메모 학생" }],
+    }} />
+  </AppSidebar>);
+  await press("날짜 메모 옆에 열기");
+  const editor = browser.document.querySelector("#note-reference-pane .ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  assert.ok(editor?.editor);
+  await act(async () => { editor.editor!.commands.setContent("<p>내 초안 그대로</p>", { emitUpdate: true }); });
+  const beforeUnload = new browser.Event("beforeunload", { cancelable: true });
+  await act(async () => browser.dispatchEvent(beforeUnload));
+  assert.equal(beforeUnload.defaultPrevented, true);
+  await press("날짜 메모 닫기");
+  assert.equal(browser.document.activeElement?.textContent, "취소");
+  await press("취소");
+  assert.strictEqual(browser.document.querySelector("#note-reference-pane .ProseMirror"), editor);
+  await press("편집 노트 보기");
+  await press("옆에 열기");
+  await press("저장하고 이동");
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /이 기기에 초안을 남기고/u);
+
+  const storage = browser.localStorage;
+  const raw = Object.getOwnPropertyDescriptor(browser, "localStorage");
+  Object.defineProperty(browser, "localStorage", { configurable: true, get: () => { throw new Error("storage blocked"); } });
+  try {
+    await press("저장하지 않고 이동");
+    assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /초안을 보관하지 못했습니다/u);
+    assert.strictEqual(browser.document.querySelector("#note-reference-pane .ProseMirror"), editor);
+  } finally {
+    if (raw) Object.defineProperty(browser, "localStorage", raw);
+    else Reflect.deleteProperty(browser, "localStorage");
+  }
+  await press("저장하지 않고 이동");
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+  assert.equal(browser.document.querySelector("#note-reference-pane .ProseMirror"), null);
+  assert.match(storage.getItem(draftKey) ?? "", /내 초안 그대로/u);
+  assert.equal(browser.document.querySelector("#note-reference-heading")?.textContent?.trim(), "지난 노트");
+});
+
+test("링크 확인 중 알림을 보관하고 Navigation API 없는 뒤로에서 실제 출발 노트로 돌려보낸다", async (context) => {
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
+  const { ServiceWorkerNavigation } = await import("@/components/push/ServiceWorkerNavigation");
+  const { useLogoutSubmit } = await import("@/components/auth/useLogoutSubmit");
+  const worker = new browser.EventTarget();
+  const priorWorker = Object.getOwnPropertyDescriptor(browser.navigator, "serviceWorker");
+  Object.defineProperty(browser.navigator, "serviceWorker", { configurable: true, value: worker });
+  const previousSave = saveInstructorMemoMock;
+  let finishSave: (() => void) | undefined;
+  saveInstructorMemoMock = async (_scope, input) => {
+    await new Promise<void>((resolve) => { finishSave = resolve; });
+    return { ok: true, memo: { memoId: "side-nav", contentHtml: input.contentHtml, version: 1, updatedAt: null } };
+  };
+  context.after(() => {
+    finishSave?.();
+    saveInstructorMemoMock = previousSave;
+    if (priorWorker) Object.defineProperty(browser.navigator, "serviceWorker", priorWorker);
+    else Reflect.deleteProperty(browser.navigator, "serviceWorker");
+  });
+  browser.happyDOM.setURL("https://portal.test/dashboard/admin");
+  let linksFollowed = 0;
+  function LogoutProbe() {
+    const logout = useLogoutSubmit("navigation-admin");
+    return <button type="button" onClick={logout.start}>이 계정 로그아웃</button>;
+  }
+  const view = (showNote: boolean) => <>
+    <NavigationProgress />
+    <ServiceWorkerNavigation />
+    <AppSidebar role="admin" displayName="Stann" ownerId="navigation-admin" canDeleteAccount={false} pendingPage={null}>
+      <a href="/dashboard/admin/notes" data-review-link onClick={(event) => { event.preventDefault(); linksFollowed += 1; }}>노트 목록 링크</a>
+      <LogoutProbe />
+      {showNote ? <NoteDateMemoButton studentId="navigation-student" noteId="review-navigation" config={{
+        groupId: null, defaultDate: "2026-12-17", legacyMemo: null, members: [{ studentId: "navigation-student", name: "메모 학생" }],
+      }} /> : null}
+    </AppSidebar>
+  </>;
+  const root = await render(context, view(false));
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/review-navigation");
+  await act(async () => root.render(view(true)));
+  await press("날짜 메모 옆에 열기");
+  const menuEditor = browser.document.querySelector("#note-reference-pane .ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  assert.ok(menuEditor?.editor);
+  await act(async () => { menuEditor.editor!.commands.setContent("<p>보존할 옆 메모</p>", { emitUpdate: true }); });
+  await press("편집 노트 보기");
+  const link = browser.document.querySelector("[data-review-link]");
+  assert.ok(link instanceof browser.HTMLAnchorElement);
+  await act(async () => link.click());
+  assert.equal(linksFollowed, 0, "링크의 실제 클릭 핸들러보다 앞에서 보류한다");
+  assert.ok(browser.document.querySelector('[role="dialog"]'));
+
+  let acknowledgement: unknown;
+  const message = new browser.MessageEvent("message", { data: { type: "portal:navigate", url: "/dashboard/admin/notes" } });
+  Object.defineProperty(message, "ports", { value: [{ postMessage: (value: unknown) => { acknowledgement = value; } }] });
+  await act(async () => worker.dispatchEvent(message));
+  assert.equal(acknowledgement, "navigated");
+  const before = routerPushes.length;
+  await press("취소");
+  assert.equal(routerPushes.length, before, "알림 이동은 확인하던 링크를 취소해도 몰래 실행하지 않는다");
+  assert.ok(button("알림 화면 열기"));
+  await press("알림 화면 열기");
+  assert.ok(browser.document.querySelector('[role="dialog"]'));
+  assert.equal(routerPushes.length, before);
+  await press("취소");
+
+  await press("이 계정 로그아웃");
+  assert.ok(button("저장하고 로그아웃"));
+  await press("취소");
+
+  browser.happyDOM.setURL("https://portal.test/dashboard/admin");
+  // The app can render the traversal destination before the browser emits popstate.
+  await act(async () => root.render(view(false)));
+  const back = new browser.PopStateEvent("popstate");
+  Object.defineProperty(back, "isTrusted", { value: true });
+  await act(async () => browser.dispatchEvent(back));
+  assert.strictEqual(browser.document.querySelector("#note-reference-pane .ProseMirror"), menuEditor);
+  await press("메모 작업으로 돌아가기");
+  assert.deepEqual(routerPushes.slice(before), ["https://portal.test/dashboard/notes/review-navigation"]);
+
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/review-navigation");
+  await act(async () => root.render(view(true)));
+  await act(async () => link.click());
+  assert.equal(linksFollowed, 0);
+  await act(async () => { finishSave?.(); });
+  await press("저장하고 이동");
+  assert.equal(linksFollowed, 1, "승인한 링크를 한 번만 재실행한다");
+});
+
+test("두 칸 구분기의 방향키와 Home·End는 실제 접근성 값을 바꾼다", async (context) => {
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const previous = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) {
+      if (!target.matches(".pane-breakpoint")) return;
+      target.style.display = "block";
+      Object.defineProperty(target.closest(".app-content"), "clientWidth", { configurable: true, value: 1040 });
+      this.notify();
+    }
+    disconnect() {}
+    unobserve() {}
+  } as unknown as typeof ResizeObserver;
+  context.after(() => { globalThis.ResizeObserver = previous; });
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="divider-admin" canDeleteAccount={false} pendingPage={null}>
+    <NoteReferenceButton source={{ kind: "note", noteId: "separator-note" }} scopeKey="separator-note" />
+  </AppSidebar>);
+  await press("옆에 열기");
+  const separator = browser.document.querySelector('[role="separator"]');
+  assert.ok(separator instanceof browser.HTMLElement);
+  const keyboard = (key: string) => act(async () => { separator.dispatchEvent(new browser.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+  const ratio = () => Number(separator.getAttribute("aria-valuenow"));
+  await keyboard("Home");
+  const minimum = ratio();
+  assert.equal(minimum, Number(separator.getAttribute("aria-valuemin")));
+  await keyboard("ArrowRight");
+  assert.ok(ratio() > minimum);
+  await keyboard("ArrowLeft");
+  assert.equal(ratio(), minimum);
+  await keyboard("End");
+  assert.equal(ratio(), Number(separator.getAttribute("aria-valuemax")));
 });
 
 test("왼쪽 아이콘 레일 접기: 같은 버튼으로 초점을 유지하며 전환하고, 툴팁(Esc)·업무 건수·가이드 숨김·모바일 서랍 분리를 지킨다", async (context) => {

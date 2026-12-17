@@ -5,12 +5,12 @@
  */
 "use server";
 
-import { and, asc, eq, gte, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { instructorMemos, lessonGroupMembers, lessonGroups, lessons, privateNotes, profiles } from "@/db/schema";
 import { listActiveStudentProfiles, parseActiveProfile } from "@/lib/active-profile";
 import { activeStudentProfileCondition } from "@/lib/student-status";
-import { requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
+import { findStudentTarget, requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
 import { dayNumberFromKey, kstTodayKey } from "@/lib/assignment-recurrence";
 import {
   INSTRUCTOR_MEMO_MAX_HTML_LENGTH,
@@ -39,7 +39,7 @@ export type InstructorMemoScope =
   | { kind: "student"; studentId: string; noteContext?: NoteMemoContext }
   | { kind: "note"; noteId: string }
   /** 노트 없이 남기는 그 날짜(KST YYYY-MM-DD)의 학생 메모. 진도 체크·다음 수업 참고용(2026-11-27 사용자 요청). */
-  | { kind: "date"; studentId: string; date: string; noteContext?: NoteMemoContext };
+  | { kind: "date"; studentId: string; date: string; noteContext?: NoteMemoContext; paneNoteContext?: NoteMemoContext };
 
 export type InstructorMemoSnapshot = {
   memoId: string | null;
@@ -102,12 +102,12 @@ async function isCurrentMemoGroupMember(studentId: string, groupId: string): Pro
   return Boolean(member);
 }
 
-async function matchesMemoNote(scope: Exclude<InstructorMemoScope, { kind: "note" }>, context: NoteMemoContext) {
+async function matchesMemoNote(scope: Exclude<InstructorMemoScope, { kind: "note" }>, context: NoteMemoContext, allowOtherDates = false) {
   let anchorStudentId: string;
   if ("noteId" in context) {
     const note = await readMemoNoteHead(context.noteId);
     if (!note || note.groupId !== context.groupId) return false;
-    if (scope.kind === "date" && scope.date !== savedNoteMemoDate(note.noteDate, note.createdAt)) return false;
+    if (!allowOtherDates && scope.kind === "date" && scope.date !== savedNoteMemoDate(note.noteDate, note.createdAt)) return false;
     anchorStudentId = note.studentId;
   } else {
     anchorStudentId = context.newNoteStudentId;
@@ -126,7 +126,11 @@ async function resolveTarget(scope: InstructorMemoScope): Promise<InstructorMemo
   }
   if (scope.kind !== "student" && scope.kind !== "date") return null;
   if (scope.kind === "date" && !validNoteMemoDate(scope.date)) return null;
-  await requireStudentTarget(scope.studentId);
+  if (scope.kind === "date" && scope.paneNoteContext) {
+    if (!await findStudentTarget(scope.studentId) || !await matchesMemoNote(scope, scope.paneNoteContext, true)) return null;
+  } else {
+    await requireStudentTarget(scope.studentId);
+  }
   if (scope.noteContext && !await matchesMemoNote(scope, scope.noteContext)) return null;
   return {
     studentId: scope.studentId,
@@ -140,6 +144,18 @@ export async function getInstructorMemo(scope: InstructorMemoScope): Promise<Ins
   const target = await resolveTarget(scope);
   if (!target) return null;
   return toSnapshot(await readInstructorMemo(createDb(), target));
+}
+
+/** List only recent dates for the same checked note/student, without memo bodies. */
+export async function getRecentPaneMemoDates(scope: Extract<InstructorMemoScope, { kind: "date" }>): Promise<string[] | null> {
+  await requireAdmin();
+  if (scope.kind !== "date" || !scope.paneNoteContext || !await resolveTarget(scope)) return null;
+  const rows = await createDb().select({ date: instructorMemos.memoDate }).from(instructorMemos)
+    .where(and(eq(instructorMemos.studentId, scope.studentId), isNull(instructorMemos.noteId),
+      isNotNull(instructorMemos.memoDate), ne(instructorMemos.contentHtml, "")))
+    .orderBy(desc(instructorMemos.memoDate))
+    .limit(6);
+  return rows.flatMap(({ date }) => date ? [date] : []);
 }
 
 /**
