@@ -713,6 +713,13 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 - 보조 실시간 편집은 기본 켜짐이다. Worker 변수 `NOTE_PANE_EDIT_ENABLED`에 `false` 또는 `0`을 주면 새 편집 진입을 숨기고 이미 열린 보조 room은 토큰 재발급 때 읽기 전용으로 전환한다. 일반 노트와 저장본·날짜 메모는 각자의 경로를 유지한다. 보조 토큰 재발급은 관리자와 활성 학생의 기존 개인 노트만 허용한다.
 - 읽기 권한으로 바뀌면 미전송 입력을 보관함 사본으로 남기는 기존 복구 절차를 사용하며, 지난 미전송 표시가 보조 닫기·교체와 로그아웃을 막지 않는다. 쓰기 권한을 유지한 상태에서 저장에 실패하면 옆 노트 입력을 이 기기에 남기고 닫거나 교체할 수 있다. 현재 Yjs 문서의 IndexedDB 트랜잭션이 완료되어야 진행하며, 업로드·복원 반영 중이거나 기기 보관을 확인할 수 없으면 열린 채로 유지한다.
 
+### 학생 요약·과제·7일 일정 보조 보기 (FR-050)
+
+- `AuxiliaryPaneWorkspace`가 읽기 전용 보조 칸의 종류 전환(`지난 노트`·`학생 요약`·`과제`·`일정`), 그룹 멤버 고르기, 요청 순번 차단, 학생 전환 시 직전 학생 본문 즉시 비우기를 맡는다. 읽기 전용 칸이므로 `PaneGuards` 이탈 보호에 등록하지 않으며, 각 종류의 진입점과 서버 허용은 `src/lib/pane-views.ts`의 `AUXILIARY_PANE_KIND_ENABLED`로 독립 제어한다.
+- 전용 server action(`src/lib/actions/paneViews.ts`: `resolvePaneTarget`, `readStudentSummaryPane`, `listStudentSubmissionsPane`, `readSubmissionDetailPane`, `readStudentAgendaPane`)은 매 요청 관리자 세션·활성 학생·원본 노트/그룹 범위·기능 스위치를 다시 검증하고, 권한 없음·범위 밖·존재하지 않음을 모두 `{ status: "denied" }`로 돌려준다. 정기 과제 회차 생성과 외부 캘린더 feed 호출은 0회다.
+- `StudentSummaryPane`은 DB `lessons`의 다음 레슨, 과제 대기/미제출(닫힌 과제 제외)/총 제출 수와 최근 5건, `instructor_memos` 학생 전체 메모의 240자 평문 미리보기(`truncated` 표시)만 읽는다. `SubmissionPane`은 커서 15건씩 제출 목록과 제출 ID·학생 ID 대조 상세를 읽기 전용으로 보여 주며, 재생은 명시적 클릭 후 기존 `VideoPlayer`와 `claimLocalPlayback`/`releaseLocalPlayback` 규칙을 따르고 두 번째 `PersistentPlayerHost`를 두지 않는다. `AgendaPane`은 `queryInternalUnifiedItemsForStudents`로 KST 자정 기준 7일 DB 일정만(±365일 상한, 최대 100건 `truncated` 표시) 읽는다.
+- 분할 중 `StudentHubRail`은 `[data-student-hub-rail]` CSS 규칙으로 숨겨 기존 검색어·스크롤을 보존한다. `scripts/check-ui-contracts.mjs`는 보조 칸 파일에서 정적·동적 전체 페이지(`*/page`) import, `PersistentPlayerHost`, `StudentHubRail`, `AppShell`·`MobileTopBar`·`<main>`, 전역 `.refresh()` 호출을 차단한다.
+
 ### 노트 옆 날짜 메모 (FR-047)
 
 - 날짜 메모 보조 칸은 `DateMemoPane`과 같은 행을 편집하는 `InstructorMemoEditor`를 쓴다. 본문·이력·저장 요청은 관리자와 활성 학생, 유효한 날짜, 현재 주 노트의 개인·그룹 범위를 다시 확인한다. 날짜 이동은 주 노트 날짜와 독립적이다. 최근 날짜는 펼칠 때 한 학생의 최근 6개 날짜만 읽으며, 보조 칸에서 메모의 정식 화면으로 이동할 수 있다. 같은 actor·학생·날짜는 한 에디터만 사용하고 다른 위치는 미리보기와 초점 이동을 제공한다.
