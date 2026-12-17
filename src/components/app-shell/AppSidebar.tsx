@@ -346,7 +346,7 @@ export function AppSidebar({
   const [override, setOverride] = useState<TopBarOverride | null>(null);
   const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
   const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
-    setReferenceOverride(back ? { title: "지난 노트", create: false, returnToPrimary: back } : null);
+    setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
   }, []);
   const pathname = usePathname();
   const panelPreferences = useOptionalPanelPreferences();
@@ -507,8 +507,9 @@ export function ShellTopBar({ role, override, pending, create }: {
   return (
     <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-panel px-1 md:hidden">
       {override?.returnToPrimary ? (
-        <button type="button" aria-label="편집 노트 보기" onClick={override.returnToPrimary} className={TOPBAR_BUTTON}>
+        <button type="button" onClick={override.returnToPrimary} className={cn(TOPBAR_BUTTON, "w-auto gap-1 px-2 text-ui")}>
           <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />
+          편집 노트 보기
         </button>
       ) : back ? (
         <LayoutLink
