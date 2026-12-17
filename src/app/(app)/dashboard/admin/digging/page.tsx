@@ -42,9 +42,10 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
   const acked = !done && day.ackedAt !== null;
   const dayLabel = formatDiggingDay(day.dugOn);
   return (
-    // 줄은 학생 상세로 가는 링크와 그 옆 확인 키다. 키 칸도 줄 줄무늬·hover 색을 따른다.
-    <li className="flex">
-      <Link href={href} className={cn(ROW_CLASS, "min-w-0 flex-1")}>
+    // 줄은 학생 상세로 가는 링크이고, 확인 키는 링크 안이 아니라 그 위 오른쪽에 겹쳐 둔다(링크 안에 버튼을 둘 수 없다).
+    // 줄 색(줄무늬·hover)은 링크 하나가 정하고, 링크는 키 자리만큼 오른쪽을 비워 상태 열이 줄마다 같은 자리에 온다.
+    <li className="relative">
+      <Link href={href} className={cn(ROW_CLASS, "pr-[120px]")}>
         <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{dayLabel}</span>
         <span className="truncate text-ui text-secondary-foreground md:order-first md:w-20 md:shrink-0">{studentLabel}</span>
         <span className="label-ko shrink-0 text-muted-foreground">{counts(day)}</span>
@@ -54,9 +55,13 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
         </span>
       </Link>
       {done ? null : (
-        <span className="flex shrink-0 items-center pr-3.5 [li:nth-child(even)>&]:bg-row [li:has(>a:hover)>&]:bg-muted">
-          <DiggingAckButton studentId={day.studentId} dugOn={day.dugOn} acked={acked} label={`${studentLabel} ${dayLabel}`} />
-        </span>
+        <DiggingAckButton
+          studentId={day.studentId}
+          dugOn={day.dugOn}
+          acked={acked}
+          label={`${studentLabel} ${dayLabel}`}
+          className="absolute inset-y-0 right-3.5"
+        />
       )}
     </li>
   );

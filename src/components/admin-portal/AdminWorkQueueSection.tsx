@@ -191,6 +191,8 @@ export function AdminWorkQueueSection({
   // "모두 확인"이 서버에서 표시한 날들. 되돌리기는 이 날들의 확인만 취소한다.
   const ackAllDays = useRef<DiggingDayRef[]>([]);
   const ackButtons = useRef(new Map<string, HTMLButtonElement>());
+  // 되돌린 줄이 아직 목록에 없으면(서버가 이미 뺀 뒤라 다시 읽어 와야 보인다) 그 줄의 확인 버튼이 생길 때 focus를 준다.
+  const pendingFocusKey = useRef<string | null>(null);
   const undoButtonRef = useRef<HTMLButtonElement>(null);
   const toastSeq = useRef(0);
   const pendingRows = sortPendingAssignments(pendingAssignments.filter((assignment) => !acknowledgedKeys.has(feedbackKey(assignment.id))));
@@ -243,6 +245,7 @@ export function AdminWorkQueueSection({
     const index = ackableKeys.indexOf(entry.rowKey);
     const nextKey = index < 0 ? undefined : ackableKeys[index + 1] ?? ackableKeys[index - 1];
     undoEntries.current.set(entry.rowKey, entry);
+    pendingFocusKey.current = null;
     setAcknowledged(entry.rowKey, true);
     showToast({ key: `ack:${entry.rowKey}:${++toastSeq.current}`, rowKey: entry.rowKey, message: entry.message, undoLabel: "되돌리기" });
     requestAnimationFrame(() => {
@@ -274,7 +277,11 @@ export function AdminWorkQueueSection({
     if (!rowKey || !entry) return;
     dismissToast();
     setAcknowledged(rowKey, false);
-    requestAnimationFrame(() => (ackButtons.current.get(rowKey) ?? ackButtons.current.get(entry.focusKey ?? ""))?.focus());
+    requestAnimationFrame(() => {
+      const target = ackButtons.current.get(rowKey) ?? ackButtons.current.get(entry.focusKey ?? "");
+      if (target) target.focus();
+      else pendingFocusKey.current = entry.focusKey ?? rowKey;
+    });
     const { request, isLatest } = runAck(rowKey, entry.unack);
     const fail = (message: string) => {
       if (!isLatest()) return;
@@ -358,6 +365,10 @@ export function AdminWorkQueueSection({
   const setAckButton = (rowKey: string, node: HTMLButtonElement | null) => {
     if (node) ackButtons.current.set(rowKey, node);
     else ackButtons.current.delete(rowKey);
+    if (node && pendingFocusKey.current === rowKey) {
+      pendingFocusKey.current = null;
+      node.focus();
+    }
   };
 
   // 이번 주 레슨: 오늘이 지난 뒤 7일 안의 학생별 다음 레슨(그룹은 한 줄).

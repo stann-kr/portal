@@ -56,7 +56,8 @@ export function DiggingAckButton({
 
   return (
     <span className={cn("flex shrink-0 flex-wrap items-center justify-end gap-x-2 gap-y-1", className)}>
-      {error ? <ErrorText role="alert" className="text-xs">{error}</ErrorText> : null}
+      {/* 줄 위에 겹쳐 놓일 때도 읽히게 바탕을 깐다. */}
+      {error ? <ErrorText role="alert" className="max-w-72 bg-background px-2 py-1 text-xs">{error}</ErrorText> : null}
       <button
         type="button"
         onClick={() => change(!acked)}
