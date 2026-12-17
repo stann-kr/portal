@@ -36,6 +36,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
   const [capacityPath, setCapacityPath] = useState<string | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const [parkingOptions, setParkingOptions] = useState<WorkTab<WorkRoute>[]>([]);
+  const [sourcePreview, setSourcePreview] = useState<{ tabId: TabId; path: string } | null>(null);
   const pendingParking = useRef<{ entry: WorkRoute; token: symbol } | null>(null);
   const parkingApproved = useRef<TabId | null>(null);
   const serial = useRef(0);
@@ -117,6 +118,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
     const historyIndex = history?.id === id && history.href === href ? history.index : undefined;
     const source = requestedSource.current?.path === entry.pathname ? requestedSource.current.tabId : from.state.active;
     requestedSource.current = null;
+    setSourcePreview(null);
     historyNavigation.current = null;
     const launch = splitLaunch.current;
     if (launch?.href === href) splitLaunch.current = null;
@@ -255,7 +257,11 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
       }
       return true;
     }
-    if (source?.startsWith("work-")) requestedSource.current = { tabId: source as TabId, path: url.pathname };
+    if (source?.startsWith("work-")) {
+      const origin = { tabId: source as TabId, path: url.pathname };
+      requestedSource.current = origin;
+      setSourcePreview(origin);
+    }
     if (composing()) {
       afterComposition(() => replayPaneNavigation(() => pushInApp(url.pathname + url.search + url.hash)));
       return true;
@@ -304,8 +310,8 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
 
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, launchBeside, travel, parkingOptions, approveParking, recent,
-    pendingResource: pathname && !active ? workResource(pathname) : null,
-    pendingSource: requestedSource.current?.tabId ?? state.active,
+    pendingResource: active ? null : workResource(pathname),
+    pendingSource: sourcePreview?.path === pathname ? sourcePreview.tabId : state.active,
     failed: failedPath !== null && sameWorkPath(pathname, failedPath),
     swap: () => setPair((previous) => previous ? [previous[1], previous[0]] : null), stopSplit: () => setPair(null),
     pin: (id: string) => setState((previous) => pinTab(previous, id)),
