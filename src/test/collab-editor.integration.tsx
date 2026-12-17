@@ -23,6 +23,7 @@ type EditorStubProps = { collaboration?: { doc: Y.Doc }; ariaLabel?: string; dis
 
 /** 화면에 마운트된 편집기 stub의 Y.Doc 목록(기기별로 본문을 직접 바꿀 때 쓴다). */
 const mountedDocs: Y.Doc[] = [];
+const editorDocs = new WeakMap<HTMLTextAreaElement, Y.Doc>();
 let editorMounts = 0;
 
 function fragmentText(doc: Y.Doc): string {
@@ -67,6 +68,7 @@ function EditorStub({ collaboration, ariaLabel = "문서 내용", disabled = fal
   return (
     <textarea
       aria-label={ariaLabel}
+      ref={(element) => { if (element && doc) editorDocs.set(element, doc); }}
       data-editor-stub=""
       value={value}
       disabled={disabled}
@@ -1331,4 +1333,46 @@ test("권한이 없어지면(로그아웃·회수) 편집기와 칸이 입력을
   assert.equal(titleOf(device).disabled, true);
   assert.equal(bodyOf(device)?.disabled, true, "편집기도 잠긴다");
   assert.match(device.container.textContent ?? "", /다시 로그인/u);
+});
+
+test("저장 담당이 아닌 기기의 날짜 변경은 계속 필기해도 저장 담당이 짧은 기한 안에 한 번 저장한다", { concurrency: false }, async (context) => {
+  const { COLLAB_ROOM_BACKED_SAVE } = await import("@/lib/collab/client/useCollabAutosave");
+  const previous = { ...COLLAB_ROOM_BACKED_SAVE };
+  COLLAB_ROOM_BACKED_SAVE.idleMs = 60_000;
+  COLLAB_ROOM_BACKED_SAVE.maxWaitMs = 600_000;
+  context.after(() => Object.assign(COLLAB_ROOM_BACKED_SAVE, previous));
+  const env = setupBrowser(context);
+  const date = "2026-12-17";
+  const note = { id: "note-priority-date", title: "수업", contentHtml: "<p>공유 노트</p>", noteDate: new Date(date), version: 1 };
+  seedHeads.set(note.id, note);
+  const calls: SaveCall[] = [];
+  const mount = async (device: SaveCall["device"]) => env.mount(<NoteEditorForm note={note} actorId={device}
+    action={async (_state: object, data: FormData) => {
+      calls.push({ device, data: Object.fromEntries(data) });
+      return { success: true, note: { ...note, noteDate: new Date(String(data.get("noteDate"))), version: 2 } };
+    }} />);
+  const devices = [await mount("A"), await mount("B")];
+  for (const device of devices) await waitReady(device);
+  await waitUntil(
+    () => devices.every((item) => formOf(item).dataset.collabStatus === "connected") &&
+      devices.filter((item) => formOf(item).dataset.collabSaver === "true").length === 1,
+    4000, "두 편집기가 연결되고 저장 담당이 선출된다",
+  );
+  const saver = devices.findIndex((item) => formOf(item).dataset.collabSaver === "true");
+  const dateField = (device: Device) => device.container.querySelector<HTMLInputElement>('input[name="noteDate"]')!;
+  const editor = devices[1 - saver]!;
+  const doc = editorDocs.get(bodyOf(editor)!);
+  assert.ok(doc);
+  const { COLLAB_META } = await import("@/lib/collab/client/seed");
+  await act(async () => { doc.getMap(COLLAB_META).set("noteDate", "2026-12-18"); });
+  await waitUntil(() => dateField(devices[saver]!).value === "2026-12-18", 3000, "날짜가 저장 담당에게 동기화된다");
+  for (let index = 0; calls.length === 0 && index < 30; index += 1) {
+    await act(async () => {
+      typeInto(env, titleOf(editor), `쓰는 중 ${index}`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.device, saver === 0 ? "A" : "B");
+  assert.equal(calls[0]?.data.noteDate, "2026-12-18");
 });

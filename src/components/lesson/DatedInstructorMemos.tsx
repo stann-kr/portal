@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
+import { MemoDayNotes } from "./MemoDayNotes";
 import { InstructorMemoEditor } from "@/components/lesson/InstructorMemoEditor";
 import {
   getInstructorMemo,
@@ -33,6 +35,7 @@ export function DatedInstructorMemos({
   actorId,
   today,
   initialMemo,
+  initialDate,
   initialList,
   lessonDates,
 }: {
@@ -41,30 +44,34 @@ export function DatedInstructorMemos({
   actorId: string;
   /** 서버 시각 기준 오늘(KST YYYY-MM-DD). */
   today: string;
-  /** 오늘 날짜 메모. */
+  initialDate: string;
+  /** 화면에서 연 날짜의 메모. */
   initialMemo: InstructorMemoSnapshot;
   initialList: DatedInstructorMemoItem[];
   /** 레슨이 있던(있을) 날짜 키, 최근 몇 개. */
   lessonDates: string[];
 }) {
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initialDate);
   const [memo, setMemo] = useState<InstructorMemoSnapshot | null>(initialMemo);
   const [list, setList] = useState(initialList);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, startLoading] = useTransition();
 
+  const lastRequest = useRef(0);
   const open = useCallback((next: string) => {
     if (dayNumberFromKey(next) === null) return;
+    const request = ++lastRequest.current;
     setDate(next);
     setMemo(null);
     setLoadError(null);
     startLoading(async () => {
       try {
         const snapshot = await getInstructorMemo({ kind: "date", studentId, date: next });
+        if (request !== lastRequest.current) return;
         if (snapshot) setMemo(snapshot);
         else setLoadError("이 날짜 메모를 열지 못했습니다.");
       } catch {
-        setLoadError("이 날짜 메모를 열지 못했습니다. 다시 골라 주세요.");
+        if (request === lastRequest.current) setLoadError("이 날짜 메모를 열지 못했습니다. 다시 골라 주세요.");
       }
     });
   }, [studentId]);
@@ -82,7 +89,7 @@ export function DatedInstructorMemos({
   const quickDates = [...new Set([today, ...lessonDates])].sort((left, right) => (left < right ? 1 : -1));
 
   return (
-    <section aria-labelledby="dated-memo-heading" className="@container mt-8 flex max-w-[880px] flex-col gap-3">
+    <section id="dated-instructor-memos" aria-labelledby="dated-memo-heading" className="@container mt-8 flex max-w-[880px] flex-col gap-3">
       <h2 id="dated-memo-heading" className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
         <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
         날짜별 메모
@@ -127,6 +134,9 @@ export function DatedInstructorMemos({
           ))}
         </div>
       </div>
+
+      <MemoDayNotes studentId={studentId} date={date}
+        returnTo={`${buildAdminStudentDetailHref(studentId, "overview")}&memoDate=${date}#dated-instructor-memos`} />
 
       <div aria-busy={loading || memo === null}>
         {memo ? (

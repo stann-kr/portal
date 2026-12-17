@@ -72,6 +72,7 @@ type NoteEditorFormProps = {
   focusBodyEnd?: boolean;
   /** 저장이 끝난 서버 값. 캘린더 패널처럼 바깥 목록이 제목·날짜를 맞출 때 쓴다. */
   onSaved?: (note: SavedNote) => void;
+  onMemoDateChange?: (state: import("@/components/lesson/DatedMemoSlot").NoteMemoDateState) => void;
   /** 저장·이미지 업로드 중인지. 패널이 그동안 닫히지 않게 한다. */
   onBusyChange?: (busy: boolean) => void;
   /** 노트 문서 페이지 배치(NoteDoc·MobileNoteDoc·NoteNew 보드). 없으면 캘린더 패널 배치로 그린다. */
@@ -180,7 +181,7 @@ export function NoteEditorForm(props: NoteEditorFormProps) {
   return <NoteEditorFormContent key={`${props.actorId}:${props.note?.id ?? `new:${props.create?.studentId ?? ""}`}`} {...props} />;
 }
 
-function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null }: NoteEditorFormProps) {
+function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, onMemoDateChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null }: NoteEditorFormProps) {
   const dateInputId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -275,6 +276,9 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const readLifecycle = collab.readLifecycle;
   const [title, setTitle] = useCollabMetaField(doc, "title", initialTitle);
   const [noteDate, setNoteDate] = useCollabMetaField(doc, "noteDate", initialDate);
+  useEffect(() => {
+    onMemoDateChange?.({ candidate: noteDate, version: headVersion });
+  }, [headVersion, noteDate, onMemoDateChange]);
   const readOnly = collab.mode === "read";
 
   // 다른 기기가 저장한 version을 따라간다(저장 담당이 바뀌어도 기준 version이 이어지게).
@@ -423,6 +427,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     // room이 내용을 보관하면 D1 저장(이력)은 드물게 한다. 혼자 모드(room 없음)는 지금처럼 자주 저장한다.
     // 새 노트를 만드는 첫 저장은 미루지 않는다(주소·수업 메모가 노트 id에 달려 있다).
     roomBacked: collab.status !== "solo" && noteId !== null,
+    priorityMetaField: "noteDate",
     readSnapshot,
     save: saveSnapshot,
     onSaved: (stateVector) => provider?.reportSaved(stateVector),
@@ -580,12 +585,24 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     />
   );
 
+  const editedDateRef = useRef(false);
+  const commitMemoDate = () => {
+    if (!editedDateRef.current) return;
+    editedDateRef.current = false;
+    // Use the ordinary note save, including the elected saver and revision checks.
+    if (onMemoDateChange && noteId && writable) void autosave.flush();
+  };
+
   const dateField = (
     <NoteDateField
       id={dateInputId}
       name="noteDate"
       value={noteDate}
-      onChange={setNoteDate}
+      onChange={(value) => {
+        editedDateRef.current = true;
+        setNoteDate(value);
+      }}
+      onBlur={commitMemoDate}
       disabled={!fieldsReady}
     />
   );

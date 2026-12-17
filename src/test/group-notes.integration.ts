@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
-import { instructorMemos, mediaObjects, privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
+import { instructorMemos, lessonGroups, mediaObjects, privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { PRIVATE_NOTE_BASE_REVISION_FIELD, PRIVATE_NOTE_GROUP_FIELD } from "@/lib/private-note-continuity";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -403,7 +403,7 @@ test("계정 삭제: 떠난 멤버가 남의 그룹 노트에 올린 이미지�
   assert.ok(await mediaRead.loadReadableMedia(db, { id: "student-a", role: "student" }, keptImage), "남은 멤버가 계속 읽는다");
 });
 
-test("그룹 노트 이 수업 메모(캔버스 UxReview1120Policies ⑪)는 관리자만, 노트의 student_id에 붙어 학생 메모와 섞이지 않고 만든 학생 상태와 관계없이 노트와 함께 산다", { concurrency: false }, async (context) => {
+test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현재 활성 멤버의 행을 공유한다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context);
   const groupId = await createGroup(["student-a", "student-b"]);
   as("student-a");
@@ -417,10 +417,11 @@ test("그룹 노트 이 수업 메모(캔버스 UxReview1120Policies ⑪)는 관
 
   const save = (scope: Parameters<typeof memos.saveInstructorMemoAction>[0], contentHtml: string, baseVersion = 0) =>
     memos.saveInstructorMemoAction(scope, { contentHtml, baseVersion });
-  for (const [noteId, text] of [[noteA, "A 노트 메모"], [noteB, "B 노트 메모"], [noteAdmin, "Stann 노트 메모"]] as const) {
-    const saved = await save({ kind: "note", noteId }, `<p>${text}</p>`);
-    assert.equal(saved.ok, true, JSON.stringify(saved));
-  }
+  await db.insert(instructorMemos).values([
+    { id: "legacy-a", noteId: noteA, studentId: "student-a", contentHtml: "<p>A 노트 메모</p>", updatedById: "admin-1" },
+    { id: "legacy-b", noteId: noteB, studentId: "student-b", contentHtml: "<p>B 노트 메모</p>", updatedById: "admin-1" },
+    { id: "legacy-admin", noteId: noteAdmin, studentId: "admin-1", contentHtml: "<p>Stann 노트 메모</p>", updatedById: "admin-1" },
+  ]);
   // 멤버 탭은 그 학생 전체 메모(개인 노트의 학생 메모와 같은 행)다.
   assert.equal((await save({ kind: "student", studentId: "student-a" }, "<p>A 전체</p>")).ok, true);
   const memoRows = await db
@@ -443,18 +444,43 @@ test("그룹 노트 이 수업 메모(캔버스 UxReview1120Policies ⑪)는 관
   assert.deepEqual(memberMemos.get("student-b"), { memoId: null, version: 0, contentHtml: "", updatedAt: null });
   assert.equal(memberMemos.size, 2, "개인 메모만 읽고 없는 멤버는 빈 편집기로 남긴다");
 
+  const date = (await memos.getNoteMemoHead(noteA))!.date;
+  const shared = { kind: "date", studentId: "student-b", date } as const;
+  const groupScope = { ...shared, noteContext: { noteId: noteA, groupId } };
+  assert.equal((await save({ ...groupScope, studentId: "student-c" }, "<p>다른 그룹</p>")).ok, false);
+  assert.equal((await save({ ...groupScope, date: "2000-02-29" }, "<p>다른 날짜</p>")).ok, false);
+  const previous = await memos.getInstructorMemo(shared);
+  const savedDate = await save(groupScope, "<p>그룹 수업 진도</p>", previous?.version ?? 0);
+  assert.deepEqual(await memos.getInstructorMemo(shared), savedDate.ok && savedDate.memo);
+  const merged = await memos.mergeLegacyNoteMemoAction({
+    noteId: noteA, groupId, studentId: "student-b", date, baseVersion: savedDate.ok ? savedDate.memo.version : 0,
+  });
+  assert.equal(merged.ok, true, JSON.stringify(merged));
+  assert.doesNotMatch((await memos.getInstructorMemo({ ...shared, studentId: "student-a" }))?.contentHtml ?? "", /A 노트 메모/u);
+
   // 멤버 학생은 그룹 노트를 고칠 수 있어도 메모는 읽지도 쓰지도 못한다.
   as("student-a");
   await assert.rejects(memos.getInstructorMemo({ kind: "note", noteId: noteA }), /Admin only|Unauthorized/);
   await assert.rejects(memos.getInstructorGroupMemos(groupId), /Admin only|Unauthorized/);
   await assert.rejects(save({ kind: "note", noteId: noteA }, "<p>덮어쓰기</p>", 1), /Admin only|Unauthorized/);
 
-  // 만든 학생 A가 수강을 종료해도 그룹 노트 메모는 그대로 읽고 쓴다(개인 노트 메모는 수강 중 학생만).
+  // 만든 학생 A가 수강을 종료해도 그룹의 이전 기록과 활성 멤버의 날짜 메모는 사용할 수 있다.
   await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date("2026-11-17T00:00:00Z") }).where(eq(profiles.id, "student-a"));
   as("admin-1", "admin");
   assert.deepEqual([...(await memos.getInstructorGroupMemos(groupId)).keys()], ["student-b"], "수강 종료한 멤버는 제외한다");
   assert.equal((await memos.getInstructorMemo({ kind: "note", noteId: noteA }))?.contentHtml, "<p>A 노트 메모</p>");
-  assert.equal((await save({ kind: "note", noteId: noteA }, "<p>A 노트 메모 2</p>", 1)).ok, true);
+  assert.equal((await save({ kind: "note", noteId: noteA }, "<p>A 노트 메모 2</p>", 1)).ok, false);
+  await assert.rejects(save({ ...groupScope, studentId: "student-a" }, "<p>종료 멤버</p>"), /Student not found/);
+  assert.equal((await save(groupScope, "<p>활성 멤버</p>", merged.ok ? merged.memo.version : 0)).ok, true);
+
+  const newScope = { ...shared, noteContext: { newNoteStudentId: "student-b", groupId } };
+  assert.ok(await memos.getInstructorMemo(newScope), "현재 멤버의 새 노트에서 바로 사용할 수 있다");
+  assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-c", groupId } }), null);
+  assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-a", groupId } }), null);
+  await db.update(lessonGroups).set({ dissolvedAt: new Date() }).where(eq(lessonGroups.id, groupId));
+  assert.equal(await memos.getInstructorMemo(newScope), null);
+  assert.equal((await memos.mergeLegacyNoteMemoAction({ noteId: noteA, studentId: "student-b", groupId, date, baseVersion: 1 })).ok, false);
+  await db.update(lessonGroups).set({ dissolvedAt: null }).where(eq(lessonGroups.id, groupId));
 
   // 휴지통의 그룹 노트에는 메모를 붙이지 않는다.
   as("student-b");

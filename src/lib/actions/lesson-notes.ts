@@ -6,7 +6,8 @@
 
 import { createDb, createDbContext } from "@/db/client";
 import { requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
-import { queryDayLessonNotes, queryGroupLessonNoteIds, queryLessonNoteIds } from "@/lib/lesson-note-query";
+import { queryDayLessonNotes, queryGroupLessonNoteIds, queryLessonNoteIds, queryMemoDayNotes } from "@/lib/lesson-note-query";
+import { validNoteMemoDate } from "@/lib/note-memo-date";
 import type { DayLessonNote } from "@/lib/admin-work-inbox";
 import { readStudentLessonGroupId } from "@/lib/lesson-groups";
 
@@ -29,4 +30,12 @@ export async function getLessonNoteIdsForStudent(studentId: string): Promise<Rec
 export async function getDayLessonNotes(range: { from: Date; to: Date }): Promise<DayLessonNote[]> {
   await requireAdmin();
   return queryDayLessonNotes(createDb(), range);
+}
+
+/** 날짜 메모의 학생과 그 학생의 현재 그룹만 조회한다. */
+export async function getMemoDayNotes(studentId: string, date: string, page = 0) {
+  const student = await requireStudentTarget(studentId);
+  if (!validNoteMemoDate(date) || !Number.isSafeInteger(page) || page < 0 || page > 100_000) return null;
+  const groupId = await readStudentLessonGroupId(createDbContext(), student.id);
+  return queryMemoDayNotes(createDb(), student.id, groupId, date, page);
 }

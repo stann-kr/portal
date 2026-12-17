@@ -75,6 +75,7 @@ export async function saveInstructorMemo(
     baseVersion: number;
     actorId: string;
     now: Date;
+    forceNewRevision?: boolean;
   },
 ): Promise<SaveInstructorMemoResult> {
   const conflict = async (): Promise<SaveInstructorMemoResult> => ({
@@ -126,14 +127,14 @@ export async function saveInstructorMemo(
   }
   if (!memo) return conflict();
 
-  await recordInstructorMemoRevision(db, { memo, now: input.now });
+  await recordInstructorMemoRevision(db, { memo, now: input.now, forceNewRevision: input.forceNewRevision });
   return { ok: true, memo };
 }
 
 /** 저장된 내용을 이력에 남긴다. 10분 안에 이어진 저장은 마지막 칸을 덮어쓰고, 오래된 칸은 정리한다(바로 앞 칸은 남김). */
 async function recordInstructorMemoRevision(
   db: DrizzleDb,
-  input: { memo: InstructorMemoHead; now: Date },
+  input: { memo: InstructorMemoHead; now: Date; forceNewRevision?: boolean },
 ): Promise<void> {
   const retention = INSTRUCTOR_MEMO_REVISION_RETENTION;
   const nowMs = input.now.getTime();
@@ -143,7 +144,7 @@ async function recordInstructorMemoRevision(
     .where(eq(instructorMemoRevisions.memoId, input.memo.id))
     .orderBy(desc(instructorMemoRevisions.createdAt), desc(instructorMemoRevisions.revisionNumber))
     .limit(1);
-  if (latest && nowMs - latest.createdAt.getTime() < retention.coalesceSeconds * 1000) {
+  if (!input.forceNewRevision && latest && nowMs - latest.createdAt.getTime() < retention.coalesceSeconds * 1000) {
     await db
       .update(instructorMemoRevisions)
       .set({

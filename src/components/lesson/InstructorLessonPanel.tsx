@@ -2,12 +2,11 @@
 
 import { LESSON_PANEL_WIDTH } from "@/components/notes/DocumentLayout";
 
-import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { ArrowLeftRight, ChevronRight, Lock, Pause, Play, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { InstructorMemoSnapshot } from "@/lib/actions/instructorMemos";
 import { cn } from "@/lib/utils";
-import { InstructorMemoEditor } from "./InstructorMemoEditor";
+import { DatedMemoSlot, type NoteMemoConfig } from "./DatedMemoSlot";
 import { NoteStudentAccessControl } from "./NoteStudentAccessControl";
 import {
   insertLessonLine,
@@ -29,23 +28,12 @@ import { lessonTimerScope, useLessonTimer } from "./useLessonTimer";
 import { useLessonNoteEditor, useLessonNoteStructure } from "./useLessonNoteStructure";
 import { ErrorText } from "@/components/ui/error-text";
 
-/** 비공개 메모의 학생 탭 하나(그 학생 전체 메모). */
-export type InstructorMemberMemo = {
-  studentId: string;
-  name: string;
-  memo: InstructorMemoSnapshot;
-};
-
 export type InstructorLessonPanelProps = {
-  /** null이면 아직 만들지 않은 새 노트다. 첫 저장으로 id가 생기면 이 수업 메모를 쓸 수 있다. */
   noteId: string | null;
-  /** 새 노트 타이머를 붙이는 학생(작성 화면의 학생). 저장 위치를 바꿔도 같은 타이머를 쓴다. */
+  /** 새 노트 타이머를 붙이는 학생. 저장 위치를 바꿔도 같은 타이머를 쓴다. */
   studentId: string;
   actorId: string;
-  /** 새 노트는 서버에 메모가 없으므로 null을 넘긴다. */
-  noteMemo: InstructorMemoSnapshot | null;
-  /** 학생 전체 메모 탭. 개인 노트는 그 학생 한 명, 그룹 노트는 지금 멤버(이름순)다. */
-  members: InstructorMemberMemo[];
+  memo: NoteMemoConfig;
   /** 그룹 노트면 그룹 이름(캔버스 UxReview1120Policies ⑪). 메모 탭을 멤버 이름으로 둔다. */
   groupName?: string | null;
   /** 관리자가 만든 저장된 노트면 학생 편집 설정(함께 쓰기·읽기 전용). 없으면 고르기를 두지 않는다. */
@@ -63,29 +51,21 @@ export const LESSON_TAGS = ["비트매칭", "루프", "EQ·커브", "잔음", "�
 /** Alt(Option)와 함께 누르는 키. 입력 중에도 쓰도록 편집기보다 먼저 받는다. */
 const SHORTCUTS = { next: "KeyN", song: "KeyF", transition: "KeyM", toggle: "KeyP", stamp: "KeyT", range: "KeyR" } as const;
 
-const EMPTY_MEMO: InstructorMemoSnapshot = { memoId: null, contentHtml: "", version: 0, updatedAt: null };
-
 /** 편집기 초점(커서 줄)을 지키며 누르게 한다. 키보드로 누르면 초점은 버튼에 있고 동작은 커서와 관계없이 맞는다. */
 const keepEditorFocus = (event: ReactMouseEvent) => event.preventDefault();
 
 const TARGET_LABEL: Record<LessonInsertTarget, string> = { note: "노트", memo: "메모" };
 
-/** 메모 탭 열쇠. 학생 탭은 학생마다 고정이라 저장 위치를 바꿔도 같은 학생의 편집기를 다시 만들지 않는다. */
-type MemoTabKey = "note" | `student-${string}`;
-const memberTabKey = (studentId: string): MemoTabKey => `student-${studentId}`;
-
 /**
  * 관리자 수업 도구(노트 옆 패널, AdminNoteLesson 보드). 라이브 큐: 지금 트랙·다음 곡으로(전환 칸 + 다음 트랙 제목),
- * 곡 피드백·전환 메모, 빠른 태그, 본문에서 센 세트 목록. 타이머와 비공개 메모(이 수업·학생 전체)는 접어 둔다.
+ * 곡 피드백·전환 메모, 빠른 태그, 본문에서 센 세트 목록. 타이머와 비공개 메모(날짜별·학생 전체)는 접어 둔다.
  * 좁은 화면은 아래 고정 막대(MobileAdminNoteLesson 보드)로 같은 동작을 누른다. 이 패널의 메모는 학생에게 보내지 않는다.
- * 그룹 노트는 같은 도구에 메모 탭만 "이 수업"과 멤버 이름 탭이다(캔버스 UxReview1120Policies ⑪).
  */
 export function InstructorLessonPanel({
   noteId,
   studentId,
   actorId,
-  noteMemo,
-  members,
+  memo,
   groupName = null,
   studentAccess = null,
   open,
@@ -96,26 +76,20 @@ export function InstructorLessonPanel({
   const timer = useLessonTimer(lessonTimerScope(noteId, studentId));
   const editor = useLessonNoteEditor();
   const structure = useLessonNoteStructure(editor);
-  const [selectedMemoTab, setMemoTab] = useState<MemoTabKey>("note");
-  // 저장 위치를 바꿔 고른 학생 탭이 사라지면 이 수업 탭을 보인다.
-  const memoTab: MemoTabKey = selectedMemoTab === "note" || members.some((member) => memberTabKey(member.studentId) === selectedMemoTab)
-    ? selectedMemoTab
-    : "note";
   const isGroup = groupName !== null;
-  const memoTabs: { key: MemoTabKey; label: string }[] = [
-    { key: "note", label: "이 수업" },
-    ...members.map((member) => ({ key: memberTabKey(member.studentId), label: isGroup ? member.name : `${member.name} 전체` })),
-  ];
-  const memoSummary = isGroup
-    ? members.length > 0 ? `이 수업 · 멤버 ${members.length}명` : "이 수업"
-    : memoTabs.map((tab) => tab.label).join(" · ");
+  const memoSummary = isGroup ? `멤버 ${memo.members.length}명` : memo.members[0]?.name;
   const [timerOpen, setTimerOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
+  const memoRoot = useRef<HTMLDivElement>(null);
+  const revealMemo = useCallback(() => {
+    onOpen();
+    setMemoOpen(true);
+  }, [onOpen]);
   const [stampTarget, setStampTarget] = useState<LessonInsertTarget>("note");
   const [nextTitle, setNextTitle] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // 구간 찍기: 처음 누르면 시작만 기억하고, 다시 누르면 `[시작~끝]`을 한 번에 넣는다(넣은 시점을 나중에 고치지 않는다).
-  const [rangeStart, setRangeStart] = useState<number | null>(null);
+  const [rangeStart, setRangeStart] = useState<{ seconds: number; scope: Element | null; kind: LessonInsertTarget } | null>(null);
 
   const current = structure.tracks.at(-1) ?? null;
   const upcoming = nextTrackNumber(structure);
@@ -123,7 +97,8 @@ export function InstructorLessonPanel({
   // 시점 찍기는 마지막으로 초점을 둔 편집기(노트·메모)에 넣는다.
   useEffect(() => {
     const remember = (event: FocusEvent) => {
-      const next = lessonTargetOf(event.target instanceof Element ? event.target : null);
+      const target = event.target instanceof Element ? event.target : null;
+      const next = target?.closest("[data-private-memo-editor]") ? "memo" : lessonTargetOf(target);
       if (next) setStampTarget(next);
     };
     document.addEventListener("focusin", remember);
@@ -151,12 +126,14 @@ export function InstructorLessonPanel({
   });
   const tag = (label: string) => withEditor((target) => insertLessonTag(target, label));
 
+  const memoTarget = () => memoRoot.current?.querySelector('[data-lesson-target="memo"]') ?? null;
+
   const insertStamp = (text: string) => {
-    const rootOf = (kind: LessonInsertTarget) => (kind === "memo" ? document.getElementById(`${headingId}-${memoTab}`) : null) ?? document;
-    const fallback = stampTarget === "note" ? "memo" : "note";
-    const target = lessonTargetEditor(rootOf(stampTarget), stampTarget) ?? lessonTargetEditor(rootOf(fallback), fallback);
-    if (!target) {
-      setNotice("넣을 편집기가 아직 준비되지 않았습니다.");
+    const target = stampTarget === "memo"
+      ? (memoRoot.current && lessonTargetEditor(memoRoot.current, "memo"))
+      : editor;
+    if (!target || target.isDestroyed || !target.isEditable) {
+      setNotice(stampTarget === "memo" ? "메모를 열고 다시 눌러 주세요." : "노트 편집기가 아직 준비되지 않았습니다.");
       return false;
     }
     setNotice(null);
@@ -174,15 +151,25 @@ export function InstructorLessonPanel({
     if (rangeStart === null) {
       if (!timer.running && !timer.started) timer.toggle();
       setNotice(null);
-      setRangeStart(timer.started ? timer.readSeconds() : 0);
+      const scope = stampTarget === "memo" ? memoTarget() : null;
+      if (stampTarget === "memo" && (!scope || !memoRoot.current || !lessonTargetEditor(memoRoot.current, "memo"))) {
+        setNotice("메모를 열고 다시 눌러 주세요.");
+        return;
+      }
+      setRangeStart({ seconds: timer.started ? timer.readSeconds() : 0, scope, kind: stampTarget });
+      return;
+    }
+    if (rangeStart.kind !== stampTarget || (stampTarget === "memo" && rangeStart.scope !== memoTarget())) {
+      setRangeStart(null);
+      setNotice("구간을 넣을 곳이 바뀌었습니다. 시작 시점을 다시 찍어 주세요.");
       return;
     }
     const end = timer.started ? timer.readSeconds() : 0;
-    if (end <= rangeStart) {
+    if (end <= rangeStart.seconds) {
       setNotice("구간 끝은 시작보다 뒤여야 합니다. 조금 더 진행한 뒤 눌러 주세요.");
       return;
     }
-    if (insertStamp(lessonTimestampRangeText(rangeStart, end))) setRangeStart(null);
+    if (insertStamp(lessonTimestampRangeText(rangeStart.seconds, end))) setRangeStart(null);
   };
 
   const resetTimer = () => {
@@ -197,6 +184,9 @@ export function InstructorLessonPanel({
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
+      const sharedNoteCommand = event.code === SHORTCUTS.next || event.code === SHORTCUTS.song || event.code === SHORTCUTS.transition;
+      const focus = document.activeElement;
+      if (sharedNoteCommand && (focus?.closest("[data-private-memo-editor]") || memoRoot.current?.contains(focus))) return;
       const actions = actionsRef.current;
       if (event.code === SHORTCUTS.next) actions.nextTrack();
       else if (event.code === SHORTCUTS.song) actions.songFeedback();
@@ -405,7 +395,7 @@ export function InstructorLessonPanel({
                   aria-pressed={rangeStart !== null}
                   className={rangeStart === null ? undefined : "bg-foreground text-background hover:bg-foreground/90"}
                 >
-                  {rangeStart === null ? "구간 찍기" : <>구간 끝 <span className="font-mono tabular-nums">({formatLessonClock(rangeStart)}~)</span></>}
+                  {rangeStart === null ? "구간 찍기" : <>구간 끝 <span className="font-mono tabular-nums">({formatLessonClock(rangeStart.seconds)}~)</span></>}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={resetTimer} disabled={!timer.started}>
                   <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -414,7 +404,7 @@ export function InstructorLessonPanel({
               </div>
               {rangeStart !== null ? (
                 <p className="flex flex-wrap items-center gap-x-2 text-xs leading-5 text-secondary-foreground">
-                  {formatLessonClock(rangeStart)}부터 구간을 재는 중 · 다시 누르면 끝을 찍습니다
+                  {formatLessonClock(rangeStart.seconds)}부터 구간을 재는 중 · 다시 누르면 끝을 찍습니다
                   <button
                     type="button"
                     onClick={() => setRangeStart(null)}
@@ -429,86 +419,27 @@ export function InstructorLessonPanel({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            aria-expanded={memoOpen}
-            aria-controls={`${headingId}-memos`}
-            onClick={() => setMemoOpen((value) => !value)}
-            className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
-            비공개 메모
-            <span className="flex-1" />
-            <span className="truncate text-xs font-normal text-muted-foreground">{memoSummary}</span>
-          </button>
-          {/* 초안과 저장은 항상 유지하고, 무거운 편집기만 해당 탭을 처음 열 때 만든다. */}
-          <div id={`${headingId}-memos`} hidden={!memoOpen} className="flex flex-col gap-3 bg-background p-3">
-            <div
-              role="tablist"
-              aria-label="메모 종류"
-              className="grid gap-0.5 text-ui"
-              style={{ gridTemplateColumns: `repeat(${memoTabs.length}, minmax(0, 1fr))` }}
-            >
-              {memoTabs.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  id={`${headingId}-${key}-tab`}
-                  aria-controls={`${headingId}-${key}`}
-                  aria-selected={memoTab === key}
-                  title={label}
-                  onClick={() => setMemoTab(key)}
-                  className="min-h-8 truncate bg-plate-key px-2 touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-foreground aria-selected:font-medium aria-selected:text-background"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" id={`${headingId}-note`} aria-labelledby={`${headingId}-note-tab`} hidden={memoTab !== "note"}>
-              {noteId ? (
-                <InstructorMemoEditor
-                  scope={{ kind: "note", noteId }}
-                  visible={memoOpen && memoTab === "note"}
-                  initial={noteMemo ?? EMPTY_MEMO}
-                  actorId={actorId}
-                  label="이 수업 메모"
-                  placeholder="이 수업에서만 볼 메모(학생에게 보이지 않음)"
-                />
-              ) : (
-                <p className="bg-row px-3 py-4 text-xs leading-5 text-muted-foreground">
-                  노트에 제목과 본문을 적으면 노트가 만들어지고, 그때부터 이 수업 메모를 쓸 수 있습니다.
-                </p>
-              )}
-            </div>
-            {members.map((member) => {
-              const key = memberTabKey(member.studentId);
-              return (
-                <div
-                  key={key}
-                  role="tabpanel"
-                  id={`${headingId}-${key}`}
-                  aria-labelledby={`${headingId}-${key}-tab`}
-                  hidden={memoTab !== key}
-                  className="flex flex-col gap-2"
-                >
-                  <InstructorMemoEditor
-                    scope={{ kind: "student", studentId: member.studentId }}
-                    visible={memoOpen && memoTab === key}
-                    initial={member.memo}
-                    actorId={actorId}
-                    label={`${member.name} 학생 메모`}
-                    placeholder="성향, 장기 과제, 주의할 점처럼 계속 볼 메모"
-                  />
-                  {isGroup ? (
-                    <p className="text-xs leading-[18px] text-muted-foreground">
-                      {member.name} 전체 메모 · 학생에게 보이지 않습니다. 개인 노트의 학생 메모와 같습니다.
-                    </p>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          {memo.members.length || memo.legacyMemo?.memoId || isGroup ? (
+            <>
+              <button
+                type="button"
+                aria-expanded={memoOpen}
+                aria-controls={`${headingId}-memos`}
+                onClick={() => setMemoOpen((value) => !value)}
+                className="flex h-11 items-center gap-2 bg-row px-3 text-left text-ui text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform motion-reduce:transition-none", memoOpen && "rotate-90")} strokeWidth={1.8} aria-hidden="true" />
+                비공개 메모
+                <span className="flex-1" />
+                <span className="truncate text-xs font-normal text-muted-foreground">{memoSummary}</span>
+              </button>
+              {/* 초안과 저장은 항상 유지하고, 무거운 편집기만 해당 탭을 처음 열 때 만든다. */}
+              <div ref={memoRoot} id={`${headingId}-memos`} hidden={!memoOpen} className="bg-background p-3">
+                <DatedMemoSlot config={memo} noteId={noteId} anchorStudentId={studentId}
+                  actorId={actorId} visible={memoOpen} reveal={revealMemo} />
+              </div>
+            </>
+          ) : null}
         </section>
       </aside>
 

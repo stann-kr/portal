@@ -33,6 +33,8 @@ export type CollabAutosaveOptions<S> = {
    * (입력이 2분 멈추면 / 이어서 입력해도 10분마다 / 탭을 가리거나 떠날 때), 저장 대기만으로는 이탈을 막지 않는다.
    */
   roomBacked?: boolean;
+  /** room에서도 서버 head가 빨리 필요해지는 메타 칸. 가장 먼저 바뀐 시각부터 1.5초 안에 저장을 시도한다. */
+  priorityMetaField?: string;
   /** 저장 성공(또는 이미 저장된 내용과 같음) 뒤 room 상태의 저장 표지(snapshot). room이 "밀린 내용 없음"을 알게 한다. */
   onSaved?: (stateVector: Uint8Array) => void;
   /**
@@ -72,6 +74,7 @@ export function useCollabAutosave<S>({
   idleMs: idleMsOption,
   maxWaitMs: maxWaitMsOption,
   roomBacked = false,
+  priorityMetaField,
   onSaved,
   onAccepted,
 }: CollabAutosaveOptions<S>) {
@@ -96,6 +99,7 @@ export function useCollabAutosave<S>({
   });
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstPendingAtRef = useRef<number | null>(null);
+  const priorityDeadlineRef = useRef<number | null>(null);
   const savingRef = useRef<Promise<void> | null>(null);
   const rerunRef = useRef(false);
   const failedHashRef = useRef<string | null>(null);
@@ -119,6 +123,7 @@ export function useCollabAutosave<S>({
     clearTimer();
     firstPendingAtRef.current = null;
     if (!activeRef.current || !doc) return;
+    priorityDeadlineRef.current = null;
     if (savingRef.current) {
       rerunRef.current = true;
       return savingRef.current;
@@ -182,7 +187,8 @@ export function useCollabAutosave<S>({
     setStatus((previous) => (previous === "saving" ? previous : "pending"));
     clearTimer();
     const waitedMs = now - firstPendingAtRef.current;
-    idleTimerRef.current = setTimeout(() => void runSave(), Math.max(0, Math.min(idleMs, maxWaitMs - waitedMs)));
+    const priorityWait = priorityDeadlineRef.current === null ? Infinity : priorityDeadlineRef.current - now;
+    idleTimerRef.current = setTimeout(() => void runSave(), Math.max(0, Math.min(idleMs, maxWaitMs - waitedMs, priorityWait)));
   }, [idleMs, maxWaitMs, runSave]);
 
   useEffect(() => {
@@ -198,9 +204,23 @@ export function useCollabAutosave<S>({
       }
       schedule();
     };
+    const meta = doc.getMap(COLLAB_META);
+    const handlePriorityChange = (event: Y.YMapEvent<unknown>) => {
+      if (!roomBackedRef.current || !priorityMetaField) return;
+      const change = event.changes.keys.get(priorityMetaField);
+      // 처음 열 때 room을 시드하는 add나 이미 같은 값으로 수렴한 update는 우선 저장 대상이 아니다.
+      if (change?.action === "update" && change.oldValue !== meta.get(priorityMetaField)) {
+        priorityDeadlineRef.current ??= Date.now() + 1500;
+      }
+    };
+    meta.observe(handlePriorityChange);
     doc.on("update", handleUpdate);
-    return () => doc.off("update", handleUpdate);
-  }, [doc, schedule]);
+    return () => {
+      meta.unobserve(handlePriorityChange);
+      doc.off("update", handleUpdate);
+      priorityDeadlineRef.current = null;
+    };
+  }, [doc, priorityMetaField, schedule]);
 
   // 저장 담당이 되거나 저장할 수 있게 되면 밀린 변경이 있는지 한 번 확인한다.
   useEffect(() => {

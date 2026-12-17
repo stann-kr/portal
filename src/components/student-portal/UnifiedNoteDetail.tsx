@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { getPrivateNote, updatePrivateNote, type UpdateNoteState } from "@/lib/actions/privateNotes";
 import { recordNoteView } from "@/lib/actions/noteViews";
 import { createNotePreview } from "@/lib/unified-item-normalization";
-import { toKstDateInputValue } from "@/lib/date-input";
+import { savedNoteMemoDate } from "@/lib/note-memo-date";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { formatDetailDate } from "@/components/calendar/calendar-dates";
 import { formatNoteUpdated } from "@/components/notes/note-display";
@@ -48,7 +48,7 @@ function applySavedNote(item: UnifiedItem, saved: SavedNote, createdAt: Date): U
 
 /** 지정 날짜는 UTC 자정으로 저장되므로 그 날짜 그대로, 없으면 작성일의 KST 날짜. */
 function noteDateKey(note: LoadedNote): string {
-  return note.noteDate ? new Date(note.noteDate).toISOString().slice(0, 10) : toKstDateInputValue(new Date(note.createdAt));
+  return savedNoteMemoDate(note.noteDate ? new Date(note.noteDate) : null, new Date(note.createdAt));
 }
 
 /** 정보 줄: 88px 이름 칸(캔버스 Calendar 노트 패널). */

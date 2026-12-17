@@ -18,12 +18,14 @@ export function NoteDateField({
   name,
   value,
   onChange,
+  onBlur,
   disabled,
 }: {
   id: string;
   name: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
   disabled?: boolean;
 }) {
   return (
@@ -34,6 +36,7 @@ export function NoteDateField({
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
         onClick={(event) => {
           try {
             event.currentTarget.showPicker?.();

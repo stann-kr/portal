@@ -12,7 +12,8 @@ export type LessonInsertTarget = "note" | "memo";
 
 export function lessonTargetEditor(root: ParentNode, target: LessonInsertTarget): Editor | null {
   const element = root.querySelector<EditorElement>(`[data-lesson-target="${target}"] .ProseMirror`);
-  const editor = element?.editor ?? null;
+  if (!element || !element.getClientRects().length || element.closest("[hidden], [inert], [aria-hidden='true']")) return null;
+  const editor = element.editor ?? null;
   return editor && !editor.isDestroyed && editor.isEditable ? editor : null;
 }
 

@@ -4,6 +4,9 @@ import { Window } from "happy-dom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import * as Y from "yjs";
+import { Editor } from "@tiptap/core";
+import { createDocumentDraftKey } from "@/lib/form-draft";
+import { EMPTY_LESSON_STRUCTURE } from "@/components/lesson/lesson-structure";
 import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import { QNA_STATUS_LABELS } from "@/lib/qna-status";
 
@@ -157,6 +160,7 @@ let restoreNote: typeof import("@/lib/actions/privateNotes").restorePrivateNoteR
 let readRevision: typeof import("@/lib/actions/privateNotes").getPrivateNoteRevisionContent = async () => null;
 let changeNoteLifecycle: typeof import("@/lib/actions/privateNotes").trashPrivateNote = async () => ({ success: true });
 let loadPanelNote: typeof import("@/lib/actions/privateNotes").getPrivateNote = async () => null;
+let readNoteRecord: typeof import("@/lib/actions/privateNotes").getPrivateNoteIncludingTrash = async () => null;
 let savePanelNote: typeof import("@/lib/actions/privateNotes").updatePrivateNote = async () => ({});
 let restorePost: typeof import("@/lib/actions/posts").restorePostRevision = async () => ({ success: true });
 let changePostLifecycle: typeof import("@/lib/actions/posts").restorePost = async () => ({ success: true, purged: false });
@@ -187,6 +191,30 @@ mock.module("@/lib/actions/students", { namedExports: {
 
 // 학생이 패널에서 노트를 열면 열람(관리자만 보기, 0044)을 남긴다.
 const recordedNoteViews: string[] = [];
+const emptyMemo = { memoId: null, contentHtml: "", version: 0, updatedAt: null };
+let readMemo: typeof import("@/lib/actions/instructorMemos").getInstructorMemo = async () => emptyMemo;
+let readMemoHead: typeof import("@/lib/actions/instructorMemos").getNoteMemoHead = async () => null;
+let mergeMemo: typeof import("@/lib/actions/instructorMemos").mergeLegacyNoteMemoAction = async () => ({ ok: false, error: "fixture" });
+let readMemoDayNotes: typeof import("@/lib/actions/lesson-notes").getMemoDayNotes = async () => ({ notes: [], hasMore: false });
+let sharedLessonEditor: Editor | null = null;
+mock.module("@/components/lesson/useLessonNoteStructure", { namedExports: {
+  useLessonNoteEditor: () => sharedLessonEditor,
+  useLessonNoteStructure: () => EMPTY_LESSON_STRUCTURE,
+} });
+mock.module("@/lib/actions/lesson-notes", { namedExports: {
+  getLessonNoteIdsForStudent: async () => ({}),
+  getDayLessonNotes: async () => [],
+  getMemoDayNotes: (...args: Parameters<typeof readMemoDayNotes>) => readMemoDayNotes(...args),
+} });
+let saveMemo: typeof import("@/lib/actions/instructorMemos").saveInstructorMemoAction = async () => ({ ok: false, error: "fixture" });
+mock.module("@/lib/actions/instructorMemos", { namedExports: {
+  getInstructorMemo: (...args: Parameters<typeof readMemo>) => readMemo(...args),
+  getInstructorMemoRevisions: async () => [],
+  getDatedInstructorMemos: async () => [],
+  getNoteMemoHead: (...args: Parameters<typeof readMemoHead>) => readMemoHead(...args),
+  mergeLegacyNoteMemoAction: (...args: Parameters<typeof mergeMemo>) => mergeMemo(...args),
+  saveInstructorMemoAction: (...args: Parameters<typeof saveMemo>) => saveMemo(...args),
+} });
 mock.module("@/lib/actions/noteViews", { namedExports: {
   recordNoteView: async (noteId: string) => { recordedNoteViews.push(noteId); },
   // 관리자 학생 상세 노트 목록: 선택한 학생이 old-note를 연 기록 하나.
@@ -203,6 +231,7 @@ mock.module("@/lib/actions/privateNotes", { namedExports: {
   // 그룹에 속하지 않은 학생: 그룹 노트 범위 보기를 두지 않는다.
   getStudentGroupNotes: async () => null,
   getPrivateNote: (...args: Parameters<typeof loadPanelNote>) => loadPanelNote(...args),
+  getPrivateNoteIncludingTrash: (...args: Parameters<typeof readNoteRecord>) => readNoteRecord(...args),
   getPrivateNoteHead: async () => null,
   updatePrivateNote: (...args: Parameters<typeof savePanelNote>) => savePanelNote(...args),
 } });
@@ -226,6 +255,7 @@ mock.module("next/navigation", {
     useRouter: () => router,
     // 학생 상세 노트 탭 머리(StudentDetailTopBar)가 주소의 탭·편집 상태를 읽는다.
     useSearchParams: () => new URLSearchParams(),
+    notFound: () => { throw new Error("notFound"); },
     redirect: (path: string) => { throw new Error(`redirect:${path}`); },
   },
 });
@@ -423,6 +453,8 @@ const GLOBAL_BINDINGS = [
   "KeyboardEvent",
   "MutationObserver",
   "getComputedStyle",
+  "requestAnimationFrame",
+  "cancelAnimationFrame",
   "IS_REACT_ACT_ENVIRONMENT",
   "React",
 ] as const;
@@ -451,6 +483,8 @@ function installBrowserGlobals(browserWindow: Window): () => void {
     KeyboardEvent: browserWindow.KeyboardEvent,
     MutationObserver: browserWindow.MutationObserver,
     getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
+    requestAnimationFrame: browserWindow.requestAnimationFrame.bind(browserWindow),
+    cancelAnimationFrame: browserWindow.cancelAnimationFrame.bind(browserWindow),
     IS_REACT_ACT_ENVIRONMENT: true,
     React,
   };
@@ -723,68 +757,58 @@ test("학생 Q&A 휴지통은 Stann이 지운 질문에 표시를 붙이고 복�
   assert.ok(locked.querySelector("a"), "상세로 가는 링크는 남는다.");
 });
 
-test("관리자 새 노트의 수업 도구는 저장 위치를 그룹 노트로 바꾸면 메모 탭을 멤버 이름으로 바꾸고 같은 학생 메모 칸은 그대로 둔다", { concurrency: false }, async (context) => {
-  // 캔버스 UxReview1120Policies ⑪: 그룹 노트에도 수업 도구, 비공개 메모는 "이 수업"과 멤버 이름 탭.
-  const memo = (contentHtml: string) => ({ memoId: null, contentHtml, version: 0, updatedAt: null });
-  const kim = { studentId: "s-kim", name: "김학생", memo: memo("") };
-  const lee = { studentId: "s-lee", name: "이학생", memo: memo("") };
+test("새 노트의 날짜 메모를 저장 전 열고 그룹 멤버 전환 직전 입력을 원래 학생에게 저장한다", { concurrency: false }, async (context) => {
+  const calls: Parameters<typeof saveMemo>[] = [];
+  const previousSave = saveMemo;
+  saveMemo = async (scope, input) => {
+    calls.push([scope, input]);
+    return { ok: true, memo: { memoId: "date-memo", version: 1, contentHtml: ` ${input.contentHtml}`, updatedAt: new Date() } };
+  };
+  context.after(() => { saveMemo = previousSave; });
+  const kim = { studentId: "s-kim", name: "김학생" };
+  const lee = { studentId: "s-lee", name: "이학생" };
+  const memo = { groupId: null, legacyMemo: null, defaultDate: "2026-12-17", members: [kim] };
   const harness = await renderForm(context, (
     <NoteFullForm
       action={async () => ({})}
       actorId="admin-group-tools"
       studentId="s-kim"
+      defaultDate="2026-12-17"
       returnTo="/dashboard/admin/students/s-kim/notes"
-      spaceLabel="김학생"
-      instructor={{ studentId: "s-kim", noteMemo: null, members: [kim] }}
-      groupInstructor={{ studentId: "s-kim", noteMemo: null, members: [kim, lee], groupName: "화요일반" }}
+      instructor={{ studentId: "s-kim", memo }}
+      groupInstructor={{ studentId: "s-kim", memo: { ...memo, groupId: "g-tue", members: [kim, lee] }, groupName: "화요일반" }}
       group={{ id: "g-tue", name: "화요일반", members: [{ id: "s-kim", name: "김학생" }, { id: "s-lee", name: "이학생" }] }}
-      personalLabel="김학생 노트"
       viewerIsAdmin
     />
   ));
-  const panel = () => harness.container.querySelector<HTMLElement>("aside")!;
-  const tabs = () => [...panel().querySelectorAll('[role="tablist"][aria-label="메모 종류"] [role="tab"]')].map((tab) => tab.textContent);
-  const memoToggle = () => [...panel().querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((button) => button.textContent?.includes("비공개 메모"))!;
-  const kimPanel = () => panel().querySelector('[role="tabpanel"][id$="-student-s-kim"]');
-
-  assert.match(panel().querySelector("h2")?.textContent ?? "", /수업 도구· 나만 보기/u);
-  assert.deepEqual(tabs(), ["이 수업", "김학생 전체"]);
-  assert.match(memoToggle().textContent ?? "", /이 수업 · 김학생 전체$/u);
-  const kimBefore = kimPanel();
-  assert.ok(kimBefore);
-  assert.equal(panel().querySelector('[data-lesson-target="memo"] textarea'), null, "접힌 메모의 편집기는 아직 준비하지 않는다");
-  await act(async () => memoToggle().click());
-  const kimTab = panel().querySelector<HTMLButtonElement>('[role="tab"][id$="-student-s-kim-tab"]')!;
-  await act(async () => kimTab.click());
-  const kimEditor = kimBefore.querySelector("textarea");
-  assert.ok(kimEditor, "처음 연 학생 탭의 편집기를 만든다");
-  await act(async () => memoToggle().click());
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor, "접어도 편집기는 내리지 않는다");
-  await act(async () => memoToggle().click());
-
-  const groupRadio = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="group"]')!;
-  await act(async () => groupRadio.click());
-  assert.match(panel().querySelector("h2")?.textContent ?? "", /수업 도구· 그룹레슨 · 화요일반/u);
-  assert.deepEqual(tabs(), ["이 수업", "김학생", "이학생"]);
-  assert.match(memoToggle().textContent ?? "", /이 수업 · 멤버 2명$/u);
-  assert.equal(kimPanel(), kimBefore, "저장 위치를 바꿔도 같은 학생 메모 칸을 다시 만들지 않는다");
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
-  assert.equal(panel().querySelectorAll('[data-lesson-target="memo"] textarea').length, 1, "새 멤버 탭은 열기 전이다");
-  const leeTab = [...panel().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "이학생")!;
-  await act(async () => leeTab.click());
-  const leePanel = panel().querySelector<HTMLElement>('[role="tabpanel"][id$="-student-s-lee"]')!;
-  assert.equal(leePanel.hidden, false);
-  assert.ok(leePanel.querySelector("textarea"));
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
-  assert.match(leePanel.textContent ?? "", /이학생 전체 메모 · 학생에게 보이지 않습니다\. 개인 노트의 학생 메모와 같습니다\./u);
-
-  // 개인 노트로 돌아가면 사라진 이학생 탭 대신 이 수업 탭을 보인다.
-  const personalRadio = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="personal"]')!;
-  await act(async () => personalRadio.click());
-  assert.deepEqual(tabs(), ["이 수업", "김학생 전체"]);
-  const selected = panel().querySelector('[role="tab"][aria-selected="true"]');
-  assert.equal(selected?.textContent, "이 수업");
-  assert.equal(kimPanel(), kimBefore);
+  const panel = harness.container.querySelector("aside")!;
+  const memoToggle = [...panel.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((button) => button.textContent?.includes("비공개 메모"))!;
+  assert.equal(panel.querySelector("textarea"), null);
+  await act(async () => memoToggle.click());
+  const editor = panel.querySelector("textarea");
+  assert.ok(editor);
+  assert.match(panel.textContent ?? "", /김학생 · 12\.17 \(목\) · 나만 보기/u);
+  assert.match(panel.textContent ?? "", /노트를 만들지 않아도 남습니다/u);
+  await act(async () => memoToggle.click());
+  assert.equal(panel.querySelector("textarea"), editor);
+  await act(async () => memoToggle.click());
+  await act(async () => harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="group"]')!.click());
+  assert.equal(panel.querySelector("textarea"), editor, "같은 학생·날짜는 재마운트하지 않는다");
+  const select = panel.querySelector<HTMLSelectElement>("select")!;
+  assert.deepEqual([...select.options].map((option) => option.textContent), ["김학생", "이학생"]);
+  await act(async () => {
+    editor.value = "<p>멤버 전환 직전 입력</p>";
+    editor.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    select.value = "s-lee";
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  assert.match(panel.textContent ?? "", /이학생 · 12\.17 \(목\) · 나만 보기/u);
+  assert.deepEqual(calls, [[
+    { kind: "date", studentId: "s-kim", date: "2026-12-17", noteContext: { groupId: "g-tue", newNoteStudentId: "s-kim" } },
+    { contentHtml: "<p>멤버 전환 직전 입력</p>", baseVersion: 0 },
+  ]]);
 });
 
 test("노트 이력은 펼친 버전만 읽고 실패하면 재시도하며 다시 열 때 본문을 재사용한다", { concurrency: false }, async (context) => {
@@ -1915,4 +1939,283 @@ test("링크 게시물 저장이 충돌하면 선택창 없이 최신 version �
   assert.equal(requests[1]!.baseRevision, "2", "서버 최신 version을 기준으로 다시 저장한다.");
   assert.equal(requests[1]!.mixsetLinkUrl, "https://soundcloud.com/stann/my-set", "내 링크를 그대로 보낸다.");
   assert.doesNotMatch(container.textContent ?? "", /서버 최신본 사용|현재 초안으로 계속|더 최신 서버|계정 초안/u);
+});
+
+test("비공개 메모의 Alt+N/F/M은 포커스를 지키고 접힌 메모의 시점은 공유 노트에 넣지 않는다", { concurrency: false }, async (context) => {
+  const { InstructorLessonPanel } = await import("@/components/lesson/InstructorLessonPanel");
+  const harness = await renderForm(context, <><div key="note" data-shared-note /></>);
+  const shared = harness.container.querySelector<HTMLElement>("[data-shared-note]")!;
+  const editor = new Editor({ element: shared, extensions: createFullEditorExtensions(), content: "<p>공유 본문</p>" });
+  sharedLessonEditor = editor;
+  try {
+    await harness.rerender(<>
+      <div key="note" data-shared-note />
+      <InstructorLessonPanel noteId={null} studentId="qa-s" actorId="qa-admin-shortcuts" open onClose={() => {}} onOpen={() => {}}
+        memo={{ groupId: null, legacyMemo: null, defaultDate: "2026-12-17", members: [{ studentId: "qa-s", name: "학생" }] }} />
+    </>);
+    const toggle = harness.container.querySelector<HTMLButtonElement>('button[aria-controls$="-memos"]')!;
+    await act(async () => toggle.click());
+    const memo = harness.container.querySelector<HTMLTextAreaElement>("[data-private-memo-editor] textarea")!;
+    await act(async () => memo.focus());
+    const snapshot = editor.getHTML();
+    const press = async (code: string) => {
+      const event = new window.KeyboardEvent("keydown", { code, altKey: true, bubbles: true, cancelable: true });
+      await act(async () => document.activeElement?.dispatchEvent(event));
+      return event;
+    };
+    for (const code of ["KeyN", "KeyF", "KeyM"]) {
+      const event = await press(code);
+      assert.equal(event.defaultPrevented, false, `${code}는 메모의 일반 입력에 맡긴다`);
+      assert.equal(document.activeElement, memo);
+      assert.equal(editor.getHTML(), snapshot);
+    }
+    // 이 가짜 편집기도 시점의 수신 후보로 찾게 만들어, 출발과 도착의 대상이 바뀌는 구간을 검증한다.
+    Object.assign(memo, { editor });
+    memo.classList.add("ProseMirror");
+    Object.defineProperty(memo, "getClientRects", { value: () => [memo.getBoundingClientRect()] });
+    await press("KeyR");
+    assert.match(harness.container.textContent ?? "", /구간 끝/u);
+    await act(async () => toggle.click());
+    await press("KeyR");
+    assert.match(harness.container.textContent ?? "", /구간을 넣을 곳이 바뀌었습니다/u);
+    assert.equal(editor.getHTML(), snapshot);
+    for (const code of ["KeyT", "KeyR"]) {
+      await press(code);
+      assert.equal(editor.getHTML(), snapshot);
+      assert.match(harness.container.textContent ?? "", /메모를 열고 다시 눌러 주세요/u);
+    }
+    await act(async () => toggle.focus());
+    assert.equal(document.activeElement, toggle);
+    assert.equal((await press("KeyN")).defaultPrevented, true, "공유 노트의 기존 단축키는 계속 작동한다");
+    assert.notEqual(editor.getHTML(), snapshot);
+  } finally {
+    editor.destroy();
+    sharedLessonEditor = null;
+  }
+});
+
+test("같은 메모는 편집기 하나를 유지하고 beforeunload와 소유권 인계에서 마지막 입력을 보관한다", { concurrency: false }, async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const props = { scope: { kind: "date" as const, studentId: "same-student", date: "2026-12-17" }, initial: emptyMemo, actorId: "same-actor", label: "동일 날짜 메모", placeholder: "" };
+  const view = (first: boolean) => <>{first && <InstructorMemoEditor key="first" {...props} />}<InstructorMemoEditor key="second" {...props} /></>;
+  const harness = await renderForm(context, view(true));
+  const [first, second] = [...harness.container.querySelectorAll("[data-private-memo-editor]")];
+  const input = first!.querySelector<HTMLTextAreaElement>("textarea")!;
+  assert.ok(input);
+  assert.equal(second!.querySelector("textarea"), null);
+  assert.match(second!.textContent ?? "", /편집 중인 곳으로/u);
+  const type = (value: string) => act(async () => {
+    input.value = value;
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  const key = createDocumentDraftKey("instructor-memo", props.actorId, "date:same-student:2026-12-17");
+  await type("<p>페이지 이탈 직전 입력</p>");
+  const storage = harness.browserWindow.localStorage;
+  const put = storage.setItem;
+  Object.defineProperty(storage, "setItem", { configurable: true, value: () => { throw new Error("storage unavailable"); } });
+  const blocked = new window.Event("beforeunload", { cancelable: true });
+  await act(async () => { window.dispatchEvent(blocked); });
+  assert.equal(blocked.defaultPrevented, true, "직렬화되지 않은 글의 로컬 보관에 실패하면 창 닫기를 막는다");
+  Object.defineProperty(storage, "setItem", { configurable: true, value: put });
+  const allowed = new window.Event("beforeunload", { cancelable: true });
+  await act(async () => { window.dispatchEvent(allowed); });
+  assert.equal(allowed.defaultPrevented, false);
+  assert.match(storage.getItem(key) ?? "", /페이지 이탈 직전 입력/u);
+  await type("<p>편집기 인계 직전 입력</p>");
+  await harness.rerender(view(false));
+  assert.equal(second!.querySelector("textarea")?.value, "<p>편집기 인계 직전 입력</p>");
+});
+
+test("날짜가 연달아 바뀌어 옛 head가 늦게 와도 닫았다 연 메모의 원래 초안을 유지한다", { concurrency: false }, async (context) => {
+  const { DatedMemoSlot } = await import("@/components/lesson/DatedMemoSlot");
+  const previous = { readMemo, readMemoHead, saveMemo };
+  context.after(() => { ({ readMemo, readMemoHead, saveMemo } = previous); });
+  const head = (date: string, version: number) => ({ date, version, groupId: null, createdAt: new Date("2026-12-17T00:00:00Z") });
+  const initialHead = head("2026-12-17", 1);
+  const late = Promise.withResolvers<ReturnType<typeof head>>();
+  let target = initialHead;
+  let delayNextRead = false;
+  let oldReads = 0;
+  const writes: Parameters<typeof saveMemo>[] = [];
+  readMemoHead = async () => {
+    if (delayNextRead) { delayNextRead = false; return late.promise; }
+    return target;
+  };
+  readMemo = async (scope) => {
+    if (scope.kind === "date" && scope.date === initialHead.date && scope.noteContext) {
+      oldReads += 1;
+      return target === initialHead ? emptyMemo : null;
+    }
+    return emptyMemo;
+  };
+  saveMemo = async (...args) => { writes.push(args); return { ok: false, error: "fixture" }; };
+  const view = (date: string, version: number, visible = true) => <DatedMemoSlot noteId="note" anchorStudentId="s" actorId="a-date" visible={visible} reveal={() => {}}
+    config={{ groupId: null, members: [{ studentId: "s", name: "학생" }], legacyMemo: null, initialHead, dateState: { candidate: date, version } }} />;
+  const harness = await renderForm(context, view(initialHead.date, 1));
+  await waitForCondition(() => Boolean(harness.container.querySelector("textarea")), "첫 날짜 편집기가 열린다");
+  const editor = harness.container.querySelector<HTMLTextAreaElement>("textarea")!;
+  await act(async () => {
+    editor.value = "<p>원래 날짜의 마지막 입력</p>";
+    editor.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await harness.rerender(view(initialHead.date, 1, false));
+  // 캘린더에서 옮겼지만 이 room은 아직 모른다. 구 문맥 GET은 null을 돌려줄 시점이다.
+  target = head("2026-12-18", 2);
+  delayNextRead = true;
+  await harness.rerender(view(initialHead.date, 1));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+  assert.equal(harness.container.querySelector("textarea"), editor, "열린 입력기가 head 조회를 기다리는 동안 살아 있다");
+  await harness.rerender(view("2026-12-18", 1));
+  assert.equal(editor.disabled, true);
+  assert.equal([...harness.container.querySelectorAll("button")].find((button) => button.textContent === "학생 전체")?.disabled, false);
+  target = head("2026-12-19", 3);
+  await harness.rerender(view("2026-12-19", 3));
+  await waitUntil(() => harness.container.textContent?.includes("새 날짜 열기") ?? false, 2000, "dirty 메모에서 날짜 선택이 나온다");
+  await act(async () => late.resolve(head("2026-12-18", 2)));
+  assert.equal(harness.container.querySelector("textarea"), editor);
+  assert.equal(oldReads, 1, "재열기와 날짜 대기 중 이미 연 원본은 재조회하지 않는다");
+  await confirmAction(harness, "새 날짜 열기");
+  const fresh = harness.container.querySelector<HTMLTextAreaElement>("textarea")!;
+  assert.match(fresh.getAttribute("aria-label") ?? "", /2026-12-19/u);
+  assert.equal(fresh.value, "");
+  assert.deepEqual(writes, []);
+  await confirmAction(harness, "이전 날짜 보기");
+  await waitUntil(() => harness.container.querySelector("textarea")?.value.includes("원래 날짜의 마지막 입력") ?? false, 2000, "기존 날짜 초안을 찾는다");
+  assert.match(harness.container.textContent ?? "", /이전 날짜의 날짜별 메모/u);
+});
+
+test("이 날 노트의 0·1·여러 건 링크와 조회 오류 대기 공간을 유지한다", { concurrency: false }, async (context) => {
+  const { MemoDayNotes } = await import("@/components/lesson/MemoDayNotes");
+  const previous = readMemoDayNotes;
+  context.after(() => { readMemoDayNotes = previous; });
+  const row = (id: string) => ({ id, title: id, groupId: null, updatedAt: new Date("2026-12-17T00:00:00Z") });
+  const retry = Promise.withResolvers<Awaited<ReturnType<typeof readMemoDayNotes>>>();
+  readMemoDayNotes = async (_student, date, page) => {
+    if (date.endsWith("17")) return { notes: [], hasMore: false };
+    if (date.endsWith("18")) return { notes: [row("one")], hasMore: false };
+    if (page === 0) return { notes: [row("first"), row("second")], hasMore: true };
+    if (page === 1) return { notes: [row("last")], hasMore: false };
+    return retry.promise;
+  };
+  const view = (date: string) => <MemoDayNotes date={date} studentId="s" returnTo="/dashboard/admin/memos?student=s" />;
+  const harness = await renderForm(context, view("2026-12-17"));
+  assert.match(harness.container.querySelector("a")?.getAttribute("href") ?? "", /notes\/new\?date=2026-12-17/u);
+  await harness.rerender(view("2026-12-18"));
+  assert.match(harness.container.querySelector("a")?.getAttribute("href") ?? "", /notes\/one\?/u);
+  await harness.rerender(view("2026-12-19"));
+  await confirmAction(harness, "이 날 노트");
+  assert.equal(harness.container.querySelectorAll("li").length, 2);
+  const retryRead = readMemoDayNotes;
+  readMemoDayNotes = async (...args) => args[2] === 1 ? null : retryRead(...args);
+  await confirmAction(harness, "다음 10건");
+  assert.match(harness.container.textContent ?? "", /노트 다시 불러오기/u);
+  readMemoDayNotes = async () => retry.promise;
+  await confirmAction(harness, "노트 다시 불러오기");
+  assert.match(harness.container.textContent ?? "", /노트를 불러오는 중/u);
+  await act(async () => retry.resolve({ notes: [row("last")], hasMore: false }));
+  assert.deepEqual([...harness.container.querySelectorAll("li a")].map((link) => link.getAttribute("href")?.split("?")[0]), ["/dashboard/notes/last"]);
+});
+
+test("학생 노트 페이지는 관리자 메모를 읽거나 편집 도구에 싣지 않는다", { concurrency: false }, async (context) => {
+  const { default: NotePage } = await import("@/app/(app)/dashboard/notes/[noteId]/page");
+  const previous = { readNoteRecord, readMemo, notePageRole };
+  context.after(() => { ({ readNoteRecord, readMemo, notePageRole } = previous); });
+  notePageRole = "student";
+  let memoReads = 0;
+  readMemo = async () => {
+    memoReads += 1;
+    return { ...emptyMemo, contentHtml: "<p>학생에게 전달하면 안 되는 원문</p>" };
+  };
+  const now = new Date("2026-12-17T00:00:00Z");
+  readNoteRecord = async (id) => ({
+    id, studentId: "student-search", authorId: "admin", groupId: "g-1", title: "학생과 쓰는 노트", studentReadOnly: false,
+    contentHtml: "<p>공유 원문</p>", noteDate: now, createdAt: now, updatedAt: now, deletedAt: null, version: 1,
+    authorRole: "admin", authorName: "관리자", access: "write", canManageLifecycle: false,
+    group: { id: "g-1", name: "그룹", members: [{ id: "student-search", name: "학생" }] },
+  });
+  const page = await NotePage({ params: Promise.resolve({ noteId: "shared-qa" }), searchParams: Promise.resolve({}) });
+  const harness = await renderForm(context, page);
+  assert.equal(memoReads, 0);
+  assert.equal(harness.container.querySelector("[data-private-memo-editor]"), null);
+  assert.doesNotMatch(harness.container.textContent ?? "", /수업 도구|이전 노트 메모|학생에게 전달하면 안 되는 원문/u);
+  assert.match(harness.container.textContent ?? "", /학생과 쓰는 노트/u);
+});
+
+test("그룹 합치기는 학생 확인 뒤 한 번 요청하고 답변까지 메모와 이탈을 잠근다", { concurrency: false }, async (context) => {
+  const { DatedMemoSlot } = await import("@/components/lesson/DatedMemoSlot");
+  const previous = { readMemoHead, mergeMemo };
+  context.after(() => { ({ readMemoHead, mergeMemo } = previous); });
+  const initialHead = { date: "2026-12-17", createdAt: new Date("2026-12-17T00:00:00Z"), version: 1, groupId: "group" };
+  readMemoHead = async () => initialHead;
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof mergeMemo>>>();
+  const calls: Parameters<typeof mergeMemo>[0][] = [];
+  mergeMemo = async (input) => { calls.push(input); return pending.promise; };
+  const harness = await renderForm(context, <>
+    <a href="#elsewhere">다른 위치</a>
+    <DatedMemoSlot noteId="note" anchorStudentId="s" actorId="merge-admin" visible reveal={() => {}}
+      config={{ groupId: "group", members: [{ studentId: "s", name: "학생" }], initialHead,
+        legacyMemo: { ...emptyMemo, memoId: "legacy", contentHtml: "<p>이전 기록</p>" } }} />
+  </>);
+  await waitForCondition(() => Boolean(harness.container.querySelector("textarea")), "메모 편집 준비");
+  await confirmAction(harness, "날짜 메모로 합치기");
+  assert.deepEqual(calls, []);
+  await confirmAction(harness, "학생 날짜 메모에 추가");
+  assert.deepEqual(calls, [{ noteId: "note", groupId: "group", studentId: "s", date: initialHead.date, baseVersion: 0 }]);
+  assert.equal(harness.container.querySelector("select")?.disabled, true);
+  assert.equal(harness.container.querySelector("textarea")?.disabled, true);
+  const link = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+  const unload = new window.Event("beforeunload", { cancelable: true });
+  await act(async () => {
+    harness.container.querySelector("a")?.dispatchEvent(link);
+    window.dispatchEvent(unload);
+  });
+  assert.equal(link.defaultPrevented, true);
+  assert.equal(unload.defaultPrevented, true);
+  await act(async () => pending.resolve({ ok: true, memo: { ...emptyMemo, memoId: "merged", version: 1, contentHtml: "<p>합친 원문</p>" } }));
+  assert.equal(harness.container.querySelector("textarea")?.value, "<p>합친 원문</p>");
+  assert.match(harness.container.textContent ?? "", /합쳐짐/u);
+});
+
+test("탭 알림은 날짜 키만 보내고 먼저 도착한 최신 메모는 늦은 조회에 되감기지 않는다", { concurrency: false }, async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const previous = readMemo;
+  const old = Promise.withResolvers<Awaited<ReturnType<typeof readMemo>>>();
+  const latest = Promise.withResolvers<Awaited<ReturnType<typeof readMemo>>>();
+  let reads = 0;
+  readMemo = async () => (++reads === 1 ? old.promise : latest.promise);
+  const actorId = "memo-channel";
+  const scope = { kind: "date" as const, studentId: "student", date: "2026-12-17" };
+  const channel = new BroadcastChannel(`instructor-memo:${actorId}`);
+  context.after(() => { readMemo = previous; channel.close(); });
+  const controlRef = React.createRef<import("@/components/lesson/InstructorMemoEditor").MemoEditorControl>();
+  const harness = await renderForm(context, <InstructorMemoEditor scope={scope} actorId={actorId} initial={emptyMemo} label="메모" placeholder="" controlRef={controlRef} />);
+  await act(async () => window.dispatchEvent(new window.Event("focus")));
+  channel.postMessage("date:student:2026-12-17");
+  await waitUntil(() => reads === 2, 2000, "포커스 및 같은 키 무효화 후 각각 읽는다");
+  const snapshot = (version: number, label: string) => ({ ...emptyMemo, memoId: "shared", version, contentHtml: `<p>${label}</p>` });
+  await act(async () => latest.resolve(snapshot(3, "최신")));
+  await act(async () => old.resolve(snapshot(2, "이전")));
+  assert.equal(harness.container.querySelector("textarea")?.value, "<p>최신</p>");
+  const notice = Promise.withResolvers<unknown>();
+  channel.addEventListener("message", (event) => notice.resolve(event.data), { once: true });
+  await act(async () => controlRef.current?.apply(snapshot(4, "합친 원문"), true));
+  assert.equal(await notice.promise, "date:student:2026-12-17");
+});
+
+test("학생 상세 날짜 메모는 낡은 날짜 응답이 늦게 도착해도 현재 날짜를 지킨다", { concurrency: false }, async (context) => {
+  const { DatedInstructorMemos } = await import("@/components/lesson/DatedInstructorMemos");
+  const previous = readMemo;
+  context.after(() => { readMemo = previous; });
+  const earlier = Promise.withResolvers<Awaited<ReturnType<typeof readMemo>>>();
+  const later = Promise.withResolvers<Awaited<ReturnType<typeof readMemo>>>();
+  readMemo = async (scope) => scope.kind === "date" && scope.date === "2026-12-18" ? earlier.promise : later.promise;
+  const harness = await renderForm(context, <DatedInstructorMemos studentId="student" studentName="학생" actorId="detail-memo"
+    today="2026-12-17" initialDate="2026-12-17" initialMemo={emptyMemo} initialList={[]} lessonDates={[]} />);
+  const next = harness.container.querySelector<HTMLButtonElement>('button[aria-label="다음 날"]')!;
+  await act(async () => next.click());
+  await act(async () => next.click());
+  await act(async () => later.resolve({ ...emptyMemo, version: 1, contentHtml: "<p>19일 메모</p>" }));
+  await act(async () => earlier.resolve({ ...emptyMemo, version: 1, contentHtml: "<p>18일 메모</p>" }));
+  assert.equal(harness.container.querySelector<HTMLInputElement>("#dated-memo-date")?.value, "2026-12-19");
+  assert.equal(harness.container.querySelector("textarea")?.value, "<p>19일 메모</p>");
 });

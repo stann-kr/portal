@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { NoteMemoDateState } from "@/components/lesson/DatedMemoSlot";
 import { Eye } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import type { UpdateNoteState } from "@/lib/actions/privateNotes";
@@ -56,14 +57,16 @@ export function NoteDocEditor({
 }) {
   // 자동 저장은 route를 다시 렌더하지 않으므로 "수정" 줄은 저장 응답의 시각으로 여기서 맞춘다.
   const [updatedLabel, setUpdatedLabel] = useState(initialUpdatedLabel);
+  const [memoDateState, setMemoDateState] = useState<NoteMemoDateState>();
   return (
-    <NoteLessonFrame noteId={note.id} actorId={actorId} instructor={instructor}>
+    <NoteLessonFrame noteId={note.id} actorId={actorId} instructor={instructor ? { ...instructor, memo: { ...instructor.memo, dateState: memoDateState } } : undefined}>
       {(toolsButton) => (
         <NoteEditorForm
           note={note}
           actorId={actorId}
           action={action}
           focusBodyEnd={focusBodyEnd}
+          onMemoDateChange={instructor ? setMemoDateState : undefined}
           onSaved={(saved) => {
             if (saved.updatedAt) setUpdatedLabel(formatNoteUpdated(saved.updatedAt, Date.now()));
           }}

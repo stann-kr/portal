@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getStudentById } from "@/lib/actions/students";
 import { createPrivateNote } from "@/lib/actions/privateNotes";
-import { getInstructorGroupMemos, getInstructorMemo } from "@/lib/actions/instructorMemos";
 import { getStudentLessonGroup } from "@/lib/actions/lessonGroups";
 import { NoteFullForm } from "@/components/notes/NoteFullForm";
 import { resolveNoteCreateDefaultDate, resolveNoteCreateDefaultTitle } from "@/lib/note-create-route";
@@ -28,14 +27,10 @@ export default async function AdminStudentNewNotePage({
   const fallback = `/dashboard/admin/students/${studentId}/notes`;
   const returnTo = safeReturnPath(query.returnTo, fallback);
   const studentName = student.displayName?.trim() || student.email;
-  // 개인·그룹 저장 위치를 전환해도 같은 학생의 메모는 한 번만 읽는다.
   const group = await getStudentLessonGroup(studentId);
-  const memberMemos = group ? await getInstructorGroupMemos(group.id) : null;
-  const studentMemo = memberMemos?.get(studentId) ?? await getInstructorMemo({ kind: "student", studentId });
-  const groupMembers = group?.members.flatMap((member) => {
-    const memo = memberMemos?.get(member.id);
-    return memo ? [{ studentId: member.id, name: member.name, memo }] : [];
-  }) ?? [];
+  const defaultDate = resolveNoteCreateDefaultDate(query.date);
+  const personalMembers = [{ studentId, name: studentName }];
+  const groupMembers = group?.members.map(({ id, name }) => ({ studentId: id, name })) ?? [];
 
   return (
     <NoteFullForm
@@ -43,16 +38,15 @@ export default async function AdminStudentNewNotePage({
       actorId={session.user.id}
       studentId={studentId}
       returnTo={returnTo}
-      defaultDate={resolveNoteCreateDefaultDate(query.date)}
+      defaultDate={defaultDate}
       defaultTitle={resolveNoteCreateDefaultTitle(query.title)}
       spaceLabel={studentName}
       authorName={session.user.name || "Stann"}
-      instructor={studentMemo
-        ? { studentId, noteMemo: null, members: [{ studentId, name: studentName, memo: studentMemo }] }
-        : undefined}
-      groupInstructor={studentMemo && group
-        ? { studentId, noteMemo: null, members: groupMembers, groupName: group.name }
-        : undefined}
+      instructor={{ studentId, memo: { groupId: null, members: personalMembers, legacyMemo: null, defaultDate } }}
+      groupInstructor={group ? {
+        studentId, groupName: group.name,
+        memo: { groupId: group.id, members: groupMembers, legacyMemo: null, defaultDate },
+      } : undefined}
       group={group}
       personalLabel={`${studentName} 노트`}
       viewerIsAdmin

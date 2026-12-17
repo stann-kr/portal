@@ -1,13 +1,13 @@
 /**
  * @file src/lib/actions/instructorMemos.ts
  * @description 관리자만 보는 수업 메모(학생별·노트별·학생 날짜별) server action. 모든 호출이 관리자 세션을 요구하고,
- * 노트 메모는 대상 학생을 클라이언트 입력이 아니라 노트에서 읽는다. 개인 노트와 그룹 노트 모두 노트 메모를 쓴다.
+ * 수업 도구에서 여는 날짜 메모는 저장된 노트와 현재 학생 범위를 다시 확인한다.
  */
 "use server";
 
 import { and, asc, eq, gte, isNull, lt } from "drizzle-orm";
 import { createDb } from "@/db/client";
-import { instructorMemos, lessonGroupMembers, lessons, privateNotes, profiles } from "@/db/schema";
+import { instructorMemos, lessonGroupMembers, lessonGroups, lessons, privateNotes, profiles } from "@/db/schema";
 import { listActiveStudentProfiles, parseActiveProfile } from "@/lib/active-profile";
 import { activeStudentProfileCondition } from "@/lib/student-status";
 import { requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
@@ -22,16 +22,24 @@ import {
   type InstructorMemoHead,
   type InstructorMemoTarget,
 } from "@/lib/instructor-memo";
+import { plainTextToHtml } from "@/lib/assignment-submission";
+import { savedNoteMemoDate, validNoteMemoDate } from "@/lib/note-memo-date";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
 
-/** 클라이언트가 고르는 메모 대상. 노트 메모의 학생은 서버가 노트에서 정한다. */
+/** 첫 저장 전에는 작성 화면 학생이 그룹의 현재 멤버인지도 확인한다. */
+export type NoteMemoContext = { groupId: string | null } & (
+  | { noteId: string }
+  | { newNoteStudentId: string }
+);
+
+/** 이전 노트 메모는 읽기 전용이다. 수업 도구의 새 메모는 날짜 행을 공유한다. */
 export type InstructorMemoScope =
-  | { kind: "student"; studentId: string }
+  | { kind: "student"; studentId: string; noteContext?: NoteMemoContext }
   | { kind: "note"; noteId: string }
   /** 노트 없이 남기는 그 날짜(KST YYYY-MM-DD)의 학생 메모. 진도 체크·다음 수업 참고용(2026-11-27 사용자 요청). */
-  | { kind: "date"; studentId: string; date: string };
+  | { kind: "date"; studentId: string; date: string; noteContext?: NoteMemoContext };
 
 export type InstructorMemoSnapshot = {
   memoId: string | null;
@@ -51,28 +59,80 @@ function toSnapshot(memo: InstructorMemoHead | null): InstructorMemoSnapshot {
     : { memoId: null, contentHtml: "", version: 0, updatedAt: null };
 }
 
-async function resolveTarget(scope: InstructorMemoScope): Promise<InstructorMemoTarget | null> {
-  if (scope.kind === "student") {
-    await requireStudentTarget(scope.studentId);
-    return { studentId: scope.studentId, noteId: null };
-  }
-  if (scope.kind === "date") {
-    await requireStudentTarget(scope.studentId);
-    if (typeof scope.date !== "string" || dayNumberFromKey(scope.date) === null) return null;
-    return { studentId: scope.studentId, noteId: null, memoDate: scope.date };
-  }
-  await requireAdmin();
-  const db = createDb();
-  const [note] = await db
-    .select({ studentId: privateNotes.studentId, groupId: privateNotes.groupId })
+async function readMemoNoteHead(noteId: string) {
+  const [note] = await createDb()
+    .select({
+      studentId: privateNotes.studentId,
+      title: privateNotes.title,
+      groupId: privateNotes.groupId,
+      noteDate: privateNotes.noteDate,
+      createdAt: privateNotes.createdAt,
+      version: privateNotes.version,
+    })
     .from(privateNotes)
-    .where(and(eq(privateNotes.id, scope.noteId), isNull(privateNotes.deletedAt)))
+    .where(and(eq(privateNotes.id, noteId), isNull(privateNotes.deletedAt)))
     .limit(1);
-  if (!note) return null;
-  // 그룹 노트의 이 수업 메모(캔버스 UxReview1120Policies ⑪)도 노트의 student_id에 붙인다. 그 학생이 수강을 종료했거나
-  // 그룹을 떠나도 노트와 메모는 그룹 것이라 학생 상태를 묻지 않는다. 노트와 메모는 계정 삭제·영구 삭제 때 함께 지워진다.
-  if (!note.groupId) await requireStudentTarget(note.studentId);
-  return { studentId: note.studentId, noteId: scope.noteId };
+  return note ?? null;
+}
+
+export async function getNoteMemoHead(noteId: string) {
+  await requireAdmin();
+  const note = await readMemoNoteHead(noteId);
+  return note ? {
+    date: savedNoteMemoDate(note.noteDate, note.createdAt),
+    createdAt: note.createdAt,
+    version: note.version,
+    groupId: note.groupId,
+  } : null;
+}
+
+async function isCurrentMemoGroupMember(studentId: string, groupId: string): Promise<boolean> {
+  const [member] = await createDb()
+    .select({ id: profiles.id })
+    .from(lessonGroupMembers)
+    .innerJoin(lessonGroups, eq(lessonGroups.id, lessonGroupMembers.groupId))
+    .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
+    .where(and(
+      eq(lessonGroups.id, groupId),
+      isNull(lessonGroups.dissolvedAt),
+      eq(profiles.id, studentId),
+      activeStudentProfileCondition(),
+    ))
+    .limit(1);
+  return Boolean(member);
+}
+
+async function matchesMemoNote(scope: Exclude<InstructorMemoScope, { kind: "note" }>, context: NoteMemoContext) {
+  let anchorStudentId: string;
+  if ("noteId" in context) {
+    const note = await readMemoNoteHead(context.noteId);
+    if (!note || note.groupId !== context.groupId) return false;
+    if (scope.kind === "date" && scope.date !== savedNoteMemoDate(note.noteDate, note.createdAt)) return false;
+    anchorStudentId = note.studentId;
+  } else {
+    anchorStudentId = context.newNoteStudentId;
+    if (context.groupId && !await isCurrentMemoGroupMember(anchorStudentId, context.groupId)) return false;
+  }
+
+  return context.groupId
+    ? isCurrentMemoGroupMember(scope.studentId, context.groupId)
+    : scope.studentId === anchorStudentId;
+}
+
+async function resolveTarget(scope: InstructorMemoScope): Promise<InstructorMemoTarget | null> {
+  if (scope.kind === "note") {
+    const note = await readMemoNoteHead(scope.noteId);
+    return note ? { studentId: note.studentId, noteId: scope.noteId } : null;
+  }
+  if (scope.kind !== "student" && scope.kind !== "date") return null;
+  if (scope.kind === "date" && !validNoteMemoDate(scope.date)) return null;
+  await requireStudentTarget(scope.studentId);
+  if (scope.noteContext && !await matchesMemoNote(scope, scope.noteContext)) return null;
+  return {
+    studentId: scope.studentId,
+    noteId: null,
+    memoDate: scope.kind === "date" ? scope.date : null,
+  };
 }
 
 export async function getInstructorMemo(scope: InstructorMemoScope): Promise<InstructorMemoSnapshot | null> {
@@ -122,12 +182,15 @@ export async function saveInstructorMemoAction(
   input: { contentHtml: string; baseVersion: number },
 ): Promise<SaveInstructorMemoState> {
   const session = await requireAdmin();
+  if (scope.kind === "note") {
+    return { ok: false, error: "이전 노트 메모는 수업 도구에서 읽을 수 있습니다. 새 내용은 날짜별 메모에 적어 주세요." };
+  }
   if (!Number.isInteger(input.baseVersion) || input.baseVersion < 0) {
     return { ok: false, error: "저장 기준을 확인할 수 없습니다. 새로고침한 뒤 다시 시도해 주세요." };
   }
   const target = await resolveTarget(scope);
   if (!target) {
-    return { ok: false, error: scope.kind === "date" ? "메모 날짜를 확인해 주세요." : "메모를 붙일 노트를 찾을 수 없습니다." };
+    return { ok: false, error: "노트의 날짜 또는 학생이 바뀌었습니다. 현재 메모 대상을 확인해 주세요." };
   }
   const raw = typeof input.contentHtml === "string" ? input.contentHtml : "";
   const contentHtml = isRichTextEmpty(raw) ? "" : sanitizeHtml(raw);
@@ -154,6 +217,52 @@ export async function saveInstructorMemoAction(
     };
   }
   return { ok: true, memo: toSnapshot(result.memo) };
+}
+
+/** Copy a single legacy memo into the explicitly selected member's current date memo. */
+export async function mergeLegacyNoteMemoAction(input: {
+  noteId: string;
+  groupId: string | null;
+  studentId: string;
+  date: string;
+  baseVersion: number;
+}): Promise<SaveInstructorMemoState> {
+  const session = await requireAdmin();
+  const note = await readMemoNoteHead(input.noteId);
+  const target = await resolveTarget({
+    kind: "date",
+    studentId: input.studentId,
+    date: input.date,
+    noteContext: { noteId: input.noteId, groupId: input.groupId },
+  });
+  if (!note || !target) return { ok: false, error: "노트의 날짜와 메모 대상 학생을 확인해 주세요." };
+  const db = createDb();
+  const [source, current] = await Promise.all([
+    readInstructorMemo(db, { studentId: note.studentId, noteId: input.noteId }),
+    readInstructorMemo(db, target),
+  ]);
+  if (!source || isRichTextEmpty(source.contentHtml)) return { ok: false, error: "합칠 이전 노트 메모가 없습니다." };
+  // The original-note link stays with the copied paragraph through editor round trips.
+  const href = `/dashboard/notes/${encodeURIComponent(input.noteId)}?memo=legacy`;
+  const hasSource = (html: string) => html.includes(`href="${href}"`);
+  if (current && (hasSource(current.contentHtml) ||
+      (await listInstructorMemoRevisions(db, current.id)).some((revision) => hasSource(revision.contentHtml)))) {
+    return { ok: false, error: "이 날짜 메모에 이미 합쳐진 이전 노트 메모입니다." };
+  }
+  if (input.baseVersion !== (current?.version ?? 0)) {
+    return { ok: false, error: "날짜 메모가 먼저 바뀌었습니다. 최신 내용을 확인해 주세요.", conflict: toSnapshot(current) };
+  }
+  const label = plainTextToHtml(`이전 수업 메모 · ${note.title.replace(/\s+/gu, " ")} · ${kstTodayKey(note.createdAt)}`).slice(3, -4);
+  const contentHtml = sanitizeHtml(`${current?.contentHtml ?? ""}<p><a href="${href}">${label}</a></p>${source.contentHtml}`);
+  if (contentHtml.length > INSTRUCTOR_MEMO_MAX_HTML_LENGTH) {
+    return { ok: false, error: "합친 메모가 너무 깁니다. 날짜 메모에 필요한 내용을 직접 옮겨 주세요." };
+  }
+  const result = await saveInstructorMemo(db, {
+    ...target, contentHtml, baseVersion: input.baseVersion, actorId: session.user.id!, now: new Date(), forceNewRevision: true,
+  });
+  return result.ok ? { ok: true, memo: toSnapshot(result.memo) } : {
+    ok: false, error: "날짜 메모가 먼저 바뀌었습니다. 최신 내용을 확인해 주세요.", conflict: toSnapshot(result.current),
+  };
 }
 
 export type InstructorMemoRevisionItem = {
