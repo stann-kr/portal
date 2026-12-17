@@ -1037,6 +1037,31 @@ for (const busyKind of ["upload", "reply", "lifecycle"] as const) {
   });
 }
 
+test("보이는 비활성 Q&A에서 답글 작성본을 열지 않고 질문 상태를 바꾼다", { concurrency: false }, async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const href = "/dashboard/qna/thread-read-status";
+  const requests: Parameters<typeof changeQnaStatus>[] = [];
+  changeQnaStatus = async (...args) => {
+    requests.push(args);
+    return { success: true, currentRevision: 2 };
+  };
+  context.after(() => { changeQnaStatus = async () => ({ success: true, currentRevision: 2 }); });
+  const harness = await renderForm(context, (
+    <TabLocationContext.Provider value={{ tabId: "work-1", href, active: false, visible: true, isCurrent: () => false, rename: () => {} }}>
+      <ThreadDetailClient actorId="admin-read-status" threadId="thread-read-status" title="질문" status="OPEN" version={1}
+        isAdmin replies={[]} deletedAt={null} studentName="학생" createdAt={null} returnTo="/dashboard/qna" />
+    </TabLocationContext.Provider>
+  ));
+  const buttons = [...harness.container.querySelectorAll<HTMLButtonElement>("button")];
+  assert.ok(buttons.some((button) => button.textContent === "답글 쓰기"));
+  assert.equal(harness.container.querySelector("textarea"), null);
+  const status = buttons.find((button) => button.textContent === "답변 완료");
+  assert.ok(status && !status.disabled);
+  await act(async () => status.click());
+  assert.deepEqual(requests.map(([id, next, , revision]) => [id, next, revision]), [["thread-read-status", "ANSWERED", 1]]);
+  assert.equal(harness.container.querySelector("textarea"), null);
+});
+
 test("Q&A 충돌 응답의 version만 채택하지 않고 서버 상태와 답변 초안을 함께 유지한다", { concurrency: false }, async (context) => {
   const requests: Parameters<typeof changeQnaStatus>[] = [];
   changeQnaStatus = async (...args) => {

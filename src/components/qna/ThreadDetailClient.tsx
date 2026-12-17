@@ -448,7 +448,7 @@ function ThreadDetailContent({
         <ThreadStatusActions
           currentStatus={currentStatus}
           onChange={handleStatusChange}
-          disabled={!loaded || isReplyFormBusy}
+          disabled={(!tab && !loaded) || isReplyFormBusy}
           isPending={isPending}
         />
       ) : null}
