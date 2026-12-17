@@ -8,6 +8,10 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import AuthLoading from "@/app/(auth)/loading";
 import { AppShellSkeleton } from "@/components/app-shell/AppShellSkeleton";
+import { PanelPreferencesProvider } from "@/components/app-shell/PanelPreferencesProvider";
+import { readPanelPreferences } from "@/components/app-shell/panel-preferences";
+import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
+import { PanelToggle } from "@/components/ui/PanelToggle";
 import { StudentHubFrame } from "@/components/admin/hub/StudentHubRail";
 import { RouteSkeleton } from "./route-skeletons";
 import { ROUTE_SKELETON_LABELS, resolveRouteSkeletonKind, type RouteSkeletonKind } from "./route-skeleton-kind";
@@ -135,10 +139,118 @@ test("스켈레톤 움직임: 왼쪽→오른쪽 1.4초 빛 띠, 앱 안 이동�
   assert.match(readFileSync(join(root, "src/app/globals.css"), "utf8"), /@import "\.\.\/components\/ui\/skeleton\.css";/u);
 });
 
-test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 않는다", () => {
+test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 않고 서버 쿠키 선호를 스켈레톤과 공유한다", () => {
   const source = readFileSync(join(root, "src/components/app-shell/AppShell.tsx"), "utf8");
+  assert.match(source, /readPanelPreferences\(cookieStore\)/u);
+  assert.match(source, /<PanelPreferencesProvider initial=\{initialPreferences\}>/u);
   assert.match(source, /<Suspense fallback=\{<AppShellSkeleton role=\{loadingRole\} \/>\}>/u);
   assert.equal(source.match(/\{children\}/gu)?.length, 2, "AppShell→AuthenticatedShell→AppSidebar 한 경로로만 전달");
+});
+
+test("스켈레톤은 서버 쿠키의 왼쪽 레일과 오른쪽 수업 도구 접기 상태를 첫 HTML에 그대로 반영한다", async () => {
+  const railShell = await renderAt(
+    React.createElement(
+      PanelPreferencesProvider,
+      { initial: { navRail: true, toolsFolded: true } },
+      React.createElement(AppShellSkeleton, { role: "admin" }),
+    ),
+    "/dashboard/notes/sample-note",
+  );
+  assert.match(railShell, /data-nav-rail="collapsed"/u);
+  assert.match(railShell, /aria-label="메뉴 펼치기"/u);
+  assert.match(railShell, /aria-expanded="false"/u);
+  assert.match(railShell, /data-create-menu-placeholder="rail"/u);
+  assert.match(railShell, /aria-label="사이드바"[^>]*inert/u);
+  assert.match(railShell, /aria-current="page"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span[^>]*class="sr-only"[^>]*>노트</u);
+  // 오른쪽 수업 도구가 접힌 상태면 노트 로딩도 340px aside를 그리지 않고 머리줄 '수업 도구' 키만 남긴다.
+  assert.match(railShell, /data-lesson-tools-toggle=""[^>]*>[\s\S]*수업 도구/u);
+  assert.doesNotMatch(railShell, /xl:w-\[340px\]/u);
+
+  const openNote = await renderAt(
+    React.createElement(
+      PanelPreferencesProvider,
+      { initial: { navRail: false, toolsFolded: false } },
+      React.createElement(RouteSkeleton, { kind: "note", role: "admin", search: new URLSearchParams() }),
+    ),
+    "/dashboard/notes/sample-note",
+  );
+  assert.match(openNote, /xl:w-\[340px\]/u);
+  assert.match(openNote, /data-lesson-tools-toggle=""/u);
+});
+
+test("관리자와 학생의 서로 다른 요청 쿠키로 같은 노트 주소를 렌더해도 요청별 스켈레톤 폭이 섞이지 않는다", async () => {
+  const adminPrefs = readPanelPreferences({
+    get: (name: string) => (name === "portal-nav-rail" || name === "portal-tools-fold" ? { value: "1" } : undefined),
+  });
+  const studentPrefs = readPanelPreferences({
+    get: (name: string) => (name === "portal-nav-rail" ? { value: "0" } : undefined),
+  });
+  const [adminHtml, studentHtml] = await Promise.all([
+    renderAt(
+      React.createElement(PanelPreferencesProvider, { initial: adminPrefs }, React.createElement(AppShellSkeleton, { role: "admin" })),
+      "/dashboard/notes/shared-note-1",
+    ),
+    renderAt(
+      React.createElement(PanelPreferencesProvider, { initial: studentPrefs }, React.createElement(AppShellSkeleton, { role: "student" })),
+      "/dashboard/notes/shared-note-1",
+    ),
+  ]);
+  assert.match(adminHtml, /data-nav-rail="collapsed"/u);
+  assert.doesNotMatch(adminHtml, /xl:w-\[340px\]/u);
+  assert.match(adminHtml, /data-lesson-tools-toggle=""/u);
+
+  assert.match(studentHtml, /data-nav-rail="expanded"/u);
+  assert.doesNotMatch(studentHtml, /data-lesson-tools-toggle=""/u);
+  assert.doesNotMatch(studentHtml, /xl:w-\[340px\]/u);
+});
+
+test("PanelToggle과 LessonToolsButton의 모든 분기가 접근 가능한 이름과 ARIA 관계를 유지한다", async () => {
+  for (const [side, expanded, label] of [
+    ["left", true, "메뉴 접기"],
+    ["left", false, "메뉴 펼치기"],
+    ["right", true, "수업 도구 접기"],
+    ["right", false, "수업 도구 펼치기"],
+  ] as const) {
+    const html = await renderAt(
+      React.createElement(PanelToggle, { side, expanded, controls: "panel-target", label }),
+      "/dashboard/notes/sample-note",
+    );
+    assert.match(html, new RegExp(`aria-label="${label}"`, "u"));
+    assert.match(html, new RegExp(`aria-expanded="${String(expanded)}"`, "u"));
+    assert.match(html, /aria-controls="panel-target"/u);
+  }
+  for (const size of ["sm", "touch"] as const) {
+    const closedHtml = await renderAt(
+      React.createElement(LessonToolsButton, {
+        size,
+        open: false,
+        controls: "tools-aside",
+        status: { timerRunning: true, memoFailed: true },
+        onToggle: () => {},
+      }),
+      "/dashboard/notes/sample-note",
+    );
+    assert.match(closedHtml, /수업 도구/u);
+    assert.match(closedHtml, /aria-expanded="false"/u);
+    assert.match(closedHtml, /aria-controls="tools-aside"/u);
+    assert.match(closedHtml, /타이머 실행 중/u);
+    assert.match(closedHtml, /메모 저장 실패/u);
+
+    const openHtml = await renderAt(
+      React.createElement(LessonToolsButton, {
+        size,
+        open: true,
+        controls: "tools-aside",
+        status: { timerRunning: true, memoFailed: true },
+        onToggle: () => {},
+      }),
+      "/dashboard/notes/sample-note",
+    );
+    assert.match(openHtml, /수업 도구/u);
+    assert.match(openHtml, /aria-expanded="true"/u);
+    assert.match(openHtml, /aria-controls="tools-aside"/u);
+    assert.doesNotMatch(openHtml, /타이머 실행 중|메모 저장 실패/u);
+  }
 });
 
 test("같은 목록 모양을 쓰더라도 업무함·학생 상세·노트와 다른 화면 이름을 알린다", async () => {

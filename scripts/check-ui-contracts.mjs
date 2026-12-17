@@ -88,6 +88,63 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
   if (!skeleton.includes("className={APP_CONTENT_CLASS}")) failures.push("src/components/app-shell/AppShellSkeleton.tsx must use APP_CONTENT_CLASS");
 }
 
+// 사이드바 레일 접기(2026-12-17): 왼쪽 오프셋은 고정 md:left-60·15rem·240px 대신 --app-sidebar-width를 쓰고,
+// 모든 PanelToggle과 수업 도구 토글은 접근 가능한 이름과 ARIA 관계를 누락하지 않는다.
+{
+  const stripJsComments = (source) => source.replace(/\/\*[\s\S]*?\*\//gu, (m) => m.replace(/[^\n]/gu, " ")).replace(/(^|[^:])\/\/[^\n]*/gu, (m, prefix) => `${prefix}${" ".repeat(m.length - prefix.length)}`);
+  const playerCssPath = join(sourceRoot, "components", "player", "player.css");
+  const playerCssRaw = await readFile(playerCssPath, "utf8");
+  const playerCss = playerCssRaw.replace(/\/\*[\s\S]*?\*\//gu, (m) => m.replace(/[^\n]/gu, " "));
+  for (const rule of playerCss.matchAll(/\.mini-player[^{]*\{[^}]*\}/gu)) {
+    const block = rule[0];
+    const match = /(?:^|[;{\s])left\s*:\s*[^;{}]*\b(?:15rem|240px)\b/u.exec(block);
+    if (match) {
+      failures.push(`src/components/player/player.css:${findLine(playerCss, (rule.index ?? 0) + match.index)} hardcoded .mini-player sidebar left offset; use var(--app-sidebar-width)`);
+    }
+  }
+  const sidebarOffsetFiles = new Set([
+    "src/components/app-shell/AppSidebar.tsx",
+    "src/components/app-shell/AppShellSkeleton.tsx",
+    "src/components/lesson/InstructorLessonPanel.tsx",
+    "src/components/lesson/RecordingDock.tsx",
+    "src/components/notes/NoteLessonFrame.tsx",
+    "src/components/player/MiniPlayer.tsx",
+  ]);
+  const allNonTestSourceFiles = [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]
+    .filter((file) => !/\.test\.tsx?$|\/src\/test\//u.test(file.replaceAll("\\", "/")));
+  for (const file of allNonTestSourceFiles) {
+    const raw = await readFile(file, "utf8");
+    const codeOnly = stripJsComments(raw);
+    const rel = repoPath(file);
+    if (sidebarOffsetFiles.has(rel)) {
+      for (const match of codeOnly.matchAll(/(?<![\w-])md:left-(?:60|\[(?:15rem|240px)\])(?![\w-])/gu)) {
+        failures.push(`${rel}:${findLine(codeOnly, match.index ?? 0)} hardcoded ${match[0]} sidebar offset; use var(--app-sidebar-width)`);
+      }
+    }
+    if (!file.endsWith(".tsx")) continue;
+    for (const match of codeOnly.matchAll(/<PanelToggle\b[\s\S]*?\/>/gu)) {
+      const tag = match[0];
+      const hasStaticLabel = /\blabel="[^"\s][^"]*"/u.test(tag);
+      const hasDynamicLabel = /\blabel=\{(?!\s*(?:""|''|``|undefined|null)\s*\})[^}]+\}/u.test(tag);
+      if (!hasStaticLabel && !hasDynamicLabel) {
+        failures.push(`${rel}:${findLine(codeOnly, match.index ?? 0)} PanelToggle is missing a non-empty accessible label prop`);
+      }
+    }
+  }
+  const panelToggleSource = await readFile(join(sourceRoot, "components", "ui", "PanelToggle.tsx"), "utf8");
+  if (
+    !panelToggleSource.includes("aria-label={label}")
+    || !panelToggleSource.includes("aria-expanded={expanded}")
+    || !panelToggleSource.includes("aria-controls={controls}")
+  ) {
+    failures.push("src/components/ui/PanelToggle.tsx must set aria-label={label}, aria-expanded={expanded}, and aria-controls={controls}");
+  }
+  const lessonToolsButtonSource = await readFile(join(sourceRoot, "components", "notes", "LessonToolsButton.tsx"), "utf8");
+  if (!lessonToolsButtonSource.includes("aria-expanded={open}") || !lessonToolsButtonSource.includes("aria-controls={controls}")) {
+    failures.push("src/components/notes/LessonToolsButton.tsx must preserve aria-expanded={open} and aria-controls={controls}");
+  }
+}
+
 // Destructive and confirm steps use the in-page cancel-first ConfirmPanel, not blocking browser dialogs.
 const nativeDialogPattern = /(?<![\w.$])(?:window\.)?(?:confirm|alert|prompt)\(/gu;
 for (const file of tsxFiles.filter((path) => !/\.test\.tsx$|\/src\/test\//u.test(path.replaceAll("\\", "/")))) {
