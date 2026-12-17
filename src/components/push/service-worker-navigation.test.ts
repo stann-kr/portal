@@ -18,7 +18,10 @@ test("알림 이동: 같은 출처 경로만 앱 안 이동으로 받고, Servic
   assert.match(sw, /type: "portal:navigate"/u);
   assert.match(readFileSync(join(process.cwd(), "src", "app", "layout.tsx"), "utf8"), /<ServiceWorkerNavigation \/>/u);
   // 열린 앱 안 이동은 예전 주소를 먼저 정식 주소로 바꾼다(서버 redirect를 거치면 hash를 잃는다).
-  assert.match(readFileSync(join(process.cwd(), "src", "components", "push", "ServiceWorkerNavigation.tsx"), "utf8"), /router\.push\(canonicalInAppHref\(path\)\)/u);
+  const navigation = readFileSync(join(process.cwd(), "src", "components", "push", "ServiceWorkerNavigation.tsx"), "utf8");
+  assert.match(navigation, /const href = canonicalInAppHref\(path\)/u);
+  assert.match(navigation, /router\.push\(href\)/u);
+  assert.match(navigation, /deferPaneNavigation\("notification", navigate, undefined, href\)/u);
 });
 
 test("Service Worker의 알림 주소 검사: 다른 출처로 풀리는 값은 대시보드로 연다", () => {

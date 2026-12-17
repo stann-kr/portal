@@ -9,6 +9,7 @@ import { parseCollabDocKey } from "@/lib/collab/doc-key";
 import { isCurrentLessonGroupMember } from "@/lib/note-access";
 import { readGuideRestoreTarget, readNoteRestoreTarget, readPostRestoreTarget } from "@/lib/collab/restore-targets";
 import { createCollabTokenHandler } from "@/lib/collab/token-handler";
+import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
 
 export const dynamic = "force-dynamic";
 
@@ -90,4 +91,5 @@ export const POST = createCollabTokenHandler({
   },
   getSecret: () => process.env.AUTH_SECRET,
   isCollabAvailable: () => readCollabWorkerEnv() !== null,
+  isNotePaneEnabled: isNotePaneEditingEnabled,
 });

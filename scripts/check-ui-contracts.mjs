@@ -38,12 +38,15 @@ const forbiddenPatterns = [
 for (const file of tsxFiles) {
   const text = await readFile(file, "utf8");
   const path = repoPath(file);
-  const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/NoteReference|lesson\/DateMemoPane)/u.test(path);
+  const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane)/u.test(path);
   if (auxiliaryPaneFile && /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
     failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);
   }
   if (auxiliaryPaneFile && /\.refresh\s*\(/u.test(text)) {
     failures.push(`${path}: a reference pane must not refresh the app route`);
+  }
+  if (path.endsWith("/NotePane.tsx") && /addEventListener\s*\(\s*["']keydown["']|\bid=["']/u.test(text)) {
+    failures.push(`${path}: the auxiliary editor uses local keyboard handling and generated DOM IDs`);
   }
   if (path.endsWith("/PaneDivider.tsx") && ![
     'role="separator"', 'aria-label="편집 노트 너비"', "tabIndex={0}",

@@ -124,3 +124,34 @@ test("an existing personal note loses reference access when its student is archi
   assert.deepEqual(await actions.listNoteReferences(personal), denied);
   assert.deepEqual(await actions.readNoteReference(personal, "past-10"), denied);
 });
+
+test("live editor admission rechecks membership, role, archive, trash and the separate rollout", async (t) => {
+  const previous = process.env.NOTE_PANE_EDIT_ENABLED;
+  t.after(() => {
+    if (previous === undefined) delete process.env.NOTE_PANE_EDIT_ENABLED;
+    else process.env.NOTE_PANE_EDIT_ENABLED = previous;
+  });
+  process.env.NOTE_PANE_EDIT_ENABLED = "true";
+  await setup(t);
+  const live = await actions.openNoteReferenceEditor(personal, "past-11");
+  assert.equal(live.status, "ok");
+  if (live.status === "ok") assert.equal(live.data.version, 1);
+  assert.deepEqual(await actions.openNoteReferenceEditor(personal, "primary"), { status: "duplicate" });
+  for (const id of ["member", "outsider", "trashed", "foreign-group"]) {
+    assert.deepEqual(await actions.openNoteReferenceEditor(personal, id), denied);
+  }
+  assert.equal((await actions.openNoteReferenceEditor(group, "member")).status, "ok");
+  await activeDb.delete(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, "b"));
+  assert.deepEqual(await actions.openNoteReferenceEditor(group, "member"), denied);
+  await activeDb.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: date }).where(eq(profiles.id, "a"));
+  assert.deepEqual(await actions.openNoteReferenceEditor(personal, "past-11"), denied);
+  await activeDb.update(profiles).set({ accountStatus: "ACTIVE", archivedAt: null }).where(eq(profiles.id, "a"));
+  await activeDb.update(privateNotes).set({ deletedAt: date }).where(eq(privateNotes.id, "past-11"));
+  assert.deepEqual(await actions.openNoteReferenceEditor(personal, "past-11"), denied);
+  signIn("a", "student");
+  assert.deepEqual(await actions.openNoteReferenceEditor(personal, "past-10"), denied);
+  signIn("admin", "admin");
+  process.env.NOTE_PANE_EDIT_ENABLED = "false";
+  assert.deepEqual(await actions.openNoteReferenceEditor(personal, "past-10"), denied);
+  assert.equal((await actions.readNoteReference(personal, "past-10")).status, "ok");
+});

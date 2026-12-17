@@ -27,9 +27,10 @@ export function ServiceWorkerNavigation() {
       const path = safeNotificationPath(data.url);
       if (!path) return;
       // 이미 보낸 알림의 예전 주소는 앱 안에서 먼저 정식 주소로 바꾼다. 서버 redirect를 거치면 hash(`#digging-day-날짜`)를 잃는다.
-      const navigate = () => router.push(canonicalInAppHref(path));
+      const href = canonicalInAppHref(path);
+      const navigate = () => router.push(href);
       // 답장은 앱이 이동 요청을 맡았다는 뜻이다. 확인 창이 열려도 요청을 이어서 보여 준다.
-      if (!deferPaneNavigation("notification", navigate)) navigate();
+      if (!deferPaneNavigation("notification", navigate, undefined, href)) navigate();
       event.ports[0]?.postMessage("navigated");
     };
     container.addEventListener("message", onMessage);

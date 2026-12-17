@@ -324,6 +324,7 @@ export function AppSidebar({
   workCount = null,
   guideHidden = false,
   initialNavRail = false,
+  noteEditingEnabled = false,
   pendingPage,
   children,
 }: {
@@ -339,6 +340,7 @@ export function AppSidebar({
   workCount?: number | null;
   /** PanelPreferencesProvider 밖 단독 렌더 시 초기 레일 접기 상태. */
   initialNavRail?: boolean;
+  noteEditingEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
@@ -427,6 +429,8 @@ export function AppSidebar({
         className={APP_CONTENT_CLASS}
         fallback={pendingPage}
         enabled={role === "admin"}
+        noteEditingEnabled={noteEditingEnabled}
+        pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}
         onFoldSidebar={navRail ? undefined : toggleNavRail}
       >

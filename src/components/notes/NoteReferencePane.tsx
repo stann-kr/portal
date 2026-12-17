@@ -5,7 +5,11 @@ import type { NoteReferenceSnapshot } from "@/lib/actions/noteReferences";
 import { formatKstClock, formatKstDot } from "@/lib/kst-format";
 import { formatNoteLongDate } from "./note-display";
 
-export function NoteReferencePane({ snapshot }: { snapshot: NoteReferenceSnapshot }) {
+export function NoteReferencePane({ snapshot, editPending, onEdit }: {
+  snapshot: NoteReferenceSnapshot;
+  editPending?: boolean;
+  onEdit?: () => void;
+}) {
   return (
     <article className="min-w-0">
       <div className="grid min-w-0 gap-2 pb-4">
@@ -16,10 +20,14 @@ export function NoteReferencePane({ snapshot }: { snapshot: NoteReferenceSnapsho
         <p className="text-xs text-muted-foreground">
           저장된 버전 · <time dateTime={snapshot.updatedAt.toISOString()}>{formatKstDot(snapshot.updatedAt)} {formatKstClock(snapshot.updatedAt)}</time>
         </p>
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm" className="min-h-11 md:fine-hover:min-h-8">
             <Link prefetch={false} href={`/dashboard/notes/${encodeURIComponent(snapshot.id)}`}>이 노트로 이동</Link>
           </Button>
+          {onEdit ? (
+            <Button type="button" size="sm" className="min-h-11 md:fine-hover:min-h-8"
+              disabled={editPending} onClick={onEdit}>{editPending ? "편집 권한 확인 중…" : "여기서 편집"}</Button>
+          ) : null}
         </div>
       </div>
       <RichTextContent html={snapshot.contentHtml} className="pane-reference-body" />

@@ -100,6 +100,8 @@ interface FullEditorProps {
   toolsContainer?: HTMLElement | null;
   /** 본문 이미지가 올라가는 중이거나 넣기를 기다리는 동안 true. 상위 form은 제출·자동 저장을 미룬다. */
   onUploadingChange?: (uploading: boolean) => void;
+  secondaryPane?: boolean;
+  paneHidden?: boolean;
   /** 본문 이미지를 올릴 곳. 없으면 학생 문서 이미지(media) 흐름을 쓴다. 공용 가이드는 가이드 이미지 저장소를 넘긴다. */
   imageUploader?: EditorImageUploader;
   /** 가이드 편집: 블록의 data-block-id(질문 위치)를 보존한다. 노트·게시물은 쓰지 않는다. */
@@ -226,6 +228,8 @@ export function FullEditor({
   contentClassName,
   toolsContainer,
   onUploadingChange,
+  secondaryPane = false,
+  paneHidden = false,
   imageUploader = DOCUMENT_IMAGE_UPLOADER,
   preserveBlockIds = false,
   collaboration,
@@ -368,7 +372,7 @@ export function FullEditor({
     [uploadImagesForCurrentContent],
   );
   const imageUploadBusy = imageUpload.pendingCount > 0 || deferredImageCount > 0;
-  useBusyNavigationGuard(imageUploadBusy);
+  useBusyNavigationGuard(imageUploadBusy, secondaryPane);
   const onUploadingChangeRef = useRef(onUploadingChange);
   useEffect(() => {
     onUploadingChangeRef.current = onUploadingChange;
@@ -691,7 +695,7 @@ export function FullEditor({
   // 좁은 화면 문서 편집 서식 줄을 키보드 바로 위에 붙인다(B 묶음 ⑦).
   const editorRootRef = useRef<HTMLDivElement>(null);
   // 편집기는 첫 렌더에 없을 수 있다(immediatelyRender: false → 아래 pendingView). 루트 div가 생기는 렌더에서 다시 붙도록 editor도 조건에 둔다.
-  useKeyboardInset(editorRootRef, isPage && !isMarkdownMode && !disabled && editor !== null);
+  useKeyboardInset(editorRootRef, isPage && !isMarkdownMode && !disabled && !paneHidden && editor !== null, secondaryPane);
 
   if (!editor) return pendingView ?? null;
 

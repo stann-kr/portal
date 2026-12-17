@@ -32,7 +32,7 @@ import type { CollabTokenResponse } from "../token-handler";
 /** `paused`: 안 보거나 오래 입력이 없는 탭이 연결을 잠시 놓은 상태(사용량 절약). 활동이 생기면 바로 다시 붙는다. */
 export type CollabConnectionStatus = "connecting" | "connected" | "offline" | "paused" | "solo" | "denied" | "trashed" | "too-large";
 
-export type CollabTokenRequest = { key: string } | { createNote: { operationId: string; studentId: string } };
+export type CollabTokenRequest = { key: string; notePane?: true } | { createNote: { operationId: string; studentId: string } };
 
 export type CollabProviderEvents = {
   status: (status: CollabConnectionStatus) => void;

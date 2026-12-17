@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
 import { useDocumentTitleHeight } from "./useDocumentTitleHeight";
@@ -35,6 +35,9 @@ import type { GuideQuotePickerTarget, GuideQuoteSpace } from "@/lib/actions/guid
 import { GUIDE_QUOTE_PARAM, stripGuideQuoteParam, takeGuideQuote } from "@/lib/guide-note-quote-handoff";
 import { NoteDateField } from "./NoteDateField";
 import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
+import { NoteResourceOwners } from "@/components/app-shell/panes/resource-owners";
+import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
+import { Button } from "@/components/ui/button";
 
 /**
  * 새 노트를 제자리에서 만드는 설정. 첫 자동 저장이 노트를 만들면 같은 편집기가 그대로 수정 모드로 바뀌고,
@@ -92,6 +95,8 @@ export type NotePanelLayout = {
   statusSlot: HTMLElement | null;
   authorName?: string | null;
   updatedLabel?: string | null;
+  secondary?: boolean;
+  hidden?: boolean;
 };
 
 /** 위쪽 막대가 받는 현재 문서 상태. `noteId`가 null이면 아직 만들지 않은 새 노트다. */
@@ -178,11 +183,32 @@ function toDateInputValue(value: Date | null): string {
 
 export function NoteEditorForm(props: NoteEditorFormProps) {
   // 생성→수정 전환은 내부 state로만 일어나므로 이 key는 그동안 바뀌지 않는다(편집기 remount 없음).
-  return <NoteEditorFormContent key={`${props.actorId}:${props.note?.id ?? `new:${props.create?.studentId ?? ""}`}`} {...props} />;
+  return <NoteEditorResource key={`${props.actorId}:${props.note?.id ?? `new:${props.create?.studentId ?? ""}`}`} {...props} />;
 }
 
-function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, onMemoDateChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null }: NoteEditorFormProps) {
+function NoteEditorResource(props: NoteEditorFormProps) {
+  const { note, create, actorId, panel } = props;
+  // 첫 저장 전 새로고침해도 같은 작성본과 기기 보관으로 돌아간다.
+  const [createOperationId] = useState(() => (create ? readOrCreateNewNoteOperationId(actorId, create.studentId) : ""));
+  const roomNoteId = note?.id ??
+    (create ? deriveCreationResourceId(createOperationId, JSON.stringify(["private-note", actorId, create.studentId])) : "");
+  const owners = useContext(NoteResourceOwners);
+  if (!panel?.secondary && owners && roomNoteId && owners.secondaryId === roomNoteId) {
+    // 뒤로/앞으로처럼 주소가 이미 정해진 진입도 두 번째 provider를 만들기 전에 막는다.
+    return (
+      <div className="grid justify-items-start gap-2 bg-panel p-4">
+        <p role="status">옆 칸에서 이 노트를 편집 중입니다.</p>
+        <Button type="button" size="sm" onClick={owners.focusSecondary}>편집 중인 곳으로</Button>
+        <Button type="button" size="sm" variant="outline" onClick={owners.openSecondaryInPrimary}>주 화면에서 열기</Button>
+      </div>
+    );
+  }
+  return <NoteEditorFormContent {...props} roomNoteId={roomNoteId} createOperationId={createOperationId} />;
+}
+
+function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = false, onSaved, onBusyChange, onMemoDateChange, document: documentLayout, panel: panelLayout, guideQuoteSpace = null, roomNoteId, createOperationId }: NoteEditorFormProps & { roomNoteId: string; createOperationId: string }) {
   const dateInputId = useId();
+  const headingId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -201,21 +227,21 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     };
   }, []);
 
-  // 새 노트의 생성 요청 id는 화면이 열려 있는 동안 하나다. room도 이 id에서 나온 노트 id로 정한다.
-  // 첫 저장 전 새로고침해도 같은 작성본(room·기기 보관)으로 돌아오도록 이 탭의 sessionStorage에 둔다.
-  const [createOperationId] = useState(() => (create ? readOrCreateNewNoteOperationId(actorId, create.studentId) : ""));
-  const roomNoteId = useMemo(
-    () =>
-      note?.id ??
-      (create ? deriveCreationResourceId(createOperationId, JSON.stringify(["private-note", actorId, create.studentId])) : ""),
-    [actorId, create, createOperationId, note?.id],
-  );
+  const secondary = Boolean(panelLayout?.secondary);
+  const registerPrimary = useContext(NoteResourceOwners)?.registerPrimary;
+  useLayoutEffect(() => {
+    if (secondary || !roomNoteId) return;
+    return registerPrimary?.(roomNoteId, () => {
+      const title = titleRef.current;
+      (title && !title.disabled ? title : formRef.current)?.focus();
+    });
+  }, [registerPrimary, roomNoteId, secondary]);
   const roomKey = roomNoteId ? formatCollabDocKey({ kind: "note", id: roomNoteId }) : null;
   const collabRequest = useMemo<CollabTokenRequest | null>(() => {
     if (!roomKey) return null;
-    if (note) return { key: roomKey };
+    if (note) return secondary ? { key: roomKey, notePane: true } : { key: roomKey };
     return create ? { createNote: { operationId: createOperationId, studentId: create.studentId } } : null;
-  }, [create, createOperationId, note, roomKey]);
+  }, [create, createOperationId, note, roomKey, secondary]);
 
   const initialDefaultDate = create ? resolveNoteCreateDefaultDate(create.defaultDate, new Date()) : "";
   const initialTitle = note?.title ?? create?.defaultTitle ?? "";
@@ -298,6 +324,11 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   }, [doc]);
 
   const [isEditorUploading, setIsEditorUploading] = useState(false);
+  const uploading = useRef(false);
+  const onUploadingChange = useCallback((busy: boolean) => {
+    uploading.current = busy;
+    setIsEditorUploading(busy);
+  }, []);
 
   const readSnapshot = useCallback((): NoteSnapshot | null => {
     if (!doc || doc.isDestroyed) return null;
@@ -438,14 +469,27 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     const rawTitle = doc.getMap(COLLAB_META).get("title");
     return (typeof rawTitle === "string" && rawTitle.trim() !== "") || !isRichTextEmpty(collabDocHtml(doc, getExtensions()));
   };
+  const terminallyLocked = collab.status === "denied" || collab.status === "trashed";
   useCollabLeaveGuard(
     () =>
       autosave.hasPendingSave() ||
       collab.hasUnsentChanges() ||
-      isEditorUploading ||
+      uploading.current ||
       // 제목이나 본문이 비어 저장을 기다리는 내용도 서버에는 아직 없다.
       (autosave.status === "blocked" && hasUnsavedInput()),
   );
+  usePaneLeaveCheck(secondary ? {
+    kind: "note",
+    label: "옆 노트",
+    blocked: () => !terminallyLocked && (uploading.current || collab.rebasing || collab.hasUnsentChanges() ||
+      autosave.hasPendingSave() || (writable && (autosave.status === "error" ||
+        (autosave.status === "blocked" && hasUnsavedInput())))),
+    save: async () => {
+      if (uploading.current || collab.rebasing) return false;
+      await autosave.flush();
+      return !collab.hasUnsentChanges();
+    },
+  } : undefined);
 
   const busy = autosave.status === "saving" || isEditorUploading;
   useEffect(() => {
@@ -518,8 +562,8 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   }, []);
   const clearPendingGuideQuote = useCallback(() => setPendingGuideQuote(null), []);
   const guideQuoteTarget = useMemo<GuideQuotePickerTarget | null>(
-    () => (noteId ? { kind: "note", noteId } : guideQuoteSpace),
-    [guideQuoteSpace, noteId],
+    () => secondary ? null : (noteId ? { kind: "note", noteId } : guideQuoteSpace),
+    [guideQuoteSpace, noteId, secondary],
   );
 
   useDocumentTitleHeight(titleRef, title);
@@ -633,17 +677,19 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   // 시드용 확장과 같은 모듈을 이미 받았다. 준비된 뒤 다시 lazy 경계를 거치지 않는다.
   const editor = !pending ? (
     // 수업 도구(관리자)가 시점·트랙 줄을 넣을 곳으로 찾는다.
-    <div data-lesson-target="note">
+    <div data-lesson-target={secondary ? undefined : "note"}>
       <FullEditor
         collaboration={collaboration}
         disabled={locked}
-        onUploadingChange={setIsEditorUploading}
+        onUploadingChange={onUploadingChange}
         placeholder={create && !created
           ? "수업 내용, 연습 기록, 메모 등을 자유롭게 작성하세요..."
           : "수업 내용, 연습 기록, 메모를 이어서 작성하세요..."}
         minHeight={documentEditorHeight(Boolean(create))}
         pendingView={documentLayout ? <DocumentEditorPending creating={Boolean(create)} /> : undefined}
-        ariaLabel="노트 내용"
+        ariaLabel={secondary ? "옆 노트 내용" : "노트 내용"}
+        secondaryPane={secondary}
+        paneHidden={panelLayout?.hidden}
         variant="page"
         saveShortcutLabel={writable ? "바로 저장" : undefined}
         pendingInsertHtml={writable ? pendingGuideQuote : null}
@@ -668,10 +714,21 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     </>
   );
 
+  if (secondary && terminallyLocked) {
+    return (
+      <div role="status" className="bg-panel px-3 py-2 text-ui">
+        {panelLayout?.statusSlot ? createPortal(statusNode("bar"), panelLayout.statusSlot) : null}
+        {collab.status === "trashed" ? "이 노트는 휴지통에 있습니다." : "이 노트를 볼 권한이 없습니다."}
+      </div>
+    );
+  }
+
   return (
     <form
       ref={formRef}
+      tabIndex={registerPrimary && !secondary ? -1 : undefined}
       aria-busy={!collab.ready || busy}
+      aria-labelledby={secondary ? headingId : undefined}
       data-collab-status={collab.status}
       data-collab-saver={collab.isSaver ? "true" : "false"}
       data-autosave={autosave.status}
@@ -731,7 +788,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
               {statusNode("inline")}
             </div>
           )}
-          <h1 className="sr-only">노트 편집</h1>
+          {secondary ? <h2 id={headingId} className="sr-only">옆 노트 편집</h2> : <h1 className="sr-only">노트 편집</h1>}
           {titleField}
           <div className="flex flex-col bg-panel px-3 py-1.5">
             <div className="flex min-h-11 items-center text-ui md:min-h-8">

@@ -12,6 +12,7 @@ import { createFullEditorExtensions } from "@/components/editor/full-editor-exte
 import { deriveCreationResourceId } from "@/lib/creation-operation";
 import { COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "@/lib/collab/protocol";
 import { RoomCore, type RoomSocket, type RoomSocketAttachment, type RoomStorage } from "@/lib/collab/room-core";
+import type { UpdateNoteState } from "@/lib/actions/privateNotes";
 
 /**
  * 실시간 공동 편집 통합 테스트. 서버 room(RoomCore)을 같은 프로세스에 두고 가짜 WebSocket으로 이어,
@@ -19,11 +20,12 @@ import { RoomCore, type RoomSocket, type RoomSocketAttachment, type RoomStorage 
  * 편집기(Tiptap)는 happy-dom에서 돌리지 않고 Y.Doc 본문을 textarea로 보여 주는 stub으로 바꾼다.
  */
 
-type EditorStubProps = { collaboration?: { doc: Y.Doc }; ariaLabel?: string; disabled?: boolean };
+type EditorStubProps = { collaboration?: { doc: Y.Doc }; ariaLabel?: string; disabled?: boolean; onUploadingChange?: (uploading: boolean) => void };
 
 /** 화면에 마운트된 편집기 stub의 Y.Doc 목록(기기별로 본문을 직접 바꿀 때 쓴다). */
 const mountedDocs: Y.Doc[] = [];
 const editorDocs = new WeakMap<HTMLTextAreaElement, Y.Doc>();
+const editorUploads = new WeakMap<HTMLTextAreaElement, (uploading: boolean) => void>();
 let editorMounts = 0;
 
 function fragmentText(doc: Y.Doc): string {
@@ -46,7 +48,7 @@ function setFragmentText(doc: Y.Doc, text: string): void {
   });
 }
 
-function EditorStub({ collaboration, ariaLabel = "문서 내용", disabled = false }: EditorStubProps) {
+function EditorStub({ collaboration, ariaLabel = "문서 내용", disabled = false, onUploadingChange }: EditorStubProps) {
   const doc = collaboration?.doc;
   const [value, setValue] = React.useState(() => (doc ? fragmentText(doc) : ""));
   React.useEffect(() => {
@@ -68,7 +70,10 @@ function EditorStub({ collaboration, ariaLabel = "문서 내용", disabled = fal
   return (
     <textarea
       aria-label={ariaLabel}
-      ref={(element) => { if (element && doc) editorDocs.set(element, doc); }}
+      ref={(element) => {
+        if (element && doc) editorDocs.set(element, doc);
+        if (element && onUploadingChange) editorUploads.set(element, onUploadingChange);
+      }}
       data-editor-stub=""
       value={value}
       disabled={disabled}
@@ -97,10 +102,15 @@ mock.module("@/lib/actions/instructorMemos", { namedExports: {
 const seedHeads = new Map<string, { title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle?: number }>();
 /** 0보다 크면 그 횟수만큼 head 조회가 실패한다(복원 뒤 조회 실패 재현). */
 let seedFailuresLeft = 0;
+const sideSaves: FormData[] = [];
 mock.module("@/lib/actions/privateNotes", {
   namedExports: {
     getPrivateNote: async () => null,
     getPrivateNoteHead: async () => null,
+    updatePrivateNote: async (id: string, _previous: UpdateNoteState, formData: FormData): Promise<UpdateNoteState> => {
+      sideSaves.push(formData);
+      return { success: true, note: { id, title: String(formData.get("title")), contentHtml: String(formData.get("contentHtml")), noteDate: null, version: 2 } };
+    },
     getPrivateNoteCollabSeed: async (id: string) => {
       if (seedFailuresLeft > 0) {
         seedFailuresLeft -= 1;
@@ -127,6 +137,7 @@ mock.module("@/lib/actions/noteReferences", {
       status: "ok",
       data: { ...referenceNote, contentHtml: '<p>저장된 지난 수업 본문</p><script>void 0</script><img src="/icons/apple-touch-icon.png" alt="수업 이미지" onerror="void 0">' },
     }),
+    openNoteReferenceEditor: async () => ({ status: "ok", data: { ...referenceNote, contentHtml: "<p>지난 수업 본문</p>", version: 1 } }),
   },
 });
 
@@ -253,7 +264,7 @@ class FakeWebSocket {
   onopen: (() => void) | null = null;
   readonly server: ServerSocket;
   private room: Room | null = null;
-  private readonly key: string;
+  readonly key: string;
 
   constructor(url: string, protocols: string | string[]) {
     const list = Array.isArray(protocols) ? protocols : [protocols];
@@ -332,18 +343,22 @@ let tokenOffline = false;
 let tokenDenied = false;
 /** true면 토큰 요청이 410(휴지통)으로 끝난다. */
 let tokenTrashed = false;
+let secondaryToken: "read" | "trashed" | "denied" | null = null;
 
 function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (!String(input).endsWith("/api/collab/token")) return Promise.reject(new Error(`unexpected fetch ${String(input)}`));
   if (tokenOffline) return Promise.reject(new TypeError("Failed to fetch"));
   if (tokenDenied) return Promise.resolve(Response.json({ error: "UNAUTHORIZED" }, { status: 401 }));
   if (tokenTrashed) return Promise.resolve(Response.json({ error: "TRASHED" }, { status: 410 }));
-  const body = JSON.parse(String(init?.body ?? "{}")) as { key?: string; createNote?: { operationId: string; studentId: string } };
+  const body = JSON.parse(String(init?.body ?? "{}")) as { key?: string; notePane?: boolean; createNote?: { operationId: string; studentId: string } };
   tokenRequests.push(body);
+  if (body.notePane && secondaryToken === "trashed") return Promise.resolve(Response.json({ error: "TRASHED" }, { status: 410 }));
+  if (body.notePane && secondaryToken === "denied") return Promise.resolve(Response.json({ error: "UNAUTHORIZED" }, { status: 401 }));
   const key =
     body.key ??
     `note:${deriveCreationResourceId(body.createNote!.operationId, JSON.stringify(["private-note", tokenPolicy.userId, body.createNote!.studentId]))}`;
-  const { collab, mode, userId, displayName } = tokenPolicy;
+  const { collab, userId, displayName } = tokenPolicy;
+  const mode = body.notePane && secondaryToken === "read" ? "read" : tokenPolicy.mode;
   const payload = collab
     ? { collab: true, key, mode, userId, displayName, token: JSON.stringify({ key, mode, userId }), path: `/api/collab/ws/${encodeURIComponent(key)}`, expiresIn: 60 }
     : { collab: false, key, mode, userId, displayName };
@@ -412,7 +427,9 @@ function setupBrowser(context: TestContext): Env {
   tokenOffline = false;
   tokenDenied = false;
   tokenTrashed = false;
+  secondaryToken = null;
   seedFailuresLeft = 0;
+  sideSaves.length = 0;
   refreshCount = 0;
   seedHeads.clear();
   tokenPolicy = { collab: true, mode: "write", userId: "student-1", displayName: "김학생" };
@@ -658,6 +675,141 @@ test("보조 칸을 읽는 동안 주 노트가 다시 렌더되어도 복귀하
 });
 
 type SaveCall = { device: "A" | "B"; data: Record<string, FormDataEntryValue> };
+
+test("보조 실시간 노트는 room·저장·업로드·이탈을 분리하고 같은 ID의 편집기를 다시 열지 않는다", async (context) => {
+  const env = setupBrowser(context);
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const { guardAppNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const primary = { id: "note-1", title: "오늘", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
+  const past = { ...referenceNote, contentHtml: "<p>지난 수업 본문</p>", version: 1 };
+  seedHeads.set(primary.id, primary);
+  seedHeads.set(past.id, past);
+  const primarySaves: FormData[] = [];
+  const savePrimary = async (_previous: UpdateNoteState, data: FormData): Promise<UpdateNoteState> => {
+    primarySaves.push(data);
+    return { success: true, note: { ...primary, version: 2 } };
+  };
+  const render = (pathname: string, calendarOpen = false, noteEditingEnabled = true) => (
+    <PaneHost enabled noteEditingEnabled={noteEditingEnabled} actorId="student-1" pathname={pathname} className="app-content">
+      <NoteReferenceButton source={{ kind: "note", noteId: primary.id }} scopeKey={primary.id} />
+      <NoteEditorForm actorId="student-1" note={primary} action={savePrimary} />
+      {calendarOpen ? <NoteEditorForm actorId="student-1" note={past} action={savePrimary} panel={{ statusSlot: null }} /> : null}
+    </PaneHost>
+  );
+  const device = await env.mount(render("/dashboard/notes/note-1"));
+  await waitReady(device);
+  const today = bodyOf(device);
+  assert.ok(today);
+  const todayDoc = editorDocs.get(today)!;
+  const pane = () => device.container.querySelector<HTMLElement>("#note-reference-pane")!;
+  const button = (name: string) => [...document.querySelectorAll("button")].find((item) =>
+    item.textContent?.trim() === name || item.getAttribute("aria-label") === name)!;
+  await act(async () => button("옆에 열기").click());
+  await waitUntil(() => Boolean(pane()?.querySelector("ul button")), 4000, "지난 노트 목록");
+  await act(async () => pane().querySelector<HTMLButtonElement>("ul button")!.click());
+  await waitUntil(() => Boolean(button("여기서 편집")), 4000, "저장본에서 편집 열기");
+  assert.equal(openSockets.size, 1);
+  await act(async () => button("여기서 편집").click());
+  const sideBody = () => pane()?.querySelector<HTMLTextAreaElement>('textarea[aria-label="옆 노트 내용"]');
+  await waitUntil(() => Boolean(sideBody() && pane().querySelector('[data-collab-status="connected"]')), 4500, "보조 room 연결");
+  const side = sideBody()!;
+  const sideDoc = editorDocs.get(side)!;
+  assert.notEqual(sideDoc, todayDoc);
+  assert.equal(openSockets.size, 2);
+  assert.deepEqual(new Set([...rooms.keys()]), new Set(["note:note-1", "note:past-note"]));
+  assert.ok(tokenRequests.some((input) => JSON.stringify(input) === '{"key":"note:past-note","notePane":true}'));
+  assert.equal(pane().querySelector("h1, [data-lesson-target], [aria-label='수업 도구']"), null);
+  assert.ok(pane().querySelector("form h2[id]"));
+  assert.ok(pane().querySelector('a[href="/dashboard/notes/past-note/history"]'));
+  assert.ok(pane().querySelector("header [role='status']"));
+  const keyboardSave = (target: HTMLElement) => target.dispatchEvent(new env.browserWindow.KeyboardEvent("keydown", {
+    key: "s", ctrlKey: true, bubbles: true, cancelable: true,
+  }) as unknown as KeyboardEvent);
+  await act(async () => { setFragmentText(sideDoc, "지난 노트 수정"); keyboardSave(side); });
+  await waitUntil(() => sideSaves.some((data) => String(data.get("contentHtml")).includes("지난 노트 수정")), 4000, "보조 칸만 저장");
+  assert.equal(primarySaves.length, 0);
+  await act(async () => button("편집 노트 보기").click());
+  assert.equal(pane().hasAttribute("hidden"), true);
+  await act(async () => { setFragmentText(todayDoc, "오늘 입력만 저장"); keyboardSave(today); });
+  await waitUntil(() => primarySaves.some((data) => String(data.get("contentHtml")).includes("오늘 입력만 저장")), 4000, "주 칸만 저장");
+  assert.equal(side.value, "지난 노트 수정");
+  assert.equal(today.value, "오늘 입력만 저장");
+
+  await device.rerender(render("/dashboard/notes/note-1", true));
+  assert.ok(button("편집 중인 곳으로"), "달력에서 같은 노트를 열어도 편집기가 중복되지 않는다");
+  assert.equal(openSockets.size, 2);
+  await device.rerender(render("/dashboard/notes/note-1", true, false));
+  assert.ok(button("편집 중인 곳으로"), "새 진입을 꺼도 이미 열린 옆 편집기의 소유권은 유지한다");
+  let navigated = false;
+  await act(async () => guardAppNavigation("/dashboard/notes/past-note", () => { navigated = true; }));
+  assert.equal(navigated, false);
+  assert.equal(document.activeElement, pane().querySelector("header h2"));
+  assert.strictEqual(sideBody(), side);
+
+  await act(async () => editorUploads.get(side)!(true));
+  await act(async () => guardAppNavigation("/dashboard", () => { navigated = true; }));
+  assert.equal(navigated, true);
+  await device.rerender(render("/dashboard"));
+  assert.ok(device.container.textContent?.includes("옆 노트 작업이 열려 있습니다."));
+  assert.strictEqual(sideBody(), side);
+  assert.equal(openSockets.size, 2);
+  await act(async () => button("옆 노트 닫기").click());
+  assert.ok(button("취소"));
+  await act(async () => button("취소").click());
+  assert.strictEqual(sideBody(), side);
+  await act(async () => editorUploads.get(side)!(false));
+  await act(async () => button("옆 노트 닫기").click());
+  if (button("저장하고 이동")) await act(async () => button("저장하고 이동").click());
+  await waitUntil(() => openSockets.size === 1 && sideDoc.isDestroyed, 4000, "보조 room과 Y.Doc 회수");
+  assert.strictEqual(bodyOf(device), today);
+  assert.equal(todayDoc.isDestroyed, false);
+  assert.equal(refreshCount, 0);
+});
+
+test("옆 노트의 읽기 강등·휴지통 복원·권한 회수는 주 room에 영향을 주지 않는다", async (context) => {
+  const env = setupBrowser(context);
+  const { NotePane } = await import("@/components/notes/NotePane");
+  const primary = { id: "current", title: "오늘", contentHtml: "<p>오늘 본문</p>", noteDate: null };
+  const past = { ...referenceNote, contentHtml: "<p>옆 칸 본문</p>", version: 1 };
+  seedHeads.set(primary.id, { ...primary, version: 1 });
+  seedHeads.set(past.id, past);
+  const device = await env.mount(<>
+    <NoteEditorForm actorId="student-1" note={primary} action={async () => ({})} />
+    <section data-secondary=""><NotePane note={past} actorId="student-1" statusSlot={null} visible /></section>
+  </>);
+  const side = device.container.querySelector("[data-secondary]")!;
+  const body = () => side.querySelector<HTMLTextAreaElement>('textarea[aria-label="옆 노트 내용"]');
+  const socketFor = (id: string) => [...openSockets].find((socket) => socket.key === `note:${id}`);
+  await waitReady(device);
+  await waitUntil(() => Boolean(body() && socketFor(past.id)), 4000, "옆 노트 연결");
+  const primarySocket = socketFor(primary.id);
+  assert.ok(primarySocket);
+  const sideDoc = editorDocs.get(body()!)!;
+  secondaryToken = "read";
+  await act(async () => socketFor(past.id)?.closeFromServer(1006, "network"));
+  await waitUntil(() => body()?.disabled === true && socketFor(past.id)?.readyState === FakeWebSocket.OPEN &&
+    Boolean(side.querySelector('[data-collab-status="connected"]')), 5000, "다시 연결하면 옆 노트만 읽기 전용");
+  assert.equal(editorDocs.get(body()!), sideDoc);
+  assert.equal(titleOf(device).disabled, false);
+  assert.strictEqual(socketFor(primary.id), primarySocket);
+  secondaryToken = "trashed";
+  await act(async () => rooms.get(`note:${past.id}`)!.core.closeAll(true));
+  await waitUntil(() => Boolean(side.textContent?.includes("이 노트는 휴지통에 있습니다.")), 5000, "휴지통 본문 가림");
+  assert.equal(body(), null);
+  assert.equal(side.textContent?.includes("옆 칸 본문"), false);
+  secondaryToken = null;
+  await act(async () => { env.browserWindow.dispatchEvent(new env.browserWindow.Event("online")); });
+  await waitUntil(() => Boolean(body() && !body()!.disabled), 5000, "되살린 옆 노트 재연결");
+  assert.equal(editorDocs.get(body()!), sideDoc);
+  assert.equal(body()?.value, "옆 칸 본문");
+  secondaryToken = "denied";
+  await act(async () => socketFor(past.id)?.closeFromServer(1006, "network"));
+  await waitUntil(() => Boolean(side.textContent?.includes("이 노트를 볼 권한이 없습니다.")), 5000, "권한 회수");
+  assert.equal(body(), null);
+  assert.equal(openSockets.size, 1);
+  assert.strictEqual(socketFor(primary.id), primarySocket);
+});
 
 test("커서만 움직이면 문서 폼은 다시 그리지 않고 저장 담당이 바뀌면 즉시 반영한다", { concurrency: false }, async (context) => {
   const env = setupBrowser(context);

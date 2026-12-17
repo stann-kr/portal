@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isProgressNavigationClick } from "../navigation-progress";
 import {
-  affectedPanes, deferPaneNavigation, installPaneNavigation, replayPaneNavigation,
+  affectsPaneCheck, deferPaneNavigation, installPaneNavigation, replayPaneNavigation,
   type PaneLeaveCheck, type PaneLeaveRequest,
 } from "./pane-navigation";
 
@@ -14,9 +14,9 @@ type TraversalEvent = Event & {
   hashChange: boolean;
 };
 
-type Decision = PaneLeaveRequest & { labels: string[]; travelled?: boolean; retryFrom?: string };
+type Decision = PaneLeaveRequest & { labels: string[]; offersLeave: boolean; travelled?: boolean; retryFrom?: string };
 
-export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void) {
+export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void, focusExistingNote?: (href: string) => boolean) {
   const checks = useRef(new Set<PaneLeaveCheck>());
   const currentMemo = useRef(hasMemo);
   useLayoutEffect(() => { currentMemo.current = hasMemo; }, [hasMemo]);
@@ -34,8 +34,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   }, []);
 
   const blocked = useCallback((intent: PaneLeaveRequest["intent"], draftKey?: string) => {
-    const sides = affectedPanes(intent, currentMemo.current);
-    return [...checks.current].filter((check) => sides.includes(check.side) &&
+    return [...checks.current].filter((check) => affectsPaneCheck(intent, currentMemo.current, check) &&
       (draftKey === undefined || draftKey === check.draftKey) && check.blocked());
   }, []);
 
@@ -44,9 +43,13 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       if (request.intent === "notification") setQueuedNotification(request);
       return true;
     }
+    if (request.href && focusExistingNote?.(request.href)) return true;
     const blockedChecks = blocked(request.intent, request.draftKey);
     if (!blockedChecks.length) return false;
-    const next: Decision = { ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom };
+    const next: Decision = {
+      ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom,
+      offersLeave: (request.intent !== "drafts" || travelled) && blockedChecks.every((check) => check.kind !== "note"),
+    };
     pending.current = next;
     setSaving(false);
     setFailed(false);
@@ -63,7 +66,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       }
     });
     return true;
-  }, [blocked]);
+  }, [blocked, focusExistingNote]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -78,7 +81,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     const onLink = (event: MouseEvent) => {
       if (!isProgressNavigationClick(event, window.location)) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); })) return;
+      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href)) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -172,7 +175,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
 
   const leaveWithoutSaving = () => {
     const current = pending.current;
-    if (!current || saving || !failed || (current.intent === "drafts" && !current.travelled)) return;
+    if (!current?.offersLeave || saving || !failed) return;
     if (current.intent !== "logout") {
       const results = blocked(current.intent, current.draftKey).map((check) => check.preserveDraft?.() ?? false);
       if (results.some((saved) => !saved)) {
@@ -186,7 +189,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   const openQueuedNotification = () => {
     if (!queuedNotification) return;
     setQueuedNotification(null);
-    if (!deferPaneNavigation("notification", queuedNotification.run)) queuedNotification.run();
+    if (!deferPaneNavigation("notification", queuedNotification.run, undefined, queuedNotification.href)) queuedNotification.run();
   };
 
   return {

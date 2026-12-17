@@ -5,11 +5,18 @@ export type PaneLeaveCheck = {
   side: PaneSide;
   label: string;
   draftKey?: string;
+  /** 셸에 남는 실시간 노트는 보조 교체·닫기와 로그아웃에서만 검사한다. */
+  kind?: "note";
   blocked: () => boolean;
   flush?: () => void;
   save?: () => Promise<unknown>;
   preserveDraft?: () => boolean;
 };
+
+export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind">): boolean {
+  if (check.kind === "note") return check.side === "reference" && (intent === "reference" || intent === "logout");
+  return affectedPanes(intent, hasMemo).includes(check.side);
+}
 
 export function affectedPanes(intent: PaneLeaveIntent, hasMemo: boolean): readonly PaneSide[] {
   if (intent === "switch") return [];
@@ -24,6 +31,7 @@ export type PaneLeaveRequest = {
   run: () => void;
   trigger: HTMLElement | null;
   draftKey?: string;
+  href?: string;
 };
 
 type Handler = (request: PaneLeaveRequest) => boolean;
@@ -41,10 +49,10 @@ export function recordPaneLocation(href: string) {
 }
 
 /** A true result means the shell owns this attempt, including cancellation. */
-export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string): boolean {
+export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string, href?: string): boolean {
   if (!shell || replaying) return false;
   return shell.handle({
-    intent, from: window.location.href, run, draftKey,
+    intent, from: window.location.href, run, draftKey, href,
     trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
   });
 }
@@ -58,6 +66,6 @@ export function guardAppNavigation(href: string, run: () => void) {
   const target = new URL(href, window.location.href);
   const current = window.location;
   if (target.origin === current.origin && (target.pathname !== current.pathname || target.search !== current.search) &&
-      deferPaneNavigation("route", run)) return;
+      deferPaneNavigation("route", run, undefined, target.href)) return;
   run();
 }
