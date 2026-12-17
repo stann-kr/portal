@@ -559,6 +559,7 @@ export class CollabProvider {
     const ready = () => this.mode === "write" &&
       (this.status === "solo" || this.status === "connected" && this.synced && this.staging === null);
     if (ready()) return Promise.resolve(true);
+    if (this.status !== "connecting" && !this.connecting) return Promise.resolve(false);
     return new Promise((resolve) => {
       const done = (value: boolean) => {
         clearTimeout(timer);

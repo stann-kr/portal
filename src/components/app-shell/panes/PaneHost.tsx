@@ -631,7 +631,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
               {editing && actorId ? (
                 <div className="pane-reference-content">
                   <PaneGuards.Provider value={referenceGuards}>
-                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={!referenceForeground || !liveAttached} />
+                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={workTabsEnabled && (!referenceForeground || !liveAttached)} />
                   </PaneGuards.Provider>
                 </div>
               ) : memo && actorId ? (
