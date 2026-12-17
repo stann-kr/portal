@@ -32,6 +32,7 @@ test("사이드바는 묶음·힌트 없이 갈 곳을 모두 평평하게 둔�
     ["업무함", "/dashboard/admin?section=work"],
     ["학생", "/dashboard/admin?section=students"],
     ["일정", "/dashboard/admin?section=schedule"],
+    ["메모", "/dashboard/admin/memos"],
     ["노트", "/dashboard/admin/notes"],
     ["과제", "/dashboard/admin/assignments"],
     ["디깅", "/dashboard/admin/digging"],
@@ -43,8 +44,11 @@ test("사이드바는 묶음·힌트 없이 갈 곳을 모두 평평하게 둔�
     for (const item of APP_NAV_ITEMS[role]) assert.deepEqual(Object.keys(item).sort(), ["Icon", "href", "id", "label"], `${role} ${item.id}`);
     assert.equal(new Set(APP_NAV_ITEMS[role].map((item) => item.id)).size, APP_NAV_ITEMS[role].length);
   }
-  // 메모 보드는 업무함에서, 운영 도구는 계정 메뉴에서 연다.
-  assert.equal(APP_NAV_ITEMS.admin.some((item) => item.href.startsWith("/dashboard/admin/memos")), false);
+  // 메모는 자주 쓰므로 사이드바 일정 다음에 둔다(2026-12-17). 운영 도구는 계정 메뉴에서 연다.
+  assert.deepEqual(APP_NAV_ITEMS.admin.slice(2, 4).map((item) => [item.id, item.href]), [
+    ["schedule", "/dashboard/admin?section=schedule"],
+    ["memos", "/dashboard/admin/memos"],
+  ]);
 });
 
 test("커리큘럼은 스위치가 켜졌을 때만 디깅 다음에 메뉴로 두고, 꺼져 있으면 예전 주소를 캘린더로 표시한다", () => {
@@ -96,7 +100,7 @@ test("Stann 메뉴는 주소마다 자기 메뉴 하나만 켜고 상세 화면�
   const cases: [string, string | null][] = [
     ["/dashboard/admin", "work"],
     ["/dashboard/admin?section=work", "work"],
-    ["/dashboard/admin/memos?date=2026-12-01", "work"],
+    ["/dashboard/admin/memos?date=2026-12-01", "memos"],
     ["/dashboard/admin?section=students", "students"],
     ["/dashboard/admin/students/s1", "students"],
     ["/dashboard/admin/students/s1?tab=assignments", "students"],
@@ -171,11 +175,8 @@ test("좁은 화면 위쪽 막대 제목은 평평한 메뉴 이름을 따른다
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/student/assignments/a1")).back?.href, "/dashboard/admin/assignments");
 });
 
-test("Stann 메모 보드는 좁은 화면에서 업무함으로 돌아간다", () => {
-  assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/memos")), {
-    title: "메모",
-    back: { href: "/dashboard/admin?section=work", label: "업무함으로 돌아가기" },
-  });
+test("Stann 메모는 사이드바 메뉴라 좁은 화면에서 뒤로 가기 없이 제목만 둔다", () => {
+  assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/memos")), { title: "메모" });
 });
 test("전체 노트는 좁은 화면에서 뒤로 가기 없이 제목과 새 노트(대상 고르기)를 둔다", () => {
   assert.deepEqual(resolveMobileTopBar("admin", at("/dashboard/admin/notes?student=s1")), {

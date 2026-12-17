@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   MessageSquare,
   Music,
+  NotebookPen,
   Users,
 } from "lucide-react";
 import { CALENDAR_SYNC_ADMIN_PATH } from "@/lib/calendar-sync/google-oauth-result";
@@ -29,7 +30,7 @@ export const ADMIN_ASSIGNMENTS_HREF = "/dashboard/admin/assignments";
 /** 관리자 디깅(학생들이 디깅한 날과 피드백 여부, 학생 필터). 사이드바 "디깅"이 연다(캔버스 FlowGaps1123 ②). */
 export const ADMIN_DIGGING_HREF = "/dashboard/admin/digging";
 
-/** 관리자 메모(노트 없이 학생·날짜마다 남기는 메모, 날짜 먼저 고르기). 업무함 레슨 줄 "메모"가 연다(캔버스 MemoNav1127·Simplify1216 ②). */
+/** 관리자 메모(노트 없이 학생·날짜마다 남기는 메모, 날짜 먼저 고르기). 사이드바 "메모"와 업무함 레슨 줄 "메모"가 연다(캔버스 MemoNav1127, 2026-12-17 사용자 결정으로 사이드바에 다시 둔다). */
 export const ADMIN_MEMOS_HREF = "/dashboard/admin/memos";
 
 /** 메모 화면 주소. 날짜가 오늘이면 주소에 남기지 않는다(새로고침하면 그날의 오늘로 연다). */
@@ -84,7 +85,8 @@ export function studentNavItems(curriculumVisible: boolean = isCurriculumVisible
 
 /**
  * 사이드바 메뉴(캔버스 Simplify1216 ①, 2026-12-17 사용자 결정: 묶음·위쪽 탭·하위 탭을 없애고 평평하게).
- * 메모 보드는 업무함에서, 운영 도구는 계정 메뉴에서 연다. 옛 주소는 그대로 열리고 자기 메뉴가 활성으로 보인다.
+ * 메모는 수업 진도·다음 수업 참고로 자주 쓰므로 사이드바에 둔다(2026-12-17 사용자 결정 "너무 숨겨져 있다").
+ * 운영 도구는 계정 메뉴에서 연다. 옛 주소는 그대로 열리고 자기 메뉴가 활성으로 보인다.
  */
 export const APP_NAV_ITEMS: Record<AppRole, readonly AppNavItem[]> = {
   student: studentNavItems(),
@@ -92,6 +94,7 @@ export const APP_NAV_ITEMS: Record<AppRole, readonly AppNavItem[]> = {
     { id: "work", label: "업무함", href: "/dashboard/admin?section=work", Icon: Inbox },
     { id: "students", label: "학생", href: ADMIN_STUDENTS_HREF, Icon: Users },
     { id: "schedule", label: "일정", href: "/dashboard/admin?section=schedule", Icon: CalendarDays },
+    { id: "memos", label: "메모", href: ADMIN_MEMOS_HREF, Icon: NotebookPen },
     { id: "notes", label: "노트", href: ADMIN_NOTES_HREF, Icon: FileText },
     { id: "assignments", label: "과제", href: ADMIN_ASSIGNMENTS_HREF, Icon: FilePlay },
     { id: "digging", label: "디깅", href: ADMIN_DIGGING_HREF, Icon: Music },
@@ -148,8 +151,7 @@ export function resolveActiveNavItem(
       if (section && ids.includes(section)) return section;
       return "work";
     }
-    // 메모 보드는 업무함 레슨 줄에서 연다.
-    if (pathname === ADMIN_MEMOS_HREF) return "work";
+    if (pathname === ADMIN_MEMOS_HREF) return "memos";
     // 학생 상세(학생별 노트·과제·디깅 탭)와 수강 종료한 학생은 학생 메뉴다.
     if (isAdminStudentDetailPath(pathname)) return "students";
     // 노트 문서는 학생 상세에서 열었으면 학생, 그 밖(전체 노트·업무함·일정)에서 열었으면 노트 메뉴다.
@@ -248,8 +250,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   if (pathname === ADMIN_NOTE_PICKER_HREF) return { title: "새 노트", back: { href: ADMIN_NOTES_HREF, label: "노트 목록으로" } };
   if (pathname === ADMIN_ASSIGNMENTS_HREF) return { title: "과제", create: true };
   if (pathname === ADMIN_DIGGING_HREF) return { title: "디깅" };
-  // 메모 보드는 업무함 레슨 줄에서 열므로 좁은 화면에서도 업무함으로 돌아간다.
-  if (pathname === ADMIN_MEMOS_HREF) return { title: "메모", back: { href: "/dashboard/admin?section=work", label: "업무함으로 돌아가기" } };
+  if (pathname === ADMIN_MEMOS_HREF) return { title: "메모" };
   if (pathname === ADMIN_OPERATIONS_HREF) return { title: "운영 도구" };
   if (pathname === ADMIN_ASSIGNMENT_PICKER_HREF) return { title: "과제 내기", back: { href: ADMIN_ASSIGNMENTS_HREF, label: "과제로" } };
   if (pathname.startsWith("/dashboard/student/assignments/")) {
