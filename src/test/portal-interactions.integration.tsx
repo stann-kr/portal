@@ -8635,10 +8635,14 @@ test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하�
 
 test("나란한 제출의 피드백 위치 버튼·레이블·입력이 각각 자기 폼을 가리킨다", async (context) => {
   const { TimelineFeedback } = await import("@/components/feedback/TimelineFeedback");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
   await render(context, <>{[20, 55].map((position) =>
     <section key={position} aria-label={String(position)}>
-      <TimelineFeedback assignmentId={`submission-${position}`} actorId="admin-1" feedbackList={[]} isAdmin
-        readPlaybackPosition={async () => position} />
+      <TabLocationContext.Provider value={{ tabId: `work-${position}`, href: "/", active: position === 20,
+        visible: true, isCurrent: () => position === 20, rename: () => {} }}>
+        <TimelineFeedback assignmentId={`submission-${position}`} actorId="admin-1" feedbackList={[]} isAdmin
+          readPlaybackPosition={async () => position} />
+      </TabLocationContext.Provider>
     </section>,
   )}</>);
   const [first, second] = [...browser.document.querySelectorAll('section[aria-label="20"], section[aria-label="55"]')].map((section) => {
@@ -8655,10 +8659,13 @@ test("나란한 제출의 피드백 위치 버튼·레이블·입력이 각각 �
   assert.ok(first && second);
   assert.notEqual(first.input.id, second.input.id);
   await fill(first.input.id, "첫째 학생 피드백");
-  await act(async () => second.button.click());
+  await act(async () => {
+    second.button.focus();
+    second.button.click();
+  });
   await settle();
-  assert.equal(browser.document.activeElement, second.input);
-  assert.equal(second.marker.value, "00:55");
+  assert.equal(second.marker.value, "00:55", `시점 버튼 사용 가능: ${!second.button.disabled}`);
+  assert.ok(browser.document.activeElement === second.input, `두 번째 입력에 초점: ${browser.document.activeElement?.tagName}`);
   assert.equal(first.marker.value, "");
   assert.equal(second.input.value, "");
   assert.equal(first.input.value, "첫째 학생 피드백");

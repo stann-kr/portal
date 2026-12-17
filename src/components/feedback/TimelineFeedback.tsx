@@ -114,8 +114,12 @@ function FeedbackForm({
   const formId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const currentWork = useTabLocation()?.isCurrent;
-  const focusFeedback = () => {
-    if (!currentWork || currentWork()) inputRef.current?.focus();
+  const focusFeedback = (trigger: HTMLButtonElement) => {
+    requestAnimationFrame(() => {
+      const field = inputRef.current;
+      if (!field || field.closest("[hidden], [inert]")) return;
+      if (!currentWork || currentWork() || field.ownerDocument.activeElement === trigger) field.focus();
+    });
   };
   const timeId = `${formId}-time`;
   const contentId = `${formId}-content`;
@@ -176,7 +180,7 @@ function FeedbackForm({
   };
 
   // 듣다가 멈춘 위치를 직접 옮겨 적지 않도록 현재 재생 위치로 시점을 채운다.
-  const fillCurrentPosition = async () => {
+  const fillCurrentPosition = async (trigger: HTMLButtonElement) => {
     if (!readPlaybackPosition) return;
     setPositionError(null);
     setReadingPosition(true);
@@ -189,7 +193,7 @@ function FeedbackForm({
       const marker = formatTimestamp(Math.floor(seconds));
       setTimeMarker(marker);
       saveDraft({ timeMarker: marker, content });
-      focusFeedback();
+      focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 시점을 직접 입력해 주세요.");
     } finally {
@@ -202,7 +206,7 @@ function FeedbackForm({
     const marker = parseMarker(timeMarker);
     return marker && marker.end === null ? marker.start : null;
   })();
-  const fillRangeEnd = async () => {
+  const fillRangeEnd = async (trigger: HTMLButtonElement) => {
     if (!readPlaybackPosition || rangeStart === null) return;
     setPositionError(null);
     setReadingPosition(true);
@@ -220,7 +224,7 @@ function FeedbackForm({
       const marker = `${formatTimestamp(rangeStart)}${TIME_RANGE_SEPARATOR}${formatTimestamp(end)}`;
       setTimeMarker(marker);
       saveDraft({ timeMarker: marker, content });
-      focusFeedback();
+      focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 끝 시점을 직접 입력해 주세요.");
     } finally {
@@ -262,12 +266,12 @@ function FeedbackForm({
     return () => window.removeEventListener("keydown", handle);
   }, [canMark]);
 
-  const pickMark = (seconds: number) => {
+  const pickMark = (seconds: number, trigger: HTMLButtonElement) => {
     const marker = formatTimestamp(seconds);
     setTimeMarker(marker);
     saveDraft({ timeMarker: marker, content });
     onSeek?.(seconds);
-    focusFeedback();
+    focusFeedback(trigger);
   };
 
   return (
@@ -301,7 +305,7 @@ function FeedbackForm({
               <span className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={fillCurrentPosition}
+                  onClick={(event) => void fillCurrentPosition(event.currentTarget)}
                   disabled={!draft.loaded || isPending || readingPosition}
                   className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                 >
@@ -310,7 +314,7 @@ function FeedbackForm({
                 {rangeStart !== null ? (
                   <button
                     type="button"
-                    onClick={fillRangeEnd}
+                    onClick={(event) => void fillRangeEnd(event.currentTarget)}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
                     className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
@@ -382,7 +386,7 @@ function FeedbackForm({
                 <li key={seconds} className="inline-flex items-center rounded-sm bg-accent text-accent-foreground">
                   <button
                     type="button"
-                    onClick={() => pickMark(seconds)}
+                    onClick={(event) => pickMark(seconds, event.currentTarget)}
                     aria-label={`${formatTimestamp(seconds)} 시점으로 피드백 쓰기`}
                     className="inline-flex h-8 items-center px-2 font-mono touch:min-h-11 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
