@@ -53,7 +53,7 @@ interface ThreadListProps {
 
 function threadRowClass(twoLine: boolean) {
   return cn(
-    "flex flex-col gap-1 px-3.5 py-3 text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+    "flex flex-col gap-1 px-3.5 py-3 text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
     "md:flex-row md:items-center md:gap-3.5",
     twoLine ? "md:min-h-14 md:py-2" : "md:h-13 md:py-0",
   );
@@ -132,11 +132,11 @@ export function ThreadList({
                   "h-11 px-3 md:fine-hover:h-8",
                   isActive
                     ? "bg-primary font-medium text-primary-foreground"
-                    : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
+                    : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
                 )
                 : cn(
                   "h-7 gap-1.5 px-2.5 text-xs",
-                  isActive ? "bg-muted text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+                  isActive ? "bg-muted text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground",
                 ),
             )}
           >

@@ -24,6 +24,8 @@ import {
   type PlaybackStopHandle,
 } from "@/components/player/player-store";
 import { classifyMixsetMedia } from "@/lib/community-mixset-media";
+import { cn } from "@/lib/utils";
+import { PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { communityAuthorName, communityPreview, communityRowMeta, MIX_COLUMN, MIX_LINK, MIX_ROW } from "./CommunityPostRow";
 import { MixsetPlayer } from "./MixsetPlayer";
 
@@ -106,7 +108,7 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
   const buttonClass = "flex size-11 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-colors hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none md:fine-hover:size-9";
 
   return (
-    <li className={MIX_ROW}>
+    <li className={cn(MIX_ROW, PRESS_ROW_CLASS)}>
       {media?.kind === "link" ? (
         <button
           type="button"

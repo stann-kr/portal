@@ -183,7 +183,7 @@ export function QnaReplyEditForm({
                 setError(null);
                 router.refresh();
               }}
-              className="h-11 bg-muted px-2.5 text-ui text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+              className="h-11 px-2.5 text-ui bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
             >
               지금 내용으로 다시 고치기
             </button>

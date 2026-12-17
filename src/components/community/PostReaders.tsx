@@ -33,7 +33,7 @@ export function PostReadersToggle({
       aria-controls={POST_READERS_PANEL_ID}
       aria-label={`읽은 학생 ${summary.readers.length}명, 전체 ${total}명`}
       className={cn(
-        "-mx-1.5 inline-flex h-6 items-center gap-1 touch:min-h-11 touch:min-w-11 rounded-md px-1.5 text-ui text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "-mx-1.5 inline-flex h-6 items-center gap-1 touch:min-h-11 touch:min-w-11 rounded-md px-1.5 text-ui text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         open && "bg-muted",
       )}
     >

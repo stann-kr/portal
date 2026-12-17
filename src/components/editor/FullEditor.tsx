@@ -718,7 +718,7 @@ export function FullEditor({
           <button
             type="button"
             onClick={imageUpload.clearError}
-            className="bg-muted px-1.5 text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="px-1.5 bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             닫기
           </button>

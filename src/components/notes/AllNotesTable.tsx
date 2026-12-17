@@ -40,7 +40,7 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
           </thead>
           <tbody className="rows-alt">
             {!data ? <PendingNoteRows columns={5} /> : data.rows.map((row) => (
-              <tr key={row.id} className="relative transition-colors hover:bg-muted [&:nth-child(even)]:bg-row [&:nth-child(even)]:hover:bg-muted">
+              <tr key={row.id} className="press-row relative">
                 <td className="h-11 overflow-hidden pl-3.5 pr-2">
                   <Link
                     href={buildPrivateNoteHref(row.id, data.returnTo)}
@@ -60,13 +60,13 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
           </tbody>
         </table>
       </div>
-      <ul aria-label="노트 목록" className="flex flex-col @min-[750px]:hidden">
+      <ul aria-label="노트 목록" className="rows-alt flex flex-col @min-[750px]:hidden">
         {!data ? <PendingNoteCards all /> : data.rows.map((row) => (
-          <li key={row.id} className="even:bg-row">
+          <li key={row.id}>
             <Link
               href={buildPrivateNoteHref(row.id, data.returnTo)}
               aria-label={`${row.title}, ${row.studentLabel}${row.groupName ? "" : " 학생"}, ${row.kindLabel}, 수정 ${formatListUpdatedLabel(row, data.now)}, 학생 열람 ${row.viewedLabel ?? "아직 안 봄"}`}
-              className="flex flex-col gap-1 px-3.5 py-[11px] text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="press-row flex flex-col gap-1 px-3.5 py-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-md font-medium">{row.title}</span>

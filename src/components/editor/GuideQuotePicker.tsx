@@ -131,7 +131,7 @@ export function GuideQuotePicker({
                 setPage(null);
                 setPicked(null);
               }}
-              className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
             >
               <ChevronLeft className="size-5" strokeWidth={1.8} aria-hidden="true" />
               <span className="sr-only">페이지 목록</span>
@@ -174,7 +174,7 @@ export function GuideQuotePicker({
                 aria-current={item.id === pageId ? "page" : undefined}
                 onClick={() => openPage(item.id)}
                 className={cn(
-                  "flex min-h-12 w-full items-center rounded-md px-3 text-left text-base text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:px-2.5 md:text-ui",
+                  "press-row flex min-h-12 w-full items-center px-3 text-left text-base text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:px-2.5 md:text-ui",
                   item.id === pageId && "bg-muted font-medium text-foreground",
                 )}
               >

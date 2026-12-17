@@ -93,7 +93,7 @@ export function CollabEditorPending({
         <button
           type="button"
           onClick={collab.retrySeed}
-          className="ml-[22px] mt-1.5 inline-flex h-7 items-center self-start touch:min-h-11 touch:min-w-11 rounded-md bg-muted px-2.5 text-xs text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-[22px] mt-1.5 inline-flex h-7 items-center self-start touch:min-h-11 touch:min-w-11 px-2.5 text-xs transition-colors bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           다시 시도
         </button>

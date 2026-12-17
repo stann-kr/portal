@@ -38,7 +38,7 @@ export function NoteRevisionDetails({ noteId, revisionNumber, title }: {
       {failed ? (
         <div role="alert">
           저장된 내용을 불러오지 못했습니다.{" "}
-          <button type="button" className="bg-muted px-2 font-medium hover:bg-selected" onClick={() => { requested.current = false; void load(); }}>
+          <button type="button" className="px-2 font-medium bg-plate-key text-foreground hover:bg-plate-key-hi" onClick={() => { requested.current = false; void load(); }}>
             다시 시도
           </button>
         </div>

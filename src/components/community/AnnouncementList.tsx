@@ -62,7 +62,7 @@ function mergeEntries(posts: Post[], notices: PushNoticeRowData[], hasMorePosts:
 }
 
 const PIN_BUTTON_CLASS =
-  "h-11 shrink-0 rounded-touch px-3 text-body font-normal text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-7 md:rounded-md md:px-2.5 md:text-xs";
+  "h-11 shrink-0 rounded-touch px-3 text-body font-normal text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-7 md:rounded-md md:px-2.5 md:text-xs";
 
 export function AnnouncementList({
   posts,

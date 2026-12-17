@@ -13,7 +13,7 @@ const REBASE_MESSAGES: Record<NonNullable<CollabDocumentState["rebaseNotice"]>, 
 };
 
 const ACTION_CLASS =
-  "inline-flex min-h-8 items-center rounded-md px-2.5 text-ui text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-8 items-center rounded-md px-2.5 text-ui text-foreground hover:bg-plate-key focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type NoticeSource = Pick<
   CollabDocumentState,

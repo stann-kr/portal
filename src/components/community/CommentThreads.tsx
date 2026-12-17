@@ -239,7 +239,7 @@ export function CommentThreads({
         })}
         aria-expanded={replyTarget?.sourceId === sourceId}
         aria-label={`${sourceName} ${kind}에 답글`}
-        className="-ml-2 h-11 rounded-touch fine-hover:-my-2.5 touch:min-w-11 px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:font-semibold aria-expanded:text-foreground motion-reduce:transition-none md:fine-hover:my-0 md:-ml-1.5 md:fine-hover:h-7 md:rounded-md md:px-1.5 md:text-xs md:hover:bg-muted md:aria-expanded:bg-muted md:aria-expanded:font-normal"
+        className="-ml-2 h-11 rounded-touch fine-hover:-my-2.5 touch:min-w-11 px-2 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:font-semibold aria-expanded:text-foreground motion-reduce:transition-none md:fine-hover:my-0 md:-ml-1.5 md:fine-hover:h-7 md:rounded-md md:px-1.5 md:text-xs md:hover:bg-plate-key md:aria-expanded:bg-muted md:aria-expanded:font-normal"
       >
         답글
       </button>
@@ -469,7 +469,7 @@ function CommentTimeMarker({ seconds, endSeconds, onSeek }: { seconds: number; e
       // 좁은 화면은 위아래로 터치 영역을 넓힌다.
       className={cn(
         chip,
-        "relative bg-accent text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden",
+        "relative bg-accent text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:after:hidden",
       )}
     >
       {label}

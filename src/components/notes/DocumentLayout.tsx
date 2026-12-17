@@ -57,7 +57,7 @@ export function NewNoteStrip({ returnTo, busy, status, spaceLabel, tools, trashH
             href={trashHref ?? "/dashboard"}
             prefetch={trashHref ? undefined : false}
             aria-label="휴지통"
-            className="-mr-2 inline-flex size-11 items-center justify-center gap-1.5 rounded-touch text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mr-0 md:fine-hover:h-8 md:w-auto md:rounded-md md:px-2.5"
+            className="-mr-2 inline-flex size-11 items-center justify-center gap-1.5 rounded-touch text-ui text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mr-0 md:fine-hover:h-8 md:w-auto md:rounded-md md:px-2.5"
           >
             <Trash2 className="size-[18px] md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
             <span className="hidden md:inline">휴지통</span>

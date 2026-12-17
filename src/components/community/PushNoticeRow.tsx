@@ -63,7 +63,8 @@ export function PushNoticeRow({ notice, onChanged }: { notice: PushNoticeRowData
   const unread = summary?.unread ?? [];
 
   return (
-    <li className="flex flex-col px-3.5">
+    // 접힌 알림 줄은 누르는 줄(press-row). 펼친 동안은 data-state=open이라 hover 톤을 빼고 안의 키만 남긴다.
+    <li className="press-row flex flex-col px-3.5" data-state={open ? "open" : undefined}>
       <button
         type="button"
         aria-expanded={open}

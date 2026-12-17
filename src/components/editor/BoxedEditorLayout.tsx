@@ -41,7 +41,7 @@ export function ToolbarButton({
       aria-pressed={active}
       className={cn(
         "inline-flex size-[30px] shrink-0 items-center justify-center rounded-md text-ui transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        active ? "bg-selected text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+        active ? "bg-selected text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground",
         disabled && "cursor-not-allowed opacity-40 hover:bg-transparent",
       )}
     >

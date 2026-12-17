@@ -44,7 +44,7 @@ export function communityPreview(contentHtml: string, length = 100): string {
   return Array.from(getSearchableDocumentText(contentHtml)).slice(0, length).join("");
 }
 
-const POST_ROW = "flex flex-col gap-1 px-3.5 py-3.5 text-foreground transition-colors duration-[var(--duration-fast)] [li:nth-child(even)>&]:bg-row hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:py-4";
+const POST_ROW = "flex flex-col gap-1 px-3.5 py-3.5 text-foreground transition-colors duration-[var(--duration-fast)] [li:nth-child(even)>&]:bg-row press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none md:py-4";
 
 export function AnnouncementRow({ href, title, meta, pinButton }: {
   href?: string;
@@ -53,7 +53,7 @@ export function AnnouncementRow({ href, title, meta, pinButton }: {
   pinButton?: ReactNode;
 }) {
   return (
-    <li className="flex items-center gap-2 pr-1.5 even:bg-row md:h-14 md:gap-2.5">
+    <li className="press-row flex items-center gap-2 pr-1.5 even:bg-row md:h-14 md:gap-2.5">
       <LayoutLink
         href={href}
         className={cn(

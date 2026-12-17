@@ -46,7 +46,7 @@ export function NoteDateField({
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none rounded-md px-1.5 py-0.5 text-md text-foreground transition-colors peer-hover:bg-muted peer-focus:outline-2 peer-focus:outline-ring peer-disabled:opacity-50 md:text-body"
+        className="pointer-events-none rounded-md px-1.5 py-0.5 text-md text-foreground transition-colors peer-hover:bg-plate-key peer-focus:outline-2 peer-focus:outline-ring peer-disabled:opacity-50 md:text-body"
       >
         {formatNoteLongDate(kstDayStart(value))}
       </span>
