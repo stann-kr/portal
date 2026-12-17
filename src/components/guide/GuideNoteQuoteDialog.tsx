@@ -152,9 +152,10 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
     }
   };
 
+  // 고르는 줄(패밀리룩): 동그란 라디오 대신 줄 전체가 칸이고, 고른 줄은 뒤집는다. 라디오는 읽기 프로그램·키보드용으로 남긴다.
   const rowClass =
-    "flex min-h-12 items-center gap-2.5 px-2 text-base even:bg-row md:min-h-11 md:text-ui";
-  const radioClass = "size-4 shrink-0 accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-3.5";
+    "group flex min-h-12 cursor-pointer items-center gap-2.5 px-3 text-base even:bg-row has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring md:min-h-11 md:text-ui";
+  const radioClass = "sr-only";
 
   return (
     <DialogContent dismissible={!busy} className="flex flex-col gap-[18px] md:max-w-[448px]">
@@ -238,7 +239,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
                     className={radioClass}
                   />
                   <span className="min-w-0 flex-1 truncate">{note.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground group-has-[:checked]:text-background/70">
                     {note.group && !isAdmin ? `그룹 · ${note.dateLabel}` : note.dateLabel}
                   </span>
                 </label>

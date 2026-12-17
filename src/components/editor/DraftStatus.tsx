@@ -224,7 +224,7 @@ function DraftRecoveryItem({
             {recoveryTime} · 이 기기에 최대 30일 보관
           </time>
           {recovery.isCurrent ? (
-            <span className="bg-warning-muted px-1.5 py-px text-[11px] font-medium text-warning">
+            <span className="bg-warning-muted px-1.5 py-px text-xs font-medium text-warning">
               현재 화면본
             </span>
           ) : null}

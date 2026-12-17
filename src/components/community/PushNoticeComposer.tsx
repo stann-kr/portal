@@ -13,6 +13,9 @@ import { listPushNoticeStudents, sendPushNotice } from "@/lib/actions/pushNotice
 import { createCreationOperationId } from "@/lib/creation-operation";
 import { cn } from "@/lib/utils";
 
+const RECIPIENT_KEY =
+  "group flex h-11 cursor-pointer items-center gap-2 bg-muted px-3.5 text-body text-secondary-foreground has-[:checked]:bg-foreground has-[:checked]:font-medium has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 md:h-8 md:text-ui";
+
 type Student = { id: string; name: string };
 
 export function PushNoticeComposer({
@@ -92,15 +95,18 @@ export function PushNoticeComposer({
           ) : null}
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0" disabled={isPending}>
             <legend className="pb-2 text-ui font-medium text-foreground">받는 사람</legend>
-            <label className="flex h-11 items-center gap-2 text-body md:h-8">
-              <input type="radio" name="push-notice-to" checked={mode === "all"} onChange={() => setMode("all")} className="accent-foreground" />
-              수강 중인 학생 전체
-              <span className="font-mono text-xs text-muted-foreground">{students ? `${students.length}명` : ""}</span>
-            </label>
-            <label className="flex h-11 items-center gap-2 text-body md:h-8">
-              <input type="radio" name="push-notice-to" checked={mode === "pick"} onChange={() => setMode("pick")} className="accent-foreground" />
-              고르기
-            </label>
+            {/* 받는 사람: 동그란 라디오 대신 두 칸 키, 고른 칸을 뒤집는다(라디오는 읽기 프로그램·키보드용으로 남긴다). */}
+            <div className="flex gap-0.5">
+              <label className={RECIPIENT_KEY}>
+                <input type="radio" name="push-notice-to" checked={mode === "all"} onChange={() => setMode("all")} className="sr-only" />
+                수강 중인 학생 전체
+                <span className="font-mono text-xs text-muted-foreground group-has-[:checked]:text-background/70">{students ? `${students.length}명` : ""}</span>
+              </label>
+              <label className={RECIPIENT_KEY}>
+                <input type="radio" name="push-notice-to" checked={mode === "pick"} onChange={() => setMode("pick")} className="sr-only" />
+                고르기
+              </label>
+            </div>
             {mode === "pick" ? (
               <div className="ml-6 flex max-h-56 flex-col overflow-y-auto">
                 {loadError ? <p role="alert" className="text-ui text-destructive">{loadError}</p> : null}

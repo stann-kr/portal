@@ -21,7 +21,7 @@ export function buildPrivateNoteHref(noteId: string, returnTo: string): string {
 /** 그룹 노트 행의 작은 "그룹" 표시. 화면 읽기 프로그램에는 그룹 이름까지 읽힌다. */
 export function GroupNoteBadge({ groupName }: { groupName: string }) {
   return (
-    <span className="inline-flex h-[18px] shrink-0 items-center bg-muted px-1 text-[11px] leading-none text-secondary-foreground">
+    <span className="inline-flex h-[18px] shrink-0 items-center bg-muted px-1 text-xs leading-none text-secondary-foreground">
       <span aria-hidden="true">그룹</span>
       <span className="sr-only">{formatGroupLabel(groupName)} 노트</span>
     </span>

@@ -789,10 +789,9 @@
   bottom: 100%;
   left: -1px;
   padding: 1px 6px;
-  border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0;
   background: var(--collab-color);
   color: var(--color-highlight-foreground);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
   white-space: nowrap;

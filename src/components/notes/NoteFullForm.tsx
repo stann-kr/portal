@@ -127,16 +127,17 @@ export function NoteFullForm({
             ) : null,
             renderExtraProperties: ({ noteId }) => (group && !noteId ? (
               <NoteProperty icon={FolderOpen} label="저장 위치" tall>
-                <div role="radiogroup" aria-label="저장 위치" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {/* 동그란 라디오 대신 두 칸 키, 고른 칸을 뒤집는다(라디오는 읽기 프로그램·키보드용으로 남긴다). */}
+                <div role="radiogroup" aria-label="저장 위치" className="flex flex-wrap items-center gap-0.5">
                   {([["personal", personalLabel], ["group", `${formatGroupLabel(group.name)} 노트`]] as const).map(([value, label]) => (
-                    <label key={value} className="inline-flex min-h-11 cursor-pointer items-center gap-2 md:fine-hover:min-h-8">
+                    <label key={value} className="inline-flex min-h-11 cursor-pointer items-center bg-muted px-3 text-secondary-foreground has-[:checked]:bg-foreground has-[:checked]:font-medium has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring md:fine-hover:min-h-8">
                       <input
                         type="radio"
                         name="note-location"
                         value={value}
                         checked={location === value}
                         onChange={() => setLocation(value)}
-                        className="size-4 accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="sr-only"
                       />
                       {label}
                     </label>
