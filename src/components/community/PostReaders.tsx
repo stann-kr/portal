@@ -55,7 +55,7 @@ function UnreadNames({ unread }: { unread: UnreadRow[] }) {
           {index > 0 ? ", " : null}
           {student.name}
           {student.pushOff ? (
-            <span className="ml-1 inline-flex h-5 items-center rounded-sm bg-muted px-1.5 align-[1px] text-[11px] text-secondary-foreground">
+            <span className="ml-1 inline-flex h-5 items-center rounded-sm bg-muted px-1.5 align-[1px] text-xs text-secondary-foreground">
               알림 꺼짐
             </span>
           ) : null}

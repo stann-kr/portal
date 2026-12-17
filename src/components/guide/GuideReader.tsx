@@ -305,7 +305,7 @@ export function GuideReader({
       </div>
 
       {notice ? (
-        <p role="status" className="rounded-touch bg-success-muted px-3.5 py-2.5 text-ui text-success">{notice}</p>
+        <p role="status" className="bg-muted px-3.5 py-2.5 text-ui text-foreground">{notice}</p>
       ) : null}
 
       <GuideQuestions

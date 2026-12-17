@@ -139,7 +139,7 @@ export function MixsetFeedbackCard({ post, returnTo = "/community" }: MixsetFeed
           </button>
         </>
       ) : (
-        <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground md:size-9">
+        <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center bg-muted text-muted-foreground md:size-9">
           <Music2 className="size-4" strokeWidth={1.6} />
         </span>
       )}

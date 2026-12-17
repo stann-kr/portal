@@ -129,8 +129,9 @@ function markdownImageAlt(value: string): string {
 
 const ICON = "size-4";
 
+/** 도구 묶음 사이: 선 대신 8px 틈(패밀리룩은 묶음을 선으로 나누지 않는다). */
 function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />;
+  return <span aria-hidden="true" className="w-2 shrink-0" />;
 }
 
 /** 선택 영역 위에 떠 있는 서식 메뉴(NoteDoc 보드): 먹색 면, 28px 칸. 누르는 동안 본문 선택을 유지한다. */
@@ -817,7 +818,7 @@ export function FullEditor({
             >
               H
             </BubbleButton>
-            <span aria-hidden="true" className="mx-1 h-4 w-px bg-primary-foreground/20" />
+            <span aria-hidden="true" className="w-1.5 shrink-0" />
             <BubbleButton
               onClick={() => openInsertPanel("link")}
               active={toolbarState?.link}

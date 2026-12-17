@@ -108,8 +108,8 @@ export function ChannelLoading() {
     <div className="flex min-w-0 flex-col gap-2">
       <span className="text-body font-medium text-secondary-foreground md:text-ui">채널</span>
       <div className="flex h-11 items-center gap-2 md:fine-hover:h-[30px]">
-        <SkeletonBlock className="h-full w-20 rounded-full" />
-        <SkeletonBlock className="h-full w-16 rounded-full" />
+        <SkeletonBlock className="h-full w-20" />
+        <SkeletonBlock className="h-full w-16" />
       </div>
     </div>
   );

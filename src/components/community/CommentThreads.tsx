@@ -280,7 +280,7 @@ export function CommentThreads({
         return (
           <li key={reply.id} id={`comment-${reply.id}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-2.5">
             <div className="flex gap-2.5">
-              <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", avatarTone(reply))}>
+              <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", avatarTone(reply))}>
                 {initialOf(name)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-ui">

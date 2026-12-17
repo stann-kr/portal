@@ -568,7 +568,7 @@ export function CommentForm({
         ) : null}
       </p>
       {showResult && state.error && !orphan && <p id={errorId} role="alert" className="text-ui text-destructive">{state.error}</p>}
-      {showResult && state.success && !isReply && <p role="status" className="text-xs text-success">댓글이 저장되었습니다.</p>}
+      {showResult && state.success && !isReply && <p role="status" className="text-xs text-secondary-foreground">댓글이 저장되었습니다.</p>}
       <DraftStatus
         {...draft}
         quiet

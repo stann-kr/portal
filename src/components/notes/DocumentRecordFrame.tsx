@@ -207,7 +207,7 @@ export function TrashRecordItem({
       <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {meta}
         {badge ? (
-          <span className="inline-flex h-5 items-center bg-muted px-1.5 text-[11px] font-medium text-secondary-foreground">{badge}</span>
+          <span className="inline-flex h-5 items-center bg-muted px-1.5 text-xs font-medium text-secondary-foreground">{badge}</span>
         ) : null}
       </span>
     </>

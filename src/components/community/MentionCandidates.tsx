@@ -85,7 +85,7 @@ export function MentionCandidateList({
               aria-hidden="true"
               className={cn(
                 "flex shrink-0 items-center justify-center rounded-full bg-selected font-semibold text-secondary-foreground",
-                responsive ? "size-7 text-xs md:size-6 md:text-[11px]" : "size-6 text-[11px]",
+                responsive ? "size-7 text-xs md:size-6" : "size-6 text-xs",
               )}
             >
               {initialOf(candidate.name)}

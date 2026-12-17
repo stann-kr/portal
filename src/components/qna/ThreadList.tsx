@@ -267,7 +267,7 @@ export function ThreadList({
                     ) : null}
                     {isAdmin ? (
                       <span className="hidden text-xs text-muted-foreground md:block">
-                        {student} / <span className="font-mono">{date}</span>
+                        {student} · <span className="font-mono">{date}</span>
                       </span>
                     ) : null}
                   </span>

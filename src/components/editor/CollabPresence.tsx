@@ -61,9 +61,9 @@ export function CollabPresence({ awareness, className }: { awareness: Awareness 
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-ui text-muted-foreground", className)} title={label}>
       <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="inline-flex items-center -space-x-1">
+      <span aria-hidden="true" className="inline-flex items-center gap-0.5">
         {collaborators.slice(0, 3).map((person) => (
-          <span key={person.key} className={cn("size-2.5 rounded-full ring-2 ring-background", DOT_CLASS[person.colorIndex])} />
+          <span key={person.key} className={cn("size-2 shrink-0", DOT_CLASS[person.colorIndex])} />
         ))}
       </span>
       <span aria-hidden="true" className="truncate">

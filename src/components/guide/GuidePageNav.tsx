@@ -73,7 +73,7 @@ export function GuidePageNav({
       {!canManage ? (
         <ActiveTabRow active={currentId} label="가이드 페이지" className="-mx-5 overflow-x-auto px-5 @min-[748px]/guide:hidden">
           <ul className="flex gap-2 pb-1">
-            {pending ? <SkeletonRows className="flex h-11 shrink-0 items-center rounded-touch border border-border px-3.5"><SkeletonText className="w-16" /></SkeletonRows> : null}
+            {pending ? <SkeletonRows className="flex h-11 shrink-0 items-center bg-muted px-3.5"><SkeletonText className="w-16" /></SkeletonRows> : null}
             {order.map((page) => (
               <li key={page.id} className="shrink-0">
                 <Link
@@ -113,7 +113,7 @@ export function GuidePageNav({
             expanded ? "flex" : "hidden",
           )}
         >
-          <p className="hidden px-2 text-xs font-medium text-muted-foreground @min-[748px]/guide:block">가이드</p>
+          <p className="hidden px-2 text-xs font-medium tracking-[0.04em] text-muted-foreground @min-[748px]/guide:block">가이드</p>
           <ol className="flex flex-col gap-0.5" aria-busy={isPending}>
             {pending ? <SkeletonRows count={5} className="flex min-h-8 items-center px-2 text-ui touch:min-h-11" /> : null}
             {order.map((page, index) => (
@@ -123,8 +123,9 @@ export function GuidePageNav({
                   aria-current={page.id === currentId ? "page" : undefined}
                   className={cn(
                     "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-ui touch:min-h-11 touch:leading-8 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    // 지금 읽는 페이지: 사이드바 현재 위치와 같은 키 톤 + 왼쪽 2px 빨강 막대.
                     page.id === currentId
-                      ? "bg-selected font-medium text-foreground"
+                      ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
                       : "text-secondary-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
