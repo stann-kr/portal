@@ -21,6 +21,8 @@ import { formatNoteUpdated } from "@/components/notes/note-display";
 import { useLiveCollabNote } from "@/components/notes/useLiveCollabNote";
 import { UnifiedItemTypeBadge } from "@/components/ui/unified-item-type";
 import { useSlidePanelHeaderSlots } from "./SlidePanel";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { RichTextContent } from "@/components/editor/RichTextContent";
 
 type LoadedNote = NonNullable<Awaited<ReturnType<typeof getPrivateNote>>>;
 
@@ -134,6 +136,8 @@ export function UnifiedNoteDetail({
 }) {
   const noteId = item.id;
   const preview = typeof item.metadata.preview === "string" ? item.metadata.preview : null;
+  const tab = useTabLocation();
+  const savedPreview = Boolean(tab && viewer?.role === "admin");
   const [body, setBody] = useState<NoteBodyState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // 패널에서 저장한 시각. 저장 결과에는 서버 수정 시각이 없어 "수정" 줄은 이 시각으로 맞춘다.
@@ -172,7 +176,7 @@ export function UnifiedNoteDetail({
 
   const fullPageHref = `/dashboard/notes/${encodeURIComponent(noteId)}?returnTo=${encodeURIComponent(returnTo)}`;
   // 쓰기 권한은 서버가 노트 규칙(개인: 그 학생 본인·관리자 — Stann이 만든 노트도(2026-11-23), 그룹: 관리자·지금 멤버)으로 정한 값을 따른다.
-  const canEdit = body.status === "ready" && Boolean(viewer && body.note.access === "write");
+  const canEdit = !savedPreview && body.status === "ready" && Boolean(viewer && body.note.access === "write");
   const updatedLabel = body.status === "ready"
     ? savedAt !== null ? formatNoteUpdated(savedAt, savedAt) : formatNoteUpdated(body.note.updatedAt, body.loadedAt)
     : null;
@@ -201,7 +205,16 @@ export function UnifiedNoteDetail({
   return (
     <div className="flex flex-col gap-5">
       {body.status === "ready" ? (
-        canEdit && viewer ? (
+        savedPreview ? (
+          <div className="flex flex-col gap-4">
+            <h2 className="break-words text-2xl font-semibold">{body.note.title}</h2>
+            <dl>
+              <MetaRow label="날짜" value={formatDetailDate(noteDateKey(body.note))} />
+              {body.note.authorName ? <MetaRow label="작성자" value={body.note.authorName} /> : null}
+            </dl>
+            <RichTextContent html={body.note.contentHtml} />
+          </div>
+        ) : canEdit && viewer ? (
           <NoteEditorForm
             note={{
               id: body.note.id,

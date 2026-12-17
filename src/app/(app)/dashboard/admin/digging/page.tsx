@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 관리자 디깅(캔버스 FlowGaps1123 ②). 사이드바 "디깅"이 이 화면을 연다.
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트 수와
@@ -92,6 +93,8 @@ export default async function AdminDiggingPage({
   const weekStart = toKstDateInputValue(new Date(Date.parse(`${today}T00:00:00+09:00`) - 6 * DAY_MS));
   const weekTracks = days.filter((day) => day.dugOn >= weekStart).reduce((sum, day) => sum + day.trackCount, 0);
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/admin/digging"
+      title="디깅" skeleton="digging-list" readAt={getRequestNow()} params={params}>
     <ActivityLayout kind="digging" data={{ students, selectedStudentId, selectedLabel, totals: [waiting.length, weekTracks, days.length] }}>
       <MobileTopBar title="디깅" />
       {/* 학생이 트랙·플레이리스트를 넣거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
@@ -114,5 +117,6 @@ export default async function AdminDiggingPage({
         )}
       </ActivitySection>
     </ActivityLayout>
+    </WorkPage>
   );
 }

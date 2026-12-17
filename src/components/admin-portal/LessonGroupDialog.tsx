@@ -9,7 +9,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Trash2 } from "lucide-react";
 import {
   Dialog,
@@ -49,7 +49,7 @@ export function LessonGroupDialog({
   /** 해제하면 창을 연 그룹 줄이 사라지므로 창을 닫은 뒤 초점을 둘 곳으로 옮긴다. */
   focusAfterDissolve?: () => void;
 }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [name, setName] = useState(group?.name ?? "");
   const [memberIds, setMemberIds] = useState<string[]>(group?.memberIds ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +94,7 @@ export function LessonGroupDialog({
         dissolved.current = dissolving;
         onDone?.(typeof doneMessage === "function" ? doneMessage(result) : doneMessage);
         onOpenChange(false);
-        router.refresh();
+        refresh();
       } catch {
         setError("저장 결과를 확인하지 못했습니다. 목록을 새로 고친 뒤 다시 시도해 주세요.");
       }

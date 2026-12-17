@@ -10,6 +10,8 @@ export const TabLocationContext = createContext<{
   active: boolean;
   visit?: number;
   visible?: boolean;
+  split?: boolean;
+  updateHref?: (href: string, mode: "push" | "replace") => void;
   isCurrent: () => boolean;
   requestRefresh?: () => void;
   activate?: () => void;

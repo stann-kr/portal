@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import * as schema from "@/db/schema";
 import type { AuthSession } from "@/lib/auth-guard";
 import {
   assignments,
@@ -64,9 +66,18 @@ after(() => {
   mock.restoreAll();
 });
 
-async function setupDatabase(context: TestContext): Promise<PortalTestDb> {
+async function setupDatabase(context: TestContext, executedSql?: string[]): Promise<PortalTestDb> {
   const isolated = await createIsolatedPortalD1();
-  activeDb = isolated.db;
+  activeDb = executedSql ? drizzle(new Proxy(isolated.binding, {
+    get(target, property, receiver) {
+      if (property === "prepare") return (query: string) => {
+        executedSql.push(query);
+        return target.prepare(query);
+      };
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }), { schema }) : isolated.db;
   activeSession = createSession("admin-1", "admin");
   context.after(async () => {
     activeDb = null;
@@ -82,6 +93,49 @@ async function setupDatabase(context: TestContext): Promise<PortalTestDb> {
 
 const at = (iso: string) => new Date(iso);
 const RANGE = { start: "2026-10-01", end: "2026-12-31" };
+
+test("관리자 작업 일정은 종료 그룹의 다른 학생을 읽지 않고 KST 기간과 조회 전용 계약을 지킨다", async (context) => {
+  const executedSql: string[] = [];
+  const db = await setupDatabase(context, executedSql);
+  const start = "2026-12-17T15:00:00.000Z";
+  const end = "2026-12-18T14:59:59.999Z";
+  await db.insert(schema.lessonGroups).values({ id: "ended-group", name: "종료 그룹", dissolvedAt: at(start) });
+  await db.insert(schema.lessonGroupMembers).values([
+    { groupId: "ended-group", studentId: "student-1" },
+    { groupId: "ended-group", studentId: "student-2" },
+  ]);
+  await db.insert(lessons).values([
+    { id: "before", studentId: "student-1", scheduledAt: at("2026-12-17T14:59:59.000Z") },
+    { id: "midnight", studentId: "student-1", scheduledAt: at(start) },
+    { id: "last-in-day", studentId: "student-1", scheduledAt: at("2026-12-18T14:59:59.000Z") },
+    { id: "after", studentId: "student-1", scheduledAt: at("2026-12-18T15:00:00.000Z") },
+    { id: "other-student", studentId: "student-2", scheduledAt: at(start) },
+  ]);
+  let externalRequests = 0;
+  context.mock.method(globalThis, "fetch", async () => {
+    externalRequests += 1;
+    throw new Error("작업 일정에서는 외부 요청을 보내지 않는다.");
+  });
+  const result = await unifiedActions.getWorkScheduleForStudent("student-1", { start, end });
+  assert.deepEqual(result.items.map((item) => item.id).sort(), ["last-in-day", "midnight"]);
+  assert.ok(result.items.every((item) => item.space.studentId === "student-1" && item.source.kind === "PORTAL"));
+  assert.equal(result.start, start);
+  assert.equal(result.end, end);
+  assert.equal(externalRequests, 0);
+  assert.equal(executedSql.some((statement) => /\blesson_group_members\b|\b(?:insert|update|delete|replace)\b/iu.test(statement)), false);
+  const lessonsSql = executedSql.filter((statement) => /\bfrom\s+"?lessons"?/iu.test(statement));
+  assert.ok(lessonsSql.length);
+  for (const query of lessonsSql) {
+    assert.match(query, />=/u);
+    assert.match(query, /<=/u);
+  }
+
+  activeSession = createSession("student-2", "student");
+  await assert.rejects(() => unifiedActions.getWorkScheduleForStudent("student-1", { start, end }));
+  activeSession = createSession("admin-1", "admin");
+  await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: at(start) }).where(eq(profiles.id, "student-1"));
+  await assert.rejects(() => unifiedActions.getWorkScheduleForStudent("student-1", { start, end }));
+});
 
 test("전체 학생 일정은 활성 학생 항목을 섞어 돌려주고 학생 칩용 space와 기간·권한을 지킨다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context);

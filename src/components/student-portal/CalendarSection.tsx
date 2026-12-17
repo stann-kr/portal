@@ -44,7 +44,8 @@ import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar"
 import { buildNoteCreateHref } from "@/lib/note-create-route";
 import { buildAdminStudentDetailHref, buildStudentDiggingBoardHref } from "@/lib/student-space-routes";
 import { ALL_STUDENTS_SCOPE } from "@/lib/admin-schedule-scope";
-import type { WorkspaceLocation } from "@/lib/portal-location";
+import { parseCalendarDateParam, type WorkspaceLocation } from "@/lib/portal-location";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import {
   resolveCalendarPreset,
   resolveCalendarTab,
@@ -200,6 +201,15 @@ export function CalendarSection({
   allNotesHref,
   scopeNotice,
 }: CalendarSectionProps) {
+  const work = useTabLocation();
+  const workHref = work?.href;
+  const updateHref = work?.updateHref;
+  const locationUrl = () => new URL(workHref ?? window.location.href, window.location.origin);
+  const writeLocation = (url: URL, mode: "push" | "replace") => {
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    if (updateHref) updateHref(href, mode);
+    else window.history[mode === "push" ? "pushState" : "replaceState"](null, "", href);
+  };
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   // 불러온 컬럼은 어느 학생 것인지 함께 둔다. 지금 학생 본인의 스페이스가 아니면 렌더에서 빈 목록으로 본다.
   const [loadedDiggingColumns, setLoadedDiggingColumns] = useState<{
@@ -233,9 +243,9 @@ export function CalendarSection({
   // 관리자 "전체 학생": 항목의 학생은 item.space.studentId가 정하고, 만들 때는 학생을 먼저 고른다.
   const allStudents = workspaceRole === "admin" && studentChoices !== undefined;
   const workspaceSection = isStudentWorkspace ? "workspace" : "schedule";
-  const workspaceReturnTo = isStudentWorkspace
+  const workspaceReturnTo = workHref?.split("#", 1)[0] ?? (isStudentWorkspace
     ? `/dashboard/student?section=${workspaceSection}&view=${encodeURIComponent(activeTab)}`
-    : `/dashboard/admin?section=${workspaceSection}&view=${encodeURIComponent(activeTab)}&student=${encodeURIComponent(allStudents ? ALL_STUDENTS_SCOPE : studentId)}`;
+    : `/dashboard/admin?section=${workspaceSection}&view=${encodeURIComponent(activeTab)}&student=${encodeURIComponent(allStudents ? ALL_STUDENTS_SCOPE : studentId)}`);
   const hasSingleNoteTarget = workspaceRole === "student" || (!allStudents && studentId.trim().length > 0);
   const hasNoteTarget = hasSingleNoteTarget || (allStudents && (studentChoices?.length ?? 0) > 0);
   const noteListHref = allStudents
@@ -279,7 +289,13 @@ export function CalendarSection({
   // URL이 없을 때만 기기의 직전 탭을 복원하고 history 이동을 구독한다.
   useEffect(() => {
     const restore = () => {
-      const params = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams(workHref?.split("#", 1)[0]?.split("?")[1] ?? window.location.search);
+      if (workHref) {
+        const date = parseCalendarDateParam(params.get("date"));
+        if (date) setSelectedDate(date);
+        const grid = params.get("grid");
+        if (grid === "week" || grid === "month") setCalendarView(grid === "week" ? "timeGridWeek" : "dayGridMonth");
+      }
       const fromUrl = params.get("view");
       const resolvedFromUrl = resolveCalendarTab(fromUrl, workspaceRole);
       const section = params.get("section");
@@ -305,7 +321,7 @@ export function CalendarSection({
       }
       setActiveTab(restored);
 
-      if (isActive && (section === "workspace" || section === "schedule")) {
+      if (!workHref && isActive && (section === "workspace" || section === "schedule")) {
         const url = new URL(window.location.href);
         url.searchParams.set("view", restored);
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
@@ -313,14 +329,15 @@ export function CalendarSection({
     };
 
     restore();
+    if (workHref) return;
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [calendarTabStorageKey, isActive, workspaceRole, workspaceSection]);
+  }, [calendarTabStorageKey, isActive, workHref, workspaceRole, workspaceSection]);
 
   // 탭 변경 시 영속화
-  const handleTabChange = (value: string) => {
+  const handleTabChange = (value: string, grid?: "month" | "week") => {
     const nextTab = resolveCalendarTab(value, workspaceRole);
-    if (nextTab === activeTab) return;
+    if (nextTab === activeTab && !grid) return;
     setActiveTab(nextTab);
     try {
       assertAccountOwnerMayPersist(localStorage, actorId);
@@ -328,7 +345,8 @@ export function CalendarSection({
     } catch {
       /* localStorage 접근 불가 환경 무시 */
     }
-    const url = new URL(window.location.href);
+    const url = locationUrl();
+    if (grid && work) url.searchParams.set("grid", grid);
     url.searchParams.set("section", workspaceSection);
     url.searchParams.set("view", nextTab);
     if (nextTab !== "calendar") {
@@ -339,16 +357,26 @@ export function CalendarSection({
       setAllItemsInitialType(null);
       url.searchParams.delete("type");
     }
-    window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    writeLocation(url, "push");
   };
 
   const handleSegmentChange = (value: string) => {
     if (value === "month" || value === "week") {
       setCalendarView(value === "week" ? "timeGridWeek" : "dayGridMonth");
-      handleTabChange("calendar");
+      handleTabChange("calendar", value);
       return;
     }
     handleTabChange(value);
+  };
+
+  const handleDateChange = (date: string) => {
+    if (date === selectedDate) return;
+    setSelectedDate(date);
+    if (!work || !parseCalendarDateParam(date)) return;
+    const url = locationUrl();
+    url.searchParams.set("date", date);
+    url.searchParams.delete("item");
+    writeLocation(url, "push");
   };
 
   // 마운트 시 1회 digging columns 패치
@@ -397,9 +425,9 @@ export function CalendarSection({
 
   const clearPreset = () => {
     setCalendarPreset(null);
-    const url = new URL(window.location.href);
+    const url = locationUrl();
     url.searchParams.delete("preset");
-    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    writeLocation(url, "replace");
   };
 
   const toggleType = (type: UnifiedItemType) => {
@@ -432,7 +460,7 @@ export function CalendarSection({
   return (
     // 1280px 이상: [캘린더 flex 999 1 560px][상세 패널 flex 1 1 440px](캔버스 Calendar 보드). 패널이 열리면 캘린더 폭이
     // 줄고 UnifiedCalendar의 ResizeObserver가 달력을 다시 잰다. 그보다 좁으면 패널 자리를 쓰지 않고 모달(서랍·시트)로 연다.
-    <SlidePanelDock enabled={dockable} className="flex min-h-full flex-col xl:flex-row xl:items-start" aria-busy={loading}>
+    <SlidePanelDock enabled={dockable || Boolean(work)} data-work-calendar-dock={work ? "" : undefined} className="flex min-h-full flex-col xl:flex-row xl:items-start" aria-busy={loading}>
       <div className="flex min-w-0 flex-col md:flex-[999_1_560px]">
         <CalendarTabs segmentValue={segmentValue} handleSegmentChange={handleSegmentChange} isCalendarFamily={isCalendarFamily}>
           {isCalendarFamily ? (
@@ -514,9 +542,10 @@ export function CalendarSection({
               >
                 <UnifiedCalendar
                   isActive={isActive && activeTab === "calendar"}
+                  retainPreview={Boolean(work)}
                   items={unifiedItems}
                   selectedDate={selectedDate}
-                  onSelectedDateChange={setSelectedDate}
+                  onSelectedDateChange={handleDateChange}
                   initialItemKey={initialCalendarItemKey}
                   view={effectiveCalendarView}
                   visibleTypes={visibleTypes}
@@ -540,7 +569,7 @@ export function CalendarSection({
                 <DailyListView
                   items={unifiedItems}
                   selectedDate={selectedDate}
-                  onSelectedDateChange={setSelectedDate}
+                  onSelectedDateChange={handleDateChange}
                   onVisibleRangeChange={onVisibleRangeChange}
                   quickCreate={quickCreate}
                   visibleTypes={visibleTypes}
@@ -572,9 +601,9 @@ export function CalendarSection({
                   onItemRemoved={onRemoveItem}
                   onInitialTypeCleared={() => {
                     setAllItemsInitialType(null);
-                    const url = new URL(window.location.href);
+                    const url = locationUrl();
                     url.searchParams.delete("type");
-                    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+                    writeLocation(url, "replace");
                   }}
                 />
               </TabsContent>

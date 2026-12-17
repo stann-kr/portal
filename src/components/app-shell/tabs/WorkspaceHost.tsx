@@ -55,6 +55,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const pendingParking = useRef<{ entry: WorkRoute; token: symbol } | null>(null);
   const parkingApproved = useRef<TabId | null>(null);
   const serial = useRef(0);
+  const rosterReadAt = useRef(0);
   const identities = useRef(new Map<string, TabId>());
   const focusTarget = useRef<string | null>(null);
   const claimFocus = useCallback((id: TabId) => {
@@ -109,13 +110,30 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         !sameWorkPath(url.pathname, entry.pathname) || (closingPath.current && resourceAt(closingPath.current) === resource && sameWorkPath(closingPath.current.split("?")[0]!, entry.pathname)) ||
         (entry.kind === "note" && entry.data.note.id === secondaryId)) return () => {};
     const existing = from.state.tabs.find((tab) => tab.resource === resource);
+    let enrolled: Set<string> | null = null;
+    if (entry.kind === "page" && entry.activeStudentIds && entry.readAt >= rosterReadAt.current) {
+      enrolled = new Set(entry.activeStudentIds);
+      rosterReadAt.current = entry.readAt;
+    }
+    const invalid = from.state.tabs.filter((tab) => {
+      const student = tab.resource.startsWith("student:") ? tab.resource.slice("student:".length)
+        : tab.entry?.kind === "page" ? tab.entry.studentId : undefined;
+      if (student && (resource === `archived-student:${student}` || (enrolled && !enrolled.has(student)))) return true;
+      return resource.startsWith("student:") && tab.resource === `archived-${resource}`;
+    });
+    const removed = new Set(invalid.map(({ id }) => id));
+    for (const tab of invalid) identities.current.delete(tab.resource);
+    if (removed.size) {
+      setState((previous) => ({ ...previous, tabs: previous.tabs.filter((tab) => !removed.has(tab.id)) }));
+      setPair((previous) => previous?.some((id) => removed.has(id)) ? null : previous);
+    }
     const release = () => {
       if (pendingParking.current?.token === token) pendingParking.current = null;
       setAttached((previous) => previous?.token === token ? null : previous);
     };
-    const retained = from.state.tabs.filter((tab) => tab.entry !== null);
+    const retained = from.state.tabs.filter((tab) => tab.entry !== null && !removed.has(tab.id));
     const needsRoom = retained.length >= RETAINED_TAB_LIMIT && (!existing || existing.parked);
-    const full = !existing && from.state.tabs.length >= OPEN_TAB_LIMIT;
+    const full = !existing && from.state.tabs.length - removed.size >= OPEN_TAB_LIMIT;
     const options = needsRoom && !full ? retained.filter((tab) => !tab.pinned && !from.pair?.includes(tab.id) &&
       (tab.resource === "guide" || tab.resource === "community" || tab.resource === "qna") && from.canPark(tab))
       .sort((a, b) => a.visited - b.visited) : [];
@@ -277,6 +295,30 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       return { ...previous, tabs: previous.tabs.map((item) => item === tab ? { ...tab, title } : item) };
     });
   }, []);
+  const updateHref = useCallback((id: TabId, href: string, mode: "push" | "replace") => {
+    const from = current.current.state;
+    const tab = from.tabs.find((item) => item.id === id);
+    const target = new URL(href, window.location.href);
+    if (!tab || tab.href === href || target.origin !== window.location.origin || resourceAt(href) !== tab.resource) return;
+    const ownsAddress = from.active === id && resourceAt(window.location.pathname + window.location.search) === tab.resource;
+    setState((previous) => ({
+      ...previous,
+      tabs: previous.tabs.map((item) => {
+        if (item.id !== id) return item;
+        const history = mode === "replace" && item.history ? {
+          ...item.history,
+          hrefs: item.history.hrefs.map((entry, index) => index === item.history?.index ? href : entry),
+        } : tabHistory(item, href);
+        return { ...item, href, history };
+      }),
+    }));
+    if (ownsAddress) window.history[mode === "push" ? "pushState" : "replaceState"](null, "", href);
+    // A click in the other visible pane may have requested an older address in capture.
+    if (!ownsAddress && requested.current === tab.href) {
+      requested.current = href;
+      replaceInApp(href);
+    }
+  }, [resourceAt]);
   const chooseLesson = useCallback((id: TabId) => {
     if (lessonTab === id) return;
     const previous = current.current.state.tabs.find((tab) => tab.id === lessonTab);
@@ -303,7 +345,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   }, [pathname, resourceAt, routeHref, routeResource]);
   const close = (id: string, unpin = false) => {
     const tab = current.current.state.tabs.find((item) => item.id === id);
-    if (!tab || (tab.pinned && !unpin)) return;
+    if (!tab || (tab.pinned && !unpin) || (tab.resource === "admin:work" && current.current.state.tabs.length === 1)) return;
     const run = () => {
       if (id === active?.id) closingPath.current = tab.href.split("#")[0]!;
       onClose(tab);
@@ -401,7 +443,9 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (existing && (!internal || request.intent === "notification")) {
       // A repeated sidebar launch returns to the same guide chapter. A note deep link may
       // explicitly carry a quote, a body focus request, or a block anchor.
-      const followAnchor = request.intent === "notification" || (resource !== "guide" && (url.hash || url.searchParams.has("focus") || url.searchParams.has("guideQuote") || url.searchParams.has("compose")));
+      const scopedTarget = resource === "admin:schedule" && ["student", "date", "item", "preset"].some((key) => url.searchParams.has(key));
+      const followAnchor = request.intent === "notification" || (resource !== "guide" && (url.hash ||
+        ["focus", "guideQuote", "compose"].some((key) => url.searchParams.has(key)) || scopedTarget));
       if (request.launch) window.dispatchEvent(new Event("portal:work-launch"));
       const recoverGuide = resource === "guide" && url.pathname === GUIDE_ROOT &&
         failedGuidePath.current !== null &&
@@ -472,7 +516,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, launchBeside, travel, parkingOptions, approveParking, recent,
     pendingResource: active ? null : routeResource,
-    documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft,
+    documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft, updateHref,
     pendingSource: sourcePreview?.path === pathname ? sourcePreview.tabId : state.active,
     failed: failedPath !== null && sameWorkPath(pathname, failedPath),
     swap: () => setPair((previous) => previous ? [previous[1], previous[0]] : null), stopSplit: () => setPair(null),
@@ -632,7 +676,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
             entry={tab.entry}
             visible={active === tab.id || (position !== undefined && pendingPosition !== position)} position={position}
             isCurrentSurface={isCurrentSurface} focusSurface={focusSurface} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback}
-            activate={activate} documentEditing={workspace.documentsEnabled} lessonSelected={workspace.lessonTab === tab.id}
+            activate={activate} updateHref={workspace.updateHref} documentEditing={workspace.documentsEnabled} lessonSelected={workspace.lessonTab === tab.id}
             chooseLesson={workspace.chooseLesson} promoteNote={workspace.promoteNote} finishDraft={workspace.finishDraft}
             guideEditor={guideEditor?.id}
             additionalNote={tab.id === additionalNote}
@@ -653,7 +697,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   );
 }
 
-const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible, position, isCurrentSurface, register, rename, fallback, rememberFocus, focusSurface, captureScroll, activate, documentEditing, lessonSelected, chooseLesson, promoteNote, finishDraft, guideEditor, additionalNote }: {
+const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible, position, isCurrentSurface, register, rename, fallback, rememberFocus, focusSurface, captureScroll, activate, updateHref, documentEditing, lessonSelected, chooseLesson, promoteNote, finishDraft, guideEditor, additionalNote }: {
   id: string;
   rememberFocus: (id: TabId, element: HTMLElement) => void;
   tab: WorkTab<WorkRoute>;
@@ -667,6 +711,7 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
   register: (check: PaneLeaveCheck) => () => void;
   rename: (id: string, title: string) => void;
   activate: (id: TabId) => void;
+  updateHref: (id: TabId, href: string, mode: "push" | "replace") => void;
   documentEditing?: boolean;
   lessonSelected: boolean;
   chooseLesson: (id: TabId) => void;
@@ -704,14 +749,16 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
   const promote = useCallback((noteId: string, href: string) => promoteNote(tabId, noteId, href), [promoteNote, tabId]);
   const finish = useCallback((href: string, title: string) => finishDraft(tabId, href, title), [finishDraft, tabId]);
   const renameTab = useCallback((title: string) => rename(tabId, title), [rename, tabId]);
+  const updateLocation = useCallback((href: string, mode: "push" | "replace") => updateHref(tabId, href, mode), [tabId, updateHref]);
   const noteTab = isWorkNote(tab.resource);
   const location = useMemo(() => ({
-    tabId, href: tab.href, active, visit: tab.visited, visible, isCurrent, requestRefresh, rename: renameTab, documentEditing,
+    tabId, href: tab.href, active, visit: tab.visited, visible, split: position !== undefined, updateHref: updateLocation,
+    isCurrent, requestRefresh, rename: renameTab, documentEditing,
     activate: () => activate(tabId),
     noteLesson: documentEditing && noteTab ? { selected: lessonSelected, select: () => { chooseLesson(tabId); activate(tabId); } } : undefined,
     promoteNote: promote, additionalNote: tab.referenceEditor || additionalNote,
     finishDraft: documentEditing ? finish : undefined,
-  }), [active, visible, isCurrent, requestRefresh, renameTab, tab.href, tab.referenceEditor, tab.visited, tabId, activate, documentEditing, noteTab, lessonSelected, chooseLesson, promote, finish, additionalNote]);
+  }), [active, visible, position, updateLocation, isCurrent, requestRefresh, renameTab, tab.href, tab.referenceEditor, tab.visited, tabId, activate, documentEditing, noteTab, lessonSelected, chooseLesson, promote, finish, additionalNote]);
   const guards = useMemo(() => ({ side: tabId, register }), [register, tabId]);
   return (
     <section ref={region} id={`${id}-${tabId}`} aria-label={tab.title} hidden={!visible} inert={!visible} className="work-tab-screen" tabIndex={-1}

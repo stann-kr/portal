@@ -16,7 +16,7 @@ import type {
   AdminQueueThread,
   PendingFeedbackAssignment,
 } from "@/lib/admin-work-queue";
-import { getUnifiedItemsForAllStudents, getUnifiedItemsForStudent, getUnifiedItemsWindowForStudent } from "@/lib/actions/unifiedItems";
+import { getUnifiedItemsForAllStudents, getUnifiedItemsForStudent, getUnifiedItemsWindowForStudent, getWorkScheduleForStudent } from "@/lib/actions/unifiedItems";
 import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-schedule-scope";
 import {
   getAllStudentsItemsWindow,
@@ -25,6 +25,8 @@ import {
 } from "@/lib/unified-items-query";
 import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
+import { pushInApp } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { PortalShell } from "@/components/ui/portal-shell";
 import { useHistoryReturn } from "@/components/app-shell/RouteAutoRefresh";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
@@ -122,6 +124,12 @@ export function AdminPortalClient({
   lateRoster,
   initialAllStudentsWindow,
 }: AdminPortalClientProps) {
+  const tab = useTabLocation();
+  const work = Boolean(tab);
+  const tabActive = tab?.active ?? true;
+  const tabCurrent = tab?.isCurrent;
+  const workHref = tab?.href;
+  const updateHref = tab?.updateHref;
   // 바깥 iCal 구독의 다음 레슨은 첫 화면 뒤에 도착한다. 새 props(다시 받기)가 와도 앞 값은 새 값이 올 때까지 둔다.
   const [late, setLate] = useState<AdminLateRoster | null>(null);
   useEffect(() => {
@@ -170,7 +178,7 @@ export function AdminPortalClient({
   const calendarLoadStartedRef = useRef(calendarPreloaded);
   // "전체 학생"이 이미 읽은 기간들. 달력이 이 밖으로 넘어가면 그 달 기준 기간을 더 읽어 합친다.
   const allWindowsRef = useRef<UnifiedItemsWindow[]>(
-    calendarPreloaded && initialStudentId === ALL_STUDENTS_SCOPE
+    calendarPreloaded && (initialStudentId === ALL_STUDENTS_SCOPE || work)
       ? [initialAllStudentsWindow
         ? { start: new Date(initialAllStudentsWindow.start), end: new Date(initialAllStudentsWindow.end) }
         : getAllStudentsItemsWindow(referenceTime)]
@@ -187,7 +195,8 @@ export function AdminPortalClient({
   // 보이는 기간은 늘 기억해 두어, 전체 학생을 (다시) 읽은 뒤 그 기간을 이어 읽고 기간 오류의 "다시 시도"도 그 기간을 읽는다.
   const loadAllStudentsRange = useCallback((start: Date, end: Date) => {
     visibleRangeRef.current = { start, end };
-    if (calendarLoadedStudentIdRef.current !== ALL_STUDENTS_SCOPE) return;
+    const owner = calendarLoadedStudentIdRef.current;
+    if (!tabActive || !owner || (!work && owner !== ALL_STUDENTS_SCOPE)) return;
     if (isWindowCovered(allWindowsRef.current, start, end)) {
       setRangeError(null);
       return;
@@ -205,7 +214,8 @@ export function AdminPortalClient({
       if (allWindowLoadsRef.current.has(key) || isWindowCovered(allWindowsRef.current, next.start, next.end)) continue;
       allWindowLoadsRef.current.add(key);
       setLoadingMoreRange(true);
-      void getUnifiedItemsForAllStudents({ start: next.start.toISOString(), end: next.end.toISOString() })
+      const range = { start: next.start.toISOString(), end: next.end.toISOString() };
+      void (owner === ALL_STUDENTS_SCOPE ? getUnifiedItemsForAllStudents(range) : getWorkScheduleForStudent(owner, range))
         .then((result) => {
           if (calendarRequestRef.current !== requestId) return;
           allWindowsRef.current = [...allWindowsRef.current, { start: new Date(result.start), end: new Date(result.end) }];
@@ -225,7 +235,7 @@ export function AdminPortalClient({
           if (calendarRequestRef.current === requestId && allWindowLoadsRef.current.size === 0) setLoadingMoreRange(false);
         });
     }
-  }, []);
+  }, [tabActive, work]);
 
   const selectStudent = useCallback((studentId: string, historyMode: "push" | "replace" | "none") => {
     const isAll = studentId === ALL_STUDENTS_SCOPE;
@@ -245,30 +255,30 @@ export function AdminPortalClient({
     setLoadingMoreRange(false);
 
     if (historyMode !== "none") {
-      const url = new URL(window.location.href);
+      const url = new URL(workHref ?? window.location.href, window.location.origin);
       url.searchParams.set("section", "schedule");
       url.searchParams.set("student", studentId);
       // 딥링크 날짜·항목은 처음 학생 것이라 다른 학생 주소에 남기지 않는다.
       url.searchParams.delete("date");
       url.searchParams.delete("item");
-      window.history[historyMode === "push" ? "pushState" : "replaceState"](
-        {},
-        "",
-        `${url.pathname}${url.search}${url.hash}`,
-      );
+      const href = `${url.pathname}${url.search}${url.hash}`;
+      if (updateHref) updateHref(href, historyMode);
+      else window.history[historyMode === "push" ? "pushState" : "replaceState"](null, "", href);
     }
 
     startCalendarTransition(async () => {
       try {
-        if (isAll) {
-          const result = await getUnifiedItemsForAllStudents();
+        if (isAll || work) {
+          const visible = visibleRangeRef.current;
+          const window = visible ? getAllStudentsItemsWindow(visible.start) : null;
+          const range = window ? { start: window.start.toISOString(), end: window.end.toISOString() } : undefined;
+          const result = isAll ? await getUnifiedItemsForAllStudents(range) : await getWorkScheduleForStudent(studentId, range);
           if (calendarRequestRef.current !== requestId) return;
           allWindowsRef.current = [{ start: new Date(result.start), end: new Date(result.end) }];
           setAllStudentsTruncated(result.truncated);
           setCalendarItems(result.items);
           setCalendarLoadedStudentId(studentId);
           calendarLoadedStudentIdRef.current = studentId;
-          const visible = visibleRangeRef.current;
           if (visible) loadAllStudentsRange(visible.start, visible.end);
           return;
         }
@@ -284,12 +294,12 @@ export function AdminPortalClient({
         }
       }
     });
-  }, [students, loadAllStudentsRange]);
+  }, [students, loadAllStudentsRange, updateHref, work, workHref]);
 
   // 내부 일정이 준비된 뒤에만 외부 provider·캘린더 동기화를 별도 요청해 느린 feed가 첫 표시를 막지 않는다.
   // "전체 학생"은 포탈 일정만 보이므로(외부 캘린더 제외) 동기화하지 않는다.
   useEffect(() => {
-    if (!calendarLoadedStudentId || calendarLoadedStudentId !== selectedStudentId) return;
+    if (work || !calendarLoadedStudentId || calendarLoadedStudentId !== selectedStudentId) return;
     if (calendarLoadedStudentId === ALL_STUDENTS_SCOPE) return;
     const requestId = calendarRequestRef.current;
     let cancelled = false;
@@ -315,18 +325,19 @@ export function AdminPortalClient({
     return () => {
       cancelled = true;
     };
-  }, [calendarLoadedStudentId, selectedStudentId]);
+  }, [calendarLoadedStudentId, selectedStudentId, work]);
 
   // 노트 자동 저장·생성은 revalidatePath를 부르지 않고, 뒤로/앞으로·bfcache 복원은 옛 서버 props로 mount한다.
   // 캘린더 항목은 props를 state로 옮겨 쓰므로 router.refresh()로는 바뀌지 않는다 → 내부 항목만 다시 받아 덮는다
   // (외부 캘린더 항목은 그대로 둔다. 다른 탭·기기에서 지운 항목은 같은 탭의 revalidate로 알 수 없으므로 읽은 기간 안에서 지운다).
   const refetchInternalCalendarItems = useCallback(() => {
     const studentId = calendarLoadedStudentIdRef.current;
-    if (!studentId) return;
+    if (!studentId || !tabActive || (tabCurrent && !tabCurrent())) return;
     const requestId = calendarRequestRef.current;
-    if (studentId === ALL_STUDENTS_SCOPE) {
+    if (studentId === ALL_STUDENTS_SCOPE || work) {
       for (const loaded of allWindowsRef.current) {
-        void getUnifiedItemsForAllStudents({ start: loaded.start.toISOString(), end: loaded.end.toISOString() })
+        const range = { start: loaded.start.toISOString(), end: loaded.end.toISOString() };
+        void (studentId === ALL_STUDENTS_SCOPE ? getUnifiedItemsForAllStudents(range) : getWorkScheduleForStudent(studentId, range))
           .then((result) => {
             if (calendarRequestRef.current !== requestId || calendarLoadedStudentIdRef.current !== studentId) return;
             // 읽은 기간을 다시 받으면 그 기간 항목을 응답으로 교체한다(다른 곳에서 지우거나 기간 밖으로 옮긴 항목 제거).
@@ -343,11 +354,12 @@ export function AdminPortalClient({
         setCalendarItems((current) => replaceUnifiedItemsInRange(current, result.items, toResponseRange(result)));
       })
       .catch(() => undefined);
-  }, []);
+  }, [tabActive, tabCurrent, work]);
   useHistoryReturn(refetchInternalCalendarItems);
 
   // URL의 학생 선택을 복원하고, 뒤로/앞으로 이동도 같은 데이터 문맥으로 맞춘다.
   useEffect(() => {
+    if (work && (!tabActive || !tabCurrent?.() || initialLocation?.section !== "schedule")) return;
     const restoreStudent = () => {
       const fromUrl = new URLSearchParams(window.location.search).get("student");
       // 있는 학생 id는 그 학생, 없거나 `all`·지워진 학생이면 전체 학생(기본).
@@ -357,7 +369,9 @@ export function AdminPortalClient({
       if (fromUrl !== nextStudentId) {
         const url = new URL(window.location.href);
         url.searchParams.set("student", nextStudentId);
-        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        const href = `${url.pathname}${url.search}${url.hash}`;
+        if (updateHref) updateHref(href, "replace");
+        else window.history.replaceState({}, "", href);
       }
 
       if (nextStudentId !== selectedStudentId) selectStudent(nextStudentId, "none");
@@ -366,7 +380,7 @@ export function AdminPortalClient({
     restoreStudent();
     window.addEventListener("popstate", restoreStudent);
     return () => window.removeEventListener("popstate", restoreStudent);
-  }, [selectStudent, selectedStudentId, studentIds]);
+  }, [initialLocation?.section, selectStudent, selectedStudentId, studentIds, tabActive, tabCurrent, updateHref, work]);
 
   // 일정 구역을 처음 열 때: mount하고, 서버가 일정 데이터를 주지 않았으면 고른 학생(기본 전체 학생) 일정을 받는다.
   // 이미 받았거나 받는 중·오류 상태면 다시 부르지 않는다(오류는 "다시 시도"가 맡는다).
@@ -422,8 +436,8 @@ export function AdminPortalClient({
     <PortalShell
       items={SECTIONS}
       initialItem={initialLocation?.section ?? "work"}
-      storageKey="adminPortal:section"
-      urlParamKey="section"
+      storageKey={work ? undefined : "adminPortal:section"}
+      urlParamKey={work ? undefined : "section"}
       ariaLabel="Stann 포탈"
     >
       {(activeSection, changeSection) => (
@@ -441,7 +455,7 @@ export function AdminPortalClient({
               diggingTotal={diggingWaiting?.total}
               mentionTotal={mentionTotal}
               lessonGroups={lessonGroups}
-              onOpenSchedule={() => changeSection("schedule")}
+              onOpenSchedule={() => work ? pushInApp("/dashboard/admin?section=schedule") : changeSection("schedule")}
               pushOwnerId={adminId}
             />
           )}
@@ -452,7 +466,7 @@ export function AdminPortalClient({
             <CalendarSection
               initialLocation={initialLocation}
               key={selectedStudentId}
-              isActive={activeSection === "schedule"}
+              isActive={activeSection === "schedule" && tabActive}
               initialCalendarDate={calendarDeepLink?.date ?? null}
               initialCalendarItemKey={calendarDeepLink?.itemKey ?? null}
               unifiedItems={isLoadingCalendar ? [] : displayedCalendarItems}
@@ -461,7 +475,7 @@ export function AdminPortalClient({
               studentId={isAllStudents ? "" : selectedStudentId}
               studentChoices={isAllStudents ? studentChoices : undefined}
               groupChoices={groupChoices}
-              onVisibleRangeChange={isAllStudents ? loadAllStudentsRange : undefined}
+              onVisibleRangeChange={isAllStudents || work ? loadAllStudentsRange : undefined}
               allNotesHref="/dashboard/admin/notes"
               scopeNotice={allStudentsNotice}
               actorId={adminId}

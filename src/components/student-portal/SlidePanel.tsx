@@ -13,6 +13,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode,
 import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useOverlayFocus } from "@/components/ui/use-overlay-focus";
 import { cn } from "@/lib/utils";
 
@@ -215,19 +216,24 @@ function DockedPanel({
   const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
   const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
   const label = title ?? "상세 보기";
+  const work = useTabLocation();
+  const visible = work?.visible ?? work?.active ?? true;
 
   useEffect(() => {
-    if (open) {
+    if (open && visible) {
       wasOpenRef.current = true;
       const panel = panelRef.current;
       const active = document.activeElement;
       if (active instanceof HTMLElement && active !== document.body && !panel?.contains(active)) {
         returnFocusRef.current = active;
       }
+      if (panel?.closest("[data-work-calendar-dock]") && (work?.split || window.matchMedia("(max-width: 1279px)").matches)) {
+        panel.scrollIntoView?.({ block: "nearest" });
+      }
       panel?.focus({ preventScroll: true });
       return;
     }
-    if (!wasOpenRef.current) return;
+    if (open || !wasOpenRef.current) return;
     wasOpenRef.current = false;
     // 패널이 사라지면서 안의 초점이 문서로 빠졌을 때만 연 요소로 돌려준다.
     const target = returnFocusRef.current;
@@ -238,7 +244,7 @@ function DockedPanel({
     if (focusWasInside && target?.isConnected && (!active || active === document.body)) {
       target.focus({ preventScroll: true });
     }
-  }, [open, contentKey]);
+  }, [open, contentKey, visible, work?.split]);
 
   if (!open) return null;
 

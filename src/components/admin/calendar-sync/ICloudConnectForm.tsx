@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { connectICloudCalendar, type CalendarSyncFormState } from "@/lib/actions/calendarSync";
@@ -13,7 +13,7 @@ import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, FIELD_LABEL_CLASS } from "
  * iCloud 계정 연결: Apple ID와 앱 전용 암호. 암호는 제출 직후 입력란에서 지우고 다시 보여 주지 않는다.
  */
 export function ICloudConnectForm({ disabled, describedBy, inactive = false }: { disabled: boolean; describedBy?: string; inactive?: boolean }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [appleId, setAppleId] = useState("");
   const [appPassword, setAppPassword] = useState("");
   const [state, formAction, pending] = useActionState<CalendarSyncFormState, FormData>(
@@ -22,7 +22,10 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
       setAppPassword("");
       try {
         const result = await connectICloudCalendar(previous, data);
-        if (result.success) setAppleId("");
+        if (result.success) {
+          setAppleId("");
+          refresh();
+        }
         return result;
       } catch {
         return { error: CALENDAR_SYNC_MESSAGES.unexpected };
@@ -30,10 +33,6 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
     },
     {},
   );
-
-  useEffect(() => {
-    if (state.success) router.refresh();
-  }, [router, state]);
 
   const helpId = "icloud-connect-help";
   const resultId = "icloud-connect-result";

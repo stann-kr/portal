@@ -90,3 +90,16 @@ test("관리자 학생 상세와 학생 노트는 같은 학생 작업을 사용
   assert.equal(workResource("/dashboard/admin/students/first"), null);
   assert.equal(workResource("/invite?token=secret", flags), null);
 });
+
+test("관리자 업무함·학생 목록·일정은 경로를 공유해도 서로 다른 작업이고 일정 필터는 같은 작업이다", () => {
+  const flags = { admin: true };
+  assert.equal(workResource("/dashboard/admin", flags), "admin:work");
+  assert.equal(workResource("/dashboard/admin?section=students", flags), "admin:students");
+  assert.equal(workResource("/dashboard/admin?section=schedule&student=one&date=2026-12-18&view=daily", flags), "admin:schedule");
+  assert.equal(workResource("/dashboard/admin?section=schedule&student=two&view=calendar", flags), "admin:schedule");
+  assert.equal(workResource("/dashboard/admin/calendar-sync", flags), "admin:calendar-sync");
+  assert.equal(workResource("/dashboard/admin/calendar-sync?google=connected", flags), null);
+  assert.equal(workResource("/dashboard/admin/calendar-sync?message=one-time", flags), null);
+  assert.equal(workResource("/dashboard/drafts", flags), "admin:drafts");
+  assert.equal(workResource("/dashboard/admin?section=schedule", { admin: false }), null);
+});

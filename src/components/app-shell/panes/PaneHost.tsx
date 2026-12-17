@@ -348,8 +348,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
     () => enabled ? { activeOwner, memoOwner, recovery, split: split || workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount,
-      workReferences: workDocumentsEnabled, workMemos: workMemosEnabled, openWorkBeside } : null,
-    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount, workDocumentsEnabled, workMemosEnabled, openWorkBeside],
+      workReferences: workDocumentsEnabled, workMemos: workMemosEnabled, workBesideEnabled: workSplitEnabled, openWorkBeside } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount, workDocumentsEnabled, workMemosEnabled, workSplitEnabled, openWorkBeside],
   );
 
   const showPrimary = useCallback(() => {

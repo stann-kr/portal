@@ -1,3 +1,5 @@
+import { getRequestNow } from "@/lib/request-time";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirect } from "next/navigation";
 import { LegacyDraftArchive } from "@/components/drafts/LegacyDraftArchive";
 import { RecordPageFrame } from "@/components/notes/DocumentRecordFrame";
@@ -14,8 +16,11 @@ export default async function LegacyDraftsPage() {
   const serverDrafts = await listLegacyServerDrafts();
 
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/drafts"
+      title="초안 보관함" skeleton="drafts" readAt={getRequestNow()}>
     <RecordPageFrame kind="drafts" backHref={session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student"}>
       <LegacyDraftArchive actorId={session.user.id} serverDrafts={serverDrafts} />
     </RecordPageFrame>
+    </WorkPage>
   );
 }

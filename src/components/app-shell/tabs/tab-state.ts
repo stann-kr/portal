@@ -18,6 +18,9 @@ export function workResource(href: string, { documents = false, memos = false, a
       const section = resolvePortalLocation("admin", { section: new URLSearchParams(search).get("section") ?? undefined }).section;
       return `admin:${section}`;
     }
+    const index = /^\/dashboard\/admin\/(digging|notes|operations|categories|calendar-sync)$/u.exec(path)?.[1];
+    if (index && !(index === "calendar-sync" && ["google", "message"].some((key) => new URLSearchParams(search).has(key)))) return `admin:${index}`;
+    if (path === "/dashboard/drafts") return "admin:drafts";
     if (path === "/dashboard/admin/assignments") return "admin:assignments";
     if (path === "/dashboard/admin/assignments/new") return "admin:assignment-picker";
     const submission = decodeSegment(/^\/dashboard\/student\/assignments\/([^/]+)$/u.exec(path)?.[1]);

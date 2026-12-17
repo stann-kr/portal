@@ -109,3 +109,23 @@
 }
 
 .work-split [data-student-hub-rail] { display: none; }
+
+.work-split [data-work-calendar-dock] { flex-direction: column; }
+.work-split [data-work-calendar-dock] [data-slide-panel="docked"] {
+  position: relative;
+  order: -1;
+  flex: none;
+  width: 100%;
+  max-width: none;
+  height: min(65dvh, 36rem);
+}
+@media (max-width: 1279px) {
+  [data-work-calendar-dock] [data-slide-panel="docked"] {
+    position: relative;
+    order: -1;
+    flex: none;
+    width: 100%;
+    max-width: none;
+    height: min(65dvh, 36rem);
+  }
+}

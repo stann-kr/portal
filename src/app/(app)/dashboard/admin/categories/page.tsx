@@ -1,3 +1,5 @@
+import { getRequestNow } from "@/lib/request-time";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * @file src/app/(app)/dashboard/admin/categories/page.tsx
  * @description Admin 전용 커뮤니티 채널 관리 페이지(캔버스 AdminCategories 보드): 새 채널 추가와 등록된 채널 목록.
@@ -24,6 +26,8 @@ export default async function AdminCategoriesPage() {
   const nextSortOrder = categoriesList.reduce((max, category) => Math.max(max, category.sortOrder), 0) + 1;
 
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/admin/categories"
+      title="커뮤니티 채널" skeleton="categories" readAt={getRequestNow()}>
     <ChannelLayout count={categoriesList.length} nextSortOrder={nextSortOrder}>
       {categoriesList.length === 0 ? (
         <EmptyState
@@ -39,5 +43,6 @@ export default async function AdminCategoriesPage() {
         </ul>
       )}
     </ChannelLayout>
+    </WorkPage>
   );
 }

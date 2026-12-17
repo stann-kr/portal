@@ -8582,3 +8582,46 @@ test("공용 제출 화면은 원문 HTML을 정화하고 재생할 때에만 �
   await act(async () => { video.dispatchEvent(new browser.Event("play")); });
   assert.equal(stopped, 1);
 });
+
+test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하고 수강 종료한 학생과 그 제출을 내린다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const actorId = "roster-admin";
+  const admin = "/dashboard/admin";
+  const student = (id: string) => `${admin}/students/${id}`;
+  const submission = "/dashboard/student/assignments/submission-one";
+  const schedule = `${admin}?section=schedule&student=two&view=daily`;
+  function screen(href: string, title: string, at: number, activeStudentIds?: string[], studentId?: string) {
+    const url = new URL(href, oldAddress);
+    browser.history.replaceState(null, "", url.href);
+    url.searchParams.sort();
+    return <PaneHost className="app-content" enabled workTabsEnabled adminWorkspaceEnabled pathname={url.pathname}
+      search={url.searchParams.toString()} actorId={actorId}>
+      <RouteEntry route={{ kind: "page", pathname: url.pathname, search: url.searchParams.toString(), title, actorId, readAt: at,
+        activeStudentIds, studentId, skeleton: "students", body: <h1>{title}</h1> }} />
+    </PaneHost>;
+  }
+  const root = await render(context, screen(admin, "업무함", 1, ["one", "two"]));
+  const commit = async (...args: Parameters<typeof screen>) => {
+    await act(async () => root.render(screen(...args)));
+    await settle();
+  };
+  await commit(student("one"), "첫 학생의 비공개 기록", 2);
+  await commit(submission, "첫 학생의 제출", 3, undefined, "one");
+  await commit(student("two"), "둘째 학생의 비공개 기록", 4);
+  const original = browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]');
+  assert.ok(original);
+
+  await commit(schedule, "일정", 5, ["two"]);
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) h1")?.textContent, "일정");
+  assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]'), original);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label^="첫 학생"]').length, 0);
+  assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="업무함"]'));
+
+  await commit(admin, "업무함", 1, ["one"]);
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) h1")?.textContent, "업무함");
+  assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]'), original);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label="일정"]').length, 1);
+});

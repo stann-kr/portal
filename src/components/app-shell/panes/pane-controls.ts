@@ -12,6 +12,7 @@ type PaneControls = {
   referenceVisible: boolean;
   workReferences?: boolean;
   workMemos?: boolean;
+  workBesideEnabled?: boolean;
   openWorkBeside?: (href: string, source?: TabId) => void;
   memoOwner: string | null;
   recovery: MemoPaneSession | null;

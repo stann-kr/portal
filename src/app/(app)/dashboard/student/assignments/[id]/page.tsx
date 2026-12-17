@@ -119,7 +119,7 @@ export default async function AssignmentDetailPage({
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
       pathname={`/dashboard/student/assignments/${encodeURIComponent(assignmentId)}`} params={query}
-      title={student ? `${getUnifiedItemSpaceLabel(student)} · ${title}` : title} skeleton="assignment" readAt={getRequestNow()}>
+      studentId={assignment.studentId} title={student ? `${getUnifiedItemSpaceLabel(student)} · ${title}` : title} skeleton="assignment" readAt={getRequestNow()}>
     <AssignmentDetailClient
       key={assignmentId}
       assignmentId={assignmentId}
