@@ -79,10 +79,13 @@ function linkName(columnName: string): string {
 /** 카드에서 반 칸을 쓰는 짧은 값(선호도·별점처럼 나란히 놓는다). */
 const COMPACT_TYPES: ReadonlySet<DiggingColumnType> = new Set(["select", "rating", "number", "camelot_key"]);
 
-/** 캔버스 기본 컬럼 폭(트랙명 22%, 아티스트 16%, 감상평 나머지, 선호도 88, 별점 104, 링크 56/64). */
+/**
+ * 기본 컬럼 폭(트랙명 240, 다른 글 칸 172, 감상평 나머지, 선호도 88, 별점 104, 링크 56/64).
+ * 폭을 % 대신 정수 px로 둔다: 소수 px 칸 경계에서는 줄 번갈아 톤 사이에 1px 밝은 이음매가 생겨 선처럼 보인다.
+ */
 function columnWidth(column: Column, isLabelColumn: boolean, readonly: boolean): string | number | undefined {
   switch (column.columnType) {
-    case "text": return isLabelColumn ? "22%" : "16%";
+    case "text": return isLabelColumn ? 240 : 172;
     case "textarea": return undefined;
     case "rating": return 104;
     case "link": return readonly ? 64 : 56;

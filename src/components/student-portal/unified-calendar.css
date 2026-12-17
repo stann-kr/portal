@@ -168,8 +168,10 @@
 }
 
 /* ── 항목 칩: 점 6px · 시각 Mono · 제목, 높이 24 · r4 ── */
-.fc-notion .calendar-event {
+.fc-notion .calendar-event,
+.fc-notion .fc-event {
   border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
@@ -260,7 +262,14 @@
   border-right-width: 0;
 }
 
-.fc-notion .fc-timeGridWeek-view .fc-timegrid-col,
+/* FullCalendar 기본 1px 위·아래 칸 선(머리·종일 줄·시간축)을 지운다. 아래 선은 바탕색 틈으로만 남긴다. 시간 눈금(slot)은 제외. */
+.fc-notion .fc-timeGridWeek-view :is(th, td):not(.fc-timegrid-slot) {
+  border-top-width: 0;
+  border-bottom-color: var(--color-background);
+}
+
+/* 시간축 열은 칸이 아니므로 바탕 그대로 둔다(날짜 열만 패널 톤). */
+.fc-notion .fc-timeGridWeek-view .fc-timegrid-col:not(.fc-timegrid-axis),
 .fc-notion .fc-timeGridWeek-view .fc-daygrid-body .fc-daygrid-day {
   background-color: var(--color-panel);
 }
