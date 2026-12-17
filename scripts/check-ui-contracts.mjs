@@ -41,15 +41,33 @@ const forbiddenPatterns = [
   { label: "unbounded overlay shadow", pattern: /\bshadow-2xl\b/gu },
 ];
 
+function stripJsComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//gu, (m) => m.replace(/[^\n]/gu, " "))
+    .replace(/(^|[^:])\/\/[^\n]*/gu, (m, prefix) => `${prefix}${" ".repeat(m.length - prefix.length)}`);
+}
+
 for (const file of tsxFiles) {
   const text = await readFile(file, "utf8");
+  const codeOnly = stripJsComments(text);
   const path = repoPath(file);
-  const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane)/u.test(path);
-  if (auxiliaryPaneFile && /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
-    failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);
-  }
-  if (auxiliaryPaneFile && /\.refresh\s*\(/u.test(text)) {
-    failures.push(`${path}: a reference pane must not refresh the app route`);
+  const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane|.*Pane\.tsx$)/u.test(path);
+  if (auxiliaryPaneFile) {
+    if (/\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(codeOnly)) {
+      failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);
+    }
+    if (/\bPersistentPlayerHost\b/u.test(codeOnly)) {
+      failures.push(`${path}: auxiliary pane must not mount a second PersistentPlayerHost`);
+    }
+    if (/\b(?:StudentHubRail|StudentHubFrame)\b/u.test(codeOnly)) {
+      failures.push(`${path}: auxiliary pane must not mount a second StudentHubRail`);
+    }
+    if (/from\s+["'](?:@\/app\/|\.\.?\/)[^"']*\/page(?:\.tsx?)?["']/u.test(codeOnly)) {
+      failures.push(`${path}: auxiliary pane must not import full page modules`);
+    }
+    if (/\.refresh\s*\(/u.test(codeOnly)) {
+      failures.push(`${path}: a reference pane must not refresh the app route`);
+    }
   }
   if (auxiliaryEditorFiles.has(path) &&
       /addEventListener\s*\(\s*["'`]key(?:down|up|press)["'`]|\bid\s*=\s*(?:["']|\{\s*["'`])/u.test(text)) {

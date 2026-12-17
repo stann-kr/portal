@@ -18,15 +18,18 @@ import { cn } from "@/lib/utils";
 import { formatDayHeading, formatItemTime, getItemDateKey } from "./calendar-dates";
 
 const AGENDA_ROW = "flex min-h-12 w-full items-start gap-3 px-3.5 py-2.5 md:h-11 md:min-h-0 md:items-center md:py-0 text-left text-foreground transition-colors duration-[var(--duration-fast)] press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+const COMPACT_AGENDA_ROW = "flex min-h-11 w-full items-start gap-2.5 px-3 py-2.5 text-left text-foreground transition-colors duration-[var(--duration-fast)] press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 type RowOptions = {
   /** 관리자 일정 "전체 학생": 제목 앞에 학생 이름 칩. */
   showStudentChip?: boolean;
   /** 관리자 좁은 화면 일정은 "14:00–15:30"처럼 끝 시각까지 보인다. */
   showTimeRange?: boolean;
+  /** 보조 칸처럼 좁은 컨테이너에서는 데스크톱 뷰포트여도 여러 줄 배치로 잘리지 않게 한다. */
+  compact?: boolean;
 };
 
-function RowContent({ item, when, date, showStudentChip, showTimeRange }: RowOptions & {
+function RowContent({ item, when, date, showStudentChip, showTimeRange, compact }: RowOptions & {
   item?: UnifiedItem;
   when?: string;
   date?: string | null;
@@ -34,30 +37,37 @@ function RowContent({ item, when, date, showStudentChip, showTimeRange }: RowOpt
   const kind = item ? getUnifiedItemKindLabel(item) : <SkeletonText className="w-[2em]" />;
   return (
     <>
-      <span className={cn("flex shrink-0 flex-col gap-0.5", showTimeRange ? "w-[88px]" : "w-10 md:w-12")}>
+      <span className={cn("flex shrink-0 flex-col gap-0.5", showTimeRange ? "w-[84px]" : "w-10 md:w-12")}>
         {date ? <span className="text-[11px] text-muted-foreground">{date}</span> : null}
-        <span className="font-mono text-xs leading-[22px] text-muted-foreground md:leading-normal">
+        <span className={cn("font-mono text-xs text-muted-foreground", compact ? "leading-5" : "leading-[22px] md:leading-normal")}>
           {when ?? <SkeletonText className="w-full" />}
         </span>
-        <span className="truncate text-[11px] leading-4 text-muted-foreground md:hidden">{kind}</span>
+        <span className={cn("truncate text-[11px] leading-4 text-muted-foreground", !compact && "md:hidden")}>{kind}</span>
       </span>
-      <span className="mt-2 flex shrink-0 md:mt-0">
+      <span className={cn("mt-1.5 flex shrink-0", !compact && "mt-2 md:mt-0")}>
         {item ? <UnifiedItemDot item={item} /> : <SkeletonCircle className="size-1.5" />}
       </span>
       {showStudentChip ? <UnifiedItemStudentChip label={item?.space.label ?? <SkeletonText className="w-13" />} /> : null}
-      <span className="line-clamp-2 min-w-0 flex-1 text-md leading-[22px] md:line-clamp-none md:truncate md:text-body md:leading-normal">
+      <span className={cn(
+        "min-w-0 flex-1",
+        compact
+          ? "break-words text-ui leading-5"
+          : "line-clamp-2 text-md leading-[22px] md:line-clamp-none md:truncate md:text-body md:leading-normal",
+      )}>
         {item?.title ?? <SkeletonText className="w-36" />}
       </span>
-      <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">
-        {kind}
-        {item && item.source.kind !== "PORTAL" ? ` · ${item.source.label}` : null}
-      </span>
+      {!compact ? (
+        <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">
+          {kind}
+          {item && item.source.kind !== "PORTAL" ? ` · ${item.source.label}` : null}
+        </span>
+      ) : null}
     </>
   );
 }
 
 export function CalendarAgendaPlaceholder(options: RowOptions) {
-  return <li><div className={AGENDA_ROW}><RowContent {...options} /></div></li>;
+  return <li><div className={options.compact ? COMPACT_AGENDA_ROW : AGENDA_ROW}><RowContent {...options} /></div></li>;
 }
 
 export function CalendarAgendaRow({
@@ -66,6 +76,7 @@ export function CalendarAgendaRow({
   showTimeRange = false,
   showDate = false,
   showStudentChip = false,
+  compact = false,
   onOpen,
 }: RowOptions & {
   item: UnifiedItem;
@@ -85,9 +96,9 @@ export function CalendarAgendaRow({
         type="button"
         aria-label={describeUnifiedItemRow(item, item.type === "EVENT" ? `${getUnifiedItemKindLabel(item)}, ${moment}` : moment, showSpaceContext)}
         onClick={() => onOpen(item)}
-        className={AGENDA_ROW}
+        className={compact ? COMPACT_AGENDA_ROW : AGENDA_ROW}
       >
-        <RowContent item={item} when={when} date={date} showStudentChip={showStudentChip} showTimeRange={showTimeRange} />
+        <RowContent item={item} when={when} date={date} showStudentChip={showStudentChip} showTimeRange={showTimeRange} compact={compact} />
       </button>
     </li>
   );

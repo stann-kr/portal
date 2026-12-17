@@ -119,7 +119,6 @@
   max-width: 100%;
   flex-wrap: wrap;
 }
-
 .pane-divider-slot {
   position: relative;
   min-height: 0;
@@ -162,4 +161,9 @@
   .pane-ratio-keys button {
     min-height: 44px;
   }
+}
+
+/* 분할 중에는 학생 허브 왼쪽 이름 레일을 숨기고 기존 검색어·스크롤 상태를 보존한다. */
+.pane-host[data-pane-layout="split"] [data-student-hub-rail] {
+  display: none;
 }

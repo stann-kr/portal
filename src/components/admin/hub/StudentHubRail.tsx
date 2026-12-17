@@ -94,7 +94,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
   if (!hub) return null;
   const sections = buildStudentHubSections(filterStudentHubEntries(students, deferredQuery), groups);
   return (
-    <aside aria-label="학생 고르기" className={RAIL_CLASS}>
+    <aside aria-label="학생 고르기" data-student-hub-rail="" className={RAIL_CLASS}>
       <label className="flex flex-col gap-1 px-1 pb-2">
         <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
         <span className="relative flex items-center">

@@ -13,6 +13,7 @@ import { NoteReferencePane } from "@/components/notes/NoteReferencePane";
 import { NotePane } from "@/components/notes/NotePane";
 import { listNoteReferences, openNoteReferenceEditor, readNoteReference, type NoteReferenceEditorSeed, type NoteReferenceSource } from "@/lib/actions/noteReferences";
 import { PaneHeader, REFERENCE_HEADING_ID, REFERENCE_PANE_ID } from "./PaneHeader";
+import { AuxiliaryPaneWorkspace } from "./AuxiliaryPaneWorkspace";
 import { PaneControlsContext } from "./pane-controls";
 import { INITIAL_PANE_STATE, paneReducer, type PaneBinding, type PaneRequest, type PaneResult } from "./pane-state";
 
@@ -524,30 +525,17 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
               inert={!referenceVisible}
               hidden={!referenceVisible}
             >
-              <PaneHeader headingRef={heading} onBack={showPrimary} onClose={close} title={editing ? "옆 노트" : memo ? "날짜 메모" : "지난 노트"}>
-                {onFoldSidebar ? (
-                  <Button type="button" variant="outline" size="sm" className="pane-fold-key" onClick={() => {
-                    onFoldSidebar();
-                    heading.current?.focus({ preventScroll: true });
-                  }}>
-                    메뉴 접고 나란히 보기
-                  </Button>
-                ) : null}
-                {attachedMemo && memo?.target.studentId ? (
-                  <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11 md:fine-hover:min-h-8" onClick={openFullMemo}>
-                    메모 화면에서 열기
-                  </Button>
-                ) : null}
-                {reference?.request.kind === "read" ? (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => request({ kind: "list", cursor: null })} className="min-h-11 md:fine-hover:min-h-8">다른 노트</Button>
-                    <Button type="button" variant="outline" size="sm" aria-disabled={!reference.result} onClick={() => {
-                      if (reference.result) request(reference.request, false);
-                    }} className="min-h-11 aria-disabled:opacity-50 md:fine-hover:min-h-8">새로 고침</Button>
-                  </div>
-                ) : null}
-                {editing ? (
-                  <>
+              {editing && actorId ? (
+                <>
+                  <PaneHeader headingRef={heading} onBack={showPrimary} onClose={close} title="옆 노트">
+                    {onFoldSidebar ? (
+                      <Button type="button" variant="outline" size="sm" className="pane-fold-key" onClick={() => {
+                        onFoldSidebar();
+                        heading.current?.focus({ preventScroll: true });
+                      }}>
+                        메뉴 접고 나란히 보기
+                      </Button>
+                    ) : null}
                     {liveAttached ? <div ref={setEditorStatusSlot} className="empty:hidden px-1 py-1" /> : null}
                     <div className="flex flex-wrap gap-2 pt-2">
                       <Button type="button" variant="outline" size="sm" className="min-h-11 md:fine-hover:min-h-8" onClick={chooseOtherNote}>다른 노트</Button>
@@ -556,45 +544,81 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
                         <Link prefetch={false} href={`/dashboard/notes/${encodeURIComponent(editing.note.id)}/history`}>변경 이력</Link>
                       </Button>
                     </div>
-                  </>
-                ) : null}
-              </PaneHeader>
-              {editing && actorId ? (
-                <div className="pane-reference-content">
-                  <PaneGuards.Provider value={referenceGuards}>
-                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} />
-                  </PaneGuards.Provider>
-                </div>
-              ) : memo && actorId ? (
-                <div className="pane-reference-content">
-                  <PaneGuards.Provider value={referenceGuards}>
-                    <DateMemoPane actorId={actorId} binding={memo.binding} target={memo.target} attached={Boolean(attachedMemo)}
-                      visible={referenceVisible} onTarget={onMemoTarget} reveal={revealMemo} />
-                  </PaneGuards.Provider>
-                </div>
-              ) : reference ? (
-              <div className="pane-reference-content">
-                <div className="min-w-0" aria-busy={!reference.result}>
-                  {reference.request.kind === "list" ? (
-                    <NoteReferencePicker page={reference.page} pending={!reference.result}
-                      onChoose={(noteId) => request({ kind: "read", noteId })}
-                      onMore={() => request({ kind: "list", cursor: reference.page?.next ?? null }, false)}
-                    />
-                  ) : snapshot ? <NoteReferencePane key={snapshot.id} snapshot={snapshot}
-                    onEdit={noteEditingEnabled && reference.result?.kind === "read" ? () => void startEditing() : undefined}
-                    editPending={currentAttempt?.status === "opening"} /> : null}
-                </div>
-                {currentAttempt?.status === "error" ? (
-                  <ErrorText role="status" className="pb-2">편집 권한을 확인하지 못했습니다. 다시 시도해 주세요.</ErrorText>
-                ) : null}
-                {!reference.result ? <p role="status" className="mt-2 text-ui text-muted-foreground">지난 노트를 불러오는 중입니다.</p> : null}
-                {failure === "error" || failure === "denied" || failure === "duplicate" ? (
-                  <div className="grid justify-items-start gap-2 pt-2">
-                    <ErrorText role="status">{failure === "error" ? "지난 노트를 불러오지 못했습니다." : failure === "duplicate" ? "지금 편집 중인 노트입니다." : "이 노트를 열 수 없습니다. 노트 상태와 학생 범위를 확인해 주세요."}</ErrorText>
-                    {failure === "error" ? <Button type="button" variant="outline" size="sm" onClick={() => request(reference.request)}>다시 시도</Button> : null}
+                  </PaneHeader>
+                  <div className="pane-reference-content">
+                    <PaneGuards.Provider value={referenceGuards}>
+                      <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} />
+                    </PaneGuards.Provider>
                   </div>
-                ) : null}
-              </div>
+                </>
+              ) : memo && actorId ? (
+                <>
+                  <PaneHeader headingRef={heading} onBack={showPrimary} onClose={close} title="날짜 메모">
+                    {onFoldSidebar ? (
+                      <Button type="button" variant="outline" size="sm" className="pane-fold-key" onClick={() => {
+                        onFoldSidebar();
+                        heading.current?.focus({ preventScroll: true });
+                      }}>
+                        메뉴 접고 나란히 보기
+                      </Button>
+                    ) : null}
+                    {attachedMemo && memo.target.studentId ? (
+                      <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11 md:fine-hover:min-h-8" onClick={openFullMemo}>
+                        메모 화면에서 열기
+                      </Button>
+                    ) : null}
+                  </PaneHeader>
+                  <div className="pane-reference-content">
+                    <PaneGuards.Provider value={referenceGuards}>
+                      <DateMemoPane actorId={actorId} binding={memo.binding} target={memo.target} attached={Boolean(attachedMemo)}
+                        visible={referenceVisible} onTarget={onMemoTarget} reveal={revealMemo} />
+                    </PaneGuards.Provider>
+                  </div>
+                </>
+              ) : reference ? (
+                <AuxiliaryPaneWorkspace
+                  key={reference.binding.scopeKey}
+                  source={reference.binding.source}
+                  headingRef={heading}
+                  onBack={showPrimary}
+                  onClose={close}
+                  onFoldSidebar={onFoldSidebar}
+                  noteView={{
+                    headerActions: reference.request.kind === "read" ? (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => request({ kind: "list", cursor: null })} className="min-h-11 md:fine-hover:min-h-8">다른 노트</Button>
+                        <Button type="button" variant="outline" size="sm" aria-disabled={!reference.result} onClick={() => {
+                          if (reference.result) request(reference.request, false);
+                        }} className="min-h-11 aria-disabled:opacity-50 md:fine-hover:min-h-8">새로 고침</Button>
+                      </div>
+                    ) : null,
+                    onOpenNote: (noteId) => request({ kind: "read", noteId }),
+                    body: (
+                      <>
+                        <div className="min-w-0" aria-busy={!reference.result}>
+                          {reference.request.kind === "list" ? (
+                            <NoteReferencePicker page={reference.page} pending={!reference.result}
+                              onChoose={(noteId) => request({ kind: "read", noteId })}
+                              onMore={() => request({ kind: "list", cursor: reference.page?.next ?? null }, false)}
+                            />
+                          ) : snapshot ? <NoteReferencePane key={snapshot.id} snapshot={snapshot}
+                            onEdit={noteEditingEnabled && reference.result?.kind === "read" ? () => void startEditing() : undefined}
+                            editPending={currentAttempt?.status === "opening"} /> : null}
+                        </div>
+                        {currentAttempt?.status === "error" ? (
+                          <ErrorText role="status" className="pb-2">편집 권한을 확인하지 못했습니다. 다시 시도해 주세요.</ErrorText>
+                        ) : null}
+                        {!reference.result ? <p role="status" className="mt-2 text-ui text-muted-foreground">지난 노트를 불러오는 중입니다.</p> : null}
+                        {failure === "error" || failure === "denied" || failure === "duplicate" ? (
+                          <div className="grid justify-items-start gap-2 pt-2">
+                            <ErrorText role="status">{failure === "error" ? "지난 노트를 불러오지 못했습니다." : failure === "duplicate" ? "지금 편집 중인 노트입니다." : "이 노트를 열 수 없습니다. 노트 상태와 학생 범위를 확인해 주세요."}</ErrorText>
+                            {failure === "error" ? <Button type="button" variant="outline" size="sm" onClick={() => request(reference.request)}>다시 시도</Button> : null}
+                          </div>
+                        ) : null}
+                      </>
+                    ),
+                  }}
+                />
               ) : null}
             </section>
           ) : null}
