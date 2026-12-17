@@ -236,6 +236,28 @@ test("토큰 route: 비로그인 401, 권한 없음 403, 휴지통 410, binding 
   assert.equal("token" in soloBody, false);
 });
 
+test("보조 노트 토큰은 관리자와 활성 학생의 개인 노트만 허용하고 보조 쓰기만 강등한다", async () => {
+  const input = { key: "note:mine", notePane: true };
+  assert.equal((await authorizeCollabRequest(admin, input, loaders())).ok, true);
+  assert.equal((await authorizeCollabRequest(student1, input, loaders())).ok, false);
+  assert.equal((await authorizeCollabRequest(admin, input, loaders({ isActiveStudent: async () => false }))).ok, false);
+  assert.equal((await authorizeCollabRequest(admin, { key: "note:group", notePane: true }, loaders())).ok, false);
+  assert.deepEqual(await authorizeCollabRequest(admin, { key: "note:trashed", notePane: true }, loaders()), { ok: false, reason: "TRASHED" });
+  const handler = createCollabTokenHandler({
+    loaders: loaders(), getSecret: () => SECRET, isCollabAvailable: () => true, isNotePaneEnabled: () => false,
+    getActor: async () => ({ ...admin, displayName: "관리자" }),
+  });
+  const fetchToken = async (body: unknown) => {
+    const response = await handler(new Request("https://portal.test/api/collab/token", { method: "POST", body: JSON.stringify(body) }));
+    assert.equal(response.status, 200);
+    return await response.json() as { mode: string; token: string };
+  };
+  const secondary = await fetchToken({ ...input, renew: true });
+  assert.equal(secondary.mode, "read");
+  assert.equal((await verifyCollabToken(secondary.token, input.key, SECRET))?.m, "read");
+  assert.equal((await fetchToken({ key: input.key })).mode, "write");
+});
+
 type FakeStub = { requests: Request[]; fetch(input: string | Request): Promise<Response> };
 function fakeNamespace() {
   const stub: FakeStub = {

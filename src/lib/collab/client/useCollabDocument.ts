@@ -106,6 +106,8 @@ export type CollabDocumentState = {
   removeRestoreInput: () => void;
   undoRestoreChoice: () => void;
   hasUnsentChanges: () => boolean;
+  /** 기기 보관에 현재 입력을 기록하고 IndexedDB가 완료한 뒤에만 성공한다. */
+  preserveLocalDocument: () => Promise<boolean>;
   /** 저장 스냅샷에 실을 lifecycle(Y meta, 없으면 room 세대). 본문·칸과 같은 동기 구간에서 읽는다. */
   readLifecycle: () => number | null;
 };
@@ -206,13 +208,13 @@ function removeStorageItem(key: string | null): void {
   }
 }
 
-type Persistence = { whenSynced: Promise<unknown>; destroy(): Promise<void> };
+type Persistence = Pick<import("y-indexeddb").IndexeddbPersistence, "db" | "whenSynced" | "destroy">;
 
 async function openPersistence(name: string, doc: Y.Doc): Promise<Persistence | null> {
   if (typeof indexedDB === "undefined") return null;
   try {
     const { IndexeddbPersistence } = await import("y-indexeddb");
-    return new IndexeddbPersistence(name, doc) as unknown as Persistence;
+    return new IndexeddbPersistence(name, doc);
   } catch {
     return null;
   }
@@ -250,7 +252,7 @@ function computeIsSaver(provider: CollabProvider): boolean {
 
 type InternalState = Omit<
   CollabDocumentState,
-  "hasUnsentChanges" | "retrySeed" | "dismissRebaseNotice" | "keepRestoreInput" | "removeRestoreInput" | "undoRestoreChoice" | "readLifecycle"
+  "hasUnsentChanges" | "preserveLocalDocument" | "retrySeed" | "dismissRebaseNotice" | "keepRestoreInput" | "removeRestoreInput" | "undoRestoreChoice" | "readLifecycle"
 >;
 
 type ChoiceContext = {
@@ -311,6 +313,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   });
   const providerRef = useRef<CollabProvider | null>(null);
   const docRef = useRef<Y.Doc | null>(null);
+  const preserveLocalRef = useRef<() => Promise<boolean>>(async () => false);
   const userRef = useRef<CollabUser & { userId?: string }>(options.user);
   /** 다시 적용할 작업들. 순서대로 적용한다. */
   const jobRef = useRef<RebaseJob[]>([]);
@@ -372,6 +375,31 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     };
 
     const pendingJobs = () => jobRef.current.filter((job) => job.storageKey === storageKey);
+    const canPreserveLocalDocument = () => owner && !ownerCleared && !isCollabOwnerLocked(owner) &&
+      !disposed && !persistenceClosed && persistenceLoaded && !seeding && !applyingJob &&
+      !restoreCapture && pendingJobs().length === 0;
+    preserveLocalRef.current = async () => {
+      const db = persistence?.db;
+      if (!db || !canPreserveLocalDocument()) return false;
+      let changed = false;
+      const onUpdate = () => { changed = true; };
+      doc.on("update", onUpdate);
+      try {
+        // y-indexeddb의 업데이트 저장소에 현재 판을 추가한다. 요청 성공과 트랜잭션 완료는 별개다.
+        const update = Y.encodeStateAsUpdate(doc);
+        const committed = await new Promise<boolean>((resolve) => {
+          const transaction = db.transaction("updates", "readwrite");
+          transaction.addEventListener("complete", () => resolve(true), { once: true });
+          transaction.addEventListener("abort", () => resolve(false), { once: true });
+          transaction.objectStore("updates").add(update);
+        });
+        return committed && !changed && Boolean(canPreserveLocalDocument());
+      } catch {
+        return false;
+      } finally {
+        doc.off("update", onUpdate);
+      }
+    };
 
     const publishAwareness = () => {
       if (!provider) return;
@@ -884,6 +912,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       }
       provider?.destroy();
       providerRef.current = null;
+      preserveLocalRef.current = async () => false;
       if (docRef.current === doc) docRef.current = null;
       void closePersistence();
       doc.destroy();
@@ -892,6 +921,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   }, [requestKey, storageKey, ownerId, lockEpoch]);
 
   const hasUnsentChanges = useCallback(() => providerRef.current?.hasUnsentChanges() ?? false, []);
+  const preserveLocalDocument = useCallback(() => preserveLocalRef.current(), []);
   const retrySeed = useCallback(() => retrySeedRef.current(), []);
   const dismissRebaseNotice = useCallback(() => setState((previous) => ({ ...previous, rebaseNotice: null })), []);
   const keepRestoreInput = useCallback(() => choiceActionsRef.current.keep(), []);
@@ -901,6 +931,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   return {
     ...state,
     hasUnsentChanges,
+    preserveLocalDocument,
     retrySeed,
     dismissRebaseNotice,
     keepRestoreInput,

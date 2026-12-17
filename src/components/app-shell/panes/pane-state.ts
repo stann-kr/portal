@@ -45,6 +45,7 @@ type PaneEvent =
   | { type: "select"; selected: PaneState["selected"] }
   | { type: "request"; request: PaneRequest; sequence: number }
   | { type: "settle"; sequence: number; result: PaneResult }
+  | { type: "rejectEditor"; sequence: number; reason: "denied" | "duplicate" }
   | { type: "close" };
 
 const SCOPE_CHANGED = "노트의 저장 위치가 바뀌어 지난 노트를 닫았습니다.";
@@ -83,6 +84,12 @@ export function paneReducer(state: PaneState, event: PaneEvent): PaneState {
       return state.notice?.owner === event.owner ? { ...state, notice: null } : state;
     case "close":
       return INITIAL_PANE_STATE;
+    case "rejectEditor":
+      if (!reference || event.sequence !== reference.sequence) return state;
+      return {
+        ...state,
+        reference: { ...reference, result: { kind: event.reason }, snapshot: null, page: null },
+      };
     case "select":
       return reference && state.selected !== event.selected ? { ...state, selected: event.selected } : state;
     case "request":

@@ -7,6 +7,7 @@ import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
 import { LocalDraftAccountBoundary } from "@/components/auth/LocalDraftAccountBoundary";
 import { createDb, createDbContext } from "@/db/client";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
+import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { resolveGuideViewerAccess } from "@/lib/guide-access";
 import { queryAdminWorkCount } from "@/lib/student-roster";
@@ -60,6 +61,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       <LocalDraftAccountBoundary ownerId={ownerId} role={role} />
       <AppSidebar
         role={role}
+        noteEditingEnabled={role === "admin" && isNotePaneEditingEnabled()}
         displayName={displayName}
         ownerId={ownerId}
         accountEmail={session.user.email ?? null}

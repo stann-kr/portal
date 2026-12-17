@@ -59,11 +59,13 @@ async function authorizeKey(
   actor: CollabActor,
   key: CollabDocKey,
   loaders: CollabDocumentLoaders,
+  notePane = false,
 ): Promise<{ mode: CollabMode; lifecycle?: number } | typeof TRASHED | null> {
   switch (key.kind) {
     case "note": {
       const note = await loaders.findNote(key.id);
       if (!note) return null;
+      if (notePane && (note.groupId || !await loaders.isActiveStudent(note.studentId))) return null;
       const member = noteAccessNeedsMembership(actor, note) ? await loaders.isGroupMember(actor.id, note.groupId) : false;
       const mode = resolveNoteAccess(actor, note, member);
       if (!mode) return null;
@@ -113,9 +115,12 @@ async function authorizeKey(
 
 export async function authorizeCollabRequest(
   actor: CollabActor,
-  input: { key?: unknown; createNote?: unknown },
+  input: { key?: unknown; createNote?: unknown; notePane?: unknown },
   loaders: CollabDocumentLoaders,
 ): Promise<CollabAuthorization> {
+  if (input.notePane !== undefined && (input.notePane !== true || input.createNote != null)) {
+    return { ok: false, reason: "BAD_REQUEST" };
+  }
   if (input.createNote !== undefined && input.createNote !== null) {
     const request = input.createNote as Partial<CollabNoteCreateRequest>;
     if (typeof request !== "object" || typeof request.operationId !== "string" || typeof request.studentId !== "string") {
@@ -136,7 +141,8 @@ export async function authorizeCollabRequest(
   }
   const parsed = parseCollabDocKey(input.key);
   if (!parsed) return { ok: false, reason: "BAD_REQUEST" };
-  return toAuthorization(formatCollabDocKey(parsed), await authorizeKey(actor, parsed, loaders));
+  if (input.notePane && (!actor.isAdmin || parsed.kind !== "note")) return DENIED;
+  return toAuthorization(formatCollabDocKey(parsed), await authorizeKey(actor, parsed, loaders, input.notePane === true));
 }
 
 function toAuthorization(key: string, granted: Awaited<ReturnType<typeof authorizeKey>>): CollabAuthorization {

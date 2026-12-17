@@ -7,6 +7,7 @@ import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { asDocumentReadDb } from "@/lib/document-lifecycle-atomic";
 import { isCurrentLessonGroupMember, readNoteAccess } from "@/lib/note-access";
+import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
 
 export type NoteReferenceSource =
   | { kind: "note"; noteId: string }
@@ -21,6 +22,7 @@ export type NoteReferenceSummary = {
 };
 
 export type NoteReferenceSnapshot = NoteReferenceSummary & { contentHtml: string; updatedAt: Date };
+export type NoteReferenceEditorSeed = NoteReferenceSnapshot & { version: number };
 export type NoteReferenceCursor = { createdAt: number; id: string };
 export type NoteReferencePage = { rows: NoteReferenceSummary[]; next: NoteReferenceCursor | null };
 type NoteReferenceResult<T> = { status: "ok"; data: T } | { status: "denied" | "duplicate" };
@@ -122,6 +124,25 @@ export async function readNoteReference(
   source: NoteReferenceSource,
   noteId: string,
 ): Promise<NoteReferenceResult<NoteReferenceSnapshot>> {
+  const result = await readScopedNote(source, noteId, false);
+  if (result.status !== "ok") return result;
+  const { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } = result.data;
+  return { status: "ok", data: { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } };
+}
+
+/** 편집 진입은 이전 저장본을 신뢰하지 않고 현재 범위와 쓰기 권한을 다시 확인한다. */
+export async function openNoteReferenceEditor(
+  source: NoteReferenceSource,
+  noteId: string,
+): Promise<NoteReferenceResult<NoteReferenceEditorSeed>> {
+  return isNotePaneEditingEnabled() ? readScopedNote(source, noteId, true) : DENIED;
+}
+
+async function readScopedNote(
+  source: NoteReferenceSource,
+  noteId: string,
+  requireWrite: boolean,
+): Promise<NoteReferenceResult<NoteReferenceEditorSeed>> {
   const scope = await resolveReferenceScope(source);
   if (!scope || !validId(noteId)) return DENIED;
   if (scope.sourceId === noteId) return DUPLICATE;
@@ -129,6 +150,7 @@ export async function readNoteReference(
     ...SUMMARY,
     contentHtml: privateNotes.contentHtml,
     updatedAt: privateNotes.updatedAt,
+    version: privateNotes.version,
     studentId: privateNotes.studentId,
     authorId: privateNotes.authorId,
     groupId: privateNotes.groupId,
@@ -137,7 +159,9 @@ export async function readNoteReference(
     .innerJoin(profiles, eq(privateNotes.studentId, profiles.id))
     .where(and(scope.filter, eq(privateNotes.id, noteId)))
     .limit(1);
-  if (!note || !await readNoteAccess(scope.context, scope.actor, note)) return DENIED;
-  const { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } = note;
-  return { status: "ok", data: { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } };
+  if (!note) return DENIED;
+  const access = await readNoteAccess(scope.context, scope.actor, note);
+  if (!access || (requireWrite && access !== "write")) return DENIED;
+  const { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml, version } = note;
+  return { status: "ok", data: { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml, version } };
 }

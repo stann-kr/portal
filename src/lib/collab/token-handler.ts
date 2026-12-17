@@ -18,6 +18,7 @@ export type CollabTokenHandlerDeps = {
   loaders: CollabDocumentLoaders;
   getSecret(): string | undefined;
   isCollabAvailable(): boolean;
+  isNotePaneEnabled?(): boolean;
   /**
    * 권한 확인 뒤, room이 D1 lifecycle보다 뒤처졌으면(복원 commit 뒤 room 적용 전에 action이 끝남) 같은 문서에 복원을 다시 적용한다.
    * 실패해도 토큰은 준다(옛 lifecycle 저장은 거부되고 다음 발급이 다시 시도한다).
@@ -46,20 +47,22 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       return json({ error: "BAD_REQUEST" }, 400);
     }
     if (!body || typeof body !== "object") return json({ error: "BAD_REQUEST" }, 400);
-    const { key, createNote, renew } = body as { key?: unknown; createNote?: unknown; renew?: unknown };
-    const result = await authorizeCollabRequest(actor, { key, createNote }, deps.loaders);
+    const { key, createNote, renew, notePane } = body as { key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown };
+    const result = await authorizeCollabRequest(actor, { key, createNote, notePane }, deps.loaders);
     if (!result.ok) {
       if (result.reason === "BAD_REQUEST") return json({ error: "BAD_REQUEST" }, 400);
       // 휴지통: 열린 편집기는 그 자리에서 기다렸다가 되살리면 같은 문서로 다시 붙는다.
       if (result.reason === "TRASHED") return json({ error: "TRASHED" }, 410);
       return json({ error: "NOT_FOUND_OR_FORBIDDEN" }, 403);
     }
+    // 진입을 끄면 이미 열린 보조 room은 다음 발급 때 읽기 권한으로 내려간다.
+    const mode = notePane === true && deps.isNotePaneEnabled?.() === false ? "read" : result.mode;
     const secret = deps.getSecret();
     if (!deps.isCollabAvailable() || !secret) {
       const response: CollabTokenResponse = {
         collab: false,
         key: result.key,
-        mode: result.mode,
+        mode,
         userId: actor.id,
         displayName: actor.displayName,
       };
@@ -71,13 +74,13 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       await deps.repairRoom(result.key, result.lifecycle).catch(() => undefined);
     }
     const token = await signCollabToken(
-      { key: result.key, userId: actor.id, mode: result.mode, lifecycle: result.lifecycle },
+      { key: result.key, userId: actor.id, mode, lifecycle: result.lifecycle },
       secret,
     );
     const response: CollabTokenResponse = {
       collab: true,
       key: result.key,
-      mode: result.mode,
+      mode,
       token,
       path: `${COLLAB_WS_PATH_PREFIX}${encodeURIComponent(result.key)}`,
       expiresIn: COLLAB_TOKEN_TTL_SECONDS,

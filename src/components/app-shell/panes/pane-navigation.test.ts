@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { affectedPanes, deferPaneNavigation, installPaneNavigation, replayPaneNavigation } from "./pane-navigation";
+import { affectedPanes, affectsPaneCheck, deferPaneNavigation, installPaneNavigation, replayPaneNavigation, type PaneLeaveIntent } from "./pane-navigation";
 
 test("칸 전환에는 이탈 대상이 없고 보조 날짜 변경은 주 노트를 건드리지 않는다", () => {
   assert.deepEqual(affectedPanes("switch", true), []);
@@ -19,4 +19,13 @@ test("셸 해제 또는 확인 뒤 재호출에서 이전 이탈 판단을 실�
   assert.equal(bypassed, true);
   releaseNew();
   assert.equal(deferPaneNavigation("route", () => {}), false);
+});
+
+test("옆 노트는 자기 칸 닫기와 로그아웃만 검사하고 주 화면 이동 동안 살아 있다", () => {
+  for (const intent of ["switch", "route", "notification", "drafts"] satisfies PaneLeaveIntent[]) {
+    assert.equal(affectsPaneCheck(intent, true, { side: "reference", kind: "note" }), false);
+  }
+  assert.equal(affectsPaneCheck("reference", false, { side: "reference", kind: "note" }), true);
+  assert.equal(affectsPaneCheck("logout", false, { side: "reference", kind: "note" }), true);
+  assert.equal(affectsPaneCheck("reference", true, { side: "primary", kind: "note" }), false);
 });
