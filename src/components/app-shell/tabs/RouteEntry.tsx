@@ -20,6 +20,8 @@ export function RouteEntry({ route }: { route: WorkRoute }) {
   const register = useContext(RouteEntryContext);
   const token = useRef(Symbol());
   useLayoutEffect(() => register?.(route, token.current), [register, route]);
+  // 읽기 화면은 탭 호스트 없이 재사용해도 정식 본문을 그린다. 노트 편집기는 호스트만 소유한다.
+  if (!register && route.kind === "page") return route.body;
   return <RouteSkeleton kind={route.kind === "page" ? route.skeleton : route.kind === "note" ? "note" : "guide-page"} role="admin" search={new URLSearchParams()} />;
 }
 
