@@ -7,22 +7,28 @@
  * - 피드백은 학생·날짜마다 하나이고 관리자만 쓴다. 학생은 자기 피드백만 읽는다.
  * - 관리자 action은 requireStudentTarget으로 대상 학생을 확인하고 모든 쓰기를 student_id로 좁힌다.
  * - 고치기·지우기는 화면이 읽은 updated_at과 같을 때만 한다(다른 탭에서 먼저 고쳤으면 덮지 않는다).
+ * - "확인"(digging_day_acks)은 피드백 없이 그날 디깅을 봤다고 표시한다. 업무함 처리할 일에서 빠지고, 학생에게 알리지 않는다.
  */
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createDb, type DrizzleDb } from "@/db/client";
-import { diggingFeedbacks } from "@/db/schema";
+import { diggingDayAcks, diggingFeedbacks } from "@/db/schema";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
-import { requireAdmin, requireAuth, requireStudentOwnerOrAdmin, requireStudentTarget } from "@/lib/auth-guard";
+import { findStudentTarget, requireAdmin, requireAuth, requireStudentOwnerOrAdmin, requireStudentTarget } from "@/lib/auth-guard";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { parseDiggingDate, parseDiggingFeedbackBody } from "@/lib/digging-contract";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
 import type { DiggingWaitingDay } from "@/lib/admin-work-inbox";
-import { countDiggingDaysAwaitingFeedback, queryDiggingDaysAwaitingFeedback } from "@/lib/digging-waiting-query";
+import {
+  ackAllWaitingDiggingDays,
+  countDiggingDaysAwaitingFeedback,
+  DIGGING_ACK_CURRENT_SQL,
+  queryDiggingDaysAwaitingFeedback,
+} from "@/lib/digging-waiting-query";
 
 /** 관리자 디깅 화면이 보이는 최대 줄 수(최근 디깅한 날부터). */
 const ADMIN_DIGGING_DAY_LIMIT = 200;
@@ -42,6 +48,8 @@ export type DiggingDay = {
   trackCount: number;
   playlistCount: number;
   feedback: DiggingFeedback | null;
+  /** Stann이 피드백 없이 확인한 시각. 확인한 뒤 그날 새 트랙·플레이리스트가 생기면 null(다시 피드백 전)이다. */
+  ackedAt: Date | null;
 };
 
 export type AdminDiggingStudent = { id: string; label: string };
@@ -66,6 +74,7 @@ type DayRow = {
   body: string | null;
   created_at: number | null;
   updated_at: number | null;
+  acked_at: number | null;
 };
 
 /**
@@ -84,27 +93,30 @@ async function loadDiggingDays(
   const ids = JSON.stringify(studentIds);
   const rows = await db.all<DayRow>(sql`
     WITH days AS (
-      SELECT t.user_id AS student_id, strftime('%Y-%m-%d', t.created_at, 'unixepoch', '+9 hours') AS dug_on, 1 AS tracks, 0 AS playlists
+      SELECT t.user_id AS student_id, strftime('%Y-%m-%d', t.created_at, 'unixepoch', '+9 hours') AS dug_on, 1 AS tracks, 0 AS playlists,
+        t.created_at AS active_at
       FROM digging_tracks AS t
       WHERE t.user_id IN (SELECT value FROM json_each(${ids})) AND t.created_at IS NOT NULL
       UNION ALL
-      SELECT p.user_id, p.dug_on, 0, 1
+      SELECT p.user_id, p.dug_on, 0, 1, max(p.created_at, p.updated_at)
       FROM digging_playlists AS p
       WHERE p.user_id IN (SELECT value FROM json_each(${ids}))
       UNION ALL
-      SELECT f.student_id, f.dug_on, 0, 0
+      SELECT f.student_id, f.dug_on, 0, 0, NULL
       FROM digging_feedbacks AS f
       WHERE f.student_id IN (SELECT value FROM json_each(${ids}))
     ),
     grouped AS (
-      SELECT student_id, dug_on, sum(tracks) AS track_count, sum(playlists) AS playlist_count
+      SELECT student_id, dug_on, sum(tracks) AS track_count, sum(playlists) AS playlist_count, max(active_at) AS active_at
       FROM days
       GROUP BY student_id, dug_on
     )
-    SELECT g.student_id, g.dug_on, g.track_count, g.playlist_count, fb.body, fb.created_at, fb.updated_at
+    SELECT g.student_id, g.dug_on, g.track_count, g.playlist_count, fb.body, fb.created_at, fb.updated_at,
+      CASE WHEN ${sql.raw(DIGGING_ACK_CURRENT_SQL)} THEN ack.acked_at END AS acked_at
     FROM grouped AS g
     LEFT JOIN digging_feedbacks AS fb ON fb.student_id = g.student_id AND fb.dug_on = g.dug_on
-    ORDER BY ${waitingFirst ? sql`(fb.student_id IS NULL) DESC, ` : sql``}g.dug_on DESC, g.student_id
+    LEFT JOIN digging_day_acks AS ack ON ack.student_id = g.student_id AND ack.dug_on = g.dug_on
+    ORDER BY ${waitingFirst ? sql`(fb.student_id IS NULL AND NOT ${sql.raw(DIGGING_ACK_CURRENT_SQL)}) DESC, ` : sql``}g.dug_on DESC, g.student_id
     LIMIT ${limit}`);
   return rows.map((row) => ({
     studentId: row.student_id,
@@ -119,6 +131,7 @@ async function loadDiggingDays(
           updatedAt: new Date(Number(row.updated_at) * 1000),
         }
       : null,
+    ackedAt: row.acked_at !== null ? new Date(Number(row.acked_at) * 1000) : null,
   }));
 }
 
@@ -234,8 +247,82 @@ export async function deleteDiggingFeedback(
   return { ok: true, feedback: null };
 }
 
+export type DiggingDayAckResult = { success: true } | { success: false; error: string };
+export type DiggingDayRef = { studentId: string; dugOn: string };
+export type AckAllDiggingDaysResult = { success: true; days: DiggingDayRef[] } | { success: false; error: string };
+
+const ACK_STUDENT_NOT_FOUND = "학생을 찾을 수 없습니다. 목록을 새로고침해 주세요.";
+/** 되돌리기 한 번에 취소하는 최대 날 수(모두 확인의 되돌리기). */
+const UNACK_BATCH_LIMIT = 500;
+
+/** 확인·취소 대상: 활성 학생과 올바른 날짜만 받는다. */
+async function resolveAckTarget(studentId: unknown, dugOn: unknown): Promise<{ ok: true; studentId: string; dugOn: string } | { ok: false; error: string }> {
+  if (typeof studentId !== "string" || !studentId || !(await findStudentTarget(studentId))) return { ok: false, error: ACK_STUDENT_NOT_FOUND };
+  const date = parseDiggingDate(dugOn, toKstDateInputValue());
+  if (!date.ok) return date;
+  return { ok: true, studentId, dugOn: date.value };
+}
+
+/**
+ * 디깅한 날을 확인함으로 표시한다(피드백 없이 처리). 다시 보내도 성공이며 확인 시각을 지금으로 바꾼다
+ * (확인한 뒤 새 트랙이 올라와 다시 처리할 일에 온 날을 다시 확인하는 경우).
+ */
+export async function ackDiggingDay(studentId: string, dugOn: string): Promise<DiggingDayAckResult> {
+  await requireAdmin();
+  const target = await resolveAckTarget(studentId, dugOn);
+  if (!target.ok) return { success: false, error: target.error };
+  const ackedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await createDb()
+    .insert(diggingDayAcks)
+    .values({ studentId: target.studentId, dugOn: target.dugOn, ackedAt })
+    .onConflictDoUpdate({ target: [diggingDayAcks.studentId, diggingDayAcks.dugOn], set: { ackedAt } });
+  revalidateDiggingFeedback(target.studentId);
+  return { success: true };
+}
+
+/** 확인을 취소한다. 확인이 없어도 성공이다. */
+export async function unackDiggingDay(studentId: string, dugOn: string): Promise<DiggingDayAckResult> {
+  await requireAdmin();
+  const target = await resolveAckTarget(studentId, dugOn);
+  if (!target.ok) return { success: false, error: target.error };
+  await createDb()
+    .delete(diggingDayAcks)
+    .where(and(eq(diggingDayAcks.studentId, target.studentId), eq(diggingDayAcks.dugOn, target.dugOn)));
+  revalidateDiggingFeedback(target.studentId);
+  return { success: true };
+}
+
+/** 업무함 디깅 "모두 확인": 지금 피드백·확인을 기다리는 날(수강 중인 학생)을 모두 확인함으로 표시하고 그 날들을 돌려준다. */
+export async function ackAllDiggingDays(): Promise<AckAllDiggingDaysResult> {
+  await requireAdmin();
+  const days = await ackAllWaitingDiggingDays(createDb(), Date.now() / 1000);
+  revalidatePath("/dashboard/admin/digging");
+  revalidatePath("/dashboard/admin");
+  for (const studentId of new Set(days.map((day) => day.studentId))) revalidatePath(`/dashboard/admin/students/${studentId}`);
+  return { success: true, days };
+}
+
+/** "모두 확인"의 되돌리기: 돌려받은 날들의 확인을 한 번에 취소한다. 올바르지 않은 항목은 건너뛴다. */
+export async function unackDiggingDays(days: DiggingDayRef[]): Promise<DiggingDayAckResult> {
+  await requireAdmin();
+  if (!Array.isArray(days) || days.length > UNACK_BATCH_LIMIT) return { success: false, error: "확인 취소할 날이 너무 많습니다. 디깅 화면에서 하나씩 취소해 주세요." };
+  const today = toKstDateInputValue();
+  const valid = days.filter((day): day is DiggingDayRef => typeof day?.studentId === "string" && !!day.studentId && parseDiggingDate(day.dugOn, today).ok);
+  if (valid.length === 0) return { success: true };
+  const db = createDb();
+  const payload = JSON.stringify(valid.map((day) => [day.studentId, day.dugOn]));
+  await db.run(sql`
+    DELETE FROM digging_day_acks
+    WHERE (student_id, dug_on) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(${payload}))`);
+  revalidatePath("/dashboard/admin/digging");
+  revalidatePath("/dashboard/admin");
+  for (const studentId of new Set(valid.map((day) => day.studentId))) revalidatePath(`/dashboard/admin/students/${studentId}`);
+  return { success: true };
+}
+
 function revalidateDiggingFeedback(studentId: string): void {
   revalidatePath("/dashboard/student/digging");
   revalidatePath("/dashboard/admin/digging");
+  revalidatePath("/dashboard/admin");
   revalidatePath(`/dashboard/admin/students/${studentId}`);
 }

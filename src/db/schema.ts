@@ -1655,6 +1655,28 @@ export const diggingFeedbacks = sqliteTable(
 );
 
 /**
+ * 디깅한 날 확인함(업무함 "처리할 일"의 디깅 줄 "✓ 확인"). 피드백 없이 Stann이 그날 디깅을 봤다고 표시한다.
+ * 학생·날짜마다 하나다. 확인한 뒤 그날 트랙·플레이리스트가 새로 생기거나 바뀌면(acked_at보다 늦으면) 다시 처리할 일에 올라온다.
+ * 학생 화면은 이 표를 읽지 않는다.
+ */
+export const diggingDayAcks = sqliteTable(
+  "digging_day_acks",
+  {
+    studentId: text("student_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    dugOn: text("dug_on").notNull(),
+    ackedAt: integer("acked_at", { mode: "timestamp" })
+      .default(sql`(strftime('%s', 'now'))`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.studentId, table.dugOn] }),
+    check("digging_day_acks_dug_on_check", sql`length(${table.dugOn}) = 10`),
+  ],
+);
+
+/**
  * Phase 6: 1:1 Q&A 게시판.
  * - OPEN: 미답변
  * - ANSWERED: 답변 완료

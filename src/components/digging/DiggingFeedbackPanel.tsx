@@ -2,6 +2,7 @@
  * @file src/components/digging/DiggingFeedbackPanel.tsx
  * @description 디깅 피드백(캔버스 FlowGaps1123 ④).
  * - 관리자(학생 상세 디깅 탭): 학생이 디깅한 날마다 트랙·플레이리스트 수와 피드백을 보이고, 그 자리에서 남기기·고치기·지우기.
+ *   피드백 없는 날은 "확인"(확인함 표시)·"확인 취소"도 둔다.
  * - 학생(디깅 화면): Stann이 남긴 피드백을 날짜 최근 순으로 읽는다.
  * 날짜 줄은 `digging-day-YYYY-MM-DD` id를 가져 알림·관리자 디깅 화면이 그 자리로 바로 간다.
  * 피드백 쓰기는 긴 글 form이라 고치는 중인 내용을 이 기기에 남기고(local draft) 이탈을 막는다.
@@ -12,10 +13,12 @@ import { DIGGING_DAY_ACTION, DIGGING_DAY_HEAD, DIGGING_DAY_ROW, DiggingDays } fr
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DraftStatus } from "@/components/editor/DraftStatus";
+import { DiggingAckButton } from "@/components/digging/DiggingAckButton";
 import {
   deleteDiggingFeedback,
   saveDiggingFeedback,
@@ -138,6 +141,12 @@ export function DiggingFeedbackPanel({
                 <div className={DIGGING_DAY_HEAD}>
                   <h3 className="text-body font-semibold">{label}</h3>
                   <span className="font-mono text-xs text-muted-foreground">{dayCounts(day)}</span>
+                  {!day.feedback && day.ackedAt ? (
+                    <span className="inline-flex items-center gap-1.5 text-ui text-secondary-foreground">
+                      <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      확인함 · <span className="font-mono">{formatKstMonthDayTime(new Date(day.ackedAt))}</span>
+                    </span>
+                  ) : null}
                   <span className="flex-1" />
                   {!isEditing ? (
                     <span className="-mr-2 flex items-center">
@@ -159,6 +168,10 @@ export function DiggingFeedbackPanel({
                           지우기<span className="sr-only">: {label} 피드백</span>
                         </button>
                       ) : null}
+                      {/* 피드백 없이 봤다고만 표시한다(업무함 처리할 일에서 빠진다). 학생에게는 보이지 않는다. */}
+                      {day.feedback ? null : (
+                        <DiggingAckButton studentId={studentId} dugOn={day.dugOn} acked={day.ackedAt !== null} label={label} className="ml-2" />
+                      )}
                     </span>
                   ) : null}
                 </div>
