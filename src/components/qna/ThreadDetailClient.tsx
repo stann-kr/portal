@@ -386,7 +386,7 @@ function ThreadDetailContent({
             {isAdmin ? (
               <>
                 {studentHref ? (
-                  <Link href={studentHref} className="inline-flex items-center touch:min-h-11 touch:min-w-11 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Link href={studentHref} className="inline-flex items-center touch:min-h-11 touch:min-w-11 font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {studentName}
                   </Link>
                 ) : studentName}

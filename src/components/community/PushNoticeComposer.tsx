@@ -14,7 +14,7 @@ import { createCreationOperationId } from "@/lib/creation-operation";
 import { cn } from "@/lib/utils";
 
 const RECIPIENT_KEY =
-  "group flex h-11 cursor-pointer items-center gap-2 bg-muted px-3.5 text-body text-secondary-foreground has-[:checked]:bg-foreground has-[:checked]:font-medium has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 md:h-8 md:text-ui";
+  "group flex h-11 cursor-pointer items-center gap-2 bg-plate-key px-3.5 text-body text-secondary-foreground hover:bg-plate-key-hi has-[:checked]:bg-foreground has-[:checked]:font-medium has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 md:h-8 md:text-ui";
 
 type Student = { id: string; name: string };
 
@@ -111,7 +111,7 @@ export function PushNoticeComposer({
               <div className="ml-6 flex max-h-56 flex-col overflow-y-auto">
                 {loadError ? <p role="alert" className="text-ui text-destructive">{loadError}</p> : null}
                 {(students ?? []).map((student) => (
-                  <label key={student.id} className="flex h-11 items-center gap-2.5 px-2 text-ui even:bg-row md:h-9">
+                  <label key={student.id} className="press-row flex h-11 items-center gap-2.5 px-2 text-ui even:bg-row md:h-9">
                     <input
                       type="checkbox"
                       checked={picked.includes(student.id)}

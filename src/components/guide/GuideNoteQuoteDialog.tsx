@@ -154,7 +154,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
 
   // 고르는 줄(패밀리룩): 동그란 라디오 대신 줄 전체가 칸이고, 고른 줄은 뒤집는다. 라디오는 읽기 프로그램·키보드용으로 남긴다.
   const rowClass =
-    "group flex min-h-12 cursor-pointer items-center gap-2.5 px-3 text-base even:bg-row has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring md:min-h-11 md:text-ui";
+    "press-row group flex min-h-12 cursor-pointer items-center gap-2.5 px-3 text-base even:bg-row has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring md:min-h-11 md:text-ui";
   const radioClass = "sr-only";
 
   return (
@@ -220,7 +220,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
         ) : (
           <>
             {load.value.newNoteStudentId ? (
-              <label className={rowClass}>
+              <label className={rowClass} data-state={choice === NEW_NOTE ? "active" : undefined}>
                 <input type="radio" name={`${fieldId}-note`} value={NEW_NOTE} checked={choice === NEW_NOTE} onChange={() => setChoice(NEW_NOTE)} className={radioClass} />
                 <span className="min-w-0 flex-1 truncate">새 노트 · &ldquo;{newTitle}&rdquo;</span>
               </label>
@@ -228,7 +228,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
             {visibleNotes.map((note) => {
               const blocked = note.group && load.value.groupBlocked;
               return (
-                <label key={note.id} className={cn(rowClass, blocked && "cursor-not-allowed opacity-50")}>
+                <label key={note.id} className={cn(rowClass, blocked && "cursor-not-allowed opacity-50")} data-state={choice === note.id ? "active" : undefined}>
                   <input
                     type="radio"
                     name={`${fieldId}-note`}
@@ -249,7 +249,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="mt-1.5 h-11 self-start rounded-touch px-2 text-ui text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:rounded-md"
+                className="mt-1.5 h-11 self-start rounded-touch px-2 text-ui text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:rounded-md"
               >
                 노트 더 보기
               </button>

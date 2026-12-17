@@ -415,7 +415,7 @@ export function DraftStatus({
                 aria-expanded={showAllRecoveries}
                 aria-controls={recoveryListId}
                 onClick={() => setShowAllRecoveries((current) => !current)}
-                className="bg-background px-2 py-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="bg-background px-2 py-1 font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {showAllRecoveries ? "최신 5개만 보기" : "모든 복구본 보기"}
               </button>

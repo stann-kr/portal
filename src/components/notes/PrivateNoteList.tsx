@@ -58,7 +58,7 @@ export function NoteRowList({ rows, returnTo, now, compact = false, studentLabel
         <li key={row.id}>
           <Link
             href={buildPrivateNoteHref(row.id, returnTo)}
-            className="flex flex-col gap-0.5 px-3.5 py-[11px] text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex flex-col gap-0.5 px-3.5 py-[11px] text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <span className="flex items-baseline justify-between gap-3">
               <span className="flex min-w-0 items-center gap-1.5">

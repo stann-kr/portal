@@ -10,7 +10,7 @@ import { createCreationOperationId } from "@/lib/creation-operation";
 import { cn } from "@/lib/utils";
 
 const MENU_ITEM_CLASS =
-  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui outline-none data-[highlighted]:bg-muted";
+  "flex h-9 w-full cursor-default touch:min-h-11 select-none items-center gap-2.5 rounded-md px-2.5 text-ui outline-none data-[highlighted]:bg-plate-hi";
 
 /** 휴지통 이동 요청. 응답을 잃은 재시도는 같은 operation ID를, 새 version은 새 ID를 쓴다. */
 function useTrashNote(noteId: string, version: number) {
@@ -81,7 +81,7 @@ export function DeleteNoteButton({
               aria-label="더 보기"
               disabled={isPending}
               className={cn(
-                "flex shrink-0 items-center justify-center text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=open]:bg-muted data-[state=open]:text-foreground",
+                "flex shrink-0 items-center justify-center text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[state=open]:bg-muted data-[state=open]:text-foreground",
                 size === "touch" ? "size-11 rounded-touch" : "size-11 rounded-md fine-hover:size-8",
               )}
             >
@@ -138,7 +138,7 @@ export function DeleteNoteButton({
             <button
               type="button"
               onClick={clearError}
-              className="bg-background px-2 py-1 font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="bg-background px-2 py-1 font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               닫기
             </button>

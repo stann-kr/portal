@@ -227,7 +227,7 @@ export function GuideReader({
                 aria-expanded={openMarker === blockId}
                 aria-label={`이 부분의 질문 ${blockQuestions.length}개 보기`}
                 onClick={() => setOpenMarker((current) => (current === blockId ? null : blockId))}
-                className="inline-flex h-7 items-center gap-1 bg-muted px-2 text-xs text-foreground transition-colors hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-7 items-center gap-1 px-2 text-xs transition-colors bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <MessageCircleQuestion className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                 {blockQuestions.length}
@@ -240,7 +240,7 @@ export function GuideReader({
                       type="button"
                       aria-label="닫기"
                       onClick={() => setOpenMarker(null)}
-                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex size-7 items-center justify-center text-muted-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                     </button>
@@ -250,7 +250,7 @@ export function GuideReader({
                       <li key={question.threadId}>
                         <Link
                           href={questionHref(question.threadId)}
-                          className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="press-row flex flex-col gap-0.5 px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="truncate text-ui font-medium text-foreground">{question.threadTitle}</span>
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -385,7 +385,7 @@ function QuestionList({
           <div className="flex min-w-0 flex-col gap-1">
             <Link
               href={questionHref(question.threadId)}
-              className="truncate text-body font-medium text-foreground touch:min-h-11 touch:leading-[44px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="truncate text-body font-medium text-foreground touch:min-h-11 touch:leading-[44px] hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {question.threadTitle}
             </Link>

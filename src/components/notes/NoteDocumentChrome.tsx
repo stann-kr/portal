@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /** 좁은 화면 위쪽 막대의 44×44 조작. */
 export const NOTE_TOPBAR_BUTTON =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** 넓은 화면 문서 위쪽 52px 줄: 왼쪽 위치(또는 돌아가기), 오른쪽 저장 상태와 문서 조작. 좁은 화면은 셸 위쪽 막대가 맡는다. */
 export function NoteDocumentStrip({ start, children }: { start: ReactNode; children?: ReactNode }) {

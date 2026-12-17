@@ -58,10 +58,8 @@ for (const file of tsxFiles) {
 // hover:bg-[unset]은 홀수 줄 hover를 없애므로 어디에도 쓰지 않는다.
 // 아래 목록은 이 계약을 넣을 때(2026-12-17) 다른 작업 영역에 남아 있던 곳이다. 고치면 목록에서 지운다.
 const stripeHoverPending = new Set([
-  "src/components/notes/AllNotesTable.tsx",
   "src/components/student-portal/today/HomeSection.tsx",
   "src/components/student-portal/AssignmentView.tsx",
-  "src/components/community/CommunityPostRow.tsx",
 ]);
 const stringLiteralPattern = /"[^"\n]*"|`[^`]*`/gu;
 const stripePattern = /(?<![\w-])(?:even|\[[^\]\s]*nth-child\(even\)[^\]\s]*\]):bg-row\b/u;

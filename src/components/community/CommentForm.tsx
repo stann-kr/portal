@@ -393,7 +393,7 @@ export function CommentForm({
               type="button"
               onClick={fillCurrentPosition}
               disabled={controlsDisabled || readingPosition}
-              className="inline-flex h-11 items-center bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
+              className="inline-flex h-11 items-center px-2 text-xs bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
             >
               현재 위치
             </button>
@@ -404,7 +404,7 @@ export function CommentForm({
               onClick={fillRangeEnd}
               disabled={controlsDisabled || readingPosition}
               aria-label={`${formatTimeMarker(rangeStart)}부터 지금 위치까지 구간으로`}
-              className="inline-flex h-11 items-center bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
+              className="inline-flex h-11 items-center px-2 text-xs bg-plate-key text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-8"
             >
               여기까지
             </button>

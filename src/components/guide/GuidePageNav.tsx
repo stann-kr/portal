@@ -15,7 +15,7 @@ import { GuideNewPageButton } from "./GuideNewPageButton";
 export type GuideNavPage = { id: string; title: string };
 
 const ORDER_BUTTON =
-  "inline-flex size-11 shrink-0 fine-hover:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
+  "inline-flex size-11 shrink-0 fine-hover:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
 
 /**
  * 가이드 페이지 목록. 넓은 화면은 왼쪽 열, 좁은 화면은 본문 위 가로 줄이다.
@@ -81,7 +81,7 @@ export function GuidePageNav({
                   aria-current={page.id === currentId ? "page" : undefined}
                   className={cn(
                     "inline-flex h-11 min-w-11 max-w-[80cqw] items-center justify-center px-3.5 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    page.id === currentId ? "bg-foreground text-primary-foreground" : "bg-muted text-secondary-foreground hover:bg-selected",
+                    page.id === currentId ? "bg-foreground text-primary-foreground" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi",
                   )}
                 >
                   <span className="truncate">{page.title}</span>
@@ -122,11 +122,11 @@ export function GuidePageNav({
                   href={guidePagePath(page.id)}
                   aria-current={page.id === currentId ? "page" : undefined}
                   className={cn(
-                    "min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-ui touch:min-h-11 touch:leading-8 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "min-w-0 flex-1 truncate px-2 py-1.5 text-ui touch:min-h-11 touch:leading-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     // 지금 읽는 페이지: 사이드바 현재 위치와 같은 키 톤 + 왼쪽 2px 빨강 막대.
                     page.id === currentId
                       ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
-                      : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+                      : "press-row text-secondary-foreground hover:text-foreground",
                   )}
                 >
                   {page.title}

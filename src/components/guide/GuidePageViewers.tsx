@@ -131,7 +131,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
                 <label
                   key={student.studentId}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-2.5 px-2 text-body even:bg-row md:text-ui",
+                    "press-row flex min-h-11 cursor-pointer items-center gap-2.5 px-2 text-body even:bg-row md:text-ui",
                     student.canView ? "text-foreground" : "text-secondary-foreground",
                   )}
                 >
@@ -163,7 +163,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
                     <Link
                       href={`/dashboard/admin/students/${encodeURIComponent(student.studentId)}?tab=overview`}
                       aria-label={`${student.name} 학생 상세`}
-                      className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-medium text-foreground hover:bg-muted md:fine-hover:min-h-0 touch:min-w-11"
+                      className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-medium text-foreground hover:bg-plate-key md:fine-hover:min-h-0 touch:min-w-11"
                     >
                       학생 상세 →
                     </Link>

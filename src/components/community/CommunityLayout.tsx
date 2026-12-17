@@ -34,7 +34,7 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
         "flex h-11 shrink-0 items-center whitespace-nowrap px-3 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",
         active
           ? "bg-primary font-medium text-primary-foreground"
-          : "bg-muted text-secondary-foreground hover:bg-selected hover:text-foreground",
+          : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
       )}
     >
       {children}

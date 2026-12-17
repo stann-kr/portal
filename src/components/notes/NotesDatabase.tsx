@@ -139,7 +139,7 @@ function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
       <tbody className="rows-alt">
         {rows === undefined ? <PendingNoteRows columns={showViews ? 5 : 4} /> : rows.map((row) => (
           // 행 전체를 덮는 제목 링크 하나로 연다(행마다 링크는 하나).
-          <tr key={row.id} className="relative transition-colors hover:bg-selected!">
+          <tr key={row.id} className="press-row relative">
             <td className="h-11 overflow-hidden px-2">
               <Link
                 href={buildPrivateNoteHref(row.id, returnTo)}
@@ -347,7 +347,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
       onClick={() => data?.setView(mode)}
       className={cn(
         "inline-flex h-7 items-center gap-1.5 touch:min-h-11 touch:min-w-11 rounded-md px-2.5 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        view === mode ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+        view === mode ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground",
       )}
     >
       <Icon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />{label}
@@ -361,7 +361,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
       onClick={() => data?.setScope(value)}
       className={cn(
         "inline-flex h-11 items-center justify-center rounded-touch px-3 text-ui transition-colors touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7 md:rounded-md md:px-2.5",
-        scope === value ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-muted hover:text-foreground",
+        scope === value ? "bg-muted font-medium text-foreground" : "text-secondary-foreground hover:bg-plate-key hover:text-foreground",
       )}
     >
       {label}
@@ -455,7 +455,7 @@ function SortSelect({ id, sort, onChange, compact = false, className }: {
           "appearance-none bg-background text-ui text-secondary-foreground touch:min-h-11 touch:text-base transition-colors field-sizing-content hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           compact
             ? "h-11 rounded-touch pl-[30px] pr-2"
-            : "h-8 rounded-md bg-muted pl-8 pr-2.5 hover:bg-selected",
+            : "h-8 rounded-md bg-plate-key pl-8 pr-2.5 hover:bg-plate-key-hi",
         )}
       >
         {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
