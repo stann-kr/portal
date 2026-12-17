@@ -17,11 +17,13 @@ import { WorkTabBar } from "./WorkTabBar";
 const WorkTabContent = lazy(() => import("./WorkTabContent").then((module) => ({ default: module.WorkTabContent })));
 const CAPACITY = "열어 둔 작업이 많습니다. 탭을 하나 닫고 다시 열어 주세요.";
 
-export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEnabled, actorId, pathname, afterComposition, composing, onClose, canPark, ownsReference, secondaryId }: {
+export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, actorId, pathname, search = "", afterComposition, composing, onClose, canPark, ownsReference, secondaryId }: {
   enabled: boolean;
   splitEnabled?: boolean;
   documentsEnabled?: boolean;
   memosEnabled?: boolean;
+  adminEnabled?: boolean;
+  search?: string;
   actorId?: string;
   secondaryId?: string | null;
   pathname: string;
@@ -39,7 +41,9 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     setLessonTab((previous) => previous === id ? null : previous);
     if (!tabs.some((tab) => tab.id !== id && isWorkNote(tab.resource))) assignedLesson.current = false;
   }, []);
-  const resourceAt = useCallback((path: string) => workResource(path, { documents: documentsEnabled, memos: memosEnabled }), [documentsEnabled, memosEnabled]);
+  const resourceAt = useCallback((href: string) => workResource(href, { documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled }), [adminEnabled, documentsEnabled, memosEnabled]);
+  const routeHref = search ? `${pathname}?${search}` : pathname;
+  const routeResource = resourceAt(routeHref);
   const [attached, setAttached] = useState<{ token: symbol; pathname: string; id: TabId } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draftTargetMismatch, setDraftTargetMismatch] = useState<TabId | null>(null);
@@ -66,7 +70,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const splitLaunch = useRef<{ from: TabId; href: string } | null>(null);
   const closingPath = useRef<string | null>(null);
   const surfaceId = useId();
-  const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id) : undefined;
+  const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && tab.resource === routeResource) : undefined;
 
   useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, canPark }; }, [state, pair, actorId, enabled, onClose, canPark]);
   useEffect(() => {
@@ -76,7 +80,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       const href = pathname + search + hash;
       setState((previous) => {
         const tab = previous.tabs.find((item) => item.id === previous.active);
-        if (!tab?.entry || !sameWorkPath(pathname, tab.entry.pathname) || tab.href === href) return previous;
+        if (!tab?.entry || !sameWorkPath(pathname, tab.entry.pathname) || resourceAt(href) !== tab.resource || tab.href === href) return previous;
         const navigation = historyNavigation.current;
         const index = navigation?.id === tab.id && navigation.href === href ? navigation.index : undefined;
         return { ...previous, tabs: previous.tabs.map((item) => item === tab ? { ...tab, href, history: tabHistory(tab, href, index) } : item) };
@@ -89,20 +93,20 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("portal:route-location", sync);
     };
-  }, [enabled]);
+  }, [enabled, resourceAt]);
 
   const register = useCallback((entry: WorkRoute, token: symbol) => {
     const from = current.current;
-    const resource = resourceAt(entry.pathname);
+    const resource = resourceAt(entry.search ? `${entry.pathname}?${entry.search}` : entry.pathname);
     const url = window.location;
     const query = new URLSearchParams(url.search);
     query.sort();
     const referenceSearch = entry.kind === "note" ? entry.referenceSearch : undefined;
     const sourceQuery = referenceSearch ? noteReferenceSearch(query) : "";
-    if (!from.enabled || from.actorId !== entry.actorId || !resource || resourceAt(url.pathname) !== resource ||
+    if (!from.enabled || from.actorId !== entry.actorId || !resource || resourceAt(url.pathname + url.search) !== resource ||
         (entry.search !== undefined && entry.search !== query.toString()) ||
         (sourceQuery && sourceQuery !== referenceSearch) ||
-        !sameWorkPath(url.pathname, entry.pathname) || (closingPath.current && sameWorkPath(closingPath.current, entry.pathname)) ||
+        !sameWorkPath(url.pathname, entry.pathname) || (closingPath.current && resourceAt(closingPath.current) === resource && sameWorkPath(closingPath.current.split("?")[0]!, entry.pathname)) ||
         (entry.kind === "note" && entry.data.note.id === secondaryId)) return () => {};
     const existing = from.state.tabs.find((tab) => tab.resource === resource);
     const release = () => {
@@ -170,8 +174,8 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       return parked ? { ...next, tabs: next.tabs.map((tab) => tab.id === parked.id ? { ...tab, parked: true, entry: null } : tab) } : next;
     });
     if (entry.kind === "guide") failedGuidePath.current = null;
-    setRecent((previous) => previous.some((item) => resourceAt(new URL(item.href, url.origin).pathname) === resource)
-      ? previous.filter((item) => resourceAt(new URL(item.href, url.origin).pathname) !== resource) : previous);
+    setRecent((previous) => previous.some((item) => resourceAt(item.href) === resource)
+      ? previous.filter((item) => resourceAt(item.href) !== resource) : previous);
     setAttached({ token, id, pathname: entry.pathname });
     setCapacityPath(null);
     setFailedPath(null);
@@ -199,7 +203,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       setParkingOptions([]);
       setNotice(null);
     }
-    const resource = resourceAt(pathname);
+    const resource = resourceAt(pathname + window.location.search);
     if (resource === "guide") {
       failedGuidePath.current = pathname;
       return;
@@ -250,7 +254,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     const from = current.current.state;
     const draft = from.tabs.find((tab) => tab.id === id && tab.resource === "new-post");
     const url = new URL(href, window.location.href);
-    const resource = resourceAt(url.pathname);
+    const resource = resourceAt(url.pathname + url.search);
     if (!draft || !resource?.startsWith("post:") || url.origin !== window.location.origin) return;
     const existing = from.tabs.find((tab) => tab.resource === resource);
     identities.current.delete(draft.resource);
@@ -294,19 +298,21 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   useLayoutEffect(() => {
     // A redirect or a route error is also a completed navigation to this address.
     requested.current = null;
-    if (closingPath.current && !sameWorkPath(pathname, closingPath.current)) closingPath.current = null;
-  }, [pathname]);
+    if (closingPath.current && (!sameWorkPath(pathname, closingPath.current.split("?")[0]!) ||
+      resourceAt(closingPath.current) !== routeResource)) closingPath.current = null;
+  }, [pathname, resourceAt, routeHref, routeResource]);
   const close = (id: string, unpin = false) => {
     const tab = current.current.state.tabs.find((item) => item.id === id);
     if (!tab || (tab.pinned && !unpin)) return;
     const run = () => {
-      if (id === active?.id) closingPath.current = pathname;
+      if (id === active?.id) closingPath.current = tab.href.split("#")[0]!;
       onClose(tab);
       identities.current.delete(tab.resource);
       setDraftTargetMismatch((previous) => previous === tab.id ? null : previous);
       removeLessonTab(tab.id, current.current.state.tabs);
-      const closedPath = new URL(tab.href, window.location.origin).pathname;
-      if (resourceAt(new URL(closedPath, window.location.origin).pathname)) setRecent((previous) => [{ href: closedPath, title: tab.title }, ...previous.filter((item) => item.href !== closedPath)].slice(0, 5));
+      const closedUrl = new URL(tab.href, window.location.origin);
+      const closedPath = closedUrl.pathname === "/dashboard/admin" ? closedUrl.pathname + closedUrl.search : closedUrl.pathname;
+      if (resourceAt(closedPath)) setRecent((previous) => [{ href: closedPath, title: tab.title }, ...previous.filter((item) => item.href !== closedPath)].slice(0, 5));
       setState((previous) => removeTab(previous, id));
       const sibling = current.current.pair?.find((item) => item !== id);
       const partner = current.current.pair?.includes(tab.id) ? current.current.state.tabs.find((item) => item.id === sibling) : undefined;
@@ -333,11 +339,14 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (!enabled || !request.href || (request.intent !== "route" && request.intent !== "notification" && request.intent !== "traverse")) return false;
     const url = new URL(request.href, window.location.href);
     if (url.origin !== window.location.origin) return false;
-    const resource = resourceAt(url.pathname);
-    const memoScopeChanges = (resource === "memo-board" || resource?.startsWith("day-memo:")) &&
-      url.pathname + url.search !== window.location.pathname + window.location.search;
+    const resource = resourceAt(url.pathname + url.search);
+    const before = new URL(window.location.href);
+    const targetChanges = (resource === "memo-board" || resource?.startsWith("day-memo:"))
+      ? url.pathname + url.search !== before.pathname + before.search
+      : resource?.startsWith("student:") && (!sameWorkPath(url.pathname, before.pathname) ||
+        ["tab", "memoDate", "compose"].some((key) => url.searchParams.get(key) !== before.searchParams.get(key)));
     if (request.intent === "traverse") {
-      return Boolean(memoScopeChanges && active?.resource === resource &&
+      return Boolean(targetChanges && active?.resource === resource &&
         deferPaneNavigation("tab", request.run, undefined, url.href, active.id));
     }
     if (!resource) {
@@ -387,7 +396,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         return true;
       }
     }
-    if (internal && memoScopeChanges && sourceTab &&
+    if (internal && targetChanges && sourceTab &&
         deferPaneNavigation("tab", request.run, undefined, url.href, sourceTab.id)) return true;
     if (existing && (!internal || request.intent === "notification")) {
       // A repeated sidebar launch returns to the same guide chapter. A note deep link may
@@ -439,12 +448,12 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       select(active.id, href, true);
     };
     afterComposition(() => {
-      const memo = active.resource === "memo-board" || active.resource.startsWith("day-memo:");
-      if (!memo || !deferPaneNavigation("tab", run, undefined, href, active.id)) run();
+      const scoped = active.resource === "memo-board" || active.resource.startsWith("day-memo:") || active.resource.startsWith("student:");
+      if (!scoped || !deferPaneNavigation("tab", run, undefined, href, active.id)) run();
     });
   };
   const launchBeside = (href: string, wide: boolean, sourceId?: TabId) => {
-    const existing = state.tabs.find((tab) => tab.resource === resourceAt(new URL(href, window.location.origin).pathname));
+    const existing = state.tabs.find((tab) => tab.resource === resourceAt(href));
     if (existing) { openBeside(existing.id, wide, sourceId); return; }
     if (state.tabs.length >= OPEN_TAB_LIMIT) { setNotice(CAPACITY); return; }
     afterComposition(() => {
@@ -462,8 +471,8 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
 
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, launchBeside, travel, parkingOptions, approveParking, recent,
-    pendingResource: active ? null : resourceAt(pathname),
-    documentsEnabled, memosEnabled, lessonTab, chooseLesson, promoteNote, finishDraft,
+    pendingResource: active ? null : routeResource,
+    documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft,
     pendingSource: sourcePreview?.path === pathname ? sourcePreview.tabId : state.active,
     failed: failedPath !== null && sameWorkPath(pathname, failedPath),
     swap: () => setPair((previous) => previous ? [previous[1], previous[0]] : null), stopSplit: () => setPair(null),
@@ -487,7 +496,7 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
 }) {
   return <WorkTabBar
     tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
-    documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled}
+    documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
     select={(id, keyboard) => workspace.select(id, undefined, keyboard)} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
     pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} beside={(id) => workspace.openBeside(id, canSplit)}
     swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
@@ -678,8 +687,9 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
     let id: string;
     try { id = decodeURIComponent(hash); } catch { return; }
     const showAnchor = () => {
-      const target = document.getElementById(id);
-      if (!target || !node.contains(target)) return false;
+      const target = Array.from(node.querySelectorAll<HTMLElement>("[id], [data-work-anchor]"))
+        .find((element) => element.id === id || element.dataset.workAnchor === id);
+      if (!target) return false;
       target.scrollIntoView?.({ block: "start" });
       return true;
     };
@@ -696,12 +706,12 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
   const renameTab = useCallback((title: string) => rename(tabId, title), [rename, tabId]);
   const noteTab = isWorkNote(tab.resource);
   const location = useMemo(() => ({
-    tabId, href: tab.href, active, visible, isCurrent, requestRefresh, rename: renameTab, documentEditing,
+    tabId, href: tab.href, active, visit: tab.visited, visible, isCurrent, requestRefresh, rename: renameTab, documentEditing,
     activate: () => activate(tabId),
     noteLesson: documentEditing && noteTab ? { selected: lessonSelected, select: () => { chooseLesson(tabId); activate(tabId); } } : undefined,
     promoteNote: promote, additionalNote: tab.referenceEditor || additionalNote,
     finishDraft: documentEditing ? finish : undefined,
-  }), [active, visible, isCurrent, requestRefresh, renameTab, tab.href, tab.referenceEditor, tabId, activate, documentEditing, noteTab, lessonSelected, chooseLesson, promote, finish, additionalNote]);
+  }), [active, visible, isCurrent, requestRefresh, renameTab, tab.href, tab.referenceEditor, tab.visited, tabId, activate, documentEditing, noteTab, lessonSelected, chooseLesson, promote, finish, additionalNote]);
   const guards = useMemo(() => ({ side: tabId, register }), [register, tabId]);
   return (
     <section ref={region} id={`${id}-${tabId}`} aria-label={tab.title} hidden={!visible} inert={!visible} className="work-tab-screen" tabIndex={-1}

@@ -55,7 +55,7 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, adminWorkspaceEnabled, workTabSlot, pathname = "", search = "", onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
@@ -65,6 +65,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   workSplitEnabled?: boolean;
   workDocumentsEnabled?: boolean;
   workMemosEnabled?: boolean;
+  adminWorkspaceEnabled?: boolean;
+  search?: string;
   workTabSlot?: HTMLDivElement | null;
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
@@ -175,7 +177,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
   const workspace = useWorkspace({
     enabled: Boolean(enabled && workTabsEnabled), splitEnabled: workSplitEnabled, actorId, pathname, afterComposition, secondaryId: editingId,
-    documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled,
+    documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled, adminEnabled: adminWorkspaceEnabled, search,
     canPark: (tab) => canPark.current(tab),
     composing: () => composing.current,
     ownsReference: (tab) => Boolean(referenceNoteId && (

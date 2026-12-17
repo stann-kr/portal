@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 수강 종료한 학생의 보기 전용 상세(캔버스 UxReview1120Policies ⑩, 2026-11-20 사용자 결정).
  * '수강 종료한 학생' 목록의 이름에서 온다. 노트·과제·Q&A·디깅을 복원하지 않고 읽기만 하고, 고치기·추가·삭제는 없다.
@@ -143,7 +144,8 @@ export default async function ArchivedStudentDetailPage({
   if (session.user.role !== "admin") redirect("/dashboard/student");
 
   const { id: studentId } = await params;
-  const { tab } = await searchParams;
+  const query = await searchParams;
+  const { tab } = query;
   const activeTab = resolveArchivedRecordTab(tab);
   const records = await loadArchivedStudentRecords(studentId, activeTab);
   if (!records) {
@@ -157,6 +159,9 @@ export default async function ArchivedStudentDetailPage({
   const emptyText = TABS.find((item) => item.key === activeTab)?.empty ?? "";
 
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+      pathname={`/dashboard/admin/students/archived/${encodeURIComponent(studentId)}`} params={query}
+      title={student.name} skeleton="archived-detail" readAt={now.getTime()}>
     <ArchivedDetailLayout
       activeTab={activeTab}
       student={student}
@@ -204,5 +209,6 @@ export default async function ArchivedStudentDetailPage({
         </ul>
       )}
     </ArchivedDetailLayout>
+    </WorkPage>
   );
 }

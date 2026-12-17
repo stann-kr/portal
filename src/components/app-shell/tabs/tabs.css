@@ -107,3 +107,5 @@
 @media (48rem <= width < 64rem) {
   .work-split-key { display: none; }
 }
+
+.work-split [data-student-hub-rail] { display: none; }

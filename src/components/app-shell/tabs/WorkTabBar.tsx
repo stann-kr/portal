@@ -21,7 +21,7 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -34,6 +34,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   splitEnabled: boolean;
   documentsEnabled?: boolean;
   memosEnabled?: boolean;
+  adminEnabled?: boolean;
   beside: (id: string) => void;
   swap: () => void;
   stopSplit: () => void;
@@ -171,7 +172,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
   const shortcuts = launchers.filter(({ title, href }) => {
-    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled });
+    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
     return resource && matches(title) && !tabs.some((tab) => tab.resource === resource);
   });
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];

@@ -1,3 +1,6 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
+import { StudentHubContent } from "../../StudentHubContent";
 import { validNoteMemoDate } from "@/lib/note-memo-date";
 /**
  * @file src/app/(app)/dashboard/admin/students/[id]/page.tsx
@@ -255,7 +258,8 @@ export default async function StudentDetailPage({
   ]);
 
   // 학생 공개 iCal 구독 일정(바깥 요청)은 기다리지 않고 promise로 넘겨 화면이 뜬 뒤 레슨 일정에 합친다.
-  const subscribedLessons = activeTab === "overview"
+  const workEnabled = isAdminWorkspaceEnabled(session.user.role);
+  const subscribedLessons = activeTab === "overview" && !workEnabled
     ? getSubscribedLessonsForStudent(studentId).catch(() => [])
     : undefined;
   // Overview 탭 데이터는 미리 병렬 fetch
@@ -316,7 +320,7 @@ export default async function StudentDetailPage({
     }
     : null;
 
-  return (
+  const body = (
     <StudentDetailLayout
       topBar={
         <StudentDetailTopBar
@@ -360,8 +364,8 @@ export default async function StudentDetailPage({
       )}
 
       {activeTab === "overview" && studentMemo ? (
-        <section aria-labelledby="student-memo-heading" className="mt-8 flex max-w-[880px] flex-col gap-3">
-          <h2 id="student-memo-heading" className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
+        <section aria-labelledby={`student-memo-heading-${studentId}`} className="mt-8 flex max-w-[880px] flex-col gap-3">
+          <h2 id={`student-memo-heading-${studentId}`} className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
             <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             학생 메모
             <span className="font-normal text-muted-foreground">· 나만 보기</span>
@@ -409,4 +413,10 @@ export default async function StudentDetailPage({
       )}
     </StudentDetailLayout>
   );
+  if (!workEnabled) return body;
+  return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!}
+    pathname={`/dashboard/admin/students/${encodeURIComponent(studentId)}`} params={rawSearchParams}
+    title={name} skeleton="student-detail" readAt={referenceTime.getTime()}>
+    <StudentHubContent groups={switcherGroups}>{body}</StudentHubContent>
+  </WorkPage>;
 }

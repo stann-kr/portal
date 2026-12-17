@@ -104,7 +104,7 @@ let ArchivedStudentsClient: typeof import("@/app/(app)/dashboard/admin/students/
 let ArchivedRecordRow: typeof import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedRecordRow").ArchivedRecordRow;
 let ArchivedStudentBanner: typeof import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedStudentBanner").ArchivedStudentBanner;
 let flashNotice: typeof import("@/lib/flash-notice");
-let NewStudentPage: typeof import("@/app/(app)/dashboard/admin/students/new/page").default;
+let NewStudentPage: typeof import("@/app/(app)/dashboard/admin/students/new/NewStudentFormPage").NewStudentFormPage;
 let inviteStatus: typeof import("@/lib/actions/invite").getInviteStatus = async () => ({ status: "invalid" });
 let completeInviteAction: typeof import("@/lib/actions/invite").completeInvite = async () => ({ success: true });
 let InviteSignup: typeof import("@/components/auth/InviteSignup").InviteSignup;
@@ -470,7 +470,7 @@ before(async () => {
   ({ ArchivedRecordRow } = await import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedRecordRow"));
   ({ ArchivedStudentBanner } = await import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedStudentBanner"));
   flashNotice = await import("@/lib/flash-notice");
-  ({ default: NewStudentPage } = await import("@/app/(app)/dashboard/admin/students/new/page"));
+  ({ NewStudentFormPage: NewStudentPage } = await import("@/app/(app)/dashboard/admin/students/new/NewStudentFormPage"));
   ({ InviteSignup } = await import("@/components/auth/InviteSignup"));
   confirmActionModule = await import("@/components/ui/confirm-action");
   ({ CalendarFeedControl } = await import("@/components/admin/CalendarFeedControl"));
@@ -1495,7 +1495,7 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   assert.equal(withGroup.checked, false);
   assert.equal(withGroup.closest("label")?.textContent, "화요일반 이학생에게도 같은 시각 레슨 추가");
   await act(async () => withGroup.click());
-  await fill("lesson-scheduled-at", "2026-12-02T19:00");
+  await fill("scheduledAt", "2026-12-02T19:00");
   await press("추가");
   assert.deepEqual(requests.at(-1), { studentId: "student-1", scheduledAt: "2026-12-02T19:00", withGroup: "1" });
   assert.equal(withGroup.checked, false, "추가한 뒤에는 기본(이 학생만)으로 돌아간다");
@@ -5373,13 +5373,13 @@ test("admin overview account rows keep their order", async (context) => {
   assert.deepEqual(actionOrder, [["구독 URL 다시 발급", "order-3"], ["임시 비밀번호 다시 발급", "order-4"]], "tab order follows the visual button order");
 
   await press("레슨 추가");
-  assert.equal(browser.document.activeElement, browser.document.getElementById("lesson-scheduled-at"), "the revealed form takes focus");
+  assert.equal(browser.document.activeElement, browser.document.querySelector('input[name="scheduledAt"]'), "the revealed form takes focus");
   await act(async () => {
     browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   await act(async () => { await new Promise((resolve) => browser.requestAnimationFrame(() => resolve(undefined))); });
-  assert.equal(browser.document.getElementById("lesson-scheduled-at"), null);
-  assert.equal(browser.document.activeElement, browser.document.getElementById("lesson-add-trigger"), "Esc returns focus to the add button");
+  assert.equal(browser.document.querySelector('input[name="scheduledAt"]'), null);
+  assert.equal(browser.document.activeElement, button("레슨 추가"), "Esc returns focus to the add button");
 });
 
 test("public lesson calendar keeps a refused address for correction and sends only the address", async (context) => {

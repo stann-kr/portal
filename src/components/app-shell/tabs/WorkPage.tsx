@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
+import { isAdminWorkspaceEnabled, isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { RouteEntry, type WorkRoute } from "./RouteEntry";
 
 export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children, feature }: {
@@ -11,10 +11,11 @@ export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, par
   readAt: number;
   params?: Record<string, string | string[] | undefined>;
   children: ReactNode;
-  feature?: "documents" | "memos";
+  feature?: "documents" | "memos" | "admin";
 }) {
   const enabled = feature === "documents" ? isWorkDocumentsEnabled(role)
-    : feature === "memos" ? isWorkMemosEnabled(role) : isWorkTabsEnabled(role);
+    : feature === "memos" ? isWorkMemosEnabled(role)
+      : feature === "admin" ? isAdminWorkspaceEnabled(role) : isWorkTabsEnabled(role);
   if (!enabled) return children;
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {

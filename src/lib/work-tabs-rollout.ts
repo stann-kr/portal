@@ -19,3 +19,8 @@ export function isWorkMemosEnabled(role: string | null | undefined): boolean {
   const value = readRuntimeEnv("WORK_MEMO_TABS_ENABLED")?.trim().toLowerCase();
   return isWorkTabsEnabled(role) && value !== "0" && value !== "false";
 }
+
+export function isAdminWorkspaceEnabled(role: string | null | undefined): boolean {
+  const value = readRuntimeEnv("WORK_ADMIN_ENABLED")?.trim().toLowerCase();
+  return isWorkTabsEnabled(role) && value !== "0" && value !== "false";
+}

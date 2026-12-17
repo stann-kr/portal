@@ -5,7 +5,7 @@ import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bell, ChevronLeft, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
 import { communityHeaderActions, resolveCommunityBoardType } from "@/lib/community-location";
@@ -353,6 +353,7 @@ export function AppSidebar({
   workSplitEnabled = false,
   workDocumentsEnabled = false,
   workMemosEnabled = false,
+  adminWorkspaceEnabled = false,
   pendingPage,
   children,
 }: {
@@ -373,6 +374,7 @@ export function AppSidebar({
   workSplitEnabled?: boolean;
   workDocumentsEnabled?: boolean;
   workMemosEnabled?: boolean;
+  adminWorkspaceEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
@@ -384,6 +386,7 @@ export function AppSidebar({
     setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
   }, []);
   const pathname = usePathname();
+  const search = useSearchParams()?.toString() ?? "";
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
   const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
@@ -474,6 +477,8 @@ export function AppSidebar({
         workSplitEnabled={workSplitEnabled}
         workDocumentsEnabled={workDocumentsEnabled}
         workMemosEnabled={workMemosEnabled}
+        adminWorkspaceEnabled={adminWorkspaceEnabled}
+        search={search}
         workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}

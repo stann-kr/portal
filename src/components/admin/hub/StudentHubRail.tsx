@@ -6,9 +6,10 @@
  * 모든 학생의 노트·과제·디깅은 사이드바 항목이 맡아 여기 두지 않는다.
  * 이동은 모두 Link(화면 안 이동)이고, 고른 줄은 aria-current="page"다. 좁은 화면은 학생 목록 화면과 학생 전환 시트가 맡는다.
  */
-import { createContext, useContext, useDeferredValue, useState, type ReactNode } from "react";
+import { createContext, useContext, useDeferredValue, useId, useState, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { Archive, Search, UserPlus } from "lucide-react";
+import { useTabHref } from "@/components/app-shell/tabs/tab-location";
 import { useLayoutLocation } from "@/components/app-shell/LoadingRole";
 import { ButtonSpinner } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -88,13 +89,16 @@ export function StudentHubRail({ students, groups, archivedCount }: {
   archivedCount: number;
 }) {
   const location = useLayoutLocation("admin");
-  const hub = resolveStudentHubLocation(location.pathname, location.searchParams);
+  const href = useTabHref();
+  const [path, search] = href?.split("#", 1)[0]?.split("?") ?? [];
+  const hub = path ? resolveStudentHubLocation(path, new URLSearchParams(search)) : resolveStudentHubLocation(location.pathname, location.searchParams);
+  const railId = useId();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   if (!hub) return null;
   const sections = buildStudentHubSections(filterStudentHubEntries(students, deferredQuery), groups);
   return (
-    <aside aria-label="학생 고르기" className={RAIL_CLASS}>
+    <aside aria-label="학생 고르기" className={RAIL_CLASS} data-student-hub-rail="">
       <label className="flex flex-col gap-1 px-1 pb-2">
         <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
         <span className="relative flex items-center">
@@ -110,13 +114,14 @@ export function StudentHubRail({ students, groups, archivedCount }: {
       </label>
       <nav aria-label="학생 목록" className="flex flex-col gap-0.5">
         {sections.map((section) => (
-          <div key={section.key} role="group" aria-labelledby={`hub-rail-${section.key}`} className="flex flex-col gap-0.5">
-            <p id={`hub-rail-${section.key}`} className={SECTION_LABEL_CLASS}>{section.label}</p>
+          <div key={section.key} role="group" aria-labelledby={`${railId}-${section.key}`} className="flex flex-col gap-0.5">
+            <p id={`${railId}-${section.key}`} className={SECTION_LABEL_CLASS}>{section.label}</p>
             {section.students.map((student) => {
               const active = student.id === hub.studentId;
               return (
                 <Link
                   key={student.id}
+                  prefetch={false}
                   href={buildAdminStudentTabHref(student.id, hub.tab)}
                   aria-current={active ? "page" : undefined}
                   className={itemClass(active)}
@@ -153,7 +158,7 @@ export function StudentHubRail({ students, groups, archivedCount }: {
 /** 허브 밖(첫 진입·다른 메뉴에서 들어오는 중)의 로딩 화면이 그리는 같은 자리·폭의 목록. */
 export function StudentHubRailSkeleton() {
   return (
-    <aside aria-hidden="true" className={RAIL_CLASS}>
+    <aside aria-hidden="true" className={RAIL_CLASS} data-student-hub-rail="">
       <span className="flex flex-col gap-1 px-1 pb-2">
         <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
         <span className="h-8 border-b-2 border-input bg-muted touch:min-h-11" />

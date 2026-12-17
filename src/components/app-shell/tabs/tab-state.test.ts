@@ -79,3 +79,14 @@ test("탭 안쪽 탐색 기록은 다른 탭과 분리되고 뒤로 간 뒤 새 
   const other = registerTab(back, route("/dashboard/qna?qnaStatus=CLOSED"));
   assert.deepEqual(other.tabs[0]?.history?.hrefs, ["/dashboard/qna", "/dashboard/qna?qnaStatus=CLOSED"]);
 });
+
+test("관리자 학생 상세와 학생 노트는 같은 학생 작업을 사용하고 보관 기록은 분리된다", () => {
+  const flags = { admin: true };
+  assert.equal(workResource("/dashboard/admin/students/first?tab=assignments", flags), "student:first");
+  assert.equal(workResource("/dashboard/admin/students/first/notes?q=keyword", flags), "student:first");
+  assert.equal(workResource("/dashboard/admin/students/second", flags), "student:second");
+  assert.equal(workResource("/dashboard/admin/students/archived/first?tab=notes", flags), "archived-student:first");
+  assert.equal(workResource("/dashboard/admin/students/new", flags), "admin:new-student");
+  assert.equal(workResource("/dashboard/admin/students/first"), null);
+  assert.equal(workResource("/invite?token=secret", flags), null);
+});

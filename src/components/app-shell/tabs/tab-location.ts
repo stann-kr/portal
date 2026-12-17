@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { TabId } from "./tab-state";
 
 export const TabLocationContext = createContext<{
   tabId: TabId;
   href: string;
   active: boolean;
+  visit?: number;
   visible?: boolean;
   isCurrent: () => boolean;
   requestRefresh?: () => void;
@@ -22,6 +23,20 @@ export const TabLocationContext = createContext<{
 
 export function useTabLocation() {
   return useContext(TabLocationContext);
+}
+
+/** A result attached to the visit that requested it, such as a one-time credential. */
+export function useTabTransientState<T>() {
+  const tab = useTabLocation();
+  const visit = tab ? (tab.active ? tab.visit ?? 0 : null) : 0;
+  const [entry, setEntry] = useState<{ visit: number; value: T } | null>(null);
+  const current = entry?.visit === visit;
+  if (entry && !current) setEntry(null);
+  const set = useCallback((value: T | null) => {
+    if (value === null) setEntry((previous) => previous?.visit === visit ? null : previous);
+    else if (visit !== null) setEntry({ visit, value });
+  }, [visit]);
+  return [current ? entry?.value ?? null : null, set] as const;
 }
 
 export function useTabRefresh() {
@@ -57,4 +72,12 @@ export function useTabPathname() {
   const tab = useTabLocation();
   const pathname = usePathname();
   return tab ? tab.href.split(/[?#]/u)[0] : pathname;
+}
+
+/** Query for this screen, including the saved address of a visible inactive pane. */
+export function useTabSearchParams() {
+  const href = useTabHref();
+  const search = useSearchParams();
+  if (!href) return search;
+  return new URLSearchParams(href.split("#", 1)[0]?.split("?")[1]);
 }

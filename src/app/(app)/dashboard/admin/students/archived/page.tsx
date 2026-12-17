@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 수강 종료한 학생(캔버스 StudentArchive ②·③). 학생 목록 맨 아래 링크로 온다. 사이드바는 '학생'이다.
  * 수강 종료한 학생은 로그인·목록·선택지에서 빠져 있고, 여기서만 보이며 바로 복원할 수 있다.
@@ -26,5 +27,8 @@ export default async function ArchivedStudentsPage() {
     archivedLabel: student.archivedAt ? formatKstDot(student.archivedAt, { referenceTime: now }) : "–",
   }));
 
-  return <ArchivedStudentsClient students={rows} />;
+  return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+    pathname="/dashboard/admin/students/archived" title="수강 종료한 학생" skeleton="archived-students" readAt={now.getTime()}>
+    <ArchivedStudentsClient students={rows} />
+  </WorkPage>;
 }

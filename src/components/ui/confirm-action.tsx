@@ -3,13 +3,18 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 
 /**
  * 취소 우선 2단계 확인의 열림 상태와 초점 복귀를 소유한다.
  * 목록 행처럼 trigger가 여러 개인 곳은 `value`로 확인 대상을 구분한다.
  */
 export function useConfirmAction<T = true>() {
+  const tab = useTabLocation();
+  const canRestoreFocus = !tab || tab.active;
+  const visible = tab?.visible ?? canRestoreFocus;
   const [target, setTarget] = useState<{ value: T } | null>(null);
+  if (!visible && target) setTarget(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocus = useRef(false);
 
@@ -29,10 +34,10 @@ export function useConfirmAction<T = true>() {
     if (target || !shouldRestoreFocus.current) return;
     shouldRestoreFocus.current = false;
     const trigger = triggerRef.current;
-    if (trigger?.isConnected && !trigger.hasAttribute("disabled")) {
+    if (canRestoreFocus && trigger?.isConnected && !trigger.hasAttribute("disabled")) {
       trigger.focus({ preventScroll: true });
     }
-  }, [target]);
+  }, [canRestoreFocus, target]);
 
   return { isOpen: target !== null, value: target?.value ?? null, request, close };
 }
