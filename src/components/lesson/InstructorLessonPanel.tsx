@@ -41,8 +41,8 @@ export type InstructorLessonPanelProps = {
   studentAccess?: { readOnly: boolean } | null;
   /** 패널 영역 ID(머리줄 '수업 도구' 키의 aria-controls 대상). */
   panelId?: string;
-  /** 현재 노트 본문 영역 ref(서랍이 열려 배경을 막아도 이 노트의 편집기를 명시적으로 가리킨다). */
-  noteContainerRef?: RefObject<HTMLElement | null>;
+  /** 편집 중인 노트와 수업 도구를 감싼 루트. 시점 탐색과 키 입력의 범위를 한정한다. */
+  noteContainerRef: RefObject<HTMLElement | null>;
   /** 좁은·중간 화면에서 서랍으로 열려 있는지. */
   open: boolean;
   /** 넓은 화면(xl)에서 0px로 접혀 있는지. */
@@ -281,6 +281,8 @@ export function InstructorLessonPanel({
 
   // 시점·구간 찍기는 마지막으로 실제 편집 초점을 둔 편집기(공유 노트 또는 특정 메모 범위)에 넣는다.
   useEffect(() => {
+    const root = noteContainerRef.current;
+    if (!root) return;
     const remember = (event: FocusEvent) => {
       const element = event.target instanceof Element ? event.target : null;
       const privateMemo = element?.closest<HTMLElement>("[data-private-memo-editor]");
@@ -299,9 +301,9 @@ export function InstructorLessonPanel({
         setStampTarget({ kind: "memo", scopeKey: null, label: "메모" });
       }
     };
-    document.addEventListener("focusin", remember);
-    return () => document.removeEventListener("focusin", remember);
-  }, []);
+    root.addEventListener("focusin", remember);
+    return () => root.removeEventListener("focusin", remember);
+  }, [noteContainerRef]);
 
   const targetLabel = (target: LockedRangeTarget): string => (target.kind === "note" ? "노트" : target.label);
 
@@ -361,7 +363,8 @@ export function InstructorLessonPanel({
       insertLessonLine(target, text);
       return true;
     }
-    const target = editor ?? lessonTargetEditor(noteContainerRef?.current ?? document, "note");
+    const root = noteContainerRef.current;
+    const target = editor ?? (root ? lessonTargetEditor(root, "note") : null);
     if (!target || target.isDestroyed || !target.isEditable) {
       setNotice("노트 편집기가 아직 준비되지 않았습니다.");
       return false;
@@ -441,6 +444,8 @@ export function InstructorLessonPanel({
   });
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
+      const root = noteContainerRef.current;
+      if (!(event.target instanceof Node) || !root?.contains(event.target) || root.closest("[inert]")) return;
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
       // 비공개 메모 편집 중에는 공유 노트 전용 단축키(Alt+N/F/M)가 초점을 옮기지 않게 일반 입력에 맡긴다.
       const sharedNoteCommand = event.code === SHORTCUTS.next || event.code === SHORTCUTS.song || event.code === SHORTCUTS.transition;
@@ -459,7 +464,7 @@ export function InstructorLessonPanel({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, []);
+  }, [noteContainerRef]);
 
   const clock = timer.started ? (
     <span role="timer" aria-label="믹스 시간" className="inline-flex items-center gap-1.5 font-mono tabular-nums">

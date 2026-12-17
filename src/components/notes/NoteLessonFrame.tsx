@@ -183,7 +183,7 @@ export function NoteLessonFrame({
             {...instructor}
             noteId={noteId}
             actorId={actorId}
-            noteContainerRef={contentRef}
+            noteContainerRef={frameRef}
             panelId={panelId}
             open={drawerOpen}
             desktopFolded={desktopFolded}

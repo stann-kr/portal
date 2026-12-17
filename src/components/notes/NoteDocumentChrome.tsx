@@ -16,9 +16,9 @@ export const NOTE_TOPBAR_BUTTON =
 /** 넓은 화면 문서 위쪽 52px 줄: 왼쪽 위치(또는 돌아가기), 오른쪽 저장 상태와 문서 조작. 좁은 화면은 셸 위쪽 막대가 맡는다. */
 export function NoteDocumentStrip({ start, children }: { start: ReactNode; children?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 hidden h-[52px] items-center justify-between gap-3 bg-panel px-6 md:flex">
+    <div data-note-strip="" className="sticky top-0 z-20 hidden h-[52px] items-center justify-between gap-3 bg-panel px-6 md:flex">
       <div className="flex min-w-0 items-center">{start}</div>
-      <div className="flex shrink-0 items-center gap-1 touch:gap-2">{children}</div>
+      <div data-note-strip-actions="" className="flex shrink-0 items-center gap-1 touch:gap-2">{children}</div>
     </div>
   );
 }

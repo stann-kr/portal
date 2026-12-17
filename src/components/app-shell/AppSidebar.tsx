@@ -13,7 +13,7 @@ import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
 import { resolveRouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { PanelToggle } from "@/components/ui/PanelToggle";
-import { RouteContentSlot } from "@/components/ui/route-content-slot";
+import { PaneHost } from "./panes/PaneHost";
 import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,7 @@ type TopBarOverride = Partial<MobileTopBarConfig> & {
   hideTitle?: boolean;
   /** 제목 글자 대신 둘 조작(학생 상세의 학생 고르기처럼). */
   titleSlot?: ReactNode;
+  returnToPrimary?: () => void;
 };
 
 const TopBarContext = createContext<((override: TopBarOverride | null) => void) | null>(null);
@@ -343,6 +344,10 @@ export function AppSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const [override, setOverride] = useState<TopBarOverride | null>(null);
+  const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
+  const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
+    setReferenceOverride(back ? { title: "지난 노트", create: false, returnToPrimary: back } : null);
+  }, []);
   const pathname = usePathname();
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
@@ -390,7 +395,7 @@ export function AppSidebar({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <ShellTopBar
           role={role}
-          override={override}
+          override={referenceOverride ?? override}
           create={<CreateMenu role={role} ownerId={ownerId} displayName={displayName} variant="topbar" />}
         />
         <Dialog.Portal>
@@ -416,9 +421,9 @@ export function AppSidebar({
       </Dialog.Root>
 
       {/* app-content: 미니 플레이어 아래 여백을 셸 안에서 갖는다(player.css). APP_CONTENT_CLASS가 문서 스크롤을 막는다. */}
-      <RouteContentSlot className={APP_CONTENT_CLASS} fallback={pendingPage}>
+      <PaneHost key={`${role}:${ownerId}`} className={APP_CONTENT_CLASS} fallback={pendingPage} enabled={role === "admin"} onCompactReference={updateReferenceTopBar}>
         {children}
-      </RouteContentSlot>
+      </PaneHost>
     </TopBarContext.Provider>
   );
 }
@@ -501,7 +506,11 @@ export function ShellTopBar({ role, override, pending, create }: {
 
   return (
     <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-panel px-1 md:hidden">
-      {back ? (
+      {override?.returnToPrimary ? (
+        <button type="button" aria-label="편집 노트 보기" onClick={override.returnToPrimary} className={TOPBAR_BUTTON}>
+          <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        </button>
+      ) : back ? (
         <LayoutLink
           href={pending ? undefined : back.href}
           aria-label={back.label}

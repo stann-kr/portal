@@ -102,6 +102,9 @@ test("group scope contains current members' personal notes and checks draft memb
   assert.deepEqual(await actions.readNoteReference({ ...draft, groupId: "group-b" }, "outsider"), denied);
   assert.deepEqual(await actions.listNoteReferences({ ...draft, studentId: "admin", groupId: null }), denied);
   assert.deepEqual(await actions.listNoteReferences({ ...draft, studentId: "d", groupId: null }), { status: "ok", data: { rows: [], next: null } });
+  await activeDb.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: date }).where(eq(profiles.id, "b"));
+  assert.deepEqual(await actions.readNoteReference(group, "member"), denied);
+  await activeDb.update(profiles).set({ accountStatus: "ACTIVE", archivedAt: null }).where(eq(profiles.id, "b"));
   await activeDb.delete(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, "b"));
   assert.deepEqual(await actions.readNoteReference(group, "member"), denied);
   await activeDb.delete(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, "a"));

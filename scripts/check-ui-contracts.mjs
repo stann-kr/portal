@@ -37,6 +37,11 @@ const forbiddenPatterns = [
 
 for (const file of tsxFiles) {
   const text = await readFile(file, "utf8");
+  const path = repoPath(file);
+  if (/^src\/components\/(?:app-shell\/panes\/|notes\/NoteReference)/u.test(path) &&
+    /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
+    failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);
+  }
   for (const match of text.matchAll(/<main\b/gu)) {
     mainOwners.push(`${repoPath(file)}:${findLine(text, match.index ?? 0)}`);
   }
