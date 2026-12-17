@@ -68,7 +68,8 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
   const { room } = options;
   const key = room ? ("postId" in room ? formatCollabDocKey({ kind: "post", id: room.postId }) : formatCollabDocKey({ kind: "draft", ...room })) : null;
   const tab = useTabLocation();
-  const [workDocument] = useState<true | undefined>(() => tab?.documentEditing ? true : undefined);
+  const [workDocument] = useState<true | undefined>(() =>
+    tab?.documentEditing && room && "draftKind" in room && room.draftKind === "post" && room.scope === "new" ? true : undefined);
   const foreground = (tab?.visible ?? tab?.active ?? true) && !(tab && options.background);
   const foregroundRef = useRef(foreground);
   const parkingBlocked = useRef(false);

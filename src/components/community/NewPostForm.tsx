@@ -165,7 +165,7 @@ function NewPostFormContent({
     // 게시한 작성본은 모든 기기에서 비운다(제출 뒤 바뀐 입력이 있으면 남긴다).
     draft.clearSubmitted();
     const href = `/community/${encodeURIComponent(state.postId)}?returnTo=${encodeURIComponent(returnTo)}`;
-    if (finishDraft) finishDraft(href);
+    if (finishDraft) finishDraft(href, title.trim() || "게시물");
     else router.replace(href);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 게시 성공(postId)에만 반응한다.
   }, [state.postId]);

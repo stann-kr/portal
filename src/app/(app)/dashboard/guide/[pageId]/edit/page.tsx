@@ -34,7 +34,7 @@ export default async function GuideEditPage({ params }: { params: Promise<{ page
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/guide/${encodeURIComponent(pageId)}/edit`}
-      title="가이드 편집" skeleton="guide-edit" readAt={getRequestNow()}>
+      title={`${page.title} · 편집`} skeleton="guide-edit" readAt={getRequestNow()}>
       {body}
     </WorkPage>
   );

@@ -3,6 +3,21 @@ import type { NoteMemoContext } from "@/lib/actions/instructorMemos";
 
 type SourceQuery = { fromNote?: string; fromStudent?: string; fromGroup?: string };
 
+const NOTE_REFERENCE_PARAMS = ["fromNote", "fromStudent", "fromGroup"] as const;
+
+export function noteReferenceSearch(query: SourceQuery | URLSearchParams) {
+  const reference = new URLSearchParams();
+  for (const key of NOTE_REFERENCE_PARAMS) {
+    const value = query instanceof URLSearchParams ? query.get(key) : query[key];
+    if (typeof value === "string") reference.set(key, value);
+  }
+  return reference.toString();
+}
+
+export function deleteNoteReferenceSearch(query: URLSearchParams) {
+  for (const key of NOTE_REFERENCE_PARAMS) query.delete(key);
+}
+
 export function noteSourceQuery(context: NoteMemoContext) {
   const query = new URLSearchParams();
   if ("noteId" in context) query.set("fromNote", context.noteId);

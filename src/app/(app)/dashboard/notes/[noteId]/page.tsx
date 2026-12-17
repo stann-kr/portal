@@ -35,7 +35,7 @@ import { PRIVATE_NOTE_TRASH_RETENTION_SECONDS } from "@/lib/private-note-continu
 import { getRequestNow } from "@/lib/request-time";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
 import { openNoteReferenceEditor } from "@/lib/actions/noteReferences";
-import { workNoteSource } from "@/lib/work-note-links";
+import { noteReferenceSearch, workNoteSource } from "@/lib/work-note-links";
 
 export const metadata = { title: "노트" };
 
@@ -145,6 +145,7 @@ export default async function NotePage({
       return <RouteEntry route={{
         kind: "note", pathname: `/dashboard/notes/${encodeURIComponent(note.id)}`,
         actorId: session.user.id, readAt: now, data,
+        referenceSearch: source ? noteReferenceSearch(query) : undefined,
       }} />;
     }
     return (

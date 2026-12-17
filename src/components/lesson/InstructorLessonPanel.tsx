@@ -40,7 +40,7 @@ export type InstructorLessonPanelProps = {
   /** 그룹 노트면 그룹 이름(캔버스 UxReview1120Policies ⑪). 메모 탭을 멤버 이름으로 둔다. */
   groupName?: string | null;
   /** 관리자가 만든 저장된 노트면 학생 편집 설정(함께 쓰기·읽기 전용). 없으면 고르기를 두지 않는다. */
-  studentAccess?: { readOnly: boolean } | null;
+  studentAccess?: { readOnly: boolean; onChange?: (readOnly: boolean) => void } | null;
   /** 패널 영역 ID(머리줄 '수업 도구' 키의 aria-controls 대상). */
   panelId?: string;
   /** 편집 중인 노트와 수업 도구를 감싼 루트. 시점 탐색과 키 입력의 범위를 한정한다. */
@@ -621,7 +621,8 @@ export function InstructorLessonPanel({
         </div>
 
         {lessonSelected && noteId && studentAccess ? (
-          <NoteStudentAccessControl noteId={noteId} initialReadOnly={studentAccess.readOnly} isGroup={isGroup} />
+          <NoteStudentAccessControl noteId={noteId} initialReadOnly={studentAccess.readOnly} isGroup={isGroup}
+            onChange={studentAccess.onChange} />
         ) : null}
 
         <section aria-label="지금 트랙" hidden={!lessonSelected} className={cn("flex-col gap-3 bg-row p-3.5", lessonSelected && "flex")}>

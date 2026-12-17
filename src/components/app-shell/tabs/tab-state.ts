@@ -72,6 +72,8 @@ export type WorkTab<T> = {
   title: string;
   visited: number;
   entry: T | null;
+  /** A saved note opened for editing through the gated reference workflow. */
+  referenceEditor?: boolean;
   pinned?: boolean;
   parked?: boolean;
   history?: { hrefs: string[]; index: number };

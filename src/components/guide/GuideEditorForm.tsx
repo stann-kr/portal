@@ -105,6 +105,8 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   useEffect(() => { if (tab) provider?.setForeground(foreground); }, [foreground, provider, tab]);
   const readLifecycle = collab.readLifecycle;
   const [title, setTitle] = useCollabMetaField(doc, "title", page.title);
+  const rename = tab?.rename;
+  useEffect(() => { rename?.(`${normalizeTitle(title) || page.title} · 편집`); }, [page.title, rename, title]);
   const head = useCollabHeadVersion(doc, page.version);
   const [isEditorUploading, setIsEditorUploading] = useState(false);
 
@@ -169,7 +171,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
     }
   };
   useLayoutEffect(() => { parkRef.current = saveBeforeLeave; });
-  useCollabLeaveGuard(blocked);
+  useCollabLeaveGuard(() => !tab && blocked());
   usePaneLeaveCheck(tab ? {
     kind: "draft", label: title.trim() || "가이드 편집", blocked, save: saveBeforeLeave,
     flush: autosave.flushPending,

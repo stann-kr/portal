@@ -19,10 +19,12 @@ export function NoteStudentAccessControl({
   noteId,
   initialReadOnly,
   isGroup,
+  onChange,
 }: {
   noteId: string;
   initialReadOnly: boolean;
   isGroup: boolean;
+  onChange?: (readOnly: boolean) => void;
 }) {
   const id = useId();
   const refresh = useTabRefresh();
@@ -42,6 +44,7 @@ export function NoteStudentAccessControl({
         setError(result?.error ?? "바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
         return;
       }
+      onChange?.(result.studentReadOnly);
       // 문서 머리 안내 줄(그룹 노트)을 새 설정으로 다시 그린다. 편집기 상태는 그대로다.
       refresh();
     });

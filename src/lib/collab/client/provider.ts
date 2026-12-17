@@ -57,6 +57,8 @@ export type CollabProviderEvents = {
 
 export type CollabProviderOptions = {
   request: CollabTokenRequest;
+  /** Splitting an installed editor changes the token lane without changing its room or provider. */
+  getWorkDocument?: () => true | undefined;
   /** 이 기기에 보관된 상태의 epoch. room epoch와 다르면 `epoch` 이벤트로 알리고 동기화하지 않는다. */
   localEpoch: number | null;
   /** room이 확인한 상태만 담는 그림자 doc. room에서 온 update와 ack된 이 기기 update만 들어간다. */
@@ -281,7 +283,9 @@ export class CollabProvider {
       if (response) return response;
     }
     // 갱신은 room 세대 점검(repair)을 건너뛴다: 연결 중인 room은 이미 맞춰져 있다.
-    return requestCollabToken(renew ? { ...this.options.request, renew: true } : this.options.request, this.fetchImpl);
+    const { request, getWorkDocument } = this.options;
+    const current = getWorkDocument ? { ...request, workDocument: getWorkDocument() } : request;
+    return requestCollabToken(renew ? { ...current, renew: true } : current, this.fetchImpl);
   }
 
   private async openConnection(seq: number): Promise<void> {

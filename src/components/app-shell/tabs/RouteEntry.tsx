@@ -9,7 +9,7 @@ import type { GuideNavPage } from "@/components/guide/GuidePageNav";
 import type { GuideReadingScreen } from "@/components/guide/GuideReadingScreen";
 
 export type WorkRoute = { pathname: string; actorId: string; readAt: number; search?: string } & (
-  | { kind: "note"; data: ComponentProps<typeof NoteDocEditor> }
+  | { kind: "note"; data: ComponentProps<typeof NoteDocEditor>; referenceSearch?: string }
   | { kind: "guide"; pages: readonly GuideNavPage[]; data: ComponentProps<typeof GuideReadingScreen> }
   | { kind: "page"; title: string; body: ReactNode; skeleton: RouteSkeletonKind; promotedNote?: string }
 );

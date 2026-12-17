@@ -273,7 +273,6 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const tab = useTabLocation();
   const foreground = (tab?.visible ?? tab?.active ?? true) && !panelLayout?.background;
   const promoteNote = tab?.promoteNote;
-  const [workDocument] = useState<true | undefined>(() => tab?.documentEditing ? true : undefined);
   useLayoutEffect(() => {
     if (secondary || !roomNoteId) return;
     return registerPrimary?.(roomNoteId, () => {
@@ -284,9 +283,9 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   const roomKey = roomNoteId ? formatCollabDocKey({ kind: "note", id: roomNoteId }) : null;
   const collabRequest = useMemo<CollabTokenRequest | null>(() => {
     if (!roomKey) return null;
-    if (note) return secondary ? { key: roomKey, notePane: true } : { key: roomKey, workDocument };
-    return create ? { createNote: { operationId: createOperationId, studentId: create.studentId }, workDocument } : null;
-  }, [create, createOperationId, note, roomKey, secondary, workDocument]);
+    if (note) return secondary ? { key: roomKey, notePane: true } : { key: roomKey };
+    return create ? { createNote: { operationId: createOperationId, studentId: create.studentId } } : null;
+  }, [create, createOperationId, note, roomKey, secondary]);
 
   const initialDefaultDate = create ? resolveNoteCreateDefaultDate(create.defaultDate, new Date()) : "";
   const initialTitle = note?.title ?? create?.defaultTitle ?? "";
@@ -311,6 +310,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     offlineWritable: true,
     foreground,
     request: collabRequest,
+    getWorkDocument: () => !secondary && (tab?.additionalNote || (create && tab?.documentEditing)) ? true : undefined,
     storageKey: roomKey,
     ownerId: actorId,
     user: { name: "", colorIndex: 0 },
@@ -633,15 +633,25 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   }, [collab.ready, focusBodyEnd, foreground, tab]);
   // 가이드 화면의 "넣고 노트 열기"로 넘어온 인용(주소의 일회용 token). 문서 페이지에서만 한 번 꺼내 편집기에 넘긴다.
   const [pendingGuideQuote, setPendingGuideQuote] = useState<string | null>(null);
+  const [guideQuoteNotice, setGuideQuoteNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!documentLayout || !foreground || (tab && !tab.isCurrent())) return;
-    const token = new URL(tab?.href ?? window.location.href, window.location.origin).searchParams.get(GUIDE_QUOTE_PARAM);
-    if (!token) return;
+    const params = new URL(tab?.href ?? window.location.href, window.location.origin).searchParams;
+    const token = params.get(GUIDE_QUOTE_PARAM);
+    if (!token || !collab.ready) return;
+    const wrongDraft = create && !noteId &&
+      ((params.get("space") === "group") !== (guideQuoteSpace?.kind === "group") ||
+        resolveNoteCreateDefaultDate(params.get("date")) !== noteDate);
     const html = takeGuideQuote(token);
     stripGuideQuoteParam();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 이 탭의 sessionStorage 보관은 mount 뒤에만 꺼낼 수 있다(꺼내면 지운다).
-    if (html) setPendingGuideQuote(html);
-  }, [documentLayout, foreground, tab]);
+    if (!html) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 인용의 실제 대상은 room과 기기 보관을 연 뒤에 확인한다.
+    if (wrongDraft) setGuideQuoteNotice("인용을 넣지 않았습니다. 노트의 날짜와 저장 위치를 확인해 주세요.");
+    else {
+      setGuideQuoteNotice(null);
+      setPendingGuideQuote(html);
+    }
+  }, [collab.ready, create, documentLayout, foreground, guideQuoteSpace, noteDate, noteId, tab]);
   const clearPendingGuideQuote = useCallback(() => setPendingGuideQuote(null), []);
   const guideQuoteTarget = useMemo<GuideQuotePickerTarget | null>(
     () => secondary ? null : (noteId ? { kind: "note", noteId } : guideQuoteSpace),
@@ -852,6 +862,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
             extra={documentLayout.renderExtraProperties?.({ noteId })}
           >
             {errorAlert}
+            {guideQuoteNotice ? <p role="status" className="bg-warning-muted px-3 py-2 text-ui">{guideQuoteNotice}</p> : null}
             {pending ? <DocumentEditorPending creating={Boolean(create)}>{editor}</DocumentEditorPending> : editor}
           </NoteFields>
         </>

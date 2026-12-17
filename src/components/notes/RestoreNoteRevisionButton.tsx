@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { RECORD_ACTION_CELL, RECORD_FULL_ROW, RESTORE_CONFIRM_CLASS } from "@/components/notes/DocumentRecordFrame";
@@ -18,7 +18,7 @@ export function RestoreNoteRevisionButton({
   baseRevision: number;
   revisionNumber: number;
 }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const operationRef = useRef<{ key: string; id: string } | null>(null);
@@ -45,7 +45,7 @@ export function RestoreNoteRevisionButton({
           return;
         }
         setError(null);
-        router.refresh();
+        refresh();
       } catch {
         setError("이 버전을 복원하지 못했습니다. 다시 시도해 주세요.");
       }

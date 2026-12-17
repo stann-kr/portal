@@ -47,6 +47,8 @@ export const COLLAB_META_LIFECYCLE = "lifecycle";
 export type CollabDocumentOptions = {
   /** null이면 연결하지 않는다(예: 아직 키를 정하지 못함). */
   request: CollabTokenRequest | null;
+  /** Current rollout lane of this already-mounted document. */
+  getWorkDocument?: () => true | undefined;
   foreground?: boolean;
   /** room key. 기기 보관 이름에 쓴다. */
   storageKey: string | null;
@@ -759,7 +761,9 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
 
     void (async () => {
       // 기기 보관본을 여는 동안 토큰을 함께 받는다(첫 연결이 두 일을 차례로 기다리지 않게).
-      const initialToken = typeof window === "undefined" || optionsRef.current.foreground === false ? null : requestCollabToken(parsedRequest);
+      const getWorkDocument = optionsRef.current.getWorkDocument ? () => optionsRef.current.getWorkDocument?.() : undefined;
+      const initialToken = typeof window === "undefined" || optionsRef.current.foreground === false ? null
+        : requestCollabToken({ ...parsedRequest, workDocument: getWorkDocument ? getWorkDocument() : parsedRequest.workDocument });
       initialToken?.catch(() => undefined);
       if (docName && confirmedName && owner && rememberCollabDbName(owner, docName) && rememberCollabDbName(owner, confirmedName)) {
         // 연 시각을 남기고(닫을 때 모두 맞췄는지 다시 적는다), 오래 열지 않은 다른 문서의 보관본을 뒤에서 정리한다.
@@ -791,6 +795,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       persistenceLoaded = true;
       provider = new CollabProvider(doc, {
         request: parsedRequest,
+        getWorkDocument,
         localEpoch: stored ? stored.gen : null,
         confirmed,
         initialToken,
