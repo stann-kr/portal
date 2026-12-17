@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
 import { and, eq } from "drizzle-orm";
-import { assignmentTasks, assignments, diggingFeedbacks, feedbacks, profiles, qnaReplies } from "@/db/schema";
+import { assignmentTasks, assignments, diggingFeedbacks, feedbacks, profiles, qnaReplies, studentHomeArrivalReads } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
@@ -146,4 +146,54 @@ test("도착한 과제·디깅 피드백과 답변을 실제 도착 시각순으
     ["2026-12-14", "a-other", otherThread].sort(),
     "다른 학생은 자기 것만 본다",
   );
+});
+
+test("연 것·확인한 도착 항목은 빠지고, 확인 뒤 새로 도착하면 다시 보이며, 남의 항목·관리자는 확인을 남기지 못한다", async (context) => {
+  const db = await setup(context);
+  const now = Date.now();
+  const ago = (hours: number) => new Date(now - hours * HOUR);
+  await db.insert(assignments).values([
+    { id: "a-1", studentId: "student-1", textHtml: "<p>냄</p>", submittedAt: ago(24 * 3) },
+    { id: "a-other", studentId: "student-2", textHtml: "<p>남의 것</p>", submittedAt: ago(24 * 3) },
+  ]);
+  await db.insert(feedbacks).values([
+    { id: "f-1", assignmentId: "a-1", content: "좋아요", createdAt: ago(5) },
+    { id: "f-other", assignmentId: "a-other", content: "남의 피드백", createdAt: ago(5) },
+  ]);
+  await db.insert(diggingFeedbacks).values([
+    { studentId: "student-1", dugOn: "2026-12-14", body: "좋은 트랙", createdAt: ago(4), updatedAt: ago(4) },
+  ]);
+  const answered = await ask("student-1", "헤드폰 큐 볼륨은?");
+  await reply(createSession("admin-1", "admin"), answered);
+  const otherThread = await ask("student-2", "남의 질문");
+  await reply(createSession("admin-1", "admin"), otherThread);
+
+  const ids = async (studentId: string, at = new Date(now + 60_000)) => {
+    activeSession = createSession(studentId, "student");
+    return (await homeActions.getMyHomeArrivals(at)).map((arrival) => `${arrival.kind}:${arrival.id}`).sort();
+  };
+  assert.deepEqual(await ids("student-1"), ["assignmentFeedback:a-1", "diggingFeedback:2026-12-14", `qnaAnswer:${answered}`].sort());
+
+  // 남의 항목·모르는 종류·관리자는 아무것도 남기지 않는다.
+  activeSession = createSession("student-1", "student");
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-other"), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", otherThread), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-15"), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("post", "a-1"), false);
+  activeSession = createSession("admin-1", "admin");
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), false);
+  assert.deepEqual(await ids("student-2"), ["assignmentFeedback:a-other", `qnaAnswer:${otherThread}`].sort(), "남의 확인 시도는 그 학생 목록을 바꾸지 않는다");
+
+  // 본인 것은 세 종류 모두 확인하면 빠진다. 같은 항목을 다시 확인해도 한 줄이다.
+  activeSession = createSession("student-1", "student");
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-14"), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered), true);
+  assert.deepEqual(await ids("student-1"), []);
+  assert.equal((await db.select().from(studentHomeArrivalReads).where(eq(studentHomeArrivalReads.studentId, "student-1"))).length, 3);
+
+  // 확인한 뒤 새 피드백이 오면 그 제출은 다시 보인다(디깅·답변은 그대로 빠진 채).
+  await db.insert(feedbacks).values({ id: "f-2", assignmentId: "a-1", content: "추가 피드백", createdAt: new Date(now + 30_000) });
+  assert.deepEqual(await ids("student-1"), ["assignmentFeedback:a-1"]);
 });

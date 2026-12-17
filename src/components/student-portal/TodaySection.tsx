@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import Link from "next/link";
 import { formatKst } from "@/lib/kst-format";
@@ -24,6 +25,7 @@ import { PushNoticeCards } from "./today/PushNoticeCards";
 import { MentionCards } from "./today/MentionCards";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
+import { homeArrivalKey } from "@/lib/student-space-routes";
 import { RecentNotesList } from "./today/RecentNotesList";
 import { TodoList } from "./today/TodoList";
 import { WithinPageLink } from "./today/WithinPageLink";
@@ -76,7 +78,10 @@ export function TodaySection({
   const agenda = getStudentTodayAgenda(unifiedItems, referenceTime);
   const upcoming = getStudentUpcomingSchedule(unifiedItems, referenceTime);
   const recentNotes = getStudentRecentNotes(unifiedItems, referenceTime, 5);
-  const todoEntries = getStudentTodoEntries(summary, arrivals, referenceTime);
+  // 연 것·"확인"한 도착 항목은 바로 걷는다(서버에도 남겨 다음 방문에도 빠진다). 개수·빈 줄도 함께 맞춘다.
+  const [seenArrivals, setSeenArrivals] = useState<ReadonlySet<string>>(() => new Set());
+  const visibleArrivals = arrivals.filter((arrival) => !seenArrivals.has(homeArrivalKey(arrival)));
+  const todoEntries = getStudentTodoEntries(summary, visibleArrivals, referenceTime);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => {
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
@@ -175,7 +180,12 @@ export function TodaySection({
             {todoEntries.length === 0 ? (
               <LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>
             ) : (
-              <TodoList entries={todoEntries} referenceTime={referenceTime} returnTo={TODAY_PATH} />
+              <TodoList
+                entries={todoEntries}
+                referenceTime={referenceTime}
+                returnTo={TODAY_PATH}
+                onArrivalSeen={(arrival) => setSeenArrivals((current) => new Set(current).add(homeArrivalKey(arrival)))}
+              />
             )}
           </>
         ),

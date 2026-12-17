@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { markMyHomeArrivalSeen } from "@/lib/actions/studentHome";
+import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { formatKstDot, formatKstShortDate } from "@/lib/kst-format";
 import { assignmentTaskHref, buildHomeArrivalHref } from "@/lib/student-space-routes";
 import { getAssignmentTaskDueAt, type StudentTodoEntry, type StudentTodoStatus } from "@/lib/student-today";
@@ -35,16 +39,36 @@ function describeArrival(arrival: StudentHomeArrival, referenceTime: Date): stri
   return date ? `${ARRIVAL_TITLES[arrival.kind]} · ${date}` : ARRIVAL_TITLES[arrival.kind];
 }
 
-/** 오늘 할 것: 유형 점 · 제목 · 상태와 날짜. 낼 과제는 과제 화면, 도착한 것은 그 피드백·답변 자리로 연결한다. */
+/** 도착한 줄: li가 줄무늬(짝수 줄 row 판)와 누름 톤을 지고, 링크는 자기 바탕 없이 그 위에 놓인다. */
+const ARRIVAL_ITEM_CLASS = cn(PRESS_ROW_CLASS, "relative even:bg-row");
+const ARRIVAL_LINK_CLASS = cn(TODO_ROW_CLASS, "[li:nth-child(even)>&]:bg-transparent pr-24 md:pr-20");
+
+/** 도착한 줄 오른쪽 "확인" 키. 줄 높이 안 세로 가운데, 좁은 화면은 44px 터치 높이. */
+const ARRIVAL_SEEN_KEY_CLASS = cn(
+  KEY_CLASS,
+  "absolute right-3.5 top-1/2 inline-flex h-11 -translate-y-1/2 items-center px-3.5 text-ui font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:fine-hover:h-8 md:px-3",
+);
+
+/**
+ * 오늘 할 것: 유형 점 · 제목 · 상태와 날짜. 낼 과제는 과제 화면, 도착한 것은 그 피드백·답변 자리로 연결한다.
+ * 도착한 것은 열거나 "확인"을 누르면 확인으로 남기고(student_home_arrival_reads) 목록에서 바로 걷는다. 저장은 기다리지 않아
+ * 열기 이동을 막지 않고, 실패하면 다음 방문 때 다시 보인다. 확인 뒤 새 피드백·답변이 오면 다시 올라온다.
+ */
 export function TodoList({
   entries,
   referenceTime,
   returnTo,
+  onArrivalSeen,
 }: {
   entries: StudentTodoEntry[];
   referenceTime: Date;
   returnTo: string;
+  onArrivalSeen?: (arrival: StudentHomeArrival) => void;
 }) {
+  const markSeen = (arrival: StudentHomeArrival) => {
+    onArrivalSeen?.(arrival);
+    void markMyHomeArrivalSeen(arrival.kind, arrival.id).catch(() => undefined);
+  };
   return (
     <ul>
       {entries.map((entry) => {
@@ -66,14 +90,23 @@ export function TodoList({
         }
         const { arrival } = entry;
         return (
-          <li key={`${arrival.kind}-${arrival.id}`}>
-            <Link href={buildHomeArrivalHref(arrival, returnTo)} className={TODO_ROW_CLASS} data-todo-kind={arrival.kind}>
+          // 줄 톤·누름 톤은 li가 진다(판): 그래야 링크 옆 "확인" 키가 줄무늬·hover 줄 위에서 그 판의 키 톤으로 구별된다.
+          <li key={`${arrival.kind}-${arrival.id}`} className={ARRIVAL_ITEM_CLASS}>
+            <Link
+              href={buildHomeArrivalHref(arrival, returnTo)}
+              className={ARRIVAL_LINK_CLASS}
+              data-todo-kind={arrival.kind}
+              onClick={() => markSeen(arrival)}
+            >
               <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0", ARRIVAL_DOT_CLASS[arrival.kind])} />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="break-words text-md md:text-body">{arrival.title}</span>
                 <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeArrival(arrival, referenceTime)}</span>
               </span>
             </Link>
+            <button type="button" className={ARRIVAL_SEEN_KEY_CLASS} onClick={() => markSeen(arrival)}>
+              확인<span className="sr-only">: {arrival.title}</span>
+            </button>
           </li>
         );
       })}

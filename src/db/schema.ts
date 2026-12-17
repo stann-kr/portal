@@ -1676,6 +1676,35 @@ export const diggingDayAcks = sqliteTable(
   ],
 );
 
+/** 학생 홈 "오늘 할 것"의 도착한 것 종류(0047). src/lib/student-home-arrivals.ts의 StudentHomeArrivalKind와 같다. */
+export const STUDENT_HOME_ARRIVAL_KINDS = ["assignmentFeedback", "diggingFeedback", "qnaAnswer"] as const;
+
+/**
+ * 학생이 홈 "오늘 할 것"의 도착한 것(과제 피드백·디깅 피드백·질문 답변)을 확인한 시각(0047, 2026-12-17 사용자 승인).
+ * 줄을 열거나 "확인"을 누르면 학생 본인이 남기고, 그 뒤에 새 피드백·답변이 도착하면(도착 시각이 seen_at보다 늦으면) 다시 보인다.
+ * item_id는 과제 제출 id, 디깅 날짜(YYYY-MM-DD), 질문 스레드 id다. 학생 본인만 읽고 쓰며 관리자 화면은 읽지 않는다.
+ */
+export const studentHomeArrivalReads = sqliteTable(
+  "student_home_arrival_reads",
+  {
+    studentId: text("student_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: text("kind").$type<(typeof STUDENT_HOME_ARRIVAL_KINDS)[number]>().notNull(),
+    itemId: text("item_id").notNull(),
+    seenAt: integer("seen_at", { mode: "timestamp" })
+      .default(sql`(strftime('%s', 'now'))`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.studentId, table.kind, table.itemId] }),
+    check(
+      "student_home_arrival_reads_payload_check",
+      sql`${table.kind} IN ('assignmentFeedback', 'diggingFeedback', 'qnaAnswer') AND length(${table.itemId}) BETWEEN 1 AND 200`,
+    ),
+  ],
+);
+
 /**
  * Phase 6: 1:1 Q&A 게시판.
  * - OPEN: 미답변

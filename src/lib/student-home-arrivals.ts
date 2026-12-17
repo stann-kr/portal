@@ -1,13 +1,27 @@
 /**
  * 학생 홈 "오늘 할 것"의 도착한 것(캔버스 Simplify1216 ④): 과제 피드백, 디깅 피드백, 질문 답변.
  * 실제로 도착한 시각(피드백·답글이 생긴 시각)을 함께 읽어 홈이 그 순서로 섞는다. 학생 본인 것만 읽는다.
+ * 학생이 줄을 열거나 "확인"을 누르면 student_home_arrival_reads(0047)에 확인 시각을 남기고, 그 뒤에 새로 도착한 것만 다시 보인다.
  */
-import { and, desc, eq, gte, isNull, max, ne } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, max, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
-import { assignments, assignmentTasks, diggingFeedbacks, feedbacks, qnaReplies, qnaThreads } from "@/db/schema";
+import {
+  assignments,
+  assignmentTasks,
+  diggingFeedbacks,
+  feedbacks,
+  qnaReplies,
+  qnaThreads,
+  STUDENT_HOME_ARRIVAL_KINDS,
+  studentHomeArrivalReads,
+} from "@/db/schema";
 import { describeAssignmentSubmission } from "./unified-item-normalization";
 
-export type StudentHomeArrivalKind = "assignmentFeedback" | "diggingFeedback" | "qnaAnswer";
+export type StudentHomeArrivalKind = (typeof STUDENT_HOME_ARRIVAL_KINDS)[number];
+
+export function isStudentHomeArrivalKind(value: unknown): value is StudentHomeArrivalKind {
+  return typeof value === "string" && (STUDENT_HOME_ARRIVAL_KINDS as readonly string[]).includes(value);
+}
 
 export type StudentHomeArrival = {
   kind: StudentHomeArrivalKind;
@@ -37,6 +51,13 @@ export async function queryStudentHomeArrivals(
   const since = new Date(referenceTime.getTime() - HOME_ARRIVAL_WINDOW_MS);
   const feedbackArrived = max(feedbacks.createdAt);
   const answerArrived = max(qnaReplies.createdAt);
+  // 확인 기록은 학생·종류·항목마다 한 줄이라 left join해도 피드백·답글 줄 수가 늘지 않는다. 확인 뒤에 새로 도착한 것만 남긴다.
+  const seenAt = max(studentHomeArrivalReads.seenAt);
+  const readJoin = (kind: StudentHomeArrivalKind, itemId: SQLWrapper) => and(
+    eq(studentHomeArrivalReads.studentId, studentId),
+    eq(studentHomeArrivalReads.kind, kind),
+    eq(studentHomeArrivalReads.itemId, itemId),
+  );
   const [assignmentRows, diggingRows, answerRows] = await Promise.all([
     db
       .select({
@@ -48,14 +69,21 @@ export async function queryStudentHomeArrivals(
       .from(feedbacks)
       .innerJoin(assignments, eq(assignments.id, feedbacks.assignmentId))
       .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+      .leftJoin(studentHomeArrivalReads, readJoin("assignmentFeedback", assignments.id))
       .where(and(eq(assignments.studentId, studentId), gte(feedbacks.createdAt, since)))
       .groupBy(assignments.id)
+      .having(or(isNull(seenAt), gt(feedbackArrived, seenAt)))
       .orderBy(desc(feedbackArrived))
       .limit(HOME_ARRIVAL_PER_KIND),
     db
       .select({ dugOn: diggingFeedbacks.dugOn, createdAt: diggingFeedbacks.createdAt })
       .from(diggingFeedbacks)
-      .where(and(eq(diggingFeedbacks.studentId, studentId), gte(diggingFeedbacks.createdAt, since)))
+      .leftJoin(studentHomeArrivalReads, readJoin("diggingFeedback", diggingFeedbacks.dugOn))
+      .where(and(
+        eq(diggingFeedbacks.studentId, studentId),
+        gte(diggingFeedbacks.createdAt, since),
+        or(isNull(studentHomeArrivalReads.seenAt), gt(diggingFeedbacks.createdAt, studentHomeArrivalReads.seenAt)),
+      ))
       .orderBy(desc(diggingFeedbacks.createdAt))
       .limit(HOME_ARRIVAL_PER_KIND),
     // 답이 온 질문: 학생이 아닌 사람(Stann)이 남긴 가장 최근 답글 시각. 답변 완료 상태인 질문만 본다.
@@ -63,6 +91,7 @@ export async function queryStudentHomeArrivals(
       .select({ id: qnaThreads.id, title: qnaThreads.title, arrivedAt: answerArrived })
       .from(qnaReplies)
       .innerJoin(qnaThreads, eq(qnaThreads.id, qnaReplies.threadId))
+      .leftJoin(studentHomeArrivalReads, readJoin("qnaAnswer", qnaThreads.id))
       .where(and(
         eq(qnaThreads.studentId, studentId),
         isNull(qnaThreads.deletedAt),
@@ -71,6 +100,7 @@ export async function queryStudentHomeArrivals(
         gte(qnaReplies.createdAt, since),
       ))
       .groupBy(qnaThreads.id)
+      .having(or(isNull(seenAt), gt(answerArrived, seenAt)))
       .orderBy(desc(answerArrived))
       .limit(HOME_ARRIVAL_PER_KIND),
   ]);
@@ -89,4 +119,35 @@ export async function queryStudentHomeArrivals(
     if (arrivedAt) arrivals.push({ kind: "qnaAnswer", id: row.id, title: row.title, arrivedAt });
   }
   return arrivals.sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime());
+}
+
+/**
+ * 학생이 도착한 것 하나를 확인했다(줄을 열었거나 "확인"을 눌렀다). 학생 본인의 항목일 때만 남기고, 아니면 false.
+ * 다시 확인하면 시각만 지금으로 바뀐다. 과제 제출·질문은 그 학생의 것인지, 디깅은 그 학생이 받은 그날 피드백이 있는지 본다.
+ */
+export async function recordStudentHomeArrivalSeen(
+  db: DrizzleDb,
+  studentId: string,
+  kind: StudentHomeArrivalKind,
+  itemId: string,
+  seenAt: Date,
+): Promise<boolean> {
+  if (!itemId || itemId.length > 200) return false;
+  const owned = kind === "assignmentFeedback"
+    ? await db.select({ id: assignments.id }).from(assignments)
+      .where(and(eq(assignments.id, itemId), eq(assignments.studentId, studentId))).limit(1)
+    : kind === "diggingFeedback"
+      ? await db.select({ id: diggingFeedbacks.dugOn }).from(diggingFeedbacks)
+        .where(and(eq(diggingFeedbacks.studentId, studentId), eq(diggingFeedbacks.dugOn, itemId))).limit(1)
+      : await db.select({ id: qnaThreads.id }).from(qnaThreads)
+        .where(and(eq(qnaThreads.id, itemId), eq(qnaThreads.studentId, studentId), isNull(qnaThreads.deletedAt))).limit(1);
+  if (owned.length === 0) return false;
+  await db
+    .insert(studentHomeArrivalReads)
+    .values({ studentId, kind, itemId, seenAt })
+    .onConflictDoUpdate({
+      target: [studentHomeArrivalReads.studentId, studentHomeArrivalReads.kind, studentHomeArrivalReads.itemId],
+      set: { seenAt: sql`excluded.seen_at` },
+    });
+  return true;
 }
