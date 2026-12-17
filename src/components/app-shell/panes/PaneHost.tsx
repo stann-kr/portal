@@ -368,7 +368,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     }));
   }, [afterComposition, editingId, guardReference]);
   const workNoteIds = useMemo(() => new Set(workspace.state.tabs.flatMap((tab) =>
-    tab.entry.kind === "note" ? [tab.entry.data.note.id] : [])), [workspace.state.tabs]);
+    tab.resource.startsWith("note:") ? [tab.resource.slice(5)] : [])), [workspace.state.tabs]);
   const workspaceRef = useRef(workspace);
   useLayoutEffect(() => { workspaceRef.current = workspace; }, [workspace]);
   const focusWorkNote = useCallback((id: string) => {

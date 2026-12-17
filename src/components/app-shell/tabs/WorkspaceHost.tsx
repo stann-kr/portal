@@ -337,6 +337,8 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   const active = workspace.active?.id;
   const pair = canSplit && active && workspace.pair?.includes(active) ? workspace.pair : null;
   const previousPair = useRef<WorkPair | null>(null);
+  const surfaceNavigation = useRef({ pair, active, select: workspace.select });
+  useLayoutEffect(() => { surfaceNavigation.current = { pair, active, select: workspace.select }; });
   const [preferredRatio, setPreferredRatio] = useState(50);
   const ratio = clampPaneRatio(preferredRatio, splitBounds);
   const splitScrolls = useRef(new Map<TabId, number>());
@@ -402,7 +404,13 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
       if (surface) surface.scrollTop = splitScrolls.current.get(id) ?? scrolls.current.get(id)?.window ?? 0;
     }
   }, [pair, surfaceId]);
-  const focusSurface = (id: TabId) => { if (pair?.includes(id) && active !== id) workspace.select(id); };
+  const focusSurface = useCallback((id: TabId) => {
+    const current = surfaceNavigation.current;
+    if (current.pair?.includes(id) && current.active !== id) current.select(id);
+  }, []);
+  const captureScroll = useCallback((id: TabId, top: number) => {
+    if (surfaceNavigation.current.pair?.includes(id)) splitScrolls.current.set(id, top);
+  }, []);
   const left = workspace.state.tabs.find((tab) => tab.id === pair?.[0]);
   const right = workspace.state.tabs.find((tab) => tab.id === pair?.[1]);
 
@@ -428,7 +436,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
             entry={tab.entry}
             visible={active === tab.id || Boolean(pair?.includes(tab.id))} position={pair?.[0] === tab.id ? "left" : pair?.[1] === tab.id ? "right" : undefined}
             currentId={currentId} focusSurface={focusSurface} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback}
-            captureScroll={(id, top) => { if (pair?.includes(id)) splitScrolls.current.set(id, top); }} />
+            captureScroll={captureScroll} />
         ) : <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title} hidden />)}
         {left && right ? <PaneDivider ratio={ratio} bounds={splitBounds} onPreview={setPreferredRatio} onCommit={setPreferredRatio}
           leftId={`${surfaceId}-${left.id}`} left={left.title} right={right.title} /> : null}

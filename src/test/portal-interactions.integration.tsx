@@ -8210,20 +8210,26 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
     await act(async () => root.render(screen(pathname, title, skeleton)));
     await settle();
   };
-  const position = (title: string) => browser.document.querySelector<HTMLElement>(`.work-tab-screen[aria-label="${title}"]`)?.dataset.workPosition;
+  const position = (title: string) => (browser.document.querySelector(`.work-tab-screen[aria-label="${title}"]`) as unknown as HTMLElement | null)?.dataset.workPosition;
   await commit(thread, "첫 대화", "qna-thread");
   await act(async () => {
-    const trigger = browser.document.querySelector<HTMLElement>('.work-tabs-desktop button[aria-label="첫 글 작업 메뉴"]')!;
+    const trigger = browser.document.querySelector('.work-tabs-desktop button[aria-label="첫 글 작업 메뉴"]')!;
+    assert.ok(trigger instanceof browser.HTMLElement);
     trigger.focus();
     trigger.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
   });
   await settle();
-  await act(async () => [...browser.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent === "옆에 열기")!.click());
+  await act(async () => {
+    const command = [...browser.document.querySelectorAll('[role="menuitem"]')].find((node) => node.textContent === "옆에 열기");
+    assert.ok(command instanceof browser.HTMLElement);
+    command.click();
+  });
   assert.equal(routerReplacements.at(-1), post);
   await commit(post, "첫 글", "post");
   assert.equal(position("첫 대화"), "left");
   assert.equal(position("첫 글"), "right");
-  const input = browser.document.querySelector<HTMLInputElement>('input[aria-label="첫 대화 입력"]')!;
+  const input = browser.document.querySelector('input[aria-label="첫 대화 입력"]');
+  assert.ok(input instanceof browser.HTMLInputElement);
   await act(async () => { input.value = "등록 전 답글"; });
   await commit("/community", "목록", "community");
   assert.equal(position("목록"), "right");
@@ -8234,4 +8240,23 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
   await act(async () => { width = 1200; measure(); });
   assert.equal(position("첫 대화"), "left");
   assert.equal(input.value, "등록 전 답글");
+});
+
+test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 않는다", async (context) => {
+  const { MobileTopBar } = await import("@/components/app-shell/AppSidebar");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const previous = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", previous));
+  const pathname = "/community/header-post";
+  browser.history.replaceState(null, "", pathname);
+  let renders = 0;
+  function Body() {
+    renders += 1;
+    return <><MobileTopBar title="작업 머리줄" actions={<button type="button">본문 동작</button>} /><h1>작업 본문</h1></>;
+  }
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="header-admin" canDeleteAccount={false} pendingPage={null} workTabsEnabled workSplitEnabled>
+    <RouteEntry route={{ kind: "page", pathname, readAt: 1, title: "작업", actorId: "header-admin", body: <Body />, skeleton: "post" }} />
+  </AppSidebar>);
+  assert.ok(browser.document.querySelector(".work-tab-screen h1"));
+  assert.ok(renders > 0 && renders < 5, `본문 렌더 횟수 ${renders}`);
 });
