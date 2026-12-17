@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as encoding from "lib0/encoding";
@@ -91,7 +92,8 @@ mock.module("@radix-ui/react-use-layout-effect", { namedExports: { useLayoutEffe
 mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: EditorStub, createFullEditorExtensions } });
 mock.module("next/link", { defaultExport: MockLink });
 let refreshCount = 0;
-const testRouter = { push: () => undefined, refresh: () => { refreshCount += 1; }, replace: () => undefined };
+let refreshRoute = () => {};
+const testRouter = { push: () => undefined, refresh: () => { refreshCount += 1; refreshRoute(); }, replace: () => undefined };
 mock.module("next/navigation", {
   namedExports: { useRouter: () => testRouter },
 });
@@ -505,6 +507,87 @@ async function waitReady(device: Device): Promise<void> {
     "노트 편집기가 열려야 합니다.",
   );
 }
+
+test("작업 탭 스파이크: hydration·왕복·방문 이력·자동 갱신에서 호스트의 편집 수명을 비교한다", async (context) => {
+  const env = setupBrowser(context);
+  const { RouteAutoRefresh, ROUTE_AUTO_REFRESH_INTERVAL_MS } = await import("@/components/app-shell/RouteAutoRefresh");
+  const { CollabProvider } = await import("@/lib/collab/client/provider");
+  const providers = new Set<CollabProvider>();
+  const originalOn = CollabProvider.prototype.on;
+  const collect = mock.method(CollabProvider.prototype, "on", function (this: CollabProvider, ...args: Parameters<CollabProvider["on"]>) {
+    providers.add(this);
+    return originalOn.apply(this, args);
+  });
+  context.after(() => { collect.mock.restore(); refreshRoute = () => {}; });
+  const note = { id: "note-1", title: "작업 노트", contentHtml: "<p>첫 본문</p>", noteDate: null, version: 1 };
+  seedHeads.set(note.id, note);
+  const save = async (): Promise<UpdateNoteState> => ({ success: true, note });
+  const guidePath = "/dashboard/guide";
+  const notePath = "/dashboard/notes/note-1";
+
+  function Shell({ persistent }: { persistent: boolean }) {
+    const [path, setPath] = React.useState(notePath);
+    const [version, refresh] = React.useReducer((previous: number) => previous + 1, 1);
+    React.useEffect(() => {
+      const fromHistory = () => setPath(window.location.pathname);
+      refreshRoute = refresh;
+      window.addEventListener("popstate", fromHistory);
+      return () => window.removeEventListener("popstate", fromHistory);
+    }, []);
+    const navigate = (href: string, replace: boolean) => {
+      if (replace) window.history.replaceState(null, "", href);
+      else window.history.pushState(null, "", href);
+      setPath(href);
+    };
+    return <>
+      <button onClick={() => navigate(guidePath, false)}>가이드 열기</button>
+      <button onClick={() => navigate(notePath, true)}>노트 선택</button>
+      {(persistent || path === notePath) && (
+        <section hidden={path !== notePath}>
+          <NoteEditorForm actorId="student-1" note={{ ...note, version }} action={save} />
+        </section>
+      )}
+      <RouteAutoRefresh minGapMs={0} />
+    </>;
+  }
+
+  const container = document.createElement("div");
+  document.body.append(container);
+  container.innerHTML = renderToString(<Shell persistent />);
+  assert.equal(providers.size, 0, "SSR에는 provider가 없다");
+  let root!: ReturnType<typeof hydrateRoot>;
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  await act(async () => { root = hydrateRoot(container, <Shell persistent />); });
+  try {
+    await waitUntil(() => Boolean(container.querySelector("[data-editor-stub]") && rooms.get("note:note-1")?.sockets.size === 1), 4000, "직접 진입 연결");
+    const original = container.querySelector<HTMLTextAreaElement>("[data-editor-stub]")!;
+    const doc = editorDocs.get(original);
+    await act(async () => {
+      setFragmentText(doc!, "작업 탭 사이에서 남아야 하는 본문");
+      container.querySelectorAll("button")[0]!.click();
+    });
+    const syncHistory = (href: string) => {
+      window.history.replaceState(null, "", href);
+      window.dispatchEvent(new env.browserWindow.PopStateEvent("popstate") as unknown as Event);
+    };
+    await act(async () => syncHistory(notePath));
+    await act(async () => syncHistory(guidePath));
+    await act(async () => container.querySelectorAll("button")[1]!.click());
+    await act(async () => testRouter.refresh());
+    await act(async () => context.mock.timers.tick(ROUTE_AUTO_REFRESH_INTERVAL_MS));
+    assert.ok(refreshCount >= 2);
+    assert.equal(container.querySelector("[data-editor-stub]"), original);
+    assert.equal(editorDocs.get(original), doc);
+    assert.equal(editorMounts, 1);
+    assert.equal(providers.size, 1);
+    assert.equal(rooms.get("note:note-1")?.sockets.size, 1);
+    assert.equal(original.value, "작업 탭 사이에서 남아야 하는 본문");
+  } finally {
+    context.mock.timers.reset();
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
 
 test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 유지되고 수업 단축키가 옆 칸에서 동작하지 않는다", { concurrency: false }, async (context) => {
   const cleanup: (() => void)[] = [];
