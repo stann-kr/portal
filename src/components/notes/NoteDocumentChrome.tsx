@@ -66,7 +66,7 @@ export function NoteDocumentBody({ children, as: Element = "div", className }: {
   className?: string;
 }) {
   return (
-    <div className="flex justify-center px-5 pb-8 pt-6 [--editor-bleed:1.25rem] [--editor-sticky-top:var(--app-topbar-height)] md:px-[clamp(20px,3vw,32px)] md:pb-24 md:pt-[72px] md:[--editor-sticky-top:var(--note-strip-height,3.25rem)]">
+    <div className="flex justify-center px-5 pb-8 pt-6 [--editor-bleed:1.25rem] [--editor-sticky-top:var(--app-topbar-height)] md:px-[clamp(20px,3vw,32px)] md:pb-24 md:pt-[72px] md:[--editor-sticky-top:calc(var(--note-strip-height,3.25rem)+var(--work-sticky-offset,0px))]">
       <Element className={cn("flex w-full min-w-0 max-w-[720px] flex-col gap-4 md:gap-6", className)}>{children}</Element>
     </div>
   );

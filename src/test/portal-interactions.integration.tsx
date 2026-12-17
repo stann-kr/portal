@@ -8032,3 +8032,48 @@ test("재검토 P2: 1280→1024 모달 전환 시 서랍 초기 초점 부여 �
     "하단 안내 문구가 시점(노트)과 진행 중인 구간 끝(학생A 날짜별 메모)을 구분해 정확히 표시",
   );
 });
+
+test("숨은 작업 닫기는 해당 탭의 저장만 확인하고 로그아웃은 열려 있는 작업을 함께 확인한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const saves: string[] = [];
+  let closed = false;
+  function WorkChecks() {
+    const guards = React.useContext(PaneGuards);
+    useEffect(() => {
+      if (!guards) return;
+      const a = guards.register({
+        side: "work-1", kind: "note", label: "숨은 수업 노트", blocked: () => true,
+        save: async () => { saves.push("work-1"); return false; },
+      });
+      const b = guards.register({
+        side: "work-2", kind: "note", label: "다른 수업 노트", blocked: () => true,
+        save: async () => { saves.push("work-2"); return false; },
+      });
+      return () => { a(); b(); };
+    }, [guards]);
+    return <>
+      <button onClick={() => {
+        if (!deferPaneNavigation("tab", () => { closed = true; }, undefined, undefined, "work-1")) closed = true;
+      }}>숨은 작업 닫기</button>
+      <button onClick={() => deferPaneNavigation("logout", () => {})}>로그아웃 검사</button>
+    </>;
+  }
+  await render(context,
+    <PaneHost className="app-content" actorId="work-leave-admin" enabled workTabsEnabled pathname="/dashboard/admin">
+      <WorkChecks />
+    </PaneHost>,
+  );
+  await press("숨은 작업 닫기");
+  const dialog = () => browser.document.querySelector('[role="dialog"]');
+  assert.match(dialog()?.textContent ?? "", /숨은 수업 노트/u);
+  assert.doesNotMatch(dialog()?.textContent ?? "", /다른 수업 노트/u);
+  assert.deepEqual(saves, ["work-1"]);
+  assert.equal(closed, false);
+  await press("취소");
+  await press("로그아웃 검사");
+  assert.match(dialog()?.textContent ?? "", /숨은 수업 노트/u);
+  assert.match(dialog()?.textContent ?? "", /다른 수업 노트/u);
+  assert.deepEqual(saves, ["work-1", "work-1", "work-2"]);
+});

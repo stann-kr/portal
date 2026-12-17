@@ -6,66 +6,68 @@
  * 바깥 여백과 왼쪽 목차는 가이드 layout(GuideShell)이 그린다. 이 화면은 본문(article)만 그려 페이지를 옮겨도 목차가 남는다.
  * 관리자에게는 머리줄에 "열람 학생 N명" 버튼(GuidePageViewers)을 편집 앞에 둔다.
  */
-import { GuideArticle } from "@/components/guide/GuideArticle";
 import { notFound } from "next/navigation";
-import { MobileTopBar } from "@/components/app-shell/AppSidebar";
-import { formatNoteUpdated } from "@/components/notes/note-display";
-import { GuideDeleteButton } from "@/components/guide/GuideDeleteButton";
-import { GuideReader } from "@/components/guide/GuideReader";
+import { RouteEntry } from "@/components/app-shell/tabs/RouteEntry";
+import { GuideReadingScreen, type GuideReadingData } from "@/components/guide/GuideReadingScreen";
 import { GuideClosedNotice } from "@/components/guide/GuideClosedNotice";
-import { GuidePageViewers } from "@/components/guide/GuidePageViewers";
-import { getGuidePage, getGuideQuestions, isGuideClosedForViewer } from "@/lib/actions/guide";
+import { formatNoteUpdated } from "@/components/notes/note-display";
+import { getGuidePage, getGuidePages, getGuideQuestions, isGuideClosedForViewer } from "@/lib/actions/guide";
 import { getGuidePageViewers } from "@/lib/actions/guideAccess";
 import type { AuthSession } from "@/lib/auth-guard";
 import { guidePagePath, listGuideBlockIds } from "@/lib/guide-content";
 import { getRequestNow } from "@/lib/request-time";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 
-export async function GuidePageScreen({ pageId, session }: { pageId: string; session: AuthSession }) {
+export async function GuidePageScreen({ pageId, session, index = false }: { pageId?: string; session: AuthSession; index?: boolean }) {
   const isAdmin = session.user.role === "admin";
-  const [page, questions, viewers] = await Promise.all([
-    getGuidePage(pageId),
-    getGuideQuestions(pageId),
-    isAdmin ? getGuidePageViewers(pageId) : null,
-  ]);
-  // 열리지 않은 페이지는 없는 페이지와 같다. 가이드 전체가 닫힌 학생에게는 안내만 보인다.
-  if (!page) {
-    if (await isGuideClosedForViewer()) return <GuideClosedNotice />;
-    notFound();
+  const tabsEnabled = isWorkTabsEnabled(session.user.role);
+  const readAt = getRequestNow();
+  const pages = index || tabsEnabled ? await getGuidePages() : [];
+  const target = index ? pages[0]?.id : pageId;
+  let article: GuideReadingData | undefined;
+  if (target) {
+    const [page, questions, viewers] = await Promise.all([
+      getGuidePage(target),
+      getGuideQuestions(target),
+      isAdmin ? getGuidePageViewers(target) : null,
+    ]);
+    if (!page) {
+      if (await isGuideClosedForViewer()) return <GuideClosedNotice />;
+      notFound();
+    }
+    const updatedLabel = formatNoteUpdated(page.updatedAt, readAt);
+    article = {
+      updated: isAdmin && page.updatedByName ? `${updatedLabel} · ${page.updatedByName}` : updatedLabel,
+      version: page.version,
+      viewers,
+      reader: {
+        page: { id: page.id, title: page.title, contentHtml: page.contentHtml },
+        blockIds: listGuideBlockIds(page.contentHtml),
+        questions: questions.map((question) => ({
+          threadId: question.threadId,
+          threadTitle: question.threadTitle,
+          status: question.status,
+          studentName: isAdmin ? question.studentName : null,
+          blockId: question.blockId,
+          quote: question.quote,
+        })),
+        canAsk: !isAdmin,
+        canQuote: true,
+        isAdmin,
+        showStudentNames: isAdmin,
+        actorId: session.user.id,
+      },
+    };
+  } else if (await isGuideClosedForViewer()) {
+    return <GuideClosedNotice />;
   }
 
-  const updatedLabel = formatNoteUpdated(page.updatedAt, getRequestNow());
-
-  return (
-    <>
-      <MobileTopBar title="가이드" />
-      <GuideArticle
-        isAdmin={isAdmin}
-        data={{
-          path: guidePagePath(page.id),
-          title: page.title,
-          updated: <>{updatedLabel}{isAdmin && page.updatedByName ? ` · ${page.updatedByName}` : null}</>,
-          viewers: viewers ? <GuidePageViewers pageTitle={page.title} initial={viewers} /> : null,
-          remove: <GuideDeleteButton pageId={page.id} version={page.version} title={page.title} />,
-        }}
-      >
-        <GuideReader
-          page={{ id: page.id, title: page.title, contentHtml: page.contentHtml }}
-          blockIds={listGuideBlockIds(page.contentHtml)}
-          questions={questions.map((question) => ({
-            threadId: question.threadId,
-            threadTitle: question.threadTitle,
-            status: question.status,
-            studentName: isAdmin ? question.studentName : null,
-            blockId: question.blockId,
-            quote: question.quote,
-          }))}
-          canAsk={session.user.role === "student"}
-          canQuote
-          isAdmin={isAdmin}
-          showStudentNames={isAdmin}
-          actorId={session.user.id}
-        />
-      </GuideArticle>
-    </>
-  );
+  const data = { article, isAdmin };
+  if (tabsEnabled) {
+    return <RouteEntry route={{
+      kind: "guide", pathname: index ? "/dashboard/guide" : guidePagePath(target!),
+      actorId: session.user.id, readAt, pages: pages.map(({ id, title }) => ({ id, title })), data,
+    }} />;
+  }
+  return <GuideReadingScreen {...data} />;
 }

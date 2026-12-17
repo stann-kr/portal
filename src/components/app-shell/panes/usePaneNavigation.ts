@@ -22,9 +22,14 @@ type Decision = PaneLeaveRequest & {
   retryFrom?: string;
 };
 
-export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void, focusExistingNote?: (href: string) => boolean) {
+export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void, focusExistingNote?: (href: string) => boolean, workspace?: {
+  intercept: (request: PaneLeaveRequest) => boolean;
+  preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) => boolean;
+}) {
   const checks = useRef(new Set<PaneLeaveCheck>());
   const currentMemo = useRef(hasMemo);
+  const currentWorkspace = useRef(workspace);
+  useLayoutEffect(() => { currentWorkspace.current = workspace; }, [workspace]);
   useLayoutEffect(() => { currentMemo.current = hasMemo; }, [hasMemo]);
   const pending = useRef<Decision | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -39,8 +44,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     return () => { checks.current.delete(check); };
   }, []);
 
-  const blocked = useCallback((intent: PaneLeaveRequest["intent"], draftKey?: string) => {
-    return [...checks.current].filter((check) => affectsPaneCheck(intent, currentMemo.current, check) &&
+  const blocked = useCallback((request: Pick<PaneLeaveRequest, "intent" | "draftKey" | "scope" | "includeReference">) => {
+    const { intent, draftKey, scope } = request;
+    return [...checks.current].filter((check) => affectsPaneCheck(intent, currentMemo.current, check, scope,
+      Boolean(currentWorkspace.current?.preserveReference(request)), request.includeReference) &&
       (draftKey === undefined || draftKey === check.draftKey) && check.blocked());
   }, []);
 
@@ -49,11 +56,12 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       if (request.intent === "notification") setQueuedNotification(request);
       return true;
     }
-    if (request.href && focusExistingNote?.(request.href)) return true;
-    const blockedChecks = blocked(request.intent, request.draftKey);
+    if (request.href && request.intent !== "traverse" && focusExistingNote?.(request.href)) return true;
+    if (currentWorkspace.current?.intercept(request)) return true;
+    const blockedChecks = blocked(request);
     if (!blockedChecks.length) return false;
     const hasNoteCheck = blockedChecks.some((check) => check.kind === "note");
-    const localNoteLeave = hasNoteCheck && request.intent === "reference";
+    const localNoteLeave = hasNoteCheck && (request.intent === "reference" || request.intent === "tab");
     const next: Decision = {
       ...request, labels: [...new Set(blockedChecks.map(({ label }) => label))], travelled, retryFrom,
       offersLeave: localNoteLeave
@@ -92,7 +100,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     const onLink = (event: MouseEvent) => {
       if (!isProgressNavigationClick(event, window.location)) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href)) return;
+      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href, undefined, anchor.hasAttribute("data-work-launch"))) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -103,10 +111,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       if (!browserNavigation || event.navigationType !== "traverse" || !event.destination.sameDocument ||
           event.hashChange || !event.cancelable || !event.destination.key || approvedDestination === event.destination.url) return;
       const { key, url } = event.destination;
-      if (!deferPaneNavigation("route", () => {
+      if (!deferPaneNavigation("traverse", () => {
         approvedDestination = url;
         void browserNavigation.traverseTo(key).finished.catch(() => { approvedDestination = null; });
-      })) return;
+      }, undefined, url)) return;
       event.preventDefault();
     };
     const onPop = (event: PopStateEvent) => {
@@ -123,7 +131,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       ask({ intent: "drafts", from: next, run: () => {}, trigger: null }, true, from);
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      const dirty = blocked("drafts");
+      const dirty = blocked({ intent: "unload" });
       if (!dirty.length) return;
       dirty.forEach((check) => check.flush?.());
       event.preventDefault();
@@ -171,10 +179,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     setFailed(false);
     setDraftFailed(false);
     try {
-      const dirty = blocked(current.intent, current.draftKey);
+      const dirty = blocked(current);
       await Promise.allSettled(dirty.map((check) => check.save?.()));
       if (pending.current !== current) return;
-      const remaining = blocked(current.intent, current.draftKey);
+      const remaining = blocked(current);
       if (remaining.length) {
         if (current.localNoteLeave) setDecision({ ...current, offersLeave: remaining.every((check) => check.mayPreserveDraft?.()) });
         setFailed(true);
@@ -196,7 +204,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     setSaving(true);
     setDraftFailed(false);
     try {
-      const results = await Promise.all(blocked(current.intent, current.draftKey).map((check) => check.preserveDraft?.() ?? false));
+      const results = await Promise.all(blocked(current).map((check) => check.preserveDraft?.() ?? false));
       if (pending.current !== current) return;
       if (results.some((saved) => !saved)) {
         setDraftFailed(true);

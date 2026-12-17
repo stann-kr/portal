@@ -6,6 +6,8 @@ export const NoteResourceOwners = createContext<{
   secondaryId: string | null;
   focusSecondary: () => void;
   openSecondaryInPrimary: () => void;
+  workNotes?: ReadonlySet<string>;
+  focusWorkNote?: (id: string) => void;
   registerPrimary: (id: string, focus: () => void) => () => void;
 } | null>(null);
 

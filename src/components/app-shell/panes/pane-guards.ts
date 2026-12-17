@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
-import type { PaneLeaveCheck, PaneSide } from "./pane-navigation";
+import type { PaneLeaveCheck, PaneScope } from "./pane-navigation";
 
 export const PaneGuards = createContext<{
-  side: PaneSide;
+  side: PaneScope;
   register: (check: PaneLeaveCheck) => () => void;
 } | null>(null);
 
@@ -27,5 +27,5 @@ export function usePaneLeaveCheck(check?: Omit<PaneLeaveCheck, "side">): boolean
       preserveDraft: () => current.current?.preserveDraft?.() ?? false,
     });
   }, [enabled, context]);
-  return enabled && context?.side === "reference";
+  return enabled && context !== null && context.side !== "primary";
 }

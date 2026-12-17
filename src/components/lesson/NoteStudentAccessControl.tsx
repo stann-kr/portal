@@ -5,7 +5,7 @@
  * 바꾸면 바로 저장한다(한 칸짜리 설정이라 초안·이탈 보호를 두지 않는다). 실패하면 이전 값으로 돌리고 이유를 알린다.
  */
 import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { setNoteStudentReadOnly } from "@/lib/actions/noteStudentAccess";
 import { cn } from "@/lib/utils";
 import { ErrorText } from "@/components/ui/error-text";
@@ -25,7 +25,7 @@ export function NoteStudentAccessControl({
   isGroup: boolean;
 }) {
   const id = useId();
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [readOnly, setReadOnly] = useState(initialReadOnly);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -43,7 +43,7 @@ export function NoteStudentAccessControl({
         return;
       }
       // 문서 머리 안내 줄(그룹 노트)을 새 설정으로 다시 그린다. 편집기 상태는 그대로다.
-      router.refresh();
+      refresh();
     });
   };
 

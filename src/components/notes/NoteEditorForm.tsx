@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DocumentEditorPending, documentEditorHeight } from "@/components/editor/DocumentEditorLayout";
@@ -96,7 +97,7 @@ export type NotePanelLayout = {
   authorName?: string | null;
   updatedLabel?: string | null;
   secondary?: boolean;
-  hidden?: boolean;
+  hidden?: boolean; background?: boolean;
 };
 
 /** 위쪽 막대가 받는 현재 문서 상태. `noteId`가 null이면 아직 만들지 않은 새 노트다. */
@@ -193,6 +194,15 @@ function NoteEditorResource(props: NoteEditorFormProps) {
   const roomNoteId = note?.id ??
     (create ? deriveCreationResourceId(createOperationId, JSON.stringify(["private-note", actorId, create.studentId])) : "");
   const owners = useContext(NoteResourceOwners);
+  const tab = useTabLocation();
+  if (!tab && !panel?.secondary && roomNoteId && owners?.workNotes?.has(roomNoteId)) {
+    return (
+      <div className="grid justify-items-start gap-2 bg-panel p-4">
+        <p role="status">작업 탭에서 이 노트를 편집 중입니다.</p>
+        <Button type="button" size="sm" onClick={() => owners.focusWorkNote?.(roomNoteId)}>편집 중인 곳으로</Button>
+      </div>
+    );
+  }
   if (!panel?.secondary && owners && roomNoteId && owners.secondaryId === roomNoteId) {
     // 뒤로/앞으로처럼 주소가 이미 정해진 진입도 두 번째 provider를 만들기 전에 막는다.
     return (
@@ -229,6 +239,8 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
 
   const secondary = Boolean(panelLayout?.secondary);
   const registerPrimary = useContext(NoteResourceOwners)?.registerPrimary;
+  const tab = useTabLocation();
+  const foreground = (tab?.active ?? true) && !panelLayout?.background;
   useLayoutEffect(() => {
     if (secondary || !roomNoteId) return;
     return registerPrimary?.(roomNoteId, () => {
@@ -264,6 +276,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
 
   const collab = useCollabDocument({
     offlineWritable: true,
+    foreground,
     request: collabRequest,
     storageKey: roomKey,
     ownerId: actorId,
@@ -464,6 +477,13 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     onSaved: (stateVector) => provider?.reportSaved(stateVector),
     onAccepted: (stateVector) => provider?.reportSavedUpto(stateVector),
   });
+  const { flushPending } = autosave;
+  useEffect(() => {
+    if (!foreground) flushPending();
+    provider?.setForeground(foreground);
+  }, [flushPending, foreground, provider]);
+  const renameTab = tab?.rename;
+  useEffect(() => { if (title.trim()) renameTab?.(title); }, [renameTab, title]);
   const hasUnsavedInput = (): boolean => {
     if (!doc || doc.isDestroyed) return false;
     const rawTitle = doc.getMap(COLLAB_META).get("title");
@@ -479,14 +499,16 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     (autosave.status === "blocked" && hasUnsavedInput())
   ));
   const blocksPaneLeave = () => !secondaryWriteEnded && (uploading.current || collab.rebasing || collab.hasUnsentChanges() ||
-    autosave.hasPendingSave() || (writable && (autosave.hasFailedSave() ||
-      (autosave.status === "blocked" && hasUnsavedInput()))));
-  usePaneLeaveCheck(secondary ? {
+    autosave.hasPendingSave() || autosave.hasFailedSave() ||
+    (autosave.status === "blocked" && hasUnsavedInput()));
+  usePaneLeaveCheck(secondary || tab ? {
     kind: "note",
-    label: "옆 노트",
+    label: secondary ? "옆 노트" : title.trim() || "노트",
     blocked: blocksPaneLeave,
+    flush: autosave.flushPending,
     save: async () => {
       if (uploading.current || collab.rebasing) return false;
+      if (!foreground && collab.hasUnsentChanges()) return false;
       await autosave.flush();
       return !blocksPaneLeave();
     },
@@ -516,7 +538,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
   });
   const retrySave = autosave.retry;
   const handleSaveShortcut = useDocumentSaveShortcut({
-    disabled: !writable,
+    disabled: !writable || !foreground,
     onSave: () => void autosave.flush(),
   });
 
@@ -531,7 +553,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
 
   const focusedBodyRef = useRef(false);
   useEffect(() => {
-    if (!focusBodyEnd || !collab.ready || focusedBodyRef.current) return;
+    if (!foreground || !focusBodyEnd || !collab.ready || focusedBodyRef.current) return;
     // 편집기 DOM은 room이 준비된 뒤에 생긴다.
     let attempts = 0;
     const timer = window.setInterval(() => {
@@ -553,20 +575,18 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     }, 50);
     return () => window.clearInterval(timer);
-  }, [collab.ready, focusBodyEnd]);
+  }, [collab.ready, focusBodyEnd, foreground]);
   // 가이드 화면의 "넣고 노트 열기"로 넘어온 인용(주소의 일회용 token). 문서 페이지에서만 한 번 꺼내 편집기에 넘긴다.
   const [pendingGuideQuote, setPendingGuideQuote] = useState<string | null>(null);
   useEffect(() => {
-    if (!documentLayout) return;
-    const token = new URLSearchParams(window.location.search).get(GUIDE_QUOTE_PARAM);
+    if (!documentLayout || !foreground) return;
+    const token = new URL(tab?.href ?? window.location.href, window.location.origin).searchParams.get(GUIDE_QUOTE_PARAM);
     if (!token) return;
     const html = takeGuideQuote(token);
     stripGuideQuoteParam();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 이 탭의 sessionStorage 보관은 mount 뒤에만 꺼낼 수 있다(꺼내면 지운다).
     if (html) setPendingGuideQuote(html);
-    // 문서 배치는 화면이 열려 있는 동안 바뀌지 않는다. 처음 한 번만 읽는다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [documentLayout, foreground, tab?.href]);
   const clearPendingGuideQuote = useCallback(() => setPendingGuideQuote(null), []);
   const guideQuoteTarget = useMemo<GuideQuotePickerTarget | null>(
     () => secondary ? null : (noteId ? { kind: "note", noteId } : guideQuoteSpace),

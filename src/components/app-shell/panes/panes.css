@@ -24,7 +24,7 @@
 .pane-host[data-pane-layout="split"] {
   display: grid;
   grid-template-columns: minmax(0, 55fr) 1rem minmax(0, 45fr);
-  height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px));
+  height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px) - var(--work-tab-height, 0px));
 }
 
 .pane-primary,
@@ -49,7 +49,7 @@
 }
 
 .pane-host[data-pane-layout="reference"] > .pane-reference {
-  height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px));
+  height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px) - var(--work-tab-height, 0px));
   overflow: auto;
   overscroll-behavior: contain;
 }

@@ -310,3 +310,37 @@ test("관리자가 편집을 다시 열어 refresh가 오면 새 토큰(쓰기)�
   void second;
   assert.equal(provider.mode, "write");
 });
+
+test("숨은 작업은 늦은 토큰으로 연결하지 않고 복귀할 때 같은 문서로 한 번 연결한다", async (t) => {
+  const doc = new Y.Doc();
+  const requested: Array<(response: Response) => void> = [];
+  const authorized = () => Response.json({
+    collab: true, key: "note:n1", mode: "write", token: "test", path: "/api/collab/ws/note%3An1",
+    expiresIn: 60, userId: "u", displayName: "u",
+  });
+  ScriptedSocket.last = null;
+  const provider = new CollabProvider(doc, {
+    request: { key: "note:n1" },
+    localEpoch: 0,
+    fetchImpl: () => new Promise<Response>((resolve) => requested.push(resolve)),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => { provider.destroy(); doc.destroy(); });
+  assert.equal(requested.length, 1);
+  provider.setForeground(false);
+  requested[0]!(authorized());
+  doc.getText("t").insert(0, "숨은 탭의 마지막 입력");
+  await tick();
+  assert.equal(requested.length, 1);
+  assert.equal(ScriptedSocket.last, null);
+  assert.equal(provider.status, "paused");
+  provider.setForeground(true);
+  provider.setForeground(true);
+  assert.equal(requested.length, 2);
+  requested[1]!(authorized());
+  const socket = await connected(provider, 0);
+  socket.deliver(sync("step2", remoteUpdate("server")));
+  assert.equal(provider.doc, doc);
+  assert.match(doc.getText("t").toString(), /숨은 탭의 마지막 입력/u);
+});

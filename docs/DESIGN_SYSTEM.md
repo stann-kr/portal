@@ -15,6 +15,11 @@
 - 학생과 관리자의 첫 화면은 다음 행동과 그 근거가 되는 시간·상태를 먼저 보여준다.
 - 애니메이션은 hierarchy, feedback, state transition을 설명할 때만 사용한다.
 
+## 작업 탭 막대
+
+- 48rem 이상에서 사이드바 오른쪽 본문 상단에 44px 높이의 작업 막대를 둔다. 탭 너비는 120–224px이며 긴 제목은 말줄임한다. 막대는 `bg-sidebar`, 선택 작업은 `bg-background`로 구분한다. 제목 선택은 `PRESS_ROW_CLASS`, 닫기는 `KEY_GHOST_CLASS`를 쓰고 사각 면과 키보드 초점 표시를 유지한다.
+- 48rem 미만에서는 기존 상단 막대에 작업 개수 버튼을 두고 아래 목록에서 선택·닫기한다. 목록 항목은 44px 이상이다. 데스크톱과 목록의 활성 버튼은 `aria-current`를 제공하고 화살표·Home/End는 초점, Enter/Space는 선택, Delete는 닫기에 쓴다.
+
 ## Token
 
 Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 구현에서는 아래 semantic 이름을 사용하고 임의 hex 또는 원색 utility를 추가하지 않는다. `cn()`은 `src/lib/utils.ts`에서 아래 글자·모서리·그림자 토큰을 tailwind-merge에 등록해 같은 종류끼리만 덮어쓴다. 새 토큰을 추가하면 그 목록도 갱신한다.

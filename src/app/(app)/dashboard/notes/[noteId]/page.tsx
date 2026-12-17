@@ -14,6 +14,8 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { groupNoteShareLine } from "@/lib/lesson-group-rules";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { LiveNoteArticle } from "@/components/notes/LiveNoteArticle";
+import { RouteEntry } from "@/components/app-shell/tabs/RouteEntry";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { NoteDocEditor } from "@/components/notes/NoteDocEditor";
 import type { NoteInstructorTools } from "@/components/notes/NoteLessonFrame";
 import {
@@ -128,30 +130,22 @@ export default async function NotePage({
       const view = views.find((entry) => entry.studentId === member.studentId);
       return { id: member.studentId, name: member.name, viewed: view ? formatNoteViewed(view.lastViewedAt, now) : null };
     }) ?? null;
+    const data = {
+      note: { id: note.id, title: note.title, contentHtml: note.contentHtml, noteDate: note.noteDate, version: note.version },
+      actorId: session.user.id, action, focusBodyEnd: focus === "end", parent, historyHref, authorName,
+      updatedLabel, instructor, groupShareLine, canTrash: canManageLifecycle, studentViews,
+      canOpenReference: session.user.role === "admin",
+    };
+    if (isWorkTabsEnabled(session.user.role)) {
+      return <RouteEntry route={{
+        kind: "note", pathname: `/dashboard/notes/${encodeURIComponent(note.id)}`,
+        actorId: session.user.id, readAt: now, data,
+      }} />;
+    }
     return (
       <>
-      {session.user.role === "student" ? <NoteViewRecorder noteId={note.id} /> : null}
-      <NoteDocEditor
-        note={{
-          id: note.id,
-          title: note.title,
-          contentHtml: note.contentHtml,
-          noteDate: note.noteDate,
-          version: note.version,
-        }}
-        actorId={session.user.id}
-        action={action}
-        focusBodyEnd={focus === "end"}
-        parent={parent}
-        historyHref={historyHref}
-        authorName={authorName}
-        updatedLabel={updatedLabel}
-        instructor={instructor}
-        groupShareLine={groupShareLine}
-        canTrash={canManageLifecycle}
-        studentViews={studentViews}
-        canOpenReference={session.user.role === "admin"}
-      />
+        {session.user.role === "student" ? <NoteViewRecorder noteId={note.id} /> : null}
+        <NoteDocEditor {...data} />
       </>
     );
   }

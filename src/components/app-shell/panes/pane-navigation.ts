@@ -1,8 +1,11 @@
+import type { TabId } from "../tabs/tab-state";
+
 export type PaneSide = "primary" | "reference";
-export type PaneLeaveIntent = "route" | "reference" | "switch" | "drafts" | "notification" | "logout";
+export type PaneScope = PaneSide | TabId;
+export type PaneLeaveIntent = "route" | "reference" | "switch" | "drafts" | "notification" | "logout" | "tab" | "traverse" | "unload";
 
 export type PaneLeaveCheck = {
-  side: PaneSide;
+  side: PaneScope;
   label: string;
   draftKey?: string;
   /** 셸에 남는 실시간 노트는 보조 교체·닫기와 로그아웃에서만 검사한다. */
@@ -14,7 +17,11 @@ export type PaneLeaveCheck = {
   preserveDraft?: () => boolean | Promise<boolean>;
 };
 
-export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind">): boolean {
+export function affectsPaneCheck(intent: PaneLeaveIntent, hasMemo: boolean, check: Pick<PaneLeaveCheck, "side" | "kind">, scope?: PaneScope, preserveReference = false, includeReference = false): boolean {
+  if (intent === "tab") return check.side === scope || includeReference && check.side === "reference";
+  if (check.side !== "primary" && check.side !== "reference") return intent === "logout" || intent === "unload";
+  if (check.side === "reference" && preserveReference) return false;
+  if (intent === "unload") return check.side === "reference" || hasMemo;
   if (check.kind === "note") return check.side === "reference" && (intent === "reference" || intent === "logout");
   return affectedPanes(intent, hasMemo).includes(check.side);
 }
@@ -33,6 +40,9 @@ export type PaneLeaveRequest = {
   trigger: HTMLElement | null;
   draftKey?: string;
   href?: string;
+  scope?: PaneScope;
+  launch?: boolean;
+  includeReference?: boolean;
 };
 
 type Handler = (request: PaneLeaveRequest) => boolean;
@@ -50,10 +60,10 @@ export function recordPaneLocation(href: string) {
 }
 
 /** A true result means the shell owns this attempt, including cancellation. */
-export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string, href?: string): boolean {
+export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string, href?: string, scope?: PaneScope, launch?: boolean, includeReference?: boolean): boolean {
   if (!shell || replaying) return false;
   return shell.handle({
-    intent, from: window.location.href, run, draftKey, href,
+    intent, from: window.location.href, run, draftKey, href, scope, launch, includeReference,
     trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
   });
 }

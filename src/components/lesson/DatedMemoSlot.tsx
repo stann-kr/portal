@@ -13,6 +13,7 @@ import {
   type NoteMemoContext,
   type SaveInstructorMemoState,
 } from "@/lib/actions/instructorMemos";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,9 @@ export function DatedMemoSlot({
   const [merging, setMerging] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
   const operationRef = useRef(false);
-  useBusyNavigationGuard(merging || switching);
+  const tab = useTabLocation();
+  const foreground = tab?.active ?? true;
+  useBusyNavigationGuard(merging || switching, Boolean(tab));
   const [confirmGroupMerge, setConfirmGroupMerge] = useState<string | null>(null);
   const [mergeResult, setMergeResult] = useState<{ key: string; message: string } | null>(null);
   const headRequest = useRef(0);
@@ -103,16 +106,17 @@ export function DatedMemoSlot({
 
   // A room peer can publish a new head; a calendar edit can also happen outside the room.
   useEffect(() => {
-    if (!visible && !everOpened.current) return;
+    if (!foreground || !visible && !everOpened.current) return;
     everOpened.current = true;
     const task = window.setTimeout(() => void refreshHead(), 0);
     return () => window.clearTimeout(task);
-  }, [refreshHead, dateState?.version, visible]);
+  }, [foreground, refreshHead, dateState?.version, visible]);
   useEffect(() => {
+    if (!foreground) return;
     const onFocus = () => { if (everOpened.current) void refreshHead(); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [refreshHead]);
+  }, [foreground, refreshHead]);
 
   const candidate = dateState?.candidate;
   const currentDate = noteId ? head?.date ?? config.defaultDate ?? null

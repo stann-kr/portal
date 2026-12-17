@@ -74,6 +74,7 @@ export type CollabProviderOptions = {
   watchdog?: { helloMs?: number; ackStallMs?: number; ackCheckMs?: number };
   /** 미리 시작한 첫 토큰 요청(보관본을 읽는 동안 함께 받는다). 첫 연결에만 쓴다. */
   initialToken?: Promise<Response> | null;
+  foreground?: boolean;
 };
 
 const MAX_BACKOFF_MS = 15_000;
@@ -189,6 +190,7 @@ export class CollabProvider {
   private helloReceived = false;
   private paused = false;
   private lastActivity = Date.now();
+  private foreground = true;
   private hiddenAt: number | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Map<keyof CollabProviderEvents, Set<(...args: never[]) => void>>();
@@ -206,6 +208,8 @@ export class CollabProvider {
     // 끊길 때 알리고, room이 깨어나도 attachment에 남긴 상태로 다시 알린다(다시 보내기만으로 room이 깨지 않게).
     clearInterval((this.awareness as unknown as { _checkInterval: ReturnType<typeof setInterval> })._checkInterval);
     this.initialToken = options.initialToken ?? null;
+    this.foreground = options.foreground !== false;
+    if (!this.foreground) { this.paused = true; this.status = "paused"; }
     this.knownEpoch = options.localEpoch;
     this.fetchImpl = options.fetchImpl ?? ((...args) => fetch(...args));
     this.WebSocketImpl = options.WebSocketImpl ?? (typeof WebSocket === "undefined" ? undefined : WebSocket);
@@ -220,7 +224,7 @@ export class CollabProvider {
         if (document.visibilityState === "hidden") this.hiddenAt = Date.now();
       }
     }
-    if (options.idlePause !== false) {
+    if (this.foreground && options.idlePause !== false) {
       this.scheduleIdleCheck(this.hiddenAt === null ? this.idleLimits.idleMs : this.idleLimits.hiddenMs);
     }
     void this.connect();
@@ -252,7 +256,7 @@ export class CollabProvider {
   }
 
   private async connect(): Promise<void> {
-    if (this.destroyed || this.connecting) return;
+    if (this.destroyed || !this.foreground || this.connecting) return;
     if (this.paused) {
       this.paused = false;
       this.scheduleIdleCheck(this.idleLimits.idleMs);
@@ -286,6 +290,7 @@ export class CollabProvider {
     let token: CollabTokenResponse;
     try {
       const response = await this.fetchToken(false);
+      if (this.destroyed || seq !== this.connectSeq) return;
       if (response.status === 410) {
         this.waitWhileTrashed();
         return;
@@ -298,7 +303,7 @@ export class CollabProvider {
       if (!response.ok) throw new Error(`token ${response.status}`);
       token = (await response.json()) as CollabTokenResponse;
     } catch {
-      this.scheduleRetry();
+      if (seq === this.connectSeq) this.scheduleRetry();
       return;
     }
     if (this.destroyed || seq !== this.connectSeq) return;
@@ -948,23 +953,45 @@ export class CollabProvider {
     );
   }
 
+  /** A retained screen can release its connection while preserving the CRDT and undo history. */
+  setForeground(foreground: boolean): void {
+    if (this.destroyed || this.foreground === foreground) return;
+    this.foreground = foreground;
+    if (!foreground) {
+      this.connectSeq += 1;
+      this.connecting = false;
+      this.flushOutgoing();
+      if (this.status !== "denied" && this.status !== "too-large" && this.status !== "trashed" && this.status !== "solo") {
+        this.pause();
+      } else {
+        this.clearRetry();
+      }
+    } else {
+      this.handleActivity();
+      if (this.status === "trashed" || this.status === "offline") this.handleWake();
+    }
+  }
+
   private pause(): void {
     const socket = this.socket;
-    if (!socket) return;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
     this.paused = true;
     this.socket = null;
-    this.handleClose(socket, 1000, true);
-    try {
-      socket.close(1000, "idle");
-    } catch {
-      // 이미 닫혔다.
+    if (socket) {
+      this.handleClose(socket, 1000, true);
+      try {
+        socket.close(1000, "idle");
+      } catch {
+        // 이미 닫혔다.
+      }
     }
     this.clearRetry();
     this.setStatus("paused");
   }
 
   private resume(): void {
-    if (!this.paused || this.destroyed) return;
+    if (!this.paused || !this.foreground || this.destroyed) return;
     this.attempts = 0;
     void this.connect();
   }
@@ -975,6 +1002,7 @@ export class CollabProvider {
   };
 
   private readonly handleVisibility = () => {
+    if (!this.foreground) return;
     if (document.visibilityState === "hidden") {
       this.hiddenAt = Date.now();
       if (!this.paused) this.scheduleIdleCheck(this.idleLimits.hiddenMs);

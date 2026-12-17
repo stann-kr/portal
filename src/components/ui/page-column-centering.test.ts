@@ -9,7 +9,7 @@ import test from "node:test";
  */
 const root = process.cwd();
 const pageColumns: Array<[file: string, container: string]> = [
-  ["src/app/(app)/dashboard/guide/page.tsx", "flex max-w-[720px] flex-col gap-6 md:mx-auto"],
+  ["src/components/guide/GuideReadingScreen.tsx", "flex max-w-[720px] flex-col gap-6 md:mx-auto"],
   ["src/components/guide/GuideShell.tsx", "flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto"],
   ["src/app/(app)/dashboard/student/assignments/[id]/page.tsx", "flex max-w-[880px] flex-col items-start gap-2 md:mx-auto"],
   ["src/app/(app)/dashboard/student/assignments/analysis/[taskId]/page.tsx", "flex max-w-[880px] flex-col items-start gap-2 md:mx-auto"],

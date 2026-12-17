@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { useTabPathname } from "@/components/app-shell/tabs/tab-location";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { ROUTE_SKELETON_LABELS } from "@/components/ui/route-skeleton-kind";
 import { SkeletonRegion } from "@/components/ui/skeleton";
@@ -28,7 +28,7 @@ export function isGuideEditPath(pathname: string): boolean {
  * 페이지가 없거나 편집 화면이면 틀 없이 그대로 그린다(빈 화면·편집기는 자기 여백을 가진다).
  */
 export function GuideShell({ pages, canManage, children }: { pages: readonly GuideNavPage[]; canManage: boolean; children: ReactNode }) {
-  const pathname = usePathname() ?? GUIDE_ROOT;
+  const pathname = useTabPathname() ?? GUIDE_ROOT;
   if (pages.length === 0 || isGuideEditPath(pathname)) return <>{children}</>;
   return (
     <GuideColumns

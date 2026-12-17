@@ -93,9 +93,18 @@ mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: Edit
 mock.module("next/link", { defaultExport: MockLink });
 let refreshCount = 0;
 let refreshRoute = () => {};
-const testRouter = { push: () => undefined, refresh: () => { refreshCount += 1; refreshRoute(); }, replace: () => undefined };
+let navigateRoute = (_href: string, _replace: boolean) => {};
+const testRouter = {
+  push: (href: string) => navigateRoute(href, false),
+  refresh: () => { refreshCount += 1; refreshRoute(); },
+  replace: (href: string) => navigateRoute(href, true),
+};
 mock.module("next/navigation", {
-  namedExports: { useRouter: () => testRouter },
+  namedExports: {
+    useRouter: () => testRouter,
+    usePathname: () => typeof window === "undefined" ? "/dashboard/notes/note-1" : window.location.pathname,
+    useSearchParams: () => new URLSearchParams(typeof window === "undefined" ? "" : window.location.search),
+  },
 });
 mock.module("@/lib/actions/instructorMemos", { namedExports: {
   getInstructorMemo: async () => ({ memoId: null, contentHtml: "", version: 0, updatedAt: null }),
@@ -512,9 +521,9 @@ test("작업 탭 스파이크: hydration·왕복·방문 이력·자동 갱신�
   const env = setupBrowser(context);
   const { RouteAutoRefresh, ROUTE_AUTO_REFRESH_INTERVAL_MS } = await import("@/components/app-shell/RouteAutoRefresh");
   const { CollabProvider } = await import("@/lib/collab/client/provider");
-  const providers = new Set<CollabProvider>();
+  const providers = new Set<InstanceType<typeof CollabProvider>>();
   const originalOn = CollabProvider.prototype.on;
-  const collect = mock.method(CollabProvider.prototype, "on", function (this: CollabProvider, ...args: Parameters<CollabProvider["on"]>) {
+  const collect = mock.method(CollabProvider.prototype, "on", function (this: InstanceType<typeof CollabProvider>, ...args: Parameters<typeof originalOn>) {
     providers.add(this);
     return originalOn.apply(this, args);
   });
@@ -587,6 +596,105 @@ test("작업 탭 스파이크: hydration·왕복·방문 이력·자동 갱신�
     await act(async () => root.unmount());
     container.remove();
   }
+});
+
+test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider만 연결하고, 숨은 노트는 쉬었다가 같은 문서로 돌아온다", async (context) => {
+  const env = setupBrowser(context);
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
+  const { guardAppNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const { RouteAutoRefresh, ROUTE_AUTO_REFRESH_INTERVAL_MS } = await import("@/components/app-shell/RouteAutoRefresh");
+  const { CollabProvider } = await import("@/lib/collab/client/provider");
+  const { resolveNoteParent } = await import("@/components/notes/NoteDocumentChrome");
+  const providerSeen = new Set<InstanceType<typeof CollabProvider>>();
+  const originalOn = CollabProvider.prototype.on;
+  const spy = mock.method(CollabProvider.prototype, "on", function (this: InstanceType<typeof CollabProvider>, ...args: Parameters<typeof originalOn>) {
+    providerSeen.add(this);
+    return originalOn.apply(this, args);
+  });
+  const notePath = "/dashboard/notes/note-1";
+  const guidePath = "/dashboard/guide";
+  const note = { id: "note-1", title: "편집하는 노트", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
+  seedHeads.set(note.id, note);
+  const actorId = "student-1";
+  const route = {
+    kind: "note", pathname: notePath, actorId, readAt: 2,
+    data: { note, actorId, action: async (): Promise<UpdateNoteState> => ({ success: true, note }),
+      parent: resolveNoteParent("/dashboard/admin"), authorName: "작성자", canTrash: false,
+      historyHref: notePath + "/history", updatedLabel: "오늘" },
+  } as const;
+  const guide = {
+    kind: "guide", pathname: guidePath, actorId, readAt: 3, pages: [],
+    data: { isAdmin: true },
+  } as const;
+  const operations: string[] = [];
+
+  function Shell() {
+    const [screen, setScreen] = React.useState({ path: notePath, version: 2 });
+    React.useEffect(() => {
+      navigateRoute = (href, replace) => {
+        operations.push(replace ? "replace" : "push");
+        if (replace) window.history.replaceState(null, "", href);
+        else window.history.pushState(null, "", href);
+        setScreen({ path: window.location.pathname, version: 2 });
+      };
+      refreshRoute = () => setScreen((previous) => ({ ...previous, version: previous.version + 1 }));
+    }, []);
+    return <>
+      <NavigationProgress />
+      <button onClick={() => guardAppNavigation(guidePath, () => testRouter.push(guidePath))}>가이드 열기</button>
+      <PaneHost className="app-content" enabled workTabsEnabled actorId={actorId} pathname={screen.path}>
+        {screen.path === notePath ? <RouteEntry route={{ ...route, readAt: screen.version, data: { ...route.data, note: { ...note, version: screen.version } } }} />
+          : screen.path === guidePath ? <RouteEntry route={guide} /> : <p role="alert">화면을 찾을 수 없습니다</p>}
+      </PaneHost>
+      <RouteAutoRefresh minGapMs={0} />
+    </>;
+  }
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  const device = await env.mount(<Shell />);
+  context.after(() => { context.mock.timers.reset(); spy.mock.restore(); refreshRoute = () => {}; navigateRoute = () => {}; });
+  await waitUntil(() => Boolean(formOf(device)), 4000, "작업 탭 편집 폼");
+  await waitReady(device);
+  await waitUntil(() => rooms.get("note:note-1")?.sockets.size === 1, 4000, "편집 노트 room");
+  const body = bodyOf(device)!;
+  const doc = editorDocs.get(body)!;
+  const launch = () => device.container.querySelector<HTMLButtonElement>("button")!.click();
+  const clickNoteTab = async () => {
+    await act(async () => device.container.querySelector<HTMLButtonElement>(".work-tabs-desktop [data-work-select]")!.click());
+    await waitUntil(() => Boolean(noteSocket("note-1")?.readyState === FakeWebSocket.OPEN), 4000, "노트가 기존 provider에서 재연결됨");
+  };
+
+  await act(async () => { setFragmentText(doc, "보존할 한글 입력"); launch(); });
+  assert.deepEqual(operations, ["push"]);
+  assert.equal(rooms.get("note:note-1")?.sockets.size, 0);
+  assert.ok(body.closest("[hidden][inert]"));
+  await act(async () => {
+    launch(); // 같은 주소의 버튼은 실제 Link와 달리 push를 직접 호출하므로, 화면 등록의 멱등성을 검사한다.
+    context.mock.timers.tick(ROUTE_AUTO_REFRESH_INTERVAL_MS);
+  });
+  assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+  await clickNoteTab();
+  assert.equal(operations.at(-1), "replace");
+  assert.equal(bodyOf(device), body);
+  assert.equal(editorDocs.get(body), doc);
+  assert.equal(providerSeen.size, 1);
+  assert.equal(body.value, "보존할 한글 입력");
+  await act(async () => testRouter.refresh());
+  assert.equal(bodyOf(device), body);
+  assert.equal(providerSeen.size, 1);
+  await act(async () => testRouter.push("/dashboard/guide/missing"));
+  assert.equal(device.container.querySelector('[role="alert"]')?.textContent, "화면을 찾을 수 없습니다");
+  await clickNoteTab();
+  assert.equal(providerSeen.size, 1);
+  assert.equal(bodyOf(device), body);
+  assert.equal(rooms.get("note:note-1")?.sockets.size, 1);
+
+  await waitUntil(() => device.container.querySelector("form[data-collab-status]")?.getAttribute("data-collab-status") === "connected", 4000, "재연결 동기화 완료");
+  await act(async () => launch());
+  await act(async () => device.container.querySelector<HTMLButtonElement>('.work-tabs-desktop button[aria-label="편집하는 노트 탭 닫기"]')!.click());
+  assert.equal(bodyOf(device), null);
+  assert.equal(rooms.get("note:note-1")?.sockets.size, 0);
 });
 
 test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 유지되고 수업 단축키가 옆 칸에서 동작하지 않는다", { concurrency: false }, async (context) => {
