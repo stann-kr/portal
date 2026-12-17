@@ -110,10 +110,10 @@ export function TaskStatus({ tone, label }: { tone?: PortalStatusTone; label?: s
   );
 }
 
-export function SubmittedTasksHeader({ count }: { count?: number }) {
+export function SubmittedTasksHeader({ count, id = "assignments-heading" }: { count?: number; id?: string }) {
   return (
     <LedgerSectionHeader
-      id="assignments-heading"
+      id={id}
       title="제출 기록"
       count={count ?? <SkeletonText className="w-[1ch]" />}
       aside={<span className={LEDGER_HEADER_NOTE_CLASS}>최신순</span>}
@@ -137,10 +137,10 @@ export function TaskActions({ active, onChoose }: {
   );
 }
 
-export function TasksHeader({ count }: { count?: number }) {
+export function TasksHeader({ count, id = "tasks-heading" }: { count?: number; id?: string }) {
   return (
     <LedgerSectionHeader
-      id="tasks-heading"
+      id={id}
       title="낸 과제"
       count={count ?? <SkeletonText className="w-[1ch]" />}
       aside={<span className={LEDGER_HEADER_NOTE_CLASS}>마감이 가까운 순</span>}

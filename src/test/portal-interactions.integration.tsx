@@ -8561,3 +8561,24 @@ test("다른 칸에서 완료한 새 게시물은 작성 폼을 내리고 그 �
   assert.match(browser.document.title, /서버에서 받은 제목/u);
   assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="서버에서 받은 제목"] h1'));
 });
+
+test("공용 제출 화면은 원문 HTML을 정화하고 재생할 때에만 다른 플레이어를 멈춘다", async (context) => {
+  const back = "/dashboard/admin/assignments";
+  playerStore.resetPlayerForTests();
+  context.after(() => playerStore.resetPlayerForTests());
+  let stopped = 0;
+  playerStore.claimLocalPlayback({ pause: () => { stopped += 1; } });
+  const malicious = '<p>저장된 글</p><img src="javascript:alert(1)" onerror="alert(1)"><script>alert(2)</script>';
+  await render(context, <AssignmentDetailClient assignmentId="stage4-submission" actorId="admin-1"
+    mediaUrl="/api/media/stage4-audio" textHtml={malicious} analysis={null}
+    task={{ id: "stage4-task", title: "과제", descriptionHtml: malicious, formatLabel: "글", dueLabel: null, late: false }}
+    feedbackList={[{ id: "stage4-feedback", timeMarker: null, content: '<img src=x onerror="alert(3)">피드백', createdAt: null }]}
+    isAdmin title="학생 제출" submittedLabel="제출" submittedLabelShort="제출" breadcrumb={{ href: back, label: "과제" }} returnTo={back} />);
+  assert.equal(browser.document.querySelectorAll('script, [onerror], [src^="javascript:"]').length, 0);
+  assert.match(browser.document.body.textContent ?? "", /<img src=x onerror="alert\(3\)">피드백/u);
+  assert.equal(stopped, 0);
+  const video = browser.document.querySelector("video");
+  assert.ok(video);
+  await act(async () => { video.dispatchEvent(new browser.Event("play")); });
+  assert.equal(stopped, 1);
+});

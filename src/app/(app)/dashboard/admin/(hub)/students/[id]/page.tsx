@@ -122,8 +122,8 @@ async function AssignmentsTabContent({
   referenceTime: Date;
   compose: { kind: AssignmentComposeKind; returnTo: string | null; group: boolean } | null;
 }) {
-  // 정기 과제 회차를 먼저 만든 뒤 제출 목록을 읽는다.
-  const { tasks, recurrences } = await getAssignmentTasksForStudent(studentId);
+  // 작업 탭의 재조회는 기존 회차만 읽는다.
+  const { tasks, recurrences } = await getAssignmentTasksForStudent(studentId, { readOnly: isAdminWorkspaceEnabled("admin") });
   const [summaries, studentOptions, lessonGroup] = await Promise.all([
     getAssignmentSummariesByStudent(studentId),
     getStudentOptions().catch(() => []),
@@ -134,8 +134,6 @@ async function AssignmentsTabContent({
   return (
     <div className="flex flex-col gap-8">
       <AdminAssignmentsPanel
-        // 머리의 "과제 내기"를 과제 탭에서 다시 눌러도 폼이 펼쳐지게, compose로 온 요청마다 새로 연다.
-        key={compose ? `compose-${compose.kind}-${getRequestNow()}` : "panel"}
         actorId={actorId}
         studentId={studentId}
         tasks={tasks}
@@ -148,8 +146,8 @@ async function AssignmentsTabContent({
         composeReturnTo={compose?.returnTo ?? null}
         composeForGroup={compose?.group ?? false}
       />
-      <LedgerSection labelledBy="assignments-heading" className="max-w-[880px]">
-        <SubmittedTasksHeader count={summaries.length} />
+      <LedgerSection labelledBy={`assignments-heading-${studentId}`} className="max-w-[880px]">
+        <SubmittedTasksHeader id={`assignments-heading-${studentId}`} count={summaries.length} />
         {summaries.length === 0 ? (
           <p className="px-3.5 py-6 text-body text-muted-foreground">
             아직 제출이 없습니다. 학생이 받은 과제를 내거나 과제 화면에서 링크·글을 자유롭게 제출하면 이곳에 표시됩니다.
@@ -161,7 +159,7 @@ async function AssignmentsTabContent({
               return (
                 <li key={assignment.id}>
                   <Link
-                    href={`/dashboard/student/assignments/${encodeURIComponent(assignment.id)}?returnTo=${encodeURIComponent(returnTo)}`}
+                    href={`/dashboard/student/assignments/${encodeURIComponent(assignment.id)}?student=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`}
                     className={cn(LEDGER_ROW_CLASS, "flex min-h-15 items-center gap-3.5 py-2")}
                   >
                     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-secondary-foreground">

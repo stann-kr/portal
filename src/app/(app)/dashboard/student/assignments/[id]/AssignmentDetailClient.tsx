@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SubmissionBrief, SubmissionLayout, SubmissionText } from "@/components/student-portal/SubmissionLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -11,6 +11,7 @@ import {
   VideoPlayer,
   type MediaSeekRequest,
   type PlaybackPositionReader,
+  type PlaybackController,
 } from "@/components/player/VideoPlayer";
 import { parseLessonRecording } from "@/components/lesson/lesson-timestamps";
 import { mediaSourceLabel } from "@/components/player/media-source";
@@ -32,6 +33,8 @@ import { STUDENT_LEGACY_REDIRECTS } from "@/lib/legacy-dashboard-routes";
 import { mediaUrlAt, splitFeedbackByEntry, type MixAnalysis } from "@/lib/mix-analysis";
 import { analysisWriteHref, assignmentTaskHref } from "@/lib/student-space-routes";
 import { cn } from "@/lib/utils";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { claimLocalPlayback, releaseLocalPlayback } from "@/components/player/player-store";
 
 interface AssignmentDetailClientProps {
   assignmentId: string;
@@ -163,6 +166,25 @@ export function AssignmentDetailClient({
   queueNext,
 }: AssignmentDetailClientProps) {
   const router = useProgressRouter();
+  const tab = useTabLocation();
+  const visible = tab?.visible ?? tab?.active ?? true;
+  const playback = useRef<PlaybackController | null>(null);
+  const setPlayback = useCallback((next: PlaybackController | null) => {
+    if (!next) releaseLocalPlayback(playback.current);
+    playback.current = next;
+  }, []);
+  const onPlayingChange = useCallback((next: boolean) => {
+    const controller = playback.current;
+    if (!controller) return;
+    if (!next) releaseLocalPlayback(controller);
+    else if (visible) claimLocalPlayback(controller);
+    else controller.pause();
+  }, [visible]);
+  useEffect(() => {
+    if (visible) return;
+    playback.current?.pause();
+    releaseLocalPlayback(playback.current);
+  }, [visible]);
   const [seekRequest, setSeekRequest] = useState<MediaSeekRequest>();
   const positionReaderRef = useRef<PlaybackPositionReader | null>(null);
   const handlePositionReaderChange = useCallback((reader: PlaybackPositionReader | null) => {
@@ -333,6 +355,8 @@ export function AssignmentDetailClient({
             onPositionReaderChange={handlePositionReaderChange}
             onPlaybackError={handlePlaybackError}
             onPlaybackReady={handlePlaybackReady}
+            onControllerChange={setPlayback}
+            onPlayingChange={onPlayingChange}
           />
         </div>
       ) : null}

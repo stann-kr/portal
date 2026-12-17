@@ -7,13 +7,14 @@ import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { AssignmentBrief } from "@/components/student-portal/AssignmentBrief";
 import { MixAnalysisWriteForm } from "@/components/student-portal/MixAnalysisWriteForm";
-import { getMyAssignmentTask } from "@/lib/actions/assignmentTasks";
+import { findSubmittedAnalysisForAdmin, getMyAssignmentTask } from "@/lib/actions/assignmentTasks";
 import { AnalysisLayout } from "@/components/student-portal/AnalysisLayout";
 import { isSubmissionEditLocked } from "@/lib/assignment-submission";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { formatKst } from "@/lib/kst-format";
 import { STUDENT_LEGACY_REDIRECTS } from "@/lib/legacy-dashboard-routes";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { safeReturnPath } from "@/lib/safe-return-path";
 
 export const metadata = { title: "믹스셋 분석" };
@@ -29,7 +30,7 @@ export default async function MixAnalysisWritePage({
   searchParams,
 }: {
   params: Promise<{ taskId: string }>;
-  searchParams: Promise<{ returnTo?: string }>;
+  searchParams: Promise<{ returnTo?: string; student?: string }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
@@ -37,6 +38,11 @@ export default async function MixAnalysisWritePage({
   // 들어온 화면(홈 할 일·캘린더)으로 돌아간다. 없으면 과제 목록이다. 위치 줄은 계층(과제)을 그대로 보인다.
   const backHref = safeReturnPath(query.returnTo, LIST_HREF);
   const back = { href: backHref, label: backHref === LIST_HREF ? "과제 목록으로" : "이전 화면으로" };
+  if (isAdminWorkspaceEnabled(session.user.role)) {
+    const submitted = await findSubmittedAnalysisForAdmin(taskId, query.student);
+    const backToAdmin = safeReturnPath(query.returnTo, "/dashboard/admin/assignments");
+    if (submitted) redirect(`${detailHref(submitted.submissionId, backToAdmin)}&student=${encodeURIComponent(submitted.studentId)}`);
+  }
   // 관리자·다른 학생의 과제·없는 과제는 같은 안내로 둔다(DB 일시 오류는 오류 화면의 "다시 시도"로 보낸다).
   const task = session.user.role === "student" ? await missingWhenAccessDenied(getMyAssignmentTask(taskId)) : null;
   const unavailable = !task || task.submissionFormat !== "ANALYSIS"

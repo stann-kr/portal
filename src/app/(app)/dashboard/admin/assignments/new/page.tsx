@@ -1,3 +1,5 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 /**
  * 관리자 과제 내기 대상 고르기(캔버스 AdminUx1123 ①). 전체 과제(전체 학생)의 "과제 내기"와 위쪽 막대 +가 이 화면을 연다.
  * 학생을 고르면 그 학생 과제 탭의 "과제 내기" 폼을 펼친다. 같은 과제를 여러 학생에게 내려면 폼의 "다른 학생에게도 내기"를 쓴다.
@@ -21,14 +23,18 @@ export default async function AdminAssignmentPickerPage({ searchParams }: { sear
   if (!session?.user?.id) redirect("/login");
   if (session.user.role !== "admin") redirect("/dashboard/student");
 
-  const returnTo = safeReturnPath((await searchParams).returnTo, ASSIGNMENTS_HREF);
-  const students = await getStudentRosterStats();
+  const query = await searchParams;
+  const returnTo = safeReturnPath(query.returnTo, ASSIGNMENTS_HREF);
+  const students = await getStudentRosterStats({ subscribed: !isAdminWorkspaceEnabled(session.user.role) });
 
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+      pathname={`${ASSIGNMENTS_HREF}/new`} title="과제 내기" skeleton="pick-assignment" params={query} readAt={getRequestNow()}>
     <CreateTargetPicker
       kind="assignment"
       back={{ href: returnTo, label: resolveNoteParent(returnTo).backLabel }}
       students={buildCreateStudentTargets(students, getRequestNow(), (id) => buildAdminAssignmentComposeHref(id, returnTo))}
     />
+    </WorkPage>
   );
 }

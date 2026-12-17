@@ -401,7 +401,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (existing && (!internal || request.intent === "notification")) {
       // A repeated sidebar launch returns to the same guide chapter. A note deep link may
       // explicitly carry a quote, a body focus request, or a block anchor.
-      const followAnchor = request.intent === "notification" || (resource !== "guide" && (url.hash || url.searchParams.has("focus") || url.searchParams.has("guideQuote")));
+      const followAnchor = request.intent === "notification" || (resource !== "guide" && (url.hash || url.searchParams.has("focus") || url.searchParams.has("guideQuote") || url.searchParams.has("compose")));
       if (request.launch) window.dispatchEvent(new Event("portal:work-launch"));
       const recoverGuide = resource === "guide" && url.pathname === GUIDE_ROOT &&
         failedGuidePath.current !== null &&

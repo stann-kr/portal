@@ -8,7 +8,7 @@ export type TabId = `work-${number}`;
 export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-picker" | "new-post" |
   `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
   `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}` |
-  `admin:${string}` | `student:${string}` | `archived-student:${string}`;
+  `admin:${string}` | `student:${string}` | `archived-student:${string}` | `submission:${string}`;
 
 export function workResource(href: string, { documents = false, memos = false, admin = false } = {}): TabKey | null {
   const [pathname = "", search] = href.split("#", 1)[0]!.split("?");
@@ -18,6 +18,10 @@ export function workResource(href: string, { documents = false, memos = false, a
       const section = resolvePortalLocation("admin", { section: new URLSearchParams(search).get("section") ?? undefined }).section;
       return `admin:${section}`;
     }
+    if (path === "/dashboard/admin/assignments") return "admin:assignments";
+    if (path === "/dashboard/admin/assignments/new") return "admin:assignment-picker";
+    const submission = decodeSegment(/^\/dashboard\/student\/assignments\/([^/]+)$/u.exec(path)?.[1]);
+    if (submission) return `submission:${submission}`;
     if (path === "/dashboard/admin/students/archived") return "admin:archive";
     const archived = decodeSegment(/^\/dashboard\/admin\/students\/archived\/([^/]+)$/u.exec(path)?.[1]);
     if (archived) return `archived-student:${archived}`;

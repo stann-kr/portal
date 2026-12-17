@@ -58,7 +58,7 @@ function readDb(context: DbContext): DrizzleDb {
 const FREE_SUBMISSION_TITLE = "자유 제출";
 
 export async function getAdminAssignmentsOverview(
-  input: { studentId?: string | null } = {},
+  input: { studentId?: string | null; readOnly?: boolean } = {},
   now: Date = new Date(),
 ): Promise<AdminAssignmentsOverview> {
   await requireAdmin();
@@ -75,7 +75,9 @@ export async function getAdminAssignmentsOverview(
   if (ids.length === 0) return { students, selectedStudentId, pending: [], open: [], reviewed: [] };
 
   // 학생 과제 화면과 같이, 진행 중인 정기 과제의 아직 없는 회차를 먼저 만든다(학생이 과제 화면을 열기 전에도 보이게).
-  for (const id of ids) await ensureRecurringAssignmentTasks(context, id, now);
+  if (!input.readOnly) {
+    for (const id of ids) await ensureRecurringAssignmentTasks(context, id, now);
+  }
 
   // 학생 id 목록을 bind한다. 수강 중 학생은 D1 bind 제한(100)보다 훨씬 적지만, 넘치면 앞 90명만 읽어 오류 대신 일부를 보인다.
   const owners = ids.slice(0, 90);
@@ -91,7 +93,7 @@ export async function getAdminAssignmentsOverview(
     db
       .select(submissionColumns)
       .from(assignments)
-      .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+      .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
       .where(and(inArray(assignments.studentId, owners), isNotNull(assignments.submittedAt), assignmentAwaitingReview(db)))
       .orderBy(asc(assignments.submittedAt)),
     db
@@ -107,7 +109,7 @@ export async function getAdminAssignmentsOverview(
       .where(and(
         inArray(assignmentTasks.studentId, owners),
         isNull(assignmentTasks.closedAt),
-        notExists(db.select({ id: assignments.id }).from(assignments).where(eq(assignments.taskId, assignmentTasks.id))),
+        notExists(db.select({ id: assignments.id }).from(assignments).where(and(eq(assignments.taskId, assignmentTasks.id), eq(assignments.studentId, assignmentTasks.studentId)))),
       ))
       // 마감이 있는 과제를 마감이 가까운(지난) 순으로 먼저, 마감 없는 과제는 낸 순서로 뒤에 둔다.
       .orderBy(sql`${assignmentTasks.dueAt} IS NULL`, asc(assignmentTasks.dueAt), asc(assignmentTasks.createdAt))
@@ -115,7 +117,7 @@ export async function getAdminAssignmentsOverview(
     db
       .select(submissionColumns)
       .from(assignments)
-      .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+      .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
       .where(and(
         inArray(assignments.studentId, owners),
         isNotNull(assignments.submittedAt),

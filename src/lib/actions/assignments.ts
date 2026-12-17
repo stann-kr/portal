@@ -239,7 +239,7 @@ export async function getMyAssignments() {
       taskTitle: assignmentTasks.title,
     })
     .from(assignments)
-    .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+    .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
     .where(eq(assignments.studentId, session.user.id!))
     .orderBy(desc(assignments.submittedAt));
 }
@@ -274,7 +274,7 @@ export async function getAssignmentSummariesByStudent(studentId: string) {
       feedbackCount: count(feedbacks.id),
     })
     .from(assignments)
-    .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+    .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
     .leftJoin(feedbacks, eq(feedbacks.assignmentId, assignments.id))
     .where(eq(assignments.studentId, studentId))
     .groupBy(assignments.id)
@@ -285,7 +285,7 @@ export async function getAssignmentSummariesByStudent(studentId: string) {
 /**
  * 과제 단건 조회 (ID로).
  */
-export async function getAssignmentById(assignmentId: string) {
+export async function getAssignmentById(assignmentId: string, expectedStudentId?: string) {
   const session = await requireAuth();
   const db = createDb();
   const rows = await db
@@ -301,8 +301,8 @@ export async function getAssignmentById(assignmentId: string) {
       },
     })
     .from(assignments)
-    .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
-    .where(eq(assignments.id, assignmentId))
+    .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
+    .where(and(eq(assignments.id, assignmentId), expectedStudentId ? eq(assignments.studentId, expectedStudentId) : undefined))
     .limit(1);
 
   const row = rows[0] ?? null;
@@ -355,7 +355,7 @@ export async function getPendingFeedbackAssignments() {
     })
     .from(assignments)
     .innerJoin(profiles, eq(assignments.studentId, profiles.id))
-    .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+    .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
     // 업무함: 수강 종료한 학생의 제출은 기록으로 남기고 대기 목록에서만 뺀다.
     .where(and(assignmentAwaitingReview(db), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)))
     .orderBy(asc(assignments.submittedAt));

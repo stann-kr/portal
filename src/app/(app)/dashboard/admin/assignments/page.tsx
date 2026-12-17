@@ -1,3 +1,5 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 /**
  * 관리자 전체 과제(캔버스 AdminAssignments, 2026-11-23). 사이드바 "과제"와 업무함 피드백 대기의 "전체 과제"가 이 화면으로 온다.
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)의 피드백 대기 · 아직 안 낸 과제 · 최근 확인한 제출을 한 화면에 둔다.
@@ -62,7 +64,7 @@ export default async function AdminAssignmentsPage({
   const referenceTime = new Date(getRequestNow());
   const now = referenceTime.getTime();
   const { students, selectedStudentId, pending, open, reviewed } = await getAdminAssignmentsOverview(
-    { studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.assignments)?.value) },
+    { readOnly: isAdminWorkspaceEnabled(session.user.role), studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.assignments)?.value) },
     referenceTime,
   );
   const labels = new Map(students.map((student) => [student.id, student.label]));
@@ -76,6 +78,8 @@ export default async function AdminAssignmentsPage({
     : { href: ADMIN_ASSIGNMENT_PICKER_HREF, label: "과제 내기" };
   const overdueCount = open.filter((task) => task.dueAt && task.dueAt.getTime() < now).length;
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+      pathname={ADMIN_ASSIGNMENTS_HREF} title="과제" skeleton="assignment-list" params={params} readAt={now}>
     <ActivityLayout kind="assignments" data={{ students, selectedStudentId, selectedLabel, compose, totals: [pending.length, overdueCount, open.length] }}>
       <MobileTopBar title="과제" create />
       {/* 학생이 제출하거나 다른 화면에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
@@ -90,7 +94,7 @@ export default async function AdminAssignmentsPage({
               return (
                 <li key={submission.id}>
                   {/* 업무함과 같이 피드백·확인 뒤 다음 피드백 대기로 이어 주고, 끝나면 이 화면으로 돌아온다. */}
-                  <Link href={buildAssignmentQueueHref(submission.id, returnTo)} className={ROW_CLASS}>
+                  <Link href={buildAssignmentQueueHref(submission.id, returnTo, submission.studentId)} className={ROW_CLASS}>
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
                     <span className="label-ko shrink-0 text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
@@ -132,7 +136,7 @@ export default async function AdminAssignmentsPage({
               return (
                 <li key={submission.id}>
                   <Link
-                    href={`/dashboard/student/assignments/${encodeURIComponent(submission.id)}?returnTo=${encodeURIComponent(returnTo)}`}
+                    href={`/dashboard/student/assignments/${encodeURIComponent(submission.id)}?student=${encodeURIComponent(submission.studentId)}&returnTo=${encodeURIComponent(returnTo)}`}
                     className={ROW_CLASS}
                   >
                     <RowTitle>{submission.title}</RowTitle>
@@ -146,5 +150,6 @@ export default async function AdminAssignmentsPage({
         )}
       </ActivitySection>
     </ActivityLayout>
+    </WorkPage>
   );
 }

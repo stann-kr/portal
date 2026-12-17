@@ -21,7 +21,7 @@ import { revalidatePath } from "next/cache";
 import { and, asc, count, desc, eq, exists, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { createDbContext, type DbContext, type DrizzleDb } from "@/db/client";
 import { assignmentRecurrences, assignmentTasks, assignments, feedbacks } from "@/db/schema";
-import { findStudentTarget, requireAuth, requireStudentTarget, type AuthSession } from "@/lib/auth-guard";
+import { findStudentTarget, requireAdmin, requireAuth, requireStudentTarget, type AuthSession } from "@/lib/auth-guard";
 import {
   CREATION_OPERATION_FIELD,
   deriveCreationResourceId,
@@ -409,7 +409,7 @@ export async function getMyAssignmentTasks(): Promise<AssignmentTaskItem[]> {
 }
 
 /** 관리자 학생 상세: 그 학생의 과제와 정기 과제 규칙. */
-export async function getAssignmentTasksForStudent(studentId: string): Promise<{
+export async function getAssignmentTasksForStudent(studentId: string, options?: { readOnly?: boolean }): Promise<{
   tasks: AssignmentTaskItem[];
   recurrences: AssignmentRecurrenceItem[];
 }> {
@@ -417,7 +417,7 @@ export async function getAssignmentTasksForStudent(studentId: string): Promise<{
   const context = createDbContext();
   const db = readDb(context);
   const now = new Date();
-  await ensureRecurringAssignmentTasks(context, studentId, now);
+  if (!options?.readOnly) await ensureRecurringAssignmentTasks(context, studentId, now);
   const [tasks, rules] = await Promise.all([
     loadTasksWithSubmissions(db, studentId),
     db
@@ -434,6 +434,22 @@ export async function getMyAssignmentTask(taskId: string): Promise<AssignmentTas
   const session = await requireStudentSession();
   const tasks = await loadTasksWithSubmissions(readDb(createDbContext()), session.user.id, taskId);
   return tasks[0] ?? null;
+}
+
+/** 분석 쓰기 주소를 관리자가 열면 같은 학생·회차에 속한 실제 제출만 찾는다. */
+export async function findSubmittedAnalysisForAdmin(taskId: string, expectedStudentId?: string) {
+  await requireAdmin();
+  const db = readDb(createDbContext());
+  const [result] = await db.select({
+    id: assignmentTasks.id, studentId: assignmentTasks.studentId, submissionId: assignments.id,
+    submissionFormat: assignmentTasks.submissionFormat, analysisForm: assignmentTasks.analysisForm,
+  }).from(assignmentTasks)
+    .innerJoin(assignments, and(eq(assignments.taskId, assignmentTasks.id), eq(assignments.studentId, assignmentTasks.studentId)))
+    .where(and(eq(assignmentTasks.id, taskId), expectedStudentId ? eq(assignmentTasks.studentId, expectedStudentId) : undefined))
+    .limit(1);
+  if (!result || fromStoredAssignmentFormat(result) !== "ANALYSIS") return null;
+  const student = await findStudentTarget(result.studentId);
+  return student ? { submissionId: result.submissionId, studentId: student.id } : null;
 }
 
 // ───────────────────────────────────────────────

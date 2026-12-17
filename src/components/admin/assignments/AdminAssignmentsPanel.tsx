@@ -17,9 +17,10 @@ import {
   TasksHeader,
 } from "../StudentTabLayout";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -66,7 +67,7 @@ const TEXT_ACTION_CLASS =
   "inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
 type Editor =
-  | { kind: "new-task" }
+  | { kind: "new-task"; group?: boolean }
   | { kind: "new-recurrence" }
   | { kind: "task"; id: string }
   | { kind: "recurrence"; id: string }
@@ -103,20 +104,32 @@ export function AdminAssignmentsPanel({
   /** 처음 펼친 과제 폼에서 받는 학생을 그룹 전체로 골라 둔다(`?recipients=group`). */
   composeForGroup?: boolean;
 }) {
-  const router = useRouter();
+  const router = useProgressRouter();
+  const tab = useTabLocation();
+  const scopeId = useId();
   const [editor, setEditorState] = useState<Editor>(
-    initialCompose === "task" ? { kind: "new-task" } : initialCompose === "recurrence" ? { kind: "new-recurrence" } : null,
+    initialCompose === "task" ? { kind: "new-task", group: composeForGroup } : initialCompose === "recurrence" ? { kind: "new-recurrence" } : null,
   );
   const [returnAfterCompose, setReturnAfterCompose] = useState(initialCompose ? composeReturnTo : null);
+  const composeRequest = initialCompose ? JSON.stringify([initialCompose, composeReturnTo, composeForGroup]) : null;
+  const [seenCompose, setSeenCompose] = useState(composeRequest);
+  if (seenCompose !== composeRequest) {
+    setSeenCompose(composeRequest);
+    if (initialCompose) {
+      setEditorState(initialCompose === "task" ? { kind: "new-task", group: composeForGroup } : { kind: "new-recurrence" });
+      setReturnAfterCompose(composeReturnTo);
+    }
+  }
   // 주소의 `compose`·`returnTo`는 한 번만 쓴다. 새로고침·뒤로 오기에서 폼이 다시 펼쳐지지 않게 주소에서 뺀다(문서 이동 없음).
   useEffect(() => {
-    if (!initialCompose) return;
+    if (!initialCompose || (tab && !tab.isCurrent())) return;
     const url = new URL(window.location.href);
+    if (!url.searchParams.has("compose")) return;
     url.searchParams.delete("compose");
     url.searchParams.delete("returnTo");
     url.searchParams.delete("recipients");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [initialCompose]);
+  }, [initialCompose, tab]);
   const setEditor = (next: Editor) => {
     setReturnAfterCompose(null);
     setEditorState(next);
@@ -126,11 +139,11 @@ export function AdminAssignmentsPanel({
   const taskConfirm = useConfirmAction<string>();
   const recurrenceConfirm = useConfirmAction<string>();
   const closeEditor = () => {
-    if (returnAfterCompose) router.push(returnAfterCompose);
+    if (returnAfterCompose && (!tab || tab.isCurrent())) router.push(returnAfterCompose);
     setEditor(null);
   };
   const afterSave = () => {
-    if (returnAfterCompose) router.push(returnAfterCompose);
+    if (returnAfterCompose && (!tab || tab.isCurrent())) router.push(returnAfterCompose);
     else router.refresh();
     setEditor(null);
   };
@@ -154,7 +167,7 @@ export function AdminAssignmentsPanel({
     <div className="flex max-w-[880px] flex-col gap-8">
       <TaskActions active={editor?.kind} onChoose={(kind) => setEditor({ kind })} />
       {editor?.kind === "new-task" ? (
-        <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} initialGroupAll={composeForGroup && initialCompose === "task"} onDone={afterSave} onCancel={closeEditor} />
+        <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} initialGroupAll={editor.group} onDone={afterSave} onCancel={closeEditor} />
       ) : null}
       {editor?.kind === "new-recurrence" ? (
         <AssignmentRecurrenceForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} referenceTime={referenceTime} onDone={afterSave} onCancel={closeEditor} />
@@ -162,8 +175,8 @@ export function AdminAssignmentsPanel({
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
 
       {recurrences.length > 0 ? (
-        <LedgerSection labelledBy="recurrences-heading">
-          <LedgerSectionHeader id="recurrences-heading" title="정기 과제" count={recurrences.length} />
+        <LedgerSection labelledBy={`${scopeId}-recurrences`}>
+          <LedgerSectionHeader id={`${scopeId}-recurrences`} title="정기 과제" count={recurrences.length} />
           <ul>
             {recurrences.map((rule) => {
               const paused = rule.pausedAt !== null;
@@ -246,8 +259,8 @@ export function AdminAssignmentsPanel({
         </LedgerSection>
       ) : null}
 
-      <LedgerSection labelledBy="tasks-heading">
-        <TasksHeader count={tasks.length} />
+      <LedgerSection labelledBy={`${scopeId}-tasks`}>
+        <TasksHeader id={`${scopeId}-tasks`} count={tasks.length} />
         {tasks.length === 0 ? (
           <p className="py-6 text-body text-muted-foreground">아직 낸 과제가 없습니다. 과제 내기나 정기 과제로 학생에게 과제를 보낼 수 있습니다.</p>
         ) : (

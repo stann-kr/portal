@@ -132,8 +132,9 @@ export function getAdminWorkQueue(
 export const ADMIN_WORK_QUEUE_PATH = "/dashboard/admin?section=work";
 
 /** 업무함에서 연 과제 상세 주소. `from=work`가 있으면 처리 뒤 다음 피드백 대기로 이어 준다. */
-export function buildAssignmentQueueHref(assignmentId: string, returnTo: string): string {
-  return `/dashboard/student/assignments/${encodeURIComponent(assignmentId)}?from=work&returnTo=${encodeURIComponent(returnTo)}`;
+export function buildAssignmentQueueHref(assignmentId: string, returnTo: string, studentId?: string): string {
+  const href = `/dashboard/student/assignments/${encodeURIComponent(assignmentId)}?from=work&returnTo=${encodeURIComponent(returnTo)}`;
+  return studentId ? `${href}&student=${encodeURIComponent(studentId)}` : href;
 }
 
 /** 업무함 순서(오래된 제출 먼저, 제출일 없는 제출은 뒤)로 정렬한다. getAdminWorkQueue와 같은 기준. */

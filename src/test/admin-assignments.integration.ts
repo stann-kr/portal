@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
-import { assignments, assignmentTasks, feedbacks, profiles } from "@/db/schema";
+import { assignments, assignmentTasks, assignmentRecurrences, feedbacks, profiles } from "@/db/schema";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
 type PortalTestDb = IsolatedPortalD1["db"];
@@ -127,4 +127,37 @@ test("전체 과제는 관리자만 읽는다", { concurrency: false }, async (c
   await setupDatabase(context);
   activeSession = createSession("student-1", "student");
   await assert.rejects(() => actions.getAdminAssignmentsOverview({}, NOW));
+});
+
+test("작업의 과제 재조회는 회차를 만들지 않고 닫힌 과제와 다른 학생 제출을 섞지 않는다", async (context) => {
+  const db = await setupDatabase(context);
+  await db.insert(assignmentRecurrences).values({
+    id: "rec-stage4", studentId: "student-1", title: "주간 과제", descriptionHtml: "<p>과제</p>",
+    submissionFormat: "MIX", startDate: "2025-01-01", intervalWeeks: 1, weekdays: 0b1111111,
+    dueTime: "23:59", hasDue: true, createdById: "admin-1",
+  });
+  await db.insert(assignmentTasks).values([
+    { id: "closed-unsubmitted", studentId: "student-1", title: "닫힌 과제", submissionFormat: "MIX", closedAt: NOW },
+    { id: "only-s2-analysis", studentId: "student-2", title: "준호 분석", submissionFormat: "MIX", analysisForm: true },
+  ]);
+  await db.insert(assignments).values({ id: "analysis-submission", studentId: "student-2", taskId: "only-s2-analysis", textHtml: "<p>제출</p>" });
+  const { findSubmittedAnalysisForAdmin, getAssignmentTasksForStudent } = await import("@/lib/actions/assignmentTasks");
+  const { getAssignmentById } = await import("@/lib/actions/assignments");
+  const { getFeedbacksByAssignment } = await import("@/lib/actions/feedbacks");
+  const before = await db.select().from(assignmentTasks);
+  const overview = await actions.getAdminAssignmentsOverview({ studentId: "student-1", readOnly: true }, NOW);
+  const student = await getAssignmentTasksForStudent("student-1", { readOnly: true });
+  assert.ok(student.recurrences.some((row) => row.id === "rec-stage4"));
+  assert.ok(student.tasks.some((row) => row.id === "closed-unsubmitted"), "완료 기록은 개인 상세에 있다");
+  assert.ok(overview.open.every((row) => row.studentId === "student-1" && row.id !== "closed-unsubmitted"));
+  assert.equal(await getAssignmentById("a-pending-new", "student-1"), null);
+  assert.equal(await getAssignmentById("only-s2-analysis"), null, "과제 ID를 제출 번호로 사용할 수 없다");
+  assert.equal(await findSubmittedAnalysisForAdmin("only-s2-analysis", "student-1"), null);
+  assert.deepEqual(await findSubmittedAnalysisForAdmin("only-s2-analysis", "student-2"),
+    { studentId: "student-2", submissionId: "analysis-submission" });
+  assert.deepEqual((await getFeedbacksByAssignment("a-fb")).map((row) => row.id), ["fb-1"]);
+  assert.deepEqual(await db.select().from(assignmentTasks), before);
+  activeSession = createSession("student-1", "student");
+  await assert.rejects(findSubmittedAnalysisForAdmin("only-s2-analysis"));
+  await assert.rejects(getAssignmentById("a-pending-new", "student-2"));
 });
