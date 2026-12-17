@@ -293,7 +293,7 @@ export default async function StudentDetailPage({
   const name = student.displayName?.trim() || student.email;
   // 날짜별 메모(노트 없이 날짜마다, 관리자만): 오늘 메모와 남긴 날짜 목록, 레슨 있던 날 몇 개.
   const memoToday = kstTodayKey(referenceTime);
-  const initialMemoDate = validNoteMemoDate(rawSearchParams.memoDate) ?? memoToday;
+  const initialMemoDate = validNoteMemoDate(firstSearchValue(rawSearchParams.memoDate)) ?? memoToday;
   const datedMemos = activeTab === "overview" && studentMemo
     ? await Promise.all([
         getInstructorMemo({ kind: "date", studentId, date: initialMemoDate }),

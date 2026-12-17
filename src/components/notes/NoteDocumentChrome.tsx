@@ -88,10 +88,6 @@ export function NoteDocumentTitle({ children }: { children: ReactNode }) {
 export const NOTE_TITLE_FIELD_CLASS =
   "h-[round(nearest,1lh_+_0.125em,1px)] w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[26px] touch:min-h-11 font-semibold leading-[34px] tracking-display text-foreground placeholder:text-muted-foreground focus:outline-none md:text-4xl md:leading-[44px] md:tracking-[-0.025em]";
 
-/** 새 노트의 날짜 입력(NoteNew 보드는 native 날짜 칸, 노트 문서는 `NoteDateField` 글자 표시). */
-export const NOTE_DATE_INPUT_CLASS =
-  "h-9 rounded-md border-0 border-b-2 border-input bg-muted px-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 touch:min-h-11 md:fine-hover:h-[30px] md:fine-hover:text-xs";
-
 /** 속성 줄 묶음과 아래 구분선. */
 /** 그룹 노트 문서의 머리 안내 줄(제목 위). 누가 함께 보고 고치는지 알린다. */
 export function NoteGroupShareLine({ children }: { children: ReactNode }) {

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
-import { instructorMemos, mediaObjects, privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
+import { instructorMemos, lessonGroups, mediaObjects, privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { PRIVATE_NOTE_BASE_REVISION_FIELD, PRIVATE_NOTE_GROUP_FIELD } from "@/lib/private-note-continuity";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -472,6 +472,15 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   assert.equal((await save({ kind: "note", noteId: noteA }, "<p>A 노트 메모 2</p>", 1)).ok, false);
   await assert.rejects(save({ ...groupScope, studentId: "student-a" }, "<p>종료 멤버</p>"), /Student not found/);
   assert.equal((await save(groupScope, "<p>활성 멤버</p>", merged.ok ? merged.memo.version : 0)).ok, true);
+
+  const newScope = { ...shared, noteContext: { newNoteStudentId: "student-b", groupId } };
+  assert.ok(await memos.getInstructorMemo(newScope), "현재 멤버의 새 노트에서 바로 사용할 수 있다");
+  assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-c", groupId } }), null);
+  assert.equal(await memos.getInstructorMemo({ ...newScope, noteContext: { newNoteStudentId: "student-a", groupId } }), null);
+  await db.update(lessonGroups).set({ dissolvedAt: new Date() }).where(eq(lessonGroups.id, groupId));
+  assert.equal(await memos.getInstructorMemo(newScope), null);
+  assert.equal((await memos.mergeLegacyNoteMemoAction({ noteId: noteA, studentId: "student-b", groupId, date, baseVersion: 1 })).ok, false);
+  await db.update(lessonGroups).set({ dissolvedAt: null }).where(eq(lessonGroups.id, groupId));
 
   // 휴지통의 그룹 노트에는 메모를 붙이지 않는다.
   as("student-b");

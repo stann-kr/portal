@@ -13,6 +13,9 @@ import {
   type NoteMemoContext,
   type SaveInstructorMemoState,
 } from "@/lib/actions/instructorMemos";
+import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
+import { isRichTextEmpty } from "@/lib/rich-text";
+import { cn } from "@/lib/utils";
 import { savedNoteMemoDate, validNoteMemoDate } from "@/lib/note-memo-date";
 import { InstructorMemoEditor, type MemoEditorActivity, type MemoEditorControl } from "./InstructorMemoEditor";
 import { memoScopeKey } from "./MemoEditorOwner";
@@ -45,6 +48,7 @@ export function DatedMemoSlot({
 }) {
   const { groupId, members, dateState } = config;
   const [head, setHead] = useState(config.initialHead ?? null);
+  const [checkedNoteId, setCheckedNoteId] = useState<string | null>(null);
   const [headError, setHeadError] = useState(false);
   const [memberId, setMemberId] = useState(anchorStudentId);
   const [kind, setKind] = useState<Selection["kind"]>("date");
@@ -56,6 +60,9 @@ export function DatedMemoSlot({
   const [activity, setActivity] = useState<MemoEditorActivity>("idle");
   const blocked = activity !== "idle";
   const [merging, setMerging] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
+  const operationRef = useRef(false);
+  useBusyNavigationGuard(merging || switching);
   const [confirmGroupMerge, setConfirmGroupMerge] = useState<string | null>(null);
   const [mergeResult, setMergeResult] = useState<{ key: string; message: string } | null>(null);
   const headRequest = useRef(0);
@@ -72,6 +79,7 @@ export function DatedMemoSlot({
         setHeadError(true);
         return;
       }
+      setCheckedNoteId(noteId);
       setHeadError(false);
       setHead((current) => !current || current.version <= next.version ? next : current);
     } catch {
@@ -114,7 +122,7 @@ export function DatedMemoSlot({
   const independent = active?.kind === "date" && active.date !== null && active.date === keptDate;
 
   useEffect(() => {
-    if (!moved || blocked || merging || waitingForHead || (candidateChanged && !independent) || switching || choiceRequired) return;
+    if (!moved || blocked || merging || switching || (kind === "date" && (waitingForHead || (candidateChanged && !independent) || choiceRequired))) return;
     const task = window.setTimeout(() => {
       const status = memo.current?.flush();
       if (!selectedId) {
@@ -151,49 +159,76 @@ export function DatedMemoSlot({
     };
   }, [active, context, independent]);
 
-  const paused = waitingForHead || (active?.kind === "date" && !independent && (candidateChanged || dateChanged || currentDate !== settledDate || choiceRequired));
-  const switchSelection = async (nextId: string, nextKind: Selection["kind"]) => {
-    if (switching || merging || choiceRequired || paused) return;
+  const datePending = waitingForHead || candidateChanged || currentDate !== settledDate;
+  const paused = active?.kind === "date" && !independent && (datePending || dateChanged || choiceRequired);
+  const transitionBusy = switching || merging;
+
+  const transitionMemo = async (commit: () => void, preserveDraft = false) => {
+    if (operationRef.current) return;
     const editor = memo.current;
     const status = editor?.flush();
     if (status?.blocked) {
       setSwitchError(true);
       return;
     }
-    if (status?.dirty) {
+    setSwitchError(false);
+    if (status?.dirty && editor && !preserveDraft) {
+      operationRef.current = true;
       setSwitching(true);
-      const saved = await editor?.save();
-      setSwitching(false);
-      if (!saved || editor?.flush().dirty) {
-        setSwitchError(true);
-        return;
+      try {
+        if (!await editor.save() || editor.flush().dirty) {
+          setSwitchError(true);
+          return;
+        }
+      } finally {
+        setSwitching(false);
+        operationRef.current = false;
       }
     }
-    setSwitchError(false);
-    if (nextId !== memberId) setKeptDate(null);
-    setMemberId(nextId);
-    setKind(nextKind);
-    setActive({ studentId: nextId, kind: nextKind, date: nextId === memberId ? selectedDate : settledDate });
+    commit();
+  };
+
+  const switchSelection = (nextId: string, nextKind: Selection["kind"]) => {
+    if (transitionBusy || (nextKind === "date" && (paused || (!independent && datePending)))) return;
+    // During an unconfirmed date move, an explicit switch to the student memo leaves the old date draft in place.
+    void transitionMemo(() => {
+      if (nextId !== memberId) setKeptDate(null);
+      setChoiceRequired(false);
+      setMemberId(nextId);
+      setKind(nextKind);
+      setActive({ studentId: nextId, kind: nextKind, date: nextId === memberId ? selectedDate : settledDate });
+    }, paused && nextKind === "student");
+  };
+
+  const changeViewedDate = (date: string | null) => {
+    if (transitionBusy || paused || datePending) return;
+    void transitionMemo(() => setKeptDate(date));
   };
 
   const mergeKey = scope?.kind === "date" ? memoScopeKey(scope) : null;
   const mergeLegacy = async () => {
     const editor = memo.current;
-    if (!editor || !noteId || scope?.kind !== "date" || !mergeKey || independent || paused || merging || switching) return;
+    if (!noteId || scope?.kind !== "date" || !mergeKey || independent || paused || operationRef.current) return;
+    if (!editor || !editorReady) {
+      setMergeResult({ key: mergeKey, message: "날짜 메모를 열어 편집할 수 있게 된 뒤 다시 눌러 주세요." });
+      return;
+    }
     const status = editor.flush();
     if (status.blocked || status.dirty) {
       setMergeResult({ key: mergeKey, message: "현재 메모를 저장한 뒤 다시 눌러 주세요." });
       return;
     }
-    setConfirmGroupMerge(null);
+    operationRef.current = true;
     setMerging(true);
     const result: SaveInstructorMemoState = await mergeLegacyNoteMemoAction({
       noteId, groupId, studentId: scope.studentId, date: scope.date, baseVersion: editor.snapshot().version,
     }).catch(() => ({ ok: false, error: "이전 노트 메모를 합치지 못했습니다." }));
-    if (result.ok) editor.apply(result.memo);
+    if (result.ok) editor.apply(result.memo, true);
     else if (result.conflict) editor.apply(result.conflict);
     setMergeResult({ key: mergeKey, message: result.ok ? "합쳐짐" : result.error });
+    setConfirmGroupMerge(null);
     setMerging(false);
+    operationRef.current = false;
   };
 
   return (
@@ -201,8 +236,8 @@ export function DatedMemoSlot({
       {groupId && members.length ? (
         <label className="flex min-w-0 flex-col gap-1 text-ui">
           학생
-          <select value={selectedId ?? ""} className={KEY_CLASS}
-            disabled={paused || switching || merging || choiceRequired}
+          <select value={selectedId ?? ""} className={cn(KEY_CLASS, "h-9 px-2.5 text-ui touch:min-h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50")}
+            disabled={transitionBusy || (kind === "date" && (paused || datePending))}
             onChange={(event) => { void switchSelection(event.target.value, kind); }}>
             {members.map((entry) => <option key={entry.studentId} value={entry.studentId}>{entry.name}</option>)}
           </select>
@@ -215,7 +250,7 @@ export function DatedMemoSlot({
               <Button key={value} type="button" size="sm"
                 variant={active?.kind === value ? "default" : "ghost"}
                 aria-pressed={active?.kind === value}
-                disabled={switching || merging || choiceRequired || paused}
+                disabled={transitionBusy || (value === "date" && (paused || (!independent && datePending)))}
                 onClick={() => void switchSelection(member.studentId, value)}>
                 {value === "date" ? "날짜별" : "학생 전체"}
               </Button>
@@ -233,13 +268,15 @@ export function DatedMemoSlot({
                 노트 날짜를 확인할 수 없습니다.
                 <Button type="button" size="sm" variant="ghost" onClick={() => void refreshHead()}>다시 확인</Button>
               </div>
-            ) : !independent && (candidateChanged || waitingForHead) && !dateChanged ? (
+            ) : active?.kind === "date" && !independent && (candidateChanged || waitingForHead) ? (
               <p className="text-ui text-muted-foreground">노트 날짜가 저장되면 메모 날짜를 확인합니다.</p>
             ) : null}
             {switchError ? <p className="text-ui text-muted-foreground">현재 메모의 저장을 마친 뒤 다시 선택해 주세요.</p> : null}
           </div>
-          {activity === "error" && dateChanged && !candidateChanged && !waitingForHead && active?.date ? (
-            <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => {
+          {!choiceRequired && !independent && active?.kind === "date" && active.date && checkedNoteId === noteId &&
+              ((activity === "error" && dateChanged) || datePending) ? (
+            <Button type="button" size="sm" variant="ghost" className="self-start" disabled={transitionBusy || activity === "saving" || activity === "conflict"} onClick={() => {
+              memo.current?.flush();
               setKeptDate(active.date);
               setChoiceRequired(false);
             }}>기존 날짜에서 계속</Button>
@@ -248,11 +285,12 @@ export function DatedMemoSlot({
             <div className="flex flex-col gap-2 bg-row p-3 text-ui">
               <p>{formatMemoDate(active.date)} 메모 입력을 이 기기에 보관했습니다.</p>
               <div className="flex flex-wrap gap-1.5">
-                <Button type="button" size="sm" disabled={waitingForHead || candidateChanged} onClick={() => {
+                <Button type="button" size="sm" disabled={transitionBusy || activity === "saving" || activity === "conflict"} onClick={() => {
+                  memo.current?.flush();
                   setKeptDate(active.date);
                   setChoiceRequired(false);
                 }}>기존 날짜 계속</Button>
-                <Button type="button" size="sm" variant="ghost" disabled={waitingForHead || candidateChanged} onClick={() => {
+                <Button type="button" size="sm" variant="ghost" disabled={datePending || transitionBusy || blocked} onClick={() => {
                   memo.current?.flush();
                   setPreviousDate(active.date);
                   setKeptDate(null);
@@ -264,33 +302,25 @@ export function DatedMemoSlot({
           ) : keptDate ? (
             <div className="flex flex-wrap items-center gap-2 text-ui">
               <span>이전 날짜의 날짜별 메모를 편집 중입니다.</span>
-              <Button type="button" size="sm" variant="ghost" onClick={async () => {
-                const editor = memo.current;
-                const status = editor?.flush();
-                if (status?.blocked || (status?.dirty && !await editor?.save())) return;
-                if (editor?.flush().dirty) return;
-                setKeptDate(null);
-              }}>노트 날짜 열기</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={paused || datePending || transitionBusy}
+                onClick={() => changeViewedDate(null)}>노트 날짜 열기</Button>
             </div>
           ) : previousDate && previousDate !== currentDate && kind === "date" ? (
-            <Button type="button" size="sm" variant="ghost" className="self-start" onClick={async () => {
-              const editor = memo.current;
-              const status = editor?.flush();
-              if (status?.blocked || (status?.dirty && !await editor?.save())) return;
-              if (editor?.flush().dirty) return;
-              setKeptDate(previousDate);
-            }}>이전 날짜 보기</Button>
+            <Button type="button" size="sm" variant="ghost" className="self-start" disabled={paused || datePending || transitionBusy}
+              onClick={() => changeViewedDate(previousDate)}>이전 날짜 보기</Button>
           ) : null}
           {scope && activeMember ? (
             <LoadedMemoEditor key={memoScopeKey(scope)} scope={scope} actorId={actorId}
               label={`${activeMember.name} ${active?.kind === "date" ? `${active.date} 날짜별` : "학생 전체"} 메모`}
-              visible={visible} paused={paused || merging} controlRef={memo} reveal={reveal} onActivity={setActivity} />
+              visible={visible} paused={paused || transitionBusy}
+              loadAllowed={!noteId || scope.kind !== "date" || independent || checkedNoteId === noteId}
+              controlRef={memo} reveal={reveal} onActivity={setActivity} onReady={setEditorReady} />
           ) : <p className="text-ui text-muted-foreground">노트 날짜를 선택하면 메모를 쓸 수 있습니다.</p>}
         </>
       ) : (
         <p className="text-ui text-muted-foreground">메모를 작성할 수강 중인 학생이 없습니다.</p>
       )}
-      {config.legacyMemo?.memoId ? (
+      {config.legacyMemo?.memoId && !isRichTextEmpty(config.legacyMemo.contentHtml) ? (
         <details className="bg-row p-3">
           <summary className="cursor-pointer text-ui font-medium">이전 노트 메모</summary>
           <RichTextContent html={config.legacyMemo.contentHtml} className="mt-2 text-sm" />
@@ -298,14 +328,15 @@ export function DatedMemoSlot({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {groupId && confirmGroupMerge === mergeKey ? (
                 <>
-                  <Button type="button" size="sm" variant="outline" disabled={paused || switching || merging}
+                  <Button type="button" size="sm" variant="outline" pending={merging} disabled={paused || switching || !editorReady}
                     onClick={() => void mergeLegacy()}>{activeMember?.name} 날짜 메모에 추가</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmGroupMerge(null)}>취소</Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={merging} onClick={() => setConfirmGroupMerge(null)}>취소</Button>
                 </>
               ) : (
-                <Button type="button" size="sm" variant="outline" disabled={paused || switching || merging}
+                <Button type="button" size="sm" variant="outline" pending={merging} disabled={paused || switching || !editorReady}
                   onClick={() => groupId ? setConfirmGroupMerge(mergeKey) : void mergeLegacy()}>날짜 메모로 합치기</Button>
               )}
+              {!editorReady ? <span className="text-ui text-muted-foreground">날짜 메모 편집이 준비되면 합칠 수 있습니다.</span> : null}
               {mergeResult?.key === mergeKey ? <span role="status" className="text-ui">{mergeResult.message}</span> : null}
             </div>
           ) : null}
@@ -315,41 +346,38 @@ export function DatedMemoSlot({
   );
 }
 
-function LoadedMemoEditor({ scope, actorId, label, visible, paused, controlRef, reveal, onActivity }: {
+function LoadedMemoEditor({ scope, actorId, label, visible, paused, loadAllowed, controlRef, reveal, onActivity, onReady }: {
   scope: InstructorMemoScope;
   actorId: string;
   label: string;
   visible: boolean;
   paused: boolean;
+  loadAllowed: boolean;
   controlRef: RefObject<MemoEditorControl | null>;
   reveal: () => void;
   onActivity: (activity: MemoEditorActivity) => void;
+  onReady: (ready: boolean) => void;
 }) {
   const [initial, setInitial] = useState<InstructorMemoSnapshot | null>();
-  const [retry, setRetry] = useState(0);
-  const opened = useRef(visible);
+  const loaded = initial != null;
   useEffect(() => {
-    if (!visible && !opened.current) return;
-    if (paused) return;
-    opened.current = true;
+    if (!visible || paused || !loadAllowed || loaded || initial === null) return;
     let current = true;
     void getInstructorMemo(scope).then(
-      (value) => {
-        if (current) setInitial((previous) => !value || !previous || value.version >= previous.version ? value : previous);
-      },
-      () => { if (current) setInitial((previous) => previous ?? null); },
+      (value) => { if (current) setInitial(value); },
+      () => { if (current) setInitial(null); },
     );
     return () => { current = false; };
-  }, [scope, visible, paused, retry]);
+  }, [scope, visible, paused, loadAllowed, loaded, initial]);
   if (!initial && !visible) return null;
   if (initial === undefined) return <p role="status" className="text-ui text-muted-foreground">메모를 불러오는 중…</p>;
   if (initial === null) return (
     <div className="text-ui">
       메모 대상을 확인할 수 없습니다.
-      <Button type="button" variant="ghost" size="sm" onClick={() => setRetry((value) => value + 1)}>다시 확인</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setInitial(undefined)}>다시 확인</Button>
     </div>
   );
   return <InstructorMemoEditor scope={scope} initial={initial} actorId={actorId} label={label}
     placeholder={scope.kind === "student" ? "성향, 장기 과제, 주의할 점처럼 계속 볼 메모" : "진도와 다음 수업에 참고할 메모"}
-    visible={visible} paused={paused} controlRef={controlRef} reveal={reveal} onActivity={onActivity} />;
+    visible={visible} paused={paused} controlRef={controlRef} reveal={reveal} onActivity={onActivity} onReady={onReady} />;
 }

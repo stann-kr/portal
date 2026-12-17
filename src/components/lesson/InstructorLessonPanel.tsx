@@ -97,7 +97,8 @@ export function InstructorLessonPanel({
   // 시점 찍기는 마지막으로 초점을 둔 편집기(노트·메모)에 넣는다.
   useEffect(() => {
     const remember = (event: FocusEvent) => {
-      const next = lessonTargetOf(event.target instanceof Element ? event.target : null);
+      const target = event.target instanceof Element ? event.target : null;
+      const next = target?.closest("[data-private-memo-editor]") ? "memo" : lessonTargetOf(target);
       if (next) setStampTarget(next);
     };
     document.addEventListener("focusin", remember);
@@ -183,6 +184,9 @@ export function InstructorLessonPanel({
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
+      const sharedNoteCommand = event.code === SHORTCUTS.next || event.code === SHORTCUTS.song || event.code === SHORTCUTS.transition;
+      const focus = document.activeElement;
+      if (sharedNoteCommand && (focus?.closest("[data-private-memo-editor]") || memoRoot.current?.contains(focus))) return;
       const actions = actionsRef.current;
       if (event.code === SHORTCUTS.next) actions.nextTrack();
       else if (event.code === SHORTCUTS.song) actions.songFeedback();

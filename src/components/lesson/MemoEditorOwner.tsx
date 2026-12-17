@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { AutosaveStatusKind } from "@/components/editor/AutosaveStatus";
 import type { InstructorMemoScope, InstructorMemoSnapshot } from "@/lib/actions/instructorMemos";
 
@@ -31,8 +31,8 @@ export function useMemoEditorOwner(key: string, root: RefObject<HTMLDivElement |
   const state = useSyncExternalStore(subscribe, () => slots.get(key)?.state ?? empty, getEmpty);
   const revealRef = useRef(reveal);
   useLayoutEffect(() => { revealRef.current = reveal; }, [reveal]);
+  const [owner] = useState<Owner>(() => ({ element: () => root.current, reveal: () => revealRef.current?.() }));
   useLayoutEffect(() => {
-    const owner = { element: () => root.current, reveal: () => revealRef.current?.() };
     const slot = slots.get(key) ?? { owners: [], state: empty };
     slot.owners.push(owner);
     if (!slot.state.owner) slot.state = { ...slot.state, owner };
@@ -44,8 +44,8 @@ export function useMemoEditorOwner(key: string, root: RefObject<HTMLDivElement |
       else if (slot.state.owner === owner) slot.state = { saved: slot.state.saved, owner: slot.owners[0] };
       notify();
     };
-  }, [key, root]);
-  return { state, ownsEditor: state.owner !== null && state.owner.element() === root.current };
+  }, [key, owner]);
+  return { state, ownsEditor: state.owner === owner };
 }
 
 export function publishMemoEditorState(key: string, update: Partial<Omit<MemoState, "owner">>) {

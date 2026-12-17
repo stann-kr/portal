@@ -134,12 +134,14 @@ export function useFormDraft<T>(
     debounceMs?: number;
     maxWaitMs?: number;
     onReset?: () => void;
+    beforeExitFlush?: () => void;
   } = {},
 ): UseFormDraftResult<T> {
   const {
     debounceMs = 500,
     maxWaitMs = FORM_DRAFT_MAX_WAIT_MS,
     onReset,
+    beforeExitFlush,
   } = options;
   const [writerId] = useState(createWriterId);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -152,12 +154,14 @@ export function useFormDraft<T>(
   const [recoveries, setRecoveries] = useState<FormDraftRecoverySummary[]>([]);
   const onRestoreRef = useRef(onRestore);
   const onResetRef = useRef(onReset);
+  const beforeExitFlushRef = useRef(beforeExitFlush);
   // insertion effect는 같은 commit의 모든 layout/passive effect보다 먼저 실행되므로
   // mount 복원 effect와 이벤트 handler가 항상 최신 callback을 호출한다.
   useInsertionEffect(() => {
     onRestoreRef.current = onRestore;
     onResetRef.current = onReset;
-  }, [onRestore, onReset]);
+    beforeExitFlushRef.current = beforeExitFlush;
+  }, [onRestore, onReset, beforeExitFlush]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxWaitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<PendingDraft<T> | null>(null);
@@ -1012,6 +1016,11 @@ export function useFormDraft<T>(
     };
 
     const handleExitBoundary = () => {
+      try {
+        beforeExitFlushRef.current?.();
+      } catch {
+        return false;
+      }
       const flushed = flush();
       const storage = readBrowserLocalStorage();
       if (!storage) {

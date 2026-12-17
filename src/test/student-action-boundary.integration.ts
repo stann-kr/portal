@@ -260,9 +260,28 @@ test("개인 노트의 날짜 메모는 같은 행을 쓰고 이전 메모 합�
   assert.equal((await db.select().from(instructorMemoRevisions)).length, 2);
   assert.equal((await memoActions.getInstructorMemo(legacy))?.contentHtml, "<p>이전 기록</p>");
 
+  assert.ok(merged.ok && merged.memo.memoId);
+  // 본문에서 출처 링크를 지워도 보존된 합치기 revision이 중복을 잡는다.
+  await db.update(instructorMemos).set({ contentHtml: "<p>링크 제거</p>", version: 3 }).where(eq(instructorMemos.id, merged.memo.memoId));
+  const historyDuplicate = await memoActions.mergeLegacyNoteMemoAction({ ...merge, baseVersion: 3 });
+  assert.match(historyDuplicate.ok ? "" : historyDuplicate.error, /이미 합쳐진/u);
+  assert.equal((await memoActions.getInstructorMemo(shared))?.version, 3);
+  const total = await db.select().from(instructorMemos);
+  await db.update(instructorMemos).set({ contentHtml: "" }).where(eq(instructorMemos.id, "legacy-memo"));
+  const emptySource = await memoActions.mergeLegacyNoteMemoAction({ ...merge, baseVersion: 3 });
+  assert.match(emptySource.ok ? "" : emptySource.error, /합칠 이전 노트 메모가 없습니다/u);
+  await db.update(instructorMemos).set({ contentHtml: `<p>${"가".repeat(199_993)}</p>` }).where(eq(instructorMemos.id, "legacy-memo"));
+  await db.update(instructorMemoRevisions).set({ contentHtml: "<p>링크 없는 이력</p>" }).where(eq(instructorMemoRevisions.memoId, merged.memo.memoId));
+  const oversized = await memoActions.mergeLegacyNoteMemoAction({ ...merge, baseVersion: 3 });
+  assert.match(oversized.ok ? "" : oversized.error, /너무 깁니다/u);
+  assert.equal((await db.select().from(instructorMemos)).length, total.length);
+  await assert.rejects(memoActions.getInstructorMemo({ kind: "student", studentId: "admin-1" }), /Student not found/);
+
   activeSession = createSession("student-1", "student");
   await assert.rejects(memoActions.getNoteMemoHead("note-1"), /Admin only|Unauthorized/);
   await assert.rejects(memoActions.getInstructorMemo(legacy), /Admin only|Unauthorized/);
+  await assert.rejects(memoActions.getInstructorMemoRevisions(legacy), /Admin only|Unauthorized/);
+  await assert.rejects(save({ kind: "student", studentId: "student-1" }), /Admin only|Unauthorized/);
   await assert.rejects(save(scoped, 2), /Admin only|Unauthorized/);
   await assert.rejects(getMemoDayNotes("student-1", date), /Admin only|Unauthorized/);
   await assert.rejects(memoActions.mergeLegacyNoteMemoAction(merge), /Admin only|Unauthorized/);
@@ -270,7 +289,7 @@ test("개인 노트의 날짜 메모는 같은 행을 쓰고 이전 메모 합�
   await db.update(privateNotes).set({ noteDate: new Date("2026-12-18T00:00:00Z"), version: 2 }).where(eq(privateNotes.id, "note-1"));
   assert.equal((await memoActions.getNoteMemoHead("note-1"))?.date, "2026-12-18");
   assert.equal((await save(scoped, 2)).ok, false);
-  assert.equal((await memoActions.getInstructorMemo(shared))?.version, 2);
+  assert.equal((await memoActions.getInstructorMemo(shared))?.version, 3);
 });
 
 
@@ -2565,4 +2584,40 @@ test("학생 상세 탭 숫자와 레슨 노트 링크는 관리자만 읽고 �
   await assert.rejects(notesModule.getLessonNoteIdsForStudent("student-1"), /Admin only/u);
   await assert.rejects(notesModule.getDayLessonNotes({ from: lessonDay, to: lessonDay }), /Admin only/u);
   await assert.rejects(studentActions.getStudentWorkCounts("student-1"), /Admin only/u);
+});
+
+test("메모 날짜에서 선택 학생과 현재 그룹 노트만 KST·UTC 경계에 맞춰 10건씩 읽는다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context, createSession("admin-1", "admin"));
+  await seedProfile(db, "admin-1", "admin");
+  for (const id of ["picked", "peer", "outside", "archived"]) await seedProfile(db, id);
+  await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date() }).where(eq(profiles.id, "archived"));
+  await db.insert(portalSchema.lessonGroups).values([{ id: "current-group", name: "현재" }, { id: "outside-group", name: "다른" }]);
+  await db.insert(portalSchema.lessonGroupMembers).values([{studentId: "picked", groupId: "current-group"}, {studentId: "peer", groupId: "current-group"}, {studentId: "outside", groupId: "outside-group"}]);
+  const note = { studentId: "picked", authorId: "admin-1", title: "수업", contentHtml: "<p>본문</p>", noteDate: new Date("2026-12-17T23:59:00Z"), createdAt: new Date("2026-12-16T14:59:59Z") };
+  const fixtures = [
+    ...Array.from({ length: 9 }, (_, index) => ({ ...note, id: `picked-${index}` })),
+    { ...note, id: "fallback-kst-start", noteDate: null, createdAt: new Date("2026-12-16T15:00:00Z") },
+    { ...note, id: "current-group-note", groupId: "current-group", studentId: "peer" },
+    { ...note, id: "fallback-kst-before", noteDate: null },
+    { ...note, id: "fallback-kst-after", noteDate: null, createdAt: new Date("2026-12-17T15:00:00Z") },
+    { ...note, id: "other-group", groupId: "outside-group", studentId: "outside" },
+    { ...note, id: "other-personal", studentId: "peer" },
+    { ...note, id: "trashed", deletedAt: new Date(), deletedById: "admin-1" },
+  ];
+  await db.insert(privateNotes).values(fixtures.slice(0, 8));
+  await db.insert(privateNotes).values(fixtures.slice(8));
+  const { getMemoDayNotes } = await import("@/lib/actions/lesson-notes");
+  const date = "2026-12-17";
+  const first = await getMemoDayNotes("picked", date);
+  const second = await getMemoDayNotes("picked", date, 1);
+  assert.equal(first?.hasMore, true);
+  assert.equal(first.notes.length, 10);
+  assert.equal(second?.hasMore, false);
+  assert.equal(second.notes.length, 1);
+  assert.deepEqual(new Set([...first.notes, ...second.notes].map((row) => row.id)),
+    new Set([...Array.from({ length: 9 }, (_, index) => `picked-${index}`), "fallback-kst-start", "current-group-note"]));
+  for (const [input, page] of [["2026-02-30", 0], [date, -1], [date, 100_001]] as const) {
+    assert.equal(await getMemoDayNotes("picked", input, page), null);
+  }
+  await assert.rejects(getMemoDayNotes("archived", date), /Student not found/);
 });

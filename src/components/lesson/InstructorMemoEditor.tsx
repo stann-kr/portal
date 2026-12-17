@@ -57,7 +57,7 @@ export type MemoEditorControl = {
   flush: () => { dirty: boolean; blocked: boolean };
   save: () => Promise<boolean>;
   snapshot: () => InstructorMemoSnapshot;
-  apply: (snapshot: InstructorMemoSnapshot) => void;
+  apply: (snapshot: InstructorMemoSnapshot, notifyPeers?: boolean) => void;
 };
 
 type MemoEditorProps = {
@@ -74,6 +74,7 @@ type MemoEditorProps = {
   insertEnabled?: boolean;
   reveal?: () => void;
   onActivity?: (activity: MemoEditorActivity) => void;
+  onReady?: (ready: boolean) => void;
 };
 
 export function InstructorMemoEditor(props: MemoEditorProps) {
@@ -82,7 +83,7 @@ export function InstructorMemoEditor(props: MemoEditorProps) {
   const { state, ownsEditor } = useMemoEditorOwner(ownerKey, root, props.reveal);
   const initial = state.saved && state.saved.version >= props.initial.version ? state.saved : props.initial;
   return (
-    <div ref={root} tabIndex={-1}>
+    <div ref={root} tabIndex={-1} data-private-memo-editor="">
       {ownsEditor ? (
         <OwnedMemoEditor key={ownerKey} {...props} initial={initial} ownerKey={ownerKey} />
       ) : state.owner ? (
@@ -108,7 +109,7 @@ export function InstructorMemoEditor(props: MemoEditorProps) {
 
 function OwnedMemoEditor({
   scope, initial, actorId, label, placeholder, visible = true, minHeight = "200px",
-  onSaved, onActivity, controlRef, paused = false, insertEnabled = true, ownerKey,
+  onSaved, onActivity, onReady, controlRef, paused = false, insertEnabled = true, ownerKey,
 }: MemoEditorProps & { ownerKey: string }) {
   const [editorMounted, setEditorMounted] = useState(visible);
   // 접거나 탭을 바꿔도 첫 입력 이후의 선택·실행 취소 기록과 저장 대기는 계속 유지한다.
@@ -144,6 +145,7 @@ function OwnedMemoEditor({
     setContentVersion((version) => version + 1);
   }, []);
 
+  const captureLatestRef = useRef<() => void>(() => {});
   const draft = useFormDraft<MemoDraft>(
     createDocumentDraftKey("instructor-memo", actorId, memoScopeKey(scope)),
     (saved) => {
@@ -154,6 +156,7 @@ function OwnedMemoEditor({
       if (saved.baseVersion === current.version) replaceContent(saved.html);
       else setStaleDraft(saved);
     },
+    { beforeExitFlush: () => captureLatestRef.current() },
   );
 
   const dirty = !sameContent(html, acceptedHtml);
@@ -166,15 +169,21 @@ function OwnedMemoEditor({
     else draft.save({ html: next, baseVersion: serverRef.current.version });
   }, [draft]);
 
-  const flush = useCallback(() => {
+  const captureLatest = useCallback(() => {
     const latest = readLatest.current?.() ?? htmlRef.current;
     if (latest !== htmlRef.current) handleChange(latest);
+    return latest;
+  }, [handleChange]);
+  useLayoutEffect(() => { captureLatestRef.current = captureLatest; }, [captureLatest]);
+
+  const flush = useCallback(() => {
+    const latest = captureLatest();
     draft.flush();
     return {
       dirty: !sameContent(latest, acceptedHtmlRef.current),
       blocked: Boolean(pendingSave.current || conflict || staleDraft || error),
     };
-  }, [draft, handleChange, conflict, staleDraft, error]);
+  }, [captureLatest, draft, conflict, staleDraft, error]);
 
   const save = useCallback((): Promise<boolean> => {
     if (pendingSave.current) return pendingSave.current;
@@ -226,7 +235,8 @@ function OwnedMemoEditor({
     return operation;
   }, [acceptContent, draft, flush, onSaved, ownerKey, scope, paused, conflict, staleDraft]);
 
-  const apply = useCallback((next: InstructorMemoSnapshot) => {
+  const scopeKey = memoScopeKey(scope);
+  const apply = useCallback((next: InstructorMemoSnapshot, notifyPeers = false) => {
     if (next.version <= serverRef.current.version) return;
     serverRef.current = next;
     setServer(next);
@@ -234,13 +244,19 @@ function OwnedMemoEditor({
     replaceContent(next.contentHtml);
     setRevisions(null);
     publishMemoEditorState(ownerKey, { saved: next });
-  }, [acceptContent, ownerKey, replaceContent]);
+    if (notifyPeers) channelRef.current?.postMessage(scopeKey);
+  }, [acceptContent, ownerKey, replaceContent, scopeKey]);
 
   useLayoutEffect(() => {
     if (!controlRef) return;
     controlRef.current = { flush, save, snapshot: () => serverRef.current, apply };
     return () => { controlRef.current = null; };
   }, [controlRef, flush, save, apply]);
+
+  useEffect(() => {
+    onReady?.(draft.loaded && draft.canSubmit);
+    return () => onReady?.(false);
+  }, [draft.canSubmit, draft.loaded, onReady]);
 
   const activity: MemoEditorActivity = saving ? "saving" : conflict || staleDraft ? "conflict" : error ? "error" : "idle";
   useEffect(() => { onActivity?.(activity); }, [activity, onActivity]);
@@ -249,12 +265,7 @@ function OwnedMemoEditor({
   const flushRef = useRef(flush);
   useLayoutEffect(() => { flushRef.current = flush; }, [flush]);
   useLayoutEffect(() => {
-    const flushLatest = () => { flushRef.current(); };
-    window.addEventListener("pagehide", flushLatest);
-    return () => {
-      window.removeEventListener("pagehide", flushLatest);
-      flushLatest();
-    };
+    return () => { flushRef.current(); };
   }, []);
 
   useEffect(() => {

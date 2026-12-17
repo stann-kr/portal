@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { getMemoDayNotes } from "@/lib/actions/lesson-notes";
 import { formatKst } from "@/lib/kst-format";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -38,22 +38,22 @@ function MemoDayNotesForDate({ studentId, date, returnTo }: Parameters<typeof Me
     const href = result.notes[0]
       ? noteHref(result.notes[0].id)
       : `/dashboard/admin/students/${encodeURIComponent(studentId)}/notes/new?date=${date}&returnTo=${back}`;
-    return <Link href={href} className={cn(KEY_CLASS, "inline-flex min-h-11 items-center self-start px-3 text-ui")}>이 날 노트</Link>;
+    return <Link href={href} className={buttonClassName({ variant: "outline", className: "self-start" })}>이 날 노트</Link>;
   }
   const go = (next: number) => { setResult(undefined); setPage(next); };
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5">
-      <Button type="button" variant="outline" aria-controls={listId} aria-expanded={open} disabled={page === 0 && result === undefined}
+      <Button type="button" variant="outline" aria-controls={listId} aria-expanded={open} pending={page === 0 && result === undefined && !open}
         onClick={() => setOpen((value) => !value)}>이 날 노트</Button>
       <div id={listId} hidden={!open} className="w-full bg-row">
         {result === undefined ? <p role="status" className="p-3 text-ui">노트를 불러오는 중…</p> : result === null ? (
-          <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>노트 다시 불러오기</Button>
+          <Button type="button" variant="ghost" onClick={() => { setResult(undefined); setRetry((value) => value + 1); }}>노트 다시 불러오기</Button>
         ) : (
           <>
             <ul aria-label="이 날 노트 목록">
               {result.notes.map((note) => (
                 <li key={note.id}>
-                  <Link href={noteHref(note.id)} className={cn(PRESS_ROW_CLASS, "flex min-h-11 flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-ui")}>
+                  <Link href={noteHref(note.id)} className={cn(PRESS_ROW_CLASS, "flex min-h-11 flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}>
                     <span className="shrink-0 text-muted-foreground">{note.groupId ? "그룹" : "개인"}</span>
                     <span className="min-w-0 flex-1 break-words">{note.title}</span>
                     {note.updatedAt ? <span className="text-muted-foreground">{formatKst(note.updatedAt, { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })} 수정</span> : null}
