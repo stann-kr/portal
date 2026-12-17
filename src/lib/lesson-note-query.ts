@@ -1,10 +1,10 @@
 /**
  * 레슨 행 수업 노트 링크용 조회. 노트 날짜는 noteDate, 없으면 createdAt(노트 목록과 같은 규칙)이다.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { privateNotes } from "@/db/schema";
-import { groupLessonNoteKey, lessonNoteKey } from "@/lib/lesson-note-links";
+import { savedNoteMemoDate } from "@/lib/note-memo-date";
 
 /** D1 statement당 bind 100개 제한 안에서 학생 id를 받는다. */
 export const LESSON_NOTE_STUDENT_LIMIT = 80;
@@ -46,9 +46,7 @@ export async function queryLessonNoteIds(
     ));
   const picked = new Map<string, { id: string; updated: number }>();
   for (const row of rows) {
-    const date = row.noteDate ?? row.createdAt;
-    if (!date) continue;
-    const key = lessonNoteKey(row.studentId, date);
+    const key = `${row.studentId}:${savedNoteMemoDate(row.noteDate, row.createdAt)}`;
     const updated = row.updatedAt?.getTime() ?? 0;
     const current = picked.get(key);
     if (!current || updated > current.updated) picked.set(key, { id: row.id, updated });
@@ -90,9 +88,8 @@ export async function queryGroupLessonNoteIds(
     ));
   const picked = new Map<string, { id: string; updated: number }>();
   for (const row of rows) {
-    const date = row.noteDate ?? row.createdAt;
-    if (!date || !row.groupId) continue;
-    const key = groupLessonNoteKey(row.groupId, date);
+    if (!row.groupId) continue;
+    const key = `group:${row.groupId}:${savedNoteMemoDate(row.noteDate, row.createdAt)}`;
     const updated = row.updatedAt?.getTime() ?? 0;
     const current = picked.get(key);
     if (!current || updated > current.updated) picked.set(key, { id: row.id, updated });
@@ -128,4 +125,34 @@ export async function queryDayLessonNotes(
   return rows
     .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0))
     .map(({ id, title, studentId, groupId }) => ({ id, title, studentId: groupId ? null : studentId, groupId }));
+}
+
+export const MEMO_DAY_NOTES_PAGE_SIZE = 10;
+
+/** Explicit note dates are UTC calendar values. Undated notes use the KST creation day. */
+export async function queryMemoDayNotes(db: DrizzleDb, studentId: string, groupId: string | null, date: string, page: number) {
+  const utc = new Date(`${date}T00:00:00Z`);
+  const kst = new Date(`${date}T00:00:00+09:00`);
+  const dayMs = 86_400_000;
+  const rows = await db.select({
+    id: privateNotes.id,
+    title: privateNotes.title,
+    groupId: privateNotes.groupId,
+    updatedAt: privateNotes.updatedAt,
+  }).from(privateNotes)
+    .where(and(
+      isNull(privateNotes.deletedAt),
+      or(
+        and(eq(privateNotes.studentId, studentId), isNull(privateNotes.groupId)),
+        groupId ? eq(privateNotes.groupId, groupId) : undefined,
+      ),
+      or(
+        and(gte(privateNotes.noteDate, utc), lt(privateNotes.noteDate, new Date(utc.getTime() + dayMs))),
+        and(isNull(privateNotes.noteDate), gte(privateNotes.createdAt, kst), lt(privateNotes.createdAt, new Date(kst.getTime() + dayMs))),
+      ),
+    ))
+    .orderBy(desc(privateNotes.updatedAt), desc(privateNotes.id))
+    .offset(page * MEMO_DAY_NOTES_PAGE_SIZE)
+    .limit(MEMO_DAY_NOTES_PAGE_SIZE + 1);
+  return { notes: rows.slice(0, MEMO_DAY_NOTES_PAGE_SIZE), hasMore: rows.length > MEMO_DAY_NOTES_PAGE_SIZE };
 }

@@ -157,6 +157,7 @@ export function resolveNoteParent(returnTo: string): NoteParent {
       : parent("홈", "홈으로");
   }
   if (pathname.startsWith("/dashboard/admin/students/")) return parent("학생 상세", "학생 상세로");
+  if (pathname === "/dashboard/admin/memos") return parent("메모", "메모로");
   if (pathname === "/dashboard/admin/assignments") return parent("과제", "과제로");
   if (pathname === "/dashboard/admin") {
     // 관리자 홈은 구역(?section=)마다 사이드바 이름이 다르다. 구역이 없으면 업무함이 열린다.

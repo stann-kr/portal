@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { CHIP_CLASS, MemoEntry, MemoLayout } from "./MemoLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { buildAdminMemoHref } from "@/components/app-shell/navigation";
+import { MemoDayNotes } from "./MemoDayNotes";
 import { InstructorMemoEditor } from "@/components/lesson/InstructorMemoEditor";
 import { formatMemoDate, memoExcerpt } from "@/components/lesson/DatedInstructorMemos";
 import { LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
@@ -97,12 +98,14 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
                     {selected.label} · {formatMemoDate(date)}
                   </h2>
                   <Link
-                    href={buildAdminStudentDetailHref(selected.id, "overview")}
+                    href={`${buildAdminStudentDetailHref(selected.id, "overview")}&memoDate=${date}#dated-instructor-memos`}
                     className="inline-flex items-center gap-1 text-ui text-secondary-foreground touch:min-h-11 hover:text-foreground"
                   >
                     학생 상세 <span aria-hidden="true">→</span>
                   </Link>
                 </div>
+                <MemoDayNotes studentId={selected.id} date={date}
+                  returnTo={`/dashboard/admin/memos?date=${date}&student=${encodeURIComponent(selected.id)}`} />
                 <InstructorMemoEditor
                   key={`${selected.id}:${date}`}
                   scope={{ kind: "date", studentId: selected.id, date }}

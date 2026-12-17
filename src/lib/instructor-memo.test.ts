@@ -106,7 +106,7 @@ test("오래 둔 메모를 지우거나 덮어써도 직전 내용은 이력에 
   assert.deepEqual(revisions.map((revision) => revision.contentHtml), ["", "<p>오래 둔 메모</p>"]);
 });
 
-test("노트를 영구 삭제하면 그 노트의 메모와 이력도 함께 지워진다", async (context) => {
+test("노트를 영구 삭제하면 이전 메모와 이력은 지워지고 독립 날짜 메모는 남는다", async (context) => {
   const { db, sqlite } = setup(context);
   const result = await saveInstructorMemo(db, {
     studentId: "student",
@@ -117,8 +117,13 @@ test("노트를 영구 삭제하면 그 노트의 메모와 이력도 함께 지
     now: new Date(1_800_000_000_000),
   });
   assert.equal(result.ok, true);
+  const dateTarget = { studentId: "student", noteId: null, memoDate: "2026-12-17" };
+  const dated = await saveInstructorMemo(db, {
+    ...dateTarget, contentHtml: "<p>독립 날짜 메모</p>", baseVersion: 0, actorId: "admin", now: new Date(1_800_000_000_000),
+  });
   sqlite.prepare("DELETE FROM private_notes WHERE id = 'note'").run();
   const count = (table: string) => (sqlite.prepare(`SELECT count(*) AS value FROM ${table}`).get() as { value: number }).value;
-  assert.equal(count("instructor_memos"), 0);
-  assert.equal(count("instructor_memo_revisions"), 0);
+  assert.equal(count("instructor_memos"), 1);
+  assert.equal(count("instructor_memo_revisions"), 1);
+  assert.deepEqual(await readInstructorMemo(db, dateTarget), dated.ok && dated.memo);
 });

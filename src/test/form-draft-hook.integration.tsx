@@ -3686,3 +3686,29 @@ test("계정 전환과 명시 폐기는 대상 namespace만 정리하고 활성 
   assert.equal(harness.browserWindow.localStorage.getItem(currentOwnerKey), null);
   assert.equal(listRecoveryKeys(harness.browserWindow.localStorage, currentOwnerKey).length, 0);
 });
+
+test("날짜 메모의 오래된 제출을 지워도 같은 날짜의 다음 입력과 다른 날짜 초안은 남는다", async (context) => {
+  const key = createDocumentDraftKey("instructor-memo", "admin-memo", "date:student-a:2026-12-17");
+  const otherDay = createDocumentDraftKey("instructor-memo", "admin-memo", "date:student-a:2026-12-18");
+  const before = draft("저장 요청의 본문");
+  const latest = draft("전환 직전 입력");
+  const other = draft("다른 날짜 입력");
+  const harness = await createDraftHookHarness(context, [key, key, otherDay], undefined, 3);
+  await act(async () => {
+    harness.getResult(0).save(before);
+    harness.getResult(0).flush();
+  });
+  await act(async () => {
+    harness.getResult(1).save(latest);
+    harness.getResult(1).flush();
+    harness.getResult(2).save(other);
+    harness.getResult(2).flush();
+    harness.getResult(0).clear({ reason: "submitted", submittedData: before });
+  });
+  await harness.remount(otherDay, 1);
+  assert.deepEqual(harness.restoredDrafts.at(-1), other);
+  const storage = harness.browserWindow.localStorage;
+  const preserved = [key, ...listRecoveryKeys(storage, key)].map((storageKey) => readDraft(storage, storageKey));
+  assert.ok(preserved.some((stored) => stored?.contentHtml === latest.contentHtml));
+  assert.ok(preserved.every((stored) => stored?.contentHtml !== before.contentHtml));
+});

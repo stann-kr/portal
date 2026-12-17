@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import dynamic from "next/dynamic";
 import { History } from "lucide-react";
 import { AutosaveStatus, type AutosaveStatusKind } from "@/components/editor/AutosaveStatus";
@@ -8,6 +8,7 @@ import { RichTextContent } from "@/components/editor/RichTextContent";
 import type { EditorImageUploader } from "@/components/editor/useEditorImageUpload";
 import { Button } from "@/components/ui/button";
 import {
+  getInstructorMemo,
   getInstructorMemoRevisions,
   saveInstructorMemoAction,
   type InstructorMemoRevisionItem,
@@ -19,6 +20,7 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useDocumentAutosave } from "@/lib/hooks/useDocumentAutosave";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKst } from "@/lib/kst-format";
+import { memoScopeKey, previewMemoInput, publishMemoEditorState, useMemoEditorOwner } from "./MemoEditorOwner";
 import { isRichTextEmpty } from "@/lib/rich-text";
 
 const FullEditor = dynamic(
@@ -49,43 +51,78 @@ function sameContent(left: string, right: string): boolean {
   return left === right || (isRichTextEmpty(left) && isRichTextEmpty(right));
 }
 
-function scopeContextId(scope: InstructorMemoScope): string {
-  if (scope.kind === "student") return `student:${scope.studentId}`;
-  if (scope.kind === "date") return `date:${scope.studentId}:${scope.date}`;
-  return `note:${scope.noteId}`;
-}
+export type MemoEditorActivity = "idle" | "saving" | "conflict" | "error";
 
-/**
- * 관리자만 보는 수업 메모 편집기. 입력이 멈추면 저장하고, 저장 전 내용은 이 기기에 남긴다.
- * 다른 기기에서 먼저 저장했으면 덮어쓰지 않고 어느 쪽을 남길지 고르게 한다.
- */
-export function InstructorMemoEditor({
-  scope,
-  initial,
-  actorId,
-  label,
-  placeholder,
-  visible = true,
-  minHeight = "200px",
-  onSaved,
-}: {
+export type MemoEditorControl = {
+  flush: () => { dirty: boolean; blocked: boolean };
+  save: () => Promise<boolean>;
+  snapshot: () => InstructorMemoSnapshot;
+  apply: (snapshot: InstructorMemoSnapshot) => void;
+};
+
+type MemoEditorProps = {
   scope: InstructorMemoScope;
   initial: InstructorMemoSnapshot;
   actorId: string;
-  /** 편집 영역의 접근 이름 */
   label: string;
   placeholder: string;
-  /** 접힌 수업 도구는 초안·저장을 먼저 준비하고 편집기만 첫 열기까지 미룬다. */
   visible?: boolean;
   minHeight?: string;
-  /** 서버에 저장한 뒤(날짜 메모 목록 갱신 등). */
   onSaved?: (memo: InstructorMemoSnapshot) => void;
-}) {
+  controlRef?: RefObject<MemoEditorControl | null>;
+  paused?: boolean;
+  insertEnabled?: boolean;
+  reveal?: () => void;
+  onActivity?: (activity: MemoEditorActivity) => void;
+};
+
+export function InstructorMemoEditor(props: MemoEditorProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const ownerKey = JSON.stringify([props.actorId, memoScopeKey(props.scope)]);
+  const { state, ownsEditor } = useMemoEditorOwner(ownerKey, root, props.reveal);
+  const initial = state.saved && state.saved.version >= props.initial.version ? state.saved : props.initial;
+  return (
+    <div ref={root} tabIndex={-1}>
+      {ownsEditor ? (
+        <OwnedMemoEditor key={ownerKey} {...props} initial={initial} ownerKey={ownerKey} />
+      ) : state.owner ? (
+        <div className="flex flex-col gap-2 bg-row p-3">
+          <RichTextContent html={state.html ?? initial.contentHtml} />
+          {state.status ? <AutosaveStatus status={state.status} /> : null}
+          <Button type="button" variant="ghost" onClick={() => {
+            const owner = state.owner;
+            owner?.reveal?.();
+            requestAnimationFrame(() => {
+              const element = owner?.element();
+              if (element) {
+                element.focus({ preventScroll: true });
+                element.scrollIntoView({ block: "nearest" });
+              }
+            });
+          }}>편집 중인 곳으로</Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function OwnedMemoEditor({
+  scope, initial, actorId, label, placeholder, visible = true, minHeight = "200px",
+  onSaved, onActivity, controlRef, paused = false, insertEnabled = true, ownerKey,
+}: MemoEditorProps & { ownerKey: string }) {
   const [editorMounted, setEditorMounted] = useState(visible);
   // 접거나 탭을 바꿔도 첫 입력 이후의 선택·실행 취소 기록과 저장 대기는 계속 유지한다.
   if (visible && !editorMounted) setEditorMounted(true);
   const [server, setServer] = useState(initial);
   const [html, setHtml] = useState(initial.contentHtml);
+  // 서버 정화가 편집기의 HTML 표현만 바꿀 수 있다. 이 편집기에서 받아들인 원문을
+  // 저장 기준으로 삼아 같은 내용을 매 자동 저장마다 다시 보내지 않는다.
+  const [acceptedHtml, setAcceptedHtml] = useState(initial.contentHtml);
+  const acceptedHtmlRef = useRef(acceptedHtml);
+  const acceptContent = useCallback((value: string) => {
+    acceptedHtmlRef.current = value;
+    setAcceptedHtml(value);
+  }, []);
   const [contentVersion, setContentVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,20 +132,20 @@ export function InstructorMemoEditor({
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [preview, setPreview] = useState<InstructorMemoRevisionItem | null>(null);
   const htmlRef = useRef(html);
+  const readLatest = useRef<(() => string) | null>(null);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
   const serverRef = useRef(server);
-  useEffect(() => {
-    htmlRef.current = html;
-    serverRef.current = server;
-  }, [html, server]);
 
   const replaceContent = useCallback((next: string) => {
     setHtml(next);
     htmlRef.current = next;
+    readLatest.current = null;
     setContentVersion((version) => version + 1);
   }, []);
 
   const draft = useFormDraft<MemoDraft>(
-    createDocumentDraftKey("instructor-memo", actorId, scopeContextId(scope)),
+    createDocumentDraftKey("instructor-memo", actorId, memoScopeKey(scope)),
     (saved) => {
       if (typeof saved.html !== "string" || typeof saved.baseVersion !== "number") return;
       const current = serverRef.current;
@@ -119,62 +156,183 @@ export function InstructorMemoEditor({
     },
   );
 
-  const dirty = !sameContent(html, server.contentHtml);
+  const dirty = !sameContent(html, acceptedHtml);
 
-  const save = useCallback(async () => {
-    if (saving) return;
+  const handleChange = useCallback((next: string) => {
+    setHtml(next);
+    htmlRef.current = next;
+    setError(null);
+    if (sameContent(next, acceptedHtmlRef.current)) draft.clear({ reason: "empty" });
+    else draft.save({ html: next, baseVersion: serverRef.current.version });
+  }, [draft]);
+
+  const flush = useCallback(() => {
+    const latest = readLatest.current?.() ?? htmlRef.current;
+    if (latest !== htmlRef.current) handleChange(latest);
+    draft.flush();
+    return {
+      dirty: !sameContent(latest, acceptedHtmlRef.current),
+      blocked: Boolean(pendingSave.current || conflict || staleDraft || error),
+    };
+  }, [draft, handleChange, conflict, staleDraft, error]);
+
+  const save = useCallback((): Promise<boolean> => {
+    if (pendingSave.current) return pendingSave.current;
+    if (paused || conflict || staleDraft || !draft.canSubmit) return Promise.resolve(false);
+    flush();
     const sent = htmlRef.current;
     const base = serverRef.current;
-    if (sameContent(sent, base.contentHtml)) return;
+    if (sameContent(sent, acceptedHtmlRef.current)) return Promise.resolve(true);
     setSaving(true);
     setError(null);
-    try {
-      const result = await saveInstructorMemoAction(scope, { contentHtml: sent, baseVersion: base.version });
-      if (result.ok) {
-        setServer(result.memo);
+    const operation = (async () => {
+      try {
+        const result = await saveInstructorMemoAction(scope, { contentHtml: sent, baseVersion: base.version });
+        if (!result.ok) {
+          if (result.conflict) setConflict(result.conflict);
+          else setError(result.error);
+          return false;
+        }
+        const latest = readLatest.current?.() ?? htmlRef.current;
+        acceptContent(sent);
         serverRef.current = result.memo;
+        setServer(result.memo);
+        publishMemoEditorState(ownerKey, { saved: result.memo });
+        channelRef.current?.postMessage(memoScopeKey(scope));
         onSaved?.(result.memo);
-        if (sameContent(htmlRef.current, sent)) draft.clear({ reason: "submitted" });
+        if (sameContent(latest, sent)) {
+          if (htmlRef.current !== latest) {
+            htmlRef.current = latest;
+            setHtml(latest);
+          }
+          draft.clear({ reason: "submitted", submittedData: { html: sent, baseVersion: base.version } });
+        } else {
+          htmlRef.current = latest;
+          setHtml(latest);
+          draft.save({ html: latest, baseVersion: result.memo.version });
+          draft.flush();
+        }
         setRevisions(null);
-      } else if (result.conflict) {
-        setConflict(result.conflict);
-      } else {
-        setError(result.error);
+        return true;
+      } catch {
+        setError("메모를 저장하지 못했습니다. 입력은 이 기기에 남아 있습니다.");
+        return false;
+      } finally {
+        pendingSave.current = null;
+        setSaving(false);
       }
-    } catch {
-      setError("메모를 저장하지 못했습니다. 입력은 이 기기에 남아 있습니다.");
-    } finally {
-      setSaving(false);
-    }
-  }, [draft, onSaved, saving, scope]);
+    })();
+    pendingSave.current = operation;
+    return operation;
+  }, [acceptContent, draft, flush, onSaved, ownerKey, scope, paused, conflict, staleDraft]);
+
+  const apply = useCallback((next: InstructorMemoSnapshot) => {
+    if (next.version <= serverRef.current.version) return;
+    serverRef.current = next;
+    setServer(next);
+    acceptContent(next.contentHtml);
+    replaceContent(next.contentHtml);
+    setRevisions(null);
+    publishMemoEditorState(ownerKey, { saved: next });
+  }, [acceptContent, ownerKey, replaceContent]);
+
+  useLayoutEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = { flush, save, snapshot: () => serverRef.current, apply };
+    return () => { controlRef.current = null; };
+  }, [controlRef, flush, save, apply]);
+
+  const activity: MemoEditorActivity = saving ? "saving" : conflict || staleDraft ? "conflict" : error ? "error" : "idle";
+  useEffect(() => { onActivity?.(activity); }, [activity, onActivity]);
+  useEffect(() => () => onActivity?.("idle"), [onActivity]);
+
+  const flushRef = useRef(flush);
+  useLayoutEffect(() => { flushRef.current = flush; }, [flush]);
+  useLayoutEffect(() => {
+    const flushLatest = () => { flushRef.current(); };
+    window.addEventListener("pagehide", flushLatest);
+    return () => {
+      window.removeEventListener("pagehide", flushLatest);
+      flushLatest();
+    };
+  }, []);
+
+  useEffect(() => {
+    publishMemoEditorState(ownerKey, { html });
+  }, [ownerKey, html]);
+
+  const latestInput = useRef({ scope, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved });
+  useLayoutEffect(() => {
+    latestInput.current = { scope, paused, draftLoaded: draft.loaded, staleDraft, conflict, onSaved };
+  });
+
+  useEffect(() => {
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`instructor-memo:${actorId}`);
+    channelRef.current = channel;
+    let active = true;
+    const isClean = () => {
+      const input = latestInput.current;
+      return input.draftLoaded && !input.paused && !input.staleDraft && !input.conflict && !pendingSave.current &&
+        sameContent(readLatest.current?.() ?? htmlRef.current, acceptedHtmlRef.current);
+    };
+    const refresh = async () => {
+      if (!isClean()) return;
+      const input = latestInput.current;
+      const next = await getInstructorMemo(input.scope).catch(() => null);
+      if (!active || !next || JSON.stringify(input.scope) !== JSON.stringify(latestInput.current.scope) ||
+          next.version <= serverRef.current.version || !isClean()) return;
+      serverRef.current = next;
+      setServer(next);
+      acceptContent(next.contentHtml);
+      replaceContent(next.contentHtml);
+      publishMemoEditorState(ownerKey, { saved: next });
+      latestInput.current.onSaved?.(next);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.data === memoScopeKey(latestInput.current.scope)) void refresh();
+    };
+    channel?.addEventListener("message", onMessage);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      channel?.close();
+      channelRef.current = null;
+    };
+  }, [acceptContent, actorId, ownerKey, replaceContent]);
+
+  useEffect(() => {
+    if (initial.version <= serverRef.current.version || pendingSave.current || !draft.loaded || staleDraft || conflict ||
+        !sameContent(readLatest.current?.() ?? htmlRef.current, acceptedHtmlRef.current)) return;
+    serverRef.current = initial;
+    setServer(initial);
+    acceptContent(initial.contentHtml);
+    replaceContent(initial.contentHtml);
+  }, [acceptContent, initial, draft.loaded, staleDraft, conflict, replaceContent]);
 
   useDocumentAutosave({
-    enabled: draft.loaded && !saving && !conflict && !staleDraft && !error,
+    enabled: draft.loaded && draft.canSubmit && !saving && !conflict && !staleDraft && !error && !paused,
     dirty,
     changeKey: html,
     onSave: () => void save(),
   });
   useBusyNavigationGuard(saving);
 
-  const handleChange = (next: string) => {
-    setHtml(next);
-    htmlRef.current = next;
-    setError(null);
-    if (sameContent(next, serverRef.current.contentHtml)) draft.clear({ reason: "empty" });
-    else draft.save({ html: next, baseVersion: serverRef.current.version });
-  };
-
   const keepMine = () => {
     if (!conflict) return;
     // 다른 기기 내용은 이력에 남아 있으므로, 내 입력을 그 위에 저장한다.
     setServer(conflict);
     serverRef.current = conflict;
+    acceptContent(conflict.contentHtml);
+    draft.save({ html: readLatest.current?.() ?? htmlRef.current, baseVersion: conflict.version });
+    draft.flush();
     setConflict(null);
   };
   const takeTheirs = () => {
     if (!conflict) return;
     setServer(conflict);
     serverRef.current = conflict;
+    acceptContent(conflict.contentHtml);
     replaceContent(conflict.contentHtml);
     draft.clear({ reason: "discard" });
     setConflict(null);
@@ -194,6 +352,9 @@ export function InstructorMemoEditor({
   };
 
   const status: AutosaveStatusKind = error || conflict ? "error" : saving ? "saving" : dirty ? "pending" : "saved";
+  useEffect(() => {
+    publishMemoEditorState(ownerKey, { status });
+  }, [ownerKey, status]);
   const statusLabel = !dirty && !saving && server.updatedAt
     ? `저장됨 · ${formatKst(server.updatedAt, SAVED_TIME)}`
     : undefined;
@@ -204,7 +365,7 @@ export function InstructorMemoEditor({
         <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
           <p>이 기기에 저장하지 못한 메모가 있습니다. 그 사이 다른 기기에서 메모가 바뀌었습니다.</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => { replaceContent(staleDraft.html); setStaleDraft(null); }}>
+            <Button type="button" size="sm" variant="outline" onClick={() => { replaceContent(staleDraft.html); draft.save({ html: staleDraft.html, baseVersion: serverRef.current.version }); setStaleDraft(null); }}>
               이 기기 메모로 바꾸기
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { draft.clear({ reason: "discard" }); setStaleDraft(null); }}>
@@ -222,19 +383,23 @@ export function InstructorMemoEditor({
           </div>
         </div>
       ) : null}
-      <div data-lesson-target="memo">
+      <div data-lesson-target={visible && insertEnabled && !paused && !staleDraft && !conflict && !error ? "memo" : undefined}>
         {editorMounted ? (
           <FullEditor
             initialContent={html}
             contentVersion={contentVersion}
             onChange={handleChange}
+            onDirty={(reader) => {
+              readLatest.current = reader;
+              previewMemoInput(ownerKey, reader);
+            }}
             placeholder={placeholder}
             minHeight={minHeight}
             ariaLabel={label}
             variant="boxed"
             toolbar="none"
             imageUploader={MEMO_IMAGE_UPLOADER}
-            disabled={!draft.loaded || Boolean(staleDraft)}
+            disabled={!draft.loaded || !draft.canSubmit || paused || Boolean(staleDraft)}
           />
         ) : null}
       </div>
@@ -243,7 +408,7 @@ export function InstructorMemoEditor({
           status={status}
           label={statusLabel}
           message={conflict ? "다른 기기 저장과 겹침" : error ?? undefined}
-          onRetry={error ? () => { setError(null); void save(); } : undefined}
+          onRetry={error && !paused ? () => { void save(); } : undefined}
         />
         <Button type="button" size="sm" variant="ghost" onClick={openRevisions} aria-expanded={revisionsOpen}>
           <History className="size-3.5" strokeWidth={1.8} aria-hidden="true" />

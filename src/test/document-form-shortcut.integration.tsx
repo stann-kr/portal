@@ -187,6 +187,15 @@ mock.module("@/lib/actions/students", { namedExports: {
 
 // 학생이 패널에서 노트를 열면 열람(관리자만 보기, 0044)을 남긴다.
 const recordedNoteViews: string[] = [];
+let saveMemo: typeof import("@/lib/actions/instructorMemos").saveInstructorMemoAction = async () => ({ ok: false, error: "fixture" });
+mock.module("@/lib/actions/instructorMemos", { namedExports: {
+  getInstructorMemo: async () => ({ memoId: null, contentHtml: "", version: 0, updatedAt: null }),
+  getInstructorMemoRevisions: async () => [],
+  getDatedInstructorMemos: async () => [],
+  getNoteMemoHead: async () => null,
+  mergeLegacyNoteMemoAction: async () => ({ ok: false }),
+  saveInstructorMemoAction: (...args: Parameters<typeof saveMemo>) => saveMemo(...args),
+} });
 mock.module("@/lib/actions/noteViews", { namedExports: {
   recordNoteView: async (noteId: string) => { recordedNoteViews.push(noteId); },
   // 관리자 학생 상세 노트 목록: 선택한 학생이 old-note를 연 기록 하나.
@@ -723,68 +732,58 @@ test("학생 Q&A 휴지통은 Stann이 지운 질문에 표시를 붙이고 복�
   assert.ok(locked.querySelector("a"), "상세로 가는 링크는 남는다.");
 });
 
-test("관리자 새 노트의 수업 도구는 저장 위치를 그룹 노트로 바꾸면 메모 탭을 멤버 이름으로 바꾸고 같은 학생 메모 칸은 그대로 둔다", { concurrency: false }, async (context) => {
-  // 캔버스 UxReview1120Policies ⑪: 그룹 노트에도 수업 도구, 비공개 메모는 "이 수업"과 멤버 이름 탭.
-  const memo = (contentHtml: string) => ({ memoId: null, contentHtml, version: 0, updatedAt: null });
-  const kim = { studentId: "s-kim", name: "김학생", memo: memo("") };
-  const lee = { studentId: "s-lee", name: "이학생", memo: memo("") };
+test("새 노트의 날짜 메모를 저장 전 열고 그룹 멤버 전환 직전 입력을 원래 학생에게 저장한다", { concurrency: false }, async (context) => {
+  const calls: Parameters<typeof saveMemo>[] = [];
+  const previousSave = saveMemo;
+  saveMemo = async (scope, input) => {
+    calls.push([scope, input]);
+    return { ok: true, memo: { memoId: "date-memo", version: 1, contentHtml: ` ${input.contentHtml}`, updatedAt: new Date() } };
+  };
+  context.after(() => { saveMemo = previousSave; });
+  const kim = { studentId: "s-kim", name: "김학생" };
+  const lee = { studentId: "s-lee", name: "이학생" };
+  const memo = { groupId: null, legacyMemo: null, defaultDate: "2026-12-17", members: [kim] };
   const harness = await renderForm(context, (
     <NoteFullForm
       action={async () => ({})}
       actorId="admin-group-tools"
       studentId="s-kim"
+      defaultDate="2026-12-17"
       returnTo="/dashboard/admin/students/s-kim/notes"
-      spaceLabel="김학생"
-      instructor={{ studentId: "s-kim", noteMemo: null, members: [kim] }}
-      groupInstructor={{ studentId: "s-kim", noteMemo: null, members: [kim, lee], groupName: "화요일반" }}
+      instructor={{ studentId: "s-kim", memo }}
+      groupInstructor={{ studentId: "s-kim", memo: { ...memo, groupId: "g-tue", members: [kim, lee] }, groupName: "화요일반" }}
       group={{ id: "g-tue", name: "화요일반", members: [{ id: "s-kim", name: "김학생" }, { id: "s-lee", name: "이학생" }] }}
-      personalLabel="김학생 노트"
       viewerIsAdmin
     />
   ));
-  const panel = () => harness.container.querySelector<HTMLElement>("aside")!;
-  const tabs = () => [...panel().querySelectorAll('[role="tablist"][aria-label="메모 종류"] [role="tab"]')].map((tab) => tab.textContent);
-  const memoToggle = () => [...panel().querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((button) => button.textContent?.includes("비공개 메모"))!;
-  const kimPanel = () => panel().querySelector('[role="tabpanel"][id$="-student-s-kim"]');
-
-  assert.match(panel().querySelector("h2")?.textContent ?? "", /수업 도구· 나만 보기/u);
-  assert.deepEqual(tabs(), ["이 수업", "김학생 전체"]);
-  assert.match(memoToggle().textContent ?? "", /이 수업 · 김학생 전체$/u);
-  const kimBefore = kimPanel();
-  assert.ok(kimBefore);
-  assert.equal(panel().querySelector('[data-lesson-target="memo"] textarea'), null, "접힌 메모의 편집기는 아직 준비하지 않는다");
-  await act(async () => memoToggle().click());
-  const kimTab = panel().querySelector<HTMLButtonElement>('[role="tab"][id$="-student-s-kim-tab"]')!;
-  await act(async () => kimTab.click());
-  const kimEditor = kimBefore.querySelector("textarea");
-  assert.ok(kimEditor, "처음 연 학생 탭의 편집기를 만든다");
-  await act(async () => memoToggle().click());
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor, "접어도 편집기는 내리지 않는다");
-  await act(async () => memoToggle().click());
-
-  const groupRadio = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="group"]')!;
-  await act(async () => groupRadio.click());
-  assert.match(panel().querySelector("h2")?.textContent ?? "", /수업 도구· 그룹레슨 · 화요일반/u);
-  assert.deepEqual(tabs(), ["이 수업", "김학생", "이학생"]);
-  assert.match(memoToggle().textContent ?? "", /이 수업 · 멤버 2명$/u);
-  assert.equal(kimPanel(), kimBefore, "저장 위치를 바꿔도 같은 학생 메모 칸을 다시 만들지 않는다");
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
-  assert.equal(panel().querySelectorAll('[data-lesson-target="memo"] textarea').length, 1, "새 멤버 탭은 열기 전이다");
-  const leeTab = [...panel().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "이학생")!;
-  await act(async () => leeTab.click());
-  const leePanel = panel().querySelector<HTMLElement>('[role="tabpanel"][id$="-student-s-lee"]')!;
-  assert.equal(leePanel.hidden, false);
-  assert.ok(leePanel.querySelector("textarea"));
-  assert.equal(kimPanel()?.querySelector("textarea"), kimEditor);
-  assert.match(leePanel.textContent ?? "", /이학생 전체 메모 · 학생에게 보이지 않습니다\. 개인 노트의 학생 메모와 같습니다\./u);
-
-  // 개인 노트로 돌아가면 사라진 이학생 탭 대신 이 수업 탭을 보인다.
-  const personalRadio = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="personal"]')!;
-  await act(async () => personalRadio.click());
-  assert.deepEqual(tabs(), ["이 수업", "김학생 전체"]);
-  const selected = panel().querySelector('[role="tab"][aria-selected="true"]');
-  assert.equal(selected?.textContent, "이 수업");
-  assert.equal(kimPanel(), kimBefore);
+  const panel = harness.container.querySelector("aside")!;
+  const memoToggle = [...panel.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((button) => button.textContent?.includes("비공개 메모"))!;
+  assert.equal(panel.querySelector("textarea"), null);
+  await act(async () => memoToggle.click());
+  const editor = panel.querySelector("textarea");
+  assert.ok(editor);
+  assert.match(panel.textContent ?? "", /김학생 · 12\.17 \(목\) · 나만 보기/u);
+  assert.match(panel.textContent ?? "", /노트를 만들지 않아도 남습니다/u);
+  await act(async () => memoToggle.click());
+  assert.equal(panel.querySelector("textarea"), editor);
+  await act(async () => memoToggle.click());
+  await act(async () => harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="group"]')!.click());
+  assert.equal(panel.querySelector("textarea"), editor, "같은 학생·날짜는 재마운트하지 않는다");
+  const select = panel.querySelector<HTMLSelectElement>("select")!;
+  assert.deepEqual([...select.options].map((option) => option.textContent), ["김학생", "이학생"]);
+  await act(async () => {
+    editor.value = "<p>멤버 전환 직전 입력</p>";
+    editor.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    select.value = "s-lee";
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  assert.match(panel.textContent ?? "", /이학생 · 12\.17 \(목\) · 나만 보기/u);
+  assert.deepEqual(calls, [[
+    { kind: "date", studentId: "s-kim", date: "2026-12-17", noteContext: { groupId: "g-tue", newNoteStudentId: "s-kim" } },
+    { contentHtml: "<p>멤버 전환 직전 입력</p>", baseVersion: 0 },
+  ]]);
 });
 
 test("노트 이력은 펼친 버전만 읽고 실패하면 재시도하며 다시 열 때 본문을 재사용한다", { concurrency: false }, async (context) => {

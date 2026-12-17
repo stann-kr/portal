@@ -6,6 +6,7 @@
  */
 "use client";
 
+import type { NoteMemoDateState } from "@/components/lesson/DatedMemoSlot";
 import { useEffect, useState } from "react";
 import { NewNoteStrip } from "./DocumentLayout";
 import { useRouter } from "next/navigation";
@@ -88,7 +89,9 @@ export function NoteFullForm({
   // 첫 자동 저장이 만든 노트 id. 수업 도구의 이 수업 메모가 이때부터 열린다.
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [location, setLocation] = useState<"personal" | "group">(group && defaultLocation === "group" ? "group" : "personal");
+  const [memoDateState, setMemoDateState] = useState<NoteMemoDateState>();
   const groupLocation = group && location === "group" ? group : null;
+  const tools = groupLocation ? groupInstructor : instructor;
   const createAction = (previous: CreateNoteState, formData: FormData) => {
     if (groupLocation) formData.set(PRIVATE_NOTE_GROUP_FIELD, groupLocation.id);
     return action(previous, formData);
@@ -102,7 +105,7 @@ export function NoteFullForm({
 
   return (
     // 저장 위치를 바꿔도 같은 수업 도구를 두고 메모 탭만 바꾼다(같은 학생의 메모 편집기는 그대로 남는다).
-    <NoteLessonFrame noteId={createdId} actorId={actorId} instructor={groupLocation ? groupInstructor : instructor}>
+    <NoteLessonFrame noteId={createdId} actorId={actorId} instructor={tools ? { ...tools, memo: { ...tools.memo, dateState: memoDateState } } : undefined}>
       {(toolsButton) => (
         <NoteEditorForm
           actorId={actorId}
@@ -115,6 +118,7 @@ export function NoteFullForm({
             returnTo,
           }}
           guideQuoteSpace={groupLocation ? { kind: "group", id: groupLocation.id } : { kind: "student", id: studentId }}
+          onMemoDateChange={tools ? setMemoDateState : undefined}
           onSaved={(saved) => {
             setCreatedId(saved.id);
             if (saved.updatedAt) setUpdatedLabel(formatNoteUpdated(saved.updatedAt, Date.now()));

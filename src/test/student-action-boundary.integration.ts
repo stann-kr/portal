@@ -214,51 +214,65 @@ test("피드백 삭제·조회는 과제 대상과 학생 ownership을 보존한
   assert.equal((await db.select().from(feedbacks)).length, 0);
 });
 
-test("수업 메모는 관리자만 읽고 쓰며, 노트 메모의 학생은 노트에서 정한다", { concurrency: false }, async (context) => {
+test("개인 노트의 날짜 메모는 같은 행을 쓰고 이전 메모 합치기는 관리자만 한다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("admin-1", "admin"));
   await seedProfile(db, "admin-1", "admin");
   await seedProfile(db, "student-1");
   await seedProfile(db, "student-2");
+  const day = new Date("2026-12-17T00:00:00Z");
   await db.insert(privateNotes).values([
-    { id: "note-1", studentId: "student-1", authorId: "admin-1", title: "1회차", contentHtml: "<p>x</p>" },
-    { id: "note-trash", studentId: "student-1", authorId: "admin-1", title: "지움", contentHtml: "<p>x</p>", deletedAt: new Date(), deletedById: "admin-1" },
+    { id: "note-1", studentId: "student-1", authorId: "admin-1", title: "1회차", noteDate: day, contentHtml: "<p>x</p>" },
+    { id: "note-trash", studentId: "student-1", authorId: "admin-1", title: "지움", noteDate: day, contentHtml: "<p>x</p>", deletedAt: new Date(), deletedById: "admin-1" },
+    { id: "other-note", studentId: "student-2", authorId: "admin-1", title: "다른 학생", noteDate: day, contentHtml: "<p>x</p>" },
   ]);
+  await db.insert(instructorMemos).values({
+    id: "legacy-memo", studentId: "student-1", noteId: "note-1", contentHtml: "<p>이전 기록</p>", updatedById: "admin-1",
+  });
+  const date = "2026-12-17";
+  const legacy = { kind: "note", noteId: "note-1" } as const;
+  const shared = { kind: "date", studentId: "student-1", date } as const;
+  const noteContext = { noteId: "note-1", groupId: null };
+  const scoped = { ...shared, noteContext };
+  const save = (scope: Parameters<typeof memoActions.saveInstructorMemoAction>[0], baseVersion = 0) =>
+    memoActions.saveInstructorMemoAction(scope, { contentHtml: "<p>손목 긴장</p>", baseVersion });
+  const { getMemoDayNotes } = await import("@/lib/actions/lesson-notes");
 
-  assert.deepEqual(await memoActions.getInstructorMemo({ kind: "note", noteId: "note-1" }), {
-    memoId: null, contentHtml: "", version: 0, updatedAt: null,
-  });
-  const saved = await memoActions.saveInstructorMemoAction({ kind: "note", noteId: "note-1" }, {
-    contentHtml: '<p>손목 긴장<script>alert(1)</script></p>',
-    baseVersion: 0,
-  });
+  assert.equal((await save(legacy, 1)).ok, false);
+  assert.equal((await save({ ...scoped, studentId: "student-2" })).ok, false);
+  assert.equal((await save({ ...scoped, date: "2026-12-18" })).ok, false);
+  assert.equal((await save({ ...scoped, noteContext: { ...noteContext, noteId: "note-trash" } })).ok, false);
+  const saved = await save(scoped);
   assert.equal(saved.ok, true, JSON.stringify(saved));
-  const [row] = await db.select().from(instructorMemos).where(eq(instructorMemos.noteId, "note-1"));
-  assert.equal(row?.studentId, "student-1", "노트 메모의 학생은 노트의 학생이다");
-  assert.doesNotMatch(row?.contentHtml ?? "", /script/u);
-  const studentMemo = await memoActions.saveInstructorMemoAction({ kind: "student", studentId: "student-1" }, { contentHtml: "<p>장기 과제</p>", baseVersion: 0 });
-  assert.equal(studentMemo.ok, true);
-  const stale = await memoActions.saveInstructorMemoAction({ kind: "note", noteId: "note-1" }, { contentHtml: "<p>다른 기기</p>", baseVersion: 0 });
-  assert.equal(!stale.ok && stale.conflict?.version, 1, "낡은 기준으로는 덮어쓰지 않는다");
-  assert.equal((await memoActions.getInstructorMemoRevisions({ kind: "note", noteId: "note-1" })).length, 1);
+  assert.deepEqual(await memoActions.getInstructorMemo(shared), saved.ok && saved.memo);
+  const stale = await save(shared);
+  assert.equal(!stale.ok && stale.conflict?.version, 1);
+  assert.deepEqual((await getMemoDayNotes("student-1", date))?.notes.map((note) => note.id), ["note-1"]);
+
+  const merge = { ...noteContext, studentId: "student-1", date, baseVersion: 1 };
+  assert.equal((await memoActions.mergeLegacyNoteMemoAction({ ...merge, studentId: "student-2" })).ok, false);
+  assert.equal((await memoActions.mergeLegacyNoteMemoAction({ ...merge, baseVersion: 0 })).ok, false);
+  const merged = await memoActions.mergeLegacyNoteMemoAction(merge);
+  assert.equal(merged.ok && merged.memo.version, 2);
+  assert.equal(merged.ok && merged.memo.memoId, saved.ok && saved.memo.memoId);
+  assert.match(merged.ok ? merged.memo.contentHtml : "", /손목 긴장.*이전 수업 메모 · 1회차.*이전 기록/u);
+  const duplicate = await memoActions.mergeLegacyNoteMemoAction({ ...merge, baseVersion: 2 });
+  assert.match(duplicate.ok ? "" : duplicate.error, /이미 합쳐진/u);
   assert.equal((await db.select().from(instructorMemoRevisions)).length, 2);
+  assert.equal((await memoActions.getInstructorMemo(legacy))?.contentHtml, "<p>이전 기록</p>");
 
-  // 휴지통 노트·없는 노트·학생이 아닌 대상에는 메모를 붙이지 않는다.
-  assert.equal(await memoActions.getInstructorMemo({ kind: "note", noteId: "note-trash" }), null);
-  assert.equal((await memoActions.saveInstructorMemoAction({ kind: "note", noteId: "missing" }, { contentHtml: "<p>x</p>", baseVersion: 0 })).ok, false);
-  await assert.rejects(memoActions.getInstructorMemo({ kind: "student", studentId: "admin-1" }), /Student not found/);
-
-  // 학생은 자기 노트·자기 학생 메모라도 읽거나 쓸 수 없다.
   activeSession = createSession("student-1", "student");
-  await assert.rejects(memoActions.getInstructorMemo({ kind: "note", noteId: "note-1" }), /Admin only|Unauthorized/);
-  await assert.rejects(memoActions.getInstructorMemo({ kind: "student", studentId: "student-1" }), /Admin only|Unauthorized/);
-  await assert.rejects(memoActions.getInstructorMemoRevisions({ kind: "note", noteId: "note-1" }), /Admin only|Unauthorized/);
-  await assert.rejects(
-    memoActions.saveInstructorMemoAction({ kind: "student", studentId: "student-1" }, { contentHtml: "<p>덮어쓰기</p>", baseVersion: 1 }),
-    /Admin only|Unauthorized/,
-  );
-  const [kept] = await db.select().from(instructorMemos).where(eq(instructorMemos.studentId, "student-1")).orderBy(instructorMemos.noteId);
-  assert.equal(kept?.contentHtml, "<p>장기 과제</p>");
+  await assert.rejects(memoActions.getNoteMemoHead("note-1"), /Admin only|Unauthorized/);
+  await assert.rejects(memoActions.getInstructorMemo(legacy), /Admin only|Unauthorized/);
+  await assert.rejects(save(scoped, 2), /Admin only|Unauthorized/);
+  await assert.rejects(getMemoDayNotes("student-1", date), /Admin only|Unauthorized/);
+  await assert.rejects(memoActions.mergeLegacyNoteMemoAction(merge), /Admin only|Unauthorized/);
+  activeSession = createSession("admin-1", "admin");
+  await db.update(privateNotes).set({ noteDate: new Date("2026-12-18T00:00:00Z"), version: 2 }).where(eq(privateNotes.id, "note-1"));
+  assert.equal((await memoActions.getNoteMemoHead("note-1"))?.date, "2026-12-18");
+  assert.equal((await save(scoped, 2)).ok, false);
+  assert.equal((await memoActions.getInstructorMemo(shared))?.version, 2);
 });
+
 
 test("날짜별 메모는 노트 없이 학생·날짜마다 하나이고, 학생 메모·노트 메모와 섞이지 않으며 관리자만 읽고 쓴다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("admin-1", "admin"));

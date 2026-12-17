@@ -1,3 +1,4 @@
+import { validNoteMemoDate } from "@/lib/note-memo-date";
 /**
  * @file src/app/(app)/dashboard/admin/students/[id]/page.tsx
  * @description 학생 상세 페이지 (Admin 전용) — RSC 탭 통합 뷰(AdminStudentDetail·Assignments·Digging·Qna 보드).
@@ -214,6 +215,7 @@ export default async function StudentDetailPage({
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{
+    memoDate?: string | string[];
     tab?: string;
     qnaStatus?: string | string[];
     qnaQuery?: string | string[];
@@ -291,9 +293,10 @@ export default async function StudentDetailPage({
   const name = student.displayName?.trim() || student.email;
   // 날짜별 메모(노트 없이 날짜마다, 관리자만): 오늘 메모와 남긴 날짜 목록, 레슨 있던 날 몇 개.
   const memoToday = kstTodayKey(referenceTime);
+  const initialMemoDate = validNoteMemoDate(rawSearchParams.memoDate) ?? memoToday;
   const datedMemos = activeTab === "overview" && studentMemo
     ? await Promise.all([
-        getInstructorMemo({ kind: "date", studentId, date: memoToday }),
+        getInstructorMemo({ kind: "date", studentId, date: initialMemoDate }),
         getDatedInstructorMemos(studentId),
       ])
     : null;
@@ -375,11 +378,13 @@ export default async function StudentDetailPage({
 
       {activeTab === "overview" && datedMemos?.[0] ? (
         <DatedInstructorMemos
+          key={`${studentId}:${initialMemoDate}`}
           studentId={studentId}
           studentName={name}
           actorId={session.user.id!}
           today={memoToday}
           initialMemo={datedMemos[0]}
+          initialDate={initialMemoDate}
           initialList={datedMemos[1]}
           lessonDates={lessonMemoDates}
         />
