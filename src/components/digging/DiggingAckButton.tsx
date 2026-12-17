@@ -9,12 +9,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { ErrorText } from "@/components/ui/error-text";
+import { KEY_CLASS } from "@/components/ui/plate";
 import { ackDiggingDay, unackDiggingDay } from "@/lib/actions/digging-feedback";
 import { cn } from "@/lib/utils";
 
-/** 업무함·과제 상세의 확인 버튼과 같은 채운 키(휴대폰은 누르는 곳 44px). */
+/** 업무함·과제 상세의 확인 버튼과 같은 채운 키(판 키 톤, ui/plate.ts). 휴대폰은 누르는 곳 44px. */
 export const DIGGING_ACK_KEY_CLASS =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-muted px-3 text-ui font-medium text-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:h-8";
+  `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-ui font-medium ${KEY_CLASS} transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:h-8`;
 
 export function DiggingAckButton({
   studentId,
