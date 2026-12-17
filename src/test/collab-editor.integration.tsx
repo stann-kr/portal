@@ -629,9 +629,11 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
     data: { isAdmin: true },
   } as const;
   const operations: string[] = [];
+  let deliverLateGuide = () => {};
 
   function Shell() {
     const [screen, setScreen] = React.useState({ path: notePath, version: 2 });
+    const [lateGuide, setLateGuide] = React.useState(false);
     React.useEffect(() => {
       navigateRoute = (href, replace) => {
         operations.push(replace ? "replace" : "push");
@@ -640,6 +642,7 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
         setScreen({ path: window.location.pathname, version: 2 });
       };
       refreshRoute = () => setScreen((previous) => ({ ...previous, version: previous.version + 1 }));
+      deliverLateGuide = () => setLateGuide(true);
     }, []);
     return <>
       <NavigationProgress />
@@ -647,6 +650,7 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
       <PaneHost className="app-content" enabled workTabsEnabled actorId={actorId} pathname={screen.path}>
         {screen.path === notePath ? <RouteEntry route={{ ...route, readAt: screen.version, data: { ...route.data, note: { ...note, version: screen.version } } }} />
           : screen.path === guidePath ? <RouteEntry route={guide} /> : <p role="alert">화면을 찾을 수 없습니다</p>}
+        {lateGuide && screen.path === notePath ? <RouteEntry route={{ ...guide, readAt: 1 }} /> : null}
       </PaneHost>
       <RouteAutoRefresh minGapMs={0} />
     </>;
@@ -681,6 +685,9 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
   assert.equal(providerSeen.size, 1);
   assert.equal(body.value, "보존할 한글 입력");
   await act(async () => testRouter.refresh());
+  await act(async () => deliverLateGuide());
+  assert.equal(device.container.querySelector(".work-tabs-desktop [aria-current='page']")?.textContent, "편집하는 노트");
+  assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
   assert.equal(bodyOf(device), body);
   assert.equal(providerSeen.size, 1);
   await act(async () => testRouter.push("/dashboard/guide/missing"));
