@@ -156,6 +156,10 @@ mock.module("next/navigation", { namedExports: {
     if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) throw error;
   },
 } });
+mock.module("@/lib/actions/noteReferences", { namedExports: {
+  listNoteReferences: async () => ({ status: "ok", data: { rows: [], next: null } }),
+  readNoteReference: async () => ({ status: "denied" }),
+} });
 // Browser/provider loading is exercised separately; this boundary exposes v3's HTML media API.
 const HtmlMediaBoundary = React.forwardRef<HTMLVideoElement, ReactPlayerProps>((props, ref) => (
   <video ref={ref} src={props.src} controls={props.controls} data-playing={props.playing ? "true" : "false"} onLoadedMetadata={props.onLoadedMetadata} onCanPlay={props.onCanPlay} onPlay={props.onPlay} onPause={props.onPause} onError={props.onError} />
@@ -6833,6 +6837,39 @@ test("digging board deletes a track at once and the undo toast puts it back at t
   await settle();
   assert.equal(restored.length, 1);
   assert.deepEqual(titles(), ["Intro", "Peak"], "원래 자리로 돌아온다");
+});
+
+test("좁은 화면의 상단 막대에서 주 노트로 돌아오고 다른 경로에는 지난 노트의 안내가 남지 않는다", async (context) => {
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  browser.happyDOM.setURL("https://portal.test/dashboard/admin/students/qa-student/notes/new");
+  const shell = (groupId: string | null, notes = true) => (
+    <AppSidebar role="admin" displayName="Stann" ownerId="admin-1" canDeleteAccount={false} pendingPage={null}>
+      {notes ? <NoteReferenceButton
+        source={{ kind: "new", studentId: "qa-student", groupId }}
+        scopeKey={groupId ?? "personal"}
+      /> : <div>업무함 본문</div>}
+    </AppSidebar>
+  );
+  const root = await render(context, shell(null));
+  const heading = () => browser.document.getElementById("note-reference-heading");
+  const primary = () => browser.document.querySelector(".pane-primary");
+  await press("옆에 열기");
+  assert.ok(primary()?.hasAttribute("inert"));
+  assert.equal(browser.document.activeElement, heading());
+  const topBarReturn = browser.document.querySelector("header button");
+  assert.ok(topBarReturn instanceof browser.HTMLButtonElement);
+  assert.equal(topBarReturn.textContent?.trim(), "편집 노트 보기");
+  await act(async () => topBarReturn.click());
+  assert.equal(primary()?.hasAttribute("inert"), false);
+  assert.equal(browser.document.activeElement?.textContent?.trim(), "옆 노트 보기");
+  assert.equal(browser.document.activeElement?.getAttribute("aria-expanded"), "false");
+
+  await press("옆 노트 보기");
+  await act(async () => root.render(shell("qa-group")));
+  assert.match(browser.document.body.textContent ?? "", /노트의 저장 위치가 바뀌어 지난 노트를 닫았습니다/u);
+  browser.happyDOM.setURL("https://portal.test/dashboard/admin?section=work");
+  await act(async () => root.render(shell(null, false)));
+  assert.doesNotMatch(browser.document.body.textContent ?? "", /노트의 저장 위치가 바뀌어 지난 노트를 닫았습니다/u);
 });
 
 test("왼쪽 아이콘 레일 접기: 같은 버튼으로 초점을 유지하며 전환하고, 툴팁(Esc)·업무 건수·가이드 숨김·모바일 서랍 분리를 지킨다", async (context) => {

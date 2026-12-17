@@ -27,12 +27,13 @@ type OpenReference = {
   request: PaneRequest;
   result: PaneResult | null;
   page: NoteReferencePage | null;
+  snapshot: NoteReferenceSnapshot | null;
 };
 
 export type PaneState = {
   reference: OpenReference | null;
   selected: "primary" | "reference";
-  notice: string | null;
+  notice: { owner: string; message: string } | null;
 };
 
 export const INITIAL_PANE_STATE: PaneState = { reference: null, selected: "primary", notice: null };
@@ -63,22 +64,32 @@ export function paneReducer(state: PaneState, event: PaneEvent): PaneState {
       return {
         notice: null,
         selected: "reference",
-        reference: { binding: event.binding, sequence: event.sequence, requestSource: event.binding.source, request: { kind: "list", cursor: null }, result: null, page: null },
+        reference: {
+          binding: event.binding, sequence: event.sequence, requestSource: event.binding.source,
+          request: { kind: "list", cursor: null }, result: null, page: null, snapshot: null,
+        },
       };
     case "source":
       if (!reference || reference.binding.owner !== event.binding.owner) return state;
-      if (reference.binding.scopeKey !== event.binding.scopeKey) return { ...INITIAL_PANE_STATE, notice: SCOPE_CHANGED };
-      if (isPrimary(event.binding.source, reference.request)) return { ...INITIAL_PANE_STATE, notice: SAME_NOTE };
+      if (reference.binding.scopeKey !== event.binding.scopeKey) {
+        return { ...INITIAL_PANE_STATE, notice: { owner: event.binding.owner, message: SCOPE_CHANGED } };
+      }
+      if (isPrimary(event.binding.source, reference.request)) {
+        return { ...INITIAL_PANE_STATE, notice: { owner: event.binding.owner, message: SAME_NOTE } };
+      }
       return { ...state, reference: { ...reference, binding: event.binding } };
     case "unmount":
-      return reference?.binding.owner === event.owner ? INITIAL_PANE_STATE : state;
+      if (reference?.binding.owner === event.owner) return INITIAL_PANE_STATE;
+      return state.notice?.owner === event.owner ? { ...state, notice: null } : state;
     case "close":
       return INITIAL_PANE_STATE;
     case "select":
       return reference && state.selected !== event.selected ? { ...state, selected: event.selected } : state;
     case "request":
       if (!reference) return state;
-      if (isPrimary(reference.binding.source, event.request)) return { ...state, notice: SAME_NOTE };
+      if (isPrimary(reference.binding.source, event.request)) {
+        return { ...state, notice: { owner: reference.binding.owner, message: SAME_NOTE } };
+      }
       return {
         ...state,
         notice: null,
@@ -89,6 +100,7 @@ export function paneReducer(state: PaneState, event: PaneEvent): PaneState {
           requestSource: reference.binding.source,
           result: null,
           page: event.request.kind === "list" && event.request.cursor ? reference.page : null,
+          snapshot: event.request.kind === "read" && reference.snapshot?.id === event.request.noteId ? reference.snapshot : null,
         },
       };
     case "settle": {
@@ -98,7 +110,8 @@ export function paneReducer(state: PaneState, event: PaneEvent): PaneState {
         const result = event.result.page;
         page = { ...result, rows: [...(page?.rows ?? []), ...result.rows] };
       }
-      return { ...state, reference: { ...reference, result: event.result, page } };
+      const snapshot = event.result.kind === "read" ? event.result.snapshot : event.result.kind === "error" ? reference.snapshot : null;
+      return { ...state, reference: { ...reference, result: event.result, page, snapshot } };
     }
   }
 }

@@ -16,7 +16,7 @@ test("already open reference takes focus without a new request, primary note can
   assert.strictEqual(reopened.reference, reading.reference);
   const duplicate = paneReducer(reopened, request("note-a", 4));
   assert.strictEqual(duplicate.reference, reading.reference);
-  assert.equal(duplicate.notice, "지금 편집 중인 노트입니다.");
+  assert.equal(duplicate.notice?.message, "지금 편집 중인 노트입니다.");
 });
 
 test("late responses cannot overwrite a newer request or reopen a closed pane", () => {
@@ -47,8 +47,30 @@ test("draft first save preserves attachment, but changing storage scope or becom
   assert.deepEqual(refreshed.reference?.requestSource, { kind: "note", noteId: "now-saved" });
   const group = paneReducer(reading, { type: "source", binding: { ...draft, scopeKey: "new:student:group" } });
   assert.equal(group.reference, null);
-  assert.match(group.notice ?? "", /저장 위치/u);
+  assert.match(group.notice?.message ?? "", /저장 위치/u);
+  assert.strictEqual(paneReducer(group, { type: "unmount", owner: source.owner }), group);
+  assert.equal(paneReducer(group, { type: "unmount", owner: draft.owner }).notice, null);
   const same = paneReducer(reading, { type: "source", binding: { ...draft, source: { kind: "note", noteId: "previous" } } });
   assert.equal(same.reference, null);
-  assert.match(same.notice ?? "", /편집 중인 노트/u);
+  assert.match(same.notice?.message ?? "", /편집 중인 노트/u);
+  assert.equal(paneReducer(same, { type: "unmount", owner: draft.owner }).notice, null);
+});
+
+test("refresh retains a snapshot during loading and network errors, but clears it on denial or replacement", () => {
+  const snapshot = {
+    id: "previous", title: "지난 노트", studentName: null, noteDate: null, contentHtml: "<p>본문</p>",
+    createdAt: new Date(0), updatedAt: new Date(0),
+  };
+  const loaded = paneReducer(paneReducer(open(), request("previous", 2)), {
+    type: "settle", sequence: 2, result: { kind: "read", snapshot },
+  });
+  const refreshing = paneReducer(loaded, request("previous", 3));
+  assert.strictEqual(refreshing.reference?.snapshot, snapshot);
+  const networkError = paneReducer(refreshing, settle(3));
+  assert.strictEqual(networkError.reference?.snapshot, snapshot);
+  const denied = paneReducer(paneReducer(networkError, request("previous", 4)), {
+    type: "settle", sequence: 4, result: { kind: "denied" },
+  });
+  assert.equal(denied.reference?.snapshot, null);
+  assert.equal(paneReducer(networkError, request("another", 5)).reference?.snapshot, null);
 });

@@ -61,6 +61,7 @@ async function resolveReferenceScope(source: NoteReferenceSource) {
       studentReadOnly: privateNotes.studentReadOnly,
     }).from(privateNotes).where(and(eq(privateNotes.id, source.noteId), isNull(privateNotes.deletedAt))).limit(1);
     if (!note || !await readNoteAccess(context, actor, note)) return null;
+    if (!note.groupId && !await findStudentTarget(note.studentId)) return null;
     scope = note;
   } else if (source.kind === "new" && validId(source.studentId) && (source.groupId === null || validId(source.groupId))) {
     if (!await findStudentTarget(source.studentId)) return null;
@@ -82,9 +83,11 @@ async function resolveReferenceScope(source: NoteReferenceSource) {
     filter: and(
       isNull(privateNotes.deletedAt),
       isNull(privateNotes.groupId),
+      eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS),
+      eq(profiles.role, "student"),
       scope.id ? ne(privateNotes.id, scope.id) : undefined,
       memberIds
-        ? and(inArray(privateNotes.studentId, memberIds), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS), eq(profiles.role, "student"))
+        ? inArray(privateNotes.studentId, memberIds)
         : eq(privateNotes.studentId, scope.studentId),
     ),
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { Columns2 } from "lucide-react";
 import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { REFERENCE_PANE_ID } from "@/components/app-shell/panes/PaneHeader";
@@ -28,19 +28,19 @@ export function NoteReferenceButton({ source, scopeKey }: { source: NoteReferenc
   useLayoutEffect(() => () => unmount?.(owner), [unmount, owner]);
 
   if (!open) return null;
-  const expanded = controls.activeOwner === owner;
+  const attached = controls.activeOwner === owner;
   return (
     <Button
       type="button"
       size="sm"
       variant="outline"
       className="min-h-11 scroll-mt-[calc(var(--app-topbar-height)+0.75rem)] md:fine-hover:min-h-8"
-      aria-expanded={expanded}
-      aria-controls={expanded ? REFERENCE_PANE_ID : undefined}
+      aria-expanded={attached && controls.referenceVisible}
+      aria-controls={attached ? REFERENCE_PANE_ID : undefined}
       onClick={(event) => open({ owner, scopeKey, source }, event.currentTarget)}
     >
       <Columns2 className="size-4" aria-hidden="true" />
-      {expanded ? "옆 노트 보기" : "옆에 열기"}
+      {attached ? "옆 노트 보기" : "옆에 열기"}
     </Button>
   );
 }
@@ -51,13 +51,14 @@ export function NoteReferencePicker({ page, pending, onChoose, onMore }: {
   onChoose: (noteId: string) => void;
   onMore: () => void;
 }) {
+  const [requestedMore, setRequestedMore] = useState(false);
   if (!page) return null;
   if (!page.rows.length) return <p className="text-ui text-muted-foreground" role="status">열 수 있는 지난 개인 노트가 없습니다.</p>;
   return (
     <>
       <ul className="rows-alt">
         {page.rows.map((row) => (
-          <li key={row.id} className="even:bg-row">
+          <li key={row.id}>
             <button
               type="button"
               className={cn(PRESS_ROW_CLASS, "grid min-h-11 w-full min-w-0 gap-1 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}
@@ -71,9 +72,13 @@ export function NoteReferencePicker({ page, pending, onChoose, onMore }: {
           </li>
         ))}
       </ul>
-      {page.next ? (
-        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onMore} className="mt-3 min-h-11 md:fine-hover:min-h-8">
-          더 보기
+      {page.next || requestedMore ? (
+        <Button type="button" variant="outline" size="sm" aria-disabled={pending || !page.next} onClick={() => {
+          if (pending || !page.next) return;
+          setRequestedMore(true);
+          onMore();
+        }} className="mt-3 min-h-11 aria-disabled:opacity-50 md:fine-hover:min-h-8">
+          {page.next ? "더 보기" : "마지막 노트까지 표시됨"}
         </Button>
       ) : null}
     </>

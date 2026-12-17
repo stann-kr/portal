@@ -94,7 +94,7 @@
 }
 
 /* Below 57.5rem even the 4rem rail cannot leave 53.5rem for the panes. */
-@media (57.5rem <= width <= 64rem) {
+@media (width >= 57.5rem) {
   .pane-host[data-pane-layout="reference"] .pane-fold-key {
     display: inline-flex;
     margin-top: 0.5rem;

@@ -6,6 +6,7 @@ import type { PaneBinding } from "./pane-state";
 type PaneControls = {
   split: boolean;
   activeOwner: string | null;
+  referenceVisible: boolean;
   open: (binding: PaneBinding, trigger: HTMLButtonElement) => void;
   update: (binding: PaneBinding) => void;
   unmount: (owner: string) => void;

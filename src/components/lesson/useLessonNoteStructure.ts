@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
+import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { lessonTargetEditor } from "./lesson-insert";
 import { EMPTY_LESSON_STRUCTURE, readLessonStructure, type LessonStructure } from "./lesson-structure";
 
@@ -26,11 +27,14 @@ const readNoEditor = () => null;
 
 /** 화면의 노트 편집기(수업 도구가 세트 구조를 넣을 곳). 아직 없거나 읽기 전용이면 null. */
 export function useLessonNoteEditor(rootRef: RefObject<HTMLElement | null>): Editor | null {
+  const panes = usePaneControls();
+  const primaryHidden = panes?.referenceVisible && !panes.split;
   const subscribe = useCallback((onChange: () => void) => {
     const root = rootRef.current;
-    return root ? subscribeNoteEditor(root, onChange) : () => {};
-  }, [rootRef]);
-  const read = useCallback(() => rootRef.current ? lessonTargetEditor(rootRef.current, "note") : null, [rootRef]);
+    return root && !primaryHidden ? subscribeNoteEditor(root, onChange) : () => {};
+  }, [rootRef, primaryHidden]);
+  // 바깥 칸의 표시 전환 뒤에도 같은 루트에서 편집기를 다시 읽는다.
+  const read = useCallback(() => !primaryHidden && rootRef.current ? lessonTargetEditor(rootRef.current, "note") : null, [rootRef, primaryHidden]);
   return useSyncExternalStore(subscribe, read, readNoEditor);
 }
 

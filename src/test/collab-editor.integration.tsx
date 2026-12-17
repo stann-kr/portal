@@ -120,7 +120,10 @@ const referenceNote = {
 mock.module("@/lib/actions/noteReferences", {
   namedExports: {
     listNoteReferences: async () => ({ status: "ok", data: { rows: [referenceNote], next: null } }),
-    readNoteReference: async () => ({ status: "ok", data: { ...referenceNote, contentHtml: "<p>저장된 지난 수업 본문</p>" } }),
+    readNoteReference: async () => ({
+      status: "ok",
+      data: { ...referenceNote, contentHtml: '<p>저장된 지난 수업 본문</p><script>void 0</script><img src="/icons/apple-touch-icon.png" alt="수업 이미지" onerror="void 0">' },
+    }),
   },
 });
 
@@ -490,11 +493,31 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
   const { default: StarterKit } = await import("@tiptap/starter-kit");
   const note = { id: "note-with-reference", title: "오늘 노트", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
   let foldRequests = 0;
+  let setWide: (wide: boolean) => void = () => {};
+  const originalResizeObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) {
+      if (!target.matches(".pane-breakpoint")) return;
+      setWide = (wide) => {
+        target.style.display = wide ? "block" : "none";
+        this.notify();
+      };
+      setWide(false);
+    }
+    disconnect() {}
+  } });
+  cleanup.push(() => {
+    if (originalResizeObserver) Object.defineProperty(globalThis, "ResizeObserver", originalResizeObserver);
+    else Reflect.deleteProperty(globalThis, "ResizeObserver");
+  });
+  env.browserWindow.happyDOM.setViewport({ width: 1440, height: 900 });
   seedHeads.set(note.id, note);
   const device = await env.mount(
     <PaneHost className="app-content" enabled onFoldSidebar={() => { foldRequests += 1; }}>
       <NoteLessonFrame noteId={note.id} actorId="student-1" instructor={{ studentId: "student-1", memo: { groupId: null, members: [], legacyMemo: null } }}>
-        {() => <>
+        {(toolsButton) => <>
+          {toolsButton("sm")}
           <NoteReferenceButton source={{ kind: "note", noteId: note.id }} scopeKey={note.id} />
           <NoteEditorForm actorId="student-1" note={note} action={async (_previous, formData) => ({
             success: true, note: { ...note, title: String(formData.get("title")), contentHtml: String(formData.get("contentHtml")), version: 2 },
@@ -524,8 +547,12 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
   await waitUntil(() => device.container.textContent?.includes("저장된 지난 수업 본문") === true, 4000, "저장본 본문");
   const pane = device.container.querySelector<HTMLElement>("#note-reference-pane");
   assert.ok(pane);
+  const heading = pane.querySelector("h2");
+  assert.equal(document.activeElement, heading);
   assert.ok(device.container.querySelector(".pane-primary[hidden][inert]"));
   assert.equal(pane.querySelector("[contenteditable]"), null);
+  assert.ok(pane.querySelector("img[alt='수업 이미지']"));
+  assert.equal(pane.querySelector("script, img[onerror]"), null);
   assert.strictEqual(bodyOf(device), originalBody);
   assert.equal(foldRequests, 0, "저장본을 여는 동작은 메뉴를 접지 않는다");
   const foldKey = pane.querySelector<HTMLButtonElement>(".pane-fold-key");
@@ -539,11 +566,34 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
     target.dispatchEvent(event);
     return event.defaultPrevented;
   };
+  await act(async () => pane.querySelector<HTMLButtonElement>('button[aria-label="편집 노트 보기"]')?.click());
+  assert.equal(document.activeElement, trigger);
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  await act(async () => {
+    trigger.click();
+    setWide(true);
+  });
+  assert.equal(device.container.querySelector(".pane-host")?.getAttribute("data-pane-layout"), "split");
+  assert.equal(device.container.querySelector(".pane-primary")?.hasAttribute("inert"), false);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(document.activeElement, heading);
+
+  const toolsKey = device.container.querySelector<HTMLButtonElement>("[data-lesson-tools-toggle]");
+  assert.ok(toolsKey);
+  const originalPreference = document.cookie;
+  await act(async () => toolsKey.click());
+  assert.ok(device.container.querySelector("aside[role='dialog'][aria-modal='true']"));
+  const closeTools = device.container.querySelector<HTMLButtonElement>('button[aria-label="수업 도구 닫기"]');
+  assert.ok(closeTools);
+  await act(async () => closeTools.click());
+  assert.equal(device.container.querySelector("aside[role='dialog']"), null);
+  assert.equal(document.cookie, originalPreference);
+
   for (const code of ["KeyN", "KeyF", "KeyM", "KeyT", "KeyR", "KeyP"]) {
-    assert.equal(sendShortcut(pane.querySelector("h2")!, code), false, code);
+    assert.ok(heading);
+    assert.equal(sendShortcut(heading, code), false, code);
   }
   assert.equal(editor.getText(), "수업 본문");
-  await act(async () => pane.querySelector<HTMLButtonElement>('button[aria-label="편집 노트 보기"]')?.click());
   await act(async () => {
     assert.equal(sendShortcut(originalBody, "KeyN"), true);
   });
@@ -552,6 +602,7 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
   await act(async () => trigger.click());
   await act(async () => pane.querySelector<HTMLButtonElement>('button[aria-label="지난 노트 닫기"]')?.click());
   assert.equal(device.container.querySelector("#note-reference-pane"), null);
+  assert.equal(document.activeElement, trigger);
   assert.strictEqual(bodyOf(device), originalBody);
   assert.strictEqual(mountedDocs[0], originalDoc);
   assert.equal(editorMounts, 1);
@@ -566,6 +617,42 @@ test("지난 저장본을 열고 닫아도 주 편집기·입력·undo·room이 
 // ---------------------------------------------------------------------------
 // 1. 두 기기 수렴 + 저장 담당 한 명 + 충돌 재시도
 // ---------------------------------------------------------------------------
+
+test("보조 칸을 읽는 동안 주 노트가 다시 렌더되어도 복귀하면 수업 도구가 같은 편집기를 찾는다", async (context) => {
+  const cleanup: (() => void)[] = [];
+  context.after(() => cleanup.forEach((dispose) => dispose()));
+  const env = setupBrowser(context);
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { NoteReferenceButton } = await import("@/components/notes/NoteReferencePicker");
+  const { useLessonNoteEditor } = await import("@/components/lesson/useLessonNoteStructure");
+  const { Editor } = await import("@tiptap/core");
+  const { default: StarterKit } = await import("@tiptap/starter-kit");
+  let observed: InstanceType<typeof Editor> | null = null;
+  let renderAfterSave: () => void = () => {};
+  function PrimaryNote() {
+    const root = React.useRef<HTMLDivElement>(null);
+    const editor = useLessonNoteEditor(root);
+    const [, saved] = React.useReducer((version: number) => version + 1, 1);
+    React.useLayoutEffect(() => {
+      observed = editor;
+      renderAfterSave = saved;
+    });
+    return <div ref={root}>
+      <NoteReferenceButton source={{ kind: "note", noteId: "primary" }} scopeKey="primary" />
+      <div data-lesson-target="note"><div data-real-editor="" /></div>
+    </div>;
+  }
+  const device = await env.mount(<PaneHost className="app-content" enabled><PrimaryNote /></PaneHost>);
+  const editor = new Editor({ element: device.container.querySelector<HTMLElement>("[data-real-editor]")!, extensions: [StarterKit], content: "<p>수업 본문</p>" });
+  cleanup.push(() => editor.destroy());
+  await waitUntil(() => observed === editor, 1000, "수업 도구에 편집기가 연결되어야 합니다.");
+  await act(async () => device.container.querySelector<HTMLButtonElement>("button")!.click());
+  assert.ok(device.container.querySelector(".pane-primary[hidden]"));
+  await act(async () => renderAfterSave());
+  assert.equal(observed, null, "가려진 노트가 다시 렌더되면 편집기를 찾지 않는다");
+  await act(async () => device.container.querySelector<HTMLButtonElement>('button[aria-label="편집 노트 보기"]')!.click());
+  await waitUntil(() => observed === editor, 1000, "복귀하자마자 같은 편집기가 다시 연결되어야 합니다.");
+});
 
 type SaveCall = { device: "A" | "B"; data: Record<string, FormDataEntryValue> };
 

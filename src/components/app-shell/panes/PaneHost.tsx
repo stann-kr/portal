@@ -99,9 +99,10 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
     dispatch({ type: "unmount", owner });
   }, []);
   const activeOwner = reference?.binding.owner ?? null;
+  const referenceVisible = split || compactReference;
   const controls = useMemo(
-    () => enabled ? { activeOwner, split, open, update, unmount } : null,
-    [enabled, activeOwner, split, open, update, unmount],
+    () => enabled ? { activeOwner, split, referenceVisible, open, update, unmount } : null,
+    [enabled, activeOwner, split, referenceVisible, open, update, unmount],
   );
 
   const showPrimary = useCallback(() => {
@@ -162,12 +163,12 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
   }, [enabled, loadedRequest]);
 
   const failure = reference?.result?.kind;
-  const snapshot = reference?.result?.kind === "read" ? reference.result.snapshot : null;
+  const snapshot = reference?.snapshot;
 
   return (
     <PaneControlsContext.Provider value={controls}>
       <div ref={host} className={className}>
-        {state.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{state.notice}</p> : null}
+        {state.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{state.notice.message}</p> : null}
         <div className="pane-host" data-pane-layout={layout}>
           {enabled ? (
             <div className="pane-width-probe" aria-hidden="true">

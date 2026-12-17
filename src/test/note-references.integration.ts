@@ -110,3 +110,17 @@ test("group scope contains current members' personal notes and checks draft memb
   await activeDb.delete(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, "a"));
   assert.deepEqual(await actions.listNoteReferences(draft), denied);
 });
+
+test("an existing personal note loses reference access when its student is archived or is no longer a student", async (t) => {
+  await setup(t);
+  assert.equal((await actions.listNoteReferences(personal)).status, "ok");
+  assert.equal((await actions.readNoteReference(personal, "past-10")).status, "ok");
+
+  await activeDb.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: date }).where(eq(profiles.id, "a"));
+  assert.deepEqual(await actions.listNoteReferences(personal), denied);
+  assert.deepEqual(await actions.readNoteReference(personal, "past-10"), denied);
+
+  await activeDb.update(profiles).set({ accountStatus: "ACTIVE", archivedAt: null, role: "admin" }).where(eq(profiles.id, "a"));
+  assert.deepEqual(await actions.listNoteReferences(personal), denied);
+  assert.deepEqual(await actions.readNoteReference(personal, "past-10"), denied);
+});
