@@ -93,7 +93,7 @@ mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: Edit
 mock.module("next/link", { defaultExport: MockLink });
 let refreshCount = 0;
 let refreshRoute = () => {};
-let navigateRoute = (_href: string, _replace: boolean) => {};
+let navigateRoute: (href: string, replace: boolean) => void = () => {};
 const testRouter = {
   push: (href: string) => navigateRoute(href, false),
   refresh: () => { refreshCount += 1; refreshRoute(); },

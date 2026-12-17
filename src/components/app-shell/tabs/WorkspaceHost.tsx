@@ -30,6 +30,11 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
   const serial = useRef(0);
   const identities = useRef(new Map<string, TabId>());
   const focusTarget = useRef<string | null>(null);
+  const claimFocus = useCallback((id: TabId) => {
+    if (focusTarget.current !== id) return false;
+    focusTarget.current = null;
+    return true;
+  }, []);
   const current = useRef({ state, actorId, enabled });
   const requested = useRef<string | null>(null);
   const closingPath = useRef<string | null>(null);
@@ -167,7 +172,7 @@ export function useWorkspace({ enabled, actorId, pathname, afterComposition, com
   };
 
   return {
-    active, state, capacityBlocked: atCapacity && capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close, notice, intercept, titleChanged, focusTarget,
+    active, state, capacityBlocked: atCapacity && capacityPath !== null && sameWorkPath(pathname, capacityPath), register: enabled ? register : null, surfaceId, select, close, notice, intercept, titleChanged, claimFocus,
     preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) =>
       (request.intent === "route" || request.intent === "notification" || request.intent === "traverse" || request.intent === "drafts" && !request.draftKey) &&
       Boolean(ownsReference(active)),
@@ -195,7 +200,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   const active = workspace.active?.id;
   const currentId = useRef<TabId | undefined>(active);
   const lastFocus = useRef(new Map<TabId, HTMLElement>());
-  const { focusTarget, surfaceId } = workspace;
+  const { claimFocus, surfaceId } = workspace;
   const activeTitle = workspace.active?.title;
   const activePath = workspace.active?.entry.pathname;
   useEffect(() => {
@@ -216,15 +221,14 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
     if (active) {
       window.scrollTo(0, saved?.window ?? 0);
       primary.current?.scrollTo(0, saved?.pane ?? 0);
-      if (focusTarget.current === active) {
-        focusTarget.current = null;
+      if (claimFocus(active)) {
         const previous = lastFocus.current.get(active);
         const surface = document.getElementById(`${surfaceId}-${active}`);
         const focus = previous?.isConnected && !previous.closest("[hidden], [inert]") ? previous : surface;
         focus?.focus({ preventScroll: true });
       }
     }
-  }, [active, focusTarget, primary, surfaceId]);
+  }, [active, claimFocus, primary, surfaceId]);
   const rememberFocus = useCallback((id: TabId, element: HTMLElement) => { lastFocus.current.set(id, element); }, []);
   useEffect(() => {
     const ids = new Set(workspace.state.tabs.map((tab) => tab.id));
