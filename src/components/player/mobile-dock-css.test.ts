@@ -111,6 +111,7 @@ test("넓은 화면 왼쪽 레일 폭은 --app-sidebar-width 하나로 사이드
   assert.match(panel, /md:left-\[calc\(var\(--app-sidebar-width\)\+env\(safe-area-inset-left\)\)\]/u);
 
   const frame = read("src/components/notes/NoteLessonFrame.tsx");
-  assert.match(frame, /"--lesson-panel-width":\s*desktopFolded \? "0px" : "340px"/u);
+  assert.match(frame, /"--lesson-panel-width":\s*desktopFolded \|\| paneSplit \? "0px" : "340px"/u,
+    "수업 도구가 접혔거나 분할에서 서랍으로 열리면 녹음 칸은 수업 도구 폭을 빼지 않는다");
   assert.match(frame, /xl:pr-\[calc\(1\.25rem\+var\(--lesson-panel-width\)\)\]/u);
 });
