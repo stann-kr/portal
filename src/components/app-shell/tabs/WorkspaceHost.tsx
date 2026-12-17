@@ -9,7 +9,7 @@ import { clampPaneRatio, type workPaneRatioBounds } from "../panes/pane-session"
 import { deferPaneNavigation, replayPaneNavigation, type PaneLeaveCheck, type PaneLeaveRequest } from "../panes/pane-navigation";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { RouteEntryContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
-import { TabLocationContext } from "./tab-location";
+import { TabLocationContext, useWorkRefresh } from "./tab-location";
 import { GUIDE_ROOT, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, workResource, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
 import { WorkTabBar } from "./WorkTabBar";
 
@@ -151,10 +151,23 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
     return release;
   }, [secondaryId, splitEnabled]);
 
+  // A close, permission change, or split change can free space while the same
+  // server entry is still mounted behind the capacity message.
+  useLayoutEffect(() => {
+    const pending = pendingParking.current;
+    if (pending && sameWorkPath(pathname, pending.entry.pathname)) register(pending.entry, pending.token);
+  }, [pathname, register, state.tabs, pair]);
+
   const unavailable = useCallback((pathname: string) => {
     const { enabled, state, onClose } = current.current;
     if (!enabled) return;
     setFailedPath(pathname);
+    if (pendingParking.current && sameWorkPath(pendingParking.current.entry.pathname, pathname)) {
+      pendingParking.current = null;
+      setCapacityPath(null);
+      setParkingOptions([]);
+      setNotice(null);
+    }
     const resource = workResource(pathname);
     if (resource === "guide") {
       failedGuidePath.current = pathname;
@@ -236,6 +249,12 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
     }
     const source = request.scope ?? request.trigger?.closest<HTMLElement>("[data-work-surface]")?.dataset.workSurface;
     const sourceTab = source ? state.tabs.find((tab) => tab.id === source) : active;
+    const rememberSource = (targetPath: string) => {
+      if (!sourceTab || !source) return;
+      const origin = { tabId: sourceTab.id, path: targetPath };
+      requestedSource.current = origin;
+      setSourcePreview(origin);
+    };
     const existing = current.current.state.tabs.find((tab) => tab.resource === resource);
     if (!existing && current.current.state.tabs.length >= OPEN_TAB_LIMIT) {
       setNotice(CAPACITY);
@@ -253,15 +272,13 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
       if (request.intent === "notification" && url.hash && url.href === window.location.href) {
         window.dispatchEvent(new Event("portal:work-anchor"));
       } else {
-        select(existing.id, followAnchor || recoverGuide ? url.pathname + url.search + url.hash : undefined);
+        const target = followAnchor || recoverGuide ? url.pathname + url.search + url.hash : existing.href;
+        if (!pair?.includes(existing.id)) rememberSource(new URL(target, url.origin).pathname);
+        select(existing.id, target);
       }
       return true;
     }
-    if (source?.startsWith("work-")) {
-      const origin = { tabId: source as TabId, path: url.pathname };
-      requestedSource.current = origin;
-      setSourcePreview(origin);
-    }
+    rememberSource(url.pathname);
     if (composing()) {
       afterComposition(() => replayPaneNavigation(() => pushInApp(url.pathname + url.search + url.hash)));
       return true;
@@ -296,6 +313,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
   const launchBeside = (href: string, wide: boolean) => {
     const existing = state.tabs.find((tab) => tab.resource === workResource(new URL(href, window.location.origin).pathname));
     if (existing) { openBeside(existing.id, wide); return; }
+    if (state.tabs.length >= OPEN_TAB_LIMIT) { setNotice(CAPACITY); return; }
     afterComposition(() => {
       if (active && wide) splitLaunch.current = { from: active.id, href };
       pushInApp(href);
@@ -360,6 +378,8 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   const ratio = clampPaneRatio(preferredRatio, splitBounds);
   const splitScrolls = useRef(new Map<TabId, number>());
   const currentId = useRef<TabId | undefined>(active);
+  const isCurrentSurface = useCallback((id: TabId, pathname: string) =>
+    currentId.current === id && sameWorkPath(window.location.pathname, pathname), []);
   const lastFocus = useRef(new Map<TabId, HTMLElement>());
   const { claimFocus, surfaceId } = workspace;
   const activeTitle = workspace.active?.title;
@@ -454,7 +474,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
           <WorkSurface key={tab.id} id={workspace.surfaceId} tab={tab} active={active === tab.id}
             entry={tab.entry}
             visible={active === tab.id || (position !== undefined && pendingPosition !== position)} position={position}
-            currentId={currentId} focusSurface={focusSurface} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback}
+            isCurrentSurface={isCurrentSurface} focusSurface={focusSurface} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback}
             captureScroll={captureScroll} />
         ) : <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title} hidden />;
         })}
@@ -466,7 +486,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   );
 }
 
-const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible, position, currentId, register, rename, fallback, rememberFocus, focusSurface, captureScroll }: {
+const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible, position, isCurrentSurface, register, rename, fallback, rememberFocus, focusSurface, captureScroll }: {
   id: string;
   rememberFocus: (id: TabId, element: HTMLElement) => void;
   tab: WorkTab<WorkRoute>;
@@ -476,7 +496,7 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
   position?: "left" | "right";
   focusSurface: (id: TabId) => void;
   captureScroll: (id: TabId, top: number) => void;
-  currentId: { current: TabId | undefined };
+  isCurrentSurface: (id: TabId, pathname: string) => boolean;
   register: (check: PaneLeaveCheck) => () => void;
   rename: (id: string, title: string) => void;
   fallback?: ReactNode;
@@ -503,10 +523,11 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
     observer.observe(node, { childList: true, subtree: true });
     return () => { observer.disconnect(); window.removeEventListener("portal:work-anchor", showAnchor); };
   }, [active, entry.kind, tab.href]);
-  const isCurrent = useCallback(() => currentId.current === tabId && sameWorkPath(window.location.pathname, pathname), [currentId, tabId, pathname]);
+  const isCurrent = useCallback(() => isCurrentSurface(tabId, pathname), [isCurrentSurface, tabId, pathname]);
+  const requestRefresh = useWorkRefresh(active, isCurrent);
   const renameTab = useCallback((title: string) => rename(tabId, title), [rename, tabId]);
-  const location = useMemo(() => ({ tabId, href: tab.href, active, visible, isCurrent, rename: renameTab }),
-    [active, visible, isCurrent, renameTab, tab.href, tabId]);
+  const location = useMemo(() => ({ tabId, href: tab.href, active, visible, isCurrent, requestRefresh, rename: renameTab }),
+    [active, visible, isCurrent, requestRefresh, renameTab, tab.href, tabId]);
   const guards = useMemo(() => ({ side: tabId, register }), [register, tabId]);
   return (
     <section ref={region} id={`${id}-${tabId}`} aria-label={tab.title} hidden={!visible} inert={!visible} className="work-tab-screen" tabIndex={-1}

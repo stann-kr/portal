@@ -187,7 +187,9 @@ export function InstructorLessonPanel({
   // 구간 찍기: 시작 시각과 원래 대상(노트·메모 범위)을 함께 고정해, 접거나 초점을 옮겨도 비밀 메모 구간이 다른 곳에 들어가지 않게 한다.
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null);
 
-  const foreground = useTabLocation()?.active ?? true;
+  const tab = useTabLocation();
+  const active = tab?.active ?? true;
+  const foreground = tab?.visible ?? active;
   const panelVisible = foreground && (isXl ? !desktopFolded : open);
   const drawerActive = foreground && !isXl && open;
   const panes = usePaneControls();
@@ -456,6 +458,7 @@ export function InstructorLessonPanel({
   });
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
+      if (!active) return;
       const root = noteContainerRef.current;
       if (!(event.target instanceof Node) || !root?.contains(event.target) || root.closest("[inert]")) return;
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
@@ -476,7 +479,7 @@ export function InstructorLessonPanel({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, [noteContainerRef]);
+  }, [active, noteContainerRef]);
 
   const clock = timer.started ? (
     <span role="timer" aria-label="믹스 시간" className="inline-flex items-center gap-1.5 font-mono tabular-nums">

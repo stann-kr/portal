@@ -59,15 +59,13 @@ export function registerTab<T>(state: Tabs<T>, route: Omit<WorkTab<T>, "visited"
   };
 }
 
-export function tabHistory(tab: Pick<WorkTab<unknown>, "history" | "href"> | undefined, href: string, index?: number, replace = false) {
+export function tabHistory(tab: Pick<WorkTab<unknown>, "history" | "href"> | undefined, href: string, index?: number) {
   const previous = tab?.history;
   if (!previous) return { hrefs: [href], index: 0 };
   if (index !== undefined && previous.hrefs[index] === href) return { ...previous, index };
   if (tab?.href === href) return previous;
-  const hrefs = replace ? [...previous.hrefs] : previous.hrefs.slice(0, previous.index + 1);
-  if (replace) hrefs[previous.index] = href;
-  else hrefs.push(href);
-  return { hrefs: hrefs.slice(-32), index: replace ? previous.index : Math.min(hrefs.length - 1, 31) };
+  const hrefs = [...previous.hrefs.slice(0, previous.index + 1), href].slice(-32);
+  return { hrefs, index: hrefs.length - 1 };
 }
 
 export function pinTab<T>(state: Tabs<T>, id: string): Tabs<T> {

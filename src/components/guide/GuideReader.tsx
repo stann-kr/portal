@@ -66,6 +66,7 @@ export function GuideReader({
 }) {
   const tab = useTabLocation();
   const active = tab?.active ?? true;
+  const visible = tab?.visible ?? active;
   const hash = tab?.href.split("#")[1];
   const lastFocus = useRef<{ html: string; hash: string } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,7 +76,7 @@ export function GuideReader({
   const [selection, setSelection] = useState<SelectionAnchor | null>(null);
   const [panelAnchor, setPanelAnchor] = useState<QnaGuideAnchorInput | null>(null);
   const [noteDraft, setNoteDraft] = useState<GuideNoteQuoteDraft | null>(null);
-  if (!active && noteDraft) setNoteDraft(null);
+  if (!visible && noteDraft) setNoteDraft(null);
   const selecting = canAsk || canQuote;
   const [formBusy, setFormBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,14 +115,14 @@ export function GuideReader({
   }, [byBlock]);
 
   useLayoutEffect(() => {
-    if (!active) return;
+    if (!visible) return;
     measure();
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measure());
     observer.observe(container);
     return () => observer.disconnect();
-  }, [active, measure, page.contentHtml]);
+  }, [visible, measure, page.contentHtml]);
 
   // 주소의 #블록식별자(Q&A에서 돌아온 경우)로 그 블록을 보이고 잠시 표시한다.
   useEffect(() => {
@@ -152,7 +153,7 @@ export function GuideReader({
 
   // 본문 안에서 고른 구간을 질문 위치(학생)와 노트 인용(학생·관리자)으로 잡는다.
   useEffect(() => {
-    if (!active || !selecting) return;
+    if (!visible || !selecting) return;
     let frame = 0;
     const read = () => {
       frame = 0;
@@ -195,7 +196,7 @@ export function GuideReader({
       document.removeEventListener("selectionchange", schedule);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [active, canAsk, canQuote, selecting]);
+  }, [visible, canAsk, canQuote, selecting]);
 
   useEffect(() => {
     if (!active || !openMarker) return;
@@ -343,7 +344,7 @@ export function GuideReader({
         </section>
       ) : null}
 
-      {canQuote && active ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
+      {canQuote && visible ? <GuideNoteQuoteDialog draft={noteDraft} isAdmin={isAdmin} onClose={() => setNoteDraft(null)} /> : null}
 
       {canAsk ? (
         <SlidePanel

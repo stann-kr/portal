@@ -91,6 +91,18 @@ MockLink.displayName = "MockLink";
 mock.module("@radix-ui/react-use-layout-effect", { namedExports: { useLayoutEffect: React.useLayoutEffect } });
 mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: EditorStub, createFullEditorExtensions } });
 mock.module("next/link", { defaultExport: MockLink });
+// happy-dom has no IndexedDB. Keep the application persistence and parking code,
+// and supply the transaction completion at the storage boundary.
+mock.module("y-indexeddb", { namedExports: { IndexeddbPersistence: class {
+  whenSynced = Promise.resolve();
+  db = { transaction() {
+    const transaction = document.createElement("div");
+    return Object.assign(transaction, { objectStore: () => ({ add: () => {
+      queueMicrotask(() => transaction.dispatchEvent(new Event("complete")));
+    } }) });
+  } };
+  async destroy() {}
+} } });
 let refreshCount = 0;
 let refreshRoute = () => {};
 let navigateRoute: (href: string, replace: boolean) => void = () => {};
@@ -2259,4 +2271,81 @@ test("저장 담당이 아닌 기기의 날짜 변경은 계속 필기해도 저
   assert.equal(calls.length, 1);
   assert.equal(calls[0]?.device, saver === 0 ? "A" : "B");
   assert.equal(calls[0]?.data.noteDate, "2026-12-18");
+});
+
+test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그아웃 전에 확인한다", async (context) => {
+  const { browserWindow, mount } = setupBrowser(context);
+  const indexedDb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: {} });
+  context.after(() => {
+    if (indexedDb) Object.defineProperty(globalThis, "indexedDB", indexedDb);
+    else Reflect.deleteProperty(globalThis, "indexedDB");
+  });
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { NoteMountBudget, NoteMountBudgetContext } = await import("@/components/app-shell/tabs/note-mount-budget");
+  const budget = new NoteMountBudget();
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const { useCollabFormDraft } = await import("@/lib/collab/client/useCollabFormDraft");
+  const { default: StarterKit } = await import("@tiptap/starter-kit");
+  type Draft = ReturnType<typeof useCollabFormDraft<{ attachment: string }>>;
+  const forms = new Map<string, Draft>();
+  const actorId = "student-1";
+  const text = "테스트 오프라인 답변";
+  const first = "thread-offline";
+  let loggedOut = false;
+  context.after(() => { stalledUplink = false; tokenOffline = false; });
+  function DraftProbe({ id }: { id: string }) {
+    const draft = useCollabFormDraft({
+      room: { draftKind: "qna-reply", ownerId: actorId, scope: id },
+      ownerId: actorId,
+      fields: { attachment: "" },
+      extensions: () => [StarterKit],
+    });
+    React.useEffect(() => { forms.set(id, draft); });
+    return <p>{id}</p>;
+  }
+  function route(id: string) {
+    const pathname = `/dashboard/qna/${id}`;
+    return <PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled actorId={actorId} pathname={pathname}>
+      <RouteEntry route={{ kind: "page", actorId, pathname, readAt: 1, title: id, skeleton: "qna-thread", body: id === first ? <NoteMountBudgetContext.Provider value={budget}><DraftProbe id={id} /></NoteMountBudgetContext.Provider> : <p>다른 작업</p> }} />
+    </PaneHost>;
+  }
+  const navigate = async (id: string, device?: Device) => {
+    browserWindow.history.replaceState(null, "", `/dashboard/qna/${id}`);
+    if (device) { await device.rerender(route(id)); return device; }
+    return mount(route(id));
+  };
+  const device = await navigate(first);
+  await waitUntil(() => Boolean(forms.get(first)?.ready), 5000, "Q&A 작성본 연결");
+  const before = forms.get(first)!.collab.doc!;
+  const firstProvider = forms.get(first)!.collab.provider!;
+  context.mock.method(firstProvider, "awaitWritable", async () => false);
+  tokenOffline = true;
+  stalledUplink = true;
+  await act(async () => {
+    setFragmentText(before, text);
+    forms.get(first)?.collab.provider?.setForeground(false);
+  });
+  await waitUntil(() => Boolean(forms.get(first)?.collab.hasUnsentChanges()), 3000, "미전송 답글");
+  assert.equal(await forms.get(first)!.collab.preserveLocalDocument(), true, "IndexedDB 트랜잭션 완료를 재현해야 한다");
+  await act(async () => {
+    budget.register("second");
+    budget.foreground("second", true);
+  });
+  assert.equal(budget.read("second"), "mounted");
+  await navigate("thread-second", device);
+  await act(async () => {
+    budget.register("third");
+    budget.foreground("third", true);
+  });
+  await waitUntil(() => budget.read("third") !== "waiting", 8000, "세 번째 작성본의 예산 판정");
+  await act(async () => {
+    const logout = () => { loggedOut = true; };
+    if (!deferPaneNavigation("logout", logout)) logout();
+  });
+  assert.equal(loggedOut, false, "오프라인 답글이 있는 상태에서 즉시 로그아웃할 수 없다");
+  assert.ok(paneButton("저장하고 로그아웃"));
+  assert.equal(forms.get(first)?.collab.doc, before, "미전송 답글의 provider와 초안을 유지한다");
+  assert.equal(budget.read("third"), "blocked", "이미 보이는 문서와 미전송 문서는 해제할 수 없다");
 });

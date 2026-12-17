@@ -123,7 +123,9 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     }
   };
   useLayoutEffect(() => {
-    parkRef.current = async () => await save() || await collab.preserveLocalDocument();
+    // Logout clears this account's local data. Keep the provider and its leave
+    // check until all input has reached the room.
+    parkRef.current = async () => await save() && !collab.hasUnsentChanges();
   });
   usePaneLeaveCheck(tab && key ? {
     kind: "draft",

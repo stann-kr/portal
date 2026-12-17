@@ -3,12 +3,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, MoreHorizontal, Pin, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
-import type { WorkPair } from "./tab-state";
+import { workResource, type WorkPair } from "./tab-state";
 
 export type WorkTabLabel = { id: string; title: string; resource: string; pinned?: boolean; parked?: boolean; history?: { hrefs: string[]; index: number } };
 const launchers = [
@@ -46,6 +45,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const nav = useRef<HTMLElement>(null);
   const drag = useRef<string | null>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
+  const composing = useRef(false);
+  const pendingChoice = useRef<(() => void) | null>(null);
   const history = tabs.find((tab) => tab.id === active)?.history;
   useEffect(() => {
     nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -60,6 +61,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
     setListOpen(false);
     setQuery("");
     setPicker(mode);
+  };
+  const choose = (run: () => void) => {
+    const finish = () => { setPicker(null); run(); };
+    if (composing.current) pendingChoice.current = finish;
+    else finish();
   };
   const onKeys = (event: KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing || !(event.target instanceof HTMLElement)) return;
@@ -96,7 +102,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
           aria-controls={`${id}-${tab.id}`} title={tab.title}
           className={cn(PRESS_ROW_CLASS, "min-h-11 min-w-0 flex-1 px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", tab.id === active && "font-semibold")}
           onClick={(event) => { if (mobile) setListOpen(false); select(tab.id, event.detail === 0); }}>
-          {tab.pinned ? <Pin className="size-3.5 shrink-0" aria-label="고정" /> : <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+          {tab.pinned ? <><Pin className="size-3.5 shrink-0" aria-hidden="true" /><span className="sr-only">고정됨</span></> : <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="truncate">{tab.title}</span>
           {tab.parked ? <span className="shrink-0 text-xs text-secondary-foreground">대기</span> : null}
           {position && canSplit ? <span className="shrink-0 text-xs text-secondary-foreground">{position}</span> : null}
@@ -107,10 +113,10 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className="portal-menu z-50 min-w-44 bg-surface-elevated p-1 shadow-floating" align="end" sideOffset={4}>
-              {splitEnabled ? <Menu.Item className={menuItem} onSelect={() => {
+              {splitEnabled && (canSplit || tab.id !== active) ? <Menu.Item className={menuItem} onSelect={() => {
                 if (tab.id === active) showPicker("beside");
                 else { if (mobile) setListOpen(false); beside(tab.id); }
-              }}>{canSplit ? "옆에 열기" : "새 탭으로 열기"}</Menu.Item> : null}
+              }}>{canSplit ? "옆에 열기" : "이 작업으로 전환"}</Menu.Item> : null}
               {splitEnabled && position ? <>
                 <Menu.Item className={menuItem} onSelect={swap}>칸 위치 바꾸기</Menu.Item>
                 <Menu.Item className={menuItem} onSelect={stopSplit}>한 화면으로</Menu.Item>
@@ -159,11 +165,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   );
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
-  const shortcuts = launchers.filter(({ title, href }) => matches(title) && (picker !== "beside" || !tabs.some((tab) => tab.history?.hrefs[0]?.split(/[?#]/u)[0] === href)));
+  const shortcuts = launchers.filter(({ title, href }) => matches(title) && !tabs.some((tab) => tab.resource === workResource(href)));
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (
     <>
-      <div className="work-bar bg-sidebar">
+      {tabs.length ? <div className="work-bar bg-sidebar">
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
         <button type="button" aria-label="탭 안 앞으로" className={iconKey} disabled={!history || history.index + 1 >= history.hrefs.length} onClick={() => travel(1)}><ChevronRight className="size-5" aria-hidden="true" /></button>
         <nav ref={nav} aria-label="열린 작업" onKeyDown={onKeys} className="work-tabs-desktop bg-sidebar">{items(false)}</nav>
@@ -176,9 +182,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
             showPicker(canSplit || onFoldForSplit ? "beside" : "new", event.currentTarget);
           }
         }}>{pair ? "한 화면으로" : canSplit ? "나란히" : onFoldForSplit ? "메뉴 접고 나란히 보기" : "작업 선택"}</button> : null}
-      </div>
-      {mobileSlot ? createPortal(mobile, mobileSlot) : mobile}
-      <Dialog.Root open={picker !== null} onOpenChange={(visible) => { if (!visible) setPicker(null); }}>
+      </div> : null}
+      {tabs.length ? (mobileSlot === undefined ? mobile : mobileSlot ? createPortal(mobile, mobileSlot) : null) : null}
+      <Dialog.Root open={picker !== null && tabs.length > 0} onOpenChange={(visible) => {
+        if (!visible) { pendingChoice.current = null; composing.current = false; setPicker(null); }
+      }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim" />
           <Dialog.Content aria-describedby={undefined} className="work-picker fixed z-50 flex max-h-[75dvh] flex-col gap-2 overflow-auto bg-sidebar p-3 shadow-floating"
@@ -190,19 +198,21 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
               <Dialog.Title className="px-2 font-semibold">{picker === "beside" ? "옆에 열 작업" : "새 작업 탭"}</Dialog.Title>
               <Dialog.Close aria-label="작업 선택 닫기" className={iconKey}><X className="size-5" aria-hidden="true" /></Dialog.Close>
             </div>
-            <input type="search" aria-label="작업 검색" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-11 bg-background px-3 text-base focus-visible:outline-ring" />
+            <input type="search" aria-label="작업 검색" value={query} onChange={(event) => setQuery(event.target.value)}
+              onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => {
+                composing.current = false;
+                const finish = pendingChoice.current;
+                pendingChoice.current = null;
+                finish?.();
+              }} className="min-h-11 bg-background px-3 text-base focus-visible:outline-ring" />
             <div>
-              {choices.map((tab) => <button type="button" key={tab.id} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => {
+              {choices.map((tab) => <button type="button" key={tab.id} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => choose(() => {
                 if (picker === "beside") beside(tab.id); else select(tab.id, true);
-                setPicker(null);
-              }}>{tab.title}</button>)}
-              {shortcuts.map(({ title, href }) => <Link key={href} href={href} data-work-launch={picker === "new" ? "" : undefined} className={cn(PRESS_ROW_CLASS, "min-h-11 px-3")} onClick={(event) => {
-                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.shiftKey || event.ctrlKey || event.altKey) return;
-                event.preventDefault(); setPicker(null); open(href, picker === "beside");
-              }}>{title} 열기</Link>)}
-              {closed.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => {
-                setPicker(null); open(href, false);
-              }}>{title} 다시 열기</button>)}
+              })}>{tab.title}</button>)}
+              {shortcuts.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
+                onClick={() => choose(() => open(href, picker === "beside"))}>{title} 열기</button>)}
+              {closed.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
+                onClick={() => choose(() => open(href, false))}>{title} 다시 열기</button>)}
               {!choices.length && !shortcuts.length && !closed.length ? <p role="status" className="px-3 py-2 text-ui">선택할 작업이 없습니다.</p> : null}
             </div>
           </Dialog.Content>

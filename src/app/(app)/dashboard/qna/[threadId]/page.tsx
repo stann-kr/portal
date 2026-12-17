@@ -5,7 +5,10 @@
 export const dynamic = "force-dynamic";
 
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
+import Link from "next/link";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
+import { buttonClassName } from "@/components/ui/button";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getOpenQnaQueue, getQnaThreadIncludingTrash } from "@/lib/actions/qna";
@@ -17,6 +20,7 @@ import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh"
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import type { QnaStatus } from "@/db/schema";
 import { safeReturnPath } from "@/lib/safe-return-path";
+import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 
 type QnaReply = NonNullable<Awaited<ReturnType<typeof getQnaThreadIncludingTrash>>>["replies"][number];
 
@@ -38,7 +42,16 @@ export default async function QnaThreadPage({
   const renderedAt = new Date().getTime();
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
   const thread = await getQnaThreadIncludingTrash(threadId);
-  if (!thread) redirect("/dashboard/qna");
+  if (!thread) {
+    if (!isWorkTabsEnabled(session.user.role)) redirect("/dashboard/qna");
+    return <DiscussionFrame question>
+      <WorkRouteUnavailable />
+      <div className="grid justify-items-start gap-3">
+        <h1 className="text-xl font-semibold tracking-title">대화를 찾을 수 없습니다</h1>
+        <Link href={returnTo} className={buttonClassName({ variant: "outline" })}>목록으로</Link>
+      </div>
+    </DiscussionFrame>;
+  }
 
   const isAdmin = session.user.role === "admin";
   const status = thread.status as QnaStatus;

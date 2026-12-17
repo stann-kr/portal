@@ -204,7 +204,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
       .finally(() => setLoadingMore(false));
   };
   const currentCat = categories.find((c) => c.slug === activeCategory);
-  const returnTo = `/community?boardType=${activeTab}&category=${encodeURIComponent(activeCategory)}`;
+  const returnTo = communitySearchHref({ boardType: activeTab, category: activeCategory, query: "" });
   const trashHref = `/community/trash?returnTo=${encodeURIComponent(returnTo)}`;
   const searchReturnTo = search
     ? communitySearchHref({ boardType: activeTab, category: activeCategory, query: search.query, scope: search.scope })
@@ -225,7 +225,8 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
     setActiveCategory(nextCategory);
     const url = new URL(tabHref ?? window.location.href, window.location.origin);
     url.searchParams.set("boardType", nextTab);
-    if (nextCategory) url.searchParams.set("category", nextCategory);
+    if (nextTab === "GENERAL" && nextCategory) url.searchParams.set("category", nextCategory);
+    else url.searchParams.delete("category");
     const href = `${url.pathname}${url.search}${url.hash}`;
     if (tabHref) router.push(href);
     else window.history.pushState({}, "", href);
