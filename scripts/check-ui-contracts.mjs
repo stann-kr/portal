@@ -38,9 +38,18 @@ const forbiddenPatterns = [
 for (const file of tsxFiles) {
   const text = await readFile(file, "utf8");
   const path = repoPath(file);
-  if (/^src\/components\/(?:app-shell\/panes\/|notes\/NoteReference)/u.test(path) &&
-    /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
+  const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/NoteReference|lesson\/DateMemoPane)/u.test(path);
+  if (auxiliaryPaneFile && /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
     failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);
+  }
+  if (auxiliaryPaneFile && /\.refresh\s*\(/u.test(text)) {
+    failures.push(`${path}: a reference pane must not refresh the app route`);
+  }
+  if (path.endsWith("/PaneDivider.tsx") && ![
+    'role="separator"', 'aria-label="편집 노트 너비"', "tabIndex={0}",
+    "aria-valuemin=", "aria-valuemax=", "aria-valuenow=", "ArrowLeft", "ArrowRight", "Home", "End",
+  ].every((token) => text.includes(token))) {
+    failures.push(`${path}: the divider needs a focusable named separator with its keyboard range`);
   }
   for (const match of text.matchAll(/<main\b/gu)) {
     mainOwners.push(`${repoPath(file)}:${findLine(text, match.index ?? 0)}`);

@@ -1,3 +1,4 @@
+import { guardAppNavigation } from "./panes/pane-navigation";
 import {
   BookOpen,
   BookOpenText,
@@ -285,10 +286,12 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
 export function navigateWithinPage(href: string): boolean {
   const target = new URL(href, window.location.href);
   if (target.pathname !== window.location.pathname) return false;
-  if (`${target.pathname}${target.search}` !== `${window.location.pathname}${window.location.search}`) {
-    window.history.pushState(window.history.state, "", `${target.pathname}${target.search}${target.hash}`);
-  }
-  window.dispatchEvent(new window.PopStateEvent("popstate", { state: window.history.state }));
+  guardAppNavigation(href, () => {
+    if (`${target.pathname}${target.search}` !== `${window.location.pathname}${window.location.search}`) {
+      window.history.pushState(window.history.state, "", `${target.pathname}${target.search}${target.hash}`);
+    }
+    window.dispatchEvent(new window.PopStateEvent("popstate", { state: window.history.state }));
+  });
   return true;
 }
 

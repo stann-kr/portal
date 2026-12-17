@@ -11,6 +11,7 @@ import { NoteEditorForm } from "./NoteEditorForm";
 import { NoteLessonFrame, type NoteInstructorTools } from "./NoteLessonFrame";
 import { formatNoteUpdated } from "./note-display";
 import { NoteReferenceButton } from "./NoteReferencePicker";
+import { NoteDateMemoButton } from "./NoteDateMemoButton";
 
 /**
  * 노트 문서 편집 화면(NoteDoc·MobileNoteDoc 보드). 넓은 화면은 위치·저장 상태·변경 이력·더 보기 줄을,
@@ -77,7 +78,13 @@ export function NoteDocEditor({
             authorName,
             updatedLabel,
             header: <>
-              {canOpenReference ? <div><NoteReferenceButton source={{ kind: "note", noteId: note.id }} scopeKey={note.id} /></div> : null}
+              {canOpenReference ? (
+                <div className="flex flex-wrap gap-2">
+                  <NoteReferenceButton source={{ kind: "note", noteId: note.id }} scopeKey={note.id} />
+                  {instructor ? <NoteDateMemoButton config={{ ...instructor.memo, dateState: memoDateState }}
+                    studentId={instructor.studentId} noteId={note.id} /> : null}
+                </div>
+              ) : null}
               {groupShareLine ? <NoteGroupShareLine>{groupShareLine}</NoteGroupShareLine> : null}
             </>,
             renderExtraProperties: studentViews && studentViews.length > 0

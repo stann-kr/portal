@@ -4,12 +4,31 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
+import { DateMemoPane, type DateMemoBinding, type DateMemoTarget } from "@/components/lesson/DateMemoPane";
+import { pushInApp } from "../NavigationProgress";
+import { readPaneRatio, writePaneRatio } from "../panel-preferences";
 import { NoteReferencePicker } from "@/components/notes/NoteReferencePicker";
 import { NoteReferencePane } from "@/components/notes/NoteReferencePane";
 import { listNoteReferences, readNoteReference, type NoteReferenceSource } from "@/lib/actions/noteReferences";
 import { PaneHeader, REFERENCE_HEADING_ID, REFERENCE_PANE_ID } from "./PaneHeader";
 import { PaneControlsContext } from "./pane-controls";
 import { INITIAL_PANE_STATE, paneReducer, type PaneBinding, type PaneRequest, type PaneResult } from "./pane-state";
+
+import { PaneDivider } from "./PaneDivider";
+import { PaneLeavePanel } from "./PaneLeavePanel";
+import { PaneGuards } from "./pane-guards";
+import { deferPaneNavigation, replayPaneNavigation, type PaneSide } from "./pane-navigation";
+import { clampPaneRatio, INITIAL_PRIMARY_RATIO, loadMemoPaneSession, paneRatioBounds, writeMemoPaneSession, type MemoPaneSession } from "./pane-session";
+import { usePaneNavigation } from "./usePaneNavigation";
+
+type OpenMemo = { binding: DateMemoBinding; target: DateMemoTarget };
+
+function matchesMemoBinding(memo: OpenMemo, binding: DateMemoBinding) {
+  const sameDraft = memo.binding.instance === binding.instance && "newNoteStudentId" in memo.binding.context;
+  return memo.binding.context.groupId === binding.context.groupId &&
+    (memo.binding.anchor === binding.anchor || sameDraft) &&
+    (!memo.target.studentId || binding.members.some((member) => member.studentId === memo.target.studentId));
+}
 
 const REFERENCE_RECHECK_AFTER_MS = 10 * 60 * 1000;
 
@@ -22,10 +41,11 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
+  actorId?: string;
   onCompactReference?: (back: (() => void) | null) => void;
   onFoldSidebar?: () => void;
   children: ReactNode;
@@ -37,25 +57,85 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const composing = useRef(false);
-  const deferredOpen = useRef<{ binding: PaneBinding; button: HTMLButtonElement } | null>(null);
+  const deferredOpen = useRef<{ owner?: string; run: () => void } | null>(null);
   const nextSequence = useRef(0);
   const queuedFocus = useRef<"primary" | "reference" | null>(null);
   const [wide, setWide] = useState(false);
+  const [bounds, setBounds] = useState(() => paneRatioBounds(0, 16));
+  const [preferredRatio, setPreferredRatio] = useState(INITIAL_PRIMARY_RATIO);
+  const ratio = clampPaneRatio(preferredRatio, bounds);
+  const commitRatio = (value: number) => {
+    setPreferredRatio(value);
+    writePaneRatio(value);
+  };
+
+  const [memo, setMemo] = useState<OpenMemo | null>(null);
+  const [binding, setBinding] = useState<DateMemoBinding | null>(null);
+  const [memoSelected, setMemoSelected] = useState(false);
+  const [recovery, setRecovery] = useState<MemoPaneSession | null>(null);
+  const attachedMemo = memo && binding && matchesMemoBinding(memo, binding) ? binding : null;
+
+  useEffect(() => {
+    if (!actorId) return;
+    if (!enabled) {
+      writeMemoPaneSession(null);
+      return;
+    }
+    const read = () => setRecovery(loadMemoPaneSession(actorId));
+    const frame = requestAnimationFrame(read);
+    return () => cancelAnimationFrame(frame);
+  }, [enabled, actorId]);
+  const dismissRecovery = useCallback(() => {
+    setRecovery(null);
+    writeMemoPaneSession(null);
+  }, []);
+  const bindMemo = useCallback((next: DateMemoBinding) => {
+    setBinding(next);
+    setMemo((current) => current && current.binding !== next && matchesMemoBinding(current, next) ? { ...current, binding: next } : current);
+    return () => setBinding((current) => current === next ? null : current);
+  }, []);
+
+  useEffect(() => {
+    if (!actorId || !memo?.target.studentId) return;
+    writeMemoPaneSession({
+      version: 1, actorId, anchor: memo.binding.anchor, studentId: memo.target.studentId,
+      date: memo.target.date, touchedAt: Date.now(),
+    });
+  }, [actorId, memo]);
+
+  const navigation = usePaneNavigation(enabled, Boolean(memo), pushInApp);
+  const register = navigation.register;
+  const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
+  const referenceGuards = useMemo(() => enabled ? { side: "reference" as PaneSide, register } : null, [enabled, register]);
   const reference = state.reference;
-  const compactReference = Boolean(reference && !wide && state.selected === "reference");
-  const split = Boolean(reference && wide);
-  const layout = split ? "split" : compactReference ? "reference" : reference ? "primary" : "single";
+  const openPane = Boolean(reference || attachedMemo);
+  const showingReference = memo ? memoSelected : state.selected === "reference";
+  const compactReference = openPane && !wide && showingReference;
+  const split = openPane && wide;
+  const layout = split ? "split" : compactReference ? "reference" : openPane ? "primary" : "single";
 
   useLayoutEffect(() => {
     const element = host.current;
     const probe = breakpoint.current;
     if (!enabled || !element || !probe || typeof ResizeObserver === "undefined") return;
+    setPreferredRatio(readPaneRatio(INITIAL_PRIMARY_RATIO));
     // The CSS container query owns the breakpoint, including changes to the root font size.
-    const observer = new ResizeObserver(() => setWide(getComputedStyle(probe).display !== "none"));
+    const observer = new ResizeObserver(() => {
+      setWide(getComputedStyle(probe).display !== "none");
+      setBounds(paneRatioBounds(element.clientWidth, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
+    });
     observer.observe(element);
     observer.observe(probe);
     return () => observer.disconnect();
   }, [enabled]);
+
+  const afterComposition = useCallback((run: () => void, owner?: string) => {
+    if (composing.current) deferredOpen.current = { run, owner };
+    else run();
+  }, []);
+  const guardReference = useCallback((run: () => void) => {
+    if (!deferPaneNavigation("reference", run)) run();
+  }, []);
 
   const scroll = useRef({ layout: "single", top: 0 });
   useLayoutEffect(() => {
@@ -83,35 +163,95 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
     };
   }, [enabled, layout]);
 
-  const open = useCallback((binding: PaneBinding, button: HTMLButtonElement) => {
-    if (composing.current) {
-      deferredOpen.current = { binding, button };
-      return;
-    }
-    trigger.current = button;
-    queuedFocus.current = "reference";
-    dispatch({ type: "open", binding, sequence: ++nextSequence.current });
-  }, []);
-  const update = useCallback((binding: PaneBinding) => dispatch({ type: "source", binding }), []);
+  const open = useCallback((source: PaneBinding, button: HTMLButtonElement) => {
+    afterComposition(() => guardReference(() => {
+      if (!button.isConnected) return;
+      if (memo) dismissRecovery();
+      setMemo(null);
+      trigger.current = button;
+      queuedFocus.current = "reference";
+      dispatch({ type: "open", binding: source, sequence: ++nextSequence.current });
+    }), source.owner);
+  }, [afterComposition, dismissRecovery, guardReference, memo]);
+
+  const openMemo = useCallback((next: DateMemoBinding, button: HTMLButtonElement, restored?: MemoPaneSession) => {
+    const focus = () => {
+      trigger.current = button;
+      queuedFocus.current = "reference";
+      setMemoSelected(true);
+      heading.current?.focus({ preventScroll: true });
+    };
+    afterComposition(() => {
+      if (memo && attachedMemo?.owner === next.owner) { focus(); return; }
+      guardReference(() => {
+        if (!button.isConnected) return;
+        dismissRecovery();
+        dispatch({ type: "close" });
+        setMemo({
+          binding: next,
+          target: { studentId: restored?.studentId ?? (next.context.groupId ? null : next.members[0]?.studentId ?? null), date: restored?.date ?? next.date },
+        });
+        focus();
+      });
+    }, next.owner);
+  }, [afterComposition, attachedMemo, dismissRecovery, guardReference, memo]);
+  const update = useCallback((source: PaneBinding) => dispatch({ type: "source", binding: source }), []);
   const unmount = useCallback((owner: string) => {
-    if (deferredOpen.current?.binding.owner === owner) deferredOpen.current = null;
+    if (deferredOpen.current?.owner === owner) deferredOpen.current = null;
     composing.current = false;
     dispatch({ type: "unmount", owner });
   }, []);
   const activeOwner = reference?.binding.owner ?? null;
+  const memoOwner = attachedMemo?.owner ?? null;
   const referenceVisible = split || compactReference;
+  const focusMemo = useCallback((studentId: string, date: string) => {
+    if (!attachedMemo || memo?.target.studentId !== studentId || memo.target.date !== date) return false;
+    afterComposition(() => {
+      setMemoSelected(true);
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    });
+    return true;
+  }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
-    () => enabled ? { activeOwner, split, referenceVisible, open, update, unmount } : null,
-    [enabled, activeOwner, split, referenceVisible, open, update, unmount],
+    () => enabled ? { activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount],
   );
 
   const showPrimary = useCallback(() => {
+    afterComposition(() => {
+      queuedFocus.current = "primary";
+      setMemoSelected(false);
+      dispatch({ type: "select", selected: "primary" });
+    });
+  }, [afterComposition]);
+  const revealMemo = useCallback(() => {
+    afterComposition(() => setMemoSelected(true));
+  }, [afterComposition]);
+  const close = () => afterComposition(() => guardReference(() => {
     queuedFocus.current = "primary";
-    dispatch({ type: "select", selected: "primary" });
-  }, []);
-  const close = () => {
-    queuedFocus.current = "primary";
+    if (memo) dismissRecovery();
+    setMemo(null);
     dispatch({ type: "close" });
+  }));
+  const onMemoTarget = (target: DateMemoTarget) => {
+    if (!memo || (target.studentId === memo.target.studentId && target.date === memo.target.date)) return;
+    afterComposition(() => guardReference(() => setMemo({ ...memo, target })));
+  };
+  const openFullMemo = () => {
+    if (!memo?.target.studentId) return;
+    const query = new URLSearchParams({ date: memo.target.date, student: memo.target.studentId });
+    const run = () => {
+      dismissRecovery();
+      setMemo(null);
+      replayPaneNavigation(() => pushInApp(`/dashboard/admin/memos?${query}`));
+    };
+    afterComposition(() => { if (!deferPaneNavigation("route", run)) run(); });
+  };
+  const finishComposition = () => {
+    composing.current = false;
+    const deferred = deferredOpen.current;
+    deferredOpen.current = null;
+    deferred?.run();
   };
   const request = (next: PaneRequest, focusHeading = true) => {
     if (focusHeading) queuedFocus.current = "reference";
@@ -127,7 +267,10 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
     const focus = queuedFocus.current;
     queuedFocus.current = null;
     if (focus === "reference") heading.current?.focus({ preventScroll: true });
-    if (focus === "primary") trigger.current?.focus({ preventScroll: true });
+    if (focus === "primary") {
+      const button = trigger.current?.isConnected ? trigger.current : primary.current;
+      button?.focus({ preventScroll: true });
+    }
   });
 
   const pendingRequest = reference?.result ? undefined : reference?.request;
@@ -169,7 +312,19 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
     <PaneControlsContext.Provider value={controls}>
       <div ref={host} className={className}>
         {state.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{state.notice.message}</p> : null}
-        <div className="pane-host" data-pane-layout={layout}>
+        {memo && !attachedMemo ? (
+          <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
+            <span>옆 메모 작업이 열려 있습니다.</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              const original = memo.binding;
+              const groupQuery = original.context.groupId && "newNoteStudentId" in original.context ? "?space=group" : "";
+              pushInApp(original.anchor + groupQuery);
+            }}>기존 작업으로 돌아가기</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={close}>날짜 메모 닫기</Button>
+          </div>
+        ) : null}
+        <div className="pane-host" data-pane-layout={layout} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
+          onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           {enabled ? (
             <div className="pane-width-probe" aria-hidden="true">
               <div ref={breakpoint} className="pane-breakpoint" />
@@ -177,34 +332,38 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
           ) : null}
           <div
             ref={primary}
+            id="portal-primary-pane"
+            tabIndex={-1}
             className="pane-primary"
             inert={compactReference}
             hidden={compactReference}
             onFocusCapture={() => {
-              if (wide) dispatch({ type: "select", selected: "primary" });
-            }}
-            onCompositionStartCapture={() => { composing.current = true; }}
-            onCompositionEndCapture={() => {
-              composing.current = false;
-              const deferred = deferredOpen.current;
-              deferredOpen.current = null;
-              if (deferred) open(deferred.binding, deferred.button);
+              if (wide) {
+                setMemoSelected(false);
+                dispatch({ type: "select", selected: "primary" });
+              }
             }}
           >
-            <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>
+            <PaneGuards.Provider value={primaryGuards}>
+              <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>
+            </PaneGuards.Provider>
           </div>
-          {reference ? (
+          {split ? <PaneDivider ratio={ratio} bounds={bounds} onPreview={setPreferredRatio} onCommit={commitRatio} /> : null}
+          {reference || (memo && actorId) ? (
             <section
               id={REFERENCE_PANE_ID}
               aria-labelledby={REFERENCE_HEADING_ID}
               className="pane-reference bg-panel"
               onFocusCapture={() => {
-                if (wide) dispatch({ type: "select", selected: "reference" });
+                if (wide) {
+                  setMemoSelected(true);
+                  dispatch({ type: "select", selected: "reference" });
+                }
               }}
-              inert={layout === "primary"}
-              hidden={layout === "primary"}
+              inert={!referenceVisible}
+              hidden={!referenceVisible}
             >
-              <PaneHeader headingRef={heading} onBack={showPrimary} onClose={close}>
+              <PaneHeader headingRef={heading} onBack={showPrimary} onClose={close} title={memo ? "날짜 메모" : "지난 노트"}>
                 {onFoldSidebar ? (
                   <Button type="button" variant="outline" size="sm" className="pane-fold-key" onClick={() => {
                     onFoldSidebar();
@@ -213,7 +372,12 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
                     메뉴 접고 나란히 보기
                   </Button>
                 ) : null}
-                {reference.request.kind === "read" ? (
+                {attachedMemo && memo?.target.studentId ? (
+                  <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11 md:fine-hover:min-h-8" onClick={openFullMemo}>
+                    메모 화면에서 열기
+                  </Button>
+                ) : null}
+                {reference?.request.kind === "read" ? (
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => request({ kind: "list", cursor: null })} className="min-h-11 md:fine-hover:min-h-8">다른 노트</Button>
                     <Button type="button" variant="outline" size="sm" aria-disabled={!reference.result} onClick={() => {
@@ -222,6 +386,14 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
                   </div>
                 ) : null}
               </PaneHeader>
+              {memo && actorId ? (
+                <div className="pane-reference-content">
+                  <PaneGuards.Provider value={referenceGuards}>
+                    <DateMemoPane actorId={actorId} binding={memo.binding} target={memo.target} attached={Boolean(attachedMemo)}
+                      visible={referenceVisible} onTarget={onMemoTarget} reveal={revealMemo} />
+                  </PaneGuards.Provider>
+                </div>
+              ) : reference ? (
               <div className="pane-reference-content">
                 <div className="min-w-0" aria-busy={!reference.result}>
                   {reference.request.kind === "list" ? (
@@ -239,10 +411,13 @@ export function PaneHost({ className, fallback, enabled, onCompactReference, onF
                   </div>
                 ) : null}
               </div>
+              ) : null}
             </section>
           ) : null}
         </div>
       </div>
+      {navigation.decision ? <PaneLeavePanel labels={navigation.decision.labels} pending={navigation.saving} failed={navigation.failed}
+        travelled={Boolean(navigation.decision.travelled)} cancel={navigation.cancel} onConfirm={() => void navigation.confirm()} /> : null}
     </PaneControlsContext.Provider>
   );
 }

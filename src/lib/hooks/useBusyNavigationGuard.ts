@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 
-export function useBusyNavigationGuard(locked: boolean): void {
+export function useBusyNavigationGuard(locked: boolean, scoped = false): void {
   useEffect(() => {
     if (!locked) return;
 
@@ -21,11 +21,11 @@ export function useBusyNavigationGuard(locked: boolean): void {
       event.returnValue = "";
     };
 
-    document.addEventListener("click", preventLinkNavigation, true);
+    if (!scoped) document.addEventListener("click", preventLinkNavigation, true);
     window.addEventListener("beforeunload", preventUnload);
     return () => {
       document.removeEventListener("click", preventLinkNavigation, true);
       window.removeEventListener("beforeunload", preventUnload);
     };
-  }, [locked]);
+  }, [locked, scoped]);
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { guardAppNavigation } from "./panes/pane-navigation";
 import { isProgressNavigationClick } from "./navigation-progress";
 
 const START_EVENT = "portal:navigation-start";
@@ -17,12 +18,14 @@ let appRouterPush: ((href: string) => void) | null = null;
  * 라우터 hook을 쓸 수 없는 곳(본문 HTML 위임 클릭 등)에서 앱 안 이동을 한다. 라우터가 없으면 문서 이동으로 대신한다.
  */
 export function pushInApp(href: string) {
-  if (!appRouterPush) {
-    window.location.assign(href);
-    return;
-  }
-  if (changesLocation(href)) startNavigationProgress();
-  appRouterPush(href);
+  guardAppNavigation(href, () => {
+    if (!appRouterPush) {
+      window.location.assign(href);
+      return;
+    }
+    if (changesLocation(href)) startNavigationProgress();
+    appRouterPush(href);
+  });
 }
 
 /** 버튼·action 뒤 `router.push`처럼 링크 클릭이 아닌 이동도 막대를 띄운다. */
@@ -42,12 +45,16 @@ export function useProgressRouter() {
   return useMemo(() => ({
     ...router,
     push: (...args: Parameters<typeof router.push>) => {
-      if (changesLocation(args[0])) startNavigationProgress();
-      router.push(...args);
+      guardAppNavigation(args[0], () => {
+        if (changesLocation(args[0])) startNavigationProgress();
+        router.push(...args);
+      });
     },
     replace: (...args: Parameters<typeof router.replace>) => {
-      if (changesLocation(args[0])) startNavigationProgress();
-      router.replace(...args);
+      guardAppNavigation(args[0], () => {
+        if (changesLocation(args[0])) startNavigationProgress();
+        router.replace(...args);
+      });
     },
   }), [router]);
 }

@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
 import { Button } from "@/components/ui/button";
 import {
   discardAllLocalDocumentDrafts,
@@ -110,6 +111,7 @@ export function LocalDraftManager({
       setConfirmAll(false);
       return;
     }
+    if (deferPaneNavigation("drafts", () => discardSource(sourceKey), sourceKey)) return;
     const discardedIndex = drafts.findIndex(
       (draft) => draft.sourceKey === sourceKey,
     );
@@ -137,6 +139,7 @@ export function LocalDraftManager({
       setConfirmSourceKey(null);
       return;
     }
+    if (deferPaneNavigation("drafts", discardAll)) return;
     const result = discardAllLocalDocumentDrafts(ownerId);
     if (
       result.storageUnavailable ||

@@ -353,6 +353,7 @@ mock.module("@/lib/actions/instructorMemos", { namedExports: {
   getNoteMemoHead: async () => ({ date: "2026-12-17", createdAt: new Date("2026-12-17T00:00:00Z"), version: 1, groupId: null }),
   mergeLegacyNoteMemoAction: async () => ({ ok: false, error: "테스트 미설정" }),
   getInstructorMemoRevisions: async () => [],
+  getRecentPaneMemoDates: async () => [],
 } });
 // Exercise the actual shell, calendar tabs and FullCalendar without unrelated editors/I/O.
 // 일별 보기는 실제 화면 대신 받은 props만 기록한다(전체 학생 보기의 기간 추가 조회 연결 확인용).
@@ -6870,6 +6871,57 @@ test("좁은 화면의 상단 막대에서 주 노트로 돌아오고 다른 경
   browser.happyDOM.setURL("https://portal.test/dashboard/admin?section=work");
   await act(async () => root.render(shell(null, false)));
   assert.doesNotMatch(browser.document.body.textContent ?? "", /노트의 저장 위치가 바뀌어 지난 노트를 닫았습니다/u);
+});
+
+test("옆 날짜 메모의 저장을 먼저 시도하고 날짜·앱 이동은 취소할 수 있다", async (context) => {
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const { useProgressRouter } = await import("@/components/app-shell/NavigationProgress");
+  browser.happyDOM.setURL("https://portal.test/dashboard/notes/qa-side");
+  const previousSave = saveInstructorMemoMock;
+  let release: (() => void) | undefined;
+  let called = 0;
+  saveInstructorMemoMock = async (_scope, payload) => {
+    called += 1;
+    await new Promise<void>((resolve) => { release = resolve; });
+    return { ok: true, memo: { memoId: "side", contentHtml: payload.contentHtml, version: 1, updatedAt: new Date() } };
+  };
+  context.after(() => { saveInstructorMemoMock = previousSave; release?.(); });
+  function MoveButton() {
+    const router = useProgressRouter();
+    return <button type="button" onClick={() => router.replace("/dashboard/admin/notes")}>다른 화면으로</button>;
+  }
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="qa-side-admin" canDeleteAccount={false} pendingPage={null}>
+    <input aria-label="주 노트 입력" defaultValue="유지할 입력" />
+    <MoveButton />
+    <NoteDateMemoButton studentId="side-student" noteId="qa-side" config={{
+      groupId: null, defaultDate: "2026-12-17", legacyMemo: null, members: [{ studentId: "side-student", name: "메모 학생" }],
+    }} />
+  </AppSidebar>);
+  const noteInput = browser.document.querySelector('input[aria-label="주 노트 입력"]');
+  await press("날짜 메모 옆에 열기");
+  const section = browser.document.getElementById("note-reference-pane");
+  const editor = section?.querySelector(".ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  assert.ok(editor?.editor);
+  await act(async () => {
+    editor.editor!.commands.setContent("<p>보조 칸 저장 대기</p>", { emitUpdate: true });
+  });
+  await press("다음 날");
+  assert.equal(called, 1, "날짜를 바꾸기 전에 현재 편집기의 저장을 먼저 시도한다");
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /저장 중인 작업/u);
+  assert.equal(browser.document.activeElement?.textContent, "취소");
+  await press("취소");
+  assert.equal(section?.querySelector("time")?.getAttribute("datetime"), "2026-12-17");
+
+  const before = routerReplacements.length;
+  await press("편집 노트 보기");
+  await press("다른 화면으로");
+  assert.equal(routerReplacements.length, before);
+  assert.equal(called, 1, "저장 중에는 동일 요청을 다시 보내지 않는다");
+  assert.strictEqual(browser.document.querySelector('input[aria-label="주 노트 입력"]'), noteInput);
+  await act(async () => { release?.(); });
+  await press("저장하고 이동");
+  assert.deepEqual(routerReplacements.slice(before), ["/dashboard/admin/notes"]);
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
 });
 
 test("왼쪽 아이콘 레일 접기: 같은 버튼으로 초점을 유지하며 전환하고, 툴팁(Esc)·업무 건수·가이드 숨김·모바일 서랍 분리를 지킨다", async (context) => {

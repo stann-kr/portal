@@ -8,6 +8,8 @@
 export const NAV_RAIL_COOKIE = "portal-nav-rail";
 export const TOOLS_FOLD_COOKIE = "portal-tools-fold";
 
+export const PANE_RATIO_COOKIE = "portal-pane-ratio";
+
 export type PanelCookieName = typeof NAV_RAIL_COOKIE | typeof TOOLS_FOLD_COOKIE;
 export type PanelPreferenceKey = "navRail" | "toolsFolded";
 
@@ -162,4 +164,27 @@ export function clearTemporaryNavRail(state: NavRailState): NavRailState {
 export function toggleManualNavRail(state: NavRailState): NavRailState {
   const next = !isNavRailCollapsed(state);
   return { savedCollapsed: next, temporaryCollapsed: false };
+}
+
+let tabPaneRatio: number | undefined;
+
+export function readPaneRatio(fallback: number): number {
+  if (tabPaneRatio !== undefined) return tabPaneRatio;
+  try {
+    const value = document.cookie.split(";").find((part) => part.trim().startsWith(`${PANE_RATIO_COOKIE}=`));
+    const ratio = Number(value?.split("=")[1]);
+    return ratio > 0 && ratio < 100 ? ratio : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writePaneRatio(ratio: number) {
+  tabPaneRatio = ratio;
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${PANE_RATIO_COOKIE}=${ratio.toFixed(2)}; Max-Age=${PANEL_COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    // Keep the explicit preference for this tab when cookies are unavailable.
+  }
 }

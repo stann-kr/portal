@@ -445,6 +445,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       isEditorUploading ||
       // 제목이나 본문이 비어 저장을 기다리는 내용도 서버에는 아직 없다.
       (autosave.status === "blocked" && hasUnsavedInput()),
+    { label: "편집 노트", flush: autosave.flush },
   );
 
   const busy = autosave.status === "saving" || isEditorUploading;

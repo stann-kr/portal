@@ -21,6 +21,7 @@ import { useDocumentAutosave } from "@/lib/hooks/useDocumentAutosave";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKst } from "@/lib/kst-format";
 import { memoScopeKey, previewMemoInput, publishMemoEditorState, useMemoEditorOwner } from "./MemoEditorOwner";
+import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
 import { isRichTextEmpty } from "@/lib/rich-text";
 
 const FullEditor = dynamic(
@@ -73,6 +74,7 @@ type MemoEditorProps = {
   paused?: boolean;
   insertEnabled?: boolean;
   reveal?: () => void;
+  beforeRevealPeer?: () => void;
   onActivity?: (activity: MemoEditorActivity) => void;
   onReady?: (ready: boolean) => void;
 };
@@ -92,6 +94,7 @@ export function InstructorMemoEditor(props: MemoEditorProps) {
           {state.status ? <AutosaveStatus status={state.status} /> : null}
           <Button type="button" variant="ghost" onClick={() => {
             const owner = state.owner;
+            props.beforeRevealPeer?.();
             owner?.reveal?.();
             requestAnimationFrame(() => {
               const element = owner?.element();
@@ -146,8 +149,9 @@ function OwnedMemoEditor({
   }, []);
 
   const captureLatestRef = useRef<() => void>(() => {});
+  const draftKey = createDocumentDraftKey("instructor-memo", actorId, memoScopeKey(scope));
   const draft = useFormDraft<MemoDraft>(
-    createDocumentDraftKey("instructor-memo", actorId, memoScopeKey(scope)),
+    draftKey,
     (saved) => {
       if (typeof saved.html !== "string" || typeof saved.baseVersion !== "number") return;
       const current = serverRef.current;
@@ -327,7 +331,14 @@ function OwnedMemoEditor({
     changeKey: html,
     onSave: () => void save(),
   });
-  useBusyNavigationGuard(saving);
+  const scoped = usePaneLeaveCheck({
+    label, draftKey,
+    blocked: () => Boolean(pendingSave.current || conflict || staleDraft || error ||
+      !sameContent(readLatest.current?.() ?? htmlRef.current, acceptedHtmlRef.current)),
+    flush,
+    save,
+  });
+  useBusyNavigationGuard(saving, scoped);
 
   const keepMine = () => {
     if (!conflict) return;
@@ -371,7 +382,13 @@ function OwnedMemoEditor({
     : undefined;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" onKeyDownCapture={(event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s" ||
+          event.nativeEvent.isComposing || event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void save();
+    }}>
       {staleDraft ? (
         <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
           <p>이 기기에 저장하지 못한 메모가 있습니다. 그 사이 다른 기기에서 메모가 바뀌었습니다.</p>

@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { loadMemoPaneSession, writeMemoPaneSession } from "@/components/app-shell/panes/pane-session";
 import {
   FORM_DRAFT_CLEAR_MARKER_TTL_MS,
   FORM_DRAFT_CLEAR_MARKER_VERSION,
@@ -462,6 +463,29 @@ test("localStorage accessor 자체가 차단돼도 mount와 flush는 예외 없�
     assert.equal(harness.getResult().flush(), false);
   });
   await harness.unmount();
+});
+
+test("옆 화면 제안을 저장하지 못해도 날짜별 메모 초안은 원래 소유자와 날짜에 복구된다", { concurrency: false }, async (context) => {
+  const date = "2026-12-17";
+  const ownerId = "memo-actor";
+  const key = createDocumentDraftKey("instructor-memo", ownerId, `date:student-1:${date}`);
+  const anotherDate = createDocumentDraftKey("instructor-memo", ownerId, "date:student-1:2026-12-18");
+  const harness = await createDraftHookHarness(context, key);
+  const pending = draft("날짜에 남길 보조 메모");
+  const storage = window.sessionStorage;
+  const original = storage.setItem;
+  Object.defineProperty(storage, "setItem", { configurable: true, value: () => { throw new Error("blocked"); } });
+  context.after(() => Object.defineProperty(storage, "setItem", { configurable: true, value: original }));
+  writeMemoPaneSession({ version: 1, actorId: ownerId, anchor: "/dashboard/notes/source", studentId: "student-1", date, touchedAt: Date.now() });
+  assert.equal(loadMemoPaneSession(ownerId), null);
+  await act(async () => {
+    harness.getResult().save(pending);
+    assert.equal(harness.getResult().flush(), true);
+  });
+  await harness.render(anotherDate);
+  assert.deepEqual(harness.restoredDrafts, []);
+  await harness.render(key);
+  assert.deepEqual(harness.restoredDrafts, [pending]);
 });
 
 test("unmount 시 debounce 대기 중인 draft를 즉시 flush한다", { concurrency: false }, async (context) => {

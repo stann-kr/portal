@@ -37,7 +37,7 @@ export type NoteMemoConfig = {
 type Selection = { studentId: string; kind: "date" | "student"; date: string | null };
 
 export function DatedMemoSlot({
-  config, noteId, anchorStudentId, actorId, visible, reveal, onFailureChange,
+  config, noteId, anchorStudentId, actorId, visible, reveal, onFailureChange, beforeRevealPeer, onDateTargetChange, focusPeerDate,
 }: {
   config: NoteMemoConfig;
   noteId: string | null;
@@ -45,6 +45,9 @@ export function DatedMemoSlot({
   actorId: string;
   visible: boolean;
   reveal: () => void;
+  beforeRevealPeer?: () => void;
+  onDateTargetChange?: (target: { studentId: string; date: string } | null) => void;
+  focusPeerDate?: (studentId: string, date: string) => boolean;
   /** 접힌 수업 도구 머리줄에 실패 상태만 알린다(비밀 메모 내용은 넘기지 않는다). */
   onFailureChange?: (failed: boolean) => void;
 }) {
@@ -171,6 +174,11 @@ export function DatedMemoSlot({
     };
   }, [active, context, independent]);
 
+  useLayoutEffect(() => {
+    onDateTargetChange?.(scope?.kind === "date" ? scope : null);
+    return () => onDateTargetChange?.(null);
+  }, [onDateTargetChange, scope]);
+
   const datePending = waitingForHead || candidateChanged || currentDate !== settledDate;
   const paused = active?.kind === "date" && !independent && (datePending || dateChanged || choiceRequired);
   const transitionBusy = switching || merging;
@@ -203,6 +211,8 @@ export function DatedMemoSlot({
   const switchSelection = (nextId: string, nextKind: Selection["kind"]) => {
     if (transitionBusy || (nextKind === "date" && (paused || (!independent && datePending)))) return;
     // During an unconfirmed date move, an explicit switch to the student memo leaves the old date draft in place.
+    const date = nextId === memberId ? selectedDate : settledDate;
+    if (nextKind === "date" && date && focusPeerDate?.(nextId, date)) return;
     void transitionMemo(() => {
       if (nextId !== memberId) setKeptDate(null);
       setChoiceRequired(false);
@@ -326,7 +336,7 @@ export function DatedMemoSlot({
               label={`${activeMember.name} ${active?.kind === "date" ? `${active.date} 날짜별` : "학생 전체"} 메모`}
               visible={visible} paused={paused || transitionBusy}
               loadAllowed={!noteId || scope.kind !== "date" || independent || checkedNoteId === noteId}
-              controlRef={memo} reveal={reveal} onActivity={setActivity} onReady={setEditorReady} />
+              controlRef={memo} reveal={reveal} beforeRevealPeer={beforeRevealPeer} onActivity={setActivity} onReady={setEditorReady} />
           ) : <p className="text-ui text-muted-foreground">노트 날짜를 선택하면 메모를 쓸 수 있습니다.</p>}
         </>
       ) : (
@@ -358,7 +368,7 @@ export function DatedMemoSlot({
   );
 }
 
-function LoadedMemoEditor({ scope, actorId, label, visible, paused, loadAllowed, controlRef, reveal, onActivity, onReady }: {
+function LoadedMemoEditor({ scope, actorId, label, visible, paused, loadAllowed, controlRef, reveal, onActivity, onReady, beforeRevealPeer }: {
   scope: InstructorMemoScope;
   actorId: string;
   label: string;
@@ -367,6 +377,7 @@ function LoadedMemoEditor({ scope, actorId, label, visible, paused, loadAllowed,
   loadAllowed: boolean;
   controlRef: RefObject<MemoEditorControl | null>;
   reveal: () => void;
+  beforeRevealPeer?: () => void;
   onActivity: (activity: MemoEditorActivity) => void;
   onReady: (ready: boolean) => void;
 }) {
@@ -391,5 +402,5 @@ function LoadedMemoEditor({ scope, actorId, label, visible, paused, loadAllowed,
   );
   return <InstructorMemoEditor scope={scope} initial={initial} actorId={actorId} label={label}
     placeholder={scope.kind === "student" ? "성향, 장기 과제, 주의할 점처럼 계속 볼 메모" : "진도와 다음 수업에 참고할 메모"}
-    visible={visible} paused={paused} controlRef={controlRef} reveal={reveal} onActivity={onActivity} onReady={onReady} />;
+    visible={visible} paused={paused} controlRef={controlRef} reveal={reveal} beforeRevealPeer={beforeRevealPeer} onActivity={onActivity} onReady={onReady} />;
 }
