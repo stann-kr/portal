@@ -49,7 +49,7 @@
   --work-sticky-offset: 0px;
 }
 
-.work-split > .work-tab-screen {
+.work-split > :is(.work-tab-screen, .work-tab-route) {
   min-width: 0;
   min-height: 0;
   overflow: auto;

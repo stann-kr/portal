@@ -98,6 +98,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const [wide, setWide] = useState(false);
   const [bounds, setBounds] = useState(() => paneRatioBounds(0, 16));
   const [splitBounds, setSplitBounds] = useState(() => workPaneRatioBounds(0, 16));
+  const [splitFitsFolded, setSplitFitsFolded] = useState(false);
   const [preferredRatio, setPreferredRatio] = useState(INITIAL_PRIMARY_RATIO);
   const ratio = clampPaneRatio(preferredRatio, bounds);
   const commitRatio = (value: number) => {
@@ -207,7 +208,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const compactReference = openPane && !wide && showingReference;
   const split = openPane && wide;
   const canWorkSplit = !openPane && !secondaryRoute && splitBounds.available > 0;
-  const workSplit = Boolean(canWorkSplit && workspace.active && workspace.pair?.includes(workspace.active.id));
+  const workSplit = Boolean(canWorkSplit && workspace.pair && !workspace.failed && !workspace.capacityBlocked &&
+    (workspace.active ? workspace.pair.includes(workspace.active.id) : workspace.pendingResource));
   const layout = split ? "split" : compactReference ? "reference" : openPane ? "primary" : "single";
 
 
@@ -222,6 +224,7 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       setBounds(paneRatioBounds(element.clientWidth, rem));
       setSplitBounds(workPaneRatioBounds(element.clientWidth, rem));
+      setSplitFitsFolded(workPaneRatioBounds(element.clientWidth + 11 * rem, rem).available > 0);
     });
     observer.observe(element);
     observer.observe(probe);
@@ -514,7 +517,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
     <PaneControlsContext.Provider value={controls}>
       <NoteMountBudgetContext.Provider value={workTabsEnabled ? noteBudget : null}>
       <div ref={host} className={className}>
-        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} canSplit={canWorkSplit} /> : null}
+        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} canSplit={canWorkSplit}
+          onFoldForSplit={!openPane && !canWorkSplit && splitFitsFolded ? onFoldSidebar : undefined} /> : null}
         {navigation.interrupted ? (
           <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p>
         ) : null}

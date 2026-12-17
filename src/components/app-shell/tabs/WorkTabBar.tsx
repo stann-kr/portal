@@ -3,6 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, MoreHorizontal, Pin, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
@@ -18,7 +19,7 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, beside, swap, stopSplit, pin, move, travel, open, recent }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -37,6 +38,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   travel: (direction: -1 | 1) => void;
   open: (href: string, beside: boolean) => void;
   recent: readonly { href: string; title: string }[];
+  onFoldForSplit?: () => void;
 }) {
   const [listOpen, setListOpen] = useState(false);
   const [picker, setPicker] = useState<"new" | "beside" | null>(null);
@@ -169,8 +171,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
         <button type="button" aria-label="전체 작업" className={iconKey} onClick={(event) => showPicker("new", event.currentTarget)}><Layers className="size-4" aria-hidden="true" /></button>
         {splitEnabled && active ? <button type="button" className={cn(KEY_GHOST_CLASS, "work-split-key shrink-0 px-3 text-ui")} onClick={(event) => {
           if (pair) stopSplit();
-          else showPicker(canSplit ? "beside" : "new", event.currentTarget);
-        }}>{pair ? "한 화면으로" : canSplit ? "나란히" : "작업 선택"}</button> : null}
+          else {
+            onFoldForSplit?.();
+            showPicker(canSplit || onFoldForSplit ? "beside" : "new", event.currentTarget);
+          }
+        }}>{pair ? "한 화면으로" : canSplit ? "나란히" : onFoldForSplit ? "메뉴 접고 나란히 보기" : "작업 선택"}</button> : null}
       </div>
       {mobileSlot ? createPortal(mobile, mobileSlot) : mobile}
       <Dialog.Root open={picker !== null} onOpenChange={(visible) => { if (!visible) setPicker(null); }}>
@@ -191,10 +196,10 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
                 if (picker === "beside") beside(tab.id); else select(tab.id, true);
                 setPicker(null);
               }}>{tab.title}</button>)}
-              {shortcuts.map(({ title, href }) => <a key={href} href={href} data-work-launch={picker === "new" ? "" : undefined} className={cn(PRESS_ROW_CLASS, "min-h-11 px-3")} onClick={(event) => {
+              {shortcuts.map(({ title, href }) => <Link key={href} href={href} data-work-launch={picker === "new" ? "" : undefined} className={cn(PRESS_ROW_CLASS, "min-h-11 px-3")} onClick={(event) => {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.shiftKey || event.ctrlKey || event.altKey) return;
                 event.preventDefault(); setPicker(null); open(href, picker === "beside");
-              }}>{title} 열기</a>)}
+              }}>{title} 열기</Link>)}
               {closed.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => {
                 setPicker(null); open(href, false);
               }}>{title} 다시 열기</button>)}

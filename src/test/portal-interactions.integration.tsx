@@ -8194,20 +8194,20 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
     if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize);
   });
   const readAt = Date.now();
-  function screen(pathname: string, title: string, skeleton: "post" | "qna-thread" | "community") {
+  function screen(pathname: string, title: string, skeleton: "post" | "qna-thread" | "community", ready: boolean) {
     const route = { kind: "page", pathname, title, actorId: "work-split-admin", readAt, skeleton,
       body: <article><h1>{title}</h1><input aria-label={`${title} 입력`} /></article> } satisfies React.ComponentProps<typeof RouteEntry>["route"];
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled pathname={pathname} actorId="work-split-admin">
-      <RouteEntry route={route} />
+      {ready ? <RouteEntry route={route} /> : <span role="status">작업을 읽는 중</span>}
     </PaneHost></>;
   }
   const post = "/community/article-one";
   const thread = "/dashboard/qna/thread-one";
   browser.history.replaceState(null, "", post);
-  const root = await render(context, screen(post, "첫 글", "post"));
-  const commit = async (pathname: string, title: string, skeleton: "post" | "qna-thread" | "community") => {
+  const root = await render(context, screen(post, "첫 글", "post", true));
+  const commit = async (pathname: string, title: string, skeleton: "post" | "qna-thread" | "community", ready = true) => {
     browser.history.replaceState(null, "", pathname);
-    await act(async () => root.render(screen(pathname, title, skeleton)));
+    await act(async () => root.render(screen(pathname, title, skeleton, ready)));
     await settle();
   };
   const position = (title: string) => (browser.document.querySelector(`.work-tab-screen[aria-label="${title}"]`) as unknown as HTMLElement | null)?.dataset.workPosition;
@@ -8231,6 +8231,11 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
   const input = browser.document.querySelector('input[aria-label="첫 대화 입력"]');
   assert.ok(input instanceof browser.HTMLInputElement);
   await act(async () => { input.value = "등록 전 답글"; });
+  await commit(thread, "첫 대화", "qna-thread", false);
+  assert.ok(browser.document.querySelector("[data-work-split]"));
+  assert.equal(input.closest("[hidden]"), null, "이미 보이는 상대 칸을 다시 확인하는 중에도 작성 폼을 숨기지 않는다");
+  await commit(thread, "첫 대화", "qna-thread");
+  await commit(post, "첫 글", "post");
   await commit("/community", "목록", "community");
   assert.equal(position("목록"), "right");
   assert.equal(position("첫 대화"), "left");

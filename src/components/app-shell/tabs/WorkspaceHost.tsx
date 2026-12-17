@@ -34,6 +34,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
   const [notice, setNotice] = useState<string | null>(null);
   const [recent, setRecent] = useState<{ href: string; title: string }[]>([]);
   const [capacityPath, setCapacityPath] = useState<string | null>(null);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
   const [parkingOptions, setParkingOptions] = useState<WorkTab<WorkRoute>[]>([]);
   const pendingParking = useRef<{ entry: WorkRoute; token: symbol } | null>(null);
   const parkingApproved = useRef<TabId | null>(null);
@@ -140,6 +141,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
       ? previous.filter((item) => workResource(item.href) !== resource) : previous);
     setAttached({ token, id, pathname: entry.pathname });
     setCapacityPath(null);
+    setFailedPath(null);
     setParkingOptions([]);
     pendingParking.current = null;
     requested.current = null;
@@ -150,6 +152,7 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
   const unavailable = useCallback((pathname: string) => {
     const { enabled, state, onClose } = current.current;
     if (!enabled) return;
+    setFailedPath(pathname);
     const resource = workResource(pathname);
     if (resource === "guide") {
       failedGuidePath.current = pathname;
@@ -301,6 +304,9 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
 
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, launchBeside, travel, parkingOptions, approveParking, recent,
+    pendingResource: pathname && !active ? workResource(pathname) : null,
+    pendingSource: requestedSource.current?.tabId ?? state.active,
+    failed: failedPath !== null && sameWorkPath(pathname, failedPath),
     swap: () => setPair((previous) => previous ? [previous[1], previous[0]] : null), stopSplit: () => setPair(null),
     pin: (id: string) => setState((previous) => pinTab(previous, id)),
     move: (id: string, target: string) => setState((previous) => moveTab(previous, id, target)),
@@ -313,13 +319,15 @@ export function useWorkspace({ enabled, splitEnabled, actorId, pathname, afterCo
 
 type Workspace = ReturnType<typeof useWorkspace>;
 
-export function WorkspaceBar({ workspace, mobileSlot, canSplit }: { workspace: Workspace; mobileSlot?: HTMLDivElement | null; canSplit: boolean }) {
+export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }: {
+  workspace: Workspace; mobileSlot?: HTMLDivElement | null; canSplit: boolean; onFoldForSplit?: () => void;
+}) {
   return <WorkTabBar
     tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
     select={(id, keyboard) => workspace.select(id, undefined, keyboard)} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
     pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} beside={(id) => workspace.openBeside(id, canSplit)}
     swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
-    open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : pushInApp(href)} recent={workspace.recent}
+    open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : pushInApp(href)} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
   />;
 }
 
@@ -335,7 +343,10 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   canSplit: boolean;
 }) {
   const active = workspace.active?.id;
-  const pair = canSplit && active && workspace.pair?.includes(active) ? workspace.pair : null;
+  const pair = canSplit && !workspace.failed && !workspace.capacityBlocked && workspace.pair &&
+    (active ? workspace.pair.includes(active) : workspace.pendingResource !== null) ? workspace.pair : null;
+  const pairedResource = pair && workspace.state.tabs.some((tab) => pair.includes(tab.id) && tab.resource === workspace.pendingResource);
+  const pendingPosition = !active && pair && !pairedResource ? (pair[0] === workspace.pendingSource ? "left" : "right") : undefined;
   const previousPair = useRef<WorkPair | null>(null);
   const surfaceNavigation = useRef({ pair, active, select: workspace.select });
   useLayoutEffect(() => { surfaceNavigation.current = { pair, active, select: workspace.select }; });
@@ -417,8 +428,10 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   return (
     <RouteEntryContext.Provider value={workspace.register}>
       <WorkRouteUnavailableContext.Provider value={workspace.unavailable}>
-        <div className="work-tab-route" hidden={Boolean(active) || workspace.capacityBlocked}
-          inert={Boolean(active) || workspace.capacityBlocked}>
+        <div className={pair ? "work-split" : "work-surfaces"} data-work-split={pair ? "" : undefined}
+          style={pair ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}>
+        <div className="work-tab-route" hidden={Boolean(active) || Boolean(pairedResource) || workspace.capacityBlocked}
+          inert={Boolean(active) || Boolean(pairedResource) || workspace.capacityBlocked} data-work-position={pendingPosition}>
           {duplicate ? (
             <><div hidden>{children}</div>{duplicate}</>
           ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
@@ -429,15 +442,16 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
             {tab.title} 대기로 보내고 열기
           </Button>)}
         </div> : null}
-        <div className={pair ? "work-split" : "work-surfaces"} data-work-split={pair ? "" : undefined}
-          style={pair ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}>
-        {workspace.state.tabs.map((tab) => tab.entry ? (
+        {workspace.state.tabs.map((tab) => {
+          const position = pair?.[0] === tab.id ? "left" : pair?.[1] === tab.id ? "right" : undefined;
+          return tab.entry ? (
           <WorkSurface key={tab.id} id={workspace.surfaceId} tab={tab} active={active === tab.id}
             entry={tab.entry}
-            visible={active === tab.id || Boolean(pair?.includes(tab.id))} position={pair?.[0] === tab.id ? "left" : pair?.[1] === tab.id ? "right" : undefined}
+            visible={active === tab.id || (position !== undefined && pendingPosition !== position)} position={position}
             currentId={currentId} focusSurface={focusSurface} rememberFocus={rememberFocus} register={register} rename={workspace.titleChanged} fallback={fallback}
             captureScroll={captureScroll} />
-        ) : <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title} hidden />)}
+        ) : <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title} hidden />;
+        })}
         {left && right ? <PaneDivider ratio={ratio} bounds={splitBounds} onPreview={setPreferredRatio} onCommit={setPreferredRatio}
           leftId={`${surfaceId}-${left.id}`} left={left.title} right={right.title} /> : null}
         </div>
