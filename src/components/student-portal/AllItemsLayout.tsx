@@ -20,6 +20,7 @@ import {
   UNIFIED_ITEM_TYPES,
   UnifiedItemDot,
 } from "@/components/ui/unified-item-type";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { formatLedgerDate } from "@/components/calendar/calendar-dates";
 import { Input } from "@/components/ui/input";
@@ -167,12 +168,13 @@ export function AllItemsLayout({
                 <span
                   className={cn(
                     "inline-flex h-8 items-center gap-[5px] px-2.5 text-ui transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:h-7 md:gap-1.5 md:text-xs",
-                    active ? "bg-muted text-foreground" : "text-muted-foreground line-through hover:bg-muted/60",
+                    // 패밀리룩 칩: 켜진 유형은 뒤집어(글자색 바탕) 보이고, 꺼진 유형은 키 톤에 옅은 글자다(취소선 없음).
+                    active ? "bg-primary text-primary-foreground" : "bg-plate-key text-muted-foreground hover:bg-plate-key-hi hover:text-foreground",
                   )}
                 >
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
                   {UNIFIED_ITEM_TYPE_LABELS[type]}
-                  <span className="font-mono text-muted-foreground">
+                  <span className={cn("font-mono", active ? "opacity-70" : "text-muted-foreground")}>
                     {pending ? <SkeletonText className="w-[1ch]" /> : items.filter((i) => i.type === type).length}
                   </span>
                 </span>
@@ -193,21 +195,23 @@ export function AllItemsLayout({
       <p className="label-ko hidden text-muted-foreground md:block" aria-live="polite">{countLabel}</p>
 
       {!pending && filtered.length === 0 ? (
-        <div className="mx-5 flex flex-col items-start gap-2 py-8 text-body text-muted-foreground md:mx-0">
-          <p>{normalizedQuery ? "검색 결과가 없습니다." : "항목이 없습니다."}</p>
-          {normalizedQuery ? (
+        <EmptyState
+          className="mx-5 md:mx-0"
+          title={normalizedQuery ? "검색 결과가 없습니다." : "항목이 없습니다."}
+          description={normalizedQuery ? "다른 검색어로 찾거나 검색어를 지우세요." : "유형 필터를 켜거나 새 항목을 만들면 여기에 보입니다."}
+          action={normalizedQuery ? (
             <button
               type="button"
               onClick={() => {
                 setQuery("");
                 searchRef.current?.focus();
               }}
-              className="bg-muted px-3 text-xs font-medium text-foreground touch:min-h-11 hover:bg-selected md:h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-11 items-center bg-plate-key px-3.5 text-ui font-medium text-foreground hover:bg-plate-key-hi md:fine-hover:h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               검색어 지우기
             </button>
-          ) : null}
-        </div>
+          ) : undefined}
+        />
       ) : (
         <>
           {/* 넓은 화면: 표 */}
@@ -238,7 +242,7 @@ export function AllItemsLayout({
                 <tr
                   key={getUnifiedItemKey(item)}
                   onClick={() => onOpen?.(item)}
-                  className="cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-selected! motion-reduce:transition-none"
+                  className="cursor-pointer transition-colors duration-[var(--duration-fast)] press-row motion-reduce:transition-none"
                 >
                   <td className="h-11 overflow-hidden px-3.5">
                     <button

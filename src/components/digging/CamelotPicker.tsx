@@ -104,7 +104,7 @@ export function CamelotPicker({
       onClick={() => choose(key)}
       className={cn(
         "h-8 rounded-sm font-mono text-xs font-medium touch:min-h-11 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        value === key ? "bg-accent text-accent-foreground" : "bg-muted text-foreground hover:bg-selected",
+        value === key ? "bg-primary text-primary-foreground" : "bg-plate-key text-foreground hover:bg-plate-key-hi",
       )}
     >
       {key}
@@ -134,7 +134,7 @@ export function CamelotPicker({
         className={cn(
           "flex w-full items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
           variant === "table"
-            ? "h-11 px-1 font-mono text-ui hover:bg-selected"
+            ? "h-11 px-1 font-mono text-ui hover:bg-plate-hi"
             : "h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm",
         )}
       >
@@ -163,7 +163,7 @@ export function CamelotPicker({
               type="button"
               disabled={disabled}
               onClick={() => choose("")}
-              className="mt-1 h-8 rounded-md text-ui touch:min-h-11 text-secondary-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1 h-8 rounded-md text-ui touch:min-h-11 text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               초기화
             </button>

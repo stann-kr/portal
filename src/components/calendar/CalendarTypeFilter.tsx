@@ -47,11 +47,11 @@ export function CalendarTypeFilter({
           aria-label="노트와 레슨 필터 해제"
           className={cn(
             touch ? "flex h-11 shrink-0 items-center" : pill,
-            !touch && "bg-accent font-medium text-accent-foreground",
+            !touch && "bg-primary font-medium text-primary-foreground",
             "touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
-          {touch ? <span className={cn(pill, "bg-accent font-medium text-accent-foreground")}>노트 + 레슨 · 해제</span> : "노트 + 레슨 보기 · 해제"}
+          {touch ? <span className={cn(pill, "bg-primary font-medium text-primary-foreground")}>노트 + 레슨 · 해제</span> : "노트 + 레슨 보기 · 해제"}
         </button>
       ) : null}
       {UNIFIED_ITEM_TYPES.map((type) => {
@@ -60,7 +60,8 @@ export function CalendarTypeFilter({
         const face = cn(
           pill,
           "transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none",
-          active ? "bg-muted text-foreground" : "text-muted-foreground line-through hover:bg-muted/60",
+          // 패밀리룩 칩: 켜진 유형은 뒤집어 보이고, 꺼진 유형은 키 톤에 옅은 글자(취소선 없음).
+          active ? "bg-primary text-primary-foreground" : "bg-plate-key text-muted-foreground hover:bg-plate-key-hi hover:text-foreground",
         );
         const content = (
           <>

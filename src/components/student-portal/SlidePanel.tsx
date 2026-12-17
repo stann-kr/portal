@@ -79,7 +79,7 @@ const WIDTH: Record<NonNullable<SlidePanelProps["size"]>, string> = {
 };
 
 const CLOSE_BUTTON =
-  "flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
+  "flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
 
 /** 52px 머리: 왼쪽(start 자리·headerStart 또는 제목), 오른쪽(end 자리·닫기). 모달과 docked가 같이 쓴다. */
 function PanelHeader({
@@ -160,7 +160,7 @@ function ModalPanel({
             if (!dismissible) event.preventDefault();
           }}
           className={cn(
-            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:border-l md:border-border md:shadow-[-12px_0_32px_rgb(31_30_26/0.06)]",
+            "portal-panel fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] max-md:pl-[env(safe-area-inset-left)] md:shadow-overlay",
             WIDTH[size],
           )}
         >

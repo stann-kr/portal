@@ -116,7 +116,7 @@ export function DatedInstructorMemos({
               onClick={() => open(key)}
               aria-pressed={key === date}
               className={cn(
-                "inline-flex h-8 items-center gap-1 touch:min-h-11 touch:min-w-11 bg-muted px-3 text-xs tabular-nums text-secondary-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-8 items-center gap-1 touch:min-h-11 touch:min-w-11 bg-plate-key px-3 text-xs tabular-nums text-secondary-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 "aria-pressed:bg-foreground aria-pressed:font-medium aria-pressed:text-background",
               )}
             >
@@ -158,7 +158,7 @@ export function DatedInstructorMemos({
                 type="button"
                 onClick={() => open(item.date)}
                 aria-current={item.date === date ? "date" : undefined}
-                className="flex min-h-11 w-full items-baseline gap-3 px-3.5 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=date]:bg-selected"
+                className="flex min-h-11 w-full items-baseline gap-3 px-3.5 py-2 text-left press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=date]:bg-selected"
               >
                 <span className="label-ko w-[5.5rem] shrink-0 text-secondary-foreground">
                   {formatMemoDate(item.date)}

@@ -201,7 +201,7 @@ export function DailyListLayout({
                         type="button"
                         onClick={(event) => onCreate?.(dateKey, event.currentTarget)}
                         aria-label={`${heading}에 추가`}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 touch:min-h-11 touch:min-w-11 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-selected hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 touch:min-h-11 touch:min-w-11 text-xs text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                       >
                         <Plus className="size-3" strokeWidth={1.8} aria-hidden="true" />
                         추가

@@ -269,7 +269,7 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
               type="button"
               onClick={() => dispatchPlayer({ type: "toggle-video" })}
               aria-label="작은 창 펼치기"
-              className="hidden size-10 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
+              className="hidden size-10 shrink-0 items-center justify-center rounded-md text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
             >
               <ChevronUp className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -278,7 +278,7 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
             type="button"
             onClick={closePlayer}
             aria-label="플레이어 닫기"
-            className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-10 md:rounded-md"
+            className="flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:size-10 md:rounded-md"
           >
             <X className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </button>

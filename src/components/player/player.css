@@ -184,7 +184,7 @@ html[data-mini-player="on"] .undo-toast-dock {
   height: 135px;
   overflow: hidden;
   background: black;
-  box-shadow: 0 8px 24px rgb(31 30 26 / 0.2);
+  box-shadow: var(--shadow-floating);
   transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease;
 }
 /* 접었거나 휴대폰이면 화면 밖에 두되 재생은 이어 간다(iframe을 없애면 멈춘다). */

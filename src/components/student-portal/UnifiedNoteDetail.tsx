@@ -182,7 +182,7 @@ export function UnifiedNoteDetail({
     headerSlot ? (
       <Link
         href={fullPageHref}
-        className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
+        className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
       >
         <Maximize2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
         <span className="sr-only">전체 화면으로 열기</span>
@@ -190,7 +190,7 @@ export function UnifiedNoteDetail({
     ) : (
       <Link
         href={fullPageHref}
-        className="inline-flex items-center gap-1.5 text-ui font-medium text-foreground hover:bg-muted"
+        className="inline-flex items-center gap-1.5 text-ui font-medium text-foreground hover:bg-plate-key"
       >
         <Maximize2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
         전체 화면으로 열기

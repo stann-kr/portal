@@ -80,7 +80,7 @@ export function AnalysisFields({
             {!showLinkInput ? (
               <>
                 {" · 링크를 바꾸려면 "}
-                <button type="button" onClick={onEditLink} className="inline-flex h-11 items-center bg-muted px-2 font-medium text-foreground hover:bg-selected">
+                <button type="button" onClick={onEditLink} className="inline-flex h-11 items-center bg-plate-key px-2 font-medium text-foreground hover:bg-plate-key-hi">
                   링크 고치기
                 </button>
               </>
@@ -114,7 +114,7 @@ export function AnalysisFields({
                   <button
                     type="button"
                     onClick={onEditLink}
-                    className="inline-flex h-8 items-center bg-muted px-2 font-medium text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[900px]:hidden"
+                    className="inline-flex h-8 items-center bg-plate-key px-2 font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[900px]:hidden"
                   >
                     링크 고치기
                   </button>
@@ -195,7 +195,7 @@ export function AnalysisFields({
                 type="button"
                 onClick={onAddEntry}
                 disabled={disabled}
-                className="mt-2 inline-flex h-11 items-center self-start bg-muted px-3 text-ui text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:h-8"
+                className="mt-2 inline-flex h-11 items-center self-start bg-plate-key px-3 text-ui text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:h-8"
               >
                 시점 없이 한 줄 추가
               </button>

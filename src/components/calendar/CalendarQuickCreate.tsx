@@ -318,7 +318,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           onClick={onClose}
           disabled={pending}
           aria-label="빠른 만들기 닫기"
-          className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
         >
           <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -418,7 +418,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           maxLength={maxTitle}
           placeholder={kind === "note" ? "새 노트 제목" : "일정 제목"}
           aria-label={kind === "note" ? "노트 제목" : "일정 제목"}
-          className="h-[52px] w-full rounded-none border-0 border-b-[1.5px] border-foreground bg-transparent px-0.5 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none md:fine-hover:h-9 md:border-b md:border-border md:fine-hover:text-md md:focus:border-foreground"
+          className="h-[52px] w-full border-0 border-b-2 border-input bg-muted px-3 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-9 md:px-2.5 md:fine-hover:text-md"
         />
       ) : null}
 

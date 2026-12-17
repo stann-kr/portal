@@ -46,7 +46,7 @@ export function ExternalCalendarConnection({
 
   return (
     <details className={cn("group bg-panel", className)}>
-      <summary className="flex h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-body font-medium hover:bg-muted text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-body font-medium press-row text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         공개 레슨 캘린더
         <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
           {connection.connected ? (

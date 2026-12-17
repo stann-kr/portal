@@ -43,7 +43,7 @@ type Column = {
 };
 
 const ICON_BUTTON_CLASS =
-  "flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:fine-hover:size-8 md:rounded-md";
+  "flex size-11 shrink-0 items-center justify-center rounded-touch text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent md:fine-hover:size-8 md:rounded-md";
 
 function readOptions(raw: string | null | undefined): string {
   if (!raw) return "";

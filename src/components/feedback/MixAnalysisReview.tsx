@@ -25,7 +25,7 @@ import { FeedbackEditForm } from "./FeedbackEditForm";
 import { FEEDBACK_CONTENT_MAX_LENGTH } from "@/lib/feedback-content";
 
 const CHIP_CLASS =
-  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden";
+  "relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden";
 
 export function MixAnalysisRating({ analysis }: { analysis: MixAnalysis }) {
   const stars = analysis.rating === null ? null : "★".repeat(analysis.rating) + "☆".repeat(5 - analysis.rating);
@@ -318,7 +318,7 @@ export function MixAnalysisEntries({
                       onClick={() => setWritingAt(writingAt === entry.at ? null : entry.at)}
                       aria-expanded={writingAt === entry.at}
                       aria-label={`${clock} 메모에 피드백 쓰기`}
-                      className="relative inline-flex h-6 shrink-0 items-center rounded-sm px-1.5 text-xs text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden"
+                      className="relative inline-flex h-6 shrink-0 items-center rounded-sm px-1.5 text-xs text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground touch:min-h-11 touch:min-w-11 touch:after:hidden md:after:hidden"
                     >
                       피드백
                     </button>

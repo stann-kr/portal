@@ -292,7 +292,7 @@ function FeedbackForm({
                   type="button"
                   onClick={fillCurrentPosition}
                   disabled={!draft.loaded || isPending || readingPosition}
-                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                 >
                   현재 위치
                 </button>
@@ -302,7 +302,7 @@ function FeedbackForm({
                     onClick={fillRangeEnd}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
-                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-muted px-2 text-xs text-foreground hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                   >
                     여기까지
                   </button>
@@ -380,7 +380,7 @@ function FeedbackForm({
                     type="button"
                     onClick={() => marks.remove(seconds)}
                     aria-label={`${formatTimestamp(seconds)} 찍어 둔 시점 지우기`}
-                    className="inline-flex size-11 items-center justify-center rounded-sm hover:bg-selected fine-hover:size-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex size-11 items-center justify-center rounded-sm hover:bg-plate-key fine-hover:size-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="size-3" strokeWidth={1.8} aria-hidden="true" />
                   </button>
@@ -504,7 +504,7 @@ export function TimelineFeedback({
                     onClick={() => { if (fb.timeMarker !== null) onSeek?.(fb.timeMarker); }}
                     disabled={!onSeek}
                     aria-label={`${describeTimeRange(fb.timeMarker, fb.timeMarkerEnd ?? null, formatTimestamp)} ${originalSource ? `위치를 ${originalSource}에서 열기` : "위치로 이동"}`}
-                    className="relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden disabled:bg-muted disabled:text-muted-foreground md:after:hidden"
+                    className="relative inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground transition-colors duration-[var(--duration-fast)] after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-h-11 touch:min-w-11 touch:after:hidden disabled:bg-muted disabled:text-muted-foreground md:after:hidden"
                   >
                     {formatTimeRange(fb.timeMarker, fb.timeMarkerEnd ?? null, formatTimestamp)}
                   </button>

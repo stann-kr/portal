@@ -88,7 +88,7 @@ export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, all
         <Link
           prefetch={pending ? false : undefined}
           href={allNotesHref}
-          className="inline-flex h-11 items-center gap-1.5 px-2 text-ui text-secondary-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
+          className="inline-flex h-11 items-center gap-1.5 px-2 text-ui text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-auto md:fine-hover:h-8 md:@max-[920px]/calendar:hidden"
         >
           <FileText className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
           전체 노트 보기 <span aria-hidden="true">→</span>
@@ -130,7 +130,7 @@ export function CalendarPeriod({ view, title, filters, navigate }: {
   navigate?: (direction: "prev" | "today" | "next") => void;
 }) {
   const unit = view === "timeGridWeek" ? "주" : "달";
-  const iconButton = "inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground fine-hover:size-8 transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+  const iconButton = "inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground fine-hover:size-8 transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
   return (
     <div className={cn("hidden flex-wrap items-center justify-between gap-3", view === "timeGridWeek" ? "md:flex" : "md:@min-[700px]:flex")}>
       <div className="flex min-w-0 items-center gap-1 touch:gap-2">
