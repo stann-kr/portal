@@ -550,6 +550,8 @@ export async function getPrivateNoteHistory(noteId: string) {
     title: note.title,
     version: note.version,
     canRestore: !note.deletedAt && note.access === "write",
+    deleted: Boolean(note.deletedAt),
+    studentId: note.groupId ? undefined : note.studentId,
     revisions: await withRevisionActorNames(rows),
   };
 }
@@ -628,6 +630,7 @@ export type CreateNoteState = {
   currentRevision?: number | null;
   note?: {
     id: string;
+    groupId?: string | null;
     title: string;
     contentHtml: string;
     noteDate: Date | null;
@@ -706,6 +709,7 @@ export async function createPrivateNote(
     currentRevision,
     note: {
       id,
+      groupId: currentNote?.groupId ?? groupId,
       title: currentNote?.title ?? payload.title,
       contentHtml: currentNote?.contentHtml ?? payload.contentHtml,
       noteDate: currentNote?.noteDate ?? payload.noteDate,

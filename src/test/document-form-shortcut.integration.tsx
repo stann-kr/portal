@@ -2334,3 +2334,19 @@ test("학생 상세 날짜 메모는 낡은 날짜 응답이 늦게 도착해도
   assert.equal(harness.container.querySelector<HTMLInputElement>("#dated-memo-date")?.value, "2026-12-19");
   assert.equal(harness.container.querySelector("textarea")?.value, "<p>19일 메모</p>");
 });
+
+test("실제 표시한 학생 노트만 한 번 열람을 기록하고 분할의 초점 이동은 중복 기록하지 않는다", async (context) => {
+  const { NoteViewRecorder } = await import("@/components/notes/NoteViewRecorder");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const id = "note-visible-once";
+  const screen = (active: boolean, visible: boolean) => <TabLocationContext.Provider value={{ tabId: "work-1", href: "/dashboard/notes/visible", active, visible, isCurrent: () => active, rename: () => {} }}><NoteViewRecorder noteId={id} /></TabLocationContext.Provider>;
+  const count = () => recordedNoteViews.filter((value) => value === id).length;
+  const harness = await renderForm(context, screen(false, false));
+  assert.equal(count(), 0);
+  await harness.rerender(screen(false, true));
+  assert.equal(count(), 1);
+  await harness.rerender(screen(true, true));
+  await harness.rerender(screen(false, false));
+  await harness.rerender(screen(true, true));
+  assert.equal(count(), 1);
+});

@@ -91,7 +91,7 @@ export function UnifiedItemDetailPanel({
     >
       {href ? (
         <div className="mb-4 flex flex-wrap gap-2">
-          <Link href={href} prefetch={false} className={buttonClassName({ variant: "outline" })}>새 작업 탭</Link>
+          <Link href={href} prefetch={false} data-work-new="" className={buttonClassName({ variant: "outline" })}>새 작업 탭</Link>
           {controls?.workBesideEnabled && controls.openWorkBeside ? (
             <Button type="button" variant="outline" onClick={() => controls.openWorkBeside?.(href, tab?.tabId)}>옆에 열기</Button>
           ) : null}

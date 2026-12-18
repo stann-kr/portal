@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isProgressNavigationClick } from "./navigation-progress";
+import { isProgressNavigationClick, workTabNavigationClick } from "./navigation-progress";
 
 const location = { origin: "https://portal.test", pathname: "/dashboard/student", search: "?section=today" };
 
@@ -59,4 +59,20 @@ test("대시보드·커뮤니티는 한 셸(src/app/(app)/layout.tsx)을 함께 
   });
   const files = walk(join(root, "src", "app")).filter((file) => readFileSync(file, "utf8").includes("<AppShell>")).map((file) => relative(root, file));
   assert.deepEqual(files, ["src/app/(app)/layout.tsx"]);
+});
+
+
+test("작업 지원 여부를 판정하기 전 수정키의 새 작업 의도만 구별한다", () => {
+  const base = click("/community");
+  assert.equal(workTabNavigationClick(base, location), null);
+  assert.equal(workTabNavigationClick({ ...base, metaKey: true }, location), "background");
+  assert.equal(workTabNavigationClick({ ...base, ctrlKey: true }, location), "background");
+  assert.equal(workTabNavigationClick({ ...base, metaKey: true, shiftKey: true }, location), "foreground");
+  assert.equal(workTabNavigationClick({ ...base, ctrlKey: true, shiftKey: true }, location), "foreground");
+  assert.equal(workTabNavigationClick({ ...base, button: 1, metaKey: true }, location), null);
+  assert.equal(workTabNavigationClick({ ...base, shiftKey: true }, location), null);
+  assert.equal(workTabNavigationClick({ ...base, altKey: true, ctrlKey: true }, location), null);
+  assert.equal(workTabNavigationClick(click("https://outside.test", { metaKey: true }), location), null);
+  assert.equal(workTabNavigationClick(click("/community", { metaKey: true, attrs: { target: "_blank" } }), location), null);
+  assert.equal(workTabNavigationClick(click("/community", { metaKey: true, attrs: { download: "" } }), location), null);
 });

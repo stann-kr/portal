@@ -74,7 +74,8 @@ function LegacyDateMemoButton({ config, studentId, noteId }: { config: NoteMemoC
     date,
   }), [owner, instance, noteId, studentId, context, members, date]);
   useLayoutEffect(() => bind?.(binding), [bind, binding]);
-  if (!controls || !members.length || !validNoteMemoDate(date)) return null;
+  const openMemo = controls?.openMemo;
+  if (!controls || !openMemo || !members.length || !validNoteMemoDate(date)) return null;
   const attached = controls.memoOwner === owner;
   const recovery = controls.recovery;
   const canRestore = recovery?.anchor === binding.anchor && members.some((member) => member.studentId === recovery.studentId);
@@ -82,12 +83,12 @@ function LegacyDateMemoButton({ config, studentId, noteId }: { config: NoteMemoC
     <>
       <Button type="button" size="sm" variant="outline" className="min-h-11 md:fine-hover:min-h-8"
         aria-controls={attached ? REFERENCE_PANE_ID : undefined} aria-expanded={attached && controls.referenceVisible}
-        onClick={(event) => controls.openMemo(binding, event.currentTarget)}>
+        onClick={(event) => openMemo(binding, event.currentTarget)}>
         {attached ? "옆 메모 보기" : "날짜 메모 옆에 열기"}
       </Button>
       {canRestore && !attached ? (
         <div className="flex flex-wrap gap-2 bg-panel p-2">
-          <Button type="button" size="sm" variant="outline" onClick={(event) => controls.openMemo(binding, event.currentTarget, recovery)}>
+          <Button type="button" size="sm" variant="outline" onClick={(event) => openMemo(binding, event.currentTarget, recovery)}>
             옆 화면 다시 열기
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={controls.dismissRecovery}>제안 닫기</Button>

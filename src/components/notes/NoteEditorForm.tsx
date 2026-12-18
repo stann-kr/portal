@@ -473,7 +473,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       // state를 null로 넘겨야 Next가 내부 상태를 복사하고 router의 현재 주소(usePathname)도 함께 맞춘다.
       // 앱 안 이동으로 이미 다른 화면이면 그 화면의 주소를 노트 주소로 바꾸지 않는다(노트는 만들어졌고 목록에는 알린다).
       const href = `/dashboard/notes/${encodeURIComponent(createdId)}?returnTo=${encodeURIComponent(create.returnTo)}`;
-      if (mountedRef.current && promoteNote) promoteNote(createdId, href);
+      if (mountedRef.current && promoteNote) promoteNote(createdId, href, state.note?.groupId !== undefined ? Boolean(state.note.groupId) : guideQuoteSpace?.kind === "group");
       else if (mountedRef.current) window.history.replaceState(null, "", href);
       if (state.note) {
         publishHeadVersion(state.note.version);
@@ -492,7 +492,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
       if (head) headVersionRef.current = head.version;
       return runUpdate(createdId, snapshot);
     },
-    [actorId, create, createOperationId, promoteNote, publishHeadVersion, runUpdate],
+    [actorId, create, createOperationId, guideQuoteSpace, promoteNote, publishHeadVersion, runUpdate],
   );
 
   const writable = !readOnly && collab.ready && (collab.status === "connected" || collab.status === "solo");

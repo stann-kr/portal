@@ -22,7 +22,7 @@ export type NoteReferenceSummary = {
   createdAt: Date;
 };
 
-export type NoteReferenceSnapshot = NoteReferenceSummary & { contentHtml: string; updatedAt: Date; studentId: string };
+export type NoteReferenceSnapshot = NoteReferenceSummary & { contentHtml: string; updatedAt: Date; studentId?: string };
 export type NoteReferenceEditorSeed = NoteReferenceSnapshot & { version: number };
 export type NoteReferenceCursor = { createdAt: number; id: string };
 export type NoteReferencePage = { rows: NoteReferenceSummary[]; next: NoteReferenceCursor | null };
@@ -166,5 +166,5 @@ async function readScopedNote(
   const access = await readNoteAccess(scope.context, scope.actor, note);
   if (!access || (requireWrite && access !== "write")) return DENIED;
   const { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml, version } = note;
-  return { status: "ok", data: { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml, version } };
+  return { status: "ok", data: { id, title, studentId: note.groupId ? undefined : studentId, studentName, noteDate, createdAt, updatedAt, contentHtml, version } };
 }

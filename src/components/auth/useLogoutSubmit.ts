@@ -15,6 +15,7 @@ import { releaseThisDeviceForLogout } from "@/components/push/push-client";
 import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
 import { writeMemoPaneSession } from "@/components/app-shell/panes/pane-session";
 import { bindPlayerOwner } from "@/components/player/player-store";
+import { endWorkSessionOwner } from "@/components/app-shell/tabs/tab-session";
 
 /** 로그아웃 요청이 길어져도 잠금이 먼저 만료되지 않게 이 간격으로 다시 기록한다(만료 15초보다 짧게). */
 const LOGOUT_LOCK_RENEW_MS = 5_000;
@@ -58,6 +59,7 @@ function releaseLock(ownerId: string, handle: AccountLogoutLockHandle | null): v
  */
 async function clearLocalDataAfterLogout(ownerId: string): Promise<void> {
   writeMemoPaneSession(null);
+  endWorkSessionOwner(ownerId);
   try {
     bindPlayerOwner(null);
   } catch {

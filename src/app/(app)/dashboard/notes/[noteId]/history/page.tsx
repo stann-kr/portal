@@ -1,6 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNoteHistory } from "@/lib/actions/privateNotes";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { NoteRevisionDetails } from "@/components/notes/NoteRevisionDetails";
@@ -40,6 +40,7 @@ export default async function NoteHistoryPage({
   // 남의 노트의 이력 주소도 문서 화면처럼 404로 보인다.
   const note = await missingWhenAccessDenied(getPrivateNoteHistory(noteId));
   if (!note) notFound();
+  const restoreUnavailable = note.deleted || Boolean(session.user.role === "admin" && note.studentId && !await findStudentTarget(note.studentId));
   const fallback = `/dashboard/notes/${noteId}`;
   const { returnTo: requestedReturnTo } = await searchParams;
   const returnTo = safeReturnPath(requestedReturnTo, fallback);
@@ -80,7 +81,7 @@ export default async function NoteHistoryPage({
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/notes/${encodeURIComponent(noteId)}/history`}
-      title="노트 변경 이력" skeleton="note-history" readAt={now}>
+      title="노트 변경 이력" skeleton="note-history" readAt={now} restoreUnavailable={restoreUnavailable} studentId={note.studentId}>
       {body}
     </WorkPage>
   );
