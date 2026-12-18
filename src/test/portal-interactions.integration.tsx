@@ -9319,6 +9319,8 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   dirty = true;
   await click(thread); // ordinary departure is blocked by this tab's unsaved input
   assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /현재 작업 입력/u);
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /보관할 수 있으면 이동하고/u);
+  assert.ok(Array.from(browser.document.querySelectorAll("button")).some((button) => button.textContent?.trim() === "이 기기에 남기고 이동"));
   await press("취소");
   assert.equal(input.value, "보존할 입력"); assert.equal(count(), 1);
   const before = routerReplacements.length;
@@ -9379,4 +9381,101 @@ test("분할 비활성 칸의 일반 링크는 그 탭만 교체하고 미지원
   assert.equal(destination.dataset.workSurface, targetId); assert.equal(input.value, "다른 칸 보존");
   assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 2);
   assert.equal(browser.document.querySelectorAll('.work-tab-screen:not([hidden]) h1').length, 2);
+});
+
+for (const terminal of ["404", "error", "return"] as const) {
+  test(`일반 이동 ${terminal} 복귀 뒤 옆에 열기는 원래 작업의 새 입력과 분할을 보존한다`, async (context) => {
+    const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+    const { RouteEntry, WorkRouteUnavailable, WorkRouteError } = await import("@/components/app-shell/tabs/RouteEntry");
+    const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+    const { usePaneControls } = await import("@/components/app-shell/panes/pane-controls");
+    const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+    const { guardAppNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+    const note = "/dashboard/notes/source", missing = "/dashboard/notes/missing", guide = "/dashboard/guide/p1";
+    await restoredWorkspaceFixture(context, [note], 0);
+    const actorId = "review-restore-admin";
+    let dirty = false, saves = 0;
+    function Body({ pathname }: { pathname: string }) {
+      const tabId = useTabLocation()?.tabId;
+      const guards = React.useContext(PaneGuards);
+      const controls = usePaneControls();
+      useEffect(() => tabId ? guards?.register({ side: tabId, kind: "note", label: "원본 입력", blocked: () => pathname === note && dirty,
+        save: async () => { saves++; return false; } }) : undefined, [guards, pathname, tabId]);
+      return <><h1>{pathname === note ? "원본 노트" : "가이드"}</h1><input aria-label="원본 입력" />
+        {pathname === note ? <button onClick={() => controls?.openWorkBeside?.(guide, tabId)}>가이드 옆에 열기</button> : null}</>;
+    }
+    const screen = (pathname: string, readAt: number) => {
+      browser.history.replaceState(null, "", pathname);
+      return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={pathname}>
+        {pathname === missing ? <>{terminal === "404" ? <WorkRouteUnavailable /> : <WorkRouteError />}<h1>화면 없음</h1></> :
+          <RouteEntry route={{ kind: "page", actorId, pathname, title: pathname === note ? "원본 노트" : "가이드", skeleton: "post", readAt, body: <Body pathname={pathname} /> }} />}
+      </PaneHost></>;
+    };
+    const root = await render(context, screen(note, 1));
+    const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
+    assert.ok(input instanceof browser.HTMLInputElement);
+    const sourceId = browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute('data-work-select');
+    await act(async () => guardAppNavigation(missing, () => {}));
+    if (terminal !== "return") { await act(async () => root.render(screen(missing, 2))); await settle(); }
+    await act(async () => root.render(screen(note, 3))); await settle();
+    assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) input'), input);
+    dirty = true; input.value = "복귀 후 미전송 입력";
+    await press("가이드 옆에 열기");
+    assert.equal(routerPushes.at(-1), guide);
+    await act(async () => root.render(screen(guide, 4))); await settle();
+    assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 2);
+    assert.ok(browser.document.querySelector('[data-work-split]'));
+    assert.equal(browser.document.querySelector(`.work-tab-screen[data-work-surface="${sourceId}"] input`), input);
+    assert.equal(input.value, "복귀 후 미전송 입력");
+    assert.equal(input.closest("[hidden]"), null);
+    assert.equal(saves, 0);
+  });
+}
+
+test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문서 칸을 만들지 않는다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { usePaneControls } = await import("@/components/app-shell/panes/pane-controls");
+  function GuideOpen() { const controls = usePaneControls(); return <button onClick={() => controls?.openWorkBeside?.(note)}>첫 노트 옆에 열기</button>; }
+  const guide = "/dashboard/guide/p1", note = "/dashboard/notes/n1", next = "/dashboard/notes/n2";
+  const old = browser.location.href;
+  const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
+  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1200 });
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) { if (target.matches(".app-content, .pane-breakpoint")) this.notify(); }
+    disconnect() {}
+  } });
+  context.after(() => {
+    browser.history.replaceState(null, "", old);
+    if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size); else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
+    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize); else Reflect.deleteProperty(globalThis, "ResizeObserver");
+  });
+  const actorId = "review-rollback-admin";
+  const screen = (pathname: string, readAt: number) => {
+    browser.history.replaceState(null, "", pathname);
+    const title = pathname === guide ? "가이드" : pathname === note ? "첫 노트" : "둘째 노트";
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled noteEditingEnabled workDocumentsEnabled={false} actorId={actorId} pathname={pathname}>
+      <RouteEntry route={{ kind: "page", actorId, pathname, title, skeleton: "post", readAt, body: <><h1>{title}</h1><input aria-label={title} />{pathname === guide ? <GuideOpen /> : null}</> }} />
+    </PaneHost></>;
+  };
+  const root = await render(context, screen(guide, 1));
+  await settle();
+  await press("첫 노트 옆에 열기");
+  assert.equal(routerPushes.at(-1), note);
+  await act(async () => root.render(screen(note, 2))); await settle();
+  assert.ok(browser.document.querySelector('[data-work-split]'));
+  const source = browser.document.querySelector('.work-tab-screen[aria-label="가이드"]');
+  assert.ok(source instanceof browser.HTMLElement);
+  const before = source.dataset.workSurface;
+  const link = browser.document.createElement("a"); link.href = next;
+  link.addEventListener("click", (event) => event.preventDefault()); source.append(link);
+  await act(async () => link.click());
+  await act(async () => root.render(screen(next, 4))); await settle();
+  assert.equal(Boolean(browser.document.querySelector('[data-work-split]')), false);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen:not([hidden]) h1').length, 1);
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "둘째 노트");
+  assert.equal(browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute('data-work-select'), before);
+  assert.ok(browser.document.querySelector('.work-tab-screen[hidden][aria-label="첫 노트"]'));
 });

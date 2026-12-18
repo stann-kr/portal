@@ -2487,3 +2487,92 @@ test("가이드 편집 제목은 장 제목을 따르고 업로드가 진행 중
   assert.equal(bodyOf(device), editor);
   assert.equal(editorDocs.get(editor), doc);
 });
+
+test("실제 노트의 보통 클릭 이동은 취소 때 provider를 유지하고 저장 응답 뒤에만 탭 본문을 교체한다", async (context) => {
+  const env = setupBrowser(context);
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
+  const { CollabProvider } = await import("@/lib/collab/client/provider");
+  const { resolveNoteParent } = await import("@/components/notes/NoteDocumentChrome");
+  const providers = new Set<InstanceType<typeof CollabProvider>>();
+  const originalOn = CollabProvider.prototype.on;
+  const spy = mock.method(CollabProvider.prototype, "on", function (this: InstanceType<typeof CollabProvider>, ...args: Parameters<typeof originalOn>) {
+    providers.add(this);
+    return originalOn.apply(this, args);
+  });
+  const notePath = "/dashboard/notes/note-1", guidePath = "/dashboard/guide";
+  const note = { id: "note-1", title: "이동 전 노트", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
+  seedHeads.set(note.id, note);
+  const actorId = "student-1";
+  const saved: string[] = [];
+  let finishSave: (() => void) | undefined;
+  let allowSave = false;
+  const route = {
+    kind: "note", pathname: notePath, actorId, readAt: 2,
+    data: { note, actorId, action: async (_previous: UpdateNoteState, form: FormData): Promise<UpdateNoteState> => {
+      const contentHtml = String(form.get("contentHtml"));
+      if (!allowSave) await new Promise<void>((resolve) => { finishSave = resolve; });
+      saved.push(contentHtml);
+      return { success: true, note: { ...note, contentHtml, version: saved.length + 1 } };
+    }, parent: resolveNoteParent("/dashboard/admin"), authorName: "작성자", canTrash: false,
+      historyHref: notePath + "/history", updatedLabel: "오늘" },
+  } as const;
+  const guide = { kind: "guide", pathname: guidePath, actorId, readAt: 3, pages: [], data: { isAdmin: true } } as const;
+  const operations: string[] = [];
+  function Shell() {
+    const [path, setPath] = React.useState(notePath);
+    React.useEffect(() => {
+      navigateRoute = (href, replace) => {
+        operations.push(href);
+        if (replace) window.history.replaceState(null, "", href);
+        else window.history.pushState(null, "", href);
+        setPath(window.location.pathname);
+      };
+    }, []);
+    return <>
+      <NavigationProgress />
+      <a href={guidePath} onClick={(event) => { event.preventDefault(); testRouter.push(guidePath); }}>가이드로 이동</a>
+      <PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled actorId={actorId} pathname={path}>
+        <RouteEntry route={path === notePath ? route : guide} />
+      </PaneHost>
+    </>;
+  }
+  context.after(() => { allowSave = true; finishSave?.(); spy.mock.restore(); navigateRoute = () => {}; });
+  const device = await env.mount(<Shell />);
+  await waitUntil(() => Boolean(formOf(device)), 4000, "작업 탭 편집 폼");
+  await waitReady(device);
+  const body = bodyOf(device)!;
+  const doc = editorDocs.get(body)!;
+  const tab = device.container.querySelector(".work-tabs-desktop [aria-current='page']")?.getAttribute("data-work-select");
+  const launch = () => device.container.querySelector<HTMLAnchorElement>(`a[href="${guidePath}"]`)!.click();
+  const click = async (label: string) => act(async () => { const button = paneButton(label); assert.ok(button, label); button.click(); });
+  try {
+    await act(async () => { setFragmentText(doc, "보통 클릭에서 보관할 한글 입력"); launch(); });
+    await waitUntil(() => Boolean(finishSave), 4000, "이탈 확인의 저장 요청");
+    assert.ok(paneButton("저장하고 이동"));
+    assert.deepEqual(operations, []);
+    await click("취소");
+    assert.equal(bodyOf(device), body);
+    assert.equal(editorDocs.get(body), doc);
+    assert.equal(providers.size, 1);
+    assert.equal(body.value, "보통 클릭에서 보관할 한글 입력");
+    await act(async () => launch());
+    await click("저장하고 이동");
+    assert.ok(body.isConnected);
+    assert.deepEqual(operations, []);
+    assert.equal(saved.length, 0);
+    allowSave = true;
+    await act(async () => finishSave?.());
+    await waitUntil(() => !body.isConnected, 7000, "저장 응답 후 편집기 교체");
+    assert.ok(saved.some((html) => html.includes("보통 클릭에서 보관할 한글 입력")));
+    assert.deepEqual(operations, [guidePath]);
+    assert.equal(device.container.querySelector(".work-tabs-desktop [aria-current='page']")?.getAttribute("data-work-select"), tab);
+    assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+    assert.equal(providers.size, 1);
+    assert.equal(rooms.get("note:note-1")?.sockets.size, 0);
+  } finally {
+    allowSave = true;
+    finishSave?.();
+  }
+});

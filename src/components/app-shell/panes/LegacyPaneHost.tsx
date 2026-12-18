@@ -707,6 +707,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
         logout={navigation.decision.intent === "logout"} closing={navigation.decision.intent === "tab" && !navigation.decision.href}
         offersLeave={navigation.decision.offersLeave}
         localNoteLeave={navigation.decision.localNoteLeave}
+        localNoteMove={navigation.decision.intent === "tab" && Boolean(navigation.decision.href)}
         notificationQueued={Boolean(navigation.queuedNotification)} cancel={navigation.cancel}
         onConfirm={() => void navigation.confirm()} onLeave={navigation.leaveWithoutSaving} /> : null}
       </NoteMountBudgetContext.Provider>
