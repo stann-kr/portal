@@ -104,7 +104,8 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
   }, []);
   const [wide, setWide] = useState(false);
   const [bounds, setBounds] = useState(() => paneRatioBounds(0, 16));
-  const [splitBounds, setSplitBounds] = useState(() => workPaneRatioBounds(0, 16));
+  const [measuredSplitBounds, setSplitBounds] = useState<ReturnType<typeof workPaneRatioBounds> | null>(null);
+  const splitBounds = measuredSplitBounds ?? workPaneRatioBounds(0, 16);
   const [splitFitsFolded, setSplitFitsFolded] = useState(false);
   const [preferredRatio, setPreferredRatio] = useState(INITIAL_PRIMARY_RATIO);
   const ratio = clampPaneRatio(preferredRatio, bounds);
@@ -595,7 +596,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
               <NoteResourceOwners.Provider value={owners}>
                 {workTabsEnabled ? (
                   <WorkspaceHost workspace={workspace} register={register} fallback={fallback} primary={primary}
-                    splitBounds={splitBounds} canSplit={canWorkSplit}
+                    splitBounds={splitBounds} splitMeasured={measuredSplitBounds !== null} canSplit={canWorkSplit}
                     duplicate={secondaryRoute ? (
                       <div className="grid justify-items-start gap-2 bg-panel p-4">
                         <p role="status">옆 칸에서 이 노트를 편집 중입니다.</p>

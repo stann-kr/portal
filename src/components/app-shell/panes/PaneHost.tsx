@@ -42,7 +42,8 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
     run?.();
   };
   const [budget] = useState(() => new NoteMountBudget());
-  const [splitBounds, setSplitBounds] = useState(() => workPaneRatioBounds(0, 16));
+  const [measuredSplitBounds, setSplitBounds] = useState<ReturnType<typeof workPaneRatioBounds> | null>(null);
+  const splitBounds = measuredSplitBounds ?? workPaneRatioBounds(0, 16);
   const [splitFitsFolded, setSplitFitsFolded] = useState(false);
   useLayoutEffect(() => {
     const element = host.current;
@@ -112,7 +113,7 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
           <div ref={primary} id="portal-primary-pane" tabIndex={-1} className="pane-primary">
             <PaneGuards.Provider value={guards}>
               <NoteResourceOwners.Provider value={owners}>
-                <WorkspaceHost workspace={workspace} register={register} fallback={fallback} primary={primary} splitBounds={splitBounds} canSplit={canSplit}>
+                <WorkspaceHost workspace={workspace} register={register} fallback={fallback} primary={primary} splitBounds={splitBounds} splitMeasured={measuredSplitBounds !== null} canSplit={canSplit}>
                   {children}
                 </WorkspaceHost>
               </NoteResourceOwners.Provider>

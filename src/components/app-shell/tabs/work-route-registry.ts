@@ -32,7 +32,7 @@ const route = (pattern: RegExp, label: string, leave: RouteEntry["leave"], effec
 
 export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/admin$/u, "관리자 업무", "none", "내부 조회만; 외부 구독·회차 생성은 명시적", {
-    section: oneOf("work", "students", "schedule"), student: isId, date, view: oneOf("calendar", "daily", "all"),
+    section: oneOf("work", "students", "schedule"), student: isId, date, view: oneOf("calendar", "daily", "all"), grid: oneOf("month", "week"),
     preset: oneOf("notes-lessons"), type: oneOf("EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"),
   }),
   route(/^\/dashboard\/admin\/notes\/new$/u, "새 노트 선택", "none", "열람만"),
@@ -41,7 +41,7 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/admin\/students\/archived\/[^/]+$/u, "수강 종료 기록", "none", "보관 권한 재확인", { tab: oneOf("notes", "assignments", "digging", "qna") }),
   route(/^\/dashboard\/admin\/students\/[^/]+\/notes\/new$/u, "새 노트", "document", "기존 파생 작성본; 생성은 저장 시", { date, space: oneOf("personal", "group") }),
   route(/^\/dashboard\/admin\/students\/[^/]+\/notes$/u, "학생 노트", "none", "학생 접근 재확인"),
-  route(/^\/dashboard\/admin\/students\/[^/]+$/u, "학생 상세", "form", "학생 접근 재확인; 조회 중 회차 생성 없음", { tab: oneOf("overview", "notes", "assignments", "digging", "qna"), memoDate: date, qnaStatus: status }),
+  route(/^\/dashboard\/admin\/students\/[^/]+$/u, "학생 상세", "form", "학생 접근 재확인; 조회 중 회차 생성 없음", { tab: oneOf("overview", "assignments", "digging", "qna"), memoDate: date, qnaStatus: status }),
   route(/^\/dashboard\/admin\/assignments\/new$/u, "과제 대상 선택", "none", "열람만"),
   route(/^\/dashboard\/admin\/assignments$/u, "과제", "form", "조회 중 회차 생성 없음", student),
   route(/^\/dashboard\/student\/assignments\/[^/]+$/u, "제출 상세", "form", "제출 및 학생 소유 확인", student),
@@ -69,7 +69,10 @@ export function restorableWorkRoute(href: string, flags: Flags): RestorableRoute
   try {
     const url = new URL(href, "https://portal.invalid");
     if (url.origin !== "https://portal.invalid" || url.pathname !== href.split(/[?#]/u)[0]) return null;
-    const pathname = url.pathname.replace(/\/$/u, "");
+    const actualPath = url.pathname.replace(/\/$/u, "");
+    const pathname = /^\/dashboard\/admin\/students\/[^/]+$/u.test(actualPath) && !actualPath.endsWith("/new") &&
+      !actualPath.endsWith("/archived") && url.searchParams.getAll("tab").length === 1 && url.searchParams.get("tab") === "notes"
+      ? `${actualPath}/notes` : actualPath;
     if (!pathname.split("/").slice(1).every((part) => isId(decodeURIComponent(part)))) return null;
     const resource = workResource(pathname + url.search, flags);
     const policy = WORK_ROUTE_REGISTRY.find((entry) => entry.pattern.test(pathname));

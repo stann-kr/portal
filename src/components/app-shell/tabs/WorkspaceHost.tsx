@@ -76,6 +76,13 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const serial = useRef(0);
   const enrolled = useRef<{ readAt: number; ids: Set<string> } | null>(null);
   const studentAccess = useRef(new Map<string, { readAt: number; allowed: boolean }>());
+  const studentAllowed = useCallback((studentId?: string) => {
+    if (!studentId) return true;
+    const roster = enrolled.current;
+    const access = studentAccess.current.get(studentId);
+    if (access && (!roster || access.readAt >= roster.readAt)) return access.allowed;
+    return !roster || roster.ids.has(studentId);
+  }, []);
   const identities = useRef(new Map<string, TabId>());
   const focusTarget = useRef<string | null>(null);
   const claimFocus = useCallback((id: TabId) => {
@@ -91,7 +98,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const splitLaunch = useRef<{ from: TabId; href: string } | null>(null);
   const closingPath = useRef<string | null>(null);
   const surfaceId = useId();
-  const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && (tab.resource === routeResource || tab.unavailable && tab.restored)) : undefined;
+  const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && tab.resource === routeResource) : undefined;
 
   useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, preserveRevoked, canPark }; }, [state, pair, actorId, enabled, onClose, preserveRevoked, canPark]);
   const restore = useCallback((session: WorkSession, resumeFromHome = false, automatic = false) => {
@@ -102,37 +109,43 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       identities.current.set(route.resource, id);
       return [{ ...route, id, pinned }];
     });
-    const savedActive = items[session.active];
-    const actualResource = resourceAt(window.location.pathname + window.location.search);
-    const archivedRedirect = Boolean(automatic && savedActive?.resource.startsWith("student:") && actualResource === `archived-${savedActive.resource}`);
+    const original = items[session.active];
+    const actualHref = window.location.pathname + window.location.search;
+    const actualResource = resourceAt(actualHref);
+    const actualRoute = restorableWorkRoute(actualHref, flags);
+    // A reload can already have committed a server redirect before the host is
+    // hydrated. Keep the authorized destination and retire the old descriptor.
+    const redirected = automatic && original && actualRoute && original.resource !== actualRoute.resource ? original : null;
+    const destination = redirected && actualRoute ? items.find((item) => item.resource === actualRoute.resource) ?? {
+      ...actualRoute, id: identities.current.get(actualRoute.resource) ?? `work-${++serial.current}` as TabId, pinned: redirected.pinned,
+    } : null;
+    if (redirected && destination) {
+      identities.current.delete(redirected.resource);
+      identities.current.set(destination.resource, destination.id);
+    }
+    const layout = destination ? items.map((item) => item === redirected ? destination : item) : items;
+    const descriptors = destination && items.includes(destination) ? items.filter((item) => item !== redirected) : layout;
+    const savedActive = layout[session.active];
     const useSavedActive = savedActive && (savedActive.resource === actualResource || resumeFromHome && actualResource === "admin:work");
     setState((previous) => {
-      const merged = mergeWorkSession(previous, items);
-      const roster = enrolled.current;
-      const denied = (tab: WorkTab<WorkRoute>) => {
-        const owner = workStudentId(tab.resource, tab.entry);
-        return Boolean((automatic && tab.entry?.restoreUnavailable || roster && owner && !roster.ids.has(owner) || archivedRedirect && tab.id === savedActive?.id)
-          && items.some((item) => item.resource === tab.resource));
-      };
-      return { ...merged, active: archivedRedirect ? savedActive!.id : merged.active, tabs: merged.tabs
-        .filter((tab) => !archivedRedirect || tab.resource !== actualResource)
-        .map((tab) => denied(tab) ? { ...tab, title: UNAVAILABLE, entry: null, unavailable: true, restored: true, parked: false } : tab) };
+      const merged = mergeWorkSession(previous, descriptors);
+      return { ...merged, tabs: merged.tabs.map((tab) => {
+        const denied = Boolean(automatic && tab.entry?.restoreUnavailable || !studentAllowed(workStudentId(tab.resource, tab.entry))) &&
+          descriptors.some((item) => item.resource === tab.resource);
+        return denied ? { ...tab, title: UNAVAILABLE, entry: null, unavailable: true, restored: true, parked: false } : tab;
+      }) };
     });
-    if (archivedRedirect) {
-      setAttached({ token: Symbol(), pathname: window.location.pathname, id: savedActive!.id });
-      identities.current.delete(actualResource!);
-    }
     setPreferredRatio(session.ratio);
     if (useSavedActive && savedActive.resource !== actualResource) restoreSelection.current = savedActive.id;
     if (splitEnabled && useSavedActive && session.pair) {
-      const left = items[session.pair[0]];
-      const right = items[session.pair[1]];
-      if (left && right && (documentsEnabled || !isWorkNote(left.resource) || !isWorkNote(right.resource))) {
+      const left = layout[session.pair[0]];
+      const right = layout[session.pair[1]];
+      if (left && right && left.id !== right.id && (documentsEnabled || !isWorkNote(left.resource) || !isWorkNote(right.resource))) {
         setPair([left.id, right.id]);
         restorePair.current = { active: savedActive.id, partner: left.id === savedActive.id ? right.id : left.id, phase: "ready" };
       }
     }
-  }, [documentsEnabled, flags, resourceAt, splitEnabled]);
+  }, [documentsEnabled, flags, resourceAt, splitEnabled, studentAllowed]);
   useLayoutEffect(() => {
     if (!enabled || !actorId || sessionOwner.current === actorId) return;
     let cancelled = false;
@@ -162,6 +175,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     const atHome = window.location.pathname === "/dashboard/admin" && (!window.location.search || window.location.search === "?section=work");
     restore(resume, atHome);
     setResume(null);
+  };
+  const dismissResume = () => {
+    setResume(null);
+    if (actorId) saveWorkSession(describeWorkSession(actorId, state, pair, preferredRatio, flags), actorId, keepRecent);
   };
   const toggleResume = () => {
     if (!actorId) return;
@@ -208,16 +225,15 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         (entry.kind === "note" && entry.data.note.id === secondaryId)) return () => {};
     const restoring = restoredRequest.current;
     const incoming = url.pathname + url.search;
-    if (restoring && restoring.resource !== resource && incoming !== restoring.from) {
-      restoredRequest.current = null;
-      setState((previous) => ({ ...previous, active: restoring.id, tabs: previous.tabs.map((tab) => tab.id === restoring.id
-        ? { ...tab, entry: null, title: UNAVAILABLE, unavailable: true, parked: false } : tab) }));
-      setAttached({ token, id: restoring.id, pathname: entry.pathname });
-      setFailedPath(null);
-      requested.current = null;
-      return () => setAttached((previous) => previous?.token === token ? null : previous);
-    }
     const existing = from.state.tabs.find((tab) => tab.resource === resource);
+    const requestedTab = restoring && from.state.tabs.find((tab) => tab.id === restoring.id && tab.restored && !tab.entry);
+    const requestedStudent = requestedTab ? workStudentId(requestedTab.resource) : undefined;
+    // A redirect can return to the departure URL. A new roster or the matching
+    // canonical student page can confirm that the old student path is obsolete.
+    const changedStudentRoute = requestedTab && (resource === `archived-${requestedTab.resource}` || requestedTab.resource === `archived-${resource}`);
+    const departedStudent = requestedStudent && entry.kind === "page" && entry.activeStudentIds && !entry.activeStudentIds.includes(requestedStudent);
+    const sameAddressRedirect = existing?.entry && entry.readAt > existing.entry.readAt && (changedStudentRoute || departedStudent);
+    const redirected = restoring && restoring.resource !== resource && (incoming !== restoring.from || sameAddressRedirect) ? requestedTab || undefined : undefined;
     if (entry.kind === "page" && entry.activeStudentIds && (!enrolled.current || entry.readAt > enrolled.current.readAt)) {
       enrolled.current = { readAt: entry.readAt, ids: new Set(entry.activeStudentIds) };
     }
@@ -230,16 +246,9 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         studentAccess.current.set(studentId, { readAt: entry.readAt, allowed });
       }
     }
-    const allowed = (studentId?: string) => {
-      if (!studentId) return true;
-      const roster = enrolled.current;
-      const access = studentAccess.current.get(studentId);
-      if (access && (!roster || access.readAt >= roster.readAt)) return access.allowed;
-      return !roster || roster.ids.has(studentId);
-    };
-    const invalid = from.state.tabs.filter((tab) => (tab.entry || tab.restored) &&
-      (!allowed(workStudentId(tab.resource, tab.entry)) ||
-        (studentRoute?.[1] === "student" && allowed(studentRoute[2]) && tab.resource === `archived-${resource}`)));
+    const invalid = from.state.tabs.filter((tab) => tab !== redirected && (tab.entry || tab.restored) &&
+      (!studentAllowed(workStudentId(tab.resource, tab.entry)) ||
+        (studentRoute?.[1] === "student" && studentAllowed(studentRoute[2]) && tab.resource === `archived-${resource}`)));
     const revoked = new Set(invalid.map(({ id }) => id));
     if (revoked.size) {
       for (const tab of invalid) {
@@ -256,17 +265,17 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         ? { id: tab.id, resource: tab.resource, href: tab.href.split(/[?#]/u)[0]!, title: UNAVAILABLE,
           visited: tab.visited, entry: null, unavailable: true, restored: tab.restored }
         : tab) }));
-      setRecent((previous) => previous.filter((item) => allowed(item.studentId)));
+      setRecent((previous) => previous.filter((item) => studentAllowed(item.studentId)));
     }
-    const inaccessible = !allowed(workStudentId(resource, entry)) || Boolean(existing?.restored && entry.restoreUnavailable);
+    const inaccessible = !studentAllowed(workStudentId(resource, entry)) || Boolean((existing?.restored || redirected) && entry.restoreUnavailable);
     const release = () => {
       if (pendingParking.current?.token === token) pendingParking.current = null;
       setAttached((previous) => previous?.token === token ? null : previous);
     };
     const retained = from.state.tabs.filter((tab) => tab.entry !== null && !revoked.has(tab.id));
     const needsRoom = !inaccessible && retained.length >= RETAINED_TAB_LIMIT && !existing?.entry;
-    const obsolete = !existing && from.state.tabs.length >= OPEN_TAB_LIMIT ? from.state.tabs.find((tab) => tab.unavailable) : undefined;
-    const full = !existing && from.state.tabs.length >= OPEN_TAB_LIMIT && !obsolete;
+    const obsolete = !existing && !redirected && from.state.tabs.length >= OPEN_TAB_LIMIT ? from.state.tabs.find((tab) => tab.unavailable) : undefined;
+    const full = !existing && !redirected && from.state.tabs.length >= OPEN_TAB_LIMIT && !obsolete;
     const options = needsRoom && !full ? retained.filter((tab) => !tab.pinned && !from.pair?.includes(tab.id) &&
       (tab.resource === "guide" || tab.resource === "community" || tab.resource === "qna") && from.canPark(tab))
       .sort((a, b) => a.visited - b.visited) : [];
@@ -279,13 +288,23 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       setNotice(options.length ? null : CAPACITY);
       return release;
     }
-    const id: TabId = existing?.id ?? identities.current.get(resource) ?? `work-${++serial.current}`;
+    const id: TabId = existing?.id ?? redirected?.id ?? identities.current.get(resource) ?? `work-${++serial.current}`;
+    if (redirected) {
+      identities.current.delete(redirected.resource);
+      if (focusTarget.current === redirected.id) focusTarget.current = id;
+      const pending = restorePair.current;
+      if (pending) {
+        const activeId = pending.active === redirected.id ? id : pending.active;
+        const partnerId = pending.partner === redirected.id ? id : pending.partner;
+        restorePair.current = activeId === partnerId ? null : { ...pending, active: activeId, partner: partnerId };
+      }
+    }
     identities.current.set(resource, id);
     if (obsolete) {
       identities.current.delete(obsolete.resource);
       setPair((previous) => previous?.includes(obsolete.id) ? null : previous);
     }
-    if (restoring?.id === id) restoredRequest.current = null;
+    if (redirected || restoring?.id === id) restoredRequest.current = null;
     if (!inaccessible && documentsEnabled && (entry.kind === "note" || resource.startsWith("new-note:")) && !assignedLesson.current) {
       assignedLesson.current = true;
       setLessonTab(id);
@@ -311,8 +330,12 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       const other = previous?.find((item) => item !== launch.from);
       return previous?.includes(launch.from) && other ? replaceWorkPane(previous, other, id) : [launch.from, id];
     });
-    else if (splitEnabled && source) setPair((previous) => {
-      if (!previous || previous.includes(id)) return previous;
+    else if (splitEnabled && (source || redirected)) setPair((previous) => {
+      if (redirected && previous?.includes(redirected.id)) {
+        if (redirected.id === id) return previous;
+        return previous.includes(id) ? null : replaceWorkPane(previous, redirected.id, id);
+      }
+      if (!previous || !source || previous.includes(id)) return previous;
       const partner = from.state.tabs.find((tab) => tab.id === (previous[0] === source ? previous[1] : previous[0]));
       if (!documentsEnabled && isWorkNote(resource) && partner && isWorkNote(partner.resource)) return null;
       return replaceWorkPane(previous, source, id);
@@ -325,9 +348,13 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       const promoted = prior?.kind === "page" && prior.promotedNote && entry.kind === "note" && prior.promotedNote === entry.data.note.id;
       const confirmed = stale ? prior : promoted ? { ...prior, studentId: entry.studentId } : entry;
       const keepTitle = entry.kind !== "page" || resource.startsWith("new-note:") || resource.startsWith("guide-edit:") || stale;
-      const available = obsolete ? removeTab(before, obsolete.id) : before;
+      let available = obsolete ? removeTab(before, obsolete.id) : before;
+      if (redirected) {
+        available = existing ? removeTab(available, redirected.id) : { ...available, tabs: available.tabs.map((tab) => tab.id === redirected.id
+          ? { id, resource, href, title, pinned: tab.pinned, visited: tab.visited, entry: null } : tab) };
+      }
       const next = registerTab(available, { id, resource, href, title: keepTitle && !inaccessible && !previous?.unavailable && !previous?.restored ? previous?.title ?? title : title,
-        entry: inaccessible ? null : confirmed, unavailable: inaccessible, restored: Boolean(inaccessible && existing?.restored),
+        entry: inaccessible ? null : confirmed, unavailable: inaccessible, restored: Boolean(inaccessible && (existing?.restored || redirected)),
         referenceEditor: !inaccessible && (previous?.referenceEditor || Boolean(referenceSearch)) }, historyIndex);
       return parked ? { ...next, tabs: next.tabs.map((tab) => tab.id === parked.id ? { ...tab, parked: true, entry: null } : tab) } : next;
     });
@@ -342,7 +369,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     requested.current = null;
     setNotice(null);
     return release;
-  }, [documentsEnabled, resourceAt, secondaryId, splitEnabled]);
+  }, [documentsEnabled, resourceAt, secondaryId, splitEnabled, studentAllowed]);
 
   // A close, permission change, or split change can free space while the same
   // server entry is still mounted behind the capacity message.
@@ -489,8 +516,12 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (restorePair.current && id !== restorePair.current.active && id !== restorePair.current.partner) restorePair.current = null;
     const target = href ?? tab.href;
     afterComposition(() => {
-      if (requested.current === target || (active?.id === id &&
-          window.location.pathname + window.location.search + window.location.hash === target)) return;
+      if (active?.id === id && window.location.pathname + window.location.search + window.location.hash === target) {
+        requested.current = null;
+        restoredRequest.current = null;
+        return;
+      }
+      if (requested.current === target) return;
       requested.current = target;
       if (tab.restored) restoredRequest.current = { id: tab.id, resource: tab.resource, from: window.location.pathname + window.location.search };
       else restoredRequest.current = null;
@@ -504,8 +535,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     restoreSelection.current = null;
     select(id);
   });
-  const loadVisibleRestoredPair = (wide: boolean) => {
+  const cancelPendingPair = () => { restorePair.current = null; };
+  const loadVisibleRestoredPair = (wide: boolean, measured: boolean) => {
     const pending = restorePair.current;
+    if (pending?.phase === "ready" && measured && !wide && sessionReady) cancelPendingPair();
     if (!wide || !pending || !active || !pair?.includes(pending.active) || !pair.includes(pending.partner)) return;
     const partner = state.tabs.find((tab) => tab.id === pending.partner);
     if (pending.phase === "ready" && active.id === pending.active && partner?.restored && !partner.unavailable) {
@@ -558,8 +591,8 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         return;
       }
       const next = partner ?? mostRecentTab(current.current.state.tabs, id);
-      focusTarget.current = next?.id ?? null;
-      replaceInApp(next?.href ?? "/dashboard/admin");
+      if (next) select(next.id, undefined, true);
+      else replaceInApp("/dashboard/admin");
     };
     afterComposition(() => {
       if (!deferPaneNavigation("tab", run, undefined, undefined, tab.id, undefined, ownsReference(tab))) run();
@@ -707,7 +740,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
 
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, launchBeside, travel, parkingOptions, approveParking, recent,
-    preferredRatio, setPreferredRatio, loadVisibleRestoredPair, resume, keepRecent, acceptResume, toggleResume, dismissResume: () => setResume(null),
+    preferredRatio, setPreferredRatio, loadVisibleRestoredPair, cancelPendingPair, resume, keepRecent, acceptResume, toggleResume, dismissResume,
     restoreReady: !enabled || !actorId || sessionReady,
     pendingResource: active ? null : routeResource,
     documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft, updateHref,
@@ -736,7 +769,7 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
   return <WorkTabBar
     tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
     documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
-    select={(id, keyboard) => workspace.select(id, undefined, keyboard)} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
+    select={(id, keyboard) => { workspace.cancelPendingPair(); workspace.select(id, undefined, keyboard); }} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
     pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} beside={(id) => workspace.openBeside(id, canSplit)}
     swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
     open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : pushInApp(href)} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
@@ -746,7 +779,7 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
 }
 
 /** The router slot is a sibling of all retained bodies. Errors and loading stay in that slot. */
-export function WorkspaceHost({ workspace, register, fallback, children, primary, duplicate, splitBounds, canSplit }: {
+export function WorkspaceHost({ workspace, register, fallback, children, primary, duplicate, splitBounds, canSplit, splitMeasured }: {
   workspace: Workspace;
   duplicate?: ReactNode;
   register: (check: PaneLeaveCheck) => () => void;
@@ -755,6 +788,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   primary: { current: HTMLDivElement | null };
   splitBounds: ReturnType<typeof workPaneRatioBounds>;
   canSplit: boolean;
+  splitMeasured: boolean;
 }) {
   const active = workspace.active?.id;
   const pair = canSplit && !workspace.failed && !workspace.capacityBlocked && workspace.pair &&
@@ -766,7 +800,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   useLayoutEffect(() => { surfaceNavigation.current = { pair, active, select: workspace.select }; });
   const { preferredRatio, setPreferredRatio } = workspace;
   const ratio = clampPaneRatio(preferredRatio, splitBounds);
-  useEffect(() => { workspace.loadVisibleRestoredPair(canSplit); });
+  useEffect(() => { workspace.loadVisibleRestoredPair(canSplit, splitMeasured); });
   const splitScrolls = useRef(new Map<TabId, number>());
   const currentId = useRef<TabId | undefined>(active);
   const isCurrentSurface = useCallback((id: TabId, pathname: string) =>
@@ -853,6 +887,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
       <WorkRouteUnavailableContext.Provider value={workspace.unavailable}>
       <WorkRouteErrorContext.Provider value={workspace.routeError}>
         <div className={pair ? "work-split" : "work-surfaces"} data-work-split={pair ? "" : undefined}
+          onPointerDownCapture={workspace.cancelPendingPair} onKeyDownCapture={workspace.cancelPendingPair} onInputCapture={workspace.cancelPendingPair} onCompositionStartCapture={workspace.cancelPendingPair}
           style={pair ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}>
         {!workspace.restoreReady ? fallback : null}
         <div className="work-tab-route" hidden={!workspace.restoreReady || Boolean(active) || Boolean(pairedResource) || workspace.capacityBlocked}

@@ -9119,3 +9119,146 @@ test("복원 대상에서 삭제된 게시물과 질문은 관리자 직접 접�
   assert.deepEqual(mounted, []);
   assert.equal(browser.document.querySelector('.work-tabs-desktop [title="삭제 질문 원문"]'), null);
 });
+
+async function restoredWorkspaceFixture(context: TestContext, paths: string[], active: number, pair: [number, number] | null = null, width = 1200, recent = false) {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { bindWorkSessionOwner, saveWorkSession, setResumeEnabled, WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN } = await import("@/components/app-shell/tabs/tab-session");
+  const old = browser.location.href;
+  const keys = [WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN];
+  const values = [browser.sessionStorage, browser.localStorage].map((storage) => [storage, keys.map((key) => storage.getItem(key))] as const);
+  const timing = Object.getOwnPropertyDescriptor(browser.performance, "getEntriesByType");
+  const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
+  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  const observers = new Set<() => void>();
+  Object.defineProperty(browser.performance, "getEntriesByType", { configurable: true, value: () => [{ type: recent ? "navigate" : "reload" }] });
+  Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) { if (target.matches(".app-content, .pane-breakpoint")) { observers.add(this.notify); this.notify(); } }
+    disconnect() { observers.delete(this.notify); }
+  } });
+  context.after(() => {
+    browser.history.replaceState(null, "", old);
+    for (const [storage, previous] of values) for (const [index, key] of keys.entries()) {
+      if (previous[index] === null) storage.removeItem(key); else storage.setItem(key, previous[index]!);
+    }
+    if (timing) Object.defineProperty(browser.performance, "getEntriesByType", timing); else Reflect.deleteProperty(browser.performance, "getEntriesByType");
+    if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size); else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
+    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize); else Reflect.deleteProperty(globalThis, "ResizeObserver");
+  });
+  const actorId = "review-restore-admin";
+  bindWorkSessionOwner(actorId, "admin");
+  if (recent) setResumeEnabled(actorId, true);
+  saveWorkSession({ version: 1, actorId, role: "admin", touchedAt: Date.now(), tabs: paths.map((href) => ({ href, pinned: false })), active, pair, ratio: 50 }, actorId, recent);
+  function screen(href: string, title: string, readAt = 1, activeStudentIds?: string[]) {
+    browser.history.replaceState(null, "", href);
+    const url = new URL(browser.location.href);
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={url.pathname} search={url.search.slice(1)}>
+      <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /></> }} />
+    </PaneHost></>;
+  }
+  return {
+    screen,
+    recent: () => JSON.parse(browser.localStorage.getItem(WORK_RESUME_KEY) ?? "null"),
+    resize: async (next: number) => { width = next; await act(async () => { for (const notify of observers) notify(); }); await settle(); },
+  };
+}
+
+async function chooseRestoredWork(title: string) {
+  await act(async () => {
+    const tab = browser.document.querySelector(`.work-tabs-desktop [data-work-select][title="${title}"]`);
+    assert.ok(tab instanceof browser.HTMLElement); tab.click();
+  });
+  await settle();
+}
+
+for (const existingDestination of [true, false]) {
+  test(`복원 redirect는 ${existingDestination ? "기존 목적지 탭" : "새 정식 목적지 탭"}을 연결하고 닫아도 화면이 남는다`, async (context) => {
+    const guide = "/dashboard/guide/p1", home = "/dashboard/admin", draft = "/dashboard/admin/students/x/notes/new", student = "/dashboard/admin/students/x";
+    const origin = existingDestination ? draft : student;
+    const destination = existingDestination ? home : "/dashboard/admin/students/archived/x";
+    const paths = existingDestination ? [home, origin, student, guide] : [origin, draft, guide];
+    const fixture = await restoredWorkspaceFixture(context, paths, paths.length - 1);
+    const root = await render(context, fixture.screen(guide, "가이드"));
+    await chooseRestoredWork(existingDestination ? "새 노트" : "학생 상세");
+    assert.equal(routerReplacements.at(-1), origin);
+    // Next has already committed the redirect; a same-address replace cannot remount RouteEntry.
+    const title = existingDestination ? "업무함" : "수강 종료 기록";
+    await act(async () => root.render(fixture.screen(destination, title, 2, existingDestination ? [] : undefined)));
+    await settle();
+    assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, title);
+    assert.equal(browser.document.querySelector(`.work-tabs-desktop [title="${existingDestination ? "새 노트" : "학생 상세"}"]`), null);
+    assert.equal(browser.document.querySelectorAll(`.work-tabs-desktop [title="${title}"]`).length, 1);
+    assert.ok(browser.document.querySelector('.work-tabs-desktop [title="접근할 수 없는 작업"]'), "목적지의 최신 학생 권한 정보도 적용한다");
+    const before = routerReplacements.length;
+    await chooseRestoredWork(title);
+    assert.equal(routerReplacements.length, before, "현재 정식 목적지는 다시 조회할 필요가 없다");
+    await act(async () => {
+      const close = browser.document.querySelector(`.work-tabs-desktop button[aria-label="${title} 탭 닫기"]`);
+      assert.ok(close instanceof browser.HTMLElement); close.click();
+    });
+    assert.equal(routerReplacements.at(-1), guide);
+    await act(async () => root.render(fixture.screen(guide, "가이드", 3)));
+    await settle();
+    assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "가이드");
+  });
+}
+
+test("활성 학생 상세의 새로고침 redirect도 정식 보관 화면을 유지한다", async (context) => {
+  const original = "/dashboard/admin/students/x", archive = "/dashboard/admin/students/archived/x", guide = "/dashboard/guide/p1";
+  const fixture = await restoredWorkspaceFixture(context, [guide, original], 1);
+  await render(context, fixture.screen(archive, "수강 종료 기록"));
+  await settle();
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "수강 종료 기록");
+  assert.equal(browser.document.querySelector('.work-tabs-desktop [title="학생 상세"]'), null);
+  assert.ok(browser.document.querySelector('.work-tabs-desktop [title="가이드"]'));
+});
+
+test("좁은 화면의 복원 작업을 편집한 뒤 폭을 넓혀도 활성 주소가 자동 왕복하지 않는다", async (context) => {
+  const guide = "/dashboard/guide/p1", post = "/community/p1";
+  const fixture = await restoredWorkspaceFixture(context, [guide, post], 1, [0, 1], 390);
+  const root = await render(context, fixture.screen(post, "게시물"));
+  await settle();
+  const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
+  assert.ok(input instanceof browser.HTMLInputElement);
+  await act(async () => { input.focus(); input.value = "보존할 입력"; input.dispatchEvent(new browser.Event("input", { bubbles: true })); });
+  const before = routerReplacements.length;
+  await fixture.resize(1200);
+  assert.equal(routerReplacements.length, before);
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) input'), input);
+  assert.equal(input.value, "보존할 입력");
+  assert.ok(browser.document.querySelector('[data-work-split]'));
+  await press("다시 불러오기");
+  assert.equal(routerReplacements.at(-1), guide);
+  await act(async () => root.render(fixture.screen(guide, "가이드", 2)));
+  await settle();
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen:not([hidden]) h1').length, 2);
+  assert.equal(input.value, "보존할 입력");
+});
+
+test("재방문 제안을 거절하면 현재 작업을 최근 배치로 저장하고 포커스 표시를 제공한다", async (context) => {
+  const fixture = await restoredWorkspaceFixture(context, ["/dashboard/guide/p1"], 0, null, 1200, true);
+  await render(context, fixture.screen("/community/current", "현재 게시물"));
+  await settle();
+  const buttons = [...browser.document.querySelectorAll("button")].filter((button) => ["이전 작업 탭 1개 다시 열기", "지금은 열지 않기"].includes(button.textContent ?? ""));
+  assert.equal(buttons.length, 2);
+  const hasFocusStyle = buttons.every((button) => button.classList.contains("focus-visible:ring-2"));
+  await press("지금은 열지 않기");
+  await settle();
+  assert.deepEqual(fixture.recent()?.tabs, [{ href: "/community/current", pinned: false }]);
+  assert.ok(hasFocusStyle);
+});
+
+test("복원 요청이 출발 업무함으로 돌아와도 최신 명단으로 이전 작업을 정리한다", async (context) => {
+  const home = "/dashboard/admin", draft = "/dashboard/admin/students/x/notes/new";
+  const fixture = await restoredWorkspaceFixture(context, [draft, home], 1);
+  const root = await render(context, fixture.screen(home, "업무함", 1, ["x"]));
+  await chooseRestoredWork("새 노트");
+  assert.equal(routerReplacements.at(-1), draft);
+  await act(async () => root.render(fixture.screen(home, "업무함", 2, [])));
+  await settle();
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "업무함");
+  assert.equal(browser.document.querySelector('.work-tabs-desktop [title="새 노트"]'), null);
+  assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 1);
+});

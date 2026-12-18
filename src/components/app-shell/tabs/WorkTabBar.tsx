@@ -194,8 +194,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   return (
     <>
       {resumeCount > 0 ? <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 text-ui">
-        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium")} onClick={onResume}>이전 작업 탭 {resumeCount}개 다시 열기</button>
-        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3")} onClick={onDismissResume}>지금은 열지 않기</button>
+        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onResume}>이전 작업 탭 {resumeCount}개 다시 열기</button>
+        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onDismissResume}>지금은 열지 않기</button>
       </div> : null}
       {tabs.length ? <div className="work-bar bg-sidebar">
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>

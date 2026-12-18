@@ -46,6 +46,8 @@ test("쓰기 경계는 허용 query만 기록하고 페이지 원문과 제목 �
   assert.deepEqual(saved.tabs, [{ href: "/dashboard/admin/students/a?tab=qna", pinned: false }, { href: "/dashboard/notes/n1", pinned: false }]);
   for (const secret of ["민감한검색", "비공개", "개인 학생 이름", "token", "secret", "compose"]) assert.ok(!raw.includes(secret));
   assert.deepEqual(decode(saved), saved);
+  assert.equal(restorableWorkRoute("/dashboard/admin?section=schedule&grid=week&date=2026-12-18", flags)?.href, "/dashboard/admin?date=2026-12-18&grid=week&section=schedule");
+  assert.equal(restorableWorkRoute("/dashboard/admin/students/a?tab=notes", flags)?.href, "/dashboard/admin/students/a/notes");
   assert.equal(restorableWorkRoute("/dashboard/admin/notes?q=secret&student=a&cursor=payload", flags)?.href, "/dashboard/admin/notes?student=a");
   assert.equal(restorableWorkRoute("/community?boardType=FEEDBACK&category=work-qa&q=secret&scope=all", flags)?.href, "/community?boardType=FEEDBACK&category=work-qa");
   assert.equal(restorableWorkRoute("/community/new?boardType=ANNOUNCEMENT&category=work-qa&returnTo=/login", flags)?.href, "/community/new?boardType=ANNOUNCEMENT&category=work-qa");
