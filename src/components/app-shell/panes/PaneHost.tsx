@@ -108,7 +108,7 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
           <Button type="button" variant="outline" size="sm" onClick={navigation.openQueuedNotification}>알림 화면 열기</Button>
           <Button type="button" variant="ghost" size="sm" onClick={navigation.dismissNotification}>알림 이동 닫기</Button>
         </div> : null}
-        <div className="pane-host" data-pane-layout="single" data-work-tabs={workspace.state.tabs.length ? (workTabSlot ? "topbar" : "row") : undefined}
+        <div className="pane-host" data-pane-layout="single" data-work-tabs={workspace.hasWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined}
           onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           <div ref={primary} id="portal-primary-pane" tabIndex={-1} className="pane-primary">
             <PaneGuards.Provider value={guards}>

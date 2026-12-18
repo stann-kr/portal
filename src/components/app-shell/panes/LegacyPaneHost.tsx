@@ -570,7 +570,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
             <Button type="button" variant="ghost" size="sm" onClick={close}>날짜 메모 닫기</Button>
           </div>
         ) : null}
-        <div className="pane-host" data-pane-layout={layout} data-work-tabs={workspace.state.tabs.length ? (workTabSlot ? "topbar" : "row") : undefined} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
+        <div className="pane-host" data-pane-layout={layout} data-work-tabs={workspace.hasWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
           onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           {enabled ? (
             <div className="pane-width-probe" aria-hidden="true">

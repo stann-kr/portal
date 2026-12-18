@@ -31,12 +31,11 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, resumeCount = 0, keepRecent, onToggleRecent, onResume, onDismissResume }: {
+export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, keepRecent, onToggleRecent }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
   close: (id: string, unpin?: boolean) => void;
-  notice: string | null;
   id: string;
   mobileSlot?: HTMLDivElement | null;
   pair: WorkPair | null;
@@ -57,11 +56,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   open: (href: string, beside: boolean) => void;
   recent: readonly { href: string; title: string }[];
   onFoldForSplit?: () => void;
-  resumeCount?: number;
   keepRecent?: boolean;
   onToggleRecent?: () => void;
-  onResume?: () => void;
-  onDismissResume?: () => void;
 }) {
   const [listOpen, setListOpen] = useState(false);
   const [picker, setPicker] = useState<"new" | "beside" | null>(null);
@@ -79,6 +75,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
     window.addEventListener("portal:work-launch", close);
     return () => window.removeEventListener("portal:work-launch", close);
   }, []);
+  if (!tabs.length) return null;
+
   const showPicker = (mode: "new" | "beside", trigger?: HTMLElement) => {
     pickerTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setListOpen(false);
@@ -110,7 +108,6 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
       const item = tabs[index + offset];
       return item && Boolean(item.pinned) === Boolean(tab.pinned) ? item.id : null;
     };
-    const closeable = !(tab.resource === "admin:work" && tabs.length === 1);
     const left = peer(-1);
     const right = peer(1);
     const position = pair?.[0] === tab.id ? "왼쪽" : pair?.[1] === tab.id ? "오른쪽" : null;
@@ -145,7 +142,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
                 <Menu.Item className={menuItem} onSelect={stopSplit}>한 화면으로</Menu.Item>
               </> : null}
               <Menu.Item className={menuItem} onSelect={() => pin(tab.id)}>{tab.pinned ? "고정 해제" : "고정"}</Menu.Item>
-              {tab.pinned && closeable ? <Menu.Item className={menuItem} onSelect={() => { if (mobile) setListOpen(false); close(tab.id, true); }}>고정 해제 후 닫기</Menu.Item> : null}
+              {tab.pinned ? <Menu.Item className={menuItem} onSelect={() => { if (mobile) setListOpen(false); close(tab.id, true); }}>고정 해제 후 닫기</Menu.Item> : null}
               <Menu.Item className={menuItem} disabled={!left} onSelect={() => { if (left) move(tab.id, left); }}>왼쪽으로 이동</Menu.Item>
               <Menu.Item className={menuItem} disabled={!right} onSelect={() => { if (right) move(tab.id, right); }}>오른쪽으로 이동</Menu.Item>
               {tab.id === active ? <>
@@ -155,7 +152,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>
-        {!tab.pinned && closeable ? <button type="button" aria-label={`${tab.title} 탭 닫기`} className={cn(iconKey, "work-tab-close-key")}
+        {!tab.pinned ? <button type="button" aria-label={`${tab.title} 탭 닫기`} className={cn(iconKey, "work-tab-close-key")}
           onClick={() => { if (mobile) setListOpen(false); close(tab.id); }}>
           <X className="size-4" aria-hidden="true" />
         </button> : null}
@@ -195,11 +192,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (
     <>
-      {resumeCount > 0 ? <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 text-ui">
-        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onResume}>이전 작업 탭 {resumeCount}개 다시 열기</button>
-        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onDismissResume}>지금은 열지 않기</button>
-      </div> : null}
-      {tabs.length ? <div className="work-bar bg-sidebar" data-work-tab-bar={id}>
+      <div className="work-bar bg-sidebar" data-work-tab-bar={id}>
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
         <button type="button" aria-label="탭 안 앞으로" className={iconKey} disabled={!history || history.index + 1 >= history.hrefs.length} onClick={() => travel(1)}><ChevronRight className="size-5" aria-hidden="true" /></button>
         <nav ref={nav} aria-label="열린 작업" onKeyDown={onKeys} className="work-tabs-desktop bg-sidebar">{items(false)}</nav>
@@ -212,11 +205,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
             showPicker(canSplit || onFoldForSplit ? "beside" : "new", event.currentTarget);
           }
         }}>{pair ? "한 화면으로" : canSplit ? "나란히" : onFoldForSplit ? "메뉴 접고 나란히 보기" : "작업 선택"}</button> : null}
-      </div> : null}
-      {tabs.length ? <WorkTabDrag owner={id} tabs={tabs} canSplit={splitEnabled && canSplit && active !== null}
-        canDrop={canDropTab} dropReason={dropReason} drop={dropTab} move={move} /> : null}
-      {tabs.length ? (mobileSlot === undefined ? mobile : mobileSlot ? createPortal(mobile, mobileSlot) : null) : null}
-      <Dialog.Root open={picker !== null && tabs.length > 0} onOpenChange={(visible) => {
+      </div>
+      <WorkTabDrag owner={id} tabs={tabs} canSplit={splitEnabled && canSplit && active !== null}
+        canDrop={canDropTab} dropReason={dropReason} drop={dropTab} move={move} />
+      {mobileSlot === undefined ? mobile : mobileSlot ? createPortal(mobile, mobileSlot) : null}
+      <Dialog.Root open={picker !== null} onOpenChange={(visible) => {
         if (!visible) { pendingChoice.current = null; composing.current = false; setPicker(null); }
       }}>
         <Dialog.Portal>
@@ -254,7 +247,6 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{notice}</p> : null}
     </>
   );
 }

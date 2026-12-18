@@ -12,7 +12,7 @@ type Target =
   | { kind: "bar"; bounds: Bounds }
   | { kind: "order"; id: string; bounds: Bounds };
 type Gesture = {
-  id: TabId; origin: "bar" | "pane"; pointerId: number; source: HTMLElement;
+  id: TabId; pointerId: number; source: HTMLElement;
   start: Point; point?: Point; title: string; width: number; dragging: boolean;
 };
 type Preview = { id: TabId; point: Point; title: string; width: number; target: Target | null };
@@ -41,14 +41,19 @@ function targetAt(config: DragConfig, gesture: Gesture, point: Point): Target | 
   const barRect = bar.getBoundingClientRect();
   if (!barRect.width || !barRect.height) return null;
   if (contains(barRect, point)) {
-    if (gesture.origin === "pane") return config.canSplit && config.canDrop(gesture.id, "bar") ? { kind: "bar", bounds: barRect } : null;
     const strip = bar.querySelector<HTMLElement>(".work-tabs-desktop");
-    if (!strip || !contains(strip.getBoundingClientRect(), point)) return null;
-    const item = [...strip.querySelectorAll<HTMLElement>("[data-work-tab-item]")].find((element) => contains(element.getBoundingClientRect(), point));
-    const target = config.tabs.find((tab) => tab.id === item?.dataset.workTabItem);
-    const source = config.tabs.find((tab) => tab.id === gesture.id);
-    return item && target && source && target.id !== source.id && Boolean(target.pinned) === Boolean(source.pinned)
-      ? { kind: "order", id: target.id, bounds: item.getBoundingClientRect() } : null;
+    const item = strip && contains(strip.getBoundingClientRect(), point)
+      ? [...strip.querySelectorAll<HTMLElement>("[data-work-tab-item]")].find((element) => contains(element.getBoundingClientRect(), point))
+      : undefined;
+    if (item) {
+      const target = config.tabs.find((tab) => tab.id === item.dataset.workTabItem);
+      const source = config.tabs.find((tab) => tab.id === gesture.id);
+      return target && source && target.id !== source.id && Boolean(target.pinned) === Boolean(source.pinned)
+        ? { kind: "order", id: target.id, bounds: item.getBoundingClientRect() } : null;
+    }
+    // Dropping a paired tab into the free bar area returns that pane to the
+    // strip; dropping onto another tab still reorders it.
+    return config.canSplit && config.canDrop(gesture.id, "bar") ? { kind: "bar", bounds: barRect } : null;
   }
   if (!config.canSplit) return null;
   const body = document.querySelector<HTMLElement>(`[data-work-drop-body="${config.owner}"]`)?.closest<HTMLElement>(".pane-primary");
@@ -122,8 +127,7 @@ export function WorkTabDrag(config: DragConfig) {
     };
     revalidate.current = () => {
       if (!gesture) return;
-      if (!gesture.source.isConnected || !latest.current.tabs.some((tab) => tab.id === gesture?.id) ||
-          gesture.origin === "pane" && !latest.current.canSplit) {
+      if (!gesture.source.isConnected || !latest.current.tabs.some((tab) => tab.id === gesture?.id)) {
         cancel(true);
       } else if (gesture.dragging && gesture.point) publish(gesture, gesture.point);
     };
@@ -134,13 +138,12 @@ export function WorkTabDrag(config: DragConfig) {
       if (event.button !== 0 || !event.isPrimary || !["mouse", "pen"].includes(event.pointerType) || !(event.target instanceof Element)) return;
       const source = event.target.closest<HTMLElement>("[data-work-drag-tab]");
       if (!source || source.dataset.workDragOwner !== latest.current.owner) return;
-      const origin = source.dataset.workDragOrigin;
       const tab = latest.current.tabs.find(({ id }) => id === source.dataset.workDragTab);
-      if (!tab || (origin !== "bar" && origin !== "pane") || origin === "pane" && !latest.current.canSplit) return;
+      if (!tab || source.dataset.workDragOrigin !== "bar") return;
       // Keep an editor's focus and active IME composition until a click or a
       // completed drop explicitly selects a task.
       event.preventDefault();
-      gesture = { id: tab.id as TabId, origin, pointerId: event.pointerId, source,
+      gesture = { id: tab.id as TabId, pointerId: event.pointerId, source,
         title: tab.title, width: source.getBoundingClientRect().width,
         start: { x: event.clientX, y: event.clientY }, dragging: false };
     };

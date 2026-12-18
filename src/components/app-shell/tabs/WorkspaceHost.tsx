@@ -5,12 +5,13 @@ import { pushInApp, replaceInApp } from "../NavigationProgress";
 import { PaneGuards } from "../panes/pane-guards";
 import { PaneDivider } from "../panes/PaneDivider";
 import { Button } from "@/components/ui/button";
-import { PRESS_ROW_CLASS } from "@/components/ui/plate";
+import { KEY_GHOST_CLASS } from "@/components/ui/plate";
+import { cn } from "@/lib/utils";
 import { clampPaneRatio, type workPaneRatioBounds } from "../panes/pane-ratio";
 import { deferPaneNavigation, replayPaneNavigation, type PaneLeaveCheck, type PaneLeaveRequest } from "../panes/pane-navigation";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { deleteNoteReferenceSearch, noteReferenceSearch } from "@/lib/work-note-links";
-import { RouteEntryContext, WorkRouteErrorContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
+import { RouteEntryContext, StandaloneWorkHomeContext, WorkRouteErrorContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
 import { TabLocationContext, useWorkRefresh } from "./tab-location";
 import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
 import { WorkTabBar } from "./WorkTabBar";
@@ -51,6 +52,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const [pair, setPair] = useState<WorkPair | null>(null);
   const [preferredRatio, setPreferredRatio] = useState(50);
   const [sessionReady, setSessionReady] = useState(false);
+  const [standaloneHome, setStandaloneHome] = useState(false);
   const [resume, setResume] = useState<WorkSession | null>(null);
   const [keepRecent, setKeepRecent] = useState(false);
   const sessionOwner = useRef<string | null>(null);
@@ -194,6 +196,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const acceptResume = () => {
     if (!resume) return;
     const atHome = window.location.pathname === "/dashboard/admin" && (!window.location.search || window.location.search === "?section=work");
+    if (atHome) {
+      closingPath.current = null;
+      setStandaloneHome(false);
+    }
     restore(resume, atHome);
     setResume(null);
   };
@@ -398,6 +404,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         referenceEditor: !inaccessible && (previous?.referenceEditor || Boolean(referenceSearch)) }, historyIndex);
       return parked ? { ...next, tabs: next.tabs.map((tab) => tab.id === parked.id ? { ...tab, parked: true, entry: null } : tab) } : next;
     });
+    setStandaloneHome(false);
     if (entry.kind === "guide") failedGuidePath.current = null;
     setRecent((previous) => previous.some((item) => resourceAt(item.href) === resource)
       ? previous.filter((item) => resourceAt(item.href) !== resource) : previous);
@@ -555,6 +562,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         return;
       }
       if (requested.current === target) return;
+      if (tab.resource === "admin:work") {
+        closingPath.current = null;
+        setStandaloneHome(false);
+      }
       endNavigation();
       beginNavigation(tab.restored || tab.parked
         ? { kind: "restore", id: tab.id, resource: tab.resource, from: window.location.pathname + window.location.search }
@@ -600,6 +611,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       return { ...added, active: available.active, visit: available.visit, tabs: added.tabs.map((tab) => tab.id === id ? { ...tab, parked: true, visited: 0 } : tab) };
     });
     if (mode === "foreground") afterComposition(() => {
+      if (resource === "admin:work") {
+        closingPath.current = null;
+        setStandaloneHome(false);
+      }
       endNavigation();
       restorePair.current = null;
       beginNavigation({ kind: "restore", id, resource, from: window.location.pathname + window.location.search });
@@ -668,7 +683,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   }, [pathname, resourceAt, routeHref, routeResource]);
   const close = (id: string, unpin = false) => {
     const tab = current.current.state.tabs.find((item) => item.id === id);
-    if (!tab || (tab.pinned && !unpin) || (tab.resource === "admin:work" && current.current.state.tabs.length === 1)) return;
+    if (!tab || (tab.pinned && !unpin)) return;
     const run = () => {
       if (navigationIntent.current?.id === id || pendingParking.current?.intent?.id === id) endNavigation();
       if (id === active?.id) closingPath.current = tab.href.split("#")[0]!;
@@ -687,15 +702,24 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       if (id !== active?.id) {
         requestAnimationFrame(() => {
           if (document.activeElement !== document.body) return;
-          const desktop = document.querySelector<HTMLButtonElement>('.work-tabs-desktop [aria-current="page"]');
-          const target = desktop?.getClientRects().length ? desktop : document.querySelector<HTMLButtonElement>("[data-work-mobile-trigger]");
+          const desktop = document.querySelector<HTMLButtonElement>('.work-tabs-desktop [aria-current="page"]') ??
+            document.querySelector<HTMLButtonElement>(".work-tabs-desktop [data-work-select]");
+          const mobile = document.querySelector<HTMLButtonElement>("[data-work-mobile-trigger]");
+          const target = desktop?.getClientRects().length ? desktop : mobile?.getClientRects().length ? mobile : document.getElementById("portal-primary-pane");
           target?.focus({ preventScroll: true });
         });
         return;
       }
       const next = partner ?? mostRecentTab(current.current.state.tabs, id);
       if (next) select(next.id, undefined, true);
-      else replaceInApp("/dashboard/admin");
+      else {
+        // The authorized work inbox is the landing page outside the tab strip.
+        setStandaloneHome(true);
+        if (tab.resource !== "admin:work") replaceInApp("/dashboard/admin");
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body) document.getElementById("portal-primary-pane")?.focus({ preventScroll: true });
+        });
+      }
     };
     afterComposition(() => {
       if (!deferPaneNavigation("tab", run, undefined, undefined, tab.id, undefined, ownsReference(tab))) run();
@@ -864,10 +888,13 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     register(pending.entry, pending.token);
   };
 
+  const restoreReady = !enabled || !actorId || sessionReady;
   return {
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, dropTab, launchBeside, openWork, travel, parkingOptions, approveParking, recent,
     preferredRatio, setPreferredRatio, loadVisibleRestoredPair, cancelPendingPair, resume, keepRecent, acceptResume, toggleResume, dismissResume,
-    restoreReady: !enabled || !actorId || sessionReady,
+    restoreReady,
+    hasWorkTabs: enabled && restoreReady && state.tabs.length > 0,
+    standaloneHome: standaloneHome && routeResource === "admin:work",
     pendingResource: active ? null : routeResource,
     documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft, updateHref,
     pendingSource: sourcePreview?.path === pathname ? sourcePreview.tabId : state.active,
@@ -892,18 +919,24 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
   workspace: Workspace; mobileSlot?: HTMLDivElement | null; canSplit: boolean; onFoldForSplit?: () => void;
 }) {
   if (!workspace.restoreReady) return null;
-  return <WorkTabBar
-    tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
-    documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
-    select={(id, keyboard) => { workspace.cancelPendingPair(); workspace.select(id, undefined, keyboard); }} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
-    pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} dropTab={workspace.dropTab}
-    canDropTab={(id, destination) => Boolean(workDropLayout(workspace.state, workspace.pair, id, destination, Boolean(workspace.documentsEnabled)))}
-    dropReason={(id, zone) => workDropReason(workspace.state, workspace.pair, id, zone, Boolean(workspace.documentsEnabled))} beside={(id) => workspace.openBeside(id, canSplit)}
-    swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
-    open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : workspace.openWork(href, "foreground")} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
-    resumeCount={workspace.resume?.tabs.length ?? 0} keepRecent={workspace.keepRecent} onToggleRecent={workspace.toggleResume}
-    onResume={workspace.acceptResume} onDismissResume={workspace.dismissResume}
-  />;
+  return <>
+    {workspace.resume?.tabs.length ? <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 text-ui">
+      <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={workspace.acceptResume}>이전 작업 탭 {workspace.resume.tabs.length}개 다시 열기</button>
+      <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={workspace.dismissResume}>지금은 열지 않기</button>
+    </div> : null}
+    {workspace.hasWorkTabs ? <WorkTabBar
+      tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
+      documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
+      select={(id, keyboard) => { workspace.cancelPendingPair(); workspace.select(id, undefined, keyboard); }} close={workspace.close} mobileSlot={mobileSlot}
+      pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} dropTab={workspace.dropTab}
+      canDropTab={(id, destination) => Boolean(workDropLayout(workspace.state, workspace.pair, id, destination, Boolean(workspace.documentsEnabled)))}
+      dropReason={(id, zone) => workDropReason(workspace.state, workspace.pair, id, zone, Boolean(workspace.documentsEnabled))} beside={(id) => workspace.openBeside(id, canSplit)}
+      swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
+      open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : workspace.openWork(href, "foreground")} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
+      keepRecent={workspace.keepRecent} onToggleRecent={workspace.toggleResume}
+    /> : null}
+    {workspace.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{workspace.notice}</p> : null}
+  </>;
 }
 
 /** The router slot is a sibling of all retained bodies. Errors and loading stay in that slot. */
@@ -1025,21 +1058,14 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
         <div className={pair ? "work-split" : "work-surfaces"} data-work-split={pair ? "" : undefined} data-work-drop-body={surfaceId}
           onPointerDownCapture={workspace.cancelPendingPair} onKeyDownCapture={workspace.cancelPendingPair} onInputCapture={workspace.cancelPendingPair} onCompositionStartCapture={workspace.cancelPendingPair}
           style={pair ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}>
-        {pair && [left, right].map((tab, index) => tab ? (
-          <button key={`head-${tab.id}`} type="button" className={`${PRESS_ROW_CLASS} work-pane-heading bg-panel`}
-            data-work-position={index === 0 ? "left" : "right"} data-work-drag-owner={surfaceId}
-            data-work-drag-tab={tab.id} data-work-drag-origin="pane"
-            aria-label={`${tab.title} ${index === 0 ? "왼쪽" : "오른쪽"} 칸`}
-            onClick={() => workspace.select(tab.id, undefined, true)}>
-            <span className="truncate">{tab.title}</span>
-          </button>
-        ) : null)}
         {!workspace.restoreReady ? fallback : null}
         <div className="work-tab-route" hidden={!workspace.restoreReady || Boolean(active) || Boolean(pairedResource) || workspace.capacityBlocked}
           inert={!workspace.restoreReady || Boolean(active) || Boolean(pairedResource) || workspace.capacityBlocked} data-work-position={pendingPosition}>
-          {duplicate ? (
-            <><div hidden>{children}</div>{duplicate}</>
-          ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
+          <StandaloneWorkHomeContext.Provider value={workspace.standaloneHome}>
+            {duplicate ? (
+              <><div hidden>{children}</div>{duplicate}</>
+            ) : <RouteContentSlot className="pane-route" fallback={fallback}>{children}</RouteContentSlot>}
+          </StandaloneWorkHomeContext.Provider>
         </div>
         {workspace.capacityBlocked ? <div className="grid justify-items-start gap-2 bg-panel p-6 text-ui">
           <p>작업을 하나 정리하면 이 화면을 열 수 있습니다.</p>
@@ -1063,6 +1089,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
             captureScroll={captureScroll} />
         ) : tab.unavailable ? <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title}
           hidden={active !== tab.id && (!position || pendingPosition === position)} data-work-position={position}
+          data-work-active={active === tab.id ? "" : undefined}
           className="work-tab-screen p-6" tabIndex={-1}>
           <p role="status">{UNAVAILABLE}입니다. 수강 상태와 권한을 확인해 주세요.</p>
           <Button type="button" className="mt-3" variant="outline" onClick={() => workspace.close(tab.id)}>탭 닫기</Button>
@@ -1152,7 +1179,7 @@ const WorkSurface = memo(function WorkSurface({ id, tab, entry, active, visible,
   const guards = useMemo(() => ({ side: tabId, register }), [register, tabId]);
   return (
     <section ref={region} id={`${id}-${tabId}`} aria-label={tab.title} hidden={!visible} inert={!visible} className="work-tab-screen" tabIndex={-1}
-      data-work-surface={tabId} data-work-position={position}
+      data-work-surface={tabId} data-work-position={position} data-work-active={active ? "" : undefined}
       onScroll={(event) => captureScroll(tabId, event.currentTarget.scrollTop)}
       onClickCapture={(event) => { if (event.target instanceof Element && !event.target.closest("a[href]")) focusSurface(tabId); }}
       onFocusCapture={(event) => {

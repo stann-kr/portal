@@ -45,7 +45,7 @@
 
 .work-split {
   display: grid;
-  grid-template-rows: 2.75rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px) - var(--work-tab-height, 0px));
   --work-sticky-offset: 0px;
 }
@@ -56,7 +56,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   container: work-pane / inline-size;
-  grid-row: 2;
+  grid-row: 1;
 }
 
 .work-split > [data-work-position="left"] { grid-column: 1; }
@@ -144,21 +144,13 @@ html[data-work-account-check] .work-account-cover,
 html[data-work-account-check] .work-account-cover * { visibility: visible !important; }
 html:not([data-work-account-check="retry"]) .work-account-retry { display: none; }
 
-/* The heading is a grid sibling so changing the layout keeps the WorkSurface mounted. */
-.work-pane-heading {
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding-inline: 1rem;
-  text-align: start;
-  font-size: var(--text-ui);
-  cursor: grab;
-}
-.work-pane-heading:focus-visible {
-  outline: 2px solid var(--color-ring);
+/* The retained body occupies the full lane. The selected tab and its lane
+   use the same semantic selection tone, with native keyboard focus intact. */
+.work-split > .work-tab-screen[data-work-active]:not(:focus-visible) {
+  outline: 2px solid var(--color-selected);
   outline-offset: -2px;
 }
+
 .work-drag-visuals {
   position: fixed;
   inset: 0;

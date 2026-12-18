@@ -9151,11 +9151,11 @@ async function restoredWorkspaceFixture(context: TestContext, paths: string[], a
   bindWorkSessionOwner(actorId, "admin");
   if (recent) setResumeEnabled(actorId, true);
   saveWorkSession({ version: 1, actorId, role: "admin", touchedAt: Date.now(), tabs: paths.map((href) => ({ href, pinned: false })), active, pair, ratio: 50 }, actorId, recent);
-  function screen(href: string, title: string, readAt = 1, activeStudentIds?: string[]) {
+  function screen(href: string, title: string, readAt = 1, activeStudentIds?: string[], standalone = false) {
     browser.history.replaceState(null, "", href);
     const url = new URL(browser.location.href);
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={url.pathname} search={url.search.slice(1)}>
-      <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /></> }} />
+      {standalone ? <><h1>{title}</h1><a href="/dashboard/admin/memos">메모 열기</a></> : <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /><a href="/dashboard/admin/memos">메모 열기</a></> }} />}
     </PaneHost></>;
   }
   return {
@@ -9480,6 +9480,55 @@ test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문�
   assert.ok(browser.document.querySelector('.work-tab-screen[hidden][aria-label="첫 노트"]'));
 });
 
+test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·새 열기·마지막 닫기를 처리한다", async (context) => {
+  const home = "/dashboard/admin", memo = "/dashboard/admin/memos", unsupported = "/dashboard/settings";
+  const fixture = await restoredWorkspaceFixture(context, [memo], 0, null, 1200, true);
+  const assertEmpty = () => {
+    assert.equal(browser.document.querySelector(".work-bar, [data-work-mobile-trigger], [data-work-tabs]"), null);
+    assert.equal(browser.document.querySelector('button[aria-label="새 작업 탭"], button[aria-label="전체 작업"]'), null);
+    assert.equal(browser.document.querySelector("[data-work-split]"), null);
+  };
+  const first = renderToString(fixture.screen(unsupported, "설정", 1, undefined, true));
+  assert.doesNotMatch(first, /data-work-tab-bar|data-work-mobile-trigger|data-work-tabs=/u);
+  const root = await render(context, fixture.screen(unsupported, "설정", 1, undefined, true));
+  await settle();
+  assertEmpty();
+  assert.match(browser.document.body.textContent ?? "", /이전 작업 탭 1개 다시 열기/u);
+  await press("지금은 열지 않기");
+  assertEmpty();
+  await act(async () => {
+    const link = browser.document.querySelector('a[href="/dashboard/admin/memos"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+  });
+  await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+  assert.ok(browser.document.querySelector("[data-work-mobile-trigger]"));
+  assert.ok(browser.document.querySelector("[data-work-tabs]"));
+  await chooseRestoredWork("메모판");
+  await act(async () => root.render(fixture.screen(memo, "메모", 2))); await settle();
+  assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="메모"]'));
+  await press("메모 탭 닫기");
+  assertEmpty();
+  assert.equal(routerReplacements.at(-1), home);
+  await act(async () => root.render(fixture.screen(home, "업무함", 3))); await settle();
+  assertEmpty();
+  assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "업무함");
+  await act(async () => {
+    const link = browser.document.querySelector('.work-tab-route:not([hidden]) a[href="/dashboard/admin/memos"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true, shiftKey: true }));
+  });
+  await settle();
+  await act(async () => root.render(fixture.screen(memo, "메모", 4))); await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+  await act(async () => root.render(fixture.screen(home, "업무함", 5))); await settle();
+  await press("메모 탭 닫기");
+  await press("업무함 탭 닫기");
+  assertEmpty();
+  assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "업무함");
+});
+
 test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·해제·취소 중 입력과 탭을 보존한다", async (context) => {
   const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
   const guide = "/dashboard/guide/p1", post = "/community/p1", note = "/dashboard/notes/n1";
@@ -9554,12 +9603,12 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
   assert.notDeepEqual(orderAfter, orderBefore);
   assert.deepEqual(new Map(visiblePair()), new Map([["게시물", "left"], ["노트", "right"]]));
 
-  const head = browser.document.querySelector('.work-pane-heading[data-work-position="right"]');
-  assert.ok(head instanceof browser.HTMLElement);
-  await begin(head);
-  await hover(400, 20);
+  assert.equal(browser.document.querySelector(".work-pane-heading, [data-work-drag-origin=pane]"), null);
+  assert.equal(noteBody.getAttribute("data-work-active"), "");
+  await begin(tab("노트"));
+  await hover(1000, 20);
   assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "bar");
-  await drop(400, 20);
+  await drop(1000, 20);
   assert.equal(routerReplacements.at(-1), post);
   await act(async () => root.render(fixture.screen(post, "게시물", 5))); await settle();
   assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
