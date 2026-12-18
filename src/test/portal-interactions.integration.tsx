@@ -9662,6 +9662,12 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
 
   assert.equal(browser.document.querySelector(".work-pane-heading, [data-work-drag-origin=pane]"), null);
   assert.equal(noteBody.getAttribute("data-work-active"), "");
+  await begin(tab("가이드"));
+  await hover(1000, 20);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]"), null);
+  await drop(1000, 20);
+  assert.deepEqual(new Map(visiblePair()), new Map([["게시물", "left"], ["노트", "right"]]));
+  assert.equal(routerReplacements.length, before);
   for (const x of [90, 1350, 40]) {
     await begin(tab("노트"));
     await hover(x, 20);
