@@ -8,7 +8,7 @@ import type { RouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
 import type { GuideNavPage } from "@/components/guide/GuidePageNav";
 import type { GuideReadingScreen } from "@/components/guide/GuideReadingScreen";
 
-export type WorkRoute = { pathname: string; actorId: string; readAt: number; search?: string; studentId?: string } & (
+export type WorkRoute = { pathname: string; actorId: string; readAt: number; search?: string; studentId?: string; restoreUnavailable?: boolean } & (
   | { kind: "note"; data: ComponentProps<typeof NoteDocEditor>; referenceSearch?: string }
   | { kind: "guide"; pages: readonly GuideNavPage[]; data: ComponentProps<typeof GuideReadingScreen> }
   | { kind: "page"; title: string; body: ReactNode; skeleton: RouteSkeletonKind; promotedNote?: string;
@@ -29,11 +29,19 @@ export function RouteEntry({ route }: { route: WorkRoute }) {
 
 
 export const WorkRouteUnavailableContext = createContext<((pathname: string) => void) | null>(null);
+export const WorkRouteErrorContext = createContext<((pathname: string) => void) | null>(null);
 
 /** Only committed unavailable screens report a failed work route. Loading never invalidates a tab. */
 export function WorkRouteUnavailable() {
   const unavailable = useContext(WorkRouteUnavailableContext);
   const pathname = useTabPathname();
   useLayoutEffect(() => { if (pathname) unavailable?.(pathname); }, [pathname, unavailable]);
+  return null;
+}
+
+export function WorkRouteError() {
+  const failed = useContext(WorkRouteErrorContext);
+  const pathname = useTabPathname();
+  useLayoutEffect(() => { if (pathname) failed?.(pathname); }, [failed, pathname]);
   return null;
 }

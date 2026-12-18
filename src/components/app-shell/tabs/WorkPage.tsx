@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { isAdminWorkspaceEnabled, isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { RouteEntry, type WorkRoute } from "./RouteEntry";
 
-export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children, feature, activeStudentIds, studentId }: {
+export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children, feature, activeStudentIds, studentId, restoreUnavailable }: {
   role: string | undefined;
   actorId: string;
   pathname: string;
@@ -13,6 +13,7 @@ export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, par
   children: ReactNode;
   activeStudentIds?: readonly string[];
   studentId?: string;
+  restoreUnavailable?: boolean;
   feature?: "documents" | "memos" | "admin";
 }) {
   const enabled = feature === "documents" ? isWorkDocumentsEnabled(role)
@@ -25,5 +26,5 @@ export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, par
   }
   query.sort();
   return <RouteEntry route={{ kind: "page", actorId, pathname, title, skeleton, readAt,
-    search: params ? query.toString() : undefined, body: children, activeStudentIds, studentId }} />;
+    search: params ? query.toString() : undefined, body: children, activeStudentIds, studentId, restoreUnavailable }} />;
 }

@@ -30,7 +30,7 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, resumeCount = 0, keepRecent, onToggleRecent, onResume, onDismissResume }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -53,6 +53,11 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   open: (href: string, beside: boolean) => void;
   recent: readonly { href: string; title: string }[];
   onFoldForSplit?: () => void;
+  resumeCount?: number;
+  keepRecent?: boolean;
+  onToggleRecent?: () => void;
+  onResume?: () => void;
+  onDismissResume?: () => void;
 }) {
   const [listOpen, setListOpen] = useState(false);
   const [picker, setPicker] = useState<"new" | "beside" | null>(null);
@@ -188,6 +193,10 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (
     <>
+      {resumeCount > 0 ? <div className="flex flex-wrap items-center gap-2 bg-panel px-3 py-2 text-ui">
+        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium")} onClick={onResume}>이전 작업 탭 {resumeCount}개 다시 열기</button>
+        <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3")} onClick={onDismissResume}>지금은 열지 않기</button>
+      </div> : null}
       {tabs.length ? <div className="work-bar bg-sidebar">
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
         <button type="button" aria-label="탭 안 앞으로" className={iconKey} disabled={!history || history.index + 1 >= history.hrefs.length} onClick={() => travel(1)}><ChevronRight className="size-5" aria-hidden="true" /></button>
@@ -234,6 +243,10 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
                 onClick={() => choose(() => open(href, false))}>{title} 다시 열기</button>)}
               {!choices.length && !shortcuts.length && !closed.length ? <p role="status" className="px-3 py-2 text-ui">선택할 작업이 없습니다.</p> : null}
             </div>
+            {picker === "new" && onToggleRecent ? <label className="flex min-h-11 items-center gap-2 bg-panel px-3 text-ui">
+              <input type="checkbox" checked={Boolean(keepRecent)} onChange={onToggleRecent} className="size-4 accent-foreground" />
+              이 기기에서 이전 작업 다시 열기
+            </label> : null}
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

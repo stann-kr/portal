@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clampPaneRatio, paneRatioBounds, readMemoPaneSession, workPaneRatioBounds } from "./pane-session";
+import { readMemoPaneSession } from "./pane-session";
+import { clampPaneRatio, paneRatioBounds, workPaneRatioBounds } from "./pane-ratio";
 
 test("일반 분할은 메뉴를 뺀 실측 61rem 이상에서 30rem씩 확보한다", () => {
   assert.equal(workPaneRatioBounds(975, 16).available, 0);

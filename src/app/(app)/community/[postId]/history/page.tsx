@@ -114,7 +114,7 @@ export default async function PostHistoryPage({
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/community/${encodeURIComponent(postId)}/history`}
-      title="게시물 변경 이력" skeleton="post-history" readAt={now} params={query}>
+      title="게시물 변경 이력" skeleton="post-history" readAt={now} params={query} restoreUnavailable={Boolean(post.deletedAt)}>
       {body}
     </WorkPage>
   );

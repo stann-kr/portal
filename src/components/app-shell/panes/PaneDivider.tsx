@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { clampPaneRatio, type paneRatioBounds } from "./pane-session";
+import { clampPaneRatio, type paneRatioBounds } from "./pane-ratio";
 
 export function PaneDivider({ ratio, bounds, onPreview, onCommit, leftId = "portal-primary-pane", left = "편집 노트", right }: {
   ratio: number;

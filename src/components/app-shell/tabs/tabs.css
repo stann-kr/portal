@@ -132,3 +132,13 @@
     height: min(65dvh, 36rem);
   }
 }
+
+/* A bfcache snapshot is covered before it is frozen. Only the account check
+   can cause a new authenticated SSR document to replace it. */
+.work-account-cover { display: none; }
+html[data-work-account-check] body,
+html[data-work-account-check] body * { visibility: hidden !important; }
+html[data-work-account-check] .work-account-cover { display: grid; }
+html[data-work-account-check] .work-account-cover,
+html[data-work-account-check] .work-account-cover * { visibility: visible !important; }
+html:not([data-work-account-check="retry"]) .work-account-retry { display: none; }

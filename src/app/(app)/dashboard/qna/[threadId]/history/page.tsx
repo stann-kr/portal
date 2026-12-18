@@ -1,6 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound, redirect } from "next/navigation";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import {
   getQnaReplyEdits,
   getQnaThreadEvents,
@@ -46,6 +46,7 @@ export default async function QnaHistoryPage({
   const { threadId } = await params;
   const thread = await getQnaThreadIncludingTrash(threadId);
   if (!thread) notFound();
+  const restoreUnavailable = Boolean(thread.deletedAt) || (session.user.role === "admin" && !await findStudentTarget(thread.studentId));
 
   const [events, edits] = await Promise.all([getQnaThreadEvents(threadId), getQnaReplyEdits(threadId)]);
   // 고친 기록은 그 답글을 올린 이벤트 아래에 최근 순으로 붙인다(감사 보완 #7).
@@ -112,7 +113,7 @@ export default async function QnaHistoryPage({
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}/history`}
-      title="Q&A 변경 이력" skeleton="qna-history" readAt={now} params={query}>
+      title="Q&A 변경 이력" skeleton="qna-history" readAt={now} params={query} restoreUnavailable={restoreUnavailable}>
       {body}
     </WorkPage>
   );

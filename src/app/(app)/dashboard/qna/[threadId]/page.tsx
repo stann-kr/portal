@@ -9,7 +9,7 @@ import Link from "next/link";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { buttonClassName } from "@/components/ui/button";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getOpenQnaQueue, getQnaThreadIncludingTrash } from "@/lib/actions/qna";
 import { ADMIN_WORK_QUEUE_PATH, buildQnaQueueHref, getNextOpenThread } from "@/lib/admin-work-queue";
@@ -54,6 +54,7 @@ export default async function QnaThreadPage({
   }
 
   const isAdmin = session.user.role === "admin";
+  const restoreUnavailable = Boolean(thread.deletedAt) || (isAdmin && !await findStudentTarget(thread.studentId));
   const status = thread.status as QnaStatus;
 
   // 업무함에서 연 질문에 답하면(답변 대기가 아니게 되면) 업무함 순서의 다음 미답변 질문으로 이어 준다(캔버스 UxReview1120Admin ①).
@@ -80,7 +81,7 @@ export default async function QnaThreadPage({
     thread.studentName ?? thread.studentEmail?.split("@")[0] ?? "학생";
 
   return (
-    <WorkPage role={session.user.role} actorId={session.user.id!} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={thread.title} skeleton="qna-thread" readAt={renderedAt} params={query}>
+    <WorkPage role={session.user.role} actorId={session.user.id!} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={thread.title} skeleton="qna-thread" readAt={renderedAt} params={query} restoreUnavailable={restoreUnavailable}>
       <DiscussionFrame question>
         {/* 다른 창의 답글·상태 변경을 새로고침 없이 바로 받는다. 알림이 끊겨도 30초 재조회로 따라온다. */}
         <CollabNotifyRefresh topic="qna" id={threadId} since={renderedAt} />

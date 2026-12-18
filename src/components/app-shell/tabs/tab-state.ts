@@ -98,6 +98,8 @@ export type WorkTab<T> = {
   referenceEditor?: boolean;
   pinned?: boolean;
   parked?: boolean;
+  /** Unfetched descriptor admitted from device storage. */
+  restored?: boolean;
   unavailable?: boolean;
   history?: { hrefs: string[]; index: number };
 };

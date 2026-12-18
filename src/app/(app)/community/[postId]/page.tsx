@@ -69,7 +69,7 @@ export default async function PostDetailPage({
   const channelName = categories.find((category) => category.slug === post.category)?.name ?? null;
 
   return (
-    <WorkPage role={session.user.role} actorId={session.user.id} pathname={`/community/${encodeURIComponent(postId)}`} title={post.title} skeleton="post" readAt={readAt} params={query}>
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname={`/community/${encodeURIComponent(postId)}`} title={post.title} skeleton="post" readAt={readAt} params={query} restoreUnavailable={Boolean(post.deletedAt)}>
       <DiscussionFrame>
         {/* 앱으로 돌아오면(알림을 누른 경우 포함) 그 사이 달린 댓글·답글을 받는다. 주기 재조회는 하지 않는다. */}
         <RouteAutoRefresh intervalMs={null} />

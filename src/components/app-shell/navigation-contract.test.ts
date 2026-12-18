@@ -46,12 +46,21 @@ test("window.location 이동은 세션이 바뀌는 인증 흐름과 앱 라우�
     "src/components/auth/InviteSignup.tsx",
     "src/components/auth/PasswordChangeControl.tsx",
     "src/components/auth/RequiredPasswordChange.tsx",
+    // A frozen/other-account document is covered until its session is checked.
+    // Its old React tree must be discarded when crossing the authentication boundary.
+    "src/components/auth/LocalDraftAccountBoundary.tsx",
     "src/components/app-shell/NavigationProgress.tsx",
   ]);
   const offenders = sources
     .filter(({ file, text }) => !allowed.has(file) && /window\.location\.(?:assign|replace)\(|window\.location(?:\.href)?\s*=(?!=)/u.test(text))
     .map(({ file }) => file);
   assert.deepEqual(offenders, []);
+});
+
+test("문서 다시 열기는 가려진 bfcache의 계정 재확인에서만 사용한다", () => {
+  const reloads = sources.filter(({ text }) => /window\.location\.reload\(/u.test(text));
+  assert.deepEqual(reloads.map(({ file }) => file), ["src/components/auth/LocalDraftAccountBoundary.tsx"]);
+  assert.match(reloads[0]!.text, /data-work-account-check[\s\S]+fetch\("\/api\/auth\/session"[\s\S]+window\.location\.reload\(\)/u);
 });
 
 test("메뉴는 사이드바 한 단계뿐이다: 위쪽 탭·하위 탭 셸 코드가 다시 생기지 않는다(2026-12-17 사용자 결정)", () => {
