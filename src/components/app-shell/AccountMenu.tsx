@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AlertCircle, Archive, Bell, Ellipsis, FileText, KeyRound, LogOut, SlidersVertical, Trash2, X } from "lucide-react";
+import { AlertCircle, Archive, Bell, Ellipsis, FileText, KeyRound, LogOut, Pin, Plus, SlidersVertical, Trash2, X } from "lucide-react";
 import { AccountDeletionControl } from "@/components/auth/AccountDeletionControl";
 import { LocalDraftManager, type AccountDialogHandle } from "@/components/auth/LocalDraftManager";
 import { PasswordChangeControl } from "@/components/auth/PasswordChangeControl";
@@ -14,6 +14,7 @@ import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ADMIN_OPERATIONS_HREF } from "./navigation";
 import { RailTooltip } from "./RailTooltip";
+import type { WorkMenuActions } from "./tabs/WorkTabBar";
 
 type MenuChoice = "drafts" | "notifications" | "password" | "delete" | "logout";
 
@@ -33,6 +34,7 @@ export function AccountMenu({
   size = "md",
   avatarInitial,
   tooltipLabel,
+  workMenu,
 }: {
   ownerId: string;
   /** 비밀번호 변경 form의 암호 관리자용 사용자 이름. */
@@ -46,10 +48,12 @@ export function AccountMenu({
   avatarInitial?: string;
   /** 레일 모드 툴팁 이름(기본 "계정 메뉴"). */
   tooltipLabel?: string;
+  workMenu?: WorkMenuActions | null;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pendingChoice = useRef<MenuChoice | null>(null);
+  const pendingWork = useRef<(() => void) | null>(null);
   const draftsRef = useRef<AccountDialogHandle>(null);
   const passwordRef = useRef<AccountDialogHandle>(null);
   const notificationsRef = useRef<AccountDialogHandle>(null);
@@ -63,7 +67,20 @@ export function AccountMenu({
     setOpen(false);
   };
 
+  const chooseWork = (action: () => void) => {
+    pendingWork.current = action;
+    setOpen(false);
+  };
+
   const handleCloseAutoFocus = (event: Event) => {
+    const action = pendingWork.current;
+    pendingWork.current = null;
+    if (action) {
+      event.preventDefault();
+      triggerRef.current?.focus({ preventScroll: true });
+      action();
+      return;
+    }
     const choice = pendingChoice.current;
     pendingChoice.current = null;
     if (!choice) return;
@@ -123,6 +140,23 @@ export function AccountMenu({
           >
             <ThemeModeMenuGroup size={size} />
             <DropdownMenu.Separator className="mx-0 my-1 h-1" />
+            {isAdmin && workMenu ? <>
+              <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => chooseWork(workMenu.open)}>
+                <Plus className="size-4 text-secondary-foreground" aria-hidden="true" />
+                새 작업 탭
+              </DropdownMenu.Item>
+              {workMenu.single ? <>
+                <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => chooseWork(workMenu.single!.pin)}>
+                  <Pin className="size-4 text-secondary-foreground" aria-hidden="true" />
+                  {workMenu.single.pinned ? "현재 작업 고정 해제" : "현재 작업 고정"}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => chooseWork(workMenu.single!.close)}>
+                  <X className="size-4 text-secondary-foreground" aria-hidden="true" />
+                  {workMenu.single.pinned ? "고정 해제 후 작업 닫기" : "현재 작업 닫기"}
+                </DropdownMenu.Item>
+              </> : null}
+              <DropdownMenu.Separator className="mx-0 my-1 h-1" />
+            </> : null}
             {isAdmin ? (
               <DropdownMenu.Item asChild className={ITEM_CLASS}>
                 <Link href={ADMIN_OPERATIONS_HREF}>

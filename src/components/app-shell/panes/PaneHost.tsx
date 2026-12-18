@@ -26,7 +26,7 @@ export function PaneHost(props: PaneHostProps) {
   return <LegacyPaneHost {...props} />;
 }
 
-function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWorkspaceEnabled, pathname = "", search = "", workTabSlot, onFoldSidebar, onCompactReference, children }: PaneHostProps) {
+function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWorkspaceEnabled, pathname = "", search = "", workTabSlot, onFoldSidebar, onCompactReference, onWorkMenu, children }: PaneHostProps) {
   const host = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
@@ -64,7 +64,9 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
     composing: () => composing.current, canPark: (tab) => canPark.current(tab), preserveRevoked: (tab) => preserveRevoked.current(tab),
     onClose: () => {}, ownsReference: () => false,
   });
-  const navigation = usePaneNavigation(true, false, pushInApp, undefined, { intercept: workspace.intercept, preserveReference: workspace.preserveReference });
+  const navigation = usePaneNavigation(true, false, pushInApp, undefined, {
+    intercept: workspace.intercept, supportsWorkLink: workspace.supportsWorkLink, preserveReference: workspace.preserveReference,
+  });
   const { register } = navigation;
   useLayoutEffect(() => {
     canPark.current = (tab) => navigation.canPark(tab.id);
@@ -100,7 +102,7 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
   return <PaneControlsContext.Provider value={controls}>
     <NoteMountBudgetContext.Provider value={budget}>
       <div ref={host} className={className}>
-        <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} canSplit={canSplit}
+        <WorkspaceBar onWorkMenu={onWorkMenu} workspace={workspace} mobileSlot={workTabSlot} canSplit={canSplit}
           onFoldForSplit={!canSplit && splitFitsFolded ? onFoldSidebar : undefined} />
         {navigation.interrupted ? <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p> : null}
         {navigation.queuedNotification && !navigation.decision ? <div className="flex flex-wrap items-center gap-2 bg-panel px-4 py-2 text-ui">
@@ -108,7 +110,7 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
           <Button type="button" variant="outline" size="sm" onClick={navigation.openQueuedNotification}>알림 화면 열기</Button>
           <Button type="button" variant="ghost" size="sm" onClick={navigation.dismissNotification}>알림 이동 닫기</Button>
         </div> : null}
-        <div className="pane-host" data-pane-layout="single" data-work-tabs={workspace.hasWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined}
+        <div className="pane-host" data-pane-layout="single" data-work-tabs={workspace.showWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined}
           onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           <div ref={primary} id="portal-primary-pane" tabIndex={-1} className="pane-primary">
             <PaneGuards.Provider value={guards}>

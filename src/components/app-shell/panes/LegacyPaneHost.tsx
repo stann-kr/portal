@@ -27,6 +27,7 @@ import { usePaneNavigation } from "./usePaneNavigation";
 import { NoteResourceOwners, noteIdFromPath } from "./resource-owners";
 import { WorkspaceBar, WorkspaceHost, useWorkspace } from "../tabs/WorkspaceHost";
 import type { WorkRoute } from "../tabs/RouteEntry";
+import type { WorkMenuActions } from "../tabs/WorkTabBar";
 import type { WorkTab } from "../tabs/tab-state";
 
 type OpenMemo = { binding: DateMemoBinding; target: DateMemoTarget };
@@ -72,10 +73,11 @@ export type PaneHostProps = {
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
   onFoldSidebar?: () => void;
+  onWorkMenu?: (actions: WorkMenuActions | null) => void;
   children: ReactNode;
 };
 
-export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, adminWorkspaceEnabled, workTabSlot, pathname = "", search = "", onCompactReference, onFoldSidebar, children }: PaneHostProps) {
+export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, adminWorkspaceEnabled, workTabSlot, pathname = "", search = "", onCompactReference, onFoldSidebar, onWorkMenu, children }: PaneHostProps) {
   const [noteBudget] = useState(() => new NoteMountBudget());
   const [state, dispatch] = useReducer(paneReducer, INITIAL_PANE_STATE);
   const host = useRef<HTMLDivElement>(null);
@@ -204,6 +206,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
   const referenceForeground = !retainingReference || ownsReference(workspace.active) || pathname === revealedOnPath || secondaryRoute;
   const navigation = usePaneNavigation(enabled, Boolean(memo), pushInApp, focusExistingNote, workTabsEnabled ? {
     intercept: workspace.intercept,
+    supportsWorkLink: workspace.supportsWorkLink,
     preserveReference: (request) => workspace.preserveReference(request) ||
       (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
   } : undefined);
@@ -535,7 +538,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
     <PaneControlsContext.Provider value={controls}>
       <NoteMountBudgetContext.Provider value={workTabsEnabled ? noteBudget : null}>
       <div ref={host} className={className}>
-        {workTabsEnabled ? <WorkspaceBar workspace={workspace} mobileSlot={workTabSlot} canSplit={canWorkSplit}
+        {workTabsEnabled ? <WorkspaceBar onWorkMenu={onWorkMenu} workspace={workspace} mobileSlot={workTabSlot} canSplit={canWorkSplit}
           onFoldForSplit={!openPane && !canWorkSplit && splitFitsFolded ? onFoldSidebar : undefined} /> : null}
         {navigation.interrupted ? (
           <p role="status" className="bg-panel px-4 py-2 text-ui">저장 중 주소가 바뀌었습니다. 다시 이동해 주세요.</p>
@@ -570,7 +573,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
             <Button type="button" variant="ghost" size="sm" onClick={close}>날짜 메모 닫기</Button>
           </div>
         ) : null}
-        <div className="pane-host" data-pane-layout={layout} data-work-tabs={workspace.hasWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
+        <div className="pane-host" data-pane-layout={layout} data-work-tabs={workspace.showWorkTabs ? (workTabSlot ? "topbar" : "row") : undefined} style={split ? { gridTemplateColumns: `minmax(0, ${ratio}fr) 1rem minmax(0, ${100 - ratio}fr)` } : undefined}
           onCompositionStartCapture={() => { composing.current = true; }} onCompositionEndCapture={finishComposition}>
           {enabled ? (
             <div className="pane-width-probe" aria-hidden="true">

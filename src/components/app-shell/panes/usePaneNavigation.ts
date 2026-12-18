@@ -24,6 +24,7 @@ type Decision = PaneLeaveRequest & {
 
 export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMemo: (href: string) => void, focusExistingNote?: (href: string) => boolean, workspace?: {
   intercept: (request: PaneLeaveRequest) => boolean;
+  supportsWorkLink: (href: string) => boolean;
   preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) => boolean;
 }) {
   const checks = useRef(new Set<PaneLeaveCheck>());
@@ -102,6 +103,13 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       lastUrl = href;
     };
     const uninstall = installPaneNavigation(ask, recordLocation);
+    const onMouseDown = (event: MouseEvent) => {
+      if (workTabNavigationClick(event, window.location) !== "background") return;
+      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      // A background task preserves the original editor's focus, including
+      // the browser's default link focus before the click is intercepted.
+      if (anchor && currentWorkspace.current?.supportsWorkLink(anchor.pathname + anchor.search)) event.preventDefault();
+    };
     const onLink = (event: MouseEvent) => {
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor) return;
@@ -148,6 +156,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       event.preventDefault();
       event.returnValue = "";
     };
+    document.addEventListener("mousedown", onMouseDown, true);
     document.addEventListener("click", onLink, true);
     browserNavigation?.addEventListener("navigate", onNavigate);
     window.addEventListener("popstate", onPop, true);
@@ -155,6 +164,7 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     return () => {
       uninstall();
       pending.current = null;
+      document.removeEventListener("mousedown", onMouseDown, true);
       document.removeEventListener("click", onLink, true);
       browserNavigation?.removeEventListener("navigate", onNavigate);
       window.removeEventListener("popstate", onPop, true);

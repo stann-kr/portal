@@ -2544,7 +2544,7 @@ test("실제 노트의 보통 클릭 이동은 취소 때 provider를 유지하�
   await waitReady(device);
   const body = bodyOf(device)!;
   const doc = editorDocs.get(body)!;
-  const tab = device.container.querySelector(".work-tabs-desktop [aria-current='page']")?.getAttribute("data-work-select");
+  const tab = device.container.querySelector(".work-tab-screen[data-work-active]")?.getAttribute("data-work-surface");
   const launch = () => device.container.querySelector<HTMLAnchorElement>(`a[href="${guidePath}"]`)!.click();
   const click = async (label: string) => act(async () => { const button = paneButton(label); assert.ok(button, label); button.click(); });
   try {
@@ -2567,8 +2567,9 @@ test("실제 노트의 보통 클릭 이동은 취소 때 provider를 유지하�
     await waitUntil(() => !body.isConnected, 7000, "저장 응답 후 편집기 교체");
     assert.ok(saved.some((html) => html.includes("보통 클릭에서 보관할 한글 입력")));
     assert.deepEqual(operations, [guidePath]);
-    assert.equal(device.container.querySelector(".work-tabs-desktop [aria-current='page']")?.getAttribute("data-work-select"), tab);
-    assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+    assert.equal(device.container.querySelector(".work-tab-screen[data-work-active]")?.getAttribute("data-work-surface"), tab);
+    assert.equal(device.container.querySelectorAll(".work-tab-screen").length, 1);
+    assert.equal(device.container.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
     assert.equal(providers.size, 1);
     assert.equal(rooms.get("note:note-1")?.sockets.size, 0);
   } finally {
@@ -2620,7 +2621,7 @@ test("실제 노트를 끌기 분할하거나 상대 탭을 막대로 되돌려�
     }, []);
     return <>
       <NavigationProgress />
-      <button onClick={() => deferPaneNavigation("route", () => testRouter.push(guidePath), undefined, guidePath, undefined, undefined, undefined, "foreground")}>가이드 새 작업</button>
+      <button onClick={() => deferPaneNavigation("route", () => testRouter.push(guidePath), undefined, guidePath, undefined, undefined, undefined, "background")}>가이드 새 작업</button>
       <PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled actorId={actorId} pathname={path}>
         <RouteEntry route={path === notePath ? route : guide} />
       </PaneHost>
@@ -2633,8 +2634,17 @@ test("실제 노트를 끌기 분할하거나 상대 탭을 막대로 되돌려�
     await waitReady(device);
     const body = bodyOf(device)!;
     const doc = editorDocs.get(body)!;
-    await act(async () => paneButton("가이드 새 작업")!.click());
+    const initialSocket = noteSocket(note.id);
+    assert.equal(device.container.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
+    await act(async () => { body.focus(); paneButton("가이드 새 작업")!.click(); });
     await waitUntil(() => Boolean(device.container.querySelector('.work-tabs-desktop [title="가이드"]')), 4000, "옆에 놓을 가이드");
+    assert.ok(device.container.querySelector("[data-work-tabs]"));
+    assert.equal(bodyOf(device), body);
+    assert.equal(noteSocket(note.id), initialSocket);
+    assert.equal(editorDocs.get(body), doc);
+    assert.equal(providers.size, 1);
+    assert.equal(document.activeElement, body);
+    await act(async () => device.container.querySelector<HTMLButtonElement>('.work-tabs-desktop [title="가이드"]')!.click());
     await act(async () => device.container.querySelector<HTMLButtonElement>('.work-tabs-desktop [title="끌어 놓는 노트"]')!.click());
     await waitReady(device);
     await waitUntil(() => noteSocket(note.id)?.readyState === FakeWebSocket.OPEN, 4000, "원래 provider 연결");
@@ -2671,6 +2681,13 @@ test("실제 노트를 끌기 분할하거나 상대 탭을 막대로 되돌려�
     assert.equal(editorMounts, 1);
     assert.equal(body.value, "분할 끌기 중 남길 미전송 입력");
     assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+    await act(async () => device.container.querySelector<HTMLButtonElement>('.work-tabs-desktop button[aria-label="가이드 탭 닫기"]')!.click());
+    assert.equal(device.container.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
+    assert.equal(bodyOf(device), body);
+    assert.equal(noteSocket(note.id), socket);
+    assert.equal(providers.size, 1);
+    assert.equal(editorMounts, 1);
+    assert.equal(body.value, "분할 끌기 중 남길 미전송 입력");
   } finally {
     stalledUplink = false;
     restoreGeometry();
