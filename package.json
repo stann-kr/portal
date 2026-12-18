@@ -19,7 +19,7 @@
     "build:scheduled": "npm run build:worker && wrangler versions upload --config wrangler.scheduled.toml --dry-run --outdir .wrangler/scheduled-dry-run",
     "start": "next start",
     "test": "node scripts/run-tests.mjs unit",
-    "test:integration": "npm run test:integration:serial --",
+    "test:integration": "node scripts/run-tests.mjs integration",
     "test:integration:serial": "node scripts/run-tests.mjs serial",
     "test:integration:dom": "node scripts/run-tests.mjs dom",
     "test:integration:d1": "node scripts/run-tests.mjs d1",
