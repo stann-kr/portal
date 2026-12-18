@@ -3,6 +3,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { NoteDocEditor } from "@/components/notes/NoteDocEditor";
 import { useTabPathname } from "./tab-location";
+import { workResource } from "./tab-state";
 import { RouteSkeleton } from "@/components/ui/route-skeletons";
 import type { RouteSkeletonKind } from "@/components/ui/route-skeleton-kind";
 import type { GuideNavPage } from "@/components/guide/GuidePageNav";
@@ -16,14 +17,18 @@ export type WorkRoute = { pathname: string; actorId: string; readAt: number; sea
 );
 
 export const RouteEntryContext = createContext<((route: WorkRoute, token: symbol) => () => void) | null>(null);
+export const StandaloneWorkHomeContext = createContext(false);
 
 /** The page supplies an authorized payload. The persistent layout alone renders its editor. */
 export function RouteEntry({ route }: { route: WorkRoute }) {
   const register = useContext(RouteEntryContext);
+  const standaloneHome = useContext(StandaloneWorkHomeContext);
+  const standalone = standaloneHome && route.kind === "page" &&
+    workResource(route.pathname + (route.search ? `?${route.search}` : ""), { admin: true }) === "admin:work";
   const token = useRef(Symbol());
-  useLayoutEffect(() => register?.(route, token.current), [register, route]);
+  useLayoutEffect(() => standalone ? undefined : register?.(route, token.current), [register, route, standalone]);
   // 읽기 화면은 탭 호스트 없이 재사용해도 정식 본문을 그린다. 노트 편집기는 호스트만 소유한다.
-  if (!register && route.kind === "page") return route.body;
+  if ((!register || standalone) && route.kind === "page") return route.body;
   return <RouteSkeleton kind={route.kind === "page" ? route.skeleton : route.kind === "note" ? "note" : "guide-page"} role="admin" search={new URLSearchParams()} />;
 }
 

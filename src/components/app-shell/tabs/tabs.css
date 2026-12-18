@@ -45,7 +45,7 @@
 
 .work-split {
   display: grid;
-  grid-template-rows: 2.75rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100dvh - var(--app-topbar-height, 0px) - var(--mini-player-offset, 0px) - var(--work-tab-height, 0px));
   --work-sticky-offset: 0px;
 }
@@ -56,7 +56,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   container: work-pane / inline-size;
-  grid-row: 2;
+  grid-row: 1;
 }
 
 .work-split > [data-work-position="left"] { grid-column: 1; }
@@ -144,21 +144,20 @@ html[data-work-account-check] .work-account-cover,
 html[data-work-account-check] .work-account-cover * { visibility: visible !important; }
 html:not([data-work-account-check="retry"]) .work-account-retry { display: none; }
 
-/* The heading is a grid sibling so changing the layout keeps the WorkSurface mounted. */
-.work-pane-heading {
+/* A grid overlay stays at the lane edges while its body scrolls. Paint it
+   above sticky document headers without capturing pointer or keyboard input. */
+.work-split:has(> .work-tab-screen[data-work-active]:not([hidden]):not(:focus-visible))::after {
+  content: "";
   grid-row: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding-inline: 1rem;
-  text-align: start;
-  font-size: var(--text-ui);
-  cursor: grab;
-}
-.work-pane-heading:focus-visible {
-  outline: 2px solid var(--color-ring);
+  z-index: 21;
+  pointer-events: none;
+  outline: 2px solid var(--color-selected);
   outline-offset: -2px;
 }
+
+.work-split:has(> .work-tab-screen[data-work-position="left"][data-work-active])::after { grid-column: 1; }
+.work-split:has(> .work-tab-screen[data-work-position="right"][data-work-active])::after { grid-column: 3; }
+
 .work-drag-visuals {
   position: fixed;
   inset: 0;
@@ -211,8 +210,16 @@ html:not([data-work-account-check="retry"]) .work-account-retry { display: none;
 }
 .work-drop-bar {
   position: fixed;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   background: color-mix(in srgb, var(--plate-key) 74%, transparent);
+  color: var(--color-foreground);
+  font-size: var(--text-ui);
+  font-weight: 600;
 }
+
+.work-drop-bar > span { max-width: 100%; }
 .work-drag-ghost {
   position: fixed;
   display: flex;

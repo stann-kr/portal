@@ -2577,7 +2577,7 @@ test("실제 노트의 보통 클릭 이동은 취소 때 provider를 유지하�
   }
 });
 
-test("실제 노트를 끌기 분할하거나 칸 머리를 막대로 되돌려도 편집기·provider·미전송 입력은 유지한다", async (context) => {
+test("실제 노트를 끌기 분할하거나 상대 탭을 막대로 되돌려도 편집기·provider·미전송 입력은 유지한다", async (context) => {
   const env = setupBrowser(context);
   const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
   const restoreGeometry = installWorkDragGeometry(env.browserWindow);
@@ -2662,7 +2662,8 @@ test("실제 노트를 끌기 분할하거나 칸 머리를 막대로 되돌려�
     assert.equal(body.value, "분할 끌기 중 남길 미전송 입력");
     assert.equal(editorMounts, 1);
 
-    await drag('.work-pane-heading[data-work-position="right"]', 400, 20);
+    assert.equal(device.container.querySelector('.work-pane-heading'), null);
+    await drag('.work-tabs-desktop [title="가이드"]', 1000, 20);
     assert.equal(Boolean(device.container.querySelector("[data-work-split]")), false);
     assert.equal(bodyOf(device), body);
     assert.equal(noteSocket(note.id), socket);

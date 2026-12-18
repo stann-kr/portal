@@ -21,10 +21,6 @@ export function installWorkDragGeometry(browser: Window) {
       const index = Array.from(item.parentElement.children).indexOf(item);
       return rect(152 + index * 180, 0, 180, 44);
     }
-    if (this.matches(".work-pane-heading")) {
-      const lane = (browser.innerWidth - 80) / 2;
-      return rect(this.dataset.workPosition === "left" ? 64 : 80 + lane, 44, lane, 44);
-    }
     return original.call(this);
   } });
   return () => {

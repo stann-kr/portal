@@ -130,6 +130,7 @@ test("탭 놓기는 현재 편집을 유지하고 칸 교체·반대 위치·중
   assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-3", "bar", true), { pair: null, select: "work-1" });
   assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-1", "bar", true), { pair: null, select: null });
   assert.equal(workDropLayout(state, null, "work-1", "bar", true), null);
+  assert.equal(workDropLayout(state, ["work-1", "work-3"], "work-2", "bar", true), null, "분할되지 않은 탭을 막대에 놓으면 배치를 바꾸지 않는다");
   assert.equal(workDropLayout(state, null, "work-99", "left", true), null);
   assert.equal(state.tabs, tabs);
   const parked = { ...state, tabs: tabs.map((tab) => tab.id === "work-1" ? { ...tab, entry: null, parked: true } : tab) };
