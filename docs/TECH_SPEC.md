@@ -283,6 +283,8 @@ Google 연동은 `GOOGLE_CALENDAR_CLIENT_ID`·`GOOGLE_CALENDAR_CLIENT_SECRET`·`
 npm run db:check
 npm test
 npm run test:integration
+npm run check:tests
+npm run check:fast
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -291,6 +293,14 @@ npm run build:maintenance
 npm run build:scheduled
 npm audit --omit=dev --audit-level=moderate
 ```
+
+### 포털 테스트 운영 기준 (2026-12-18, 2027-01-18 재검토)
+
+- 낮음은 동작·라우팅·레이아웃 안전영역·권한·상태에 무관한 순수 문구·문서·비구조 스타일 변경이다. 기존 계약과 빠른 검사로 확인한다. 일반 화면 동작·폼·조회·정렬·필터는 기존 사례 확장을 우선한다. 높음은 실시간 편집·CRDT·오프라인 보관 및 이탈 보호, 학생 데이터 소유권·권한, CAS·멱등·원자성·데이터 보존·revision, 마이그레이션, 영구 고착·빈 화면·반응형 조작 불능, 기능 스위치 조합, 공유 탭 호스트(`WorkspaceHost`·`PaneHost`) 상태 변경이다. 높음 경로의 재현된 결함은 해당 경로에서 실패를 확인한 뒤 최소 충분한 실제 계층의 회귀 사례를 보호한다.
+- 멈춤선은 추가 전 이유와 기존 검증 대안을 검토하는 포털 파일럿 기준이다. PR의 테스트 추가 줄이 150줄을 초과하면 이유를 적는다(삭제를 상계하기 전 추가 줄). 파일 하나가 1,500줄 또는 실행 30초를 초과하면 기존 사례 확장을 우선하고, 새 사례가 필요하면 소유 기능별로 먼저 분리한다. 수정 회차의 신규 사례 3건까지는 기본 범위로 두고, 초과 시 이유를 기록한다. 재현된 높음 결함의 독립 실패 경로별 회귀 보호는 멈춤선의 예외다. 실제 동작 검증과 데이터 안전성을 약화시키지 않는다. 표 기반 입력 변형은 공통 준비를 쓰며 정적 선언 수와 실행 사례 수를 구분한다.
+- 커밋·리뷰 수정 회차는 영향받는 테스트와 `npm run check:fast`를 기준으로 한다. 높음 경로는 해당 파일 전체와 필요한 실제 D1/공동 편집 검증까지 실행하고 가짜 통과를 점검한다. 병합 후보 HEAD에서 `npm run quality` 전체를 한 번 실행하며 HEAD가 바뀌면 최종 후보에 맞춰 확인한다. PR마다 `npm run test:delta` 결과와 정적 사례 증감·실행하지 않은 검사·실패를 한 줄로 보고한다.
+- `check:fast`는 typecheck·lint·check:ui·check:tests·unit 묶음이다. `test:int:tabs`는 작업 탭 이름 필터를 적용한 개발 중 빠른 확인이고, `test:int:collab`은 공동 편집 파일 전체를 실행한다. 공동 편집의 일부 사례는 이름 필터의 실행 순서에 영향을 받으므로 전체 파일을 유지한다. `npm run test:int:d1 -- src/test/<등록 파일>.integration.ts`로 영향받은 D1 파일을 선택하거나 뒤에 `--test-name-pattern=정규식`으로 범위를 좁힌다. 이름 필터는 해당 파일 전체 검증을 보완한다.
+- `scripts/test-suites.mjs`의 명시 목록으로 실제 D1을 사용하는 파일은 D1, DOM·모의 환경의 파일은 DOM 그룹으로 분류한다. `npm test`는 `src` 안의 `.test.*` 실행 가능 파일을 수집하고, 새로운 `.integration.*`는 DOM 또는 D1 목록에 한 번 등록한다. `check:tests`가 목록 누락·중복·없는 파일·지원하지 않는 테스트 형식과 npm 실행 경로를 검사한다. `test:integration:dom`, `test:integration:d1`은 각 그룹 전체, 기본 `test:integration`과 `test:integration:serial`은 두 그룹 전체를 파일 단위로 순차 실행한다. 병렬 설정과 D1 격리 변경은 별도 실측 후 결정한다.
 
 현재 migration consistency와 `0007` upgrade, `0008→0009` account cascade, `0009→0010` 게시물·Q&A baseline, `0010→0011` media, `0011→0012` 개인정보 및 `0012→0013` 외부 캘린더 upgrade, CHECK·trigger semantic probe, 개발용 관리자 seed의 환경·입력 경계, active-profile auth guard, calendar token 회전·변조, HTML AST sanitize·YouTube payload, local draft와 서버 초안 연속성이 자동화되어 있다. 격리 D1은 노트·게시물·Q&A와 미디어 claim·봉인·purge, 학생 계정 삭제·exact replay·30일 raw-ID alias의 원자 rollback을 검증한다. 예약 정리는 bounded enqueue, poison job 격리, soft budget, 무민감 aggregate log를 검증하고 별도 설정의 maintenance·scheduled Worker를 dry-run bundle한다. DOM 격리 환경에서는 로컬 복구, terminal lock, owner별 계정 정리, ownerless snapshot 확인, 오프라인 재시도와 다중 기기 선택, 노트 제자리 생성·자동 저장 중 본문 비교체·서버본 조용한 폐기·선택 기억, 읽기 전용 노트의 폴링 갱신·숨김 정지·옛 본문 비덮어쓰기·목록 자동 갱신(`live-note.integration.tsx`)을 검증한다. Tiptap 출력과 `sanitizeHtml`의 round-trip 차이(`sanitize-html.roundtrip.test.ts`)와 `getPrivateNoteHead`의 본인·관리자 경계(`student-action-boundary.integration.ts`)도 고정한다. 실제 브라우저 E2E(Stann 입력·학생 자동 갱신 두 창 동작 포함)와 production migration·R2 설정·Cron trigger·deploy는 별도 범위다.
 
