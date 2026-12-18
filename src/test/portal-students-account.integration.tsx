@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { act, useRef, useState, useTransition } from "react";
 import {
   browser, CurriculumView, OverviewTab, GuidePageViewers, PasswordChangeControl, PasswordChangeForm,
@@ -470,14 +470,22 @@ test("calendar feed replacement asks before expiring the student's existing subs
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/api/calendar/feed?token=token-2");
 });
 
+function mockGuideAccess(context: TestContext, overrides: Partial<typeof guideAccessDefaults>) {
+  guideAccessActions = { ...guideAccessDefaults, ...overrides };
+  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+}
+
+function guidePages() {
+  return [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }];
+}
+
 test("admin overview guide section saves each choice at once, in click order, and falls back to the saved value on failure", async (context) => {
   const calls: string[] = [];
   let failNext = false;
-  guideAccessActions = {
-    ...guideAccessDefaults,
+  mockGuideAccess(context, {
     getStudentGuideAccess: async () => {
       calls.push("read");
-      return { setting: "SELECTED", pageIds: ["guide-1"], pages: [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }] };
+      return { setting: "SELECTED", pageIds: ["guide-1"], pages: guidePages() };
     },
     setStudentGuideAccessSetting: async (studentId, setting) => {
       calls.push(`setting:${studentId}:${setting}`);
@@ -489,14 +497,13 @@ test("admin overview guide section saves each choice at once, in click order, an
       failNext = false;
       return { ok: false, error: "가이드 페이지를 찾을 수 없습니다. 이미 삭제되었을 수 있습니다." };
     },
-  };
-  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+  });
 
   await render(context, <OverviewTab
     studentId="student-1"
     modules={[]}
     lessons={[]}
-    guideAccess={{ setting: "CLOSED", pageIds: [], pages: [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }] }}
+    guideAccess={{ setting: "CLOSED", pageIds: [], pages: guidePages() }}
   />);
   const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section, "the guide section sits in the overview");
@@ -545,11 +552,10 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
   const calls: string[] = [];
   let holdNextRead = false;
   let releaseRead: (() => void) | null = null;
-  const pages = [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }];
+  const pages = guidePages();
   // 서버: '선택'으로 바꾸는 저장은 실패해 닫힘이 남고, 페이지 체크 저장은 성공한다.
   const serverPageIds = new Set<string>();
-  guideAccessActions = {
-    ...guideAccessDefaults,
+  mockGuideAccess(context, {
     getStudentGuideAccess: async () => {
       calls.push("read");
       if (holdNextRead) {
@@ -568,8 +574,7 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
       else serverPageIds.delete(pageId);
       return { ok: true };
     },
-  };
-  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+  });
 
   await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
   const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
@@ -611,8 +616,7 @@ test("guide page viewers panel opens selected students in click order, sends ALL
       studentId, name: names[studentId]!, setting: value.setting, canView: value.open, openCount: value.openCount,
     })),
   });
-  guideAccessActions = {
-    ...guideAccessDefaults,
+  mockGuideAccess(context, {
     getGuidePageViewers: async (pageId) => { calls.push(`read:${pageId}`); return snapshot(); },
     setStudentGuideAccessPage: async (studentId, pageId, open) => {
       calls.push(`page:${studentId}:${pageId}:${open}`);
@@ -624,8 +628,7 @@ test("guide page viewers panel opens selected students in click order, sends ALL
       server.set(studentId, { ...current, open, openCount: current.openCount + (open ? 1 : -1) });
       return { ok: true };
     },
-  };
-  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+  });
 
   await render(context, <GuidePageViewers pageTitle="장비 소개" initial={snapshot()} />);
   assert.equal(button("열람 학생 2명").getAttribute("aria-haspopup"), "dialog");
@@ -685,8 +688,7 @@ test("guide page viewers panel still reports a failed save when another student 
       studentId, name: names[studentId]!, setting: "SELECTED" as const, canView: value.open, openCount: value.openCount,
     })),
   });
-  guideAccessActions = {
-    ...guideAccessDefaults,
+  mockGuideAccess(context, {
     getGuidePageViewers: async (pageId) => {
       calls.push(`read:${pageId}`);
       if (holdNextRead) {
@@ -705,8 +707,7 @@ test("guide page viewers panel still reports a failed save when another student 
       server.set(studentId, { open, openCount: current.openCount + (open ? 1 : -1) });
       return { ok: true };
     },
-  };
-  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+  });
 
   await render(context, <GuidePageViewers pageTitle="장비 소개" initial={snapshot()} />);
   await press("열람 학생 1명");
@@ -738,8 +739,7 @@ test("guide page viewers panel still reports a failed save when another student 
 });
 
 test("guide page viewers panel says when there are no students yet", async (context) => {
-  guideAccessActions = { ...guideAccessDefaults, getGuidePageViewers: async () => ({ pageId: "guide-1", totalPages: 1, students: [] }) };
-  context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
+  mockGuideAccess(context, { getGuidePageViewers: async () => ({ pageId: "guide-1", totalPages: 1, students: [] }) });
   await render(context, <GuidePageViewers pageTitle="장비 소개" initial={{ pageId: "guide-1", totalPages: 1, students: [] }} />);
   await press("열람 학생 0명");
   const dialog = browser.document.querySelector('[role="dialog"]');
@@ -748,14 +748,22 @@ test("guide page viewers panel says when there are no students yet", async (cont
   assert.equal(dialog?.querySelector("fieldset"), null);
 });
 
+function overviewModules() {
+  return [
+    { id: "module-1", weekNum: 1, title: "장비와 신호 흐름", isCompleted: true },
+    { id: "module-2", weekNum: 2, title: "BPM 매칭", isCompleted: false },
+  ];
+}
+
+function overviewAccountProps() {
+  return { referenceTime: new Date("2026-10-26T03:00:00.000Z"), calendarFeedIssuedAt: new Date("2026-10-14T01:00:00.000Z"), account: { kind: "temporary" as const } };
+}
+
 test("admin overview shows the curriculum ledger with its progress count only when the switch is on", async (context) => {
   await render(context, <OverviewTab
     studentId="student-1"
     showCurriculum
-    modules={[
-      { id: "module-1", weekNum: 1, title: "장비와 신호 흐름", isCompleted: true },
-      { id: "module-2", weekNum: 2, title: "BPM 매칭", isCompleted: false },
-    ]}
+    modules={overviewModules()}
     lessons={[]}
   />);
   const heading = browser.document.querySelector('[id$="-curriculum-heading"]');
@@ -763,21 +771,15 @@ test("admin overview shows the curriculum ledger with its progress count only wh
 });
 
 test("admin overview gathers account rows first, keeps each issue button in order, and orders lessons next → later → past", async (context) => {
-  const referenceTime = new Date("2026-10-26T03:00:00.000Z");
   await render(context, <OverviewTab
     studentId="student-1"
-    referenceTime={referenceTime}
-    modules={[
-      { id: "module-1", weekNum: 1, title: "장비와 신호 흐름", isCompleted: true },
-      { id: "module-2", weekNum: 2, title: "BPM 매칭", isCompleted: false },
-    ]}
+    {...overviewAccountProps()}
+    modules={overviewModules()}
     lessons={[
       { id: "lesson-past", scheduledAt: new Date("2026-10-21T10:00:00.000Z") },
       { id: "lesson-later", scheduledAt: new Date("2026-11-04T10:00:00.000Z") },
       { id: "lesson-next", scheduledAt: new Date("2026-10-28T10:00:00.000Z") },
     ]}
-    calendarFeedIssuedAt={new Date("2026-10-14T01:00:00.000Z")}
-    account={{ kind: "temporary" }}
   />);
   // 커리큘럼은 숨김 스위치가 꺼져 있으면 그리지 않는다. 켠 상태는 아래 테스트가 확인한다.
   assert.equal(browser.document.querySelector('[id$="-curriculum-heading"]'), null);
@@ -810,14 +812,11 @@ test("admin overview mixes connected calendar events into upcoming lessons witho
 });
 
 test("admin overview account rows keep their order", async (context) => {
-  const referenceTime = new Date("2026-10-26T03:00:00.000Z");
   await render(context, <OverviewTab
     studentId="student-1"
-    referenceTime={referenceTime}
+    {...overviewAccountProps()}
     modules={[]}
     lessons={[]}
-    calendarFeedIssuedAt={new Date("2026-10-14T01:00:00.000Z")}
-    account={{ kind: "temporary" }}
   />);
 
   const account = browser.document.querySelector('[aria-labelledby$="-account-heading"] > div:last-of-type');

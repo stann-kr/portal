@@ -1883,18 +1883,20 @@ test("게시물 수정 form은 링크 게시물에 링크 칸을 두고 검증·
   assert.equal(requests[0]!.title, post.title);
 });
 
+async function renderLinkTitleEdit(context: TestContext, post: React.ComponentProps<typeof PostEditForm>["post"], save: typeof savePostEdit) {
+  savePostEdit = save;
+  context.after(() => { savePostEdit = async () => ({}); });
+  return renderForm(context, <PostEditForm actorId={`${post.id}-actor`} post={post} mixsetLinkUrl="https://youtu.be/aqz-KE-bpKQ"
+    onCancel={() => undefined} onSaved={() => undefined} />);
+}
+
 test("링크 게시물 수정에서 제목을 비우고 Cmd/Ctrl+S로 저장하면 버튼 저장처럼 빈 제목을 알린다", { concurrency: false }, async (context) => {
   const post = { id: "post-mixset-link-empty-title", title: "링크 믹스셋", contentHtml: "<p>링크 본문</p>", version: 1 };
   const requests: Record<string, FormDataEntryValue>[] = [];
-  savePostEdit = async (_id, _previous, data) => {
+  const harness = await renderLinkTitleEdit(context, post, async (_id, _previous, data) => {
     requests.push(Object.fromEntries(data));
     return { success: true, post: { ...post, title: String(data.get("title")), version: 2, mediaUrl: String(data.get("mixsetLinkUrl") ?? "") } };
-  };
-  context.after(() => { savePostEdit = async () => ({}); });
-  const harness = await renderForm(
-    context,
-    <PostEditForm actorId="post-mixset-link-empty-title-actor" post={post} mixsetLinkUrl="https://youtu.be/aqz-KE-bpKQ" onCancel={() => undefined} onSaved={() => undefined} />,
-  );
+  });
   const { container } = harness;
   assert.equal(container.querySelector("form")?.noValidate, true, "링크 칸이 있으면 브라우저 필수 안내가 뜨지 않는다.");
   const titleInput = container.querySelector<HTMLInputElement>('input[name="title"]');
@@ -1961,15 +1963,10 @@ test("새 믹스셋 링크 방식에서 제목 없이 키보드로 제출하면 
 test("링크 게시물 수정에서 제목을 비우고 링크 칸에서 Enter를 누르면 빈 제목을 알리고 저장하지 않는다", { concurrency: false }, async (context) => {
   const post = { id: "post-mixset-link-enter", title: "기준 제목", contentHtml: "<p>기준 본문</p>", version: 1 };
   const requests: Record<string, FormDataEntryValue>[] = [];
-  savePostEdit = async (_id, _previous, data) => {
+  const harness = await renderLinkTitleEdit(context, post, async (_id, _previous, data) => {
     requests.push(Object.fromEntries(data));
     return {};
-  };
-  context.after(() => { savePostEdit = async () => ({}); });
-  const harness = await renderForm(
-    context,
-    <PostEditForm actorId="post-mixset-link-enter-actor" post={post} mixsetLinkUrl="https://youtu.be/aqz-KE-bpKQ" onCancel={() => undefined} onSaved={() => undefined} />,
-  );
+  });
   const { container } = harness;
   const titleInput = container.querySelector<HTMLInputElement>('input[name="title"]');
   assert.ok(titleInput);

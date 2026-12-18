@@ -15,18 +15,37 @@ bindPortalMocks({
   saveLesson: { get: () => saveLesson, set: (value) => { saveLesson = value; } },
 });
 
+const timedSelection = () => ({ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false });
+const daySelection = () => ({ startStr: "2026-10-27", endStr: "2026-10-28", allDay: true });
+const studentEventOptions = () => ({ canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" });
+
+async function resizeQuickCreate(width: number, height: number) {
+  await act(async () => browser.happyDOM.setViewport({ width, height }));
+  await settle();
+}
+
+async function typeQuickTitle(input: InstanceType<typeof browser.HTMLInputElement>, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(input, value);
+    input.dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+}
+
+function eventTitle() {
+  const input = browser.document.querySelector('input[aria-label="일정 제목"]');
+  assert.ok(input instanceof browser.HTMLInputElement);
+  return input;
+}
+
 test("빠른 만들기는 화면을 돌리면 같은 입력·날짜를 유지하고 가용 영역에 맞게 떠 있는 창과 시트를 전환한다", async (context) => {
   const original = { width: browser.innerWidth, height: browser.innerHeight };
-  const resize = async (width: number, height: number) => {
-    await act(async () => browser.happyDOM.setViewport({ width, height }));
-    await settle();
-  };
-  context.after(() => resize(original.width, original.height));
-  await resize(1440, 1040);
+  context.after(() => resizeQuickCreate(original.width, original.height));
+  await resizeQuickCreate(1440, 1040);
   await render(context, <CalendarQuickCreate
-    selection={{ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false }}
+    selection={timedSelection()}
     anchor={{ x: 1430, y: 1010 }}
-    options={{ canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+    options={studentEventOptions()}
     onCreated={() => {}} onClose={() => {}}
   />);
   const panel = () => {
@@ -39,23 +58,19 @@ test("빠른 만들기는 화면을 돌리면 같은 입력·날짜를 유지하
     assert.ok(input instanceof browser.HTMLInputElement);
     return input;
   };
-  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
-  await act(async () => {
-    setter?.call(title(), "레슨 정리");
-    title().dispatchEvent(new browser.Event("input", { bubbles: true }));
-  });
+  await typeQuickTitle(title(), "레슨 정리");
   assert.equal(panel().style.left, "1128px");
-  await resize(820, 240);
+  await resizeQuickCreate(820, 240);
   assert.equal(panel().style.left, "508px", "오른쪽 12px를 남긴다");
   assert.equal(panel().style.maxHeight, "216px");
   assert.ok(Number.parseFloat(panel().style.top) <= 228);
-  await resize(390, 844);
+  await resizeQuickCreate(390, 844);
   assert.equal(panel().getAttribute("aria-modal"), "true");
   assert.equal(panel().style.left, "");
   assert.equal(panel().style.top, "");
   assert.match(panel().querySelector("h2")?.textContent ?? "", /10월 27일.*에 만들기/u);
   assert.equal(title().value, "레슨 정리");
-  await resize(1180, 820);
+  await resizeQuickCreate(1180, 820);
   assert.equal(panel().hasAttribute("aria-modal"), false);
   assert.equal(panel().style.left, "868px");
   assert.equal(title().value, "레슨 정리");
@@ -73,8 +88,8 @@ test("빠른 만들기 시트는 Tab 양방향을 가두고 Esc로 닫으면 연
     return <>
       <button type="button" onClick={() => setOpen(true)}>오늘 만들기</button>
       {open ? <CalendarQuickCreate
-        selection={{ startStr: "2026-10-27", endStr: "2026-10-28", allDay: true }} anchor={null}
-        options={{ buildNoteHref: () => "/notes/new", canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+        selection={daySelection()} anchor={null}
+        options={{ ...studentEventOptions(), buildNoteHref: () => "/notes/new" }}
         onCreated={() => {}} onClose={() => setOpen(false)}
       /> : null}
     </>;
@@ -116,22 +131,15 @@ test("시트에서 저장 중 회전해도 빠른 만들기를 닫지 않고 실
   });
   let closes = 0;
   await render(context, <CalendarQuickCreate
-    selection={{ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false }}
-    anchor={null} options={{ canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+    selection={timedSelection()}
+    anchor={null} options={studentEventOptions()}
     onCreated={() => {}} onClose={() => { closes += 1; }}
   />);
-  const title = browser.document.querySelector('input[aria-label="일정 제목"]');
-  assert.ok(title instanceof browser.HTMLInputElement);
-  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
-  await act(async () => {
-    setter?.call(title, "저녁 연습");
-    title.dispatchEvent(new browser.Event("input", { bubbles: true }));
-  });
+  await typeQuickTitle(eventTitle(), "저녁 연습");
   await press("일정 만들기");
   assert.equal(button("빠른 만들기 닫기").disabled, true);
   await escape();
-  await act(async () => browser.happyDOM.setViewport({ width: 820, height: 1180 }));
-  await settle();
+  await resizeQuickCreate(820, 1180);
   await act(async () => {
     browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     result.resolve({ error: "종료를 확인해 주세요." });
@@ -158,9 +166,9 @@ test("calendar quick create works from the keyboard and keeps a typed title on o
   };
   context.after(() => { saveEvent = async () => ({}); });
   await render(context, <CalendarQuickCreate
-    selection={{ startStr: "2026-10-27", endStr: "2026-10-28", allDay: true }}
+    selection={daySelection()}
     anchor={null}
-    options={{ buildNoteHref: (date, title) => `/notes/new?date=${date}&title=${title}`, canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" }}
+    options={{ ...studentEventOptions(), buildNoteHref: (date, title) => `/notes/new?date=${date}&title=${title}` }}
     onCreated={(item) => created.push(item)}
     onClose={() => { closes += 1; }}
   />);
@@ -182,13 +190,8 @@ test("calendar quick create works from the keyboard and keeps a typed title on o
   await press("일정");
   assert.equal(button("일정").getAttribute("aria-checked"), "true");
 
-  const title = browser.document.querySelector('input[aria-label="일정 제목"]');
-  assert.ok(title instanceof browser.HTMLInputElement);
-  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
-  await act(async () => {
-    setter?.call(title, "리듬 연습");
-    title.dispatchEvent(new browser.Event("input", { bubbles: true }));
-  });
+  const title = eventTitle();
+  await typeQuickTitle(title, "리듬 연습");
   await act(async () => {
     browser.document.body.dispatchEvent(new browser.PointerEvent("pointerdown", { bubbles: true }));
   });
@@ -207,7 +210,7 @@ test("calendar quick create works from the keyboard and keeps a typed title on o
 });
 
 test("calendar quick create follows a new selection while open and keeps the typed title", async (context) => {
-  const options = { buildNoteHref: () => "/notes/new", canCreateEvent: true, canCreateLesson: false, studentId: "student", spaceLabel: "학생" };
+  const options = { ...studentEventOptions(), buildNoteHref: () => "/notes/new" };
   const container = browser.document.createElement("div");
   browser.document.body.append(container);
   const root = createRoot(container as unknown as Element);
@@ -219,13 +222,7 @@ test("calendar quick create follows a new selection while open and keeps the typ
     selection={{ startStr, endStr, allDay: false }} anchor={null} options={options} onCreated={() => {}} onClose={() => {}}
   />;
   await act(async () => root.render(view("2026-10-27T14:00:00+09:00", "2026-10-27T15:00:00+09:00")));
-  const title = browser.document.querySelector('input[aria-label="일정 제목"]');
-  assert.ok(title instanceof browser.HTMLInputElement);
-  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
-  await act(async () => {
-    setter?.call(title, "합주");
-    title.dispatchEvent(new browser.Event("input", { bubbles: true }));
-  });
+  await typeQuickTitle(eventTitle(), "합주");
   await act(async () => root.render(view("2026-10-28T10:00:00+09:00", "2026-10-28T11:30:00+09:00")));
   const times = [...browser.document.querySelectorAll('[role="dialog"] input[type="datetime-local"]')]
     .map((input) => (input as unknown as { value: string }).value);
@@ -237,7 +234,7 @@ test("calendar quick create follows a new selection while open and keeps the typ
 test("calendar quick create closes with Escape and on an outside click while empty", async (context) => {
   let closes = 0;
   await render(context, <CalendarQuickCreate
-    selection={{ startStr: "2026-10-27T14:00:00+09:00", endStr: "2026-10-27T15:00:00+09:00", allDay: false }}
+    selection={timedSelection()}
     anchor={{ x: 200, y: 200 }}
     options={{ canCreateEvent: false, canCreateLesson: true, studentId: "student", spaceLabel: "학생" }}
     onCreated={() => {}}

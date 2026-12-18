@@ -236,13 +236,17 @@ test("그룹 멤버 학생의 과제 내기는 \"받는 학생\"으로 그룹 �
   assert.deepEqual(sent, [["s-2"]]);
 });
 
-test("과제 내기는 마감 날짜를 정하거나 \"마감 없음\"을 골라야 하고, 마감 없음은 마감 칸을 비활성으로 두어 보내지 않는다", async (context) => {
-  browser.localStorage.clear();
-  const sent: { noDue: unknown; dueDate: unknown; dueTime: unknown }[] = [];
-  createTask = async (_studentId, _previous, data) => {
-    sent.push({ noDue: data.get("noDue"), dueDate: data.get("dueDate"), dueTime: data.get("dueTime") });
+function recordSubmissionFields(sent: Record<string, FormDataEntryValue | null>[], fields: string[]) {
+  return async (_studentId: string, _previous: unknown, data: FormData) => {
+    sent.push(Object.fromEntries(fields.map((field) => [field, data.get(field)])));
     return { success: true };
   };
+}
+
+test("과제 내기는 마감 날짜를 정하거나 \"마감 없음\"을 골라야 하고, 마감 없음은 마감 칸을 비활성으로 두어 보내지 않는다", async (context) => {
+  browser.localStorage.clear();
+  const sent: Record<string, FormDataEntryValue | null>[] = [];
+  createTask = recordSubmissionFields(sent, ["noDue", "dueDate", "dueTime"]);
   context.after(() => { createTask = async () => ({}); });
   await render(context, <AssignmentTaskForm actorId="admin-nodue" studentId="s-1" onDone={() => {}} onCancel={() => {}} />);
   await settle();
@@ -261,11 +265,8 @@ test("과제 내기는 마감 날짜를 정하거나 \"마감 없음\"을 골라
 
 test("정기 과제의 \"마감 없음\"은 마감 시각 칸을 비우고 비활성으로 두며 noDue만 보낸다", async (context) => {
   browser.localStorage.clear();
-  const sent: { noDue: unknown; dueTime: unknown }[] = [];
-  createRecurrence = async (_studentId, _previous, data) => {
-    sent.push({ noDue: data.get("noDue"), dueTime: data.get("dueTime") });
-    return { success: true };
-  };
+  const sent: Record<string, FormDataEntryValue | null>[] = [];
+  createRecurrence = recordSubmissionFields(sent, ["noDue", "dueTime"]);
   context.after(() => { createRecurrence = async () => ({ error: "테스트 미설정" }); });
   await render(context, <AssignmentRecurrenceForm actorId="admin-nodue-rule" studentId="s-1" referenceTime={new Date("2026-11-27T00:00:00.000Z")} onDone={() => {}} onCancel={() => {}} />);
   await settle();

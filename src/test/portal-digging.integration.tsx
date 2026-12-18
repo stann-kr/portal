@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { act, useState } from "react";
 import {
   browser, AddTrackDialog, DiggingBoard, settle, render, button, press, escape, fill, bindPortalMocks,
@@ -50,7 +50,7 @@ test("track metadata cannot overwrite newer typing and track save locks custom c
   assert.equal(button("닫기").disabled, false);
 });
 
-test("Escape inside the open Camelot picker closes only the picker, then the next Escape closes the track dialog", async (context) => {
+async function openCamelotPicker(context: TestContext) {
   const closes: boolean[] = [];
   function TrackHarness() {
     const [open, setOpen] = useState(true);
@@ -60,89 +60,59 @@ test("Escape inside the open Camelot picker closes only the picker, then the nex
     ]} />;
   }
   await render(context, <TrackHarness />);
-  const pressEscapeFromFocus = async () => {
-    const target = browser.document.activeElement;
-    assert.ok(target);
-    await act(async () => {
-      target.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    });
-    await settle();
-  };
   const picker = () => browser.document.querySelector('[role="group"][aria-label="키 고르기"]');
-
   await press("키");
   assert.ok(picker(), "picker opens inside the dialog");
+  return { closes, picker };
+}
+
+async function escapeFrom(target = browser.document.activeElement) {
+  assert.ok(target);
+  await act(async () => {
+    target.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  await settle();
+}
+
+test("Escape inside the open Camelot picker closes only the picker, then the next Escape closes the track dialog", async (context) => {
+  const { closes, picker } = await openCamelotPicker(context);
   const keyChoice = button("8A");
   await act(async () => keyChoice.focus());
-  await pressEscapeFromFocus();
+  await escapeFrom();
   assert.equal(picker(), null, "Escape closes the picker");
   assert.ok(browser.document.querySelector('[role="dialog"]'), "the dialog stays open");
   assert.deepEqual(closes, []);
   assert.equal(browser.document.activeElement, button("키"), "focus returns to the picker trigger");
 
-  await pressEscapeFromFocus();
+  await escapeFrom();
   assert.deepEqual(closes, [false], "with the picker closed, Escape dismisses the dialog");
 });
 
 test("Escape while the Camelot picker is open but focus stayed elsewhere in the dialog closes only the picker (Safari·Firefox click does not focus the trigger)", async (context) => {
-  const closes: boolean[] = [];
-  function TrackHarness() {
-    const [open, setOpen] = useState(true);
-    return <AddTrackDialog open={open} onOpenChange={(next) => { closes.push(next); setOpen(next); }} onSuccess={() => {}} columns={[
-      { id: "title", name: "트랙명", columnType: "text", options: null },
-      { id: "key", name: "키", columnType: "camelot_key", options: null },
-    ]} />;
-  }
-  await render(context, <TrackHarness />);
-  const picker = () => browser.document.querySelector('[role="group"][aria-label="키 고르기"]');
-  await press("키");
-  assert.ok(picker());
+  const { closes, picker } = await openCamelotPicker(context);
   const otherField = browser.document.querySelector('[role="dialog"] input');
   assert.ok(otherField instanceof browser.HTMLInputElement);
   await act(async () => otherField.focus());
   assert.equal(browser.document.activeElement, otherField, "focus is outside the picker");
-  await act(async () => {
-    otherField.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-  });
-  await settle();
+  await escapeFrom(otherField);
   assert.equal(picker(), null, "Escape closes the picker");
   assert.deepEqual(closes, [], "the dialog stays open");
   assert.equal(browser.document.activeElement, otherField, "focus stays where it was");
 
-  await act(async () => {
-    otherField.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-  });
-  await settle();
+  await escapeFrom(otherField);
   assert.deepEqual(closes, [false], "with the picker closed, Escape dismisses the dialog");
 });
 
 test("Escape while the Camelot picker is open and focus fell to the page body closes only the picker, not the dialog", async (context) => {
-  const closes: boolean[] = [];
-  function TrackHarness() {
-    const [open, setOpen] = useState(true);
-    return <AddTrackDialog open={open} onOpenChange={(next) => { closes.push(next); setOpen(next); }} onSuccess={() => {}} columns={[
-      { id: "title", name: "트랙명", columnType: "text", options: null },
-      { id: "key", name: "키", columnType: "camelot_key", options: null },
-    ]} />;
-  }
-  await render(context, <TrackHarness />);
-  const picker = () => browser.document.querySelector('[role="group"][aria-label="키 고르기"]');
-  await press("키");
-  assert.ok(picker());
+  const { closes, picker } = await openCamelotPicker(context);
   // 초점을 가진 요소가 사라지거나 blur되면 초점은 body로 빠진다. 이때도 열린 키판이 Esc를 먼저 받는다.
   await act(async () => (browser.document.activeElement as unknown as HTMLElement | null)?.blur());
   assert.equal(browser.document.activeElement, browser.document.body, "focus is on the page body");
-  const escapeFromBody = async () => {
-    await act(async () => {
-      browser.document.body.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    });
-    await settle();
-  };
-  await escapeFromBody();
+  await escapeFrom(browser.document.body);
   assert.equal(picker(), null, "Escape closes the picker");
   assert.deepEqual(closes, [], "the dialog stays open");
 
-  await escapeFromBody();
+  await escapeFrom(browser.document.body);
   assert.deepEqual(closes, [false], "with the picker closed, Escape dismisses the dialog");
 });
 
