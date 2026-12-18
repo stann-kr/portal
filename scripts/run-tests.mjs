@@ -1,17 +1,38 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { integrationSuites, testInventory } from "./test-suites.mjs";
+import { integrationSuites, testInventory, workspaceIntegrationSuites } from "./test-suites.mjs";
 
 const require = createRequire(import.meta.url);
 const tsx = require.resolve("tsx/cli");
 const [mode, ...args] = process.argv.slice(2);
+const integrationConcurrency = { dom: 3, d1: 3 };
 
-function run(label, files, { integration = true, namePattern, extraArgs = [] } = {}) {
-  const flags = integration ? ["--experimental-test-module-mocks", "--test", "--test-concurrency=1"] : ["--test"];
+function concurrencyLimit(concurrency) {
+  const setting = process.env.PORTAL_TEST_CONCURRENCY;
+  if (setting === undefined) return concurrency;
+  const limit = Number(setting);
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("PORTAL_TEST_CONCURRENCY는 양의 정수여야 합니다.");
+  return Math.min(concurrency, limit);
+}
+
+function run(label, files, { integration = true, namePattern, extraArgs = [], concurrency = 1 } = {}) {
+  const flags = integration ? ["--experimental-test-module-mocks", "--test", "--test-isolation=process"] : ["--test"];
+  const forwarded = [];
+  for (let index = 0; index < extraArgs.length; index++) {
+    const arg = extraArgs[index];
+    if (integration && arg === "--test-concurrency") concurrency = Number(extraArgs[++index]);
+    else if (integration && arg.startsWith("--test-concurrency=")) concurrency = Number(arg.slice("--test-concurrency=".length));
+    else forwarded.push(arg);
+  }
+  if (integration && (!Number.isSafeInteger(concurrency) || concurrency < 1)) {
+    throw new Error("--test-concurrency는 양의 정수여야 합니다.");
+  }
+  const limit = integration ? concurrencyLimit(concurrency) : undefined;
+  if (integration) flags.push(`--test-concurrency=${limit}`);
   if (namePattern) flags.push(`--test-name-pattern=${namePattern}`);
-  console.log(`[${label}] ${files.length}개 파일`);
+  console.log(`[${label}] ${files.length}개 파일${integration ? ` · 동시 실행 ${limit}` : ""}`);
   const started = performance.now();
-  const result = spawnSync(process.execPath, [tsx, ...flags, ...extraArgs, ...files], { stdio: "inherit" });
+  const result = spawnSync(process.execPath, [tsx, ...flags, ...forwarded, ...files], { stdio: "inherit" });
   console.log(`[${label}] ${(performance.now() - started).toFixed(0)}ms · 종료 코드 ${result.status ?? 1}`);
   if (result.error) throw result.error;
   if (result.signal) console.error(`테스트 프로세스가 ${result.signal} 신호로 종료되었습니다.`);
@@ -33,23 +54,31 @@ function main() {
   switch (mode) {
     case "unit":
       return run("test", inventory.unit, { integration: false, extraArgs: args });
+    case "integration":
     case "serial": {
-      // Run both groups even if the first reports a failure. The complete
-      // integration command retains the full coverage and serial scheduling.
+      // Keep both groups in the full run even if the first reports a failure.
       let status = 0;
       for (const [group, files] of Object.entries(integrationSuites)) {
-        const result = run(`test:integration:${group}`, files, { extraArgs: args });
+        const result = run(`test:integration:${group}`, files, {
+          extraArgs: args,
+          concurrency: mode === "serial" ? 1 : integrationConcurrency[group],
+        });
         status ||= result;
       }
       return status;
     }
     case "dom":
     case "d1":
-      return run(`test:integration:${mode}`, integrationSuites[mode], { extraArgs: args });
-    case "tabs":
-      return run("test:int:tabs", ["src/test/portal-interactions.integration.tsx", "src/test/collab-editor.integration.tsx"], {
-        namePattern: "작업 탭|일반 작업 클릭|분할 비활성 칸|복원 redirect|재방문 제안|한 작업의 선택기|빈 작업은 막대|끌기 미리보기|실제 노트를 끌기 분할|실제 노트의 보통 클릭 이동|일반 이동|탭 없는 업무함|작업 본문",
+      return run(`test:integration:${mode}`, integrationSuites[mode], {
+        extraArgs: args, concurrency: integrationConcurrency[mode],
       });
+    case "tabs": {
+      const workspace = run("test:int:tabs", workspaceIntegrationSuites, { concurrency: integrationConcurrency.dom });
+      const collab = run("test:int:tabs:collab", ["src/test/collab-editor.integration.tsx"], {
+        namePattern: "작업 탭|실제 노트를 끌기 분할|실제 노트의 보통 클릭 이동",
+      });
+      return workspace || collab;
+    }
     case "collab":
       // This high-risk harness has sequence-dependent setup in filtered runs.
       // Preserve the full editor suite until its fixture isolation is improved.

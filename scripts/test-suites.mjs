@@ -1,8 +1,14 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
+export const workspaceIntegrationSuites = [
+  "src/test/portal-workspace-navigation.integration.tsx",
+  "src/test/portal-workspace-restore.integration.tsx",
+  "src/test/portal-workspace-tabs.integration.tsx",
+];
+
 // File type is independent of test environment. A new integration suite must
-// explicitly belong to a group before it can enter the full serial run.
+// explicitly belong to a group before it can enter the full integration run.
 export const integrationSuites = {
   dom: [
     "src/test/collab-editor.integration.tsx",
@@ -12,7 +18,16 @@ export const integrationSuites = {
     "src/test/form-draft-hook.integration.tsx",
     "src/test/image-viewer.integration.tsx",
     "src/test/mention-input.integration.tsx",
-    "src/test/portal-interactions.integration.tsx",
+    "src/test/portal-assignments.integration.tsx",
+    "src/test/portal-calendar-create.integration.tsx",
+    "src/test/portal-calendar.integration.tsx",
+    "src/test/portal-digging.integration.tsx",
+    "src/test/portal-editor-upload.integration.tsx",
+    "src/test/portal-lesson-panes.integration.tsx",
+    "src/test/portal-media-community.integration.tsx",
+    "src/test/portal-shell-navigation.integration.tsx",
+    "src/test/portal-students-account.integration.tsx",
+    ...workspaceIntegrationSuites,
     "src/test/server-draft-sync.integration.tsx",
     "src/test/theme-mode-menu.integration.tsx",
   ],
