@@ -124,6 +124,15 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && tab.resource === routeResource) : undefined;
 
   useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, preserveRevoked, canPark }; }, [state, pair, actorId, enabled, onClose, preserveRevoked, canPark]);
+  useLayoutEffect(() => {
+    if (!standaloneHome || state.tabs.length === 0) return;
+    const intent = navigationIntent.current;
+    // A foreground launch away from the inbox is already moving to its new
+    // task. Leave the inbox body in place until that entry commits.
+    if (routeResource === "admin:work" && intent?.kind === "restore" && intent.resource !== routeResource) return;
+    if (closingPath.current && resourceAt(closingPath.current) === "admin:work") closingPath.current = null;
+    setStandaloneHome(false);
+  }, [resourceAt, routeResource, standaloneHome, state.tabs.length]);
   const restore = useCallback((session: WorkSession, resumeFromHome = false, automatic = false) => {
     const items = session.tabs.flatMap(({ href, pinned }) => {
       const route = restorableWorkRoute(href, flags);

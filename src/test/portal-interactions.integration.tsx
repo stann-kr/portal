@@ -374,7 +374,7 @@ mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
   preloadUnifiedNoteDetail: async () => undefined,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
-type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[] };
+type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void };
 let lastWorkQueueProps: RecordedWorkQueueProps | null = null;
 mock.module("@/components/admin-portal/AdminWorkQueueSection", { namedExports: {
   AdminWorkQueueSection: (props: RecordedWorkQueueProps) => { lastWorkQueueProps = props; return null; },
@@ -9155,7 +9155,7 @@ async function restoredWorkspaceFixture(context: TestContext, paths: string[], a
     browser.history.replaceState(null, "", href);
     const url = new URL(browser.location.href);
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={url.pathname} search={url.search.slice(1)}>
-      {standalone ? <><h1>{title}</h1><a href="/dashboard/admin/memos">메모 열기</a></> : <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /><a href="/dashboard/admin/memos">메모 열기</a></> }} />}
+      {standalone ? <><h1>{title}</h1><a href="/dashboard/admin/memos">메모 열기</a><a data-work-launch="" href="/dashboard/admin">업무함 열기</a></> : <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /><a href="/dashboard/admin/memos">메모 열기</a></> }} />}
     </PaneHost></>;
   }
   return {
@@ -9480,6 +9480,26 @@ test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문�
   assert.ok(browser.document.querySelector('.work-tab-screen[hidden][aria-label="첫 노트"]'));
 });
 
+test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을 유지한다", async (context) => {
+  const { StandaloneWorkHomeContext } = await import("@/components/app-shell/tabs/RouteEntry");
+  const old = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", old));
+  browser.history.replaceState(null, "", "/dashboard/admin");
+  await render(context, <><navigationProgress.NavigationProgress /><StandaloneWorkHomeContext.Provider value={true}>
+    <AdminPortalClient
+      initialLocation={resolvePortalLocation("admin", {})}
+      adminId="admin" qnaThreads={[]} pendingAssignments={[]} referenceTime={new Date()}
+      students={[{ id: "student", email: "student@example.test", displayName: "학생", createdAt: null, currentModule: null, nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0 }]}
+    />
+  </StandaloneWorkHomeContext.Provider></>);
+  await settle();
+  assert.equal(browser.location.pathname + browser.location.search, "/dashboard/admin");
+  assert.ok(button("외부 구독 일정 불러오기"));
+  assert.ok(lastWorkQueueProps?.onOpenSchedule);
+  await act(async () => lastWorkQueueProps?.onOpenSchedule?.());
+  assert.equal(routerPushes.at(-1), "/dashboard/admin?section=schedule");
+});
+
 test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·새 열기·마지막 닫기를 처리한다", async (context) => {
   const home = "/dashboard/admin", memo = "/dashboard/admin/memos", unsupported = "/dashboard/settings";
   const fixture = await restoredWorkspaceFixture(context, [memo], 0, null, 1200, true);
@@ -9522,11 +9542,48 @@ test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·
   await settle();
   await act(async () => root.render(fixture.screen(memo, "메모", 4))); await settle();
   assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+  assert.ok(browser.document.querySelector("[data-work-tabs]"));
   await act(async () => root.render(fixture.screen(home, "업무함", 5))); await settle();
   await press("메모 탭 닫기");
   await press("업무함 탭 닫기");
   assertEmpty();
   assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "업무함");
+
+  // A background launch from the plain inbox also registers that current
+  // screen again, even when the last closed tab was the inbox itself.
+  await act(async () => {
+    const link = browser.document.querySelector('.work-tab-route:not([hidden]) a[href="/dashboard/admin/memos"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+  });
+  await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+  assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="업무함"]'));
+  await press("메모판 탭 닫기");
+  await press("업무함 탭 닫기");
+  assertEmpty();
+
+  // A background launch outside tab-supported routes must retire the plain
+  // inbox presentation even before the new descriptor has fetched its body.
+  await act(async () => root.render(fixture.screen(unsupported, "설정", 6, undefined, true))); await settle();
+  assertEmpty();
+  await act(async () => {
+    const link = browser.document.querySelector('a[href="/dashboard/admin/memos"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+  });
+  await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
+  assert.ok(browser.document.querySelector("[data-work-tabs]"));
+  await act(async () => {
+    const link = browser.document.querySelector('a[data-work-launch][href="/dashboard/admin"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+  });
+  await act(async () => root.render(fixture.screen(home, "업무함", 7))); await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+  assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="업무함"]'));
+  assert.equal(browser.document.querySelector(".work-tab-route:not([hidden])"), null);
 });
 
 test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·해제·취소 중 입력과 탭을 보존한다", async (context) => {
@@ -9605,9 +9662,21 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
 
   assert.equal(browser.document.querySelector(".work-pane-heading, [data-work-drag-origin=pane]"), null);
   assert.equal(noteBody.getAttribute("data-work-active"), "");
+  for (const x of [90, 1350, 40]) {
+    await begin(tab("노트"));
+    await hover(x, 20);
+    assert.equal(browser.document.querySelector("[data-work-drop-preview]"), null);
+    await drop(x, 20);
+    assert.deepEqual(new Map(visiblePair()), new Map([["게시물", "left"], ["노트", "right"]]));
+    assert.equal(routerReplacements.length, before);
+  }
   await begin(tab("노트"));
   await hover(1000, 20);
-  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "bar");
+  const preview = browser.document.querySelector('[data-work-drop-preview="bar"]');
+  assert.equal(preview?.textContent, "한 화면으로");
+  assert.ok(preview instanceof browser.HTMLElement);
+  assert.equal(preview.style.left, "692px");
+  assert.equal(preview.style.width, "616px");
   await drop(1000, 20);
   assert.equal(routerReplacements.at(-1), post);
   await act(async () => root.render(fixture.screen(post, "게시물", 5))); await settle();
@@ -9615,6 +9684,15 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
   assert.ok(noteBody.hidden);
   assert.equal(noteBody.querySelector("input"), input);
   assert.equal(count(), 3);
+
+  const afterDetach = routerReplacements.length;
+  await begin(tab("노트")); await hover(1000, 20);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]"), null);
+  await drop(1000, 20);
+  assert.equal(routerReplacements.length, afterDetach);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+  assert.equal(count(), 3);
+  assert.equal(body("노트"), noteBody);
 
   await begin(tab("노트")); await hover(740, 500);
   assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "center");

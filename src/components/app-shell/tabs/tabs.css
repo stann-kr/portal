@@ -144,12 +144,19 @@ html[data-work-account-check] .work-account-cover,
 html[data-work-account-check] .work-account-cover * { visibility: visible !important; }
 html:not([data-work-account-check="retry"]) .work-account-retry { display: none; }
 
-/* The retained body occupies the full lane. The selected tab and its lane
-   use the same semantic selection tone, with native keyboard focus intact. */
-.work-split > .work-tab-screen[data-work-active]:not(:focus-visible) {
+/* A grid overlay stays at the lane edges while its body scrolls. Paint it
+   above sticky document headers without capturing pointer or keyboard input. */
+.work-split:has(> .work-tab-screen[data-work-active]:not([hidden]):not(:focus-visible))::after {
+  content: "";
+  grid-row: 1;
+  z-index: 21;
+  pointer-events: none;
   outline: 2px solid var(--color-selected);
   outline-offset: -2px;
 }
+
+.work-split:has(> .work-tab-screen[data-work-position="left"][data-work-active])::after { grid-column: 1; }
+.work-split:has(> .work-tab-screen[data-work-position="right"][data-work-active])::after { grid-column: 3; }
 
 .work-drag-visuals {
   position: fixed;
@@ -203,8 +210,16 @@ html:not([data-work-account-check="retry"]) .work-account-retry { display: none;
 }
 .work-drop-bar {
   position: fixed;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   background: color-mix(in srgb, var(--plate-key) 74%, transparent);
+  color: var(--color-foreground);
+  font-size: var(--text-ui);
+  font-weight: 600;
 }
+
+.work-drop-bar > span { max-width: 100%; }
 .work-drag-ghost {
   position: fixed;
   display: flex;

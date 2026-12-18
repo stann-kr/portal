@@ -8,7 +8,7 @@
 
 import { ALL_STUDENTS_NOTICE } from "@/components/student-portal/CalendarLayout";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getUnifiedItemKey, replaceUnifiedItemsInRange, upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { getSubscribedNextLessons, type StudentRosterStat } from "@/lib/actions/students";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
 import { pushInApp } from "@/components/app-shell/NavigationProgress";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { StandaloneWorkHomeContext } from "@/components/app-shell/tabs/RouteEntry";
 import { PortalShell } from "@/components/ui/portal-shell";
 import { useHistoryReturn } from "@/components/app-shell/RouteAutoRefresh";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
@@ -126,7 +127,10 @@ export function AdminPortalClient({
   initialAllStudentsWindow,
 }: AdminPortalClientProps) {
   const tab = useTabLocation();
-  const work = Boolean(tab);
+  const standaloneHome = useContext(StandaloneWorkHomeContext);
+  // The empty workspace uses the same server-driven inbox as an open tab.
+  // Do not apply legacy section/student URL normalization to its server entry.
+  const work = Boolean(tab) || standaloneHome;
   const tabActive = tab?.active ?? true;
   const tabVisible = tab?.visible ?? tabActive;
   const tabCurrent = tab?.isCurrent;

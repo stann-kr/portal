@@ -42,18 +42,23 @@ function targetAt(config: DragConfig, gesture: Gesture, point: Point): Target | 
   if (!barRect.width || !barRect.height) return null;
   if (contains(barRect, point)) {
     const strip = bar.querySelector<HTMLElement>(".work-tabs-desktop");
-    const item = strip && contains(strip.getBoundingClientRect(), point)
-      ? [...strip.querySelectorAll<HTMLElement>("[data-work-tab-item]")].find((element) => contains(element.getBoundingClientRect(), point))
-      : undefined;
+    if (!strip) return null;
+    const stripRect = strip.getBoundingClientRect();
+    if (!contains(stripRect, point)) return null;
+    const items = [...strip.querySelectorAll<HTMLElement>("[data-work-tab-item]")]
+      .map((element) => ({ id: element.dataset.workTabItem, bounds: element.getBoundingClientRect() }));
+    const item = items.find(({ bounds }) => contains(bounds, point));
     if (item) {
-      const target = config.tabs.find((tab) => tab.id === item.dataset.workTabItem);
+      const target = config.tabs.find((tab) => tab.id === item.id);
       const source = config.tabs.find((tab) => tab.id === gesture.id);
       return target && source && target.id !== source.id && Boolean(target.pinned) === Boolean(source.pinned)
-        ? { kind: "order", id: target.id, bounds: item.getBoundingClientRect() } : null;
+        ? { kind: "order", id: target.id, bounds: item.bounds } : null;
     }
-    // Dropping a paired tab into the free bar area returns that pane to the
-    // strip; dropping onto another tab still reorders it.
-    return config.canSplit && config.canDrop(gesture.id, "bar") ? { kind: "bar", bounds: barRect } : null;
+    // The tab strip's free tail is a separate target from the toolbar keys.
+    const empty = { left: Math.max(stripRect.left, ...items.map(({ bounds }) => bounds.right)),
+      right: stripRect.right, top: stripRect.top, bottom: stripRect.bottom };
+    return contains(empty, point) && config.canSplit && config.canDrop(gesture.id, "bar")
+      ? { kind: "bar", bounds: empty } : null;
   }
   if (!config.canSplit) return null;
   const body = document.querySelector<HTMLElement>(`[data-work-drop-body="${config.owner}"]`)?.closest<HTMLElement>(".pane-primary");
@@ -236,7 +241,9 @@ export function WorkTabDrag(config: DragConfig) {
       ))}
       {target.reason ? <p className="work-drop-reason bg-panel" data-work-drop-reason="">{target.reason}</p> : null}
     </div> : null}
-    {target?.kind === "bar" || target?.kind === "order" ? <div className="work-drop-bar" data-work-drop-preview={target.kind} style={frame(target.bounds)} /> : null}
+    {target?.kind === "bar" || target?.kind === "order" ? <div className="work-drop-bar" data-work-drop-preview={target.kind} style={frame(target.bounds)}>
+      {target.kind === "bar" ? <span className="truncate">한 화면으로</span> : null}
+    </div> : null}
     <div className="work-drag-ghost bg-sidebar shadow-floating" data-work-drag-ghost="" style={{
       left: Math.min(point.x + 12, window.innerWidth - ghostWidth), top: Math.min(point.y + 12, window.innerHeight - 44),
       width: ghostWidth,
