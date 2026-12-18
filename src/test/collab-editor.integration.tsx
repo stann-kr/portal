@@ -619,7 +619,7 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
-  const { guardAppNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const { RouteAutoRefresh, ROUTE_AUTO_REFRESH_INTERVAL_MS } = await import("@/components/app-shell/RouteAutoRefresh");
   const { CollabProvider } = await import("@/lib/collab/client/provider");
   const { resolveNoteParent } = await import("@/components/notes/NoteDocumentChrome");
@@ -666,7 +666,7 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
     }, []);
     return <>
       <NavigationProgress />
-      <button onClick={() => guardAppNavigation(guidePath, () => testRouter.push(guidePath))}>가이드 열기</button>
+      <button onClick={() => deferPaneNavigation("route", () => testRouter.push(guidePath), undefined, guidePath, undefined, undefined, undefined, "foreground")}>가이드 열기</button>
       <PaneHost className="app-content" enabled workTabsEnabled noteEditingEnabled actorId={actorId} pathname={screen.path}>
         {screen.path === notePath ? <RouteEntry route={{ ...route, readAt: screen.version, data: { ...route.data, note: { ...note, version: screen.version } } }} />
           : screen.path === nextPath ? <RouteEntry route={{ ...route, pathname: nextPath, data: { ...route.data, note: next } }} />
@@ -695,7 +695,7 @@ test("실제 작업 호스트는 새 경로로 이동해도 하나의 provider�
   assert.equal(rooms.get("note:note-1")?.sockets.size, 0);
   assert.ok(body.closest("[hidden][inert]"));
   await act(async () => {
-    launch(); // 같은 주소의 버튼은 실제 Link와 달리 push를 직접 호출하므로, 화면 등록의 멱등성을 검사한다.
+    launch(); // 이미 열린 작업을 다시 선택해도 작업과 editor 인스턴스가 늘지 않는다.
     context.mock.timers.tick(ROUTE_AUTO_REFRESH_INTERVAL_MS);
   });
   assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
@@ -748,7 +748,7 @@ test("편집 직후 숨은 작업 닫기와 로그아웃에서 실제 노트 저
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
-  const { deferPaneNavigation, guardAppNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const { RouteAutoRefresh } = await import("@/components/app-shell/RouteAutoRefresh");
   const { CollabProvider } = await import("@/lib/collab/client/provider");
   const { resolveNoteParent } = await import("@/components/notes/NoteDocumentChrome");
@@ -797,7 +797,7 @@ test("편집 직후 숨은 작업 닫기와 로그아웃에서 실제 노트 저
     }, []);
     return <>
       <NavigationProgress />
-      <button onClick={() => guardAppNavigation(guidePath, () => testRouter.push(guidePath))}>가이드 열기</button>
+      <button onClick={() => deferPaneNavigation("route", () => testRouter.push(guidePath), undefined, guidePath, undefined, undefined, undefined, "foreground")}>가이드 열기</button>
       <button onClick={() => {
         const run = () => { logout = true; };
         if (!deferPaneNavigation("logout", run)) run();

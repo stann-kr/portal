@@ -98,6 +98,8 @@ export type WorkTab<T> = {
   referenceEditor?: boolean;
   pinned?: boolean;
   parked?: boolean;
+  /** A normal navigation replaces the screen without replacing the tab identity. */
+  bodyVersion?: number;
   /** Unfetched descriptor admitted from device storage. */
   restored?: boolean;
   unavailable?: boolean;

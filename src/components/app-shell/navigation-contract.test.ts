@@ -79,5 +79,14 @@ test("작업 탭 경로는 공통 셸에 등록하고 기존 작업 선택은 sc
   assert.match(source("/dashboard/guide/GuidePageScreen.tsx"), /if \(tabsEnabled\)\s*\{\s*return <RouteEntry/u);
   assert.match(source("/NavigationProgress.tsx"), /router\.replace\(href, \{ scroll: false \}\)/u);
   assert.match(source("/panes/PaneHost.tsx"), /<WorkspaceHost workspace=\{workspace\}/u);
-  assert.match(source("/tabs/WorkspaceHost.tsx"), /<WorkSurface key=\{tab\.id\}/u);
+  assert.match(source("/tabs/WorkspaceHost.tsx"), /<WorkSurface key=\{`\$\{tab\.id\}:\$\{tab\.bodyVersion/u);
+});
+
+
+test("작업 창의 일반 이동은 해당 탭의 이탈 판정을 거치고 + 및 수정키는 명시적 새 작업 경로를 쓴다", () => {
+  const source = (suffix: string) => sources.find(({ file }) => file.endsWith(suffix))?.text ?? "";
+  const work = source("/tabs/WorkspaceHost.tsx");
+  assert.match(work, /navigateCurrent[\s\S]+deferPaneNavigation\("tab", navigate/u);
+  assert.match(work, /open=\{\(href, beside\) => beside \? workspace\.launchBeside\(href, canSplit\) : workspace\.openWork\(href, "foreground"\)\}/u);
+  assert.match(source("/panes/usePaneNavigation.ts"), /workTabNavigationClick\(event, window\.location\)/u);
 });

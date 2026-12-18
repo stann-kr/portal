@@ -704,7 +704,7 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
       </div>
       {navigation.decision ? <PaneLeavePanel labels={navigation.decision.labels} pending={navigation.saving} failed={navigation.failed}
         draftFailed={navigation.draftFailed} travelled={Boolean(navigation.decision.travelled)}
-        logout={navigation.decision.intent === "logout"} closing={navigation.decision.intent === "tab"}
+        logout={navigation.decision.intent === "logout"} closing={navigation.decision.intent === "tab" && !navigation.decision.href}
         offersLeave={navigation.decision.offersLeave}
         localNoteLeave={navigation.decision.localNoteLeave}
         notificationQueued={Boolean(navigation.queuedNotification)} cancel={navigation.cancel}

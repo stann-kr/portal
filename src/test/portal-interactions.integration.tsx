@@ -9262,3 +9262,121 @@ test("복원 요청이 출발 업무함으로 돌아와도 최신 명단으로 �
   assert.equal(browser.document.querySelector('.work-tabs-desktop [title="새 노트"]'), null);
   assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 1);
 });
+
+test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명시적으로 새 작업을 연다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  const old = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", old));
+  const guide = "/dashboard/guide/p1", post = "/community/p1", thread = "/dashboard/qna/q1", next = "/community/p2";
+  const actorId = "navigation-policy-admin";
+  let dirty = false, maySave = false;
+  const saves: string[] = [];
+  const mounts: string[] = [];
+  const names: Record<string, string> = { [guide]: "가이드", [post]: "게시물", [thread]: "질문", [next]: "둘째 글" };
+  function Body({ pathname }: { pathname: string }) {
+    const tabId = useTabLocation()?.tabId;
+    const guards = React.useContext(PaneGuards);
+    useEffect(() => { mounts.push(pathname); }, [pathname]);
+    useEffect(() => tabId ? guards?.register({ side: tabId, kind: "note", label: "현재 작업 입력", blocked: () => pathname === post && dirty,
+      save: async () => { saves.push(pathname); if (maySave) dirty = false; return maySave; }, mayPreserveDraft: () => true, preserveDraft: async () => { dirty = false; return true; } }) : undefined, [guards, tabId, pathname]);
+    return <><h1>{names[pathname]}</h1><input aria-label="작업 내용" /><a href={guide} onClick={(event) => event.preventDefault()}>가이드 링크</a>
+      <a href={post} onClick={(event) => event.preventDefault()}>글 링크</a><a href={thread} onClick={(event) => event.preventDefault()}>질문 링크</a><a href={next} onClick={(event) => event.preventDefault()}>둘째 글 링크</a></>;
+  }
+  const screen = (pathname: string, readAt: number) => {
+    browser.history.replaceState(null, "", pathname);
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={pathname}>
+      <RouteEntry route={{ kind: "page", actorId, pathname, title: names[pathname] ?? "목록", skeleton: "post", readAt, body: <Body pathname={pathname} /> }} />
+    </PaneHost></>;
+  };
+  const root = await render(context, screen(guide, 1));
+  const count = () => browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length;
+  const active = () => browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute("data-work-select");
+  const click = async (href: string, options: ConstructorParameters<typeof browser.MouseEvent>[1] = {}) => {
+    const link = browser.document.querySelector(`.work-tab-screen:not([hidden]) a[href="${href}"]`);
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    await act(async () => { link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...options })); });
+    await settle();
+  };
+  const commit = async (href: string, readAt: number) => { await act(async () => root.render(screen(href, readAt))); await settle(); };
+  const id = active();
+  await click(post);
+  await commit(post, 2);
+  assert.equal(count(), 1); assert.equal(active(), id);
+  assert.deepEqual(mounts, [guide, post]);
+  await press("탭 안 뒤로");
+  assert.equal(routerReplacements.at(-1), guide);
+  await commit(guide, 3);
+  assert.equal(count(), 1); assert.equal(active(), id);
+  await press("탭 안 앞으로");
+  assert.equal(routerReplacements.at(-1), post);
+  await commit(post, 4);
+  assert.equal(count(), 1); assert.equal(active(), id);
+  const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
+  assert.ok(input instanceof browser.HTMLInputElement); input.value = "보존할 입력";
+  dirty = true;
+  await click(thread); // ordinary departure is blocked by this tab's unsaved input
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /현재 작업 입력/u);
+  await press("취소");
+  assert.equal(input.value, "보존할 입력"); assert.equal(count(), 1);
+  const before = routerReplacements.length;
+  await click(thread, { metaKey: true });
+  assert.equal(count(), 2); assert.equal(active(), id); assert.equal(routerReplacements.length, before);
+  assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="질문"] h1'), null);
+  assert.equal(input.value, "보존할 입력");
+  await click(next, { ctrlKey: true, shiftKey: true });
+  assert.equal(routerPushes.at(-1), next);
+  await commit(next, 5);
+  assert.equal(count(), 3); assert.notEqual(active(), id);
+  await click(post); // an already open resource selects its original tab without losing input
+  assert.equal(routerReplacements.at(-1), post);
+  await commit(post, 6);
+  assert.equal(active(), id); assert.equal(count(), 3);
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) input'), input);
+  assert.equal(input.value, "보존할 입력");
+  await click(guide, { button: 1 });
+  await click(guide, { shiftKey: true });
+  assert.equal(count(), 3);
+  maySave = true;
+  await click(guide);
+  await press("저장하고 이동");
+  await commit(guide, 7);
+  assert.equal(active(), id); assert.equal(count(), 3); assert.ok(saves.length >= 2);
+  await press("새 작업 탭");
+  await press("커뮤니티 열기");
+  assert.equal(routerPushes.at(-1), "/community");
+  await commit("/community", 8);
+  assert.equal(count(), 4);
+});
+
+test("분할 비활성 칸의 일반 링크는 그 탭만 교체하고 미지원 수정키는 가로채지 않는다", async (context) => {
+  const guide = "/dashboard/guide/p1", post = "/community/p1", thread = "/dashboard/qna/q1";
+  const fixture = await restoredWorkspaceFixture(context, [guide, post], 1, [0, 1], 1200);
+  const root = await render(context, fixture.screen(post, "게시물"));
+  await act(async () => root.render(fixture.screen(guide, "가이드", 2))); await settle();
+  await act(async () => root.render(fixture.screen(post, "게시물", 3))); await settle();
+  const source = browser.document.querySelector('.work-tab-screen[aria-label="가이드"]');
+  const destination = browser.document.querySelector('.work-tab-screen[aria-label="게시물"]');
+  assert.ok(source instanceof browser.HTMLElement && destination instanceof browser.HTMLElement);
+  const sourceId = source.dataset.workSurface;
+  const targetId = destination.dataset.workSurface;
+  const input = destination.querySelector("input");
+  assert.ok(input instanceof browser.HTMLInputElement); input.value = "다른 칸 보존";
+  const unsupported = browser.document.createElement("a"); unsupported.href = "/account/password"; unsupported.textContent = "비밀번호 변경";
+  source.append(unsupported);
+  const modifier = new browser.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+  await act(async () => unsupported.dispatchEvent(modifier));
+  assert.equal(modifier.defaultPrevented, false);
+  assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 2);
+  const link = browser.document.createElement("a"); link.href = thread; link.textContent = "질문 열기";
+  link.addEventListener("click", (event) => event.preventDefault()); source.append(link);
+  await act(async () => link.click());
+  await act(async () => root.render(fixture.screen(thread, "질문", 4))); await settle();
+  const replaced = browser.document.querySelector('.work-tab-screen[aria-label="질문"]');
+  assert.ok(replaced instanceof browser.HTMLElement); assert.equal(replaced.dataset.workSurface, sourceId);
+  assert.equal(destination.dataset.workSurface, targetId); assert.equal(input.value, "다른 칸 보존");
+  assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 2);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen:not([hidden]) h1').length, 2);
+});

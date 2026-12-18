@@ -44,6 +44,7 @@ export type PaneLeaveRequest = {
   href?: string;
   scope?: PaneScope;
   launch?: boolean;
+  workOpen?: "background" | "foreground";
   includeReference?: boolean;
 };
 
@@ -62,10 +63,10 @@ export function recordPaneLocation(href: string) {
 }
 
 /** A true result means the shell owns this attempt, including cancellation. */
-export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string, href?: string, scope?: PaneScope, launch?: boolean, includeReference?: boolean): boolean {
+export function deferPaneNavigation(intent: PaneLeaveIntent, run: () => void, draftKey?: string, href?: string, scope?: PaneScope, launch?: boolean, includeReference?: boolean, workOpen?: PaneLeaveRequest["workOpen"]): boolean {
   if (!shell || replaying) return false;
   return shell.handle({
-    intent, from: window.location.href, run, draftKey, href, scope, launch, includeReference,
+    intent, from: window.location.href, run, draftKey, href, scope, launch, includeReference, workOpen,
     trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isProgressNavigationClick } from "../navigation-progress";
+import { isProgressNavigationClick, workTabNavigationClick } from "../navigation-progress";
 import {
   affectsPaneCheck, deferPaneNavigation, installPaneNavigation, replayPaneNavigation,
   type PaneLeaveCheck, type PaneLeaveRequest,
@@ -56,6 +56,11 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
       if (request.intent === "notification") setQueuedNotification(request);
       return true;
     }
+    if (request.workOpen) {
+      const handled = Boolean(currentWorkspace.current?.intercept(request));
+      if (handled && request.workOpen === "foreground" && request.href) focusExistingNote?.(request.href);
+      return handled;
+    }
     if (request.href && request.intent !== "traverse" && focusExistingNote?.(request.href)) return true;
     if (currentWorkspace.current?.intercept(request)) return true;
     const blockedChecks = blocked(request);
@@ -98,11 +103,15 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     };
     const uninstall = installPaneNavigation(ask, recordLocation);
     const onLink = (event: MouseEvent) => {
-      if (!isProgressNavigationClick(event, window.location)) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!anchor) return;
+      const modified = workTabNavigationClick(event, window.location);
+      const normal = isProgressNavigationClick(event, window.location);
+      const workOpen = modified ?? (normal && anchor.hasAttribute("data-work-new") ? "foreground" : undefined);
+      if (!normal && !workOpen) return;
       const source = anchor?.closest<HTMLElement>("[data-work-surface]")?.dataset.workSurface;
       const scope = source?.startsWith("work-") ? source as PaneLeaveCheck["side"] : undefined;
-      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href, scope, anchor.hasAttribute("data-work-launch"))) return;
+      if (!anchor || !deferPaneNavigation("route", () => { if (anchor.isConnected) anchor.click(); }, undefined, anchor.href, scope, anchor.hasAttribute("data-work-launch"), undefined, workOpen)) return;
       event.preventDefault();
       event.stopPropagation();
     };

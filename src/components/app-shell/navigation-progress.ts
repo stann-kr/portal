@@ -20,3 +20,16 @@ export function isProgressNavigationClick(event: ClickLike, location: LocationLi
   if (url.origin !== location.origin) return false;
   return url.pathname !== location.pathname || url.search !== location.search;
 }
+
+/** The workspace handles only primary-button command/control clicks on same-origin links. */
+export function workTabNavigationClick(event: ClickLike, location: LocationLike): "background" | "foreground" | null {
+  if (event.button !== 0 || event.altKey || (!event.metaKey && !event.ctrlKey)) return null;
+  const target = event.target as { closest?: (selector: string) => unknown } | null;
+  const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
+  if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return null;
+  try {
+    const url = new URL(anchor.getAttribute("href") ?? "", `${location.origin}${location.pathname}${location.search}`);
+    if (url.origin !== location.origin) return null;
+    return event.shiftKey ? "foreground" : "background";
+  } catch { return null; }
+}
