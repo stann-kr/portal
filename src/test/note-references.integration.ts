@@ -72,7 +72,7 @@ test("administrator can read only the saved snapshot in the current student's sc
   await setup(t);
   const result = await actions.readNoteReference(personal, "past-11");
   assert.deepEqual(result, { status: "ok", data: {
-    id: "past-11", title: "past-11", studentName: "학생 a", noteDate: null, createdAt: date, updatedAt: date, contentHtml: "<p>저장된 본문</p>",
+    id: "past-11", title: "past-11", studentId: "a", studentName: "학생 a", noteDate: null, createdAt: date, updatedAt: date, contentHtml: "<p>저장된 본문</p>",
   } });
   assert.deepEqual(await actions.readNoteReference(personal, "primary"), { status: "duplicate" });
   for (const id of ["member", "outsider", "trashed", "group-primary", "missing"]) {

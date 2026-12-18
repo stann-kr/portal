@@ -183,6 +183,13 @@ const notePageTargets: string[] = [];
 mock.module("@/lib/auth-guard", { namedExports: {
   getActiveAuthSession: async () => ({ user: { id: `${notePageRole}-search`, role: notePageRole } }),
 } });
+mock.module("next/headers", { namedExports: {
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers(),
+} });
+mock.module("@/lib/actions/all-notes", { namedExports: {
+  getAllStudentNotes: async () => ({ students: [], selectedStudentId: null, notes: [], continued: false, nextCursor: null }),
+} });
 mock.module("@/lib/actions/students", { namedExports: {
   getStudentById: async (id: string) => ({ id, role: "student", displayName: "대상 학생" }),
   getStudentWorkCounts: async () => ({ pendingFeedbackCount: 0, openQnaCount: 0 }),
@@ -557,6 +564,35 @@ async function confirmAction(harness: FormHarness, label: string, scope: ParentN
   assert.ok(button, `확인 버튼: ${label}`);
   await act(async () => button.click());
 }
+
+test("전체 노트 정식 경로는 켜진 관리자 작업에서만 등록하고 스위치가 꺼지면 검색 화면을 직접 그린다", async (context) => {
+  const previousFlag = process.env.WORK_ADMIN_ENABLED;
+  const previousRole = notePageRole;
+  context.after(() => {
+    if (previousFlag === undefined) delete process.env.WORK_ADMIN_ENABLED;
+    else process.env.WORK_ADMIN_ENABLED = previousFlag;
+    notePageRole = previousRole;
+  });
+  notePageRole = "admin";
+  const { default: AdminAllNotesPage } = await import("@/app/(app)/dashboard/admin/notes/page");
+  const { RouteEntryContext } = await import("@/components/app-shell/tabs/RouteEntry");
+  const registered: string[] = [];
+  const renderPage = async () => (
+    <RouteEntryContext.Provider value={(route) => {
+      if (route.kind === "page") registered.push(`${route.pathname}?${route.search} ${route.skeleton}`);
+      return () => {};
+    }}>
+      {await AdminAllNotesPage({ searchParams: Promise.resolve({ q: "박자" }) })}
+    </RouteEntryContext.Provider>
+  );
+  process.env.WORK_ADMIN_ENABLED = "1";
+  const harness = await renderForm(context, await renderPage());
+  assert.deepEqual(registered, [`/dashboard/admin/notes?q=${encodeURIComponent("박자")} all-notes`]);
+  process.env.WORK_ADMIN_ENABLED = "0";
+  await harness.rerender(await renderPage());
+  assert.equal(registered.length, 1);
+  assert.equal(harness.container.querySelector<HTMLInputElement>('input[name="q"]')?.value, "박자");
+});
 
 test("학생·관리자 노트 검색은 본문을 찾고 상세·작성·휴지통 왕복의 검색과 학생 문맥을 보존한다", { concurrency: false }, async (context) => {
   const harness = await renderForm(context, <div />);

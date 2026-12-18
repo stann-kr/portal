@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { PendingTracks, PlaylistLayout } from "@/components/digging/DiggingLayout";
 import { NotesDatabaseLayout } from "@/components/notes/NotesDatabase";
 import { PendingThreads } from "@/components/qna/QnaLayout";
@@ -37,7 +37,7 @@ export function StudentTabContentLoading({ tab, search }: { tab: StudentDetailTa
 }
 
 export function StudentTabLoading({ tab }: { tab: StudentDetailTab }) {
-  const search = new URLSearchParams(useSearchParams()?.toString());
+  const search = new URLSearchParams(useTabSearchParams()?.toString());
   return (
     <SkeletonRegion label="탭 내용을 불러오는 중">
       <StudentTabContentLoading tab={tab} search={search} />

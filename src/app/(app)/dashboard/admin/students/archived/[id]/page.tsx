@@ -35,13 +35,14 @@ export const metadata = { title: "수강 종료한 학생" };
 const PLAYLIST_PROVIDER_LABEL = { beatport: "Beatport", soundcloud: "SoundCloud" } as const;
 
 /** 디깅 탭(보기 전용): Stann의 디깅 피드백, 플레이리스트, 트랙 보드. */
-function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
+function DiggingRecords({ record, studentId }: { record: ArchivedDiggingRecord; studentId: string }) {
+  const playlistHeading = `archived-playlists-heading-${studentId}`;
   return (
     <div className="flex flex-col gap-8 pt-4">
       <DiggingFeedbackList feedbacks={record.feedbacks} />
       {record.playlists.length > 0 ? (
-        <section aria-labelledby="archived-playlists-heading" className="flex flex-col gap-2">
-          <h2 id="archived-playlists-heading" className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
+        <section aria-labelledby={playlistHeading} className="flex flex-col gap-2">
+          <h2 id={playlistHeading} className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
           <ul className="flex flex-col">
             {record.playlists.map((playlist) => (
               <li key={playlist.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 even:bg-row">
@@ -172,7 +173,7 @@ export default async function ArchivedStudentDetailPage({
         records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (
           <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
         ) : (
-          <DiggingRecords record={records.rows} />
+          <DiggingRecords record={records.rows} studentId={student.id} />
         )
       ) : records.rows.length === 0 ? (
         <p className="py-4 text-body text-muted-foreground">{emptyText}</p>

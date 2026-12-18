@@ -225,9 +225,16 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
     setQueuedNotification(null);
     if (!deferPaneNavigation("notification", queuedNotification.run, undefined, queuedNotification.href)) queuedNotification.run();
   };
+  const preserveRevoked = (scope: PaneLeaveCheck["side"], includeReference: boolean) => {
+    // 이탈을 막거나 서버 저장을 다시 시도하지 않는다. 권한이 사라지기 직전의 로컬 보관만 요청한다.
+    for (const check of blocked({ intent: "tab", scope, includeReference })) {
+      void Promise.resolve(check.preserveDraft?.()).catch(() => false);
+    }
+  };
+
   return {
     canPark: (scope: PaneLeaveCheck["side"]) => blocked({ intent: "tab", scope }).length === 0,
-    register, decision, saving, failed, draftFailed, interrupted, queuedNotification, cancel, confirm,
+    register, preserveRevoked, decision, saving, failed, draftFailed, interrupted, queuedNotification, cancel, confirm,
     leaveWithoutSaving, openQueuedNotification, dismissNotification: () => setQueuedNotification(null),
   };
 }

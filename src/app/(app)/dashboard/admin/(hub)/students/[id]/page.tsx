@@ -1,3 +1,4 @@
+import { PrepareOccurrencesButton } from "@/components/admin/assignments/PrepareOccurrencesButton";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { renderStudentHubContent } from "../../StudentHubContent";
@@ -116,14 +117,16 @@ async function AssignmentsTabContent({
   studentId,
   referenceTime,
   compose,
+  work,
 }: {
   actorId: string;
   studentId: string;
   referenceTime: Date;
   compose: { kind: AssignmentComposeKind; returnTo: string | null; group: boolean } | null;
+  work: boolean;
 }) {
   // 작업 탭의 재조회는 기존 회차만 읽는다.
-  const { tasks, recurrences } = await getAssignmentTasksForStudent(studentId, { readOnly: isAdminWorkspaceEnabled("admin") });
+  const { tasks, recurrences } = await getAssignmentTasksForStudent(studentId, { readOnly: work });
   const [summaries, studentOptions, lessonGroup] = await Promise.all([
     getAssignmentSummariesByStudent(studentId),
     getStudentOptions().catch(() => []),
@@ -133,6 +136,7 @@ async function AssignmentsTabContent({
 
   return (
     <div className="flex flex-col gap-8">
+      {work ? <PrepareOccurrencesButton studentId={studentId} /> : null}
       <AdminAssignmentsPanel
         actorId={actorId}
         studentId={studentId}
@@ -345,6 +349,7 @@ export default async function StudentDetailPage({
           lessons={lessons}
           connectedLessons={connectedLessons}
           subscribedLessons={subscribedLessons}
+          readSubscribedLessons={workEnabled ? getSubscribedLessonsForStudent.bind(null, studentId) : undefined}
           calendarFeedIssuedAt={calendarFeedIssuedAt}
           account={account}
           guideAccess={guideAccess}
@@ -394,7 +399,7 @@ export default async function StudentDetailPage({
 
       {activeTab === "assignments" && (
         <Suspense fallback={<StudentTabLoading tab={activeTab} />}>
-          <AssignmentsTabContent actorId={session.user.id!} studentId={studentId} referenceTime={referenceTime} compose={compose} />
+          <AssignmentsTabContent actorId={session.user.id!} studentId={studentId} referenceTime={referenceTime} compose={compose} work={workEnabled} />
         </Suspense>
       )}
 

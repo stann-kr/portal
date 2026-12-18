@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { TabId } from "./tab-state";
 
@@ -27,18 +27,25 @@ export function useTabLocation() {
   return useContext(TabLocationContext);
 }
 
-/** A result attached to the visit that requested it, such as a one-time credential. */
+/** Keep a one-time result for the same stretch of time that its pane stays visible. */
 export function useTabTransientState<T>() {
   const tab = useTabLocation();
-  const visit = tab ? (tab.active ? tab.visit ?? 0 : null) : 0;
-  const [entry, setEntry] = useState<{ visit: number; value: T } | null>(null);
-  const current = entry?.visit === visit;
-  if (entry && !current) setEntry(null);
+  const visible = tab ? tab.visible ?? tab.active : true;
+  const [presentation, setPresentation] = useState({ visible, generation: 0, value: null as T | null });
+  if (presentation.visible !== visible) {
+    setPresentation({ visible, generation: presentation.generation + 1, value: null });
+  }
+  const generation = visible ? presentation.generation : null;
+  const current = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    current.current = generation;
+    return () => { current.current = null; };
+  }, [generation]);
   const set = useCallback((value: T | null) => {
-    if (value === null) setEntry((previous) => previous?.visit === visit ? null : previous);
-    else if (visit !== null) setEntry({ visit, value });
-  }, [visit]);
-  return [current ? entry?.value ?? null : null, set] as const;
+    if (generation === null || generation !== current.current) return;
+    setPresentation((previous) => previous.visible && previous.generation === generation ? { ...previous, value } : previous);
+  }, [generation]);
+  return [visible && presentation.visible ? presentation.value : null, set] as const;
 }
 
 export function useTabRefresh() {

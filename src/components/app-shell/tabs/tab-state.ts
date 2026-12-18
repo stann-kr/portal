@@ -98,6 +98,7 @@ export type WorkTab<T> = {
   referenceEditor?: boolean;
   pinned?: boolean;
   parked?: boolean;
+  unavailable?: boolean;
   history?: { hrefs: string[]; index: number };
 };
 export type Tabs<T> = { tabs: WorkTab<T>[]; active: TabId | null; visit: number };

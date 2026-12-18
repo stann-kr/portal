@@ -149,6 +149,7 @@ mock.module("@/lib/actions/privateNotes", {
 
 const referenceNote = {
   id: "past-note",
+  studentId: "student-1",
   title: "지난 수업",
   studentName: "김학생",
   noteDate: null,

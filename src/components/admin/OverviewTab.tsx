@@ -82,6 +82,7 @@ interface OverviewTabProps {
   connectedLessons?: ConnectedLesson[];
   /** 학생 공개 iCal 구독 일정. 서버가 기다리지 않고 넘기며, 도착하면 레슨 일정에 합친다. */
   subscribedLessons?: Promise<ConnectedLesson[]>;
+  readSubscribedLessons?: () => Promise<ConnectedLesson[]>;
   /** 현재 레슨 캘린더 구독 URL의 마지막 발급 시각. */
   calendarFeedIssuedAt?: Date | null;
   /** 학생 계정 상태. 가입 대기면 만료 시각과 서버가 판단한 만료 여부를 함께 받는다. */
@@ -384,6 +385,7 @@ export function OverviewTab({
   lessons,
   connectedLessons: dbConnectedLessons = NO_CONNECTED_LESSONS,
   subscribedLessons,
+  readSubscribedLessons,
   calendarFeedIssuedAt = null,
   account = { kind: "active" },
   guideAccess,
@@ -400,6 +402,21 @@ export function OverviewTab({
   const rowIconClass = cn(ROW_ICON_BUTTON_CLASS, !rowEditing && "max-md:hidden");
   const [openedAt] = useState(() => Date.now());
   const [lateLessons, setLateLessons] = useState<ConnectedLesson[]>(NO_CONNECTED_LESSONS);
+  const [subscriptionPending, loadSubscription] = useTransition();
+  const [subscriptionStatus, setSubscriptionStatus] = useState<"empty" | "error" | null>(null);
+  const readSubscription = () => {
+    if (!readSubscribedLessons) return;
+    setSubscriptionStatus(null);
+    loadSubscription(async () => {
+      try {
+        const lessons = await readSubscribedLessons();
+        setLateLessons(lessons);
+        if (lessons.length === 0) setSubscriptionStatus("empty");
+      } catch {
+        setSubscriptionStatus("error");
+      }
+    });
+  };
   useEffect(() => {
     if (!subscribedLessons) return;
     let cancelled = false;
@@ -488,6 +505,15 @@ export function OverviewTab({
         {/* 레슨 일정 */}
         <LedgerSection labelledBy={`${overviewId}-lessons-heading`}>
           <LessonsHeader id={`${overviewId}-lessons-heading`} scheduleHref={scheduleHref} />
+          {readSubscribedLessons ? (
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <Button type="button" variant="outline" size="sm" disabled={subscriptionPending} onClick={readSubscription}>
+                {subscriptionPending ? "외부 일정 확인 중…" : "외부 구독 일정 불러오기"}
+              </Button>
+              {subscriptionStatus === "empty" ? <p role="status" className="text-ui text-secondary-foreground">표시할 외부 일정이 없습니다.</p> : null}
+              {subscriptionStatus === "error" ? <p role="alert" className="text-ui text-destructive">외부 일정을 확인하지 못했습니다.</p> : null}
+            </div>
+          ) : null}
           {orderedLessons.length === 0 ? (
             <LedgerEmptyRow>등록된 레슨이 없습니다.</LedgerEmptyRow>
           ) : (

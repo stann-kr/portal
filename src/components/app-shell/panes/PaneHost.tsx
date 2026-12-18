@@ -175,10 +175,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const referenceNoteId = referenceSource && "noteId" in referenceSource ? referenceSource.noteId : null;
   const ownsReference = (tab?: WorkTab<WorkRoute>) => Boolean(referenceNoteId && tab?.resource === `note:${referenceNoteId}`);
   const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
+  const preserveRevoked = useRef<(tab: WorkTab<WorkRoute>) => void>(() => {});
   const workspace = useWorkspace({
     enabled: Boolean(enabled && workTabsEnabled), splitEnabled: workSplitEnabled, actorId, pathname, afterComposition, secondaryId: editingId,
     documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled, adminEnabled: adminWorkspaceEnabled, search,
     canPark: (tab) => canPark.current(tab),
+    preserveRevoked: (tab) => preserveRevoked.current(tab),
     composing: () => composing.current,
     ownsReference: (tab) => Boolean(referenceNoteId && (
       ownsReference(tab) || tab === undefined && noteIdFromPath(pathname) === referenceNoteId
@@ -202,7 +204,10 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
   } : undefined);
   const register = navigation.register;
-  useLayoutEffect(() => { canPark.current = (tab) => !ownsReference(tab) && navigation.canPark(tab.id); });
+  useLayoutEffect(() => {
+    canPark.current = (tab) => !ownsReference(tab) && navigation.canPark(tab.id);
+    preserveRevoked.current = (tab) => navigation.preserveRevoked(tab.id, ownsReference(tab));
+  });
   const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
   const referenceGuards = useMemo(() => enabled ? { side: "reference" as PaneSide, register } : null, [enabled, register]);
   const liveAttached = Boolean(editing && (

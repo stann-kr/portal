@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { ADMIN_ASSIGNMENT_PICKER_HREF, ADMIN_ASSIGNMENTS_HREF } from "@/components/app-shell/navigation";
+import { PrepareOccurrencesButton } from "@/components/admin/assignments/PrepareOccurrencesButton";
 import { ActivityLayout, ActivitySection, SUBMISSION_ROW as ROW_CLASS } from "@/components/admin/ActivityLayout";
 import { AdminOpenTaskList } from "@/components/admin/assignments/AdminOpenTaskList";
 import {
@@ -63,8 +64,9 @@ export default async function AdminAssignmentsPage({
   const params = await searchParams;
   const referenceTime = new Date(getRequestNow());
   const now = referenceTime.getTime();
+  const work = isAdminWorkspaceEnabled(session.user.role);
   const { students, selectedStudentId, pending, open, reviewed } = await getAdminAssignmentsOverview(
-    { readOnly: isAdminWorkspaceEnabled(session.user.role), studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.assignments)?.value) },
+    { readOnly: work, studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.assignments)?.value) },
     referenceTime,
   );
   const labels = new Map(students.map((student) => [student.id, student.label]));
@@ -108,6 +110,7 @@ export default async function AdminAssignmentsPage({
       </ActivitySection>
 
       <ActivitySection id="admin-open-heading" count={open.length}>
+        {work ? <PrepareOccurrencesButton key={selectedStudentId ?? "all"} studentId={selectedStudentId} /> : null}
         {open.length === 0 ? (
           <LedgerEmptyRow>낸 과제를 모두 제출했습니다.</LedgerEmptyRow>
         ) : (

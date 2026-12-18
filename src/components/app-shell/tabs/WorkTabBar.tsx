@@ -17,6 +17,7 @@ const launchers = [
   { title: "새 노트", href: "/dashboard/admin/notes/new" },
   { title: "새 게시물", href: "/community/new" },
   { title: "메모", href: "/dashboard/admin/memos" },
+  { title: "전체 노트", href: "/dashboard/admin/notes" },
   { title: "업무함", href: "/dashboard/admin" },
   { title: "학생", href: "/dashboard/admin?section=students" },
   { title: "수강 종료 학생", href: "/dashboard/admin/students/archived" },

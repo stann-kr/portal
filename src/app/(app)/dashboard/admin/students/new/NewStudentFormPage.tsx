@@ -1,5 +1,5 @@
 /**
- * @file src/app/(app)/dashboard/admin/students/new/page.tsx
+ * @file src/app/(app)/dashboard/admin/students/new/NewStudentFormPage.tsx
  * @description 학생 계정 생성 페이지 (Admin 전용, AdminStudentNew·AdminStudentCreated 보드).
  * 관리자는 이름·이메일만 입력하고 가입 링크를 받는다. 비밀번호는 학생이 링크에서 직접 정한다.
  */

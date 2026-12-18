@@ -10,13 +10,14 @@ import { ALL_STUDENTS_NOTICE } from "@/components/student-portal/CalendarLayout"
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getUnifiedItemKey, replaceUnifiedItemsInRange, upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
-import type { StudentRosterStat } from "@/lib/actions/students";
+import { getSubscribedNextLessons, type StudentRosterStat } from "@/lib/actions/students";
+import { Button } from "@/components/ui/button";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import type {
   AdminQueueThread,
   PendingFeedbackAssignment,
 } from "@/lib/admin-work-queue";
-import { getUnifiedItemsForAllStudents, getUnifiedItemsForStudent, getUnifiedItemsWindowForStudent, getWorkScheduleForStudent } from "@/lib/actions/unifiedItems";
+import { getExternalUnifiedItemsForStudent, getUnifiedItemsForAllStudents, getUnifiedItemsForStudent, getUnifiedItemsWindowForStudent, getWorkScheduleForStudent } from "@/lib/actions/unifiedItems";
 import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-schedule-scope";
 import {
   getAllStudentsItemsWindow,
@@ -127,6 +128,7 @@ export function AdminPortalClient({
   const tab = useTabLocation();
   const work = Boolean(tab);
   const tabActive = tab?.active ?? true;
+  const tabVisible = tab?.visible ?? tabActive;
   const tabCurrent = tab?.isCurrent;
   const workHref = tab?.href;
   const updateHref = tab?.updateHref;
@@ -196,7 +198,7 @@ export function AdminPortalClient({
   const loadAllStudentsRange = useCallback((start: Date, end: Date) => {
     visibleRangeRef.current = { start, end };
     const owner = calendarLoadedStudentIdRef.current;
-    if (!tabActive || !owner || (!work && owner !== ALL_STUDENTS_SCOPE)) return;
+    if (!tabVisible || !owner || (!work && owner !== ALL_STUDENTS_SCOPE)) return;
     if (isWindowCovered(allWindowsRef.current, start, end)) {
       setRangeError(null);
       return;
@@ -210,7 +212,7 @@ export function AdminPortalClient({
       return !visible || isWindowCovered(allWindowsRef.current, visible.start, visible.end);
     };
     for (const next of windows) {
-      const key = next.start.toISOString();
+      const key = `${requestId}:${next.start.toISOString()}`;
       if (allWindowLoadsRef.current.has(key) || isWindowCovered(allWindowsRef.current, next.start, next.end)) continue;
       allWindowLoadsRef.current.add(key);
       setLoadingMoreRange(true);
@@ -235,7 +237,12 @@ export function AdminPortalClient({
           if (calendarRequestRef.current === requestId && allWindowLoadsRef.current.size === 0) setLoadingMoreRange(false);
         });
     }
-  }, [tabActive, work]);
+  }, [tabVisible, work]);
+
+  useEffect(() => {
+    const range = visibleRangeRef.current;
+    if (work && tabVisible && range) loadAllStudentsRange(range.start, range.end);
+  }, [loadAllStudentsRange, tabVisible, work]);
 
   const selectStudent = useCallback((studentId: string, historyMode: "push" | "replace" | "none") => {
     const isAll = studentId === ALL_STUDENTS_SCOPE;
@@ -424,6 +431,43 @@ export function AdminPortalClient({
     const members = studentChoices.filter((student) => group.memberIds.includes(student.id));
     return members.length >= 2 ? [{ id: group.id, label: group.name, members }] : [];
   }), [lessonGroups, studentChoices]);
+  const [externalPending, startExternal] = useTransition();
+  const [externalStatus, setExternalStatus] = useState<{ scope: string; message: string } | null>(null);
+  const readExternal = (studentId?: string) => {
+    const scope = studentId ?? "work";
+    const generation = calendarRequestRef.current;
+    setExternalStatus(null);
+    startExternal(async () => {
+      try {
+        if (!studentId) {
+          const nextLessonDates = await getSubscribedNextLessons();
+          setLate({ nextLessonDates });
+          if (!Object.keys(nextLessonDates).length) setExternalStatus({ scope, message: "표시할 외부 일정이 없습니다." });
+          return;
+        }
+        const range = visibleRangeRef.current;
+        const bounds = range ? { start: range.start.toISOString(), end: range.end.toISOString() } : undefined;
+        const items = await getExternalUnifiedItemsForStudent(studentId, bounds);
+        if (calendarRequestRef.current !== generation) return;
+        setCalendarItems((previous) => upsertUnifiedItems(previous.filter((item) =>
+          item.source.kind === "PORTAL" || (range && (item.date < range.start || item.date > range.end))), items));
+        if (!items.length) setExternalStatus({ scope, message: "이 기간에 표시할 외부 일정이 없습니다." });
+      } catch {
+        if (!studentId || calendarRequestRef.current === generation) {
+          setExternalStatus({ scope, message: "외부 일정을 확인하지 못했습니다." });
+        }
+      }
+    });
+  };
+  const externalControl = (studentId?: string) => (
+    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+      <Button type="button" size="sm" variant="outline" onClick={() => readExternal(studentId)} disabled={externalPending}>
+        {externalPending ? "외부 일정 확인 중…" : "외부 구독 일정 불러오기"}
+      </Button>
+      {externalStatus?.scope === (studentId ?? "work") ? <p role="status" className="text-ui text-secondary-foreground">{externalStatus.message}</p> : null}
+    </div>
+  );
+
   const allStudentsNotice = isAllStudents && !isLoadingCalendar ? (
     <p role="status">
       {ALL_STUDENTS_NOTICE}
@@ -443,6 +487,8 @@ export function AdminPortalClient({
       {(activeSection, changeSection) => (
         <>
           {activeSection === "work" && (
+            <>
+            {work ? externalControl() : null}
             <AdminWorkQueueSection
               students={students}
               threads={qnaThreads}
@@ -458,6 +504,7 @@ export function AdminPortalClient({
               onOpenSchedule={() => work ? pushInApp("/dashboard/admin?section=schedule") : changeSection("schedule")}
               pushOwnerId={adminId}
             />
+            </>
           )}
 
           <ScheduleActivation active={activeSection === "schedule"} onActivate={activateSchedule} />
@@ -466,7 +513,7 @@ export function AdminPortalClient({
             <CalendarSection
               initialLocation={initialLocation}
               key={selectedStudentId}
-              isActive={activeSection === "schedule" && tabActive}
+              isActive={activeSection === "schedule" && tabVisible}
               initialCalendarDate={calendarDeepLink?.date ?? null}
               initialCalendarItemKey={calendarDeepLink?.itemKey ?? null}
               unifiedItems={isLoadingCalendar ? [] : displayedCalendarItems}
@@ -477,7 +524,8 @@ export function AdminPortalClient({
               groupChoices={groupChoices}
               onVisibleRangeChange={isAllStudents || work ? loadAllStudentsRange : undefined}
               allNotesHref="/dashboard/admin/notes"
-              scopeNotice={allStudentsNotice}
+              scopeNotice={work && selectedStudent && selectedStudentId === calendarLoadedStudentId
+                ? externalControl(selectedStudentId) : allStudentsNotice}
               actorId={adminId}
               spaceLabel={selectedSpaceLabel}
               workspaceRole="admin"

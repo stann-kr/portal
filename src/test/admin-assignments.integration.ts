@@ -157,7 +157,15 @@ test("작업의 과제 재조회는 회차를 만들지 않고 닫힌 과제와 
     { studentId: "student-2", submissionId: "analysis-submission" });
   assert.deepEqual((await getFeedbacksByAssignment("a-fb")).map((row) => row.id), ["fb-1"]);
   assert.deepEqual(await db.select().from(assignmentTasks), before);
+  assert.equal(await actions.prepareAssignmentOccurrences("missing-student"), false);
+  assert.deepEqual(await db.select().from(assignmentTasks), before);
+  assert.equal(await actions.prepareAssignmentOccurrences("student-1"), true);
+  const prepared = await db.select().from(assignmentTasks);
+  assert.ok(prepared.some((row) => row.recurrenceId === "rec-stage4"));
+  assert.equal(await actions.prepareAssignmentOccurrences("student-1"), true);
+  assert.deepEqual(await db.select().from(assignmentTasks), prepared);
   activeSession = createSession("student-1", "student");
+  await assert.rejects(actions.prepareAssignmentOccurrences("student-1"));
   await assert.rejects(findSubmittedAnalysisForAdmin("only-s2-analysis"));
   await assert.rejects(getAssignmentById("a-pending-new", "student-2"));
 });

@@ -57,6 +57,18 @@ function readDb(context: DbContext): DrizzleDb {
 
 const FREE_SUBMISSION_TITLE = "자유 제출";
 
+/** 관리자 클릭으로 선택 학생(또는 활성 학생 전체)의 아직 없는 정기 회차를 채운다. */
+export async function prepareAssignmentOccurrences(studentId?: string | null): Promise<boolean> {
+  await requireAdmin();
+  const context = createDbContext();
+  const profiles = await listActiveStudentProfiles(readDb(context));
+  const ids = profiles.filter((profile) => !studentId || profile.id === studentId).map((profile) => profile.id);
+  if (studentId && ids.length === 0) return false;
+  const now = new Date();
+  for (const id of ids) await ensureRecurringAssignmentTasks(context, id, now);
+  return true;
+}
+
 export async function getAdminAssignmentsOverview(
   input: { studentId?: string | null; readOnly?: boolean } = {},
   now: Date = new Date(),

@@ -6,7 +6,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Check } from "lucide-react";
 import { ErrorText } from "@/components/ui/error-text";
 import { KEY_CLASS } from "@/components/ui/plate";
@@ -35,7 +35,7 @@ export function DiggingAckButton({
   /** 테스트가 바꿔 끼운다. */
   actions?: { ack: typeof ackDiggingDay; unack: typeof unackDiggingDay };
 }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +48,7 @@ export function DiggingAckButton({
           setError(result.error);
           return;
         }
-        router.refresh();
+        refresh();
       } catch {
         setError(next ? "확인함으로 표시하지 못했습니다. 다시 시도해 주세요." : "확인을 취소하지 못했습니다. 다시 시도해 주세요.");
       }
