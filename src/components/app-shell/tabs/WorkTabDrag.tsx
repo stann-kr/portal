@@ -8,24 +8,30 @@ import { workDropZone, type TabId, type WorkDropDestination, type WorkDropZone }
 type Point = { x: number; y: number };
 type Bounds = { left: number; right: number; top: number; bottom: number };
 type Target =
-  | { kind: "body"; zone: WorkDropZone; bounds: Bounds }
+  | { kind: "body"; zone: WorkDropZone | null; allowed: WorkDropZone[]; reason?: string; bounds: Bounds }
   | { kind: "bar"; bounds: Bounds }
   | { kind: "order"; id: string; bounds: Bounds };
 type Gesture = {
   id: TabId; origin: "bar" | "pane"; pointerId: number; source: HTMLElement;
-  start: Point; title: string; width: number; dragging: boolean;
+  start: Point; point?: Point; title: string; width: number; dragging: boolean;
 };
-type Preview = { point: Point; title: string; width: number; target: Target | null };
+type Preview = { id: TabId; point: Point; title: string; width: number; target: Target | null };
 type DragConfig = {
   owner: string;
   tabs: readonly { id: string; title: string; pinned?: boolean }[];
   canSplit: boolean;
   canDrop: (id: TabId, destination: WorkDropDestination) => boolean;
+  dropReason: (id: TabId, zone: WorkDropZone) => string;
   drop: (id: TabId, destination: WorkDropDestination) => void;
   move: (id: string, target: string) => void;
 };
 
 const DRAG_DISTANCE = 5;
+const ZONES = [
+  { zone: "left", label: "왼쪽" },
+  { zone: "center", label: "한 화면" },
+  { zone: "right", label: "오른쪽" },
+] as const;
 const contains = (rect: Bounds, { x, y }: Point) =>
   rect.right > rect.left && rect.bottom > rect.top && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 
@@ -57,7 +63,11 @@ function targetAt(config: DragConfig, gesture: Gesture, point: Point): Target | 
     top: Math.max(barRect.bottom, rect.top, 0),
     bottom: Math.min(window.innerHeight - reservedBottom, Math.max(rect.bottom, shellBottom)) };
   const zone = workDropZone(bounds, point.x, point.y);
-  return zone && config.canDrop(gesture.id, zone) ? { kind: "body", zone, bounds } : null;
+  if (!zone) return null;
+  const allowed = ZONES.map(({ zone }) => zone).filter((candidate) => config.canDrop(gesture.id, candidate));
+  const activeZone = allowed.includes(zone) ? zone : null;
+  return { kind: "body", zone: activeZone, allowed, bounds,
+    reason: activeZone ? undefined : config.dropReason(gesture.id, zone) };
 }
 
 function frame(bounds: Bounds) {
@@ -68,11 +78,27 @@ function frame(bounds: Bounds) {
  * preview changes; the workspace and its retained document bodies are untouched. */
 export function WorkTabDrag(config: DragConfig) {
   const latest = useRef(config);
-  useLayoutEffect(() => { latest.current = config; }, [config]);
+  const revalidate = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    latest.current = config;
+    revalidate.current();
+  }, [config]);
   const [preview, setPreview] = useState<Preview | null>(null);
   useEffect(() => {
     let gesture: Gesture | null = null;
+    let cancelledPointer: number | null = null;
     let suppressClick = false;
+    let suppressFrame: number | null = null;
+    const resetClick = () => {
+      suppressClick = false;
+      if (suppressFrame !== null) window.cancelAnimationFrame(suppressFrame);
+      suppressFrame = null;
+    };
+    const suppressReleaseClick = () => {
+      resetClick();
+      suppressClick = true;
+      suppressFrame = window.requestAnimationFrame(resetClick);
+    };
     const clear = () => {
       const current = gesture;
       gesture = null;
@@ -81,9 +107,30 @@ export function WorkTabDrag(config: DragConfig) {
         if (current.source.hasPointerCapture?.(current.pointerId)) current.source.releasePointerCapture(current.pointerId);
       }
     };
+    // Cancel the gesture while remembering only its eventual release, never
+    // arming click suppression for an unrelated click after cancellation.
+    const cancel = (waitForRelease: boolean) => {
+      if (gesture?.dragging && waitForRelease) cancelledPointer = gesture.pointerId;
+      else if (!waitForRelease) cancelledPointer = null;
+      resetClick();
+      clear();
+    };
+    const publish = (current: Gesture, point: Point) => {
+      current.point = point;
+      setPreview({ id: current.id, point, title: current.title, width: current.width,
+        target: targetAt(latest.current, current, point) });
+    };
+    revalidate.current = () => {
+      if (!gesture) return;
+      if (!gesture.source.isConnected || !latest.current.tabs.some((tab) => tab.id === gesture?.id) ||
+          gesture.origin === "pane" && !latest.current.canSplit) {
+        cancel(true);
+      } else if (gesture.dragging && gesture.point) publish(gesture, gesture.point);
+    };
     const onDown = (event: PointerEvent) => {
       if (gesture) clear();
-      suppressClick = false;
+      cancelledPointer = null;
+      resetClick();
       if (event.button !== 0 || !event.isPrimary || !["mouse", "pen"].includes(event.pointerType) || !(event.target instanceof Element)) return;
       const source = event.target.closest<HTMLElement>("[data-work-drag-tab]");
       if (!source || source.dataset.workDragOwner !== latest.current.owner) return;
@@ -101,41 +148,55 @@ export function WorkTabDrag(config: DragConfig) {
     const onMove = (event: PointerEvent) => {
       const current = gesture;
       if (!current || current.pointerId !== event.pointerId) return;
-      if (outside(event) || !event.buttons || !current.source.isConnected) { clear(); return; }
+      if (outside(event) || !event.buttons || !current.source.isConnected) { cancel(Boolean(event.buttons)); return; }
       const point = { x: event.clientX, y: event.clientY };
       if (!current.dragging) {
         if (Math.hypot(point.x - current.start.x, point.y - current.start.y) < DRAG_DISTANCE) return;
         current.dragging = true;
-        suppressClick = true;
         try { current.source.setPointerCapture?.(event.pointerId); } catch { /* Synthetic pointer or released device. */ }
       }
       event.preventDefault();
-      setPreview({ point, title: current.title, width: current.width, target: targetAt(latest.current, current, point) });
+      publish(current, point);
     };
     const onUp = (event: PointerEvent) => {
+      if (cancelledPointer === event.pointerId) {
+        cancelledPointer = null;
+        event.preventDefault();
+        suppressReleaseClick();
+        return;
+      }
       const current = gesture;
       if (!current || current.pointerId !== event.pointerId) return;
       const target = current.dragging && !outside(event)
         ? targetAt(latest.current, current, { x: event.clientX, y: event.clientY }) : null;
-      if (current.dragging) event.preventDefault();
+      if (current.dragging) {
+        event.preventDefault();
+        suppressReleaseClick();
+      }
       clear();
       if (target?.kind === "order") latest.current.move(current.id, target.id);
-      else if (target?.kind === "body") latest.current.drop(current.id, target.zone);
+      else if (target?.kind === "body" && target.zone) latest.current.drop(current.id, target.zone);
       else if (target?.kind === "bar") latest.current.drop(current.id, "bar");
     };
-    const onCancel = (event: PointerEvent) => { if (gesture?.pointerId === event.pointerId) clear(); };
-    const onExit = (event: PointerEvent) => {
-      if (gesture?.pointerId === event.pointerId && !event.relatedTarget) clear();
+    const onCancel = (event: PointerEvent) => {
+      if (gesture?.pointerId === event.pointerId || cancelledPointer === event.pointerId) cancel(false);
     };
+    const onLostCapture = (event: PointerEvent) => {
+      if (gesture?.pointerId === event.pointerId) cancel(Boolean(event.buttons));
+    };
+    const onExit = (event: PointerEvent) => {
+      if (gesture?.pointerId === event.pointerId && !event.relatedTarget) cancel(Boolean(event.buttons));
+    };
+    const onBlur = () => cancel(false);
     const onKey = (event: KeyboardEvent) => {
       if (!gesture?.dragging || event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      clear();
+      cancel(true);
     };
     const onClick = (event: MouseEvent) => {
       if (!suppressClick || event.detail === 0) return;
-      suppressClick = false;
+      resetClick();
       event.preventDefault();
       event.stopPropagation();
     };
@@ -143,32 +204,34 @@ export function WorkTabDrag(config: DragConfig) {
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onCancel, true);
-    window.addEventListener("lostpointercapture", onCancel, true);
+    window.addEventListener("lostpointercapture", onLostCapture, true);
     window.addEventListener("pointerout", onExit, true);
-    window.addEventListener("blur", clear);
+    window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick, true);
     return () => {
-      clear();
+      revalidate.current = () => {};
+      cancel(false);
       document.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onCancel, true);
-      window.removeEventListener("lostpointercapture", onCancel, true);
+      window.removeEventListener("lostpointercapture", onLostCapture, true);
       window.removeEventListener("pointerout", onExit, true);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey, true);
       document.removeEventListener("click", onClick, true);
     };
   }, []);
-  if (!preview) return null;
+  if (!preview || !config.tabs.some((tab) => tab.id === preview.id)) return null;
   const { point, title, width, target } = preview;
   const ghostWidth = Math.max(128, Math.min(width, 224));
   return createPortal(<div aria-hidden="true" className="work-drag-visuals">
-    {target?.kind === "body" && config.canSplit ? <div className="work-drop-areas" data-work-drop-preview={target.zone} style={frame(target.bounds)}>
-      <div className={cn("work-drop-zone", target.zone === "left" && "work-drop-selected")} data-work-drop-zone="left">왼쪽</div>
-      <div className={cn("work-drop-zone", target.zone === "center" && "work-drop-selected")} data-work-drop-zone="center">한 화면</div>
-      <div className={cn("work-drop-zone", target.zone === "right" && "work-drop-selected")} data-work-drop-zone="right">오른쪽</div>
+    {target?.kind === "body" && config.canSplit ? <div className="work-drop-areas" data-work-drop-preview={target.zone ?? undefined} style={frame(target.bounds)}>
+      {ZONES.filter(({ zone }) => target.allowed.includes(zone)).map(({ zone, label }) => (
+        <div key={zone} className={cn("work-drop-zone", target.zone === zone && "work-drop-selected")} data-work-drop-zone={zone}><span>{label}</span></div>
+      ))}
+      {target.reason ? <p className="work-drop-reason bg-panel" data-work-drop-reason="">{target.reason}</p> : null}
     </div> : null}
     {target?.kind === "bar" || target?.kind === "order" ? <div className="work-drop-bar" data-work-drop-preview={target.kind} style={frame(target.bounds)} /> : null}
     <div className="work-drag-ghost bg-sidebar shadow-floating" data-work-drag-ghost="" style={{

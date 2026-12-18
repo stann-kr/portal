@@ -12,7 +12,7 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { deleteNoteReferenceSearch, noteReferenceSearch } from "@/lib/work-note-links";
 import { RouteEntryContext, WorkRouteErrorContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
 import { TabLocationContext, useWorkRefresh } from "./tab-location";
-import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, workDropLayout, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
+import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
 import { WorkTabBar } from "./WorkTabBar";
 import { convertLegacyMemoSession, describeWorkSession, loadWorkSession, mergeWorkSession, reloadNavigation, resumeEnabled, saveWorkSession, setResumeEnabled, type WorkSession } from "./tab-session";
 import { restorableWorkRoute } from "./work-route-registry";
@@ -897,7 +897,8 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
     documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
     select={(id, keyboard) => { workspace.cancelPendingPair(); workspace.select(id, undefined, keyboard); }} close={workspace.close} notice={workspace.notice} mobileSlot={mobileSlot}
     pair={workspace.pair} canSplit={canSplit} splitEnabled={workspace.splitEnabled} dropTab={workspace.dropTab}
-    canDropTab={(id, destination) => Boolean(workDropLayout(workspace.state, workspace.pair, id, destination, Boolean(workspace.documentsEnabled)))} beside={(id) => workspace.openBeside(id, canSplit)}
+    canDropTab={(id, destination) => Boolean(workDropLayout(workspace.state, workspace.pair, id, destination, Boolean(workspace.documentsEnabled)))}
+    dropReason={(id, zone) => workDropReason(workspace.state, workspace.pair, id, zone, Boolean(workspace.documentsEnabled))} beside={(id) => workspace.openBeside(id, canSplit)}
     swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
     open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : workspace.openWork(href, "foreground")} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
     resumeCount={workspace.resume?.tabs.length ?? 0} keepRecent={workspace.keepRecent} onToggleRecent={workspace.toggleResume}
@@ -1066,7 +1067,8 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
           <p role="status">{UNAVAILABLE}입니다. 수강 상태와 권한을 확인해 주세요.</p>
           <Button type="button" className="mt-3" variant="outline" onClick={() => workspace.close(tab.id)}>탭 닫기</Button>
         </section> : <section key={tab.id} id={`${workspace.surfaceId}-${tab.id}`} aria-label={tab.title}
-          hidden={!position || pendingPosition === position || (!tab.parked && !tab.resource.startsWith("post:"))} data-work-position={position}>
+          hidden={!position || pendingPosition === position || (!tab.parked && !tab.resource.startsWith("post:"))} data-work-position={position}
+          className="work-tab-screen">
           {position && tab.parked ? <div className="grid justify-items-start gap-2 bg-panel p-6 text-ui" role="status">
             <p>작업을 다시 불러옵니다.</p>
             <Button type="button" variant="outline" onClick={() => activate(tab.id)}>다시 불러오기</Button>

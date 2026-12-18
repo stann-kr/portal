@@ -9525,15 +9525,18 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
   assert.equal(browser.document.activeElement, input);
   assert.equal(input.value, "지키는 한글 입력");
   assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
-  await drop(240, 500);
+  const click = new browser.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+  await act(async () => {
+    workPointer(browser, browser, "pointerup", 240, 500);
+    // The browser dispatches its release click before the next animation frame.
+    tab("가이드").dispatchEvent(click);
+  });
+  assert.equal(click.defaultPrevented, true, "끌기 뒤 생성된 클릭은 탭을 다시 선택하지 않는다");
   assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
   assert.equal(body("가이드"), guideBody);
   assert.equal(body("노트"), noteBody);
   assert.deepEqual(new Map(visiblePair()), new Map([["가이드", "left"], ["노트", "right"]]));
   assert.equal(routerReplacements.length, before);
-  const click = new browser.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
-  await act(async () => tab("가이드").dispatchEvent(click));
-  assert.equal(click.defaultPrevented, true, "끌기 뒤 생성된 클릭은 탭을 다시 선택하지 않는다");
 
   await begin(tab("게시물"));
   await hover(240, 500); await drop(240, 500);
@@ -9591,4 +9594,88 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
   await act(async () => workPointer(browser, browser, "pointermove", 240, 400, "touch"));
   assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
   assert.equal(input.value, "지키는 한글 입력");
+});
+
+test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 다음 클릭을 가로채지 않는다", async (context) => {
+  const { WorkTabDrag } = await import("@/components/app-shell/tabs/WorkTabDrag");
+  const { registerTab, workDropLayout, workDropReason } = await import("@/components/app-shell/tabs/tab-state");
+  type Tabs<T> = import("@/components/app-shell/tabs/tab-state").Tabs<T>;
+  const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
+  context.after(installWorkDragGeometry(browser));
+  const single = registerTab<number>({ tabs: [], active: null, visit: 0 },
+    { id: "work-1", resource: "note:a", href: "/dashboard/notes/a", title: "노트 A", entry: 1 });
+  const two = registerTab(single, { id: "work-2", resource: "note:b", href: "/dashboard/notes/b", title: "노트 B", entry: 2 });
+  const drops: string[] = [];
+  let clicks = 0;
+  const screen = (state: Tabs<number>, documents: boolean) => <div className="app-content">
+    <div className="work-bar" data-work-tab-bar="drag-check">
+      <nav className="work-tabs-desktop">{state.tabs.map((tab) => <div key={tab.id} data-work-tab-item={tab.id}>
+        <button type="button" data-work-drag-owner="drag-check" data-work-drag-tab={tab.id} data-work-drag-origin="bar">{tab.title}</button>
+      </div>)}</nav>
+    </div>
+    <div className="pane-primary"><div data-work-drop-body="drag-check"><button type="button" onClick={() => { clicks++; }}>다음 작업</button></div></div>
+    <WorkTabDrag owner="drag-check" tabs={state.tabs} canSplit
+      canDrop={(id, zone) => Boolean(workDropLayout(state, null, id, zone, documents))}
+      dropReason={(id, zone) => workDropReason(state, null, id, zone, documents)}
+      drop={(id, zone) => drops.push(`${id}:${zone}`)} move={() => {}} />
+  </div>;
+  const root = await render(context, screen(single, true));
+  const begin = async (id = "work-1") => {
+    const source = browser.document.querySelector(`[data-work-drag-tab="${id}"]`);
+    assert.ok(source instanceof browser.HTMLElement);
+    const rect = source.getBoundingClientRect();
+    await act(async () => workPointer(browser, source, "pointerdown", rect.left + 8, rect.top + 8));
+    await act(async () => workPointer(browser, browser, "pointermove", 740, 500));
+    assert.ok(browser.document.querySelector("[data-work-drag-ghost]"));
+  };
+  const syntheticClick = async () => {
+    const button = Array.from(browser.document.querySelectorAll("button")).find((el) => el.textContent === "다음 작업");
+    assert.ok(button);
+    const event = new browser.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+    await act(async () => button.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  const zones = () => Array.from(browser.document.querySelectorAll("[data-work-drop-zone]")).map((zone) => zone.getAttribute("data-work-drop-zone"));
+  await begin();
+  assert.deepEqual(zones(), []);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drop-preview]")), false);
+  assert.match(browser.document.querySelector("[data-work-drop-reason]")?.textContent ?? "", /다른 작업 탭/u);
+  await act(async () => browser.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  assert.equal(await syntheticClick(), false);
+  assert.equal(clicks, 1);
+  await act(async () => workPointer(browser, browser, "pointerup", 740, 500));
+  await act(async () => { await new Promise<void>((resolve) => browser.requestAnimationFrame(() => resolve())); });
+  assert.equal(await syntheticClick(), false);
+  assert.equal(clicks, 2);
+
+  await act(async () => root.render(screen(two, false))); await settle();
+  await begin();
+  assert.deepEqual(zones(), ["center"]);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "center");
+  await act(async () => workPointer(browser, browser, "pointermove", 240, 500));
+  assert.deepEqual(zones(), ["center"]);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drop-preview]")), false);
+  assert.match(browser.document.querySelector("[data-work-drop-reason]")?.textContent ?? "", /두 노트/u);
+  await act(async () => workPointer(browser, browser, "pointerup", 240, 500));
+  assert.deepEqual(drops, []);
+
+  await begin();
+  await act(async () => workPointer(browser, browser, "pointercancel", 740, 500));
+  assert.equal(await syntheticClick(), false);
+  assert.equal(clicks, 3);
+  await begin();
+  await act(async () => browser.dispatchEvent(new browser.Event("blur")));
+  assert.equal(await syntheticClick(), false);
+  assert.equal(clicks, 4);
+
+  await begin();
+  const remaining = { ...two, tabs: two.tabs.filter((tab) => tab.id !== "work-1") };
+  await act(async () => root.render(screen(remaining, false)));
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  assert.deepEqual(zones(), []);
+  assert.equal(await syntheticClick(), false);
+  assert.equal(clicks, 5);
+  await act(async () => workPointer(browser, browser, "pointerup", 740, 500));
+  assert.deepEqual(drops, []);
 });

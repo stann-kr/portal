@@ -180,7 +180,10 @@ export function workDropLayout<T>(state: Tabs<T>, pair: WorkPair | null, id: Tab
   const active = state.tabs.find((tab) => tab.id === state.active);
   if (!target || !active) return null;
   const visible = pair?.includes(active.id) ? pair : null;
-  if (destination === "center") return { pair: null, select: active.id === id ? null : id };
+  if (destination === "center") {
+    if (!visible && active.id === id) return null;
+    return { pair: null, select: active.id === id ? null : id };
+  }
   if (destination === "bar") {
     if (!visible?.includes(id)) return null;
     const remaining = visible.find((member) => member !== id)!;
@@ -200,5 +203,22 @@ export function workDropLayout<T>(state: Tabs<T>, pair: WorkPair | null, id: Tab
   const members = next.map((member) => state.tabs.find((tab) => tab.id === member));
   if (members.some((member) => !member) || !documentsEnabled && members.every((member) => member && isWorkNote(member.resource))) return null;
   const unloaded = members.find((member) => member && !member.entry && !member.unavailable);
-  return { pair: next, select: !next.includes(active.id) ? id : unloaded?.id ?? null };
+  const select = !next.includes(active.id) ? id : unloaded?.id ?? null;
+  if (next === visible && !select) return null;
+  return { pair: next, select };
+}
+
+/** Explain an invalid drop using the same layout contract as the drop itself. */
+export function workDropReason<T>(state: Tabs<T>, pair: WorkPair | null, id: TabId, destination: WorkDropZone, documentsEnabled: boolean): string {
+  const visible = state.active && pair?.includes(state.active) ? pair : null;
+  if (!documentsEnabled && (["left", "right"] as const).some((side) =>
+    !workDropLayout(state, pair, id, side, false) && workDropLayout(state, pair, id, side, true))) {
+    return "문서 작업이 꺼져 두 노트를 나란히 볼 수 없습니다.";
+  }
+  if (!visible && state.active === id && !state.tabs.some((tab) => tab.id !== id && !tab.unavailable)) {
+    return "나란히 보려면 다른 작업 탭을 먼저 열어 주세요.";
+  }
+  if (destination === "center") return "이미 한 화면으로 열려 있습니다.";
+  if (visible?.[destination === "left" ? 0 : 1] === id) return "이미 이 칸에 열려 있습니다.";
+  return "나란히 볼 다른 작업이 필요합니다.";
 }
