@@ -160,3 +160,45 @@ export function mostRecentTab<T>(tabs: readonly WorkTab<T>[], except: string) {
     (latest, tab) => !latest || tab.visited > latest.visited ? tab : latest, undefined,
   );
 }
+
+export type WorkDropZone = "left" | "center" | "right";
+export type WorkDropDestination = WorkDropZone | "bar";
+
+/** The middle fifth selects a single task. The outer areas place it in a pane. */
+export function workDropZone(rect: Pick<DOMRect, "left" | "right" | "top" | "bottom">, x: number, y: number): WorkDropZone | null {
+  if (rect.right <= rect.left || rect.bottom <= rect.top || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
+  const position = (x - rect.left) / (rect.right - rect.left);
+  return position < 0.4 ? "left" : position > 0.6 ? "right" : "center";
+}
+
+/** A layout change never removes a tab or replaces its body. Keep the current
+ * address whenever that task remains visible and the new pane is loaded. */
+export function workDropLayout<T>(state: Tabs<T>, pair: WorkPair | null, id: TabId, destination: WorkDropDestination, documentsEnabled: boolean): {
+  pair: WorkPair | null; select: TabId | null;
+} | null {
+  const target = state.tabs.find((tab) => tab.id === id);
+  const active = state.tabs.find((tab) => tab.id === state.active);
+  if (!target || !active) return null;
+  const visible = pair?.includes(active.id) ? pair : null;
+  if (destination === "center") return { pair: null, select: active.id === id ? null : id };
+  if (destination === "bar") {
+    if (!visible?.includes(id)) return null;
+    const remaining = visible.find((member) => member !== id)!;
+    return { pair: null, select: remaining === active.id ? null : remaining };
+  }
+  const side = destination === "left" ? 0 : 1;
+  let next: WorkPair;
+  if (visible) {
+    next = visible[side] === id ? visible : visible.includes(id) ? [visible[1], visible[0]]
+      : side === 0 ? [id, visible[1]] : [visible[0], id];
+  } else {
+    const partner = active.id !== id ? active : mostRecentTab(state.tabs.filter((tab) =>
+      !tab.unavailable && (documentsEnabled || !isWorkNote(target.resource) || !isWorkNote(tab.resource))), id);
+    if (!partner) return null;
+    next = side === 0 ? [id, partner.id] : [partner.id, id];
+  }
+  const members = next.map((member) => state.tabs.find((tab) => tab.id === member));
+  if (members.some((member) => !member) || !documentsEnabled && members.every((member) => member && isWorkNote(member.resource))) return null;
+  const unloaded = members.find((member) => member && !member.entry && !member.unavailable);
+  return { pair: next, select: !next.includes(active.id) ? id : unloaded?.id ?? null };
+}

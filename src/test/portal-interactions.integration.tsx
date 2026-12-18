@@ -9479,3 +9479,116 @@ test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문�
   assert.equal(browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute('data-work-select'), before);
   assert.ok(browser.document.querySelector('.work-tab-screen[hidden][aria-label="첫 노트"]'));
 });
+
+test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·해제·취소 중 입력과 탭을 보존한다", async (context) => {
+  const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
+  const guide = "/dashboard/guide/p1", post = "/community/p1", note = "/dashboard/notes/n1";
+  const fixture = await restoredWorkspaceFixture(context, [guide, post, note], 2);
+  context.after(installWorkDragGeometry(browser));
+  const root = await render(context, fixture.screen(note, "노트"));
+  await act(async () => root.render(fixture.screen(guide, "가이드", 2))); await settle();
+  await act(async () => root.render(fixture.screen(post, "게시물", 3))); await settle();
+  await act(async () => root.render(fixture.screen(note, "노트", 4))); await settle();
+  const tab = (title: string) => {
+    const el = browser.document.querySelector(`.work-tabs-desktop [data-work-select][title="${title}"]`);
+    assert.ok(el instanceof browser.HTMLElement, title);
+    return el;
+  };
+  const body = (title: string) => {
+    const el = browser.document.querySelector(`.work-tab-screen[aria-label="${title}"]`);
+    assert.ok(el instanceof browser.HTMLElement, title);
+    return el;
+  };
+  const noteBody = body("노트"), guideBody = body("가이드"), postBody = body("게시물");
+  const input = noteBody.querySelector("input");
+  assert.ok(input instanceof browser.HTMLInputElement);
+  input.value = "지키는 한글 입력";
+  input.focus();
+  const begin = async (element: InstanceType<typeof browser.HTMLElement>) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + 10, y = rect.top + 10;
+    await act(async () => workPointer(browser, element, "pointerdown", x, y));
+    await act(async () => workPointer(browser, browser, "pointermove", x + 3, y));
+    assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+    await act(async () => workPointer(browser, browser, "pointermove", x + 5, y));
+    assert.ok(browser.document.querySelector("[data-work-drag-ghost]"));
+  };
+  const hover = async (x: number, y: number) => act(async () => workPointer(browser, browser, "pointermove", x, y));
+  const drop = async (x: number, y: number) => act(async () => workPointer(browser, browser, "pointerup", x, y));
+  const visiblePair = () => Array.from(browser.document.querySelectorAll(".work-tab-screen:not([hidden])")).map((el) => [el.getAttribute("aria-label"), el.getAttribute("data-work-position")] as const);
+  const count = () => browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length;
+  const before = routerReplacements.length;
+
+  await begin(tab("가이드"));
+  await hover(240, 500);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "left");
+  assert.equal(browser.document.activeElement, input);
+  assert.equal(input.value, "지키는 한글 입력");
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+  await drop(240, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  assert.equal(body("가이드"), guideBody);
+  assert.equal(body("노트"), noteBody);
+  assert.deepEqual(new Map(visiblePair()), new Map([["가이드", "left"], ["노트", "right"]]));
+  assert.equal(routerReplacements.length, before);
+  const click = new browser.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+  await act(async () => tab("가이드").dispatchEvent(click));
+  assert.equal(click.defaultPrevented, true, "끌기 뒤 생성된 클릭은 탭을 다시 선택하지 않는다");
+
+  await begin(tab("게시물"));
+  await hover(240, 500); await drop(240, 500);
+  assert.deepEqual(new Map(visiblePair()), new Map([["게시물", "left"], ["노트", "right"]]));
+  assert.ok(guideBody.hidden);
+  assert.equal(body("게시물"), postBody);
+  assert.equal(count(), 3);
+  const orderBefore = Array.from(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]")).map((el) => el.getAttribute("title"));
+  await begin(tab("가이드"));
+  const to = tab("노트").getBoundingClientRect();
+  await hover(to.left + 10, 20);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "order");
+  await drop(to.left + 10, 20);
+  const orderAfter = Array.from(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]")).map((el) => el.getAttribute("title"));
+  assert.notDeepEqual(orderAfter, orderBefore);
+  assert.deepEqual(new Map(visiblePair()), new Map([["게시물", "left"], ["노트", "right"]]));
+
+  const head = browser.document.querySelector('.work-pane-heading[data-work-position="right"]');
+  assert.ok(head instanceof browser.HTMLElement);
+  await begin(head);
+  await hover(400, 20);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "bar");
+  await drop(400, 20);
+  assert.equal(routerReplacements.at(-1), post);
+  await act(async () => root.render(fixture.screen(post, "게시물", 5))); await settle();
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+  assert.ok(noteBody.hidden);
+  assert.equal(noteBody.querySelector("input"), input);
+  assert.equal(count(), 3);
+
+  await begin(tab("노트")); await hover(740, 500);
+  assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "center");
+  await drop(740, 500);
+  assert.equal(routerReplacements.at(-1), note);
+  await act(async () => root.render(fixture.screen(note, "노트", 6))); await settle();
+  assert.equal(body("노트"), noteBody);
+  assert.equal(input.value, "지키는 한글 입력");
+
+  await begin(tab("가이드")); await hover(1100, 500);
+  await act(async () => browser.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  await drop(1100, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+  await begin(tab("가이드")); await hover(-2, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  await drop(1100, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+
+  await fixture.resize(960);
+  await begin(tab("가이드")); await hover(1000, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drop-preview]")), false);
+  await drop(1000, 500);
+  assert.equal(Boolean(browser.document.querySelector("[data-work-split]")), false);
+  await act(async () => workPointer(browser, tab("가이드"), "pointerdown", 160, 20, "touch"));
+  await act(async () => workPointer(browser, browser, "pointermove", 240, 400, "touch"));
+  assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
+  assert.equal(input.value, "지키는 한글 입력");
+});
