@@ -1476,7 +1476,7 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
     // 그룹레슨 날에 개인 노트만 있고 그룹 노트는 없다. 혼자 하는 레슨 날에는 개인 노트가 있다.
     lessonNoteIds={{ "student-1:2026-11-25": "personal-same-day", "student-1:2026-11-27": "solo-note" }}
   />);
-  const rows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')];
+  const rows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')];
   assert.match(rows[0].textContent ?? "", /그룹레슨 · 화요일반/u);
   assert.doesNotMatch(rows[1].textContent ?? "", /그룹레슨/u);
   // 그룹레슨 줄은 그룹 노트를 기준으로 한다(캔버스 UxReview1120Policies ⑪): 개인 노트가 있어도 그룹 노트 새로 쓰기로 간다.
@@ -1496,7 +1496,7 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   await settle();
   assert.match(rows[0].textContent ?? "", /그룹레슨을 삭제할까요\? 김학생 · 이학생 모두의 일정과 구독 캘린더에서 사라집니다\./u);
   await press("레슨 추가");
-  const withGroup = browser.document.getElementById("lesson-with-group");
+  const withGroup = browser.document.querySelector('input[name="withGroup"]');
   assert.ok(withGroup instanceof browser.HTMLInputElement);
   assert.equal(withGroup.checked, false);
   assert.equal(withGroup.closest("label")?.textContent, "화요일반 이학생에게도 같은 시각 레슨 추가");
@@ -1774,7 +1774,7 @@ test("노트는 제목 폭이 부족하면 같은 정렬·열람값을 가진 �
   const compact = () => browser.document.querySelector('ul[aria-label="노트 목록"]');
   assert.ok(tableFrame()?.classList.contains("@min-[760px]:block"));
   assert.ok(compact()?.parentElement?.classList.contains("@min-[760px]:hidden"));
-  const sort = browser.document.getElementById("notes-sort-mobile");
+  const sort = browser.document.querySelector('select[id$="-sort-mobile"]');
   assert.ok(sort instanceof browser.HTMLSelectElement);
   await act(async () => {
     sort.value = "title:asc";
@@ -5044,7 +5044,7 @@ test("admin overview guide section saves each choice at once, in click order, an
     lessons={[]}
     guideAccess={{ setting: "CLOSED", pageIds: [], pages: [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }] }}
   />);
-  const section = browser.document.querySelector('[aria-labelledby="guide-access-heading"]');
+  const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section, "the guide section sits in the overview");
   const text = () => section.textContent ?? "";
   const group = section.querySelector('[role="radiogroup"]');
@@ -5118,7 +5118,7 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
   context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
 
   await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
-  const section = browser.document.querySelector('[aria-labelledby="guide-access-heading"]');
+  const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section);
   const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
   const boxes = () => [...section.querySelectorAll('input[type="checkbox"]')] as unknown as HTMLInputElement[];
@@ -5304,7 +5304,7 @@ test("admin overview shows the curriculum ledger with its progress count only wh
     ]}
     lessons={[]}
   />);
-  const heading = browser.document.getElementById("curriculum-heading");
+  const heading = browser.document.querySelector('[id$="-curriculum-heading"]');
   assert.match(heading?.textContent ?? "", /커리큘럼\s*1 \/ 2/u);
 });
 
@@ -5326,9 +5326,9 @@ test("admin overview gathers account rows first, keeps each issue button in orde
     account={{ kind: "temporary" }}
   />);
   // 커리큘럼은 숨김 스위치가 꺼져 있으면 그리지 않는다. 켠 상태는 아래 테스트가 확인한다.
-  assert.equal(browser.document.getElementById("curriculum-heading"), null);
+  assert.equal(browser.document.querySelector('[id$="-curriculum-heading"]'), null);
   assert.doesNotMatch(browser.document.body.textContent ?? "", /커리큘럼|모듈 추가|장비와 신호 흐름/u);
-  const lessonRows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')].map((row) => row.textContent ?? "");
+  const lessonRows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')].map((row) => row.textContent ?? "");
   assert.deepEqual(lessonRows.map((text) => text.slice(0, 15)), ["10.28 (수) 19:00", "11.04 (수) 19:00", "10.21 (수) 19:00"]);
   assert.match(lessonRows[0], /다음 레슨/u);
   assert.match(lessonRows[2], /지난 레슨/u);
@@ -5348,7 +5348,7 @@ test("admin overview mixes connected calendar events into upcoming lessons witho
       { id: "GOOGLE:a", title: "정기 수업", scheduledAt: new Date("2026-10-31T05:00:00.000Z"), sourceLabel: "Google Calendar" },
     ]}
   />);
-  const rows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')];
+  const rows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')];
   assert.deepEqual(rows.map((row) => (row.textContent ?? "").slice(0, 15)), ["10.31 (토) 14:00", "11.04 (수) 19:00", "10.21 (수) 19:00"]);
   assert.match(rows[0].textContent ?? "", /다음 레슨 · 정기 수업 · Google Calendar/u);
   assert.equal(rows[0].querySelector("button"), null);
@@ -5366,7 +5366,7 @@ test("admin overview account rows keep their order", async (context) => {
     account={{ kind: "temporary" }}
   />);
 
-  const account = browser.document.querySelector('[aria-labelledby="account-heading"] > div:last-of-type');
+  const account = browser.document.querySelector('[aria-labelledby$="-account-heading"] > div:last-of-type');
   assert.ok(account);
   const order = (element: { className: string }) => element.className.split(/\s+/u).find((name) => /^order-\d$/u.test(name));
   const children = [...account.children];
@@ -5660,7 +5660,7 @@ test("학생 상세 레슨 행은 그 날짜 노트가 있으면 노트 열기, 
     ]}
     lessonNoteIds={{ "student-1:2026-11-12": "note-1" }}
   />);
-  const links = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li a')]
+  const links = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li a')]
     .map((link) => [link.textContent, link.getAttribute("href")]);
   assert.deepEqual(links, [
     ["노트 열기", "/dashboard/notes/note-1?returnTo=%2Fdashboard%2Fadmin%2Fstudents%2Fstudent-1%3Ftab%3Doverview"],
