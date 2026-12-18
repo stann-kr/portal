@@ -7,7 +7,8 @@ import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, M
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
-import { workResource, type WorkPair } from "./tab-state";
+import { WorkTabDrag } from "./WorkTabDrag";
+import { workResource, type TabId, type WorkDropDestination, type WorkDropZone, type WorkPair } from "./tab-state";
 
 export type WorkTabLabel = { id: string; title: string; resource: string; pinned?: boolean; parked?: boolean; history?: { hrefs: string[]; index: number } };
 const launchers = [
@@ -30,7 +31,7 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, resumeCount = 0, keepRecent, onToggleRecent, onResume, onDismissResume }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, resumeCount = 0, keepRecent, onToggleRecent, onResume, onDismissResume }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -45,6 +46,9 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   memosEnabled?: boolean;
   adminEnabled?: boolean;
   beside: (id: string) => void;
+  dropTab: (id: TabId, destination: WorkDropDestination) => void;
+  canDropTab: (id: TabId, destination: WorkDropDestination) => boolean;
+  dropReason: (id: TabId, zone: WorkDropZone) => string;
   swap: () => void;
   stopSplit: () => void;
   pin: (id: string) => void;
@@ -63,7 +67,6 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const [picker, setPicker] = useState<"new" | "beside" | null>(null);
   const [query, setQuery] = useState("");
   const nav = useRef<HTMLElement>(null);
-  const drag = useRef<string | null>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const composing = useRef(false);
   const pendingChoice = useRef<(() => void) | null>(null);
@@ -114,15 +117,14 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
     const Icon = tab.resource === "guide" ? BookOpen : tab.resource === "qna" || tab.resource.startsWith("thread:") ? MessageCircle : FileText;
     return (
       <div key={tab.id} className={cn("work-tab-key", tab.id === active ? "bg-background" : position && canSplit && "bg-panel")}
-        draggable={!mobile} onDragStart={(event) => { drag.current = tab.id; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", tab.id); }}
-        onDragEnd={() => { drag.current = null; }}
-        onDragOver={(event) => { if (drag.current && drag.current !== tab.id) event.preventDefault(); }}
-        onDrop={(event) => { if (!drag.current) return; event.preventDefault(); move(drag.current, tab.id); drag.current = null; }}>
-        <button type="button" data-work-select={tab.id} aria-current={tab.id === active ? "page" : undefined}
+        data-work-tab-item={!mobile ? tab.id : undefined}>
+        <button type="button" data-work-select={tab.id}
+          data-work-drag-owner={!mobile ? id : undefined} data-work-drag-tab={!mobile ? tab.id : undefined}
+          data-work-drag-origin={!mobile ? "bar" : undefined} aria-current={tab.id === active ? "page" : undefined}
           aria-label={tab.parked ? `${tab.title} 다시 불러오기` : undefined}
           aria-controls={`${id}-${tab.id}`} title={tab.title}
           className={cn(PRESS_ROW_CLASS, "min-h-11 min-w-0 flex-1 px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", tab.id === active && "font-semibold")}
-          onClick={(event) => { if (mobile) setListOpen(false); select(tab.id, event.detail === 0); }}>
+          onClick={(event) => { if (mobile) setListOpen(false); else if (event.detail !== 0) event.currentTarget.focus({ preventScroll: true }); select(tab.id, event.detail === 0); }}>
           {tab.pinned ? <><Pin className="size-3.5 shrink-0" aria-hidden="true" /><span className="sr-only">고정됨</span></> : <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="truncate">{tab.title}</span>
           {tab.parked ? <span className="shrink-0 text-xs text-secondary-foreground">대기</span> : null}
@@ -197,7 +199,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
         <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onResume}>이전 작업 탭 {resumeCount}개 다시 열기</button>
         <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={onDismissResume}>지금은 열지 않기</button>
       </div> : null}
-      {tabs.length ? <div className="work-bar bg-sidebar">
+      {tabs.length ? <div className="work-bar bg-sidebar" data-work-tab-bar={id}>
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
         <button type="button" aria-label="탭 안 앞으로" className={iconKey} disabled={!history || history.index + 1 >= history.hrefs.length} onClick={() => travel(1)}><ChevronRight className="size-5" aria-hidden="true" /></button>
         <nav ref={nav} aria-label="열린 작업" onKeyDown={onKeys} className="work-tabs-desktop bg-sidebar">{items(false)}</nav>
@@ -211,6 +213,8 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
           }
         }}>{pair ? "한 화면으로" : canSplit ? "나란히" : onFoldForSplit ? "메뉴 접고 나란히 보기" : "작업 선택"}</button> : null}
       </div> : null}
+      {tabs.length ? <WorkTabDrag owner={id} tabs={tabs} canSplit={splitEnabled && canSplit && active !== null}
+        canDrop={canDropTab} dropReason={dropReason} drop={dropTab} move={move} /> : null}
       {tabs.length ? (mobileSlot === undefined ? mobile : mobileSlot ? createPortal(mobile, mobileSlot) : null) : null}
       <Dialog.Root open={picker !== null && tabs.length > 0} onOpenChange={(visible) => {
         if (!visible) { pendingChoice.current = null; composing.current = false; setPicker(null); }

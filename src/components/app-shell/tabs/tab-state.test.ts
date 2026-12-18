@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, sameWorkPath, workResource, type Tabs } from "./tab-state";
+import { mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, sameWorkPath, workDropLayout, workDropReason, workDropZone, workResource, type Tabs } from "./tab-state";
 
 test("관리자 작업은 정규 리소스별이고 작성·이력·휴지통·다른 화면은 분리한다", () => {
   assert.equal(workResource("/dashboard/notes/one%2Dtwo/"), "note:one-two");
@@ -102,4 +102,55 @@ test("관리자 업무함·학생 목록·일정은 경로를 공유해도 서�
   assert.equal(workResource("/dashboard/admin/calendar-sync?message=one-time", flags), null);
   assert.equal(workResource("/dashboard/drafts", flags), "admin:drafts");
   assert.equal(workResource("/dashboard/admin?section=schedule", { admin: false }), null);
+});
+
+test("본문 놓기 위치는 중앙과 양쪽을 판정하고 영역 밖이면 취소한다", () => {
+  const body = { left: 200, right: 1200, top: 44, bottom: 900 };
+  assert.equal(workDropZone(body, 350, 400), "left");
+  assert.equal(workDropZone(body, 700, 400), "center");
+  assert.equal(workDropZone(body, 1050, 400), "right");
+  assert.equal(workDropZone(body, 150, 400), null);
+  assert.equal(workDropZone(body, 700, 20), null);
+  assert.equal(workDropZone(body, 700, 901), null);
+});
+
+test("탭 놓기는 현재 편집을 유지하고 칸 교체·반대 위치·중앙·막대 복귀를 결정한다", () => {
+  let state: Tabs<number> = { tabs: [], active: null, visit: 0 };
+  state = registerTab(state, { id: "work-1", resource: "note:a", href: "/dashboard/notes/a", title: "A", entry: 1 });
+  state = registerTab(state, { id: "work-2", resource: "guide", href: "/dashboard/guide", title: "B", entry: 2 });
+  state = registerTab(state, { id: "work-3", resource: "post:c", href: "/community/c", title: "C", entry: 3 });
+  const tabs = state.tabs;
+  assert.deepEqual(workDropLayout(state, null, "work-1", "left", true), { pair: ["work-1", "work-3"], select: null });
+  assert.deepEqual(workDropLayout(state, null, "work-1", "right", true), { pair: ["work-3", "work-1"], select: null });
+  assert.deepEqual(workDropLayout(state, null, "work-3", "left", true), { pair: ["work-3", "work-2"], select: null });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-2", "left", true), { pair: ["work-2", "work-3"], select: null });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-2", "right", true), { pair: ["work-1", "work-2"], select: "work-2" });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-3", "left", true), { pair: ["work-3", "work-1"], select: null });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-1", "center", true), { pair: null, select: "work-1" });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-3", "bar", true), { pair: null, select: "work-1" });
+  assert.deepEqual(workDropLayout(state, ["work-1", "work-3"], "work-1", "bar", true), { pair: null, select: null });
+  assert.equal(workDropLayout(state, null, "work-1", "bar", true), null);
+  assert.equal(workDropLayout(state, null, "work-99", "left", true), null);
+  assert.equal(state.tabs, tabs);
+  const parked = { ...state, tabs: tabs.map((tab) => tab.id === "work-1" ? { ...tab, entry: null, parked: true } : tab) };
+  assert.deepEqual(workDropLayout(parked, null, "work-1", "right", true), { pair: ["work-3", "work-1"], select: "work-1" });
+  const twoNotes = registerTab(state, { id: "work-4", resource: "note:d", href: "/dashboard/notes/d", title: "D", entry: 4 });
+  assert.equal(workDropLayout(twoNotes, null, "work-1", "left", false), null);
+});
+
+test("배치가 달라지는 놓기만 허용하고 단독·두 노트 제한에 맞는 이유를 안내한다", () => {
+  const single = registerTab<number>({ tabs: [], active: null, visit: 0 },
+    { id: "work-1", resource: "note:a", href: "/dashboard/notes/a", title: "A", entry: 1 });
+  for (const zone of ["left", "center", "right"] as const) {
+    assert.equal(workDropLayout(single, null, "work-1", zone, true), null);
+    assert.match(workDropReason(single, null, "work-1", zone, true), /다른 작업 탭/u);
+  }
+  const notes = registerTab(single, { id: "work-2", resource: "note:b", href: "/dashboard/notes/b", title: "B", entry: 2 });
+  assert.equal(workDropLayout(notes, null, "work-1", "left", false), null);
+  assert.equal(workDropLayout(notes, null, "work-1", "right", false), null);
+  assert.deepEqual(workDropLayout(notes, null, "work-1", "center", false), { pair: null, select: "work-1" });
+  assert.match(workDropReason(notes, null, "work-1", "left", false), /두 노트/u);
+  assert.equal(workDropLayout(notes, ["work-1", "work-2"], "work-1", "left", true), null);
+  assert.match(workDropReason(notes, ["work-1", "work-2"], "work-1", "left", true), /이미 이 칸/u);
+  assert.deepEqual(workDropLayout(notes, ["work-1", "work-2"], "work-1", "right", true), { pair: ["work-2", "work-1"], select: null });
 });

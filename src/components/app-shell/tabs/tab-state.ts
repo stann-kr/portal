@@ -160,3 +160,65 @@ export function mostRecentTab<T>(tabs: readonly WorkTab<T>[], except: string) {
     (latest, tab) => !latest || tab.visited > latest.visited ? tab : latest, undefined,
   );
 }
+
+export type WorkDropZone = "left" | "center" | "right";
+export type WorkDropDestination = WorkDropZone | "bar";
+
+/** The middle fifth selects a single task. The outer areas place it in a pane. */
+export function workDropZone(rect: Pick<DOMRect, "left" | "right" | "top" | "bottom">, x: number, y: number): WorkDropZone | null {
+  if (rect.right <= rect.left || rect.bottom <= rect.top || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
+  const position = (x - rect.left) / (rect.right - rect.left);
+  return position < 0.4 ? "left" : position > 0.6 ? "right" : "center";
+}
+
+/** A layout change never removes a tab or replaces its body. Keep the current
+ * address whenever that task remains visible and the new pane is loaded. */
+export function workDropLayout<T>(state: Tabs<T>, pair: WorkPair | null, id: TabId, destination: WorkDropDestination, documentsEnabled: boolean): {
+  pair: WorkPair | null; select: TabId | null;
+} | null {
+  const target = state.tabs.find((tab) => tab.id === id);
+  const active = state.tabs.find((tab) => tab.id === state.active);
+  if (!target || !active) return null;
+  const visible = pair?.includes(active.id) ? pair : null;
+  if (destination === "center") {
+    if (!visible && active.id === id) return null;
+    return { pair: null, select: active.id === id ? null : id };
+  }
+  if (destination === "bar") {
+    if (!visible?.includes(id)) return null;
+    const remaining = visible.find((member) => member !== id)!;
+    return { pair: null, select: remaining === active.id ? null : remaining };
+  }
+  const side = destination === "left" ? 0 : 1;
+  let next: WorkPair;
+  if (visible) {
+    next = visible[side] === id ? visible : visible.includes(id) ? [visible[1], visible[0]]
+      : side === 0 ? [id, visible[1]] : [visible[0], id];
+  } else {
+    const partner = active.id !== id ? active : mostRecentTab(state.tabs.filter((tab) =>
+      !tab.unavailable && (documentsEnabled || !isWorkNote(target.resource) || !isWorkNote(tab.resource))), id);
+    if (!partner) return null;
+    next = side === 0 ? [id, partner.id] : [partner.id, id];
+  }
+  const members = next.map((member) => state.tabs.find((tab) => tab.id === member));
+  if (members.some((member) => !member) || !documentsEnabled && members.every((member) => member && isWorkNote(member.resource))) return null;
+  const unloaded = members.find((member) => member && !member.entry && !member.unavailable);
+  const select = !next.includes(active.id) ? id : unloaded?.id ?? null;
+  if (next === visible && !select) return null;
+  return { pair: next, select };
+}
+
+/** Explain an invalid drop using the same layout contract as the drop itself. */
+export function workDropReason<T>(state: Tabs<T>, pair: WorkPair | null, id: TabId, destination: WorkDropZone, documentsEnabled: boolean): string {
+  const visible = state.active && pair?.includes(state.active) ? pair : null;
+  if (!documentsEnabled && (["left", "right"] as const).some((side) =>
+    !workDropLayout(state, pair, id, side, false) && workDropLayout(state, pair, id, side, true))) {
+    return "문서 작업이 꺼져 두 노트를 나란히 볼 수 없습니다.";
+  }
+  if (!visible && state.active === id && !state.tabs.some((tab) => tab.id !== id && !tab.unavailable)) {
+    return "나란히 보려면 다른 작업 탭을 먼저 열어 주세요.";
+  }
+  if (destination === "center") return "이미 한 화면으로 열려 있습니다.";
+  if (visible?.[destination === "left" ? 0 : 1] === id) return "이미 이 칸에 열려 있습니다.";
+  return "나란히 볼 다른 작업이 필요합니다.";
+}

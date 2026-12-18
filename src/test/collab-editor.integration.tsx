@@ -2576,3 +2576,105 @@ test("실제 노트의 보통 클릭 이동은 취소 때 provider를 유지하�
     finishSave?.();
   }
 });
+
+test("실제 노트를 끌기 분할하거나 칸 머리를 막대로 되돌려도 편집기·provider·미전송 입력은 유지한다", async (context) => {
+  const env = setupBrowser(context);
+  const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
+  const restoreGeometry = installWorkDragGeometry(env.browserWindow);
+  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe() { this.notify(); }
+    disconnect() {}
+  } });
+  const size = Object.getOwnPropertyDescriptor(env.browserWindow.HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(env.browserWindow.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1200 });
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { NavigationProgress } = await import("@/components/app-shell/NavigationProgress");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const { CollabProvider } = await import("@/lib/collab/client/provider");
+  const { resolveNoteParent } = await import("@/components/notes/NoteDocumentChrome");
+  const providers = new Set<InstanceType<typeof CollabProvider>>();
+  const originalOn = CollabProvider.prototype.on;
+  const spy = mock.method(CollabProvider.prototype, "on", function (this: InstanceType<typeof CollabProvider>, ...args: Parameters<typeof originalOn>) {
+    providers.add(this);
+    return originalOn.apply(this, args);
+  });
+  const notePath = "/dashboard/notes/note-1", guidePath = "/dashboard/guide";
+  const note = { id: "note-1", title: "끌어 놓는 노트", contentHtml: "<p>오늘 본문</p>", noteDate: null, version: 1 };
+  seedHeads.set(note.id, note);
+  const actorId = "student-1";
+  const route = { kind: "note", pathname: notePath, actorId, readAt: 2,
+    data: { note, actorId, action: async (): Promise<UpdateNoteState> => ({ success: true, note }),
+      parent: resolveNoteParent("/dashboard/admin"), authorName: "작성자", canTrash: false, historyHref: notePath + "/history", updatedLabel: "오늘" } } as const;
+  const guide = { kind: "guide", pathname: guidePath, actorId, readAt: 3, pages: [], data: { isAdmin: true } } as const;
+  function Shell() {
+    const [path, setPath] = React.useState(notePath);
+    React.useEffect(() => {
+      navigateRoute = (href, replace) => {
+        if (replace) window.history.replaceState(null, "", href);
+        else window.history.pushState(null, "", href);
+        setPath(window.location.pathname);
+      };
+    }, []);
+    return <>
+      <NavigationProgress />
+      <button onClick={() => deferPaneNavigation("route", () => testRouter.push(guidePath), undefined, guidePath, undefined, undefined, undefined, "foreground")}>가이드 새 작업</button>
+      <PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled actorId={actorId} pathname={path}>
+        <RouteEntry route={path === notePath ? route : guide} />
+      </PaneHost>
+    </>;
+  }
+  context.after(() => { spy.mock.restore(); navigateRoute = () => {}; });
+  try {
+    const device = await env.mount(<Shell />);
+    await waitUntil(() => Boolean(formOf(device)), 4000, "실제 편집기");
+    await waitReady(device);
+    const body = bodyOf(device)!;
+    const doc = editorDocs.get(body)!;
+    await act(async () => paneButton("가이드 새 작업")!.click());
+    await waitUntil(() => Boolean(device.container.querySelector('.work-tabs-desktop [title="가이드"]')), 4000, "옆에 놓을 가이드");
+    await act(async () => device.container.querySelector<HTMLButtonElement>('.work-tabs-desktop [title="끌어 놓는 노트"]')!.click());
+    await waitReady(device);
+    await waitUntil(() => noteSocket(note.id)?.readyState === FakeWebSocket.OPEN, 4000, "원래 provider 연결");
+    const socket = noteSocket(note.id);
+    stalledUplink = true;
+    await act(async () => { body.focus(); setFragmentText(doc, "분할 끌기 중 남길 미전송 입력"); });
+    const browser = env.browserWindow;
+    const drag = async (selector: string, x: number, y: number) => {
+      const source = browser.document.querySelector(selector);
+      assert.ok(source instanceof browser.HTMLElement);
+      const rect = source.getBoundingClientRect();
+      await act(async () => workPointer(browser, source, "pointerdown", rect.left + 8, rect.top + 8));
+      await act(async () => workPointer(browser, browser, "pointermove", x, y));
+      assert.ok(browser.document.querySelector("[data-work-drag-ghost]"));
+      assert.equal(document.activeElement, body);
+      assert.equal(editorDocs.get(body), doc);
+      await act(async () => workPointer(browser, browser, "pointerup", x, y));
+    };
+    await drag('.work-tabs-desktop [title="끌어 놓는 노트"]', 240, 400);
+    assert.ok(device.container.querySelector("[data-work-split]"));
+    assert.equal(device.container.querySelector('.work-tab-screen[data-work-position="left"] textarea[data-editor-stub]'), body);
+    assert.equal(providers.size, 1);
+    assert.equal(noteSocket(note.id), socket);
+    assert.equal(editorDocs.get(body), doc);
+    assert.equal(body.value, "분할 끌기 중 남길 미전송 입력");
+    assert.equal(editorMounts, 1);
+
+    await drag('.work-pane-heading[data-work-position="right"]', 400, 20);
+    assert.equal(Boolean(device.container.querySelector("[data-work-split]")), false);
+    assert.equal(bodyOf(device), body);
+    assert.equal(noteSocket(note.id), socket);
+    assert.equal(providers.size, 1);
+    assert.equal(editorMounts, 1);
+    assert.equal(body.value, "분할 끌기 중 남길 미전송 입력");
+    assert.equal(device.container.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+  } finally {
+    stalledUplink = false;
+    restoreGeometry();
+    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize); else Reflect.deleteProperty(globalThis, "ResizeObserver");
+    if (size) Object.defineProperty(env.browserWindow.HTMLElement.prototype, "clientWidth", size);
+    else Reflect.deleteProperty(env.browserWindow.HTMLElement.prototype, "clientWidth");
+  }
+});
