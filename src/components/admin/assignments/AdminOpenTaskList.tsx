@@ -10,7 +10,7 @@ import { useRef, useState, useTransition } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
   closeAssignmentTask,
@@ -89,7 +89,7 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
 }
 
 export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const deleteConfirm = useConfirmAction<string>();
@@ -100,7 +100,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
       try {
         const result = await work();
         if (!result.success) setError(result.error);
-        router.refresh();
+        refresh();
       } catch {
         setError("변경 결과를 확인하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.");
       }

@@ -41,9 +41,9 @@ export async function getUnifiedItems(
  * 관리자 학생 한 명 화면: 그룹 멤버 모두 같은 시각인 레슨에 그룹 표시를 붙인다(캔버스 UxReview1120Lessons ⑤).
  * 함께하는 학생은 이름만 읽고, 그 학생의 레슨은 시각만 본다.
  */
-async function tagStudentGroupLessonsForAdmin(studentId: string, items: UnifiedItem[], from: Date): Promise<UnifiedItem[]> {
+async function tagStudentGroupLessonsForAdmin(studentId: string, items: UnifiedItem[], from: Date, to: Date): Promise<UnifiedItem[]> {
   if (!items.some((item) => item.source.entity === "LESSON")) return items;
-  return tagMemberGroupLessons(items, await readStudentHomeLessonGroup(createDbContext(), studentId, from));
+  return tagMemberGroupLessons(items, await readStudentHomeLessonGroup(createDbContext(), studentId, from, to));
 }
 
 /** 특정 학생의 bounded 내부 일정을 반환한다 (관리자 전용). */
@@ -54,7 +54,7 @@ export async function getUnifiedItemsForStudent(
   await requireStudentTarget(studentId);
   const query = resolveUnifiedItemsQuery(input);
   const items = await queryInternalUnifiedItems(createDb(), studentId, query);
-  return tagStudentGroupLessonsForAdmin(studentId, items, query.start);
+  return tagStudentGroupLessonsForAdmin(studentId, items, query.start, query.end);
 }
 
 /**
@@ -66,11 +66,19 @@ export async function getUnifiedItemsWindowForStudent(studentId: string): Promis
   const query = resolveUnifiedItemsQuery(undefined);
   const { items, truncated } = await queryInternalUnifiedItemsForStudents(createDb(), [studentId], query);
   return {
-    items: await tagStudentGroupLessonsForAdmin(studentId, items, query.start),
+    items: await tagStudentGroupLessonsForAdmin(studentId, items, query.start, query.end),
     start: query.start.toISOString(),
     end: query.end.toISOString(),
     truncated,
   };
+}
+
+/** 관리자 작업용 내부 일정. 확인한 학생과 요청 기간만 읽고 그룹·외부 서비스는 조회하지 않는다. */
+export async function getWorkScheduleForStudent(studentId: string, input?: UnifiedItemsQueryInput): Promise<UnifiedItemsWindow> {
+  await requireStudentTarget(studentId);
+  const query = resolveUnifiedItemsQuery(input);
+  const { items, truncated } = await queryInternalUnifiedItemsForStudents(createDb(), [studentId], query);
+  return { items, truncated, start: query.start.toISOString(), end: query.end.toISOString() };
 }
 
 /** 내부 일정과 분리해 학생 본인의 외부 공개 feed를 fail-soft로 반환한다. */

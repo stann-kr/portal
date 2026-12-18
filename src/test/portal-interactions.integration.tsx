@@ -104,7 +104,7 @@ let ArchivedStudentsClient: typeof import("@/app/(app)/dashboard/admin/students/
 let ArchivedRecordRow: typeof import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedRecordRow").ArchivedRecordRow;
 let ArchivedStudentBanner: typeof import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedStudentBanner").ArchivedStudentBanner;
 let flashNotice: typeof import("@/lib/flash-notice");
-let NewStudentPage: typeof import("@/app/(app)/dashboard/admin/students/new/page").default;
+let NewStudentPage: typeof import("@/app/(app)/dashboard/admin/students/new/NewStudentFormPage").NewStudentFormPage;
 let inviteStatus: typeof import("@/lib/actions/invite").getInviteStatus = async () => ({ status: "invalid" });
 let completeInviteAction: typeof import("@/lib/actions/invite").completeInvite = async () => ({ success: true });
 let InviteSignup: typeof import("@/components/auth/InviteSignup").InviteSignup;
@@ -470,7 +470,7 @@ before(async () => {
   ({ ArchivedRecordRow } = await import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedRecordRow"));
   ({ ArchivedStudentBanner } = await import("@/app/(app)/dashboard/admin/students/archived/[id]/ArchivedStudentBanner"));
   flashNotice = await import("@/lib/flash-notice");
-  ({ default: NewStudentPage } = await import("@/app/(app)/dashboard/admin/students/new/page"));
+  ({ NewStudentFormPage: NewStudentPage } = await import("@/app/(app)/dashboard/admin/students/new/NewStudentFormPage"));
   ({ InviteSignup } = await import("@/components/auth/InviteSignup"));
   confirmActionModule = await import("@/components/ui/confirm-action");
   ({ CalendarFeedControl } = await import("@/components/admin/CalendarFeedControl"));
@@ -528,6 +528,12 @@ async function escape() {
     browser.document.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   await settle();
+}
+
+function feedbackField(name: "content" | "timeMarker") {
+  const field = browser.document.querySelector(`input[name="${name}"]`);
+  assert.ok(field instanceof browser.HTMLInputElement);
+  return field;
 }
 
 async function fill(id: string, value: string) {
@@ -1470,7 +1476,7 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
     // 그룹레슨 날에 개인 노트만 있고 그룹 노트는 없다. 혼자 하는 레슨 날에는 개인 노트가 있다.
     lessonNoteIds={{ "student-1:2026-11-25": "personal-same-day", "student-1:2026-11-27": "solo-note" }}
   />);
-  const rows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')];
+  const rows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')];
   assert.match(rows[0].textContent ?? "", /그룹레슨 · 화요일반/u);
   assert.doesNotMatch(rows[1].textContent ?? "", /그룹레슨/u);
   // 그룹레슨 줄은 그룹 노트를 기준으로 한다(캔버스 UxReview1120Policies ⑪): 개인 노트가 있어도 그룹 노트 새로 쓰기로 간다.
@@ -1490,12 +1496,12 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   await settle();
   assert.match(rows[0].textContent ?? "", /그룹레슨을 삭제할까요\? 김학생 · 이학생 모두의 일정과 구독 캘린더에서 사라집니다\./u);
   await press("레슨 추가");
-  const withGroup = browser.document.getElementById("lesson-with-group");
+  const withGroup = browser.document.querySelector('input[name="withGroup"]');
   assert.ok(withGroup instanceof browser.HTMLInputElement);
   assert.equal(withGroup.checked, false);
   assert.equal(withGroup.closest("label")?.textContent, "화요일반 이학생에게도 같은 시각 레슨 추가");
   await act(async () => withGroup.click());
-  await fill("lesson-scheduled-at", "2026-12-02T19:00");
+  await fill("scheduledAt", "2026-12-02T19:00");
   await press("추가");
   assert.deepEqual(requests.at(-1), { studentId: "student-1", scheduledAt: "2026-12-02T19:00", withGroup: "1" });
   assert.equal(withGroup.checked, false, "추가한 뒤에는 기본(이 학생만)으로 돌아간다");
@@ -1768,7 +1774,7 @@ test("노트는 제목 폭이 부족하면 같은 정렬·열람값을 가진 �
   const compact = () => browser.document.querySelector('ul[aria-label="노트 목록"]');
   assert.ok(tableFrame()?.classList.contains("@min-[760px]:block"));
   assert.ok(compact()?.parentElement?.classList.contains("@min-[760px]:hidden"));
-  const sort = browser.document.getElementById("notes-sort-mobile");
+  const sort = browser.document.querySelector('select[id$="-sort-mobile"]');
   assert.ok(sort instanceof browser.HTMLSelectElement);
   await act(async () => {
     sort.value = "title:asc";
@@ -2977,11 +2983,11 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
   context.after(() => { saveFeedback = async () => ({}); });
   const screen = () => <TimelineFeedback assignmentId="assignment" actorId="admin-1" feedbackList={[]} isAdmin onRefresh={() => { refreshes++; }} />;
   const root = await render(context, screen());
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "전환 지점에서 저음을 천천히 교환해 주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "전환 지점에서 저음을 천천히 교환해 주세요.");
   await press("추가");
-  assert.equal((browser.document.getElementById("feedback-time-marker") as unknown as HTMLInputElement).value, "01:30");
-  assert.match((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, /저음을/);
+  assert.equal(feedbackField("timeMarker").value, "01:30");
+  assert.match(feedbackField("content").value, /저음을/);
   assert.equal(refreshes, 0);
   assert.ok(operationIds[0]);
   await act(async () => root.render(<div />));
@@ -2992,10 +2998,10 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
   saveFeedback = async (_id, _previous, data) => { operationIds.push(data.get("operationId")); return { success: true }; };
   await press("추가");
   assert.deepEqual(operationIds, [operationIds[0], operationIds[0], operationIds[0]], "실패·remount 후 재시도는 같은 제출이다");
-  assert.equal((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, "");
+  assert.equal(feedbackField("content").value, "");
   assert.equal(refreshes, 1);
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "전환 지점에서 저음을 천천히 교환해 주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "전환 지점에서 저음을 천천히 교환해 주세요.");
   await press("추가");
   assert.notEqual(operationIds[3], operationIds[0], "성공 뒤 의도적인 새 피드백은 새 제출이다");
 });
@@ -3009,7 +3015,7 @@ test("feedback time can be filled from the current playback position", async (co
   position = 2715.9;
   await press("현재 위치");
   assert.equal(inputValue("timeMarker"), "45:15", "초 단위 내림으로 MM:SS를 채운다");
-  assert.equal(browser.document.activeElement?.id, "feedback-content", "이어서 피드백 내용을 입력한다");
+  assert.equal(browser.document.activeElement, feedbackField("content"), "이어서 피드백 내용을 입력한다");
   assert.equal(browser.document.querySelector('[role="alert"]'), null);
 });
 
@@ -3034,7 +3040,7 @@ test("과제 믹스를 들으며 시점만 찍어 두고, 나중에 고른 시�
   position = 30;
   // 입력 칸에 있어도 Option+M으로 찍는다.
   await act(async () => {
-    browser.document.getElementById("feedback-content")!.dispatchEvent(
+    feedbackField("content").dispatchEvent(
       new browser.KeyboardEvent("keydown", { code: "KeyM", key: "µ", altKey: true, bubbles: true }),
     );
   });
@@ -3053,8 +3059,8 @@ test("과제 믹스를 들으며 시점만 찍어 두고, 나중에 고른 시�
   await press("01:23 시점으로 피드백 쓰기");
   assert.equal(inputValue("timeMarker"), "01:23");
   assert.deepEqual(seeks, [83], "고른 시점부터 다시 들을 수 있다");
-  assert.equal(browser.document.activeElement?.id, "feedback-content");
-  await fill("feedback-content", "여기서 하이를 너무 빨리 열었어요.");
+  assert.equal(browser.document.activeElement, feedbackField("content"));
+  await fill(feedbackField("content").id, "여기서 하이를 너무 빨리 열었어요.");
   await press("추가");
   assert.deepEqual(chips(), ["00:30"], "쓴 시점은 목록에서 빠진다");
   await press("00:30 찍어 둔 시점 지우기");
@@ -3199,8 +3205,8 @@ test("feedback draft survives leaving the assignment before submitting", async (
   browser.localStorage.clear();
   const screen = (actorId = "admin-1", assignmentId = "feedback-draft-assignment") => <TimelineFeedback assignmentId={assignmentId} actorId={actorId} feedbackList={[]} isAdmin />;
   const root = await render(context, screen());
-  await fill("feedback-time-marker", "01:30");
-  await fill("feedback-content", "다음 전환에서는 저음을 천천히 바꿔주세요.");
+  await fill(feedbackField("timeMarker").id, "01:30");
+  await fill(feedbackField("content").id, "다음 전환에서는 저음을 천천히 바꿔주세요.");
   await act(async () => root.render(<div />));
   await act(async () => root.render(screen("admin-2")));
   await settle();
@@ -3210,8 +3216,8 @@ test("feedback draft survives leaving the assignment before submitting", async (
   assert.equal(inputValue("content"), "");
   await act(async () => root.render(screen()));
   await settle();
-  assert.equal((browser.document.getElementById("feedback-time-marker") as unknown as HTMLInputElement).value, "01:30");
-  assert.match((browser.document.getElementById("feedback-content") as unknown as HTMLInputElement).value, /저음을/);
+  assert.equal(feedbackField("timeMarker").value, "01:30");
+  assert.match(feedbackField("content").value, /저음을/);
   saveFeedback = async () => ({ success: true });
   context.after(() => { saveFeedback = async () => ({}); });
   await press("추가");
@@ -5038,7 +5044,7 @@ test("admin overview guide section saves each choice at once, in click order, an
     lessons={[]}
     guideAccess={{ setting: "CLOSED", pageIds: [], pages: [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }] }}
   />);
-  const section = browser.document.querySelector('[aria-labelledby="guide-access-heading"]');
+  const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section, "the guide section sits in the overview");
   const text = () => section.textContent ?? "";
   const group = section.querySelector('[role="radiogroup"]');
@@ -5112,7 +5118,7 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
   context.after(() => { guideAccessActions = { ...guideAccessDefaults }; });
 
   await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
-  const section = browser.document.querySelector('[aria-labelledby="guide-access-heading"]');
+  const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section);
   const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
   const boxes = () => [...section.querySelectorAll('input[type="checkbox"]')] as unknown as HTMLInputElement[];
@@ -5298,7 +5304,7 @@ test("admin overview shows the curriculum ledger with its progress count only wh
     ]}
     lessons={[]}
   />);
-  const heading = browser.document.getElementById("curriculum-heading");
+  const heading = browser.document.querySelector('[id$="-curriculum-heading"]');
   assert.match(heading?.textContent ?? "", /커리큘럼\s*1 \/ 2/u);
 });
 
@@ -5320,9 +5326,9 @@ test("admin overview gathers account rows first, keeps each issue button in orde
     account={{ kind: "temporary" }}
   />);
   // 커리큘럼은 숨김 스위치가 꺼져 있으면 그리지 않는다. 켠 상태는 아래 테스트가 확인한다.
-  assert.equal(browser.document.getElementById("curriculum-heading"), null);
+  assert.equal(browser.document.querySelector('[id$="-curriculum-heading"]'), null);
   assert.doesNotMatch(browser.document.body.textContent ?? "", /커리큘럼|모듈 추가|장비와 신호 흐름/u);
-  const lessonRows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')].map((row) => row.textContent ?? "");
+  const lessonRows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')].map((row) => row.textContent ?? "");
   assert.deepEqual(lessonRows.map((text) => text.slice(0, 15)), ["10.28 (수) 19:00", "11.04 (수) 19:00", "10.21 (수) 19:00"]);
   assert.match(lessonRows[0], /다음 레슨/u);
   assert.match(lessonRows[2], /지난 레슨/u);
@@ -5342,7 +5348,7 @@ test("admin overview mixes connected calendar events into upcoming lessons witho
       { id: "GOOGLE:a", title: "정기 수업", scheduledAt: new Date("2026-10-31T05:00:00.000Z"), sourceLabel: "Google Calendar" },
     ]}
   />);
-  const rows = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li')];
+  const rows = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li')];
   assert.deepEqual(rows.map((row) => (row.textContent ?? "").slice(0, 15)), ["10.31 (토) 14:00", "11.04 (수) 19:00", "10.21 (수) 19:00"]);
   assert.match(rows[0].textContent ?? "", /다음 레슨 · 정기 수업 · Google Calendar/u);
   assert.equal(rows[0].querySelector("button"), null);
@@ -5360,7 +5366,7 @@ test("admin overview account rows keep their order", async (context) => {
     account={{ kind: "temporary" }}
   />);
 
-  const account = browser.document.querySelector('[aria-labelledby="account-heading"] > div:last-of-type');
+  const account = browser.document.querySelector('[aria-labelledby$="-account-heading"] > div:last-of-type');
   assert.ok(account);
   const order = (element: { className: string }) => element.className.split(/\s+/u).find((name) => /^order-\d$/u.test(name));
   const children = [...account.children];
@@ -5373,13 +5379,13 @@ test("admin overview account rows keep their order", async (context) => {
   assert.deepEqual(actionOrder, [["구독 URL 다시 발급", "order-3"], ["임시 비밀번호 다시 발급", "order-4"]], "tab order follows the visual button order");
 
   await press("레슨 추가");
-  assert.equal(browser.document.activeElement, browser.document.getElementById("lesson-scheduled-at"), "the revealed form takes focus");
+  assert.equal(browser.document.activeElement, browser.document.querySelector('input[name="scheduledAt"]'), "the revealed form takes focus");
   await act(async () => {
     browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   await act(async () => { await new Promise((resolve) => browser.requestAnimationFrame(() => resolve(undefined))); });
-  assert.equal(browser.document.getElementById("lesson-scheduled-at"), null);
-  assert.equal(browser.document.activeElement, browser.document.getElementById("lesson-add-trigger"), "Esc returns focus to the add button");
+  assert.equal(browser.document.querySelector('input[name="scheduledAt"]'), null);
+  assert.equal(browser.document.activeElement, button("레슨 추가"), "Esc returns focus to the add button");
 });
 
 test("public lesson calendar keeps a refused address for correction and sends only the address", async (context) => {
@@ -5654,7 +5660,7 @@ test("학생 상세 레슨 행은 그 날짜 노트가 있으면 노트 열기, 
     ]}
     lessonNoteIds={{ "student-1:2026-11-12": "note-1" }}
   />);
-  const links = [...browser.document.querySelectorAll('[aria-labelledby="lessons-heading"] li a')]
+  const links = [...browser.document.querySelectorAll('[aria-labelledby$="-lessons-heading"] li a')]
     .map((link) => [link.textContent, link.getAttribute("href")]);
   assert.deepEqual(links, [
     ["노트 열기", "/dashboard/notes/note-1?returnTo=%2Fdashboard%2Fadmin%2Fstudents%2Fstudent-1%3Ftab%3Doverview"],
@@ -8179,8 +8185,11 @@ test("초안 관리자 개별 삭제는 해당 작업만 확인하고 모두 삭
 test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 입력을 유지한다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { WorkPage } = await import("@/components/app-shell/tabs/WorkPage");
   const { useTabRefresh } = await import("@/components/app-shell/tabs/tab-location");
   const previousHref = browser.location.href;
+  const adminFlag = process.env.WORK_ADMIN_ENABLED;
+  process.env.WORK_ADMIN_ENABLED = "1";
   const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
   const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
   let width = 1200;
@@ -8195,6 +8204,8 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
   } });
   context.after(() => {
     browser.history.replaceState(null, "", previousHref);
+    if (adminFlag === undefined) delete process.env.WORK_ADMIN_ENABLED;
+    else process.env.WORK_ADMIN_ENABLED = adminFlag;
     if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size);
     else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
     if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize);
@@ -8207,17 +8218,19 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
       {discussion ? <><a href={post}>열려 있는 글</a><button type="button" onClick={refresh}>변이 갱신 요청</button></> : null}
     </article>;
   }
-  function screen(pathname: string, title: string, skeleton: "post" | "qna-thread" | "community", ready: boolean) {
+  type Skeleton = "post" | "qna-thread" | "community" | "all-notes";
+  function screen(pathname: string, title: string, skeleton: Skeleton, ready: boolean) {
     const route = { kind: "page", pathname, title, actorId: "work-split-admin", readAt, skeleton,
       body: <PageBody title={title} discussion={skeleton === "qna-thread"} /> } satisfies React.ComponentProps<typeof RouteEntry>["route"];
-    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled pathname={pathname} actorId="work-split-admin">
-      {ready ? <RouteEntry route={route} /> : <span role="status">작업을 읽는 중</span>}
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled adminWorkspaceEnabled pathname={pathname} actorId="work-split-admin">
+      {!ready ? <span role="status">작업을 읽는 중</span> : skeleton === "all-notes" ?
+        <WorkPage {...route} feature="admin" role="admin">{route.body}</WorkPage> : <RouteEntry route={route} />}
     </PaneHost></>;
   }
   const thread = "/dashboard/qna/thread-one";
   browser.history.replaceState(null, "", post);
   const root = await render(context, screen(post, "첫 글", "post", true));
-  const commit = async (pathname: string, title: string, skeleton: "post" | "qna-thread" | "community", ready = true) => {
+  const commit = async (pathname: string, title: string, skeleton: Skeleton, ready = true) => {
     browser.history.replaceState(null, "", pathname);
     await act(async () => root.render(screen(pathname, title, skeleton, ready)));
     await settle();
@@ -8271,6 +8284,9 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
   assert.equal(routerReplacements.at(-1), post);
   await commit(post, "첫 글", "post");
   assert.equal(position("첫 글"), "left", "비활성 칸에서 이미 열린 글을 누르면 누른 칸만 바뀐다");
+  assert.equal(position("목록"), "right");
+  await commit("/dashboard/admin/notes", "전체 노트", "all-notes");
+  assert.equal(position("전체 노트"), "left");
   assert.equal(position("목록"), "right");
 });
 
@@ -8560,4 +8576,329 @@ test("다른 칸에서 완료한 새 게시물은 작성 폼을 내리고 그 �
   await settle();
   assert.match(browser.document.title, /서버에서 받은 제목/u);
   assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="서버에서 받은 제목"] h1'));
+});
+
+test("공용 제출 화면은 원문 HTML을 정화하고 재생할 때에만 다른 플레이어를 멈춘다", async (context) => {
+  const back = "/dashboard/admin/assignments";
+  playerStore.resetPlayerForTests();
+  context.after(() => playerStore.resetPlayerForTests());
+  let stopped = 0;
+  playerStore.claimLocalPlayback({ pause: () => { stopped += 1; } });
+  const malicious = '<p>저장된 글</p><img src="javascript:alert(1)" onerror="alert(1)"><script>alert(2)</script>';
+  await render(context, <AssignmentDetailClient assignmentId="stage4-submission" actorId="admin-1"
+    mediaUrl="/api/media/stage4-audio" textHtml={malicious} analysis={null}
+    task={{ id: "stage4-task", title: "과제", descriptionHtml: malicious, formatLabel: "글", dueLabel: null, late: false }}
+    feedbackList={[{ id: "stage4-feedback", timeMarker: null, content: '<img src=x onerror="alert(3)">피드백', createdAt: null }]}
+    isAdmin title="학생 제출" submittedLabel="제출" submittedLabelShort="제출" breadcrumb={{ href: back, label: "과제" }} returnTo={back} />);
+  assert.equal(browser.document.querySelectorAll('script, [onerror], [src^="javascript:"]').length, 0);
+  assert.match(browser.document.body.textContent ?? "", /<img src=x onerror="alert\(3\)">피드백/u);
+  assert.equal(stopped, 0);
+  const video = browser.document.querySelector("video");
+  assert.ok(video);
+  await act(async () => { video.dispatchEvent(new browser.Event("play")); });
+  assert.equal(stopped, 1);
+});
+
+test("열린 일정 패널과 함께 자료를 분할하면 미리보기가 새 작업의 초점을 빼앗지 않는다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  function screen(split: boolean) {
+    return <>
+      <TabLocationContext.Provider value={{ tabId: "work-40", href: "/dashboard/admin?section=schedule",
+        active: !split, visible: true, split, isCurrent: () => !split, rename: () => {} }}>
+        <SlidePanelDock data-work-calendar-dock="">
+          <SlidePanel open docked contentKey="note-one" title="일정 미리보기" onOpenChange={() => {}}>저장본</SlidePanel>
+        </SlidePanelDock>
+      </TabLocationContext.Provider>
+      <button type="button">옆에 연 노트</button>
+    </>;
+  }
+  const root = await render(context, screen(false));
+  assert.equal(browser.document.activeElement?.getAttribute("aria-label"), "일정 미리보기");
+  const preview = browser.document.querySelector('[data-slide-panel="docked"]');
+  await act(async () => {
+    button("옆에 연 노트").focus();
+    root.render(screen(true));
+  });
+  await settle();
+  assert.equal(browser.document.activeElement?.textContent, "옆에 연 노트");
+  assert.equal(browser.document.querySelector('[data-slide-panel="docked"]') === preview, true);
+});
+
+test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하고 수강 종료한 학생과 그 제출을 내린다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const actorId = "roster-admin";
+  const admin = "/dashboard/admin";
+  const student = (id: string) => `${admin}/students/${id}`;
+  const submission = "/dashboard/student/assignments/submission-one";
+  const schedule = `${admin}?section=schedule&student=two&view=daily`;
+  function screen(href: string, title: string, at: number, activeStudentIds?: string[], studentId?: string) {
+    const url = new URL(href, oldAddress);
+    browser.history.replaceState(null, "", url.href);
+    url.searchParams.sort();
+    return <PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled pathname={url.pathname}
+      search={url.searchParams.toString()} actorId={actorId}>
+      <RouteEntry route={{ kind: "page", pathname: url.pathname, search: url.searchParams.toString(), title, actorId, readAt: at,
+        activeStudentIds, studentId, skeleton: "students", body: <h1>{title}</h1> }} />
+    </PaneHost>;
+  }
+  const root = await render(context, screen(admin, "업무함", 1, ["one", "two"]));
+  const commit = async (...args: Parameters<typeof screen>) => {
+    await act(async () => root.render(screen(...args)));
+    await settle();
+  };
+  await commit(student("one"), "첫 학생의 비공개 기록", 2);
+  await commit(submission, "첫 학생의 제출", 3, undefined, "one");
+  await commit(student("two"), "둘째 학생의 비공개 기록", 4);
+  const original = browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]');
+  assert.ok(original);
+
+  await commit(schedule, "일정", 5, ["two"]);
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) h1")?.textContent, "일정");
+  assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]'), original);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label^="첫 학생"]').length, 0);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label="접근할 수 없는 작업"]').length, 2);
+  assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="업무함"]'));
+
+  await commit(admin, "업무함", 1, ["one"]);
+  assert.equal(browser.document.querySelector(".work-tab-screen:not([hidden]) h1")?.textContent, "업무함");
+  assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="둘째 학생의 비공개 기록"]'), original);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label="일정"]').length, 1);
+});
+
+
+test("나란한 제출의 피드백 위치 버튼·레이블·입력이 각각 자기 폼을 가리킨다", async (context) => {
+  const { TimelineFeedback } = await import("@/components/feedback/TimelineFeedback");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  await render(context, <>{[20, 55].map((position) =>
+    <section key={position} aria-label={String(position)}>
+      <TabLocationContext.Provider value={{ tabId: `work-${position}`, href: "/", active: position === 20,
+        visible: true, isCurrent: () => position === 20, rename: () => {} }}>
+        <TimelineFeedback assignmentId={`submission-${position}`} actorId="admin-1" feedbackList={[]} isAdmin
+          readPlaybackPosition={async () => position} />
+      </TabLocationContext.Provider>
+    </section>,
+  )}</>);
+  const [first, second] = [...browser.document.querySelectorAll('section[aria-label="20"], section[aria-label="55"]')].map((section) => {
+    const input = section.querySelector('input[name="content"]');
+    const marker = section.querySelector('input[name="timeMarker"]');
+    assert.ok(input instanceof browser.HTMLInputElement && marker instanceof browser.HTMLInputElement);
+    const button = [...section.querySelectorAll("button")].find((item) => item.textContent === "현재 위치")!;
+    const label = section.querySelector(`label[for="${input.id}"]`);
+    assert.ok(label instanceof browser.HTMLLabelElement);
+    assert.equal(label.control, input);
+    assert.ok(button);
+    return { input, marker, button };
+  });
+  assert.ok(first && second);
+  assert.notEqual(first.input.id, second.input.id);
+  await fill(first.input.id, "첫째 학생 피드백");
+  await act(async () => {
+    second.button.focus();
+    second.button.click();
+  });
+  await settle();
+  assert.equal(second.marker.value, "00:55", `시점 버튼 사용 가능: ${!second.button.disabled}`);
+  assert.ok(browser.document.activeElement === second.input, `두 번째 입력에 초점: ${browser.document.activeElement?.tagName}`);
+  assert.equal(first.marker.value, "");
+  assert.equal(second.input.value, "");
+  assert.equal(first.input.value, "첫째 학생 피드백");
+});
+
+test("나란한 비활성 학생 칸에서 발급한 일회성 구독 주소는 화면에서 사라질 때까지만 표시한다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { CalendarFeedControl } = await import("@/components/admin/CalendarFeedControl");
+  const original = issueFeedUrl;
+  context.after(() => { issueFeedUrl = original; });
+  let answer: ((url: string) => void) | undefined;
+  issueFeedUrl = () => new Promise((resolve) => { answer = resolve; });
+  const screen = (active: boolean, visible: boolean, visit: number, studentId = "student") => (
+    <TabLocationContext.Provider value={{ tabId: "work-1", href: "/", active, visible, visit, isCurrent: () => active, rename: () => {} }}>
+      <CalendarFeedControl key={studentId} studentId={studentId} />
+    </TabLocationContext.Provider>
+  );
+  const root = await render(context, screen(false, true, 1));
+  await press("구독 URL 발급");
+  await act(async () => root.render(screen(true, true, 2)));
+  await act(async () => answer?.("/calendar/one-time-fixture"));
+  await settle();
+  const exists = () => Boolean(browser.document.querySelector('a[href="/calendar/one-time-fixture"]'));
+  assert.equal(exists(), true);
+  await act(async () => root.render(screen(false, true, 2)));
+  assert.equal(exists(), true);
+  await press("구독 URL 다시 발급");
+  const confirming = () => [...browser.document.querySelectorAll("button")].some((button) => button.textContent === "구독 URL 다시 발급 확인");
+  assert.equal(confirming(), true);
+  await act(async () => root.render(screen(false, false, 2)));
+  assert.equal(confirming(), false);
+  await act(async () => root.render(screen(true, true, 3)));
+  assert.equal(exists(), false);
+  assert.equal(confirming(), false);
+
+  await act(async () => root.render(screen(true, true, 3, "other")));
+  await press("구독 URL 발급");
+  await act(async () => root.render(screen(false, false, 3, "other")));
+  await act(async () => root.render(screen(true, true, 4, "other")));
+  await act(async () => answer?.("/calendar/one-time-fixture"));
+  await settle();
+  assert.equal(exists(), false, "숨었다 돌아온 뒤 도착한 원문은 복원하지 않는다");
+});
+
+test("보이는 비활성 일정 칸은 초점을 옮기기 전에도 새 기간을 읽고 숨은 칸의 기간 요청은 미룬다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const original = loadAllStudentsCalendar;
+  const previousAddress = browser.location.href;
+  const href = "/dashboard/admin?section=schedule&view=calendar&student=all";
+  browser.history.replaceState({}, "", href);
+  const ranges: string[] = [];
+  loadAllStudentsCalendar = async (range) => {
+    if (range?.start) ranges.push(range.start);
+    return { items: [], start: range?.start ?? "2026-01-01T00:00:00Z", end: range?.end ?? "2026-04-30T23:59:59Z", truncated: false };
+  };
+  context.after(() => { loadAllStudentsCalendar = original; browser.history.replaceState({}, "", previousAddress); });
+  const screen = (visible: boolean) => (
+    <TabLocationContext.Provider value={{ tabId: "work-1", href, visible, active: false, split: true, isCurrent: () => false, rename: () => {} }}>
+      <AdminPortalClient initialLocation={resolvePortalLocation("admin", { section: "schedule", view: "calendar" })}
+        referenceTime={new Date("2026-03-10T00:00:00Z")} initialCalendarDeepLink={{ date: "2026-03-10", itemKey: null }}
+        initialStudentId="all" initialUnifiedItems={[]} initialAllStudentsWindow={{ start: "2026-01-01T00:00:00Z", end: "2026-04-30T23:59:59Z", truncated: false }}
+        adminId="admin" qnaThreads={[]} pendingAssignments={[]} students={[{ id: "one", email: "one@example.test", displayName: "학생", createdAt: null, currentModule: null, nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0 }]} />
+    </TabLocationContext.Provider>
+  );
+  const root = await render(context, screen(true));
+  for (let step = 0; step < 12; step += 1) await press("다음 주");
+  assert.ok(ranges.length > 0);
+  await act(async () => root.render(screen(false)));
+  const visibleRequests = ranges.length;
+  for (let step = 0; step < 24; step += 1) await press("다음 주");
+  assert.equal(ranges.length, visibleRequests);
+  await act(async () => root.render(screen(true)));
+  await settle();
+  assert.ok(ranges.length > visibleRequests);
+});
+
+test("권한이 회수되면 하루 메모와 개인 노트와 새 노트의 원문 대신 접근 불가 상태를 남기고 미저장 입력은 기기에 보관한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { usePaneLeaveCheck } = await import("@/components/app-shell/panes/pane-guards");
+  const oldAddress = browser.location.href;
+  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const preserved: string[] = [];
+  const saved: string[] = [];
+  const routes = [
+    "/dashboard/admin/students/one/notes/new",
+    "/dashboard/admin/memos/day/2026-12-18/one",
+    "/dashboard/notes/private-one",
+  ];
+  function Draft({ title }: { title: string }) {
+    usePaneLeaveCheck({ label: title, blocked: () => true, save: async () => { saved.push(title); },
+      mayPreserveDraft: () => true, preserveDraft: () => { preserved.push(title); return true; } });
+    return <textarea value={`비공개 입력 ${title}`} readOnly />;
+  }
+  function screen(pathname: string, readAt: number, title: string, activeStudentIds?: string[], studentId?: string) {
+    browser.history.replaceState(null, "", pathname);
+    return <PaneHost enabled className="app-content" actorId="admin" pathname={pathname}
+      workTabsEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled>
+      <RouteEntry route={{ kind: "page", pathname, actorId: "admin", readAt, title,
+        activeStudentIds, studentId, skeleton: "students", body: title.startsWith("초안 ") ? <Draft title={title} /> : <h1>{title}</h1> }} />
+    </PaneHost>;
+  }
+  const root = await render(context, screen("/dashboard/admin", 1, "업무함", ["one", "two"]));
+  const commit = async (...args: Parameters<typeof screen>) => {
+    await act(async () => root.render(screen(...args)));
+    await settle();
+  };
+  for (const [index, route] of routes.entries()) await commit(route, index + 2, `초안 ${index}`, undefined, index === 2 ? "one" : undefined);
+  await commit("/dashboard/admin/memos/day/2026-12-18/two", 5, "초안 다른 학생");
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen textarea").length, 4);
+  await commit("/dashboard/admin/students/archived/one", 6, "수강 종료 기록");
+  assert.deepEqual(preserved.sort(), ["초안 0", "초안 1", "초안 2"]);
+  assert.deepEqual(saved, []);
+  assert.equal(browser.document.querySelectorAll('.work-tab-screen[aria-label="접근할 수 없는 작업"]').length, 3);
+  assert.equal(browser.document.querySelector(".work-tab-screen textarea")?.textContent, "비공개 입력 초안 다른 학생");
+  await commit(routes[2]!, 4, "초안 2", undefined, "one");
+  assert.match(browser.document.querySelector(".work-tab-screen:not([hidden])")?.textContent ?? "", /접근할 수 없는 작업/u);
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen textarea").length, 1);
+});
+
+test("비활성 학생 칸에서 같은 상세의 필터를 바꾸면 미저장 입력의 이탈 확인을 띄우지 않는다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { usePaneLeaveCheck } = await import("@/components/app-shell/panes/pane-guards");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  const previousHref = browser.location.href;
+  const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
+  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1200 });
+  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
+    constructor(private readonly notify: () => void) {}
+    observe(target: HTMLElement) { if (target.matches(".app-content, .pane-breakpoint")) this.notify(); }
+    disconnect() {}
+  } });
+  context.after(() => {
+    browser.history.replaceState(null, "", previousHref);
+    if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size);
+    else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
+    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize);
+  });
+  const first = "/dashboard/admin/students/first";
+  const second = "/dashboard/admin/students/second";
+  let saves = 0;
+  function Draft({ name }: { name: string }) {
+    usePaneLeaveCheck({ label: name, blocked: () => name === "첫째", save: async () => { saves += 1; } });
+    return <h1>{name}</h1>;
+  }
+  function screen(pathname: string, title: string) {
+    browser.history.replaceState(null, "", `${pathname}?tab=qna&status=open`);
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled adminWorkspaceEnabled
+      pathname={pathname} actorId="work-split-admin" search="tab=qna&status=open">
+      <RouteEntry route={{ kind: "page", pathname, title, actorId: "work-split-admin", readAt: 1, search: "status=open&tab=qna",
+        skeleton: "student-detail", body: <Draft name={title} /> }} />
+    </PaneHost></>;
+  }
+  const root = await render(context, screen(first, "첫째"));
+  const commit = async (pathname: string, title: string) => {
+    await act(async () => root.render(screen(pathname, title)));
+    await settle();
+  };
+  await commit(second, "둘째");
+  await act(async () => {
+    const trigger = browser.document.querySelector('.work-tabs-desktop button[aria-label="첫째 작업 메뉴"]');
+    assert.ok(trigger instanceof browser.HTMLElement);
+    trigger.focus();
+    trigger.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  await settle();
+  await act(async () => {
+    const command = [...browser.document.querySelectorAll('[role="menuitem"]')].find((node) => node.textContent === "옆에 열기");
+    assert.ok(command instanceof browser.HTMLElement);
+    command.click();
+  });
+  await commit(first, "첫째");
+  await commit(second, "둘째");
+  const firstPane = browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="첫째"]') as unknown as HTMLElement | null;
+  const scope = firstPane?.dataset.workSurface;
+  assert.ok(scope?.startsWith("work-"));
+  let intercepted = true;
+  await act(async () => {
+    intercepted = deferPaneNavigation("route", () => {}, undefined, `${first}?tab=qna&status=closed`, scope as `work-${number}`);
+  });
+  assert.equal(intercepted, false);
+  assert.equal(saves, 0);
+});
+
+test("두 학생의 디깅 날짜 앵커는 각 작업 칸에 속한다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { DiggingFeedbackList } = await import("@/components/digging/DiggingFeedbackPanel");
+  const feedbacks = [{ dugOn: "2026-12-18", body: "합성 피드백", createdAt: new Date(), updatedAt: new Date() }];
+  const screen = (active: boolean, tabId: `work-${number}`) => (
+    <TabLocationContext.Provider value={{ tabId, href: "/dashboard/admin/students/test?tab=digging#digging-day-2026-12-18",
+      active, visible: true, visit: 1, isCurrent: () => active, rename: () => {} }}>
+      <DiggingFeedbackList feedbacks={feedbacks} />
+    </TabLocationContext.Provider>
+  );
+  await render(context, <div>{screen(false, "work-1")}{screen(true, "work-2")}</div>);
+  assert.equal(browser.document.querySelectorAll('[id="digging-day-2026-12-18"]').length, 0);
+  assert.equal(browser.document.querySelectorAll('[data-work-anchor="digging-day-2026-12-18"]').length, 2);
 });

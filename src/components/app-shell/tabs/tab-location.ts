@@ -1,14 +1,17 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { TabId } from "./tab-state";
 
 export const TabLocationContext = createContext<{
   tabId: TabId;
   href: string;
   active: boolean;
+  visit?: number;
   visible?: boolean;
+  split?: boolean;
+  updateHref?: (href: string, mode: "push" | "replace") => void;
   isCurrent: () => boolean;
   requestRefresh?: () => void;
   activate?: () => void;
@@ -22,6 +25,27 @@ export const TabLocationContext = createContext<{
 
 export function useTabLocation() {
   return useContext(TabLocationContext);
+}
+
+/** Keep a one-time result for the same stretch of time that its pane stays visible. */
+export function useTabTransientState<T>() {
+  const tab = useTabLocation();
+  const visible = tab ? tab.visible ?? tab.active : true;
+  const [presentation, setPresentation] = useState({ visible, generation: 0, value: null as T | null });
+  if (presentation.visible !== visible) {
+    setPresentation({ visible, generation: presentation.generation + 1, value: null });
+  }
+  const generation = visible ? presentation.generation : null;
+  const current = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    current.current = generation;
+    return () => { current.current = null; };
+  }, [generation]);
+  const set = useCallback((value: T | null) => {
+    if (generation === null || generation !== current.current) return;
+    setPresentation((previous) => previous.visible && previous.generation === generation ? { ...previous, value } : previous);
+  }, [generation]);
+  return [visible && presentation.visible ? presentation.value : null, set] as const;
 }
 
 export function useTabRefresh() {
@@ -57,4 +81,12 @@ export function useTabPathname() {
   const tab = useTabLocation();
   const pathname = usePathname();
   return tab ? tab.href.split(/[?#]/u)[0] : pathname;
+}
+
+/** Query for this screen, including the saved address of a visible inactive pane. */
+export function useTabSearchParams() {
+  const href = useTabHref();
+  const search = useSearchParams();
+  if (!href) return search;
+  return new URLSearchParams(href.split("#", 1)[0]?.split("?")[1]);
 }

@@ -1,4 +1,5 @@
 import { noteIdFromPath } from "../panes/resource-owners";
+import { resolvePortalLocation } from "@/lib/portal-location";
 
 export const RETAINED_TAB_LIMIT = 6;
 export const OPEN_TAB_LIMIT = 8;
@@ -6,10 +7,31 @@ export const GUIDE_ROOT = "/dashboard/guide";
 export type TabId = `work-${number}`;
 export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-picker" | "new-post" |
   `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
-  `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}`;
+  `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}` |
+  `admin:${string}` | `student:${string}` | `archived-student:${string}` | `submission:${string}`;
 
-export function workResource(pathname: string, { documents = false, memos = false } = {}): TabKey | null {
+export function workResource(href: string, { documents = false, memos = false, admin = false } = {}): TabKey | null {
+  const [pathname = "", search] = href.split("#", 1)[0]!.split("?");
   const path = pathname.replace(/\/$/u, "");
+  if (admin) {
+    if (path === "/dashboard/admin") {
+      const section = resolvePortalLocation("admin", { section: new URLSearchParams(search).get("section") ?? undefined }).section;
+      return `admin:${section}`;
+    }
+    const index = /^\/dashboard\/admin\/(digging|notes|operations|categories|calendar-sync)$/u.exec(path)?.[1];
+    if (index && !(index === "calendar-sync" && ["google", "message"].some((key) => new URLSearchParams(search).has(key)))) return `admin:${index}`;
+    if (path === "/dashboard/drafts") return "admin:drafts";
+    if (path === "/dashboard/admin/assignments") return "admin:assignments";
+    if (path === "/dashboard/admin/assignments/new") return "admin:assignment-picker";
+    const submission = decodeSegment(/^\/dashboard\/student\/assignments\/([^/]+)$/u.exec(path)?.[1]);
+    if (submission) return `submission:${submission}`;
+    if (path === "/dashboard/admin/students/archived") return "admin:archive";
+    const archived = decodeSegment(/^\/dashboard\/admin\/students\/archived\/([^/]+)$/u.exec(path)?.[1]);
+    if (archived) return `archived-student:${archived}`;
+    if (path === "/dashboard/admin/students/new") return "admin:new-student";
+    const student = decodeSegment(/^\/dashboard\/admin\/students\/([^/]+)(?:\/notes)?$/u.exec(path)?.[1]);
+    if (student) return `student:${student}`;
+  }
   if (memos && path === "/dashboard/admin/memos") return "memo-board";
   if (memos) {
     const memo = /^\/dashboard\/admin\/memos\/day\/(\d{4}-\d\d-\d\d)\/([^/]+)$/u.exec(path);
@@ -76,6 +98,7 @@ export type WorkTab<T> = {
   referenceEditor?: boolean;
   pinned?: boolean;
   parked?: boolean;
+  unavailable?: boolean;
   history?: { hrefs: string[]; index: number };
 };
 export type Tabs<T> = { tabs: WorkTab<T>[]; active: TabId | null; visit: number };

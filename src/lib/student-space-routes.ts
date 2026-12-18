@@ -1,4 +1,6 @@
 import { STUDENT_LEGACY_REDIRECTS } from "@/lib/legacy-dashboard-routes";
+import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
+import { toKstDateInputValue } from "@/lib/date-input";
 export const STUDENT_DETAIL_TABS = ["overview", "assignments", "digging", "notes", "qna"] as const;
 export type StudentDetailTab = (typeof STUDENT_DETAIL_TABS)[number];
 
@@ -22,6 +24,22 @@ export function diggingFeedbackAnchorId(dugOn: string): string {
 /** 학생 상세 과제 탭에서 과제 한 줄의 id(전체 과제 화면이 이 줄로 바로 간다). */
 export function assignmentTaskAnchorId(taskId: string): string {
   return `assignment-task-${taskId}`;
+}
+
+/** Calendar previews use the same authorized pages as the rest of the admin workspace. */
+export function adminCalendarWorkHref(item: UnifiedItem, returnTo: string): string | null {
+  if (item.source.kind !== "PORTAL") return null;
+  const id = encodeURIComponent(item.id);
+  const back = encodeURIComponent(returnTo);
+  const student = item.space.studentId;
+  switch (item.source.entity) {
+    case "PRIVATE_NOTE": return `/dashboard/notes/${id}?returnTo=${back}`;
+    case "QNA_THREAD": return `/dashboard/qna/${id}?returnTo=${back}`;
+    case "ASSIGNMENT": return `/dashboard/student/assignments/${id}?student=${encodeURIComponent(student)}&returnTo=${back}`;
+    case "ASSIGNMENT_TASK": return `${buildAdminStudentDetailHref(student, "assignments")}#${assignmentTaskAnchorId(id)}`;
+    case "DIGGING_TRACK": return `${buildAdminStudentDetailHref(student, "digging")}#${diggingFeedbackAnchorId(toKstDateInputValue(item.date))}`;
+    default: return null;
+  }
 }
 
 /** 학생 디깅 보드의 기본 복귀 위치: 워크스페이스 전체 항목의 디깅 필터. */

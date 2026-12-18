@@ -12,7 +12,7 @@
 import { DIGGING_DAY_ACTION, DIGGING_DAY_HEAD, DIGGING_DAY_ROW, DiggingDays } from "@/components/admin/StudentTabLayout";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -62,24 +62,32 @@ function FeedbackBody({ feedback }: { feedback: DiggingFeedback }) {
  * 다른 화면(관리자 디깅·알림·홈 "오늘 할 것")에서 날짜 자리(`#digging-day-날짜`)로 왔으면 그 줄을 보이게 한다.
  * 브라우저의 자체 hash 이동은 목록이 그려지기 전에 끝나 맨 위에 머무르므로 화면이 붙은 뒤 한 번 더 옮긴다.
  */
-function useScrollToHashOnMount() {
+function useScrollToHashOnMount<T extends HTMLElement>() {
+  const root = useRef<T>(null);
+  const tab = useTabLocation();
+  const scoped = Boolean(tab);
   useEffect(() => {
+    // 작업 탭에서는 호스트가 자기 본문의 data-work-anchor만 찾는다.
+    if (scoped) return;
     const hash = window.location.hash.slice(1);
-    if (hash) document.getElementById(hash)?.scrollIntoView({ block: "start" });
-  }, []);
+    const target = [...(root.current?.querySelectorAll<HTMLElement>("[id]") ?? [])]
+      .find((element) => element.id === hash);
+    if (hash) target?.scrollIntoView({ block: "start" });
+  }, [scoped]);
+  return { root, scoped };
 }
 
 /** 학생 디깅 화면: Stann이 남긴 피드백. 없으면 아무것도 그리지 않는다. */
 export function DiggingFeedbackList({ feedbacks }: { feedbacks: DiggingFeedback[] }) {
   const headingId = useId();
-  useScrollToHashOnMount();
+  const { root, scoped } = useScrollToHashOnMount<HTMLElement>();
   if (feedbacks.length === 0) return null;
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section ref={root} aria-labelledby={headingId} className="flex flex-col gap-3">
       <SectionHeader title="Stann의 디깅 피드백" titleId={headingId} count={feedbacks.length} />
       <ul className="flex flex-col gap-4">
         {feedbacks.map((feedback) => (
-          <li key={feedback.dugOn} id={diggingFeedbackAnchorId(feedback.dugOn)} className="flex scroll-mt-24 flex-col gap-2">
+          <li key={feedback.dugOn} id={scoped ? undefined : diggingFeedbackAnchorId(feedback.dugOn)} data-work-anchor={scoped ? diggingFeedbackAnchorId(feedback.dugOn) : undefined} className="flex scroll-mt-24 flex-col gap-2">
             <h3 className="label-ko text-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
             <FeedbackBody feedback={feedback} />
           </li>
@@ -100,14 +108,14 @@ export function DiggingFeedbackPanel({
   days: DiggingDay[];
 }) {
   const headingId = useId();
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, startDelete] = useTransition();
   const deleteConfirm = useConfirmAction<string>();
   useBusyNavigationGuard(isDeleting);
 
-  useScrollToHashOnMount();
+  const { root, scoped } = useScrollToHashOnMount<HTMLUListElement>();
 
   const remove = (day: DiggingDay) => {
     if (!day.feedback) return;
@@ -117,7 +125,7 @@ export function DiggingFeedbackPanel({
       try {
         const result = await deleteDiggingFeedback(studentId, { dugOn: day.dugOn, expectedUpdatedAt });
         if (!result.ok) setError(result.error);
-        router.refresh();
+        refresh();
       } catch {
         setError("피드백을 지우지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.");
       }
@@ -132,12 +140,12 @@ export function DiggingFeedbackPanel({
           아직 디깅한 날이 없습니다. 학생이 트랙이나 플레이리스트를 올리면 날짜별로 피드백을 남길 수 있습니다.
         </p>
       ) : (
-        <ul className="flex flex-col">
+        <ul ref={root} className="flex flex-col">
           {days.map((day) => {
             const label = formatDiggingDay(day.dugOn);
             const isEditing = editing === day.dugOn;
             return (
-              <li key={day.dugOn} id={diggingFeedbackAnchorId(day.dugOn)} className={DIGGING_DAY_ROW}>
+              <li key={day.dugOn} id={scoped ? undefined : diggingFeedbackAnchorId(day.dugOn)} data-work-anchor={scoped ? diggingFeedbackAnchorId(day.dugOn) : undefined} className={DIGGING_DAY_ROW}>
                 <div className={DIGGING_DAY_HEAD}>
                   <h3 className="text-body font-semibold">{label}</h3>
                   <span className="font-mono text-xs text-muted-foreground">{dayCounts(day)}</span>
@@ -180,7 +188,7 @@ export function DiggingFeedbackPanel({
                     actorId={actorId}
                     studentId={studentId}
                     day={day}
-                    onDone={() => { setEditing(null); router.refresh(); }}
+                    onDone={() => { setEditing(null); refresh(); }}
                     onCancel={() => setEditing(null)}
                   />
                 ) : day.feedback ? (

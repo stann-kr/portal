@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CalendarDays, Ellipsis, Pencil } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
@@ -31,7 +31,7 @@ export function StudentDetailTopBar({
   activeTab?: StudentDetailTab;
   switcher?: { name: string; tab: StudentDetailTab; students: StudentOption[]; groups: LessonGroupSummary[] } | null;
 }) {
-  const searchParams = useSearchParams();
+  const searchParams = useTabSearchParams();
   const onOverview = (activeTab ?? searchParams?.get("tab") ?? "overview") === "overview";
   const editing = searchParams?.get("edit") === "1";
   const actions = useMemo(() => (

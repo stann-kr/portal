@@ -58,7 +58,7 @@ test("draft first save preserves attachment, but changing storage scope or becom
 
 test("refresh retains a snapshot during loading and network errors, but clears it on denial or replacement", () => {
   const snapshot = {
-    id: "previous", title: "지난 노트", studentName: null, noteDate: null, contentHtml: "<p>본문</p>",
+    id: "previous", title: "지난 노트", studentId: "student-1", studentName: null, noteDate: null, contentHtml: "<p>본문</p>",
     createdAt: new Date(0), updatedAt: new Date(0),
   };
   const loaded = paneReducer(paneReducer(open(), request("previous", 2)), {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState, useTransition, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useId, useState, useTransition, type FormEvent } from "react";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import {
   listRemoteCalendars,
@@ -42,7 +42,7 @@ export function MappingForm({
   targets: MappingTargetOptions;
   allTargetsMapped: boolean;
 }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const baseId = useId();
   const headingId = `${baseId}-heading`;
   const targetFieldId = `${baseId}-target`;
@@ -61,6 +61,7 @@ export function MappingForm({
         if (result.success) {
           setTarget("");
           setRemoteCalendarId("");
+          refresh();
         }
         return result;
       } catch {
@@ -69,10 +70,6 @@ export function MappingForm({
     },
     {},
   );
-
-  useEffect(() => {
-    if (state.success) router.refresh();
-  }, [router, state]);
 
   async function loadCalendars() {
     setList({ phase: "loading" });

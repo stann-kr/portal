@@ -14,6 +14,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { ADMIN_NOTE_PICKER_HREF } from "@/components/app-shell/navigation";
 import { formatGroupLabel } from "@/lib/lesson-group-rules";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh";
 import { AllNotesTable, type AllNotesTableRow } from "@/components/notes/AllNotesTable";
@@ -92,7 +93,8 @@ export default async function AdminAllNotesPage({
         : "아직 작성된 노트가 없습니다.";
 
   return (
-    <>
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id} pathname={LIST_PATH}
+      params={params} title="전체 노트" skeleton="all-notes" readAt={now}>
       <MobileTopBar title="노트" create />
       {/* 자동 저장은 목록을 revalidate하지 않으므로 편집에서 돌아오거나 창으로 돌아올 때 제목·날짜를 다시 받는다. */}
       <RouteAutoRefresh />
@@ -132,6 +134,6 @@ export default async function AdminAllNotesPage({
           </nav>
         ) : null}
       </AllNotesLayout>
-    </>
+    </WorkPage>
   );
 }

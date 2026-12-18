@@ -46,10 +46,10 @@ export function AccountNotice({ invitation }: { invitation?: boolean }) {
 }
 
 /** 가입 여부와 발급 상태를 읽을 때까지 학생 정보와 동작을 연결하지 않는다. */
-export function StudentAccountSection({ children }: { children?: ReactNode }) {
+export function StudentAccountSection({ children, headingId = "account-heading" }: { children?: ReactNode; headingId?: string }) {
   return (
-    <LedgerSection labelledBy="account-heading">
-      <LedgerSectionHeader id="account-heading" title="계정" />
+    <LedgerSection labelledBy={headingId}>
+      <LedgerSectionHeader id={headingId} title="계정" />
       <div className="mt-3 flex flex-col md:mt-4">
         {children ?? (
           <>

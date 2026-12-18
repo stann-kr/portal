@@ -5,7 +5,7 @@ import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bell, ChevronLeft, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
 import { communityHeaderActions, resolveCommunityBoardType } from "@/lib/community-location";
@@ -96,6 +96,8 @@ export function MobileTopBar(props: TopBarOverride) {
 function handleWithinPageClick(event: React.MouseEvent<HTMLAnchorElement>, href: string, onNavigate?: () => void) {
   onNavigate?.();
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if ((href === "/dashboard/admin" || href.startsWith("/dashboard/admin?")) &&
+      (event.currentTarget.closest("[data-work-admin-navigation]") || document.querySelector("[data-work-admin-navigation]"))) return;
   if (navigateWithinPage(href)) event.preventDefault();
 }
 
@@ -109,6 +111,7 @@ function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
 function SidebarNav({
   id,
   pending,
+  adminWorkspaceEnabled = false,
   role,
   variant,
   collapsed = false,
@@ -117,6 +120,7 @@ function SidebarNav({
   onNavigate,
 }: {
   id?: string;
+  adminWorkspaceEnabled?: boolean;
   role: AppRole;
   pending?: boolean;
   variant: "desktop" | "drawer";
@@ -133,6 +137,7 @@ function SidebarNav({
   return (
     <nav
       id={id}
+      data-work-admin-navigation={adminWorkspaceEnabled ? "" : undefined}
       aria-label="주요 메뉴"
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2",
@@ -353,6 +358,7 @@ export function AppSidebar({
   workSplitEnabled = false,
   workDocumentsEnabled = false,
   workMemosEnabled = false,
+  adminWorkspaceEnabled = false,
   pendingPage,
   children,
 }: {
@@ -373,6 +379,7 @@ export function AppSidebar({
   workSplitEnabled?: boolean;
   workDocumentsEnabled?: boolean;
   workMemosEnabled?: boolean;
+  adminWorkspaceEnabled?: boolean;
   pendingPage: ReactNode;
   children: ReactNode;
 }) {
@@ -384,6 +391,7 @@ export function AppSidebar({
     setReferenceOverride(back ? { hideTitle: true, create: false, returnToPrimary: back } : null);
   }, []);
   const pathname = usePathname();
+  const search = useSearchParams()?.toString() ?? "";
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
   const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
@@ -415,6 +423,7 @@ export function AppSidebar({
     <TopBarContext.Provider value={topBar.write}>
       <DesktopSidebar
         role={role}
+        adminWorkspaceEnabled={adminWorkspaceEnabled}
         guideHidden={guideHidden}
         workCount={workCount}
         collapsed={navRail}
@@ -456,7 +465,7 @@ export function AppSidebar({
                 <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <SidebarNav role={role} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
+            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
             <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" />
           </Dialog.Content>
         </Dialog.Portal>
@@ -474,6 +483,8 @@ export function AppSidebar({
         workSplitEnabled={workSplitEnabled}
         workDocumentsEnabled={workDocumentsEnabled}
         workMemosEnabled={workMemosEnabled}
+        adminWorkspaceEnabled={adminWorkspaceEnabled}
+        search={search}
         workTabSlot={workTabSlot}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}
@@ -486,8 +497,9 @@ export function AppSidebar({
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
+export function DesktopSidebar({ role, adminWorkspaceEnabled = false, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
   role: AppRole;
+  adminWorkspaceEnabled?: boolean;
   guideHidden?: boolean;
   workCount?: number | null;
   pending?: boolean;
@@ -530,7 +542,7 @@ export function DesktopSidebar({ role, guideHidden, workCount, pending, collapse
       <div className={cn("flex shrink-0 flex-col", collapsed ? "items-center" : "-mb-3")}>
         {create ?? <CreateMenuPlaceholder variant="sidebar" collapsed={collapsed} />}
       </div>
-      <SidebarNav id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );

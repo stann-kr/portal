@@ -7,6 +7,11 @@ import { SlidePanel } from "./SlidePanel";
 import { UnifiedItemDetail, preloadUnifiedNoteDetail } from "./UnifiedItemDetail";
 import type { NoteDetailViewer } from "./UnifiedNoteDetail";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
+import Link from "next/link";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { adminCalendarWorkHref } from "@/lib/student-space-routes";
 
 export type UnifiedItemChangeHandlers = {
   /** 학생 본인 스페이스에서만 포탈 일정을 수정·삭제할 수 있다. */
@@ -64,6 +69,9 @@ export function UnifiedItemDetailPanel({
   const current = canFollow ? item : shown.item;
   const isOpen = canFollow ? open : shown.open;
   const isNote = current?.type === "NOTE";
+  const tab = useTabLocation();
+  const controls = usePaneControls();
+  const href = current && tab && viewer?.role === "admin" ? adminCalendarWorkHref(current, returnTo) : null;
 
   return (
     <SlidePanel
@@ -81,6 +89,14 @@ export function UnifiedItemDetailPanel({
       docked
       contentKey={current ? getUnifiedItemKey(current) : undefined}
     >
+      {href ? (
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Link href={href} prefetch={false} className={buttonClassName({ variant: "outline" })}>새 작업 탭</Link>
+          {controls?.workBesideEnabled && controls.openWorkBeside ? (
+            <Button type="button" variant="outline" onClick={() => controls.openWorkBeside?.(href, tab?.tabId)}>옆에 열기</Button>
+          ) : null}
+        </div>
+      ) : null}
       {current ? (
         <UnifiedItemDetail
           // 항목마다 편집·삭제 확인 상태를 새로 시작한다. 다른 칩으로 바꿨을 때 이전 항목의 편집값이 남아

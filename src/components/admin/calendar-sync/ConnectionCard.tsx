@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
@@ -36,7 +36,7 @@ export function ConnectionCard({
   targets: MappingTargetOptions;
   googleReconnectEnabled: boolean;
 }) {
-  const router = useRouter();
+  const refresh = useTabRefresh();
   const headingId = useId();
   const statusId = useId();
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -61,7 +61,7 @@ export function ConnectionCard({
       try {
         const result = await action();
         setFeedback(toFeedback(result));
-        if (!result.error) router.refresh();
+        if (!result.error) refresh();
       } catch {
         setFeedback({ tone: "error", text: CALENDAR_SYNC_MESSAGES.unexpected });
       } finally {

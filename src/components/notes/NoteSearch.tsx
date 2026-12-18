@@ -25,7 +25,8 @@ export function searchPrivateNotes<T extends PrivateNoteListItem>(notes: T[], qu
  * database toolbar 안의 서버 검색. 제출(Enter)하면 `?q=`로 전체 기간의 제목·본문을 다시 찾는다.
  * 넓은 화면은 260px·32px, 좁은 화면은 전체 폭 44px 입력(Notes·MobileNotes 보드).
  */
-export function NoteSearch({ action, query, hiddenFields, clearHref = action }: {
+export function NoteSearch({ id = "note-search", action, query, hiddenFields, clearHref = action }: {
+  id?: string;
   action: string;
   query: string;
   /** 검색과 함께 지킬 다른 주소 값(전체 노트의 학생 필터 등). GET form은 action의 query를 버리므로 따로 싣는다. */
@@ -39,7 +40,7 @@ export function NoteSearch({ action, query, hiddenFields, clearHref = action }: 
         ? Object.entries(hiddenFields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)
         : null}
       <DocumentSearchInput
-        id="note-search"
+        id={id}
         name="q"
         label="제목·본문 검색"
         query={query}

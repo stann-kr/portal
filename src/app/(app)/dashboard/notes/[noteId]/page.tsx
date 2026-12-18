@@ -144,7 +144,7 @@ export default async function NotePage({
     if (isWorkTabsEnabled(session.user.role)) {
       return <RouteEntry route={{
         kind: "note", pathname: `/dashboard/notes/${encodeURIComponent(note.id)}`,
-        actorId: session.user.id, readAt: now, data,
+        actorId: session.user.id, readAt: now, data, studentId: note.groupId ? undefined : note.studentId,
         referenceSearch: source ? noteReferenceSearch(query) : undefined,
       }} />;
     }

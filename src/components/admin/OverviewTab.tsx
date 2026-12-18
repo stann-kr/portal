@@ -10,9 +10,9 @@
 import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, LessonsHeader, OverviewColumns, ROW_ICON_BUTTON_CLASS } from "./StudentTabLayout";
 import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, CALENDAR_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +82,7 @@ interface OverviewTabProps {
   connectedLessons?: ConnectedLesson[];
   /** 학생 공개 iCal 구독 일정. 서버가 기다리지 않고 넘기며, 도착하면 레슨 일정에 합친다. */
   subscribedLessons?: Promise<ConnectedLesson[]>;
+  readSubscribedLessons?: () => Promise<ConnectedLesson[]>;
   /** 현재 레슨 캘린더 구독 URL의 마지막 발급 시각. */
   calendarFeedIssuedAt?: Date | null;
   /** 학생 계정 상태. 가입 대기면 만료 시각과 서버가 판단한 만료 여부를 함께 받는다. */
@@ -109,7 +110,10 @@ const FIELD_LABEL_CLASS = "text-xs font-medium text-secondary-foreground";
 
 /** 추가 form을 연 버튼으로 초점을 돌려준다(form이 닫힌 뒤 버튼이 다시 그려진다). */
 function focusAfterClose(id: string) {
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
+  requestAnimationFrame(() => {
+    const target = document.getElementById(id);
+    if (!target?.closest("[hidden], [inert]")) target?.focus();
+  });
 }
 
 // ─── 커리큘럼 추가 폼 ──────────────────────────────
@@ -137,6 +141,7 @@ function AddModuleForm({
   lessonGroup: OverviewLessonGroup | null;
   onClose: () => void;
 }) {
+  const fieldsId = useId();
   const [weekNum, setWeekNum] = useState(String(nextWeek));
   // 그룹 멤버에게도 함께 추가(캔버스 GroupLesson ③, 기본 켬). 낸 뒤로는 학생별 모듈이다.
   const [alsoGroup, setAlsoGroup] = useState(true);
@@ -174,17 +179,17 @@ function AddModuleForm({
       }}
     >
       <div className="flex flex-col gap-1">
-        <label htmlFor="module-week" className={FIELD_LABEL_CLASS}>주차</label>
-        <Input id="module-week" name="weekNum" type="number" min={1} max={520} step={1} placeholder="예: 1" className="w-24 font-mono" required value={weekNum} onChange={(event) => setWeekNum(event.target.value)} disabled={isPending} />
+        <label htmlFor={`${fieldsId}-module-week`} className={FIELD_LABEL_CLASS}>주차</label>
+        <Input id={`${fieldsId}-module-week`} name="weekNum" type="number" min={1} max={520} step={1} placeholder="예: 1" className="w-24 font-mono" required value={weekNum} onChange={(event) => setWeekNum(event.target.value)} disabled={isPending} />
       </div>
       <div className="flex min-w-52 flex-1 flex-col gap-1">
-        <label htmlFor="module-title" className={FIELD_LABEL_CLASS}>모듈 제목</label>
-        <Input ref={titleRef} id="module-title" name="title" type="text" maxLength={120} placeholder="예: BPM 매칭 연습" required value={title} onChange={(event) => setTitle(event.target.value)} disabled={isPending} />
+        <label htmlFor={`${fieldsId}-module-title`} className={FIELD_LABEL_CLASS}>모듈 제목</label>
+        <Input ref={titleRef} id={`${fieldsId}-module-title`} name="title" type="text" maxLength={120} placeholder="예: BPM 매칭 연습" required value={title} onChange={(event) => setTitle(event.target.value)} disabled={isPending} />
       </div>
       {lessonGroup && partners.length > 0 ? (
-        <label htmlFor="module-also-group" className="flex min-h-11 w-full items-center gap-2 text-ui text-secondary-foreground md:min-h-7">
+        <label htmlFor={`${fieldsId}-module-also-group`} className="flex min-h-11 w-full items-center gap-2 text-ui text-secondary-foreground md:min-h-7">
           <input
-            id="module-also-group"
+            id={`${fieldsId}-module-also-group`}
             type="checkbox"
             checked={alsoGroup}
             onChange={(event) => setAlsoGroup(event.target.checked)}
@@ -279,6 +284,7 @@ function AddLessonForm({
   lessonGroup: OverviewLessonGroup | null;
   onClose: () => void;
 }) {
+  const fieldsId = useId();
   const [scheduledAt, setScheduledAt] = useState("");
   // 그룹 멤버에게도 같은 시각 레슨(캔버스 UxReview1120Lessons ⑥, 기본 끔). 그룹은 서버가 이 학생의 소속으로 정한다.
   const [withGroup, setWithGroup] = useState(false);
@@ -315,8 +321,8 @@ function AddLessonForm({
       }}
     >
       <div className="flex min-w-52 flex-1 flex-col gap-1">
-        <label htmlFor="lesson-scheduled-at" className={FIELD_LABEL_CLASS}>레슨 날짜와 시간</label>
-        <Input ref={inputRef} id="lesson-scheduled-at" name="scheduledAt" type="datetime-local" className="font-mono" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} disabled={isPending} />
+        <label htmlFor={`${fieldsId}-lesson-scheduled-at`} className={FIELD_LABEL_CLASS}>레슨 날짜와 시간</label>
+        <Input ref={inputRef} id={`${fieldsId}-lesson-scheduled-at`} name="scheduledAt" type="datetime-local" className="font-mono" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} disabled={isPending} />
       </div>
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="h-11 rounded-touch md:h-9 md:rounded-md" onClick={onClose} disabled={isPending}>닫기</Button>
@@ -325,9 +331,9 @@ function AddLessonForm({
         </Button>
       </div>
       {lessonGroup && partners.length > 0 ? (
-        <label htmlFor="lesson-with-group" className="flex min-h-11 w-full items-center gap-2 text-ui text-secondary-foreground md:min-h-7">
+        <label htmlFor={`${fieldsId}-lesson-with-group`} className="flex min-h-11 w-full items-center gap-2 text-ui text-secondary-foreground md:min-h-7">
           <input
-            id="lesson-with-group"
+            id={`${fieldsId}-lesson-with-group`}
             type="checkbox"
             name={LESSON_WITH_GROUP_FIELD}
             value="1"
@@ -379,6 +385,7 @@ export function OverviewTab({
   lessons,
   connectedLessons: dbConnectedLessons = NO_CONNECTED_LESSONS,
   subscribedLessons,
+  readSubscribedLessons,
   calendarFeedIssuedAt = null,
   account = { kind: "active" },
   guideAccess,
@@ -389,11 +396,27 @@ export function OverviewTab({
   lessonNoteIds,
   lessonGroup = null,
 }: OverviewTabProps) {
-  const searchParams = useSearchParams();
+  const searchParams = useTabSearchParams();
+  const overviewId = useId();
   const rowEditing = searchParams?.get("edit") === "1";
   const rowIconClass = cn(ROW_ICON_BUTTON_CLASS, !rowEditing && "max-md:hidden");
   const [openedAt] = useState(() => Date.now());
   const [lateLessons, setLateLessons] = useState<ConnectedLesson[]>(NO_CONNECTED_LESSONS);
+  const [subscriptionPending, loadSubscription] = useTransition();
+  const [subscriptionStatus, setSubscriptionStatus] = useState<"empty" | "error" | null>(null);
+  const readSubscription = () => {
+    if (!readSubscribedLessons) return;
+    setSubscriptionStatus(null);
+    loadSubscription(async () => {
+      try {
+        const lessons = await readSubscribedLessons();
+        setLateLessons(lessons);
+        if (lessons.length === 0) setSubscriptionStatus("empty");
+      } catch {
+        setSubscriptionStatus("error");
+      }
+    });
+  };
   useEffect(() => {
     if (!subscribedLessons) return;
     let cancelled = false;
@@ -480,8 +503,17 @@ export function OverviewTab({
       {/* 레슨 일정 → 커리큘럼(두 폭 모두 같은 순서라 문서 순서가 화면 순서다). */}
       <LessonColumn>
         {/* 레슨 일정 */}
-        <LedgerSection labelledBy="lessons-heading">
-          <LessonsHeader scheduleHref={scheduleHref} />
+        <LedgerSection labelledBy={`${overviewId}-lessons-heading`}>
+          <LessonsHeader id={`${overviewId}-lessons-heading`} scheduleHref={scheduleHref} />
+          {readSubscribedLessons ? (
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <Button type="button" variant="outline" size="sm" disabled={subscriptionPending} onClick={readSubscription}>
+                {subscriptionPending ? "외부 일정 확인 중…" : "외부 구독 일정 불러오기"}
+              </Button>
+              {subscriptionStatus === "empty" ? <p role="status" className="text-ui text-secondary-foreground">표시할 외부 일정이 없습니다.</p> : null}
+              {subscriptionStatus === "error" ? <p role="alert" className="text-ui text-destructive">외부 일정을 확인하지 못했습니다.</p> : null}
+            </div>
+          ) : null}
           {orderedLessons.length === 0 ? (
             <LedgerEmptyRow>등록된 레슨이 없습니다.</LedgerEmptyRow>
           ) : (
@@ -554,19 +586,19 @@ export function OverviewTab({
               lessonGroup={lessonGroup}
               onClose={() => {
                 setAddingLesson(false);
-                focusAfterClose("lesson-add-trigger");
+                focusAfterClose(`${overviewId}-lesson-add-trigger`);
               }}
             />
           ) : (
-            <AddLessonButton onAdd={() => setAddingLesson(true)} />
+            <AddLessonButton id={`${overviewId}-lesson-add-trigger`} onAdd={() => setAddingLesson(true)} />
           )}
         </LedgerSection>
 
         {/* 커리큘럼(숨김 스위치가 켜졌을 때만) */}
         {showCurriculum ? (
-          <LedgerSection labelledBy="curriculum-heading">
+          <LedgerSection labelledBy={`${overviewId}-curriculum-heading`}>
             <LedgerSectionHeader
-              id="curriculum-heading"
+              id={`${overviewId}-curriculum-heading`}
               title="커리큘럼"
               count={modules.length > 0 ? `${completedCount} / ${modules.length}` : undefined}
             />
@@ -642,11 +674,11 @@ export function OverviewTab({
               lessonGroup={lessonGroup}
               onClose={() => {
                 setAddingModule(false);
-                focusAfterClose("module-add-trigger");
+                focusAfterClose(`${overviewId}-module-add-trigger`);
               }}
             />
           ) : (
-            <button id="module-add-trigger" type="button" className={LEDGER_ADD_ROW_CLASS} onClick={() => setAddingModule(true)}>
+            <button id={`${overviewId}-module-add-trigger`} type="button" className={LEDGER_ADD_ROW_CLASS} onClick={() => setAddingModule(true)}>
               <Plus className="size-4 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
               모듈 추가
             </button>
@@ -658,7 +690,7 @@ export function OverviewTab({
       {/* 계정: 상태 줄을 먼저 모으고(order 1·2) 조작은 버튼 순서대로(order 3·4) 둔다. DOM은 조작마다 자기 상태 줄과 붙어 있다.
           수강 종료는 안내 문구 아래 구분선 뒤(order 6, 캔버스 StudentArchive ①), 가입 전 학생의 삭제·이유 안내는 그 아래 맨 끝(order 7, 5번). */}
       <AccountColumn>
-        <StudentAccountSection>
+        <StudentAccountSection headingId={`${overviewId}-account-heading`}>
           <CalendarFeedControl
             studentId={studentId}
             issuedAt={calendarFeedIssuedAt}
@@ -695,8 +727,8 @@ export function OverviewTab({
 
         {/* 가이드: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
         {guideAccess ? (
-          <LedgerSection labelledBy="guide-access-heading">
-            <LedgerSectionHeader id="guide-access-heading" title="가이드" />
+          <LedgerSection labelledBy={`${overviewId}-guide-access-heading`}>
+            <LedgerSectionHeader id={`${overviewId}-guide-access-heading`} title="가이드" />
             <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
           </LedgerSection>
         ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
 import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret } from "@/components/admin/OneTimeSecret";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -24,7 +25,7 @@ export function StudentPasswordResetControl({
   statusClassName?: string;
   actionsClassName?: string;
 }) {
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useTabTransientState<string>();
   const [isChangePending, setIsChangePending] = useState(changePending);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();

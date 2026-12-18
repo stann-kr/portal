@@ -108,6 +108,7 @@ const ALL_TYPES: ReadonlySet<UnifiedItemType> = new Set(UNIFIED_ITEM_TYPES);
 
 interface UnifiedCalendarProps extends UnifiedItemChangeHandlers {
   isActive?: boolean;
+  retainPreview?: boolean;
   items: UnifiedItem[];
   /** 일별 보기와 공유하는 KST 날짜. */
   selectedDate?: string | null;
@@ -300,6 +301,7 @@ function nearestScroller(element: HTMLElement): HTMLElement {
 
 export function UnifiedCalendar({
   isActive = true,
+  retainPreview = false,
   items,
   selectedDate,
   onSelectedDateChange,
@@ -926,7 +928,7 @@ export function UnifiedCalendar({
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
         item={selectedItem}
-        open={panelOpen && isActive}
+        open={panelOpen && (isActive || retainPreview)}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}
         returnTo={returnTo}

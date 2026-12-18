@@ -22,7 +22,7 @@ export type NoteReferenceSummary = {
   createdAt: Date;
 };
 
-export type NoteReferenceSnapshot = NoteReferenceSummary & { contentHtml: string; updatedAt: Date };
+export type NoteReferenceSnapshot = NoteReferenceSummary & { contentHtml: string; updatedAt: Date; studentId: string };
 export type NoteReferenceEditorSeed = NoteReferenceSnapshot & { version: number };
 export type NoteReferenceCursor = { createdAt: number; id: string };
 export type NoteReferencePage = { rows: NoteReferenceSummary[]; next: NoteReferenceCursor | null };
@@ -127,8 +127,8 @@ export async function readNoteReference(
 ): Promise<NoteReferenceResult<NoteReferenceSnapshot>> {
   const result = await readScopedNote(source, noteId, false);
   if (result.status !== "ok") return result;
-  const { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } = result.data;
-  return { status: "ok", data: { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml } };
+  const { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml } = result.data;
+  return { status: "ok", data: { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml } };
 }
 
 /** 편집 진입은 이전 저장본을 신뢰하지 않고 현재 범위와 쓰기 권한을 다시 확인한다. */
@@ -165,6 +165,6 @@ async function readScopedNote(
   if (!note) return DENIED;
   const access = await readNoteAccess(scope.context, scope.actor, note);
   if (!access || (requireWrite && access !== "write")) return DENIED;
-  const { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml, version } = note;
-  return { status: "ok", data: { id, title, studentName, noteDate, createdAt, updatedAt, contentHtml, version } };
+  const { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml, version } = note;
+  return { status: "ok", data: { id, title, studentId, studentName, noteDate, createdAt, updatedAt, contentHtml, version } };
 }

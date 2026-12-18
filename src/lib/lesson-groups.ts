@@ -5,7 +5,7 @@
  * 수강 종료한 학생은 그룹 자리(lesson_group_members)를 그대로 두지만 멤버 목록·인원·그룹 레슨 만들기·옮기기에서는 빠진다
  * (2026-11-18 사용자 결정). 복원하면 다시 멤버로 보인다.
  */
-import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbContext } from "@/db/client";
 import { lessonGroupMembers, lessonGroups, lessons, privateNotes, profiles } from "@/db/schema";
 import {
@@ -97,6 +97,7 @@ export async function readStudentHomeLessonGroup(
   context: DbContext,
   studentId: string,
   from: Date,
+  to?: Date,
 ): Promise<StudentHomeLessonGroup | null> {
   const group = await readStudentLessonGroup(context, studentId);
   if (!group) return null;
@@ -104,7 +105,7 @@ export async function readStudentHomeLessonGroup(
   const rows = await asDocumentReadDb(context)
     .select({ studentId: lessons.studentId, scheduledAt: lessons.scheduledAt })
     .from(lessons)
-    .where(and(inArray(lessons.studentId, memberIds), gte(lessons.scheduledAt, from)));
+    .where(and(inArray(lessons.studentId, memberIds), gte(lessons.scheduledAt, from), to ? lte(lessons.scheduledAt, to) : undefined));
   const startsByMember = new Map<string, number[]>(memberIds.map((id) => [id, []]));
   for (const row of rows) startsByMember.get(row.studentId)?.push(row.scheduledAt.getTime());
   return {

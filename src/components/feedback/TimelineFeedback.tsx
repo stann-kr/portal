@@ -25,6 +25,7 @@ import {
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { CREATION_OPERATION_FIELD, createCreationOperationId, parseCreationOperationId } from "@/lib/creation-operation";
 import { useFeedbackMarks } from "./useFeedbackMarks";
@@ -110,6 +111,20 @@ function FeedbackForm({
   allowTimeMarker: boolean;
   overall: boolean;
 }) {
+  const formId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const currentWork = useTabLocation()?.isCurrent;
+  const focusFeedback = (trigger: HTMLButtonElement) => {
+    requestAnimationFrame(() => {
+      const field = inputRef.current;
+      if (!field || field.closest("[hidden], [inert]")) return;
+      if (!currentWork || currentWork() || field.ownerDocument.activeElement === trigger) field.focus();
+    });
+  };
+  const timeId = `${formId}-time`;
+  const contentId = `${formId}-content`;
+  const timeHelpId = `${formId}-time-help`;
+  const errorId = `${formId}-error`;
   const [timeMarker, setTimeMarker] = useState("");
   const [positionError, setPositionError] = useState<string | null>(null);
   const [readingPosition, setReadingPosition] = useState(false);
@@ -165,7 +180,7 @@ function FeedbackForm({
   };
 
   // 듣다가 멈춘 위치를 직접 옮겨 적지 않도록 현재 재생 위치로 시점을 채운다.
-  const fillCurrentPosition = async () => {
+  const fillCurrentPosition = async (trigger: HTMLButtonElement) => {
     if (!readPlaybackPosition) return;
     setPositionError(null);
     setReadingPosition(true);
@@ -178,7 +193,7 @@ function FeedbackForm({
       const marker = formatTimestamp(Math.floor(seconds));
       setTimeMarker(marker);
       saveDraft({ timeMarker: marker, content });
-      document.getElementById("feedback-content")?.focus();
+      focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 시점을 직접 입력해 주세요.");
     } finally {
@@ -191,7 +206,7 @@ function FeedbackForm({
     const marker = parseMarker(timeMarker);
     return marker && marker.end === null ? marker.start : null;
   })();
-  const fillRangeEnd = async () => {
+  const fillRangeEnd = async (trigger: HTMLButtonElement) => {
     if (!readPlaybackPosition || rangeStart === null) return;
     setPositionError(null);
     setReadingPosition(true);
@@ -209,7 +224,7 @@ function FeedbackForm({
       const marker = `${formatTimestamp(rangeStart)}${TIME_RANGE_SEPARATOR}${formatTimestamp(end)}`;
       setTimeMarker(marker);
       saveDraft({ timeMarker: marker, content });
-      document.getElementById("feedback-content")?.focus();
+      focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 끝 시점을 직접 입력해 주세요.");
     } finally {
@@ -251,12 +266,12 @@ function FeedbackForm({
     return () => window.removeEventListener("keydown", handle);
   }, [canMark]);
 
-  const pickMark = (seconds: number) => {
+  const pickMark = (seconds: number, trigger: HTMLButtonElement) => {
     const marker = formatTimestamp(seconds);
     setTimeMarker(marker);
     saveDraft({ timeMarker: marker, content });
     onSeek?.(seconds);
-    document.getElementById("feedback-content")?.focus();
+    focusFeedback(trigger);
   };
 
   return (
@@ -283,14 +298,14 @@ function FeedbackForm({
       <div className={allowTimeMarker ? "grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"}>
         {allowTimeMarker ? <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="feedback-time-marker" className="whitespace-nowrap text-xs text-muted-foreground">
+            <label htmlFor={timeId} className="whitespace-nowrap text-xs text-muted-foreground">
               재생 시점 (선택)
             </label>
             {readPlaybackPosition ? (
               <span className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={fillCurrentPosition}
+                  onClick={(event) => void fillCurrentPosition(event.currentTarget)}
                   disabled={!draft.loaded || isPending || readingPosition}
                   className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
                 >
@@ -299,7 +314,7 @@ function FeedbackForm({
                 {rangeStart !== null ? (
                   <button
                     type="button"
-                    onClick={fillRangeEnd}
+                    onClick={(event) => void fillRangeEnd(event.currentTarget)}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
                     className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
@@ -311,7 +326,7 @@ function FeedbackForm({
             ) : null}
           </div>
           <Input
-            id="feedback-time-marker"
+            id={timeId}
             name="timeMarker"
             type="text"
             placeholder="MM:SS"
@@ -328,15 +343,16 @@ function FeedbackForm({
             pattern="\s*[0-9]+(:[0-5][0-9])?(\s*(~|-)\s*[0-9]+(:[0-5][0-9])?)?\s*"
             title="예: 01:30 (분:초), 구간은 01:30~02:10. 비우면 전체 피드백"
             disabled={!draft.loaded || isPending}
-            aria-describedby={showResult && state.error ? "feedback-error feedback-time-help" : "feedback-time-help"}
+            aria-describedby={showResult && state.error ? `${errorId} ${timeHelpId}` : timeHelpId}
           />
         </div> : <input type="hidden" name="timeMarker" value="" />}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="feedback-content" className={overall ? "sr-only" : "text-xs text-muted-foreground"}>
+          <label htmlFor={contentId} className={overall ? "sr-only" : "text-xs text-muted-foreground"}>
             {overall ? "과제 전체에 남길 피드백" : "피드백 내용"}
           </label>
           <Input
-            id="feedback-content"
+            id={contentId}
+            ref={inputRef}
             name="content"
             type="text"
             maxLength={FEEDBACK_CONTENT_MAX_LENGTH}
@@ -348,7 +364,7 @@ function FeedbackForm({
             }}
             required
             disabled={!draft.loaded || isPending}
-            aria-describedby={showResult && state.error ? "feedback-error" : undefined}
+            aria-describedby={showResult && state.error ? errorId : undefined}
           />
         </div>
         <Button type="submit" size="touch" disabled={!draft.loaded || !draft.canSubmit || isPending || !operationId} className="sm:h-11 md:h-9 md:rounded-md md:text-ui">
@@ -370,7 +386,7 @@ function FeedbackForm({
                 <li key={seconds} className="inline-flex items-center rounded-sm bg-accent text-accent-foreground">
                   <button
                     type="button"
-                    onClick={() => pickMark(seconds)}
+                    onClick={(event) => pickMark(seconds, event.currentTarget)}
                     aria-label={`${formatTimestamp(seconds)} 시점으로 피드백 쓰기`}
                     className="inline-flex h-8 items-center px-2 font-mono touch:min-h-11 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
@@ -392,12 +408,12 @@ function FeedbackForm({
         </div>
       ) : null}
       {overall ? null : (
-        <p id="feedback-time-help" className="text-xs text-muted-foreground">
+        <p id={timeHelpId} className="text-xs text-muted-foreground">
           {allowTimeMarker ? "재생 시점을 비우면 과제 전체에 대한 피드백으로 남습니다. 01:20~01:45처럼 구간도 적을 수 있습니다." : "글 제출에는 전체 피드백으로 남깁니다."}
         </p>
       )}
       {positionError ? <p role="alert" className="text-xs text-destructive">{positionError}</p> : null}
-      {showResult && state.error && <p id="feedback-error" role="alert" className="text-xs text-destructive">{state.error}</p>}
+      {showResult && state.error && <p id={errorId} role="alert" className="text-xs text-destructive">{state.error}</p>}
       {showResult && state.success && <p role="status" className="text-xs text-success">피드백을 추가했습니다.</p>}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} />
     </form>

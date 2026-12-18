@@ -1,3 +1,8 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
+import { getRequestNow } from "@/lib/request-time";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { adminReturnLabel } from "@/components/student-portal/SubmissionLayout";
 /**
  * @file src/app/(app)/dashboard/student/assignments/[id]/page.tsx
@@ -33,7 +38,7 @@ export default async function AssignmentDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string; from?: string }>;
+  searchParams: Promise<{ returnTo?: string; from?: string; student?: string }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
@@ -48,10 +53,12 @@ export default async function AssignmentDetailPage({
 
   // 다른 학생의 과제와 없는 과제를 같은 화면으로 처리해 존재 여부를 드러내지 않는다.
   // 권한 거부만 없는 과제로 바꾼다. DB 일시 오류까지 "찾을 수 없습니다"로 보이면 다시 시도할 길이 없다.
-  const assignment = await missingWhenAccessDenied(getAssignmentById(assignmentId));
-  if (!assignment) {
+  const assignment = await missingWhenAccessDenied(getAssignmentById(assignmentId, query.student));
+  const student = isAdmin && assignment ? await getStudentById(assignment.studentId) : null;
+  if (!assignment || (isAdminWorkspaceEnabled(session.user.role) && !student)) {
     return (
       <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+        <WorkRouteUnavailable />
         <div className="flex max-w-[880px] flex-col items-start gap-2 md:mx-auto">
           <p className="text-body text-secondary-foreground">과제를 찾을 수 없습니다.</p>
           <Link
@@ -65,9 +72,8 @@ export default async function AssignmentDetailPage({
     );
   }
 
-  const [fb, student, pendingQueue] = await Promise.all([
+  const [fb, pendingQueue] = await Promise.all([
     getFeedbacksByAssignment(assignmentId),
-    isAdmin ? getStudentById(assignment.studentId) : Promise.resolve(null),
     fromWorkQueue ? getPendingFeedbackAssignments().catch(() => null) : Promise.resolve(null),
   ]);
 
@@ -109,19 +115,23 @@ export default async function AssignmentDetailPage({
     ? { href: buildAdminStudentDetailHref(student.id, "assignments"), label: getUnifiedItemSpaceLabel(student) }
     : undefined;
 
+  const title = describeAssignmentSubmission({ mediaUrl: assignment.mediaUrl, taskTitle: task?.title });
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+      pathname={`/dashboard/student/assignments/${encodeURIComponent(assignmentId)}`} params={query}
+      studentId={assignment.studentId} title={student ? `${getUnifiedItemSpaceLabel(student)} · ${title}` : title} skeleton="assignment" readAt={getRequestNow()}>
     <AssignmentDetailClient
       key={assignmentId}
       assignmentId={assignmentId}
       actorId={session.user.id}
       mediaUrl={assignment.mediaUrl}
-      textHtml={assignment.textHtml}
+      textHtml={assignment.textHtml ? sanitizeHtml(assignment.textHtml) : null}
       savedAt={assignment.updatedAt ?? assignment.submittedAt}
       analysis={task?.submissionFormat === "ANALYSIS" ? parseStoredMixAnalysis(assignment.analysisJson) : null}
       task={task ? {
         id: task.id,
         title: task.title,
-        descriptionHtml: task.descriptionHtml,
+        descriptionHtml: sanitizeHtml(task.descriptionHtml),
         formatLabel: ASSIGNMENT_FORMAT_LABELS[task.submissionFormat],
         dueLabel,
         late: isLateSubmission(task.dueAt, assignment.submittedAt),
@@ -130,7 +140,7 @@ export default async function AssignmentDetailPage({
       reviewedAt={assignment.reviewedAt}
       isAdmin={isAdmin}
       deleteReturnTo={!isAdmin && assignment.studentId === session.user.id ? returnTo : undefined}
-      title={describeAssignmentSubmission({ mediaUrl: assignment.mediaUrl, taskTitle: task?.title })}
+      title={title}
       submittedLabel={submittedLabel}
       submittedLabelShort={submittedLabelShort}
       // 위치 표시는 계층(학생: 과제 목록), 위쪽 막대의 뒤로는 들어온 화면(returnTo)이다.
@@ -139,5 +149,6 @@ export default async function AssignmentDetailPage({
       spaceLink={spaceLink}
       queueNext={queueNext}
     />
+    </WorkPage>
   );
 }

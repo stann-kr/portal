@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useCallback, useId, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 import { MemoDayNotes } from "./MemoDayNotes";
@@ -51,6 +52,10 @@ export function DatedInstructorMemos({
   /** 레슨이 있던(있을) 날짜 키, 최근 몇 개. */
   lessonDates: string[];
 }) {
+  const tab = useTabLocation();
+  const id = useId();
+  const headingId = `${id}-heading`;
+  const dateId = tab ? `${id}-date` : "dated-memo-date";
   const [date, setDate] = useState(initialDate);
   const [memo, setMemo] = useState<InstructorMemoSnapshot | null>(initialMemo);
   const [list, setList] = useState(initialList);
@@ -89,8 +94,8 @@ export function DatedInstructorMemos({
   const quickDates = [...new Set([today, ...lessonDates])].sort((left, right) => (left < right ? 1 : -1));
 
   return (
-    <section id="dated-instructor-memos" aria-labelledby="dated-memo-heading" className="@container mt-8 flex max-w-[880px] flex-col gap-3">
-      <h2 id="dated-memo-heading" className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
+    <section id={tab ? undefined : "dated-instructor-memos"} data-work-anchor="dated-instructor-memos" aria-labelledby={headingId} className="@container mt-8 flex max-w-[880px] flex-col gap-3">
+      <h2 id={headingId} className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
         <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
         날짜별 메모
         <span className="font-normal text-muted-foreground">· 나만 보기</span>
@@ -104,7 +109,7 @@ export function DatedInstructorMemos({
           <label className="inline-flex items-center">
             <span className="sr-only">메모 날짜</span>
             <input
-              id="dated-memo-date"
+              id={dateId}
               type="date"
               value={date}
               onChange={(event) => open(event.target.value)}

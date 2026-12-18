@@ -1,3 +1,4 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 수강 종료한 학생의 보기 전용 상세(캔버스 UxReview1120Policies ⑩, 2026-11-20 사용자 결정).
  * '수강 종료한 학생' 목록의 이름에서 온다. 노트·과제·Q&A·디깅을 복원하지 않고 읽기만 하고, 고치기·추가·삭제는 없다.
@@ -34,13 +35,14 @@ export const metadata = { title: "수강 종료한 학생" };
 const PLAYLIST_PROVIDER_LABEL = { beatport: "Beatport", soundcloud: "SoundCloud" } as const;
 
 /** 디깅 탭(보기 전용): Stann의 디깅 피드백, 플레이리스트, 트랙 보드. */
-function DiggingRecords({ record }: { record: ArchivedDiggingRecord }) {
+function DiggingRecords({ record, studentId }: { record: ArchivedDiggingRecord; studentId: string }) {
+  const playlistHeading = `archived-playlists-heading-${studentId}`;
   return (
     <div className="flex flex-col gap-8 pt-4">
       <DiggingFeedbackList feedbacks={record.feedbacks} />
       {record.playlists.length > 0 ? (
-        <section aria-labelledby="archived-playlists-heading" className="flex flex-col gap-2">
-          <h2 id="archived-playlists-heading" className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
+        <section aria-labelledby={playlistHeading} className="flex flex-col gap-2">
+          <h2 id={playlistHeading} className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
           <ul className="flex flex-col">
             {record.playlists.map((playlist) => (
               <li key={playlist.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 even:bg-row">
@@ -143,7 +145,8 @@ export default async function ArchivedStudentDetailPage({
   if (session.user.role !== "admin") redirect("/dashboard/student");
 
   const { id: studentId } = await params;
-  const { tab } = await searchParams;
+  const query = await searchParams;
+  const { tab } = query;
   const activeTab = resolveArchivedRecordTab(tab);
   const records = await loadArchivedStudentRecords(studentId, activeTab);
   if (!records) {
@@ -157,6 +160,9 @@ export default async function ArchivedStudentDetailPage({
   const emptyText = TABS.find((item) => item.key === activeTab)?.empty ?? "";
 
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+      pathname={`/dashboard/admin/students/archived/${encodeURIComponent(studentId)}`} params={query}
+      title={student.name} skeleton="archived-detail" readAt={now.getTime()}>
     <ArchivedDetailLayout
       activeTab={activeTab}
       student={student}
@@ -167,7 +173,7 @@ export default async function ArchivedStudentDetailPage({
         records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (
           <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
         ) : (
-          <DiggingRecords record={records.rows} />
+          <DiggingRecords record={records.rows} studentId={student.id} />
         )
       ) : records.rows.length === 0 ? (
         <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
@@ -204,5 +210,6 @@ export default async function ArchivedStudentDetailPage({
         </ul>
       )}
     </ArchivedDetailLayout>
+    </WorkPage>
   );
 }

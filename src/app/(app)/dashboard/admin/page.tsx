@@ -1,3 +1,7 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
+import { getAllStudentsItemsWindow } from "@/lib/unified-items-query";
+import { getRequestNow } from "@/lib/request-time";
 /**
  * @file src/app/(app)/dashboard/admin/page.tsx
  * @description 관리자 원페이지 포탈. RSC 데이터 프리패치 셸.
@@ -11,6 +15,7 @@ import { getLessonGroups } from "@/lib/actions/lessonGroups";
 import {
   getUnifiedItemsForAllStudents,
   getUnifiedItemsForStudent,
+  getWorkScheduleForStudent,
   type AllStudentsUnifiedItems,
 } from "@/lib/actions/unifiedItems";
 import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-schedule-scope";
@@ -45,10 +50,11 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
   const legacyRedirect = legacyRedirectTarget({ role: "admin", pathname: "/dashboard/admin", search: portalSearchString(params) });
   if (legacyRedirect) redirect(legacyRedirect);
   const initialLocation = resolvePortalLocation("admin", params);
+  const workEnabled = isAdminWorkspaceEnabled(session.user.role);
 
   // 바깥 iCal 구독(느릴 수 있는 HTTP)의 다음 레슨은 학생 목록과 같이 시작하되 기다리지 않는다.
   // 첫 화면은 DB 데이터로 그리고, 받은 뒤 업무함·학생 목록에 합친다(AdminPortalClient lateRoster).
-  const subscribedNextLessons = getSubscribedNextLessons().catch(() => ({} as Record<string, Date>));
+  const subscribedNextLessons = workEnabled ? undefined : getSubscribedNextLessons().catch(() => ({} as Record<string, Date>));
   // 학생 목록 먼저 패치(DB만)
   const students = await getStudentRosterStats({ subscribed: false });
   // 일정의 학생 선택: `?student=<id>` 딥링크는 그 학생, 없거나 `all`이면 전체 학생(기본).
@@ -60,39 +66,47 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
   const loadCalendar = initialLocation.section === "schedule";
 
   // 병렬 데이터 패치
-  const referenceTime = new Date();
+  const referenceTime = new Date(getRequestNow());
+  const deepLink = resolvePortalDeepLink(params);
+  const window = workEnabled && loadCalendar ? getAllStudentsItemsWindow(
+    deepLink.date ? new Date(`${deepLink.date}T12:00:00+09:00`) : referenceTime,
+  ) : null;
+  const range = window ? { start: window.start.toISOString(), end: window.end.toISOString() } : undefined;
   // 업무함 "오늘 레슨"은 KST 하루 전체를 본다(이미 시작한 수업·같은 날 두 번째 수업도 넣는다, 캔버스 Simplify1216 ②).
   // 일정·학생 구역으로 열어도 업무함으로 바로 옮겨 갈 수 있게 함께 읽는다(구역 이동은 서버를 다시 부르지 않는다).
   const today = kstDayRange(referenceTime);
+  const showQueue = !workEnabled || initialLocation.section === "work";
   const [initialCalendar, qnaThreads, pendingAssignments, todayLessons, dayNotes, diggingWaiting, lessonGroups, archivedStudentCount, mentions, mentionTotal] = await Promise.all([
     !loadCalendar
       ? Promise.resolve(null)
       : initialStudentId === ALL_STUDENTS_SCOPE
-        ? getUnifiedItemsForAllStudents().then((result: AllStudentsUnifiedItems) => ({ items: result.items, window: result }))
+        ? getUnifiedItemsForAllStudents(range).then((result: AllStudentsUnifiedItems) => ({ items: result.items, window: result }))
         : initialStudentId
-          ? getUnifiedItemsForStudent(initialStudentId).then((items) => ({ items, window: null }))
+          ? workEnabled
+            ? getWorkScheduleForStudent(initialStudentId, range).then((result) => ({ items: result.items, window: result }))
+            : getUnifiedItemsForStudent(initialStudentId).then((items) => ({ items, window: null }))
           : Promise.resolve({ items: [], window: null }),
     // 업무함 질문은 답변을 기다리는(OPEN) 것만, 수강 중인 학생 것만(수강 종료한 학생의 질문은 Q&A 게시판에 그대로 남는다).
-    getOpenQnaThreadsForWorkQueue().then((threads) => {
+    !showQueue ? Promise.resolve([]) : getOpenQnaThreadsForWorkQueue().then((threads) => {
       const enrolled = new Set(students.map((student) => student.id));
       return threads.filter((thread) => enrolled.has(thread.studentId));
     }),
-    getPendingFeedbackAssignments(),
-    getLessonsInRange(today).catch(() => []),
+    showQueue ? getPendingFeedbackAssignments() : Promise.resolve([]),
+    showQueue ? getLessonsInRange(today).catch(() => []) : Promise.resolve([]),
     // "수업 열기"가 열거나 고르는 그날 개인·그룹 노트.
-    getDayLessonNotes(today).catch(() => []),
+    showQueue ? getDayLessonNotes(today).catch(() => []) : Promise.resolve([]),
     // 업무함 "디깅": 피드백 전 디깅한 날. 읽지 못해도 업무함은 그대로 연다.
-    getAdminDiggingWaiting().catch(() => ({ days: [], total: 0 })),
+    showQueue ? getAdminDiggingWaiting().catch(() => ({ days: [], total: 0 })) : Promise.resolve(undefined),
     getLessonGroups(),
     getArchivedStudentCount(),
     // 업무함 "멘션" 줄: 아직 열지 않은, Stann을 부른 커뮤니티 글·댓글(최근 20건)과 전체 수.
-    getMyUnreadMentions(),
-    countMyUnreadMentions().catch(() => 0),
+    showQueue ? getMyUnreadMentions() : Promise.resolve([]),
+    showQueue ? countMyUnreadMentions().catch(() => 0) : Promise.resolve(0),
   ]);
   // iCal 구독 일정이 DB 다음 레슨보다 이르면 바꾼다. 기다리지 않는 promise로 넘겨 화면이 뜬 뒤 합친다.
   // 실패하면 DB 데이터 그대로 둔다. 오늘 안에 들어온 구독 일정은 업무함이 오늘 레슨에 더한다.
-  const lateRoster: Promise<AdminLateRoster> = subscribedNextLessons
-    .then((subscribed) => {
+  const lateRoster: Promise<AdminLateRoster> | undefined = subscribedNextLessons
+    ?.then((subscribed) => {
       const merged = withConnectedNextLessons(students, new Map(Object.entries(subscribed)));
       const nextLessonDates: Record<string, Date> = {};
       merged.forEach((student, index) => {
@@ -104,11 +118,16 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
     })
     .catch(() => ({ nextLessonDates: {} }));
   // 학생 일정 딥링크(?student=&date=&item=, 학생이 옮긴 레슨 알림): 그 날짜로 가서 그 학생 목록에 있는 항목이면 상세를 연다.
-  const calendarDeepLink = initialCalendar && initialStudentId && initialStudentId !== ALL_STUDENTS_SCOPE
-    ? resolveStudentDeepLink(resolvePortalDeepLink(params), { taskIds: [], items: initialCalendar.items, keyOf: getUnifiedItemKey })
+  const calendarDeepLink = initialCalendar && initialStudentId && (workEnabled || initialStudentId !== ALL_STUDENTS_SCOPE)
+    ? resolveStudentDeepLink(deepLink, { taskIds: [], items: initialCalendar.items, keyOf: getUnifiedItemKey })
     : null;
 
+  const titles = { work: "업무함", students: "학생", schedule: "일정" } as const;
+  const skeletons = { work: "work-queue", students: "students", schedule: "calendar-admin" } as const;
   return (
+    <WorkPage feature="admin" role={session.user.role} actorId={adminId} pathname="/dashboard/admin" params={params}
+      activeStudentIds={students.map((student) => student.id)}
+      title={titles[initialLocation.section]} skeleton={skeletons[initialLocation.section]} readAt={referenceTime.getTime()}>
     <AdminPortalClient
       initialLocation={initialLocation}
       initialStudentId={initialStudentId}
@@ -133,5 +152,6 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       lateRoster={lateRoster}
       referenceTime={referenceTime}
     />
+    </WorkPage>
   );
 }

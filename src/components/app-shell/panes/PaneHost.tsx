@@ -55,7 +55,7 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
   return result.status === "ok" ? { kind: "read", snapshot: result.data } : { kind: result.status };
 }
 
-export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, workTabSlot, pathname = "", onCompactReference, onFoldSidebar, children }: {
+export function PaneHost({ className, fallback, enabled, actorId, noteEditingEnabled, workTabsEnabled, workSplitEnabled, workDocumentsEnabled, workMemosEnabled, adminWorkspaceEnabled, workTabSlot, pathname = "", search = "", onCompactReference, onFoldSidebar, children }: {
   className: string;
   fallback?: ReactNode;
   enabled: boolean;
@@ -65,6 +65,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   workSplitEnabled?: boolean;
   workDocumentsEnabled?: boolean;
   workMemosEnabled?: boolean;
+  adminWorkspaceEnabled?: boolean;
+  search?: string;
   workTabSlot?: HTMLDivElement | null;
   pathname?: string;
   onCompactReference?: (back: (() => void) | null) => void;
@@ -173,10 +175,12 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   const referenceNoteId = referenceSource && "noteId" in referenceSource ? referenceSource.noteId : null;
   const ownsReference = (tab?: WorkTab<WorkRoute>) => Boolean(referenceNoteId && tab?.resource === `note:${referenceNoteId}`);
   const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
+  const preserveRevoked = useRef<(tab: WorkTab<WorkRoute>) => void>(() => {});
   const workspace = useWorkspace({
     enabled: Boolean(enabled && workTabsEnabled), splitEnabled: workSplitEnabled, actorId, pathname, afterComposition, secondaryId: editingId,
-    documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled,
+    documentsEnabled: workDocumentsEnabled, memosEnabled: workMemosEnabled, adminEnabled: adminWorkspaceEnabled, search,
     canPark: (tab) => canPark.current(tab),
+    preserveRevoked: (tab) => preserveRevoked.current(tab),
     composing: () => composing.current,
     ownsReference: (tab) => Boolean(referenceNoteId && (
       ownsReference(tab) || tab === undefined && noteIdFromPath(pathname) === referenceNoteId
@@ -200,7 +204,10 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
       (retainingReference && (request.intent === "traverse" || request.intent === "popstate")),
   } : undefined);
   const register = navigation.register;
-  useLayoutEffect(() => { canPark.current = (tab) => !ownsReference(tab) && navigation.canPark(tab.id); });
+  useLayoutEffect(() => {
+    canPark.current = (tab) => !ownsReference(tab) && navigation.canPark(tab.id);
+    preserveRevoked.current = (tab) => navigation.preserveRevoked(tab.id, ownsReference(tab));
+  });
   const primaryGuards = useMemo(() => enabled ? { side: "primary" as PaneSide, register } : null, [enabled, register]);
   const referenceGuards = useMemo(() => enabled ? { side: "reference" as PaneSide, register } : null, [enabled, register]);
   const liveAttached = Boolean(editing && (
@@ -346,8 +353,8 @@ export function PaneHost({ className, fallback, enabled, actorId, noteEditingEna
   }, [afterComposition, attachedMemo, memo]);
   const controls = useMemo(
     () => enabled ? { activeOwner, memoOwner, recovery, split: split || workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount,
-      workReferences: workDocumentsEnabled, workMemos: workMemosEnabled, openWorkBeside } : null,
-    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount, workDocumentsEnabled, workMemosEnabled, openWorkBeside],
+      workReferences: workDocumentsEnabled, workMemos: workMemosEnabled, workBesideEnabled: workSplitEnabled, openWorkBeside } : null,
+    [enabled, activeOwner, memoOwner, recovery, split, workSplit, referenceVisible, open, openMemo, bindMemo, dismissRecovery, focusMemo, update, unmount, workDocumentsEnabled, workMemosEnabled, workSplitEnabled, openWorkBeside],
   );
 
   const showPrimary = useCallback(() => {

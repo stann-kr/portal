@@ -17,11 +17,20 @@ const launchers = [
   { title: "새 노트", href: "/dashboard/admin/notes/new" },
   { title: "새 게시물", href: "/community/new" },
   { title: "메모", href: "/dashboard/admin/memos" },
+  { title: "전체 노트", href: "/dashboard/admin/notes" },
+  { title: "업무함", href: "/dashboard/admin" },
+  { title: "학생", href: "/dashboard/admin?section=students" },
+  { title: "수강 종료 학생", href: "/dashboard/admin/students/archived" },
+  { title: "과제", href: "/dashboard/admin/assignments" },
+  { title: "디깅", href: "/dashboard/admin/digging" },
+  { title: "일정", href: "/dashboard/admin?section=schedule" },
+  { title: "운영 도구", href: "/dashboard/admin/operations" },
+  { title: "초안", href: "/dashboard/drafts" },
 ];
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
+export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit }: {
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -34,6 +43,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   splitEnabled: boolean;
   documentsEnabled?: boolean;
   memosEnabled?: boolean;
+  adminEnabled?: boolean;
   beside: (id: string) => void;
   swap: () => void;
   stopSplit: () => void;
@@ -92,6 +102,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
       const item = tabs[index + offset];
       return item && Boolean(item.pinned) === Boolean(tab.pinned) ? item.id : null;
     };
+    const closeable = !(tab.resource === "admin:work" && tabs.length === 1);
     const left = peer(-1);
     const right = peer(1);
     const position = pair?.[0] === tab.id ? "왼쪽" : pair?.[1] === tab.id ? "오른쪽" : null;
@@ -127,7 +138,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
                 <Menu.Item className={menuItem} onSelect={stopSplit}>한 화면으로</Menu.Item>
               </> : null}
               <Menu.Item className={menuItem} onSelect={() => pin(tab.id)}>{tab.pinned ? "고정 해제" : "고정"}</Menu.Item>
-              {tab.pinned ? <Menu.Item className={menuItem} onSelect={() => { if (mobile) setListOpen(false); close(tab.id, true); }}>고정 해제 후 닫기</Menu.Item> : null}
+              {tab.pinned && closeable ? <Menu.Item className={menuItem} onSelect={() => { if (mobile) setListOpen(false); close(tab.id, true); }}>고정 해제 후 닫기</Menu.Item> : null}
               <Menu.Item className={menuItem} disabled={!left} onSelect={() => { if (left) move(tab.id, left); }}>왼쪽으로 이동</Menu.Item>
               <Menu.Item className={menuItem} disabled={!right} onSelect={() => { if (right) move(tab.id, right); }}>오른쪽으로 이동</Menu.Item>
               {tab.id === active ? <>
@@ -137,7 +148,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>
-        {!tab.pinned ? <button type="button" aria-label={`${tab.title} 탭 닫기`} className={cn(iconKey, "work-tab-close-key")}
+        {!tab.pinned && closeable ? <button type="button" aria-label={`${tab.title} 탭 닫기`} className={cn(iconKey, "work-tab-close-key")}
           onClick={() => { if (mobile) setListOpen(false); close(tab.id); }}>
           <X className="size-4" aria-hidden="true" />
         </button> : null}
@@ -171,7 +182,7 @@ export function WorkTabBar({ tabs, active, select, close, notice, id, mobileSlot
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
   const shortcuts = launchers.filter(({ title, href }) => {
-    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled });
+    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
     return resource && matches(title) && !tabs.some((tab) => tab.resource === resource);
   });
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];

@@ -1,3 +1,6 @@
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
+import { renderStudentHubContent } from "../../../StudentHubContent";
 /**
  * 관리자 학생 스페이스의 canonical 노트 목록(AdminStudentNotes 보드). 학생 상세의 노트 탭이 이 화면으로 온다.
  * 머리는 다른 탭과 같은 학생 상세 머리(학생 바꾸기·새 노트·과제 내기·탭, 캔버스 AdminUx1123 ②)를 쓰고,
@@ -45,7 +48,8 @@ export default async function AdminStudentNotesPage({
 
   const listPath = `/dashboard/admin/students/${studentId}/notes`;
   const composerPath = `${listPath}/new`;
-  const query = getNoteSearchQuery((await searchParams).q);
+  const paramsQuery = await searchParams;
+  const query = getNoteSearchQuery(paramsQuery.q);
   const returnTo = query ? `${listPath}?q=${encodeURIComponent(query)}` : listPath;
   const now = getRequestNow();
   // 개인 노트와 그 학생이 지금 속한 그룹의 그룹 노트를 함께 보이고, 그룹이 있으면 범위 보기를 둔다.
@@ -72,7 +76,7 @@ export default async function AdminStudentNotesPage({
   const name = student.displayName?.trim() || student.email;
   const timelineHref = buildNotesLessonsTimelineHref({ role: "admin", studentId });
   const trashHref = `/dashboard/notes/trash?studentId=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`;
-  return (
+  const body = (
     <StudentDetailLayout
       topBar={
         <>
@@ -117,4 +121,9 @@ export default async function AdminStudentNotesPage({
       </StudentNotesTab>
     </StudentDetailLayout>
   );
+  if (!isAdminWorkspaceEnabled(session.user.role)) return body;
+  return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
+    pathname={listPath} params={paramsQuery} title={`${name} · 노트`} skeleton="student-notes" readAt={now}>
+    {await renderStudentHubContent(body, switcherGroups)}
+  </WorkPage>;
 }

@@ -30,7 +30,7 @@ export default async function NoteSnapshotPage({ params, searchParams }: {
   const title = result.data.title || "지난 노트";
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`${pathname}/snapshot`}
-      title={title} skeleton="note" readAt={getRequestNow()} params={query}>
+      title={title} studentId={result.data.studentId} skeleton="note" readAt={getRequestNow()} params={query}>
       <div className="mx-auto min-w-0 max-w-4xl px-5 py-6">
         <NoteReferencePane snapshot={result.data} editHref={`${pathname}?${edit}`} />
       </div>
