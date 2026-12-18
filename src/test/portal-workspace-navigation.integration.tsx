@@ -6,7 +6,8 @@ import {
   renderToString, browser, AdminPortalClient, navigationProgress, AppSidebar, routerReplacements,
   routerPushes, settle, render, button, press, bindPortalMocks, portalMocks,
 } from "./portal-interaction-fixture";
-import { restoredWorkspaceFixture } from "./portal-workspace-fixture";
+import { restoredWorkspaceFixture, preserveWorkspaceLocation } from "./portal-workspace-fixture";
+import { installWorkDragGeometry, workPointer } from "./work-tab-drag-fixture";
 
 let { lastWorkQueueProps } = portalMocks;
 bindPortalMocks({
@@ -19,8 +20,7 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
   const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
-  const old = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", old));
+  preserveWorkspaceLocation(context);
   const guide = "/dashboard/guide/p1", post = "/community/p1", thread = "/dashboard/qna/q1", next = "/community/p2";
   const actorId = "navigation-policy-admin";
   let dirty = false, maySave = false;
@@ -252,8 +252,7 @@ test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문�
 
 test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을 유지한다", async (context) => {
   const { StandaloneWorkHomeContext } = await import("@/components/app-shell/tabs/RouteEntry");
-  const old = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", old));
+  preserveWorkspaceLocation(context);
   browser.history.replaceState(null, "", "/dashboard/admin");
   await render(context, <><navigationProgress.NavigationProgress /><StandaloneWorkHomeContext.Provider value={true}>
     <AdminPortalClient
@@ -272,13 +271,12 @@ test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을
 
 test("한 작업의 선택기·고정·닫기는 기존 계정 메뉴에서 접근하고 작업 막대는 숨긴다", async (context) => {
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const old = browser.location.href;
+  preserveWorkspaceLocation(context);
   const channel = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
   // Like the theme-menu harness, model a browser without cross-tab theme
   // broadcasting so Node does not retain the module's page-lifetime channel.
   Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: undefined });
   context.after(() => {
-    browser.history.replaceState(null, "", old);
     if (channel) Object.defineProperty(globalThis, "BroadcastChannel", channel);
     else Reflect.deleteProperty(globalThis, "BroadcastChannel");
   });
@@ -437,8 +435,10 @@ test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·
   assert.equal(browser.document.querySelector(".work-tab-route:not([hidden])"), null);
 });
 
+const dragPointer = (type: Parameters<typeof workPointer>[2], x: number, y: number) =>
+  act(async () => workPointer(browser, browser, type, x, y));
+
 test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·해제·취소 중 입력과 탭을 보존한다", async (context) => {
-  const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
   const guide = "/dashboard/guide/p1", post = "/community/p1", note = "/dashboard/notes/n1";
   const fixture = await restoredWorkspaceFixture(context, [guide, post, note], 2);
   context.after(installWorkDragGeometry(browser));
@@ -465,13 +465,13 @@ test("작업 탭 포인터 끌기는 5px에서 시작하고 칸 배치·교체·
     const rect = element.getBoundingClientRect();
     const x = rect.left + 10, y = rect.top + 10;
     await act(async () => workPointer(browser, element, "pointerdown", x, y));
-    await act(async () => workPointer(browser, browser, "pointermove", x + 3, y));
+    await dragPointer("pointermove", x + 3, y);
     assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
-    await act(async () => workPointer(browser, browser, "pointermove", x + 5, y));
+    await dragPointer("pointermove", x + 5, y);
     assert.ok(browser.document.querySelector("[data-work-drag-ghost]"));
   };
-  const hover = async (x: number, y: number) => act(async () => workPointer(browser, browser, "pointermove", x, y));
-  const drop = async (x: number, y: number) => act(async () => workPointer(browser, browser, "pointerup", x, y));
+  const hover = async (x: number, y: number) => dragPointer("pointermove", x, y);
+  const drop = async (x: number, y: number) => dragPointer("pointerup", x, y);
   const visiblePair = () => Array.from(browser.document.querySelectorAll(".work-tab-screen:not([hidden])")).map((el) => [el.getAttribute("aria-label"), el.getAttribute("data-work-position")] as const);
   const count = () => browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length;
   const before = routerReplacements.length;
@@ -584,7 +584,6 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
   const { WorkTabDrag } = await import("@/components/app-shell/tabs/WorkTabDrag");
   const { registerTab, workDropLayout, workDropReason } = await import("@/components/app-shell/tabs/tab-state");
   type Tabs<T> = import("@/components/app-shell/tabs/tab-state").Tabs<T>;
-  const { installWorkDragGeometry, workPointer } = await import("./work-tab-drag-fixture");
   context.after(installWorkDragGeometry(browser));
   const single = registerTab<number>({ tabs: [], active: null, visit: 0 },
     { id: "work-1", resource: "note:a", href: "/dashboard/notes/a", title: "노트 A", entry: 1 });
@@ -609,7 +608,7 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
     assert.ok(source instanceof browser.HTMLElement);
     const rect = source.getBoundingClientRect();
     await act(async () => workPointer(browser, source, "pointerdown", rect.left + 8, rect.top + 8));
-    await act(async () => workPointer(browser, browser, "pointermove", 740, 500));
+    await dragPointer("pointermove", 740, 500);
     assert.ok(browser.document.querySelector("[data-work-drag-ghost]"));
   };
   const syntheticClick = async () => {
@@ -628,7 +627,7 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
   assert.equal(Boolean(browser.document.querySelector("[data-work-drag-ghost]")), false);
   assert.equal(await syntheticClick(), false);
   assert.equal(clicks, 1);
-  await act(async () => workPointer(browser, browser, "pointerup", 740, 500));
+  await dragPointer("pointerup", 740, 500);
   await act(async () => { await new Promise<void>((resolve) => browser.requestAnimationFrame(() => resolve())); });
   assert.equal(await syntheticClick(), false);
   assert.equal(clicks, 2);
@@ -637,15 +636,15 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
   await begin();
   assert.deepEqual(zones(), ["center"]);
   assert.equal(browser.document.querySelector("[data-work-drop-preview]")?.getAttribute("data-work-drop-preview"), "center");
-  await act(async () => workPointer(browser, browser, "pointermove", 240, 500));
+  await dragPointer("pointermove", 240, 500);
   assert.deepEqual(zones(), ["center"]);
   assert.equal(Boolean(browser.document.querySelector("[data-work-drop-preview]")), false);
   assert.match(browser.document.querySelector("[data-work-drop-reason]")?.textContent ?? "", /두 노트/u);
-  await act(async () => workPointer(browser, browser, "pointerup", 240, 500));
+  await dragPointer("pointerup", 240, 500);
   assert.deepEqual(drops, []);
 
   await begin();
-  await act(async () => workPointer(browser, browser, "pointercancel", 740, 500));
+  await dragPointer("pointercancel", 740, 500);
   assert.equal(await syntheticClick(), false);
   assert.equal(clicks, 3);
   await begin();
@@ -660,6 +659,6 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
   assert.deepEqual(zones(), []);
   assert.equal(await syntheticClick(), false);
   assert.equal(clicks, 5);
-  await act(async () => workPointer(browser, browser, "pointerup", 740, 500));
+  await dragPointer("pointerup", 740, 500);
   assert.deepEqual(drops, []);
 });

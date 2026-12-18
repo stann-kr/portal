@@ -124,8 +124,10 @@ test("조회 전에는 접근 가능한 상태 한 개만 두고 실제 컨트�
   }
 });
 
+const skeletonCss = readFileSync(join(root, "src/components/ui/skeleton.css"), "utf8");
+
 test("스켈레톤 움직임: 왼쪽→오른쪽 1.4초 빛 띠, 앱 안 이동은 기다림 없이 120ms 또렷해짐(첫 진입은 바로), 움직임 줄이기에서는 정지", () => {
-  const css = readFileSync(join(root, "src/components/ui/skeleton.css"), "utf8");
+  const css = skeletonCss;
   assert.match(css, /animation:\s*skeleton-sweep 1\.4s ease-in-out infinite/u);
   assert.match(css, /@keyframes skeleton-sweep\s*\{\s*from \{ background-position: -100% 0; \}\s*to \{ background-position: 200% 0; \}/u);
   assert.match(css, /html\[data-client-nav\] \.skeleton-region \{\s*animation:\s*skeleton-appear 120ms ease-out both;/u);
@@ -139,6 +141,12 @@ test("스켈레톤 움직임: 왼쪽→오른쪽 1.4초 빛 띠, 앱 안 이동�
   assert.match(css, /:root:not\(\[data-theme="light"\]\)\s*\{\s*--color-skeleton: #22211e;/u);
   assert.match(css, /:root\[data-theme="dark"\]\s*\{\s*--color-skeleton: #22211e;/u);
   assert.match(readFileSync(join(root, "src/app/globals.css"), "utf8"), /@import "\.\.\/components\/ui\/skeleton\.css";/u);
+});
+
+test("다크 스켈레톤 빛 띠는 어두운 막대 위에서 보이는 진하기다", () => {
+  const darkShines = [...skeletonCss.matchAll(/--color-skeleton: #22211e;\s*--color-skeleton-shine: rgb\(255 255 255 \/ ([\d.]+)\)/g)].map((match) => Number(match[1]));
+  assert.equal(darkShines.length, 2);
+  for (const alpha of darkShines) assert.ok(alpha >= 0.12, `빛 띠 ${alpha}`);
 });
 
 test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 않고 서버 쿠키 선호를 스켈레톤과 공유한다", () => {

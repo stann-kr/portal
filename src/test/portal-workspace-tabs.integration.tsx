@@ -8,6 +8,7 @@ import {
   AssignmentDetailClient, AppSidebar, routerReplacements, routerPushes, routerRefreshes, settle, render,
   button, press, fill, bindPortalMocks, portalMocks,
 } from "./portal-interaction-fixture";
+import { preserveWorkspaceLocation } from "./portal-workspace-fixture";
 
 let {
   issueFeedUrl, loadAllStudentsCalendar,
@@ -257,8 +258,7 @@ test("일반 분할은 초점 칸만 교체하고 좁아져도 상대 작업과 
 test("빈 작업 막대를 그리지 않고 정원 초과 뒤 탭을 닫으면 대기 중 화면을 연다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const previous = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", previous));
+  preserveWorkspaceLocation(context);
   function screen(pathname: string, index?: number) {
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled actorId="capacity-admin" pathname={pathname}>
       {index === undefined ? <h1>업무함</h1> : <RouteEntry route={{ kind: "page", pathname, title: `작업 ${index}`, actorId: "capacity-admin", readAt: 1, skeleton: "post", body: <h1>{`본문 ${index}`}</h1> }} />}
@@ -295,8 +295,7 @@ test("숨은 새 노트의 첫 저장은 그 탭만 정식 ID로 맞추고 같�
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
-  const previous = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", previous));
+  preserveWorkspaceLocation(context);
   const compose = "/dashboard/admin/students/student-a/notes/new";
   const guide = "/dashboard/guide";
   const note = "/dashboard/notes/derived-note";
@@ -337,8 +336,7 @@ test("숨은 새 노트의 첫 저장은 그 탭만 정식 ID로 맞추고 같�
 test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 않는다", async (context) => {
   const { MobileTopBar } = await import("@/components/app-shell/AppSidebar");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const previous = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", previous));
+  preserveWorkspaceLocation(context);
   const pathname = "/community/header-post";
   browser.history.replaceState(null, "", pathname);
   let renders = 0;
@@ -356,8 +354,7 @@ test("작업 본문의 모바일 머리줄 등록은 셸을 반복 갱신하지 
 test("실제 새 노트 폼의 모바일 조작을 올려도 편집 본문을 다시 마운트하지 않는다", async (context) => {
   const { NoteFullForm } = await import("@/components/notes/NoteFullForm");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   const pathname = "/dashboard/admin/students/student-header/notes/new";
   browser.history.replaceState(null, "", pathname);
   const actorId = "admin-new-header";
@@ -382,8 +379,7 @@ test("작업 탭에서 주 노트를 닫아도 남은 노트를 선택하지 않
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   function Lesson() {
     return <p>{useTabLocation()?.noteLesson?.selected ? "주 수업" : "별도 노트"}</p>;
   }
@@ -422,8 +418,7 @@ test("작업 탭에서 주 노트를 닫아도 남은 노트를 선택하지 않
 test("같은 학생의 하루 메모에서 날짜를 바꾸면 작업 제목과 브라우저 제목도 바뀐다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   function screen(date: string) {
     const pathname = `/dashboard/admin/memos/day/2026-12-${date}/student-a`;
     browser.history.replaceState(null, "", pathname);
@@ -445,8 +440,7 @@ test("같은 학생의 하루 메모에서 날짜를 바꾸면 작업 제목과 
 test("개인 또는 기본 날짜 요청은 그룹·다른 날짜 새 노트에 인용을 전달하지 않는다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   const compose = "/dashboard/admin/students/student-a/notes/new";
   const guide = "/dashboard/guide";
   function screen(pathname: string, title: string, body: React.ReactNode) {
@@ -482,8 +476,7 @@ test("개인 또는 기본 날짜 요청은 그룹·다른 날짜 새 노트에 
 test("승격된 지난 노트가 권한 확인용 출발값을 떼고 같은 탭에 정식 주소를 남긴다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   const destination = "/dashboard/notes/validated-target";
   const snapshot = destination + "/snapshot";
   const source = "fromStudent=student-a&fromGroup=group-a";
@@ -514,8 +507,7 @@ test("다른 칸에서 완료한 새 게시물은 작성 폼을 내리고 그 �
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   const compose = "/community/new", guide = "/dashboard/guide", post = "/community/published-post";
   let complete: (() => void) | undefined;
   function Composer() {
@@ -597,8 +589,7 @@ test("열린 일정 패널과 함께 자료를 분할하면 미리보기가 새 
 test("관리자 작업은 같은 경로에서도 업무함·일정을 분리하고 수강 종료한 학생과 그 제출을 내린다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  const oldAddress = preserveWorkspaceLocation(context);
   const actorId = "roster-admin";
   const admin = "/dashboard/admin";
   const student = (id: string) => `${admin}/students/${id}`;
@@ -752,8 +743,7 @@ test("권한이 회수되면 하루 메모와 개인 노트와 새 노트의 원
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   const { usePaneLeaveCheck } = await import("@/components/app-shell/panes/pane-guards");
-  const oldAddress = browser.location.href;
-  context.after(() => browser.history.replaceState(null, "", oldAddress));
+  preserveWorkspaceLocation(context);
   const preserved: string[] = [];
   const saved: string[] = [];
   const routes = [

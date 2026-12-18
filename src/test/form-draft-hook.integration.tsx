@@ -888,20 +888,17 @@ test("구버전 hook은 미래 version canonical을 보존하고 새 입력을 r
   assert.equal(harness.getResult().canSubmit, false);
 });
 
-test("미래 version canonical 잠금은 recovery quota 오류 뒤에도 제출을 막는다", { concurrency: false }, async (context) => {
-  const draftKey = createDocumentDraftKey(
-    "note",
-    "student-1",
-    "note-future-quota-lock",
-  );
-  const futureRaw = JSON.stringify({
-    version: 2,
-    savedAt: Date.now(),
-    data: draft("미래 canonical"),
-  });
+async function futureCanonicalLockFixture(context: TestContext, noteId: string) {
+  const draftKey = createDocumentDraftKey("note", "student-1", noteId);
+  const futureRaw = JSON.stringify({ version: 2, savedAt: Date.now(), data: draft("미래 canonical") });
   const harness = await createDraftHookHarness(context, draftKey, (storage) => {
     storage.setItem(draftKey, futureRaw);
   });
+  return { draftKey, futureRaw, harness };
+}
+
+test("미래 version canonical 잠금은 recovery quota 오류 뒤에도 제출을 막는다", { concurrency: false }, async (context) => {
+  const { draftKey, futureRaw, harness } = await futureCanonicalLockFixture(context, "note-future-quota-lock");
   const storage = harness.browserWindow.localStorage;
   const originalSetItem = storage.setItem.bind(storage);
 
@@ -931,19 +928,7 @@ test("미래 version canonical 잠금은 recovery quota 오류 뒤에도 제출�
 });
 
 test("미래 version canonical 잠금은 recovery 목록 refresh 오류 뒤에도 제출을 막는다", { concurrency: false }, async (context) => {
-  const draftKey = createDocumentDraftKey(
-    "note",
-    "student-1",
-    "note-future-refresh-lock",
-  );
-  const futureRaw = JSON.stringify({
-    version: 2,
-    savedAt: Date.now(),
-    data: draft("미래 canonical"),
-  });
-  const harness = await createDraftHookHarness(context, draftKey, (storage) => {
-    storage.setItem(draftKey, futureRaw);
-  });
+  const { draftKey, futureRaw, harness } = await futureCanonicalLockFixture(context, "note-future-refresh-lock");
   const { browserWindow } = harness;
   const storage = browserWindow.localStorage;
   const originalKey = storage.key.bind(storage);

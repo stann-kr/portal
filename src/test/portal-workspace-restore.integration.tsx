@@ -4,35 +4,15 @@ import React, { act, useEffect } from "react";
 import {
   browser, navigationProgress, routerReplacements, settle, render, press,
 } from "./portal-interaction-fixture";
-import { restoredWorkspaceFixture, chooseRestoredWork } from "./portal-workspace-fixture";
+import { restoredWorkspaceFixture, chooseRestoredWork, preserveWorkspaceSession, installWorkspaceViewport } from "./portal-workspace-fixture";
 
 
 test("새로고침은 경로 descriptor만 복원하고 보이는 분할 상대를 정식 라우트로 확인한다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry, WorkRouteUnavailable } = await import("@/components/app-shell/tabs/RouteEntry");
-  const { bindWorkSessionOwner, saveWorkSession, WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN } = await import("@/components/app-shell/tabs/tab-session");
-  const previous = browser.location.href;
-  const storageKeys = [WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN];
-  const storageValues = [browser.sessionStorage, browser.localStorage].map((storage) => [storage, storageKeys.map((key) => storage.getItem(key))] as const);
-  const timing = Object.getOwnPropertyDescriptor(browser.performance, "getEntriesByType");
-  Object.defineProperty(browser.performance, "getEntriesByType", { configurable: true, value: () => [{ type: "reload" }] });
-  const size = Object.getOwnPropertyDescriptor(browser.HTMLElement.prototype, "clientWidth");
-  const resize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
-  Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1200 });
-  Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
-    constructor(private readonly notify: () => void) {}
-    observe(target: HTMLElement) { if (target.matches(".app-content, .pane-breakpoint")) this.notify(); }
-    disconnect() {}
-  } });
-  context.after(() => {
-    browser.history.replaceState(null, "", previous);
-    for (const [storage, values] of storageValues) for (const [index, key] of storageKeys.entries()) {
-      if (values[index] === null) storage.removeItem(key); else storage.setItem(key, values[index]!);
-    }
-    if (timing) Object.defineProperty(browser.performance, "getEntriesByType", timing); else Reflect.deleteProperty(browser.performance, "getEntriesByType");
-    if (size) Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", size); else Reflect.deleteProperty(browser.HTMLElement.prototype, "clientWidth");
-    if (resize) Object.defineProperty(globalThis, "ResizeObserver", resize); else Reflect.deleteProperty(globalThis, "ResizeObserver");
-  });
+  const { bindWorkSessionOwner, saveWorkSession } = await import("@/components/app-shell/tabs/tab-session");
+  await preserveWorkspaceSession(context, "reload");
+  installWorkspaceViewport(context, 1200);
   const actorId = "restore-admin";
   const post = "/community/active-post", student = "/dashboard/admin/students/active-student?tab=overview", denied = "/dashboard/notes/denied-note";
   bindWorkSessionOwner(actorId, "admin");
@@ -78,19 +58,8 @@ test("새로고침은 경로 descriptor만 복원하고 보이는 분할 상대�
 test("재방문은 체크한 계정에만 선택 제안하며 붙여 넣은 정식 링크를 우선한다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
-  const { bindWorkSessionOwner, saveWorkSession, setResumeEnabled, WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN } = await import("@/components/app-shell/tabs/tab-session");
-  const old = browser.location.href;
-  const keys = [WORK_SESSION_KEY, WORK_OWNER_KEY, WORK_RESUME_KEY, WORK_RESUME_OPT_IN];
-  const values = [browser.sessionStorage, browser.localStorage].map((storage) => [storage, keys.map((key) => storage.getItem(key))] as const);
-  const timing = Object.getOwnPropertyDescriptor(browser.performance, "getEntriesByType");
-  Object.defineProperty(browser.performance, "getEntriesByType", { configurable: true, value: () => [{ type: "navigate" }] });
-  context.after(() => {
-    browser.history.replaceState(null, "", old);
-    for (const [storage, previous] of values) for (const [index, key] of keys.entries()) {
-      if (previous[index] === null) storage.removeItem(key); else storage.setItem(key, previous[index]!);
-    }
-    if (timing) Object.defineProperty(browser.performance, "getEntriesByType", timing); else Reflect.deleteProperty(browser.performance, "getEntriesByType");
-  });
+  const { bindWorkSessionOwner, saveWorkSession, setResumeEnabled } = await import("@/components/app-shell/tabs/tab-session");
+  await preserveWorkspaceSession(context, "navigate");
   const actorId = "recent-admin";
   bindWorkSessionOwner(actorId, "admin");
   setResumeEnabled(actorId, true);
