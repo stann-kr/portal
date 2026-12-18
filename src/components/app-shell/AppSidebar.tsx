@@ -19,6 +19,7 @@ import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
+import type { WorkMenuActions } from "./tabs/WorkTabBar";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
 import { useOptionalPanelPreferences } from "./PanelPreferencesProvider";
@@ -216,6 +217,7 @@ function AccountRow({
   canDeleteAccount,
   variant,
   collapsed = false,
+  workMenu,
 }: {
   role: AppRole;
   displayName: string;
@@ -224,6 +226,7 @@ function AccountRow({
   canDeleteAccount: boolean;
   variant: "desktop" | "drawer";
   collapsed?: boolean;
+  workMenu?: WorkMenuActions | null;
 }) {
   const initial = Array.from(displayName.trim())[0] ?? (role === "admin" ? "S" : "학");
   const isRail = variant === "desktop" && collapsed;
@@ -234,6 +237,7 @@ function AccountRow({
         accountEmail={accountEmail}
         canDeleteAccount={canDeleteAccount}
         isAdmin={role === "admin"}
+        workMenu={workMenu}
         size={variant === "drawer" ? "touch" : isRail ? "rail" : "md"}
         avatarInitial={isRail ? initial : undefined}
         tooltipLabel={isRail ? `${displayName} · 계정 메뉴` : undefined}
@@ -385,6 +389,7 @@ export function AppSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const [workTabSlot, setWorkTabSlot] = useState<HTMLDivElement | null>(null);
+  const [workMenu, setWorkMenu] = useState<WorkMenuActions | null>(null);
   const [topBar] = useState(createTopBarStore);
   const [referenceOverride, setReferenceOverride] = useState<TopBarOverride | null>(null);
   const updateReferenceTopBar = useCallback((back: (() => void) | null) => {
@@ -437,6 +442,7 @@ export function AppSidebar({
           accountEmail={accountEmail}
           canDeleteAccount={canDeleteAccount}
           variant="desktop"
+          workMenu={workMenu}
           collapsed={navRail}
         />
       </DesktopSidebar>
@@ -466,7 +472,7 @@ export function AppSidebar({
               </Dialog.Close>
             </div>
             <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
-            <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" />
+            <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" workMenu={workMenu} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -486,6 +492,7 @@ export function AppSidebar({
         adminWorkspaceEnabled={adminWorkspaceEnabled}
         search={search}
         workTabSlot={workTabSlot}
+        onWorkMenu={setWorkMenu}
         pathname={pathname ?? ""}
         onCompactReference={updateReferenceTopBar}
         onFoldSidebar={navRail ? undefined : toggleNavRail}

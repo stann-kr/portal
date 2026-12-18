@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, sameWorkPath, workDropLayout, workDropReason, workDropZone, workResource, type Tabs } from "./tab-state";
+import { mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, sameWorkPath, tabTraversalIndex, workDropLayout, workDropReason, workDropZone, workResource, type Tabs } from "./tab-state";
 
 test("관리자 작업은 정규 리소스별이고 작성·이력·휴지통·다른 화면은 분리한다", () => {
   assert.equal(workResource("/dashboard/notes/one%2Dtwo/"), "note:one-two");
@@ -154,4 +154,15 @@ test("배치가 달라지는 놓기만 허용하고 단독·두 노트 제한에
   assert.equal(workDropLayout(notes, ["work-1", "work-2"], "work-1", "left", true), null);
   assert.match(workDropReason(notes, ["work-1", "work-2"], "work-1", "left", true), /이미 이 칸/u);
   assert.deepEqual(workDropLayout(notes, ["work-1", "work-2"], "work-1", "right", true), { pair: ["work-2", "work-1"], select: null });
+});
+
+
+test("브라우저 작업 이력은 실제 방문 위치 힌트를 우선하고 가까운 동일 주소로 복귀한다", () => {
+  const tab = { history: { hrefs: ["/a", "/b", "/a", "/c"], index: 1 } };
+  assert.equal(tabTraversalIndex(tab, "/a", 2), 2);
+  assert.equal(tabTraversalIndex(tab, "/a", 0), 0);
+  assert.equal(tabTraversalIndex(tab, "/a", 3), 0);
+  assert.equal(tabTraversalIndex(tab, "/b"), 1);
+  assert.equal(tabTraversalIndex({ history: { hrefs: ["/a", "/b"], index: 0 } }, "/b"), 1);
+  assert.equal(tabTraversalIndex(tab, "/outside"), undefined);
 });

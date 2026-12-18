@@ -8424,9 +8424,11 @@ test("작업 탭에서 주 노트를 닫아도 남은 노트를 선택하지 않
     return <p>{useTabLocation()?.noteLesson?.selected ? "주 수업" : "별도 노트"}</p>;
   }
   const paths = ["first", "second", "third"].map((id) => `/dashboard/admin/students/${id}/notes/new`);
+  let menu: import("@/components/app-shell/tabs/WorkTabBar").WorkMenuActions | null = null;
+  const setMenu = (actions: typeof menu) => { menu = actions; };
   function screen(index: number) {
     const pathname = paths[index]!;
-    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="lesson-admin">
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled pathname={pathname} actorId="lesson-admin" onWorkMenu={setMenu}>
       <RouteEntry route={{ kind: "page", pathname, title: `수업 ${index + 1}`, actorId: "lesson-admin", readAt: 1,
         skeleton: "new-note", body: <Lesson /> }} />
     </PaneHost></>;
@@ -8444,7 +8446,11 @@ test("작업 탭에서 주 노트를 닫아도 남은 노트를 선택하지 않
   assert.equal(lesson(), "별도 노트");
   await press("수업 1 탭 닫기");
   assert.equal(lesson(), "별도 노트");
-  await press("수업 2 탭 닫기");
+  assert.equal(browser.document.querySelector(".work-bar"), null);
+  const getMenu = () => menu;
+  assert.equal(getMenu()?.single?.title, "수업 2");
+  await act(async () => getMenu()?.single?.close());
+  await settle();
   await commit(2);
   assert.equal(lesson(), "주 수업");
 });
@@ -8996,7 +9002,8 @@ test("재방문은 체크한 계정에만 선택 제안하며 붙여 넣은 정�
   await render(context, <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled pathname={pathname} actorId={actorId}>
     <RouteEntry route={{ kind: "page", actorId, pathname, title: "직접 링크", skeleton: "post", readAt: 1, body: <h1>직접 링크 본문</h1> }} />
   </PaneHost></>);
-  assert.ok(browser.document.querySelector('.work-tabs-desktop [title="직접 링크"]'));
+  assert.ok(browser.document.querySelector('.work-tab-screen[data-work-active][aria-label="직접 링크"]'));
+  assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
   assert.equal(browser.document.querySelector('.work-tabs-desktop [title="가이드"]'), null);
   const before = routerReplacements.length;
   await press("이전 작업 탭 1개 다시 열기");
@@ -9033,6 +9040,8 @@ test("그룹으로 첫 저장한 노트는 대표 학생 종료 후에도 그룹
   await act(async () => root.render(screen(roster)));
   await settle();
   assert.ok(browser.document.querySelector('.work-tabs-desktop [title="그룹 작성"]'));
+  assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 2);
+  assert.ok(browser.document.querySelector('.work-tab-screen[data-work-active][aria-label="업무함"]'));
   assert.ok(browser.document.querySelector('.work-tab-screen input[aria-label="그룹 노트 입력"]'));
 });
 
@@ -9151,15 +9160,19 @@ async function restoredWorkspaceFixture(context: TestContext, paths: string[], a
   bindWorkSessionOwner(actorId, "admin");
   if (recent) setResumeEnabled(actorId, true);
   saveWorkSession({ version: 1, actorId, role: "admin", touchedAt: Date.now(), tabs: paths.map((href) => ({ href, pinned: false })), active, pair, ratio: 50 }, actorId, recent);
+  let menu: import("@/components/app-shell/tabs/WorkTabBar").WorkMenuActions | null = null;
+  const setMenu = (actions: typeof menu) => { menu = actions; };
   function screen(href: string, title: string, readAt = 1, activeStudentIds?: string[], standalone = false) {
+    const communityHref = "/community";
     browser.history.replaceState(null, "", href);
     const url = new URL(browser.location.href);
-    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={url.pathname} search={url.search.slice(1)}>
-      {standalone ? <><h1>{title}</h1><a href="/dashboard/admin/memos">메모 열기</a><a data-work-launch="" href="/dashboard/admin">업무함 열기</a></> : <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /><a href="/dashboard/admin/memos">메모 열기</a></> }} />}
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} onWorkMenu={setMenu} pathname={url.pathname} search={url.search.slice(1)}>
+      {standalone ? <><h1>{title}</h1><a href="/dashboard/admin/memos">메모 열기</a><a data-work-launch="" href="/dashboard/admin">업무함 열기</a></> : <RouteEntry route={{ kind: "page", actorId, pathname: url.pathname, search: url.searchParams.toString(), title, skeleton: "post", readAt, activeStudentIds, body: <><h1>{title}</h1><input aria-label="작업 입력" /><a href="/dashboard/admin/memos">메모 열기</a><a href={communityHref}>커뮤니티 열기</a></> }} />}
     </PaneHost></>;
   }
   return {
     screen,
+    menu: () => menu,
     recent: () => JSON.parse(browser.localStorage.getItem(WORK_RESUME_KEY) ?? "null"),
     resize: async (next: number) => { width = next; await act(async () => { for (const notify of observers) notify(); }); await settle(); },
   };
@@ -9243,6 +9256,7 @@ test("재방문 제안을 거절하면 현재 작업을 최근 배치로 저장�
   await settle();
   const buttons = [...browser.document.querySelectorAll("button")].filter((button) => ["이전 작업 탭 1개 다시 열기", "지금은 열지 않기"].includes(button.textContent ?? ""));
   assert.equal(buttons.length, 2);
+  assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
   const hasFocusStyle = buttons.every((button) => button.classList.contains("focus-visible:ring-2"));
   await press("지금은 열지 않기");
   await settle();
@@ -9260,12 +9274,14 @@ test("복원 요청이 출발 업무함으로 돌아와도 최신 명단으로 �
   await settle();
   assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "업무함");
   assert.equal(browser.document.querySelector('.work-tabs-desktop [title="새 노트"]'), null);
-  assert.equal(browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length, 1);
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen").length, 1);
+  assert.equal(browser.document.querySelector(".work-bar"), null);
 });
 
 test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명시적으로 새 작업을 연다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
   const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
   const old = browser.location.href;
@@ -9292,8 +9308,8 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
     </PaneHost></>;
   };
   const root = await render(context, screen(guide, 1));
-  const count = () => browser.document.querySelectorAll('.work-tabs-desktop [data-work-select]').length;
-  const active = () => browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute("data-work-select");
+  const count = () => browser.document.querySelectorAll(".work-tab-screen").length;
+  const active = () => browser.document.querySelector(".work-tab-screen[data-work-active]")?.getAttribute("data-work-surface");
   const click = async (href: string, options: ConstructorParameters<typeof browser.MouseEvent>[1] = {}) => {
     const link = browser.document.querySelector(`.work-tab-screen:not([hidden]) a[href="${href}"]`);
     assert.ok(link instanceof browser.HTMLAnchorElement);
@@ -9306,17 +9322,30 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   await commit(post, 2);
   assert.equal(count(), 1); assert.equal(active(), id);
   assert.deepEqual(mounts, [guide, post]);
-  await press("탭 안 뒤로");
-  assert.equal(routerReplacements.at(-1), guide);
+  assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
+  await act(async () => { assert.equal(deferPaneNavigation("traverse", () => {}, undefined, guide), false); });
   await commit(guide, 3);
   assert.equal(count(), 1); assert.equal(active(), id);
-  await press("탭 안 앞으로");
-  assert.equal(routerReplacements.at(-1), post);
+  await act(async () => { assert.equal(deferPaneNavigation("traverse", () => {}, undefined, post), false); });
   await commit(post, 4);
   assert.equal(count(), 1); assert.equal(active(), id);
+  // Safari without the Navigation API reports the actual destination after traversal.
+  for (const [href, readAt] of [[guide, 5], [post, 6]] as const) {
+    browser.history.replaceState(null, "", href);
+    await act(async () => { deferPaneNavigation("popstate", () => {}); });
+    await commit(href, readAt);
+    assert.equal(count(), 1); assert.equal(active(), id);
+    assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs]"), null);
+  }
   const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
   assert.ok(input instanceof browser.HTMLInputElement); input.value = "보존할 입력";
   dirty = true;
+  let traversed = false;
+  await act(async () => { assert.equal(deferPaneNavigation("traverse", () => { traversed = true; }, undefined, guide), true); });
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /현재 작업 입력/u);
+  await press("취소");
+  assert.equal(traversed, false);
+  assert.equal(input.value, "보존할 입력"); assert.equal(active(), id); assert.equal(count(), 1);
   await click(thread); // ordinary departure is blocked by this tab's unsaved input
   assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /현재 작업 입력/u);
   assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /보관할 수 있으면 이동하고/u);
@@ -9325,16 +9354,19 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   assert.equal(input.value, "보존할 입력"); assert.equal(count(), 1);
   const before = routerReplacements.length;
   await click(thread, { metaKey: true });
+  assert.ok(browser.document.querySelector(".work-bar"));
+  assert.equal((browser.document.querySelector('button[aria-label="탭 안 뒤로"]') as unknown as HTMLButtonElement).disabled, false);
+  assert.equal((browser.document.querySelector('button[aria-label="탭 안 앞으로"]') as unknown as HTMLButtonElement).disabled, true);
   assert.equal(count(), 2); assert.equal(active(), id); assert.equal(routerReplacements.length, before);
   assert.equal(browser.document.querySelector('.work-tab-screen[aria-label="질문"] h1'), null);
   assert.equal(input.value, "보존할 입력");
   await click(next, { ctrlKey: true, shiftKey: true });
   assert.equal(routerPushes.at(-1), next);
-  await commit(next, 5);
+  await commit(next, 7);
   assert.equal(count(), 3); assert.notEqual(active(), id);
   await click(post); // an already open resource selects its original tab without losing input
   assert.equal(routerReplacements.at(-1), post);
-  await commit(post, 6);
+  await commit(post, 8);
   assert.equal(active(), id); assert.equal(count(), 3);
   assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) input'), input);
   assert.equal(input.value, "보존할 입력");
@@ -9344,12 +9376,12 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   maySave = true;
   await click(guide);
   await press("저장하고 이동");
-  await commit(guide, 7);
+  await commit(guide, 9);
   assert.equal(active(), id); assert.equal(count(), 3); assert.ok(saves.length >= 2);
   await press("새 작업 탭");
   await press("커뮤니티 열기");
   assert.equal(routerPushes.at(-1), "/community");
-  await commit("/community", 8);
+  await commit("/community", 10);
   assert.equal(count(), 4);
 });
 
@@ -9368,6 +9400,9 @@ test("분할 비활성 칸의 일반 링크는 그 탭만 교체하고 미지원
   assert.ok(input instanceof browser.HTMLInputElement); input.value = "다른 칸 보존";
   const unsupported = browser.document.createElement("a"); unsupported.href = "/account/password"; unsupported.textContent = "비밀번호 변경";
   source.append(unsupported);
+  const down = new browser.MouseEvent("mousedown", { bubbles: true, cancelable: true, ctrlKey: true });
+  unsupported.dispatchEvent(down);
+  assert.equal(down.defaultPrevented, false);
   const modifier = new browser.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
   await act(async () => unsupported.dispatchEvent(modifier));
   assert.equal(modifier.defaultPrevented, false);
@@ -9414,7 +9449,7 @@ for (const terminal of ["404", "error", "return"] as const) {
     const root = await render(context, screen(note, 1));
     const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
     assert.ok(input instanceof browser.HTMLInputElement);
-    const sourceId = browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute('data-work-select');
+    const sourceId = browser.document.querySelector('.work-tab-screen[data-work-active]')?.getAttribute('data-work-surface');
     await act(async () => guardAppNavigation(missing, () => {}));
     if (terminal !== "return") { await act(async () => root.render(screen(missing, 2))); await settle(); }
     await act(async () => root.render(screen(note, 3))); await settle();
@@ -9476,7 +9511,7 @@ test("문서 작업 스위치 0인 분할에서 일반 노트 링크는 두 문�
   assert.equal(Boolean(browser.document.querySelector('[data-work-split]')), false);
   assert.equal(browser.document.querySelectorAll('.work-tab-screen:not([hidden]) h1').length, 1);
   assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) h1')?.textContent, "둘째 노트");
-  assert.equal(browser.document.querySelector('.work-tabs-desktop [aria-current="page"]')?.getAttribute('data-work-select'), before);
+  assert.equal(browser.document.querySelector('.work-tab-screen[data-work-active]')?.getAttribute('data-work-surface'), before);
   assert.ok(browser.document.querySelector('.work-tab-screen[hidden][aria-label="첫 노트"]'));
 });
 
@@ -9500,10 +9535,62 @@ test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을
   assert.equal(routerPushes.at(-1), "/dashboard/admin?section=schedule");
 });
 
+test("한 작업의 선택기·고정·닫기는 기존 계정 메뉴에서 접근하고 작업 막대는 숨긴다", async (context) => {
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const old = browser.location.href;
+  const channel = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
+  // Like the theme-menu harness, model a browser without cross-tab theme
+  // broadcasting so Node does not retain the module's page-lifetime channel.
+  Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: undefined });
+  context.after(() => {
+    browser.history.replaceState(null, "", old);
+    if (channel) Object.defineProperty(globalThis, "BroadcastChannel", channel);
+    else Reflect.deleteProperty(globalThis, "BroadcastChannel");
+  });
+  const pathname = "/community/one-work", actorId = "single-menu-admin";
+  browser.history.replaceState(null, "", pathname);
+  const screen = (path: string, title: string) => <><navigationProgress.NavigationProgress />
+    <AppSidebar role="admin" displayName="관리자" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
+      workTabsEnabled workDocumentsEnabled workMemosEnabled workSplitEnabled adminWorkspaceEnabled>
+      <RouteEntry route={{ kind: "page", pathname: path, actorId, title, skeleton: "post", readAt: 1, body: <h1>{title}</h1> }} />
+    </AppSidebar></>;
+  const root = await render(context, screen(pathname, "게시물"));
+  const openAccount = async () => {
+    const trigger = browser.document.querySelector('aside button[aria-label="계정 메뉴"]');
+    assert.ok(trigger instanceof browser.HTMLElement);
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    await settle();
+  };
+  const choose = async (title: string) => {
+    const item = [...browser.document.querySelectorAll('[role="menuitem"]')].find(node => node.textContent?.trim() === title);
+    assert.ok(item instanceof browser.HTMLElement, title);
+    await act(async () => item.click());
+    await settle();
+  };
+  assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
+  await openAccount();
+  await choose("새 작업 탭");
+  assert.ok(browser.document.querySelector(".work-picker"));
+  await press("작업 선택 닫기");
+  await openAccount();
+  await choose("현재 작업 고정");
+  await openAccount();
+  assert.ok([...browser.document.querySelectorAll('[role="menuitem"]')].some(node => node.textContent?.trim() === "고정 해제 후 작업 닫기"));
+  await choose("고정 해제 후 작업 닫기");
+  assert.equal(routerReplacements.at(-1), "/dashboard/admin");
+  browser.history.replaceState(null, "", "/dashboard/admin");
+  await act(async () => root.render(screen("/dashboard/admin", "업무함"))); await settle();
+  assert.equal(browser.document.querySelector(".work-tab-screen"), null);
+  assert.equal(browser.document.querySelector(".work-bar, [data-work-tabs], [data-work-mobile-trigger]"), null);
+});
+
 test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·새 열기·마지막 닫기를 처리한다", async (context) => {
   const home = "/dashboard/admin", memo = "/dashboard/admin/memos", unsupported = "/dashboard/settings";
   const fixture = await restoredWorkspaceFixture(context, [memo], 0, null, 1200, true);
-  const assertEmpty = () => {
+  const assertHidden = () => {
     assert.equal(browser.document.querySelector(".work-bar, [data-work-mobile-trigger], [data-work-tabs]"), null);
     assert.equal(browser.document.querySelector('button[aria-label="새 작업 탭"], button[aria-label="전체 작업"]'), null);
     assert.equal(browser.document.querySelector("[data-work-split]"), null);
@@ -9512,27 +9599,54 @@ test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·
   assert.doesNotMatch(first, /data-work-tab-bar|data-work-mobile-trigger|data-work-tabs=/u);
   const root = await render(context, fixture.screen(unsupported, "설정", 1, undefined, true));
   await settle();
-  assertEmpty();
+  assertHidden();
   assert.match(browser.document.body.textContent ?? "", /이전 작업 탭 1개 다시 열기/u);
   await press("지금은 열지 않기");
-  assertEmpty();
+  assertHidden();
   await act(async () => {
     const link = browser.document.querySelector('a[href="/dashboard/admin/memos"]');
     assert.ok(link instanceof browser.HTMLAnchorElement);
     link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
   });
   await settle();
-  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
-  assert.ok(browser.document.querySelector("[data-work-mobile-trigger]"));
-  assert.ok(browser.document.querySelector("[data-work-tabs]"));
-  await chooseRestoredWork("메모판");
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen").length, 1);
+  assertHidden();
+  await act(async () => fixture.menu()?.open());
+  await press("메모판");
   await act(async () => root.render(fixture.screen(memo, "메모", 2))); await settle();
   assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="메모"]'));
-  await press("메모 탭 닫기");
-  assertEmpty();
+  const input = browser.document.querySelector('.work-tab-screen:not([hidden]) input');
+  assert.ok(input instanceof browser.HTMLInputElement);
+  input.focus();
+  input.value = "입력 보존";
+  await act(async () => {
+    const link = browser.document.querySelector('.work-tab-screen:not([hidden]) a[href="/community"]');
+    assert.ok(link instanceof browser.HTMLAnchorElement);
+    const down = new browser.MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, metaKey: true });
+    link.dispatchEvent(down);
+    assert.equal(down.defaultPrevented, true);
+    link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+  });
+  await settle();
+  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
+  assert.ok(browser.document.querySelector("[data-work-tabs]"));
+  assert.ok(browser.document.querySelector("[data-work-mobile-trigger]"));
+  assert.equal(browser.document.activeElement, input);
+  await act(async () => {
+    const close = browser.document.querySelector('.work-bar button[aria-label="커뮤니티 탭 닫기"]');
+    assert.ok(close instanceof browser.HTMLElement); close.focus(); close.click();
+  });
+  await settle();
+  assertHidden();
+  assert.equal(browser.document.querySelector('.work-tab-screen:not([hidden]) input'), input);
+  assert.equal(input.value, "입력 보존");
+  assert.equal(browser.document.activeElement, input.closest(".work-tab-screen"));
+  assert.equal(fixture.menu()?.single?.title, "메모");
+  await act(async () => fixture.menu()?.single?.close()); await settle();
+  assertHidden();
   assert.equal(routerReplacements.at(-1), home);
   await act(async () => root.render(fixture.screen(home, "업무함", 3))); await settle();
-  assertEmpty();
+  assertHidden();
   assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "업무함");
   await act(async () => {
     const link = browser.document.querySelector('.work-tab-route:not([hidden]) a[href="/dashboard/admin/memos"]');
@@ -9541,12 +9655,13 @@ test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·
   });
   await settle();
   await act(async () => root.render(fixture.screen(memo, "메모", 4))); await settle();
-  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
-  assert.ok(browser.document.querySelector("[data-work-tabs]"));
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen").length, 1);
+  assertHidden();
   await act(async () => root.render(fixture.screen(home, "업무함", 5))); await settle();
   await press("메모 탭 닫기");
-  await press("업무함 탭 닫기");
-  assertEmpty();
+  assertHidden();
+  await act(async () => fixture.menu()?.single?.close()); await settle();
+  assertHidden();
   assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "업무함");
 
   // A background launch from the plain inbox also registers that current
@@ -9560,21 +9675,22 @@ test("빈 작업은 막대와 모바일 키 및 sticky 오프셋 없이 복원·
   assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 2);
   assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="업무함"]'));
   await press("메모판 탭 닫기");
-  await press("업무함 탭 닫기");
-  assertEmpty();
+  assertHidden();
+  await act(async () => fixture.menu()?.single?.close()); await settle();
+  assertHidden();
 
   // A background launch outside tab-supported routes must retire the plain
   // inbox presentation even before the new descriptor has fetched its body.
   await act(async () => root.render(fixture.screen(unsupported, "설정", 6, undefined, true))); await settle();
-  assertEmpty();
+  assertHidden();
   await act(async () => {
     const link = browser.document.querySelector('a[href="/dashboard/admin/memos"]');
     assert.ok(link instanceof browser.HTMLAnchorElement);
     link.dispatchEvent(new browser.MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true }));
   });
   await settle();
-  assert.equal(browser.document.querySelectorAll(".work-tabs-desktop [data-work-select]").length, 1);
-  assert.ok(browser.document.querySelector("[data-work-tabs]"));
+  assert.equal(browser.document.querySelectorAll(".work-tab-screen").length, 1);
+  assertHidden();
   await act(async () => {
     const link = browser.document.querySelector('a[data-work-launch][href="/dashboard/admin"]');
     assert.ok(link instanceof browser.HTMLAnchorElement);

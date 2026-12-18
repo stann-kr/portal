@@ -4,7 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { createPortal } from "react-dom";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, MoreHorizontal, Pin, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
 import { WorkTabDrag } from "./WorkTabDrag";
@@ -31,7 +31,15 @@ const launchers = [
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
-export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, keepRecent, onToggleRecent }: {
+/** Access to workspace actions from the existing sidebar menu when the strip is hidden. */
+export type WorkMenuActions = {
+  open: () => void;
+  single?: { title: string; pinned: boolean; pin: () => void; close: () => void };
+};
+
+export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, keepRecent, onToggleRecent }: {
+  showBar: boolean;
+  onWorkMenu?: (actions: WorkMenuActions | null) => void;
   tabs: readonly WorkTabLabel[];
   active: string | null;
   select: (id: string, keyboard: boolean) => void;
@@ -69,20 +77,39 @@ export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, 
   const history = tabs.find((tab) => tab.id === active)?.history;
   useEffect(() => {
     nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active]);
+  }, [active, showBar]);
   useEffect(() => {
     const close = () => { setPicker(null); setListOpen(false); };
     window.addEventListener("portal:work-launch", close);
     return () => window.removeEventListener("portal:work-launch", close);
   }, []);
-  if (!tabs.length) return null;
-
-  const showPicker = (mode: "new" | "beside", trigger?: HTMLElement) => {
+  const showPicker = useCallback((mode: "new" | "beside", trigger?: HTMLElement) => {
     pickerTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setListOpen(false);
     setQuery("");
     setPicker(mode);
-  };
+  }, []);
+  const menuHandlers = useRef({ pin, close });
+  useLayoutEffect(() => { menuHandlers.current = { pin, close }; }, [pin, close]);
+  const singleId = tabs.length === 1 ? tabs[0]?.id : undefined;
+  const singleTitle = tabs.length === 1 ? tabs[0]?.title : undefined;
+  const singlePinned = tabs.length === 1 && Boolean(tabs[0]?.pinned);
+  useLayoutEffect(() => {
+    if (showBar || !onWorkMenu) return;
+    onWorkMenu({
+      open: () => {
+        window.dispatchEvent(new Event("portal:work-launch"));
+        showPicker("new");
+      },
+      single: singleId && singleTitle ? {
+        title: singleTitle, pinned: singlePinned,
+        pin: () => menuHandlers.current.pin(singleId),
+        close: () => menuHandlers.current.close(singleId, singlePinned),
+      } : undefined,
+    });
+    return () => onWorkMenu(null);
+  }, [onWorkMenu, showBar, showPicker, singleId, singlePinned, singleTitle]);
+  if (!showBar && listOpen) setListOpen(false);
   const choose = (run: () => void) => {
     const finish = () => { setPicker(null); run(); };
     if (composing.current) pendingChoice.current = finish;
@@ -192,6 +219,7 @@ export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, 
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (
     <>
+      {showBar ? <>
       <div className="work-bar bg-sidebar" data-work-tab-bar={id}>
         <button type="button" aria-label="탭 안 뒤로" className={iconKey} disabled={!history?.index} onClick={() => travel(-1)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
         <button type="button" aria-label="탭 안 앞으로" className={iconKey} disabled={!history || history.index + 1 >= history.hrefs.length} onClick={() => travel(1)}><ChevronRight className="size-5" aria-hidden="true" /></button>
@@ -209,6 +237,7 @@ export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, 
       <WorkTabDrag owner={id} tabs={tabs} canSplit={splitEnabled && canSplit && active !== null}
         canDrop={canDropTab} dropReason={dropReason} drop={dropTab} move={move} />
       {mobileSlot === undefined ? mobile : mobileSlot ? createPortal(mobile, mobileSlot) : null}
+      </> : null}
       <Dialog.Root open={picker !== null} onOpenChange={(visible) => {
         if (!visible) { pendingChoice.current = null; composing.current = false; setPicker(null); }
       }}>
@@ -217,7 +246,9 @@ export function WorkTabBar({ tabs, active, select, close, id, mobileSlot, pair, 
           <Dialog.Content aria-describedby={undefined} className="work-picker fixed z-50 flex max-h-[75dvh] flex-col gap-2 overflow-auto bg-sidebar p-3 shadow-floating"
             onCloseAutoFocus={(event) => {
               const trigger = pickerTrigger.current;
-              if (trigger?.isConnected) { event.preventDefault(); trigger.focus({ preventScroll: true }); }
+              const target = trigger?.isConnected && trigger.getClientRects().length ? trigger :
+                document.querySelector<HTMLElement>(".work-tab-screen[data-work-active]:not([hidden])") ?? document.getElementById("portal-primary-pane");
+              if (target) { event.preventDefault(); target.focus({ preventScroll: true }); }
             }}>
             <div className="flex items-center justify-between">
               <Dialog.Title className="px-2 font-semibold">{picker === "beside" ? "옆에 열 작업" : "새 작업 탭"}</Dialog.Title>

@@ -131,6 +131,18 @@ export function tabHistory(tab: Pick<WorkTab<unknown>, "history" | "href"> | und
   return { hrefs, index: hrefs.length - 1 };
 }
 
+/** Prefer the browser entry's recorded index, or the closest matching visit. */
+export function tabTraversalIndex(tab: Pick<WorkTab<unknown>, "history">, href: string, hint?: number) {
+  const history = tab.history;
+  if (!history) return undefined;
+  if (hint !== undefined && history.hrefs[hint] === href) return hint;
+  if (history.hrefs[history.index] === href) return history.index;
+  const back = history.index > 0 ? history.hrefs.lastIndexOf(href, history.index - 1) : -1;
+  const forward = history.hrefs.indexOf(href, history.index + 1);
+  if (back < 0) return forward < 0 ? undefined : forward;
+  return forward < 0 || history.index - back <= forward - history.index ? back : forward;
+}
+
 export function pinTab<T>(state: Tabs<T>, id: string): Tabs<T> {
   return { ...state, tabs: state.tabs.map((tab) => tab.id === id ? { ...tab, pinned: !tab.pinned } : tab)
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))) };

@@ -13,8 +13,8 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { deleteNoteReferenceSearch, noteReferenceSearch } from "@/lib/work-note-links";
 import { RouteEntryContext, StandaloneWorkHomeContext, WorkRouteErrorContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
 import { TabLocationContext, useWorkRefresh } from "./tab-location";
-import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
-import { WorkTabBar } from "./WorkTabBar";
+import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, tabTraversalIndex, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
+import { WorkTabBar, type WorkMenuActions } from "./WorkTabBar";
 import { convertLegacyMemoSession, describeWorkSession, loadWorkSession, mergeWorkSession, reloadNavigation, resumeEnabled, saveWorkSession, setResumeEnabled, type WorkSession } from "./tab-session";
 import { restorableWorkRoute } from "./work-route-registry";
 
@@ -28,6 +28,15 @@ type NavigationIntent =
   | { kind: "replace"; id: TabId; source: WorkTab<WorkRoute>["resource"]; bodyVersion: number; resource: WorkTab<WorkRoute>["resource"]; from: string }
   | { kind: "restore"; id: TabId; resource: WorkTab<WorkRoute>["resource"]; from: string }
   | { kind: "beside"; id: TabId; href: string };
+
+const WORK_HISTORY_STATE = "portalWorkHistory";
+type BrowserWorkHistory = { actorId: string | undefined; id: TabId; href: string; index: number };
+
+function browserHistoryIndex(tab: WorkTab<WorkRoute>, href: string, actorId?: string) {
+  const marker = window.history.state?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
+  const hint = marker?.actorId === actorId && marker?.id === tab.id && marker.href === href ? marker.index : undefined;
+  return tabTraversalIndex(tab, href, hint);
+}
 
 const CAPACITY = "열어 둔 작업이 많습니다. 탭을 하나 닫고 다시 열어 주세요.";
 
@@ -98,7 +107,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     focusTarget.current = null;
     return true;
   }, []);
-  const current = useRef({ state, pair, actorId, enabled, onClose, preserveRevoked, canPark });
+  const current = useRef({ state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing });
   const failedGuidePath = useRef<string | null>(null);
   const requested = useRef<string | null>(null);
   const requestedSource = useRef<{ tabId: TabId; path: string } | null>(null);
@@ -123,7 +132,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const surfaceId = useId();
   const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && tab.resource === routeResource) : undefined;
 
-  useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, preserveRevoked, canPark }; }, [state, pair, actorId, enabled, onClose, preserveRevoked, canPark]);
+  useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing }; }, [state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing]);
   useLayoutEffect(() => {
     if (!standaloneHome || state.tabs.length === 0) return;
     const intent = navigationIntent.current;
@@ -133,6 +142,17 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     if (closingPath.current && resourceAt(closingPath.current) === "admin:work") closingPath.current = null;
     setStandaloneHome(false);
   }, [resourceAt, routeResource, standaloneHome, state.tabs.length]);
+  useLayoutEffect(() => {
+    if (!active?.history || state.tabs.length !== 1) return;
+    const href = window.location.pathname + window.location.search + window.location.hash;
+    if (active.href !== href) return;
+    const marker: BrowserWorkHistory = { actorId, id: active.id, href, index: active.history.index };
+    const currentState = window.history.state;
+    if (currentState !== null && typeof currentState !== "object") return;
+    const previous = currentState?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
+    if (previous?.actorId === marker.actorId && previous?.id === marker.id && previous.href === href && previous.index === marker.index) return;
+    window.history.replaceState({ ...currentState, [WORK_HISTORY_STATE]: marker }, "", window.location.href);
+  }, [active, actorId, state.tabs.length]);
   const restore = useCallback((session: WorkSession, resumeFromHome = false, automatic = false) => {
     const items = session.tabs.flatMap(({ href, pinned }) => {
       const route = restorableWorkRoute(href, flags);
@@ -233,7 +253,10 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         const tab = previous.tabs.find((item) => item.id === previous.active);
         if (!tab?.entry || !sameWorkPath(pathname, tab.entry.pathname) || resourceAt(href) !== tab.resource || tab.href === href) return previous;
         const navigation = historyNavigation.current;
-        const index = navigation?.id === tab.id && navigation.href === href ? navigation.index : undefined;
+        const marker = window.history.state?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
+        const markedIndex = marker?.actorId === actorId && marker?.id === tab.id && marker.href === href &&
+          tab.history?.hrefs[marker.index] === href ? marker.index : undefined;
+        const index = markedIndex ?? (navigation?.id === tab.id && navigation.href === href ? navigation.index : undefined);
         return { ...previous, tabs: previous.tabs.map((item) => item === tab ? { ...tab, href, history: tabHistory(tab, href, index) } : item) };
       });
     };
@@ -244,7 +267,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("portal:route-location", sync);
     };
-  }, [enabled, resourceAt]);
+  }, [actorId, enabled, resourceAt]);
 
   const register = useCallback((entry: WorkRoute, token: symbol) => {
     const from = current.current;
@@ -274,9 +297,16 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     const sameAddressRedirect = existing?.entry && entry.readAt > existing.entry.readAt && (changedStudentRoute || departedStudent);
     const redirected = restoring && restoring.resource !== resource && (incoming !== restoring.from || sameAddressRedirect) ? requestedTab || undefined : undefined;
     const replacing = intent?.kind === "replace" ? intent : null;
-    const replacement = replacing && !existing && (resource === replacing.resource || incoming !== replacing.from)
+    const sole = from.state.tabs.length === 1 ? from.state.tabs[0] : undefined;
+    const requestedHref = url.pathname + url.search + url.hash;
+    // A browser without the Navigation API can commit the old address before
+    // the popstate handler. Reuse the sole work only when its body can leave.
+    const historical = !intent && sole?.entry && sole.id === from.state.active &&
+      browserHistoryIndex(sole, requestedHref, from.actorId) !== undefined && !from.composing() && from.canPark(sole) ? sole : undefined;
+    const replacement = !existing ? replacing && (resource === replacing.resource || incoming !== replacing.from)
       ? from.state.tabs.find((tab) => tab.id === replacing.id && tab.resource === replacing.source &&
-        (tab.bodyVersion ?? 0) === replacing.bodyVersion && tab.resource !== resource) : undefined;
+        (tab.bodyVersion ?? 0) === replacing.bodyVersion && tab.resource !== resource)
+      : historical : undefined;
     if (entry.kind === "page" && entry.activeStudentIds && (!enrolled.current || entry.readAt > enrolled.current.readAt)) {
       enrolled.current = { readAt: entry.readAt, ids: new Set(entry.activeStudentIds) };
     }
@@ -368,7 +398,15 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     }
     const title = inaccessible ? UNAVAILABLE : entry.kind === "note" ? entry.data.note.title.trim() || "노트" : entry.kind === "page" ? entry.title : "가이드";
     const history = historyNavigation.current;
-    const historyIndex = history?.id === id && history.href === href ? history.index : undefined;
+    const historicalTab = replacement ?? existing;
+    const marker = window.history.state?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
+    const recordedHistory = historicalTab && !intent && sole?.id === historicalTab.id &&
+      (replacement || marker?.id === historicalTab.id && marker.href === href)
+      ? browserHistoryIndex(historicalTab, href, from.actorId) : undefined;
+    const historyIndex = history?.id === id && history.href === href
+      ? historicalTab && marker?.actorId === from.actorId && marker?.id === id && marker.href === href &&
+        historicalTab.history?.hrefs[marker.index] === href ? marker.index : history.index
+      : recordedHistory;
     const source = requestedSource.current?.path === entry.pathname ? requestedSource.current.tabId : from.state.active;
     requestedSource.current = null;
     setSourcePreview(null);
@@ -714,7 +752,8 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
           const desktop = document.querySelector<HTMLButtonElement>('.work-tabs-desktop [aria-current="page"]') ??
             document.querySelector<HTMLButtonElement>(".work-tabs-desktop [data-work-select]");
           const mobile = document.querySelector<HTMLButtonElement>("[data-work-mobile-trigger]");
-          const target = desktop?.getClientRects().length ? desktop : mobile?.getClientRects().length ? mobile : document.getElementById("portal-primary-pane");
+          const target = desktop?.getClientRects().length ? desktop : mobile?.getClientRects().length ? mobile :
+            document.querySelector<HTMLElement>(".work-tab-screen[data-work-active]:not([hidden])") ?? document.getElementById("portal-primary-pane");
           target?.focus({ preventScroll: true });
         });
         return;
@@ -734,9 +773,27 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       if (!deferPaneNavigation("tab", run, undefined, undefined, tab.id, undefined, ownsReference(tab))) run();
     });
   };
+  const prepareTraversal = (tab: WorkTab<WorkRoute>, href: string, resource: WorkTab<WorkRoute>["resource"]) => {
+    const index = browserHistoryIndex(tab, href, actorId);
+    if (tab.resource !== resource) beginNavigation({ kind: "replace", id: tab.id, source: tab.resource,
+      bodyVersion: tab.bodyVersion ?? 0, resource, from: tab.href });
+    if (index !== undefined) historyNavigation.current = { id: tab.id, href, index };
+  };
   const intercept = (request: PaneLeaveRequest) => {
     if (!enabled) return false;
-    if (request.intent === "popstate") { endNavigation(); return false; }
+    if (request.intent === "popstate") {
+      const href = window.location.pathname + window.location.search + window.location.hash;
+      const resource = resourceAt(href);
+      const currentTab = current.current.state.tabs.length === 1 ? current.current.state.tabs[0] : undefined;
+      if (resource && currentTab?.entry && currentTab.href !== href && currentTab.id === current.current.state.active &&
+          !composing() && current.current.canPark(currentTab)) {
+        if (navigationIntent.current?.kind !== "replace" || navigationIntent.current.resource !== resource) {
+          endNavigation();
+          prepareTraversal(currentTab, href, resource);
+        }
+      } else endNavigation();
+      return false;
+    }
     if (!request.href || (request.intent !== "route" && request.intent !== "notification" && request.intent !== "traverse")) return false;
     const url = new URL(request.href, window.location.href);
     if (url.origin !== window.location.origin) return false;
@@ -752,6 +809,19 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       : resource?.startsWith("student:") && (!sameWorkPath(url.pathname, before.pathname) ||
         ["tab", "memoDate", "compose"].some((key) => url.searchParams.get(key) !== before.searchParams.get(key)));
     if (request.intent === "traverse") {
+      if (resource && active && state.tabs.length === 1) {
+        const href = url.pathname + url.search + url.hash;
+        const run = () => { prepareTraversal(active, href, resource); replayPaneNavigation(request.run); };
+        const guarded = () => (targetChanges || active.resource !== resource) &&
+          deferPaneNavigation("tab", run, undefined, url.href, active.id, undefined, ownsReference(active));
+        if (composing()) {
+          afterComposition(() => { if (!guarded()) run(); });
+          return true;
+        }
+        if (guarded()) return true;
+        prepareTraversal(active, href, resource);
+        return false;
+      }
       return Boolean(targetChanges && active?.resource === resource &&
         deferPaneNavigation("tab", request.run, undefined, url.href, active.id));
     }
@@ -902,7 +972,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     active, state, pair: splitEnabled ? pair : null, splitEnabled: Boolean(splitEnabled), openBeside, dropTab, launchBeside, openWork, travel, parkingOptions, approveParking, recent,
     preferredRatio, setPreferredRatio, loadVisibleRestoredPair, cancelPendingPair, resume, keepRecent, acceptResume, toggleResume, dismissResume,
     restoreReady,
-    hasWorkTabs: enabled && restoreReady && state.tabs.length > 0,
+    showWorkTabs: enabled && restoreReady && state.tabs.length > 1,
     standaloneHome: standaloneHome && routeResource === "admin:work",
     pendingResource: active ? null : routeResource,
     documentsEnabled, memosEnabled, adminEnabled, lessonTab, chooseLesson, promoteNote, finishDraft, updateHref,
@@ -915,7 +985,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     notice: active?.id === draftTargetMismatch
       ? "이 학생의 작성 중인 노트가 있습니다. 탭에서 날짜와 저장 위치를 확인해 주세요."
       : notice,
-    intercept, titleChanged, claimFocus, unavailable, routeError,
+    intercept, supportsWorkLink: (href: string) => enabled && Boolean(resourceAt(href)), titleChanged, claimFocus, unavailable, routeError,
     preserveReference: (request: Pick<PaneLeaveRequest, "intent" | "draftKey">) =>
       (request.intent === "route" || request.intent === "notification" || request.intent === "traverse" || request.intent === "popstate") &&
       Boolean(ownsReference(active)),
@@ -924,8 +994,9 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
 
 type Workspace = ReturnType<typeof useWorkspace>;
 
-export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }: {
+export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit, onWorkMenu }: {
   workspace: Workspace; mobileSlot?: HTMLDivElement | null; canSplit: boolean; onFoldForSplit?: () => void;
+  onWorkMenu?: (actions: WorkMenuActions | null) => void;
 }) {
   if (!workspace.restoreReady) return null;
   return <>
@@ -933,7 +1004,7 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
       <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={workspace.acceptResume}>이전 작업 탭 {workspace.resume.tabs.length}개 다시 열기</button>
       <button type="button" className={cn(KEY_GHOST_CLASS, "min-h-11 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")} onClick={workspace.dismissResume}>지금은 열지 않기</button>
     </div> : null}
-    {workspace.hasWorkTabs ? <WorkTabBar
+    <WorkTabBar showBar={workspace.showWorkTabs} onWorkMenu={onWorkMenu}
       tabs={workspace.state.tabs} active={workspace.active?.id ?? null} id={workspace.surfaceId}
       documentsEnabled={workspace.documentsEnabled} memosEnabled={workspace.memosEnabled} adminEnabled={workspace.adminEnabled}
       select={(id, keyboard) => { workspace.cancelPendingPair(); workspace.select(id, undefined, keyboard); }} close={workspace.close} mobileSlot={mobileSlot}
@@ -943,7 +1014,7 @@ export function WorkspaceBar({ workspace, mobileSlot, canSplit, onFoldForSplit }
       swap={workspace.swap} stopSplit={workspace.stopSplit} pin={workspace.pin} move={workspace.move} travel={workspace.travel}
       open={(href, beside) => beside ? workspace.launchBeside(href, canSplit) : workspace.openWork(href, "foreground")} recent={workspace.recent} onFoldForSplit={onFoldForSplit}
       keepRecent={workspace.keepRecent} onToggleRecent={workspace.toggleResume}
-    /> : null}
+    />
     {workspace.notice ? <p role="status" className="bg-panel px-4 py-2 text-ui">{workspace.notice}</p> : null}
   </>;
 }
@@ -975,6 +1046,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   const currentId = useRef<TabId | undefined>(active);
   const activeVersion = workspace.active?.bodyVersion ?? 0;
   const previousVersion = useRef(activeVersion);
+  const previousBar = useRef(workspace.showWorkTabs);
   const isCurrentSurface = useCallback((id: TabId, pathname: string) =>
     currentId.current === id && sameWorkPath(window.location.pathname, pathname), []);
   const lastFocus = useRef(new Map<TabId, HTMLElement>());
@@ -994,6 +1066,9 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   }, [activePath, activeTitle]);
   const scrolls = useRef(new Map<TabId, { window: number; pane: number }>());
   useLayoutEffect(() => {
+    const sameBody = currentId.current === active && previousVersion.current === activeVersion;
+    const barChanged = previousBar.current !== workspace.showWorkTabs;
+    previousBar.current = workspace.showWorkTabs;
     if (currentId.current === active && previousVersion.current !== activeVersion && active) {
       scrolls.current.delete(active);
       splitScrolls.current.delete(active);
@@ -1006,7 +1081,12 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
     const saved = active ? scrolls.current.get(active) : undefined;
     if (active) {
       if (!pair) {
-        window.scrollTo(0, wasSplit ? splitScrolls.current.get(active) ?? saved?.window ?? 0 : saved?.window ?? 0);
+        let top = wasSplit ? splitScrolls.current.get(active) ?? saved?.window ?? 0 : saved?.window ?? 0;
+        if (sameBody && !wasSplit && barChanged && top > 0) {
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+          if (window.innerWidth >= 48 * rem) top = Math.max(0, top + (workspace.showWorkTabs ? 1 : -1) * 2.75 * rem);
+        }
+        window.scrollTo(0, top);
         primary.current?.scrollTo(0, saved?.pane ?? 0);
       }
       if (claimFocus(active)) {
@@ -1016,7 +1096,7 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
         focus?.focus({ preventScroll: true });
       }
     }
-  }, [active, activeVersion, claimFocus, pair, primary, surfaceId]);
+  }, [active, activeVersion, claimFocus, pair, primary, surfaceId, workspace.showWorkTabs]);
   const rememberFocus = useCallback((id: TabId, element: HTMLElement) => { lastFocus.current.set(id, element); }, []);
   useEffect(() => {
     const ids = new Set(workspace.state.tabs.map((tab) => tab.id));
