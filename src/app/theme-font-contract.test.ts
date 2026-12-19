@@ -46,10 +46,11 @@ test("prefers-color-scheme는 globals.css의 어두운 token 블록 한 곳에�
   assert.equal(css.match(/prefers-color-scheme/g)?.length, 1);
 });
 
-test("입력 영역 글꼴은 별칭(swap)을 쓰고 본문은 block 하나만 선언한다(입력 중 글자 깜빡임 회귀)", () => {
+test("입력 영역 글꼴은 별칭(swap)을 쓰고 본문은 하나만 선언한다(입력 중 글자 깜빡임 회귀)", () => {
   // next/font로 같은 글꼴을 두 번 선언하면 family 이름이 같아 본문까지 swap이 된다. 본문 선언은 하나만 둔다.
   assert.equal(layout.match(/IBM_Plex_Sans_KR\(\{/g)?.length, 1);
-  assert.match(layout, /IBM_Plex_Sans_KR\(\{[^}]*display: "block"/);
+  // 본문 한글은 미리 받지 않고 swap(크기 맞춘 대체 글꼴)이다. 페이지마다 조각 수백 개를 미리 받던 회귀를 막는다(D-02).
+  assert.match(layout, /IBM_Plex_Sans_KR\(\{[^}]*display: "swap",\s*preload: false/);
   assert.match(layout, /<InputFontAlias \/>/);
 
   const inputVariable = css.match(/--font-sans-input:\s*([^;]+);/);
