@@ -64,19 +64,6 @@ export type { StudentRosterStat, StudentWorkCounts } from "@/lib/student-roster"
 // 학생 목록 조회
 // ───────────────────────────────────────────────
 
-/**
- * 전체 학생 수 조회 (대시보드 통계용).
- */
-export async function getStudentCount(): Promise<number> {
-  await requireAdmin();
-  const db = createDb();
-  const rows = await db
-    .select({ value: count() })
-    .from(profiles)
-    .where(activeStudentProfileCondition());
-  return Number(rows[0]?.value ?? 0);
-}
-
 // ───────────────────────────────────────────────
 // 학생 계정 생성
 // ───────────────────────────────────────────────

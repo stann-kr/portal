@@ -2,7 +2,7 @@
 "use server";
 
 import { notifyCollabTopic } from "@/lib/collab/server-env";
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { searchQnaThreads } from "@/lib/qna-search";
 import { createDb, createDbContext } from "@/db/client";
@@ -211,10 +211,6 @@ const THREAD_SELECT = {
   studentEmail: profiles.email,
 } as const;
 
-export async function getQnaThreads(query = "") {
-  return (await getQnaThreadList(query)).threads;
-}
-
 export async function getQnaThreadList(query = "") {
   const session = await requireAuth();
   const isAdmin = session.user.role === "admin";
@@ -255,7 +251,7 @@ export async function getQnaThreadList(query = "") {
 
 /**
  * 관리자 업무함: 답변을 기다리는(OPEN) 질문만, 수강 중인 학생 것만 읽는다.
- * 업무함은 OPEN 질문만 보이므로 닫힌 질문까지 모두 읽는 `getQnaThreads`를 쓰지 않는다.
+ * 업무함은 OPEN 질문만 보이므로 닫힌 질문까지 모두 읽는 `getQnaThreadList`를 쓰지 않는다.
  */
 export async function getOpenQnaThreadsForWorkQueue() {
   await requireAdmin();
@@ -324,10 +320,6 @@ async function readQnaThread(threadId: string, includeTrash: boolean) {
     ? { ...storedAnchor, guidePageId: null, pageClosed: true }
     : storedAnchor ? { ...storedAnchor, pageClosed: false } : null;
   return { ...thread, replies: repliesWithKind, guideAnchor };
-}
-
-export async function getQnaThread(threadId: string) {
-  return readQnaThread(threadId, false);
 }
 
 export async function getQnaThreadIncludingTrash(threadId: string) {
@@ -422,22 +414,6 @@ export async function getOpenQnaQueue(): Promise<AdminQueueThread[]> {
     .from(qnaThreads)
     .innerJoin(profiles, eq(qnaThreads.studentId, profiles.id))
     .where(and(eq(qnaThreads.status, "OPEN"), isNull(qnaThreads.deletedAt), activeStudentProfileCondition()));
-}
-
-export async function getOpenThreadCount(): Promise<number> {
-  const session = await requireAuth();
-  const isAdmin = session.user.role === "admin";
-  const [row] = await createDb()
-    .select({ cnt: count() })
-    .from(qnaThreads)
-    .where(
-      and(
-        eq(qnaThreads.status, "OPEN"),
-        isNull(qnaThreads.deletedAt),
-        isAdmin ? undefined : eq(qnaThreads.studentId, session.user.id!),
-      ),
-    );
-  return row?.cnt ?? 0;
 }
 
 export type CreateThreadState = {

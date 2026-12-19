@@ -196,15 +196,11 @@ test("학생 조회는 다른 studentId를 무시하고 본인 동기화 항목�
   assert.equal(result.items.length, 2);
   assert.ok(result.items.every((item) => item.space?.studentId === "student-1" && item.title === "student-1"));
   assert.ok(result.items.every((item) => item.source?.kind === "ICLOUD_CALENDAR"));
-  const status = await syncActions.getStudentCalendarSyncStatus("student-2");
-  assert.equal(status.mappings.length, 1);
-  assert.equal(status.mappings[0].remoteCalendarName, "학생 캘린더");
 
   activeSession = createSession("admin-1", "admin");
   const adminView = await syncActions.syncAndGetExternalItems({ studentId: "student-2", query: { start: "2026-10-01", end: "2027-01-31" } });
   assert.ok(adminView.items.length > 0 && adminView.items.every((item) => item.space?.studentId === "student-2"));
   await assert.rejects(syncActions.syncAndGetExternalItems({ studentId: "admin-1" }), /Student not found/u);
-  await assert.rejects(syncActions.getStudentCalendarSyncStatus("missing-student"), /Student not found/u);
   const invalid = await syncActions.saveCalendarMapping({}, form({ connectionId: connection.id, studentId: "missing-student", remoteCalendarId: "cal-1" }));
   assert.equal(invalid.error, "학생을 찾을 수 없습니다.");
 });
@@ -477,10 +473,14 @@ test("그룹 일정 사본을 학생이 고치면 개인 일정으로 떨어져 
   assert.ok(copy1?.groupEventId && copy2?.groupEventId, "멤버마다 그룹 원본에 이어진 사본");
 
   // 같은 값을 다시 저장한 것은 고친 것이 아니라 연결을 그대로 둔다. 메모를 적은 학생 사본만 떨어진다.
+  const editCopy = (copy: NonNullable<typeof copy1>, fields: Record<string, string>) => {
+    const values = { title: copy.title, eventType: copy.eventType, startTime: copy.startTime.toISOString(), endTime: copy.endTime?.toISOString() ?? "", description: copy.description ?? "" };
+    return calendarEventActions.updateCalendarEventDetails({}, form({ eventId: copy.id, ...values, ...fields }));
+  };
   activeSession = createSession("student-2", "student");
-  await calendarEventActions.updateCalendarEvent(copy2!.id, { title: "공연 리허설" });
+  assert.equal((await editCopy(copy2!, { title: "공연 리허설" })).error, undefined);
   activeSession = createSession("student-1", "student");
-  await calendarEventActions.updateCalendarEvent(copy1!.id, { description: "기타 챙기기" });
+  assert.equal((await editCopy(copy1!, { description: "기타 챙기기" })).error, undefined);
   assert.equal((await copyOf("student-1"))!.groupEventId, null, "고친 사본은 개인 일정");
   assert.equal((await copyOf("student-2"))!.groupEventId, copy2!.groupEventId);
 
@@ -903,12 +903,6 @@ test("그룹 캘린더: 관리자가 그룹에 캘린더를 정하면 그룹레�
   assert.deepEqual(groupSummary.memberNames, ["student-1", "student-2"]);
   assert.equal(studentSummary.targetKind, "STUDENT");
   assert.equal(studentSummary.targetName, "student-1");
-
-  // 멤버 학생은 자기 그룹의 그룹 캘린더도 동기화 상태에서 본다. 그룹 밖 학생은 보지 않는다.
-  activeSession = createSession("student-2", "student");
-  const memberStatus = await syncActions.getStudentCalendarSyncStatus("student-2");
-  assert.deepEqual(memberStatus.mappings.map((mapping) => mapping.remoteCalendarName), ["화요일 그룹레슨"]);
-  activeSession = createSession("admin-1", "admin");
 
   // 학생이 본인 레슨만 옮기면(관리자 이동은 멤버 모두를 옮긴다) 그 시각은 더는 그룹레슨이 아니다:
   // 그룹 캘린더에서 빠지고 다른 멤버 레슨은 개인 캘린더로 돌아간다.

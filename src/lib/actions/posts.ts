@@ -325,17 +325,6 @@ export async function searchCommunityPosts(input: {
   return { posts: matched };
 }
 
-export async function getPostById(postId: string) {
-  await requireAuth();
-  const [post] = await createDb()
-    .select(POST_SELECT)
-    .from(posts)
-    .leftJoin(profiles, eq(posts.authorId, profiles.id))
-    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
-    .limit(1);
-  return post ?? null;
-}
-
 /** 게시물 수정 작업본 시드용 게시본 + lifecycle 표지(한 조회). 작성자·관리자만. 휴지통·없음은 null. */
 export async function getPostCollabSeed(postId: string) {
   const session = await requireAuth();

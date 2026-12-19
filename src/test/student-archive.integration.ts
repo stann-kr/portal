@@ -234,7 +234,6 @@ test("수강 종료는 기록을 지우지 않고 로그인·목록·업무함·
   // 목록·선택지·숫자.
   assert.deepEqual((await studentActions.getStudentRosterStats()).map((row) => row.id).sort(), ["student-b", "student-c"]);
   assert.deepEqual((await studentActions.getStudentOptions()).map((row) => row.id), ["student-c", "student-b"]);
-  assert.equal(await studentActions.getStudentCount(), 2);
   assert.deepEqual((await studentActions.getArchivedStudents()).map((row) => row.id), ["student-a"]);
   assert.equal(await studentActions.getArchivedStudentCount(), 1);
 
@@ -499,7 +498,7 @@ test("업무함 질문은 열린 질문만, 수강 중인 학생 것만 관리�
   await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date() }).where(eq(profiles.id, "student-a"));
   assert.deepEqual((await qnaActions.getOpenQnaThreadsForWorkQueue()).map((thread) => thread.id), ["qna-c-open"], "수강 종료한 학생 질문은 뺀다");
 
-  const history = await qnaActions.getQnaThreads();
+  const history = (await qnaActions.getQnaThreadList()).threads;
   assert.equal(history.find((row) => row.id === "qna-a")?.studentArchived, true);
   assert.equal(history.find((row) => row.id === "qna-c-open")?.studentArchived, false);
   assert.equal(history.some((row) => "studentStatus" in row), false);

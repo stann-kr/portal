@@ -175,7 +175,7 @@ let changeQnaStatus: typeof import("@/lib/actions/qna").updateThreadStatus = asy
 let changeQnaLifecycle: typeof import("@/lib/actions/qna").trashQnaThread = async () => ({ success: true, currentRevision: 2 });
 let notePageRole: "student" | "admin" = "student";
 let notePageData: Awaited<ReturnType<typeof import("@/lib/actions/privateNotes").getPrivateNotes>> = [];
-let qnaPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getQnaThreads>> = [];
+let qnaPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getQnaThreadList>>["threads"] = [];
 const qnaSearchCalls: string[] = [];
 let qnaTrashPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getTrashedQnaThreads>> = [];
 const notePageTargets: string[] = [];

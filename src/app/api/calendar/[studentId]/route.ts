@@ -1,7 +1,8 @@
 /**
  * @file src/app/api/calendar/[studentId]/route.ts
  * @description 학생 전용 .ics 캘린더 피드 API.
- * 미래 레슨 일정을 .ics 파일로 다운로드 제공.
+ * 미래 레슨 일정을 .ics 파일로 다운로드 제공. 이전(v1) 구독 링크 호환용이며 새 링크는 `/api/calendar/feed`다.
+ * 학생 없음과 권한 없음은 같은 404로 답해, 로그인 없이 학생 id의 존재를 알 수 없게 한다(token 전용 route와 같은 응답).
  */
 import { NextRequest } from "next/server";
 import { createDb } from "@/db/client";
@@ -14,6 +15,10 @@ import {
   verifyCalendarFeedToken,
 } from "@/lib/calendar-feed";
 
+function feedNotFound() {
+  return new Response("Feed not found", { status: 404 });
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ studentId: string }> },
@@ -22,9 +27,7 @@ export async function GET(
   const token = req.nextUrl.searchParams.get("token");
   const db = createDb();
   const student = await findActiveProfileById(studentId, db);
-  if (!student || student.role !== "student") {
-    return new Response("Student not found", { status: 404 });
-  }
+  if (!student || student.role !== "student") return feedNotFound();
 
   const session = await getActiveAuthSession();
   let canAccessViaToken = false;
@@ -47,7 +50,7 @@ export async function GET(
       canAccessViaToken,
     )
   ) {
-    return new Response("Unauthorized", { status: 401 });
+    return feedNotFound();
   }
 
   return createCalendarFeedResponse(student, db);

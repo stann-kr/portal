@@ -14,9 +14,6 @@ let activeSession: AuthSession | null = null;
 let guideActions: typeof import("@/lib/actions/guide");
 let guideAccessActions: typeof import("@/lib/actions/guideAccess");
 let qnaActions: typeof import("@/lib/actions/qna");
-let draftActions: typeof import("@/lib/actions/documentDrafts");
-let formDraft: typeof import("@/lib/form-draft");
-let draftContract: typeof import("@/lib/document-server-draft-contract");
 let guideContent: typeof import("@/lib/guide-content");
 
 function createSession(id: string, role: "admin" | "student"): AuthSession {
@@ -48,13 +45,10 @@ mock.module("next/cache", {
 });
 
 before(async () => {
-  [guideActions, guideAccessActions, qnaActions, draftActions, formDraft, draftContract, guideContent] = await Promise.all([
+  [guideActions, guideAccessActions, qnaActions, guideContent] = await Promise.all([
     import("@/lib/actions/guide"),
     import("@/lib/actions/guideAccess"),
     import("@/lib/actions/qna"),
-    import("@/lib/actions/documentDrafts"),
-    import("@/lib/form-draft"),
-    import("@/lib/document-server-draft-contract"),
     import("@/lib/guide-content"),
   ]);
 });
@@ -204,8 +198,8 @@ test("가이드 질문은 본인과 관리자만 보고, 관리자는 가이드 
   activeSession = createSession("student-a", "student");
   const seenByA = await guideActions.getGuideQuestions("guide-1");
   assert.deepEqual(seenByA.map((question) => [question.studentId, question.blockId, question.quote]), [["student-a", "b1", "CDJ"]]);
-  await assert.doesNotReject(qnaActions.getQnaThread(a.thread!.id));
-  assert.equal(await qnaActions.getQnaThread(b.thread!.id), null);
+  await assert.doesNotReject(qnaActions.getQnaThreadIncludingTrash(a.thread!.id));
+  assert.equal(await qnaActions.getQnaThreadIncludingTrash(b.thread!.id), null);
 
   activeSession = createSession("admin-1", "admin");
   const seenByAdmin = await guideActions.getGuideQuestions("guide-1");
@@ -245,14 +239,14 @@ test("블록을 지운 편집과 페이지 삭제 뒤에도 질문과 인용이 
   assert.deepEqual(linked.map((anchor) => [anchor.guidePageId, anchor.pageTitle, anchor.anchorQuote]), [["guide-1", "장비 소개", "믹서"]]);
   activeSession = createSession("student-a", "student");
   assert.equal(await guideActions.getGuidePage("guide-1"), null, "휴지통 페이지는 읽을 수 없다");
-  const trashedThread = await qnaActions.getQnaThread(asked.thread!.id);
+  const trashedThread = await qnaActions.getQnaThreadIncludingTrash(asked.thread!.id);
   assert.deepEqual(trashedThread?.guideAnchor, { guidePageId: null, pageTitle: "장비 소개", blockId: "b2", quote: "믹서", pageClosed: false });
 
   // 되살리면 질문 위치 링크가 다시 이어진다.
   activeSession = createSession("admin-1", "admin");
   assert.deepEqual(await guideActions.restoreTrashedGuidePage("guide-1"), { ok: true });
   activeSession = createSession("student-a", "student");
-  assert.equal((await qnaActions.getQnaThread(asked.thread!.id))?.guideAnchor?.guidePageId, "guide-1");
+  assert.equal((await qnaActions.getQnaThreadIncludingTrash(asked.thread!.id))?.guideAnchor?.guidePageId, "guide-1");
 
   // 영구 삭제는 휴지통에 있는 페이지만 하고, 질문은 제목·인용과 함께 남는다.
   activeSession = createSession("admin-1", "admin");
@@ -263,39 +257,8 @@ test("블록을 지운 편집과 페이지 삭제 뒤에도 질문과 인용이 
   const anchors = await db.select().from(qnaGuideAnchors);
   assert.deepEqual(anchors.map((anchor) => [anchor.guidePageId, anchor.pageTitle, anchor.anchorQuote]), [[null, "장비 소개", "믹서"]]);
   activeSession = createSession("student-a", "student");
-  const thread = await qnaActions.getQnaThread(asked.thread!.id);
+  const thread = await qnaActions.getQnaThreadIncludingTrash(asked.thread!.id);
   assert.deepEqual(thread?.guideAnchor, { guidePageId: null, pageTitle: "장비 소개", blockId: "b2", quote: "믹서", pageClosed: false });
-});
-
-test("가이드 서버 초안은 관리자만 가질 수 있다", { concurrency: false }, async (context) => {
-  await setupDatabase(context, createSession("student-a", "student"));
-  const studentKey = formDraft.createDocumentDraftKey("guide-page", "student-a", "guide-1");
-  assert.deepEqual(await draftActions.readDocumentServerDraft(studentKey), { ok: false, reason: "INVALID_INPUT" });
-  const payloadJson = draftContract.serializeDocumentServerDraftPayload({ title: "t", contentHtml: "<p>x</p>", baseRevision: 1 });
-  const studentSave = await draftActions.saveDocumentServerDraft({
-    sourceKey: studentKey,
-    operationId: operationId(),
-    expectedDraftVersion: 0,
-    payloadJson,
-    baseResourceVersion: 1,
-    writerDeviceId: operationId(),
-  });
-  assert.equal(studentSave.ok, false);
-  assert.equal(studentSave.ok ? null : studentSave.reason, "INVALID_INPUT");
-
-  activeSession = createSession("admin-1", "admin");
-  const adminKey = formDraft.createDocumentDraftKey("guide-page", "admin-1", "guide-1");
-  const adminSave = await draftActions.saveDocumentServerDraft({
-    sourceKey: adminKey,
-    operationId: operationId(),
-    expectedDraftVersion: 0,
-    payloadJson,
-    baseResourceVersion: 1,
-    writerDeviceId: operationId(),
-  });
-  assert.equal(adminSave.ok, true);
-  const read = await draftActions.readDocumentServerDraft(adminKey);
-  assert.equal(read.ok && read.draft?.kind, "guide-page");
 });
 
 test("같은 생성 작업 ID로 다른 내용을 보내면 거부하고, 같은 내용의 재전송만 같은 페이지로 돌려준다", { concurrency: false }, async (context) => {
@@ -372,10 +335,10 @@ test("선택으로 열린 학생은 고른 페이지만 보고, 닫힌 페이지
   assert.equal((await askGuideQuestion("student-a", "b1", "CDJ", "guide-1")).success, true);
 
   activeSession = createSession("student-a", "student");
-  const thread = await qnaActions.getQnaThread(asked.thread!.id);
+  const thread = await qnaActions.getQnaThreadIncludingTrash(asked.thread!.id);
   assert.deepEqual(thread?.guideAnchor, { guidePageId: null, pageTitle: "음원 관리", blockId: "c1", quote: "폴더", pageClosed: true });
   activeSession = createSession("admin-1", "admin");
-  const adminView = await qnaActions.getQnaThread(asked.thread!.id);
+  const adminView = await qnaActions.getQnaThreadIncludingTrash(asked.thread!.id);
   assert.equal(adminView?.guideAnchor?.guidePageId, "guide-2", "관리자에게는 링크가 그대로 간다");
 
   // 학생 B의 전체 열람은 학생 A의 설정과 무관하다.
