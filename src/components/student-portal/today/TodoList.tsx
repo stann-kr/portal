@@ -1,10 +1,12 @@
 "use client";
 
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { markMyHomeArrivalSeen } from "@/lib/actions/studentHome";
+import { markMyHomeArrivalSeen, unmarkMyHomeArrivalSeen } from "@/lib/actions/studentHome";
+import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { formatKstDot, formatKstShortDate } from "@/lib/kst-format";
-import { assignmentTaskHref, buildHomeArrivalHref } from "@/lib/student-space-routes";
+import { assignmentTaskHref, buildHomeArrivalHref, homeArrivalKey } from "@/lib/student-space-routes";
 import { getAssignmentTaskDueAt, type StudentTodoEntry, type StudentTodoStatus } from "@/lib/student-today";
 import type { StudentHomeArrival, StudentHomeArrivalKind } from "@/lib/student-home-arrivals";
 import { UnifiedItemDot, UNIFIED_ITEM_TYPE_DOT_CLASS } from "@/components/ui/unified-item-type";
@@ -53,63 +55,112 @@ const ARRIVAL_SEEN_KEY_CLASS = cn(
  * 오늘 할 것: 유형 점 · 제목 · 상태와 날짜. 낼 과제는 과제 화면, 도착한 것은 그 피드백·답변 자리로 연결한다.
  * 도착한 것은 열거나 "확인"을 누르면 확인으로 남기고(student_home_arrival_reads) 목록에서 바로 걷는다. 저장은 기다리지 않아
  * 열기 이동을 막지 않고, 실패하면 다음 방문 때 다시 보인다. 확인 뒤 새 피드백·답변이 오면 다시 올라온다.
+ * "확인" 키로 걷으면 디깅 트랙 삭제처럼 6초 "되돌리기" 안내를 띄우고 초점을 그 버튼에 둔다. 되돌리면 줄과 그 줄의 "확인" 키로 돌아온다.
+ * 마지막 줄을 걷어도 안내가 남도록 빈 목록 문구(empty)도 이 컴포넌트가 그린다.
  */
 export function TodoList({
   entries,
   referenceTime,
   returnTo,
+  empty,
   onArrivalSeen,
+  onArrivalRestored,
 }: {
   entries: StudentTodoEntry[];
   referenceTime: Date;
   returnTo: string;
+  empty?: ReactNode;
   onArrivalSeen?: (arrival: StudentHomeArrival) => void;
+  onArrivalRestored?: (arrival: StudentHomeArrival) => void;
 }) {
+  const [toast, setToast] = useState<UndoToastMessage | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const acknowledged = useRef(new Map<string, { arrival: StudentHomeArrival; saved: Promise<boolean> }>());
   const markSeen = (arrival: StudentHomeArrival) => {
     onArrivalSeen?.(arrival);
-    void markMyHomeArrivalSeen(arrival.kind, arrival.id).catch(() => undefined);
+    return markMyHomeArrivalSeen(arrival.kind, arrival.id).catch(() => false);
+  };
+  const acknowledge = (arrival: StudentHomeArrival) => {
+    const saved = markSeen(arrival);
+    const key = `${homeArrivalKey(arrival)}-${Date.now()}`;
+    acknowledged.current.set(key, { arrival, saved });
+    setToast({ key, message: `확인했습니다 · ${arrival.title}`, undoLabel: "되돌리기" });
+    // 걷은 줄의 키가 사라져 초점이 body로 떨어지지 않게 되돌리기 버튼으로 옮긴다(디깅 삭제와 같다).
+    requestAnimationFrame(() => undoRef.current?.focus());
+  };
+  const undo = () => {
+    const current = toast;
+    const entry = current ? acknowledged.current.get(current.key) : undefined;
+    setToast(null);
+    if (!current || !entry) return;
+    acknowledged.current.delete(current.key);
+    const { arrival } = entry;
+    onArrivalRestored?.(arrival);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-arrival-seen="${CSS.escape(homeArrivalKey(arrival))}"]`)?.focus();
+    });
+    // 확인 저장이 끝난 뒤 지워야 늦게 도착한 저장이 되돌리기를 덮지 않는다.
+    void entry.saved
+      .then(() => unmarkMyHomeArrivalSeen(arrival.kind, arrival.id))
+      .then((cleared) => {
+        if (!cleared) throw new Error("unmark");
+      })
+      .catch(() => {
+        onArrivalSeen?.(arrival);
+        setToast({ key: `${current.key}-error`, message: "확인을 되돌리지 못했습니다. 과제·디깅·질문 화면에서 다시 열 수 있습니다.", tone: "error" });
+      });
   };
   return (
-    <ul>
-      {entries.map((entry) => {
-        if (entry.kind === "task") {
-          const { item } = entry;
-          // 낼 과제는 그 과제가 펼쳐진 과제 화면(분석 과제는 분석 쓰기 화면)으로 보낸다.
-          const href = assignmentTaskHref(item.id, { analysis: item.metadata.submissionFormat === "ANALYSIS", returnTo });
-          return (
-            <li key={`task-${item.id}`}>
-              <Link href={href} className={TODO_ROW_CLASS} data-todo-kind="task">
-                <UnifiedItemDot item={item} className="mt-2" />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="break-words text-md md:text-body">{item.title}</span>
-                  <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeTask(entry, referenceTime)}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        }
-        const { arrival } = entry;
-        return (
-          // 줄 톤·누름 톤은 li가 진다(판): 그래야 링크 옆 "확인" 키가 줄무늬·hover 줄 위에서 그 판의 키 톤으로 구별된다.
-          <li key={`${arrival.kind}-${arrival.id}`} className={ARRIVAL_ITEM_CLASS}>
-            <Link
-              href={buildHomeArrivalHref(arrival, returnTo)}
-              className={ARRIVAL_LINK_CLASS}
-              data-todo-kind={arrival.kind}
-              onClick={() => markSeen(arrival)}
-            >
-              <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0", ARRIVAL_DOT_CLASS[arrival.kind])} />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="break-words text-md md:text-body">{arrival.title}</span>
-                <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeArrival(arrival, referenceTime)}</span>
-              </span>
-            </Link>
-            <button type="button" className={ARRIVAL_SEEN_KEY_CLASS} onClick={() => markSeen(arrival)}>
-              확인<span className="sr-only">: {arrival.title}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {entries.length === 0 ? empty : (
+        <ul>
+          {entries.map((entry) => {
+            if (entry.kind === "task") {
+              const { item } = entry;
+              // 낼 과제는 그 과제가 펼쳐진 과제 화면(분석 과제는 분석 쓰기 화면)으로 보낸다.
+              const href = assignmentTaskHref(item.id, { analysis: item.metadata.submissionFormat === "ANALYSIS", returnTo });
+              return (
+                <li key={`task-${item.id}`}>
+                  <Link href={href} className={TODO_ROW_CLASS} data-todo-kind="task">
+                    <UnifiedItemDot item={item} className="mt-2" />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="break-words text-md md:text-body">{item.title}</span>
+                      <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeTask(entry, referenceTime)}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            }
+            const { arrival } = entry;
+            return (
+              // 줄 톤·누름 톤은 li가 진다(판): 그래야 링크 옆 "확인" 키가 줄무늬·hover 줄 위에서 그 판의 키 톤으로 구별된다.
+              <li key={`${arrival.kind}-${arrival.id}`} className={ARRIVAL_ITEM_CLASS}>
+                <Link
+                  href={buildHomeArrivalHref(arrival, returnTo)}
+                  className={ARRIVAL_LINK_CLASS}
+                  data-todo-kind={arrival.kind}
+                  onClick={() => void markSeen(arrival)}
+                >
+                  <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0", ARRIVAL_DOT_CLASS[arrival.kind])} />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="break-words text-md md:text-body">{arrival.title}</span>
+                    <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeArrival(arrival, referenceTime)}</span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  className={ARRIVAL_SEEN_KEY_CLASS}
+                  data-arrival-seen={homeArrivalKey(arrival)}
+                  onClick={() => acknowledge(arrival)}
+                >
+                  확인<span className="sr-only">: {arrival.title}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <UndoToast ref={undoRef} toast={toast} onUndo={undo} onDismiss={() => setToast(null)} />
+    </>
   );
 }

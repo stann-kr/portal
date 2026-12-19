@@ -1,12 +1,13 @@
 /**
  * @file src/lib/actions/studentHome.ts
- * @description 학생 홈 "오늘 할 것"의 도착한 피드백·답변. 로그인한 학생 본인 것만 읽고, 확인(열기·"확인" 키)도 본인 것만 남긴다.
+ * @description 학생 홈 "오늘 할 것"의 도착한 피드백·답변. 로그인한 학생 본인 것만 읽고, 확인(열기·"확인" 키)과 그 되돌리기도 본인 것만 다룬다.
  */
 "use server";
 
 import { createDb } from "@/db/client";
 import { requireAuth } from "@/lib/auth-guard";
 import {
+  clearStudentHomeArrivalSeen,
   isStudentHomeArrivalKind,
   queryStudentHomeArrivals,
   recordStudentHomeArrivalSeen,
@@ -29,4 +30,12 @@ export async function markMyHomeArrivalSeen(kind: string, itemId: string): Promi
   if (session.user.role !== "student" || !session.user.id) return false;
   if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string") return false;
   return recordStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId, new Date());
+}
+
+/** 홈 "확인"을 되돌린다. 학생 본인의 확인 기록만 지우고, 관리자·모르는 종류는 아무것도 하지 않는다. */
+export async function unmarkMyHomeArrivalSeen(kind: string, itemId: string): Promise<boolean> {
+  const session = await requireAuth();
+  if (session.user.role !== "student" || !session.user.id) return false;
+  if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string") return false;
+  return clearStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId);
 }
