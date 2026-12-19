@@ -394,7 +394,9 @@ test("관리자 학생 상세는 계정 값과 탭 건수만 가리고 각 탭�
   assert.match(digging, /디깅한 날 · 피드백[\s\S]*플레이리스트 추가[\s\S]*type="search"/u);
   assert.doesNotMatch(digging, /트랙 가져오기|트랙 추가/u);
   const tasks = await renderPending("student-detail", "admin", "tab=assignments");
-  assert.match(tasks, /낸 과제[\s\S]*제출 기록[\s\S]*최신순/u);
+  // "제출 기록"은 과제 없이 낸 제출이 있을 때만 보이므로 기다리는 화면에는 "낸 과제"만 둔다.
+  assert.match(tasks, /과제 내기[\s\S]*낸 과제[\s\S]*마감이 가까운 순/u);
+  assert.doesNotMatch(tasks, /제출 기록/u);
 });
 
 test("이전 주소에서도 이동 예정인 화면의 역할과 탭으로 시작한다", async () => {
