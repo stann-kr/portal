@@ -110,13 +110,14 @@ export function TaskStatus({ tone, label }: { tone?: PortalStatusTone; label?: s
   );
 }
 
+/** 과제와 연결되지 않은 자유 제출 목록의 머리. 과제에 연결된 제출은 "낸 과제" 줄에서만 보인다. */
 export function SubmittedTasksHeader({ count, id = "assignments-heading" }: { count?: number; id?: string }) {
   return (
     <LedgerSectionHeader
       id={id}
       title="제출 기록"
       count={count ?? <SkeletonText className="w-[1ch]" />}
-      aside={<span className={LEDGER_HEADER_NOTE_CLASS}>최신순</span>}
+      aside={<span className={LEDGER_HEADER_NOTE_CLASS}>과제 없이 낸 제출 · 최신순</span>}
     />
   );
 }
@@ -174,10 +175,7 @@ export function AssignmentTabLoading() {
           </SkeletonRows>
         </ul>
       </LedgerSection>
-      <LedgerSection labelledBy="assignments-heading">
-        <SubmittedTasksHeader />
-        <ul><SkeletonRows className="flex min-h-15 items-center px-3.5 py-2 even:bg-row" /></ul>
-      </LedgerSection>
+      {/* "제출 기록"(과제 없이 낸 제출)은 있을 때만 보이므로 기다리는 화면에는 두지 않는다(C-06). */}
     </div>
   );
 }

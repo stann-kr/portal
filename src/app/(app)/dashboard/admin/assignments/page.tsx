@@ -4,7 +4,7 @@ import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
  * 관리자 전체 과제(캔버스 AdminAssignments, 2026-11-23). 사이드바 "과제"와 업무함 피드백 대기의 "전체 과제"가 이 화면으로 온다.
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)의 피드백 대기 · 아직 안 낸 과제 · 최근 확인한 제출을 한 화면에 둔다.
  * "과제 내기"는 학생을 골라 둔 상태면 그 학생 과제 탭의 폼을 바로 열고, 전체 학생이면 대상 고르기 화면을 연다.
- * 아직 안 낸 과제는 줄 끝에서 완료·지우기를 한다(캔버스 FlowGaps1123 ①). 줄은 학생 과제 탭의 그 과제로 간다.
+ * 아직 안 낸 과제는 줄 끝에서 제출 없이 닫기·삭제를 한다(캔버스 FlowGaps1123 ①). 줄은 학생 과제 탭의 그 과제로 간다.
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -65,7 +65,7 @@ export default async function AdminAssignmentsPage({
   const referenceTime = new Date(getRequestNow());
   const now = referenceTime.getTime();
   const work = isAdminWorkspaceEnabled(session.user.role);
-  const { students, selectedStudentId, pending, open, reviewed } = await getAdminAssignmentsOverview(
+  const { students, selectedStudentId, pending, open, reviewed, hasActiveRecurrences } = await getAdminAssignmentsOverview(
     { readOnly: work, studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.assignments)?.value) },
     referenceTime,
   );
@@ -110,7 +110,7 @@ export default async function AdminAssignmentsPage({
       </ActivitySection>
 
       <ActivitySection id="admin-open-heading" count={open.length}>
-        {work ? <PrepareOccurrencesButton key={selectedStudentId ?? "all"} studentId={selectedStudentId} /> : null}
+        {work && hasActiveRecurrences ? <PrepareOccurrencesButton key={selectedStudentId ?? "all"} studentId={selectedStudentId} /> : null}
         {open.length === 0 ? (
           <LedgerEmptyRow>낸 과제를 모두 제출했습니다.</LedgerEmptyRow>
         ) : (

@@ -1,8 +1,8 @@
 /**
  * @file src/components/admin/assignments/AdminOpenTaskList.tsx
  * @description 관리자 전체 과제의 "아직 안 낸 과제" 목록(캔버스 FlowGaps1123 ①).
- * 줄을 누르면 학생 상세 과제 탭의 그 과제로 가고, 줄 끝에서 바로 완료 처리하거나 지운다.
- * 완료는 다시 열 수 있어 확인 없이 하고, 지우기는 되돌릴 수 없어 확인 영역을 연다.
+ * 줄을 누르면 학생 상세 과제 탭의 그 과제로 가고, 줄 끝에서 바로 제출 없이 닫거나 삭제한다.
+ * 닫기는 학생 과제 탭에서 다시 열 수 있어 확인 없이 하고, 삭제는 되돌릴 수 없어 확인 영역을 연다.
  */
 "use client";
 
@@ -28,7 +28,7 @@ export type AdminOpenTaskRow = {
   title: string;
   dueLabel: string | null;
   status: { tone: PortalStatusTone; label: string };
-  /** 정기 과제 회차면 지우기 확인 문구가 달라진다. */
+  /** 정기 과제 회차면 삭제 확인 문구가 달라진다. */
   recurring: boolean;
   href: string;
 };
@@ -73,14 +73,14 @@ function TaskMenu({ task, pending, onCloseTask, onDelete }: {
           }}
         >
           <DropdownMenu.Item className={itemClass} disabled={pending} onSelect={onCloseTask}>
-            완료<span className="sr-only"> {task.studentLabel} {task.title}</span>
+            제출 없이 닫기<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
           </DropdownMenu.Item>
           <DropdownMenu.Item
             className={cn(itemClass, "text-destructive")}
             disabled={pending}
             onSelect={() => { confirmOnClose.current = true; }}
           >
-            지우기<span className="sr-only"> {task.studentLabel} {task.title}</span>
+            삭제<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -139,7 +139,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                   onClick={() => run(() => closeAssignmentTask(task.studentId, task.id))}
                   className={ACTION_CLASS}
                 >
-                  완료<span className="sr-only">: {task.studentLabel} {task.title}</span>
+                  제출 없이 닫기<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
                 </button>
                 <button
                   type="button"
@@ -148,7 +148,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                   onClick={(event) => deleteConfirm.request(event.currentTarget, task.id)}
                   className={cn(ACTION_CLASS, "bg-transparent text-destructive hover:bg-destructive-muted hover:text-destructive")}
                 >
-                  지우기<span className="sr-only">: {task.studentLabel} {task.title}</span>
+                  삭제<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
                 </button>
               </span>
             </div>
