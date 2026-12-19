@@ -512,10 +512,10 @@ export function OverviewTab({
           <LedgerSectionHeader
             id={`${overviewId}-lessons-heading`}
             title="레슨 일정"
-            aside={<>
-              {readSubscribedLessons ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} className="md:mr-4" /> : null}
+            aside={<div className="flex items-center md:gap-4">
+              {readSubscribedLessons ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} /> : null}
               <LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>
-            </>}
+            </div>}
           />
           <ExternalCalendarSyncResult result={subscriptionStatus} />
           {orderedLessons.length === 0 ? (
