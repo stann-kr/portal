@@ -14,6 +14,7 @@ import { fillEmptyFromLinkMeta, hasTrackInput, needsLinkMeta, numberCellValue } 
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { StarRating } from "./StarRating";
 import { CamelotPicker } from "./CamelotPicker";
+import { announce } from "@/components/ui/live-announcer";
 import type { DiggingColumnType } from "@/db/schema";
 
 type Column = {
@@ -107,6 +108,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
         if (linkColId && linkUrl) finalValues[linkColId] = linkUrl;
         const created = await createDiggingTrack({ linkUrl: linkUrl || undefined, values: finalValues });
         onTrackCreated(created);
+        announce("트랙을 추가했습니다.");
         setValues({});
         setLinkUrl("");
         linkMetaRequestRef.current += 1;

@@ -5,6 +5,7 @@ import { LOADING_ROLE_HEADER } from "@/lib/loading-role";
 import { LoadingRoleProvider } from "./LoadingRole";
 import { SectionRouteSkeleton } from "@/components/ui/section-route-skeleton";
 import { LocalDraftAccountBoundary } from "@/components/auth/LocalDraftAccountBoundary";
+import { LiveAnnouncer } from "@/components/ui/live-announcer";
 import { createDb, createDbContext } from "@/db/client";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
 import { isAdminWorkspaceEnabled, isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkSplitEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
@@ -60,6 +61,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   return (
     <>
       <LocalDraftAccountBoundary ownerId={ownerId} role={role} />
+      <LiveAnnouncer />
       <AppSidebar
         role={role}
         workTabsEnabled={isWorkTabsEnabled(role)}

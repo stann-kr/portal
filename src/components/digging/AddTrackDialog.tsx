@@ -4,7 +4,8 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { announce } from "@/components/ui/live-announcer";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,11 @@ interface AddTrackDialogProps {
   onSuccess: (item: UnifiedItem) => void;
   /** 디깅 보드처럼 원본 트랙 행을 직접 갱신하는 화면용. */
   onTrackCreated?: (track: { id: string; createdAt: Date; linkUrl: string | null; values: Record<string, unknown> }) => void;
+  /**
+   * 추가한 뒤 닫힐 때 그 트랙 줄로 초점을 옮긴다(옮겼으면 true). 연 버튼("첫 트랙 추가" 등)이 사라져
+   * 초점이 body로 떨어지는 것을 막는다. 없거나 false면 연 자리로 돌아간다.
+   */
+  focusCreated?: (trackId: string) => boolean;
 }
 
 export function AddTrackDialog({
@@ -43,13 +49,23 @@ export function AddTrackDialog({
   spaceLabel,
   onSuccess,
   onTrackCreated,
+  focusCreated,
 }: AddTrackDialogProps) {
   const [busy, setBusy] = useState(false);
+  const createdId = useRef<string | null>(null);
   const handleClose = () => onOpenChange(false);
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!busy) onOpenChange(nextOpen); }}>
-      <DialogContent dismissible={!busy} className="md:max-w-lg">
+      <DialogContent
+        dismissible={!busy}
+        className="md:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          const id = createdId.current;
+          createdId.current = null;
+          if (id && focusCreated?.(id)) event.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>트랙 추가</DialogTitle>
           <DialogDescription>참고할 트랙의 링크와 정보를 기록하세요.</DialogDescription>
@@ -58,6 +74,8 @@ export function AddTrackDialog({
           columns={columns}
           onBusyChange={setBusy}
           onSuccess={(created) => {
+            createdId.current = created.id;
+            announce("트랙을 추가했습니다.");
             handleClose();
             onTrackCreated?.(created);
             onSuccess(createDiggingTrackUnifiedItem(created, columns, {

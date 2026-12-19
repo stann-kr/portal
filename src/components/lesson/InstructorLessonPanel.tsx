@@ -648,7 +648,7 @@ export function InstructorLessonPanel({
                 nextTrack();
               }}
               placeholder="비워도 됩니다"
-              className="h-9 border-0 border-b-2 border-input bg-muted px-2.5 font-sans text-sm tracking-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 border-0 border-b-2 border-input bg-muted px-2.5 font-sans text-base tracking-normal md:text-sm touch:text-base! text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <Button type="button" className="h-11 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
