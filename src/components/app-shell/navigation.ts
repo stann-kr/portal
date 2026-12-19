@@ -123,6 +123,24 @@ function isAdminStudentDetailPath(path: string | null): boolean {
   return underPath(path.split(/[?#]/u)[0], ADMIN_STUDENT_DETAIL_PREFIX);
 }
 
+/** 돌아갈 주소(`returnTo`)가 가리키는 관리자 메뉴. 학생 상세는 학생, 업무함·일정은 그 구역이다. */
+function adminOriginNavItem(returnTo: string | null): string | null {
+  if (!returnTo?.startsWith("/") || returnTo.startsWith("//")) return null;
+  if (isAdminStudentDetailPath(returnTo)) return "students";
+  const url = new URL(returnTo, "https://portal.invalid");
+  if (url.pathname !== "/dashboard/admin") return null;
+  const section = url.searchParams.get("section");
+  return section === "students" || section === "schedule" ? section : "work";
+}
+
+/** 사이드바 메뉴 대신 계정 메뉴에서 여는 관리자 화면(운영 도구·캘린더 동기화)의 이름. 계정 줄에 현재 위치로 표시한다. */
+export function accountMenuLocation(role: AppRole, pathname: string): string | null {
+  if (role !== "admin") return null;
+  if (underPath(pathname, ADMIN_OPERATIONS_HREF)) return "운영 도구";
+  if (underPath(pathname, CALENDAR_SYNC_ADMIN_PATH)) return "캘린더 동기화";
+  return null;
+}
+
 /**
  * 현재 주소가 어느 메뉴에 속하는지 정한다. 메뉴마다 자기 화면만 켜고, 상세·작성·휴지통 화면은 부모 메뉴를 켠다
  * (과제 상세→과제, 질문→1:1 질문, 게시물·채널 관리→커뮤니티, 노트 문서→노트, 학생 상세→학생, 달력·주·일·전체 보기→캘린더).
@@ -158,8 +176,9 @@ export function resolveActiveNavItem(
     // 노트 문서는 학생 상세에서 열었으면 학생, 그 밖(전체 노트·업무함·일정)에서 열었으면 노트 메뉴다.
     if (pathname.startsWith("/dashboard/notes")) return isAdminStudentDetailPath(searchParams.get("returnTo")) ? "students" : "notes";
     if (underPath(pathname, ADMIN_NOTES_HREF)) return "notes";
-    // 전체 과제와 과제 상세(학생 과제 주소를 함께 쓴다)는 과제 메뉴다.
-    if (underPath(pathname, ADMIN_ASSIGNMENTS_HREF) || pathname.startsWith("/dashboard/student/assignments")) return "assignments";
+    // 전체 과제는 과제 메뉴다. 제출 상세(학생 과제 주소를 함께 쓴다)는 들어온 곳(학생·업무함·일정)의 메뉴를 켜고, 그 밖은 과제다.
+    if (underPath(pathname, ADMIN_ASSIGNMENTS_HREF)) return "assignments";
+    if (pathname.startsWith("/dashboard/student/assignments")) return adminOriginNavItem(searchParams.get("returnTo")) ?? "assignments";
     if (underPath(pathname, ADMIN_DIGGING_HREF)) return "digging";
     // 커뮤니티 채널 관리는 커뮤니티에서 들어간다.
     if (pathname.startsWith("/dashboard/admin/categories")) return "community";

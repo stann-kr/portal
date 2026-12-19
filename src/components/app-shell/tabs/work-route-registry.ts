@@ -6,7 +6,7 @@ type Flags = NonNullable<Parameters<typeof workResource>[1]>;
 type QueryCheck = (value: string) => boolean;
 type RouteEntry = {
   pattern: RegExp;
-  label: string;
+  label: string | ((url: URL) => string);
   role: "admin";
   minimumRem: number;
   leave: "document" | "form" | "none";
@@ -26,12 +26,13 @@ const board = { boardType: oneOf(...COMMUNITY_BOARD_TYPES), category: (value: st
 // Identity always comes from workResource, the same resolver used for navigation.
 // Only these fields may cross the device-storage boundary. No free text, hashes,
 // nested return links, cursor payloads, OAuth results, or one-time commands.
-const route = (pattern: RegExp, label: string, leave: RouteEntry["leave"], effects: string,
+const ADMIN_SECTION_LABEL: Readonly<Record<string, string>> = { work: "업무함", students: "학생", schedule: "일정" };
+const route = (pattern: RegExp, label: RouteEntry["label"], leave: RouteEntry["leave"], effects: string,
   query: RouteEntry["query"] = {}, requiredContext = false): RouteEntry =>
   ({ pattern, label, role: "admin", minimumRem: 30, leave, effects, query, requiredContext });
 
 export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
-  route(/^\/dashboard\/admin$/u, "관리자 업무", "none", "내부 조회만; 외부 구독·회차 생성은 명시적", {
+  route(/^\/dashboard\/admin$/u, (url) => ADMIN_SECTION_LABEL[url.searchParams.get("section") ?? ""] ?? "업무함", "none", "내부 조회만; 외부 구독·회차 생성은 명시적", {
     section: oneOf("work", "students", "schedule"), student: isId, date, view: oneOf("calendar", "daily", "all"), grid: oneOf("month", "week"),
     preset: oneOf("notes-lessons"), type: oneOf("EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"),
   }),
@@ -47,8 +48,11 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/student\/assignments\/[^/]+$/u, "제출 상세", "form", "제출 및 학생 소유 확인", student),
   route(/^\/dashboard\/admin\/memos\/day\/\d{4}-\d\d-\d\d\/[^/]+$/u, "하루 메모", "form", "학생·날짜·출발 노트 확인", source),
   route(/^\/dashboard\/admin\/memos$/u, "메모판", "form", "학생·날짜 확인", { date, ...student }),
-  route(/^\/dashboard\/admin\/(?:notes|digging)$/u, "관리자 목록", "none", "조회만", student),
-  route(/^\/dashboard\/admin\/(?:operations|categories|calendar-sync)$/u, "운영 도구", "form", "조회만; 외부 인증은 복원 안 함"),
+  route(/^\/dashboard\/admin\/notes$/u, "전체 노트", "none", "조회만", student),
+  route(/^\/dashboard\/admin\/digging$/u, "디깅", "none", "조회만", student),
+  route(/^\/dashboard\/admin\/operations$/u, "운영 도구", "form", "조회만"),
+  route(/^\/dashboard\/admin\/categories$/u, "커뮤니티 채널", "form", "조회만"),
+  route(/^\/dashboard\/admin\/calendar-sync$/u, "캘린더 동기화", "form", "조회만; 외부 인증은 복원 안 함"),
   route(/^\/dashboard\/drafts$/u, "초안", "form", "계정 초안 조회"),
   route(/^\/dashboard\/notes\/[^/]+\/snapshot$/u, "지난 노트", "none", "출발 노트와 읽기 권한 재확인", source, true),
   route(/^\/(?:community|dashboard\/(?:notes|guide|qna))\/[^/]+\/history$/u, "변경 이력", "none", "이력 접근 재확인"),
@@ -89,7 +93,7 @@ export function restorableWorkRoute(href: string, flags: Flags): RestorableRoute
     query.sort();
     const canonical = pathname + (query.size ? `?${query}` : "");
     if (workResource(canonical, flags) !== resource) return null;
-    return { href: canonical, resource, label: policy.label };
+    return { href: canonical, resource, label: typeof policy.label === "function" ? policy.label(url) : policy.label };
   } catch {
     return null;
   }

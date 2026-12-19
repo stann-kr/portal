@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  AUTO_NAV_RAIL_QUERY,
   DEFAULT_PANEL_PREFERENCES,
   writePanelPreference,
   type PanelPreferences,
@@ -29,13 +30,26 @@ export function PanelPreferencesProvider({
 }) {
   const [navRail, setNavRailState] = useState(initial.navRail);
   const [toolsFolded, setToolsFoldedState] = useState(initial.toolsFolded);
+  // 사용자가 메뉴 접기를 고른 적이 없으면 화면 폭을 따라 접고 편다. 한 번 고르면 그 선택만 따른다.
+  const [navRailChosen, setNavRailChosen] = useState(initial.navRailSaved ?? true);
+
+  useLayoutEffect(() => {
+    if (navRailChosen || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(AUTO_NAV_RAIL_QUERY);
+    const follow = () => setNavRailState(query.matches);
+    follow();
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
+  }, [navRailChosen]);
 
   const setNavRail = useCallback((collapsed: boolean) => {
+    setNavRailChosen(true);
     setNavRailState(collapsed);
     writePanelPreference("navRail", collapsed);
   }, []);
 
   const toggleNavRail = useCallback(() => {
+    setNavRailChosen(true);
     setNavRailState((previous) => {
       const next = !previous;
       writePanelPreference("navRail", next);

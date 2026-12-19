@@ -62,7 +62,7 @@ export function PaneDivider({ ratio, bounds, onPreview, onCommit, leftId = "port
           drag.current = null;
         }}
       />
-      <div className="pane-ratio-keys" aria-label="칸 너비 바로 조절">
+      <div className="pane-ratio-keys" role="group" aria-label="칸 너비 바로 조절">
         <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.max)}>{right ? `${left} 넓게` : "주 화면 넓게"}</Button>
         <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(clampPaneRatio(50, bounds))}>반반</Button>
         <Button variant="ghost" type="button" size="sm" onClick={() => onCommit(bounds.min)}>{right ? `${right} 넓게` : "옆 화면 넓게"}</Button>
