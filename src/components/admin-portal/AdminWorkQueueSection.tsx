@@ -145,6 +145,8 @@ export function AdminWorkQueueSection({
   diggingTotal = 0,
   referenceTime,
   onOpenSchedule,
+  weekAside,
+  weekStatus,
   pushOwnerId,
   lessonGroups = [],
   setReviewed = setAssignmentReviewed,
@@ -166,6 +168,9 @@ export function AdminWorkQueueSection({
   diggingTotal?: number;
   referenceTime: Date;
   onOpenSchedule: () => void;
+  /** "이번 주 레슨" 머리 오른쪽 키와 결과 한 줄(업무함 작업 탭의 외부 캘린더 반영). */
+  weekAside?: ReactNode;
+  weekStatus?: ReactNode;
   /** 업무함 맨 위 "알림 받기" 줄의 계정. */
   pushOwnerId: string;
   /** 오늘·이번 주 레슨에서 멤버 모두 같은 시각인 레슨을 그룹 한 줄로 합칠 때 쓴다. */
@@ -589,6 +594,8 @@ export function AdminWorkQueueSection({
             </button>
           </div>
         ),
+        weekAside,
+        weekStatus,
         toast: (
           <UndoToast
             ref={undoButtonRef}

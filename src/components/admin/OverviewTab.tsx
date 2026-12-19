@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, LessonsHeader, OverviewColumns, ROW_ICON_BUTTON_CLASS } from "./StudentTabLayout";
+import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns, ROW_ICON_BUTTON_CLASS } from "./StudentTabLayout";
 import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, CALENDAR_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
@@ -44,8 +44,11 @@ import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 import { buildGroupLessonNoteLink, buildLessonNoteLink } from "@/lib/lesson-note-links";
+import { LayoutLink } from "@/components/ui/layout-link";
+import { ExternalCalendarSyncKey, ExternalCalendarSyncResult, type ExternalCalendarSyncOutcome } from "@/components/admin-portal/ExternalCalendarSyncKey";
 import {
   LEDGER_ADD_ROW_CLASS,
+  LEDGER_HEADER_LINK_CLASS,
   LedgerEmptyRow,
   LedgerSection,
   LedgerSectionHeader,
@@ -403,7 +406,7 @@ export function OverviewTab({
   const [openedAt] = useState(() => Date.now());
   const [lateLessons, setLateLessons] = useState<ConnectedLesson[]>(NO_CONNECTED_LESSONS);
   const [subscriptionPending, loadSubscription] = useTransition();
-  const [subscriptionStatus, setSubscriptionStatus] = useState<"empty" | "error" | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<ExternalCalendarSyncOutcome | null>(null);
   const readSubscription = () => {
     if (!readSubscribedLessons) return;
     setSubscriptionStatus(null);
@@ -411,9 +414,11 @@ export function OverviewTab({
       try {
         const lessons = await readSubscribedLessons();
         setLateLessons(lessons);
-        if (lessons.length === 0) setSubscriptionStatus("empty");
+        setSubscriptionStatus({ tone: "status", message: lessons.length
+          ? `외부 캘린더 레슨 ${lessons.length}개를 반영했습니다.`
+          : "외부 캘린더에 반영할 레슨이 없습니다." });
       } catch {
-        setSubscriptionStatus("error");
+        setSubscriptionStatus({ tone: "alert", message: "외부 캘린더를 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
       }
     });
   };
@@ -504,16 +509,15 @@ export function OverviewTab({
       <LessonColumn>
         {/* 레슨 일정 */}
         <LedgerSection labelledBy={`${overviewId}-lessons-heading`}>
-          <LessonsHeader id={`${overviewId}-lessons-heading`} scheduleHref={scheduleHref} />
-          {readSubscribedLessons ? (
-            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <Button type="button" variant="outline" size="sm" disabled={subscriptionPending} onClick={readSubscription}>
-                {subscriptionPending ? "외부 일정 확인 중…" : "외부 구독 일정 불러오기"}
-              </Button>
-              {subscriptionStatus === "empty" ? <p role="status" className="text-ui text-secondary-foreground">표시할 외부 일정이 없습니다.</p> : null}
-              {subscriptionStatus === "error" ? <p role="alert" className="text-ui text-destructive">외부 일정을 확인하지 못했습니다.</p> : null}
-            </div>
-          ) : null}
+          <LedgerSectionHeader
+            id={`${overviewId}-lessons-heading`}
+            title="레슨 일정"
+            aside={<>
+              {readSubscribedLessons ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} className="md:mr-4" /> : null}
+              <LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>
+            </>}
+          />
+          <ExternalCalendarSyncResult result={subscriptionStatus} />
           {orderedLessons.length === 0 ? (
             <LedgerEmptyRow>등록된 레슨이 없습니다.</LedgerEmptyRow>
           ) : (

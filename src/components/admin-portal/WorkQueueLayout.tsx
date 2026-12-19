@@ -43,6 +43,9 @@ type WorkData = {
   chips: ReactNode;
   items: ReactNode;
   week: ReactNode;
+  /** "이번 주 레슨" 머리 오른쪽 키(외부 캘린더 반영)와 그 결과 한 줄. */
+  weekAside?: ReactNode;
+  weekStatus?: ReactNode;
   toast: ReactNode;
 };
 
@@ -78,7 +81,8 @@ export function WorkQueueLayout({ referenceTime, data }: { referenceTime: Date; 
         </LedgerSection>
 
         <LedgerSection labelledBy="week-lesson-heading">
-          <LedgerSectionHeader id="week-lesson-heading" title="이번 주 레슨" />
+          <LedgerSectionHeader id="week-lesson-heading" title="이번 주 레슨" aside={data?.weekAside} />
+          {data?.weekStatus}
           {data ? data.week : <SkeletonText className="mt-3 w-[60%]" />}
         </LedgerSection>
       </div>

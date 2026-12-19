@@ -307,7 +307,7 @@ mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
   preloadUnifiedNoteDetail: async () => undefined,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
-type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void };
+type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void; weekAside?: React.ReactNode };
 mock.module("@/components/admin-portal/AdminWorkQueueSection", { namedExports: {
   AdminWorkQueueSection: (props: RecordedWorkQueueProps) => { portalMocks.lastWorkQueueProps = props; return null; },
 } });
