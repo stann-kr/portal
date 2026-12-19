@@ -23,7 +23,15 @@ import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import type { AnyExtension } from "@tiptap/core";
 import type * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
-import { common, createLowlight } from "lowlight";
+import { createLowlight } from "lowlight";
+import bash from "highlight.js/lib/languages/bash";
+import css from "highlight.js/lib/languages/css";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
+import markdown from "highlight.js/lib/languages/markdown";
+import python from "highlight.js/lib/languages/python";
+import typescript from "highlight.js/lib/languages/typescript";
+import xml from "highlight.js/lib/languages/xml";
 import { GuideBlockId } from "./guide-block-id-extension";
 import { LessonTimestamp } from "./lesson-timestamp-extension";
 import { Indent } from "./indent-extension";
@@ -40,7 +48,13 @@ export type FullEditorCollaboration = {
 
 // ── lowlight 인스턴스 ─────────────────────────────
 
-const lowlight = createLowlight(common);
+// 코드 블록에 실제로 쓰는 몇 개 문법만 싣는다(common 37개는 편집기 chunk를 키운다).
+// 언어가 없거나 모르는 언어는 자동 추측하지 않고 색 없이 그대로 보인다.
+const registeredLowlight = createLowlight({ bash, css, javascript, json, markdown, python, typescript, xml });
+const lowlight: typeof registeredLowlight = {
+  ...registeredLowlight,
+  highlightAuto: (value) => ({ type: "root", children: [{ type: "text", value }], data: { language: undefined, relevance: 0 } }),
+};
 
 // 저장 HTML에 임의 style을 남기지 않고 allowlist 가능한 semantic attribute만 사용한다.
 const SafeTextAlign = TextAlign.extend({
