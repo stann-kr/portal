@@ -757,3 +757,32 @@ test("FullEditor는 붙여넣은 data 이미지를 넣지 못하면 몇 장을 �
   assert.equal(changes.some((html) => html.includes("data:image")), false);
   assert.ok(changes.at(-1)?.includes("둘째 글"));
 });
+
+test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기를 되돌리고 이동할 수 없다고 알린다", { concurrency: false }, async (context) => {
+  const { useBusyNavigationGuard, BUSY_NAVIGATION_MESSAGE } = await import("@/lib/hooks/useBusyNavigationGuard");
+  function LockedForm({ locked }: { locked: boolean }) {
+    useBusyNavigationGuard(locked);
+    return null;
+  }
+  browser.history.replaceState({ page: "list" }, "", "/dashboard/student/qna");
+  browser.history.pushState({ page: "form" }, "", "/dashboard/student/qna/new");
+  let routerSaw = 0;
+  const router = () => { routerSaw += 1; };
+  browser.addEventListener("popstate", router);
+  context.after(() => browser.removeEventListener("popstate", router));
+  const root = await render(context, <LockedForm locked />);
+  // 뒤로 가기가 이미 주소를 바꾼 뒤 오는 popstate: 라우터보다 먼저 받아 원래 화면 주소로 되돌린다.
+  await act(async () => {
+    browser.history.replaceState({ page: "list" }, "", "/dashboard/student/qna");
+    browser.dispatchEvent(new browser.PopStateEvent("popstate", { state: { page: "list" } }));
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+  assert.equal(browser.location.pathname, "/dashboard/student/qna/new");
+  assert.deepEqual(browser.history.state, { page: "form" });
+  assert.equal(routerSaw, 0);
+  assert.equal(browser.document.querySelector("[data-busy-navigation-status]")?.textContent, BUSY_NAVIGATION_MESSAGE);
+  // 잠금이 풀리면 뒤로 가기는 그대로 라우터에 간다.
+  await act(async () => root.render(<LockedForm locked={false} />));
+  await act(async () => { browser.dispatchEvent(new browser.PopStateEvent("popstate", { state: null })); });
+  assert.equal(routerSaw, 1);
+});
