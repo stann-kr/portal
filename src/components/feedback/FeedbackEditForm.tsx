@@ -190,7 +190,7 @@ export function FeedbackEditForm({
               title="예: 01:30 (분:초), 구간은 01:30~02:10. 비우면 전체 피드백"
               disabled={!draft.loaded || isPending || legacy !== null}
               onChange={(event) => change({ timeMarker: event.target.value, content })}
-              className="h-11 w-28 rounded-sm border-0 border-b-2 border-input bg-muted px-1.5 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:w-24"
+              className="h-11 w-28 rounded-sm border-0 border-b-2 border-input bg-muted px-1.5 font-mono text-base md:text-xs touch:text-base! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:w-24"
             />
           </label>
         ) : (

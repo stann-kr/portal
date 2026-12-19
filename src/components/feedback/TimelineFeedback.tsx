@@ -2,7 +2,7 @@
  * @file src/components/feedback/TimelineFeedback.tsx
  * @description 과제 피드백 UI 컴포넌트.
  * - 타임스탬프 클릭 시 VideoPlayer의 해당 시점으로 이동(구간 `01:20~01:45`은 시작 위치로)
- * - 재생 시점이 없는 피드백은 "전체" 표시로 구분한다(글 제출·과제 전체에 대한 피드백)
+ * - 재생 시점이 없는 피드백은 시점 피드백과 섞여 있을 때만 "전체 의견" 표시로 구분한다(글 제출·과제 전체에 대한 피드백)
  * - Admin: 피드백 작성 폼 노출(재생 시점은 비워 둘 수 있다), 남긴 피드백을 그 자리에서 고치기·삭제
  * - Student: 조회만 가능
  */
@@ -10,11 +10,13 @@
 
 import { cn } from "@/lib/utils";
 
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Bookmark, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { announce } from "@/components/ui/live-announcer";
 import { formatTimestamp } from "@/lib/utils/format";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
 import {
@@ -25,7 +27,7 @@ import {
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
-import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { useTabLocation, useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { CREATION_OPERATION_FIELD, createCreationOperationId, parseCreationOperationId } from "@/lib/creation-operation";
 import { useFeedbackMarks } from "./useFeedbackMarks";
@@ -91,8 +93,22 @@ function feedbackLabel(fb: FeedbackItem): string {
 
 // ─── 관리자 피드백 작성 폼 ────────────────────────
 
+/** 시점 칸 옆 "현재 위치"·"여기까지" 키. 시점 칸과 같은 높이(좁은 화면 44px)로 한 줄에 놓는다. */
+const POSITION_KEY_CLASS =
+  "inline-flex h-11 shrink-0 items-center whitespace-nowrap bg-plate-key px-3 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:h-9 md:px-2.5 touch:min-h-11";
+
 /** 찍어 두기 단축키(Alt/Option+M). 입력 칸에서도 듣던 위치를 바로 남긴다. */
 const MARK_SHORTCUT_CODE = "KeyM";
+
+/** 내용 칸의 추가 단축키 표시. 서버와 첫 렌더는 Ctrl, Apple 기기는 ⌘로 바꾼다. */
+const subscribeNothing = () => () => {};
+function useSubmitShortcutLabel(): string {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => (/Mac|iPhone|iPad|iPod/u.test(navigator.platform || navigator.userAgent) ? "⌘Enter" : "Ctrl+Enter"),
+    () => "Ctrl+Enter",
+  );
+}
 
 function FeedbackForm({
   assignmentId,
@@ -112,8 +128,12 @@ function FeedbackForm({
   overall: boolean;
 }) {
   const formId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
   const currentWork = useTabLocation()?.isCurrent;
+  const fromWork = useTabSearchParams()?.get("from") === "work";
+  const submitShortcut = useSubmitShortcutLabel();
   const focusFeedback = (trigger: HTMLButtonElement) => {
     requestAnimationFrame(() => {
       const field = inputRef.current;
@@ -165,11 +185,28 @@ function FeedbackForm({
       setTimeMarker("");
       setContent("");
       setOperationId(createCreationOperationId());
+      announce("피드백을 추가했습니다.");
       await onSuccess();
     }
     return result;
   }, {});
   useBusyNavigationGuard(isPending);
+
+  // 업무함 "피드백 쓰기"로 들어오면 초안을 불러온 뒤 한 번 입력 칸(믹스셋은 재생 시점)에 초점을 둔다.
+  // 다른 입력에 이미 초점이 있거나 이 작업 탭이 지금 화면이 아니면 건드리지 않는다.
+  const workFocusDone = useRef(false);
+  useEffect(() => {
+    if (!fromWork || !draft.loaded || workFocusDone.current) return;
+    workFocusDone.current = true;
+    const frame = requestAnimationFrame(() => {
+      const field = timeRef.current ?? inputRef.current;
+      if (!field || field.closest("[hidden], [inert]") || (currentWork && !currentWork())) return;
+      const active = field.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable='true']")) return;
+      field.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentWork, draft.loaded, fromWork]);
 
   const saveDraft = (next: { timeMarker: string; content: string }) => {
     const nextOperationId = createCreationOperationId();
@@ -276,8 +313,9 @@ function FeedbackForm({
 
   return (
     <form
+      ref={formRef}
       action={action}
-      className={overall ? "flex flex-col gap-3" : "flex flex-col gap-3 bg-panel p-3.5"}
+      className={overall ? "@container flex flex-col gap-3" : "@container flex flex-col gap-3 bg-panel p-3.5"}
       onBlur={draft.flush}
       onSubmit={(event) => {
         if (!draft.loaded || !draft.canSubmit || isPending || !operationId) {
@@ -295,19 +333,42 @@ function FeedbackForm({
           새 피드백 추가
         </p>
       )}
-      <div className={allowTimeMarker ? "grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"}>
+      {/* 좁은 열(오른쪽 열·휴대폰)은 시점 칸과 "현재 위치"를 한 줄에, 내용은 그 아래 전체 폭에 둔다.
+          열이 넓으면(42rem 이상) 시점을 왼쪽, 내용을 오른쪽에 나란히 둔다. 기준은 화면 폭이 아니라 이 폼의 폭이다. */}
+      <div className={allowTimeMarker ? "grid gap-3 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:items-start" : "grid gap-3"}>
         {allowTimeMarker ? <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor={timeId} className="whitespace-nowrap text-xs text-muted-foreground">
-              재생 시점 (선택)
-            </label>
+          <label htmlFor={timeId} className="whitespace-nowrap text-xs text-muted-foreground">
+            재생 시점 (선택)
+          </label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={timeId}
+              ref={timeRef}
+              name="timeMarker"
+              type="text"
+              placeholder="MM:SS"
+              autoComplete="off"
+              spellCheck={false}
+              value={timeMarker}
+              onChange={(event) => {
+                setTimeMarker(event.target.value);
+                // 위치 읽기 안내는 직접 고친 값에는 더 이상 맞지 않는다.
+                setPositionError(null);
+                saveDraft({ timeMarker: event.target.value, content });
+              }}
+              className="w-36 font-mono"
+              pattern="\s*[0-9]+(:[0-5][0-9])?(\s*(~|-)\s*[0-9]+(:[0-5][0-9])?)?\s*"
+              title="예: 01:30 (분:초), 구간은 01:30~02:10. 비우면 전체 피드백"
+              disabled={!draft.loaded || isPending}
+              aria-describedby={showResult && state.error ? `${errorId} ${timeHelpId}` : timeHelpId}
+            />
             {readPlaybackPosition ? (
-              <span className="flex items-center gap-2">
+              <>
                 <button
                   type="button"
                   onClick={(event) => void fillCurrentPosition(event.currentTarget)}
                   disabled={!draft.loaded || isPending || readingPosition}
-                  className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                  className={POSITION_KEY_CLASS}
                 >
                   현재 위치
                 </button>
@@ -317,44 +378,24 @@ function FeedbackForm({
                     onClick={(event) => void fillRangeEnd(event.currentTarget)}
                     disabled={!draft.loaded || isPending || readingPosition}
                     aria-label={`${formatTimestamp(rangeStart)}부터 지금 위치까지 구간으로`}
-                    className="-my-3 inline-flex h-11 items-center whitespace-nowrap bg-plate-key px-2 text-xs text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:my-0 md:fine-hover:h-auto"
+                    className={POSITION_KEY_CLASS}
                   >
                     여기까지
                   </button>
                 ) : null}
-              </span>
+              </>
             ) : null}
           </div>
-          <Input
-            id={timeId}
-            name="timeMarker"
-            type="text"
-            placeholder="MM:SS"
-            autoComplete="off"
-            spellCheck={false}
-            value={timeMarker}
-            onChange={(event) => {
-              setTimeMarker(event.target.value);
-              // 위치 읽기 안내는 직접 고친 값에는 더 이상 맞지 않는다.
-              setPositionError(null);
-              saveDraft({ timeMarker: event.target.value, content });
-            }}
-            className="font-mono"
-            pattern="\s*[0-9]+(:[0-5][0-9])?(\s*(~|-)\s*[0-9]+(:[0-5][0-9])?)?\s*"
-            title="예: 01:30 (분:초), 구간은 01:30~02:10. 비우면 전체 피드백"
-            disabled={!draft.loaded || isPending}
-            aria-describedby={showResult && state.error ? `${errorId} ${timeHelpId}` : timeHelpId}
-          />
         </div> : <input type="hidden" name="timeMarker" value="" />}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={contentId} className={overall ? "sr-only" : "text-xs text-muted-foreground"}>
             {overall ? "과제 전체에 남길 피드백" : "피드백 내용"}
           </label>
-          <Input
+          <Textarea
             id={contentId}
             ref={inputRef}
             name="content"
-            type="text"
+            autoResize={{ minRows: 2, maxRows: 6 }}
             maxLength={FEEDBACK_CONTENT_MAX_LENGTH}
             placeholder={overall ? "과제 전체에 남길 피드백" : "구체적인 수정 지점을 입력하세요"}
             value={content}
@@ -362,12 +403,24 @@ function FeedbackForm({
               setContent(event.target.value);
               saveDraft({ timeMarker, content: event.target.value });
             }}
+            // Enter는 줄바꿈, ⌘/Ctrl+Enter는 추가(글이 긴 다른 칸과 같은 관례).
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              formRef.current?.requestSubmit();
+            }}
+            aria-keyshortcuts="Meta+Enter Control+Enter"
             required
             disabled={!draft.loaded || isPending}
             aria-describedby={showResult && state.error ? errorId : undefined}
           />
         </div>
-        <Button type="submit" size="touch" disabled={!draft.loaded || !draft.canSubmit || isPending || !operationId} className="sm:h-11 md:h-9 md:rounded-md md:text-ui">
+      </div>
+      <div className="flex items-center justify-end gap-3">
+        <span aria-hidden="true" className="hidden font-mono text-xs text-muted-foreground md:inline">
+          <kbd className="font-mono">{submitShortcut}</kbd> 추가
+        </span>
+        <Button type="submit" size="touch" disabled={!draft.loaded || !draft.canSubmit || isPending || !operationId} className="md:h-9 md:rounded-md md:text-ui">
           {isPending ? "추가 중..." : "추가"}
         </Button>
       </div>
@@ -439,6 +492,8 @@ export function TimelineFeedback({
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState(false);
   const headingId = useId();
+  // 시점 피드백이 하나도 없으면 "전체 의견" 표시는 구분할 것이 없어 숨긴다.
+  const hasTimedFeedback = feedbackList.some((fb) => fb.timeMarker !== null);
 
   const refreshAfterChange = async () => {
     try {
@@ -481,7 +536,7 @@ export function TimelineFeedback({
           {overall ? "전체 피드백" : "Stann의 피드백"}{" "}
           <span className="font-mono font-normal text-muted-foreground">{feedbackList.length}</span>
         </h2>
-        {feedbackList.some((fb) => fb.timeMarker !== null) ? (
+        {hasTimedFeedback ? (
           <span className={cn("label-ko text-muted-foreground", onSeek && !originalSource && "md:hidden")}>
             {originalSource ? `시점을 누르면 ${originalSource}에서 열립니다.` : onSeek ? "누르면 그 위치부터 재생" : "지금은 시점으로 이동할 수 없습니다."}
           </span>
@@ -509,11 +564,13 @@ export function TimelineFeedback({
               ) : (
               <div className="flex items-start gap-3">
                 {/* 타임스탬프: 누르면 그 위치부터 재생. 좁은 화면은 위아래로 터치 영역을 넓힌다.
-                    시점이 없는 전체 피드백은 누를 수 없는 "전체" 표시로 둔다. */}
+                    시점이 없는 전체 피드백은 시점 피드백과 섞여 있을 때만 누를 수 없는 "전체 의견" 표시로 둔다. */}
                 {fb.timeMarker === null ? (
-                  <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-2 text-xs font-medium text-secondary-foreground">
-                    전체
-                  </span>
+                  hasTimedFeedback ? (
+                    <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-muted px-2 text-xs font-medium text-secondary-foreground">
+                      전체 의견
+                    </span>
+                  ) : null
                 ) : (
                   <button
                     type="button"
