@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Content as ModalContent } from "@radix-ui/react-dialog";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { useOverlayFocus } from "@/components/ui/use-overlay-focus";
+import { announce } from "@/components/ui/live-announcer";
 import { useNarrowViewport } from "./useNarrowViewport";
 import { createCalendarEvent } from "@/lib/actions/calendarEvents";
 import { createGroupLesson, createLesson } from "@/lib/actions/lessons";
@@ -75,6 +76,21 @@ export type CalendarQuickCreateOptions = {
    */
   groupChoices?: readonly QuickCreateGroupChoice[];
 };
+
+/**
+ * 만든 뒤 창이 닫혀 초점이 body로 떨어졌으면 달력에 새로 그려진 그 항목(제목이 같은 칩)으로 옮긴다.
+ * 칩을 찾지 못하면(다른 달·접힌 칸) 그대로 둔다. 결과는 live 안내로 함께 알린다.
+ */
+function focusCreatedChip(title: string) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const chip = [...document.querySelectorAll<HTMLElement>(".fc-event")]
+      .find((element) => element.getClientRects().length > 0 && (element.textContent ?? "").includes(title));
+    if (!chip) return;
+    if (!chip.hasAttribute("tabindex") && !chip.matches("a[href], button")) chip.tabIndex = -1;
+    chip.focus({ preventScroll: true });
+  }));
+}
 
 /** 만들 수 있는 항목이 하나라도 있을 때만 빠른 만들기를 연다. */
 export function canUseQuickCreate(options: CalendarQuickCreateOptions | undefined): options is CalendarQuickCreateOptions {
@@ -256,6 +272,8 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           startTime: new Date(result.event.startTime),
           endTime: result.event.endTime ? new Date(result.event.endTime) : null,
         }, { id: target.id, email: target.label, displayName: target.label }));
+        announce(`‘${trimmed}’ 일정을 만들었습니다.`);
+        focusCreatedChip(trimmed);
       } else {
         const formData = new FormData();
         formData.set("scheduledAt", start);
@@ -266,6 +284,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             return;
           }
           for (const item of createGroupLessonItems(result.lessons, chosenGroup)) onCreated(item);
+          announce("그룹레슨을 예약했습니다.");
           onClose();
           return;
         }
@@ -281,6 +300,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           { id: target.id, email: target.label, displayName: target.label },
         );
         onCreated(withGroup ? tagMemberGroupLesson(created, memberGroupLessonTagFor(memberGroup, target.id)) : created);
+        announce("레슨을 예약했습니다.");
       }
       onClose();
     } catch {

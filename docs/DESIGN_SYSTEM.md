@@ -6,12 +6,13 @@
 
 ## 설계 방향
 
-`Quiet Ledger`를 기본 방향으로 사용한다. 디자인 원본은 Claude Artifact Design 캔버스 "Stann Lumo 포탈 미니멀 리디자인"(링크는 `.docs/HANDOFF.md`)이며, 구현 화면은 해당 artboard와 1:1로 맞추고 이 문서의 값은 캔버스 Tokens·MobileSpec 보드와 같게 유지한다.
+터미널 패밀리 룩(캔버스 FamilyLook1217, 2026-12-17 정함)을 기본 방향으로 사용한다. 디자인 원본은 Claude Artifact Design 캔버스 "Stann Lumo 포탈 미니멀 리디자인"(링크는 `.docs/HANDOFF.md`)이며, 구현 화면은 해당 artboard와 1:1로 맞춘다. 색 값의 기준은 `src/app/globals.css`이고 이 문서의 표는 그 값을 옮겨 적은 것이다.
 
-- 흰 바탕과 먹색 글자, 1px 선으로 구획한다. 면을 겹겹이 쌓지 않고 선과 여백으로 나눈다.
-- 강조색은 파랑(`highlight`) 하나로 오늘·선택·초점에만 쓴다. 주 버튼은 강조색이 아니라 먹색이다.
+- 따뜻한 회색 바탕에 먹색 글자를 쓴다. 선 대신 틈과 바탕 톤(바탕·패널·줄·키)으로 나누고, 모서리는 0, 조각 그림자는 없다.
+- 빨강(`highlight`)은 오늘·지금·현재 위치를 알리는 램프와 막대에만 쓴다. 선택 면은 `accent`(따뜻한 회색), 키보드 초점 링(`ring`)은 글자색이다. 주 버튼은 글자색 키다.
+- hover는 줄무늬가 아니라 판(plate)별 바탕 톤 변화로 보이고, 누름 톤은 `@/components/ui/plate`의 `press-row`·`KEY_CLASS` 등을 쓴다.
 - 일정·노트·디깅·Q&A·과제 같은 유형과 상태는 작은 점(6–8px)으로 구분하고 글자는 먹색을 유지한다.
-- success, warning, destructive, info는 의미 전달에만 사용한다.
+- 지우기·오류(`destructive`)와 경고(`warning`)는 같은 호박색 계열이다. 완료(`success`)와 안내(`info`)는 초록·파랑 대신 글자색과 줄 톤으로 나타낸다. 이 색들은 의미 전달에만 사용한다.
 - 학생과 관리자의 첫 화면은 다음 행동과 그 근거가 되는 시간·상태를 먼저 보여준다.
 - 애니메이션은 hierarchy, feedback, state transition을 설명할 때만 사용한다.
 
@@ -30,27 +31,33 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 
 | 캔버스 이름 | Token | 라이트 | 다크 | 용도 |
 |---|---|---|---|---|
-| 배경 | `background`, `canvas`, `surface`, `card` | #FFFFFF | #0F0F11 | 앱 바탕·기본 면 |
-| 사이드바 | `sidebar` | #F7F7F6 | #151517 | 데스크톱 사이드바, 옅은 안내 면 |
-| 채움 | `muted`, `secondary` | #F1F1EF | #1E1E21 | 채움 면, 목록 행 구분선(`border-muted`), 세그먼트 바탕 |
-| 선택 채움 | `selected` | #EAEAE8 | #26262A | 사이드바 현재 메뉴, 아바타 |
-| 선 | `border`, `input` | #E8E8E6 | #2A2A2E | 구획선·입력 테두리 |
-| 꺼진 스위치 | `switch-off` | #D4D4D8 | #3F3F46 | 켜기·끄기 스위치의 꺼진 바탕(켜짐은 `primary`) |
-| 글자 | `foreground`, `primary` | #18181B | #ECECEE | 본문·제목, 주 버튼 면 |
-| 글자 2 | `secondary-foreground` | #52525B | #B4B4BB | 보조 글자, 비활성 메뉴, 섹션 머리 |
-| 글자 3 | `muted-foreground` | #6B6B73 | #8E8E96 | 날짜·메타·캡션. 읽는 글자는 글자 3까지만 쓴다 |
-| 비활성·장식 | `faint` | #B4B4BB | #52525B | 체크 테두리와 구분 기호에만 쓴다 |
-| 강조 | `highlight`, `ring` | #2D5BFF | #7B95FF | 오늘·선택·초점 |
-| 강조 옅게 | `accent` / `accent-foreground` | #EEF2FF / #2D4BCC | #1C2240 / #A5B4FC | 선택 면과 그 위 파랑 글자 |
-| 위험 | `destructive`, `destructive-muted`, `destructive-border` | #B42318 · #FEF3F2 · #F3C7C2 | #F97066 · #2D1513 · #5F2420 | 삭제·오류 |
-| 경고 | `warning`, `warning-muted`, `warning-border` | #B54708 · #FFFAEB · #FEDF89 | #F5A65B · #2E2110 · #5C3D14 | 대기·주의 |
-| 완료 | `success`, `success-muted` | #0B7A6E · #E7F5F3 | #34C3B0 · #10302C | 완료 상태 |
-| 정보 | `info`, `info-muted` | #2D4BCC · #EEF2FF | #A5B4FC · #1C2240 | 안내 |
-| 시트 뒤 | `scrim` | rgb(24 24 27 / .32) | rgb(0 0 0 / .5) | 시트·서랍·대화상자 뒤 화면 |
+| 바탕 | `background`, `canvas`, `surface`, `card` | #FCFBF7 | #0A0A0A | 앱 바탕·기본 면 |
+| 떠 있는 면 | `surface-elevated` | #FCFBF7 | #171615 | 다크에서 메뉴·시트처럼 떠 있는 면 |
+| 패널 | `sidebar`, `panel` | #F5F2EB | #171615 | 데스크톱 사이드바, 묶음 바탕 |
+| 줄 | `row` | #EFEAE0 | #1C1B19 | 짝수 줄 바탕 |
+| 채움 | `muted`, `secondary` | #EBE6DA | #201F1D | 보조 버튼·칩 키, 목록 행 구분선(`border-muted`), 세그먼트 바탕 |
+| 선택 채움 | `selected` | #E2DCCD | #2A2926 | 사이드바 현재 메뉴, 아바타 |
+| 선 | `border` | #DFDACB | #2A2926 | 꼭 필요한 구획선 |
+| 입력 선 | `input` | #59554B | #8F8D88 | 입력칸 아래 2px 선 |
+| 꺼진 스위치 | `switch-off` | #C9C3B4 | #3D3B37 | 켜기·끄기 스위치의 꺼진 바탕(켜짐은 `primary`) |
+| 글자 | `foreground`, `primary`, `ring` | #1F1E1A | #EDEBE6 | 본문·제목, 주 버튼 키, 키보드 초점 링 |
+| 주 버튼 글자 | `primary-foreground` | #FCFBF7 | #0A0A0A | 주 버튼 위 글자 |
+| 글자 2 | `secondary-foreground` | #46433B | #B3B0AA | 보조 글자, 비활성 메뉴, 섹션 머리 |
+| 글자 3 | `muted-foreground` | #59554B | #8F8D88 | 날짜·메타·캡션. 읽는 글자는 글자 3까지만 쓴다 |
+| 비활성·장식 | `faint` | #A8A294 | #55534E | 체크 테두리와 구분 기호에만 쓴다 |
+| 빨강 | `highlight` / `highlight-foreground` | #C23B22 / #FCFBF7 | #F0574A / #0A0A0A | 오늘·지금·현재 위치 램프와 막대 |
+| 선택 면 | `accent` / `accent-foreground` | #E4DDCC / #1F1E1A | #34312B / #EDEBE6 | 글 선택·형광펜·시점 칩과 그 위 글자 |
+| 위험 | `destructive`, `destructive-muted`, `destructive-border` | #7F5200 · #F6ECD8 · #D8BF8A | #E0A040 · #271E10 · #5A4214 | 삭제·오류(호박색) |
+| 경고 | `warning`, `warning-muted`, `warning-border` | #7F5200 · #F6ECD8 · #D8BF8A | #E0A040 · #271E10 · #5A4214 | 대기·주의(위험과 같은 호박색) |
+| 완료 | `success`, `success-muted` | #1F1E1A · #EFEAE0 | #EDEBE6 · #1C1B19 | 완료 상태(글자색 + 줄 톤) |
+| 정보 | `info`, `info-muted` | #1F1E1A · #EBE6DA | #EDEBE6 · #201F1D | 안내(글자색 + 채움 톤) |
+| 시트 뒤 | `scrim` | rgb(31 30 26 / .32) | rgb(0 0 0 / .5) | 시트·서랍·대화상자 뒤 화면 |
 
-항목 유형 점(`event-*`, `item-*`): 레슨 #2D5BFF, 연습 #0E9384, 공연 #E8590C, 노트 #8A8A93, 디깅 #7A5AF8, Q&A #CA8A04, 과제 #DD2590. 다크에서는 레슨 #7B95FF, 연습 #34C3B0, 공연 #F2884B, 노트 #A1A1AA(HomeDark 보드)와 디깅 #A48BFA, Q&A #EAB308, 과제 #F472B6로 밝혀 어두운 면에서 3:1 이상을 낸다. 일정 노트와 통합 노트는 같은 점을 쓴다.
+판(plate)별 누름 톤(`--plate*-hi`·`--plate*-key`·`--plate*-key-hi`, utility `bg-plate-hi`·`bg-plate-key`·`bg-plate-key-hi`)은 바탕(0)·패널(1)·짝수 줄(2)·키 톤 띠(3)마다 줄 hover·키·키 hover 값을 따로 두어 서로 구별된다. 값과 대비 기준은 `globals.css`의 판 블록 주석을 따른다.
 
-운영체제의 `prefers-color-scheme`에 따라 같은 semantic token의 dark 값이 적용된다. 개별 section이 임의로 theme를 반전하지 않는다. 캔버스 다크 보드가 정하지 않은 값(위험·경고·완료·정보·강조 옅게, 디깅·Q&A·과제 점, 다크 주 버튼)은 위 표 값으로 정했고 캔버스 갱신 항목으로 남긴다.
+항목 유형 점(`event-*`, `item-*`): 레슨 #2D5BFF, 연습 #0E9384, 공연 #E8590C, 메모 일정 #4D7C0F, 노트 #8A8A93, 디깅 #7A5AF8, Q&A #CA8A04, 과제 #DD2590. 다크에서는 레슨 #7B95FF, 연습 #34C3B0, 공연 #F2884B, 메모 일정 #84CC16, 노트 #A1A1AA(HomeDark 보드)와 디깅 #A48BFA, Q&A #EAB308, 과제 #F472B6로 밝혀 어두운 면에서 3:1 이상을 낸다. 메모 일정과 노트는 색을 가른다(빨강은 오늘·지금, 호박색은 지우기·오류에 쓰이므로 올리브). 범례·필터의 "일정"은 종류별 네 점을 함께 보인다.
+
+운영체제의 `prefers-color-scheme`에 따라 같은 semantic token의 dark 값이 적용되고, 계정 메뉴에서 라이트·다크를 고르면 `<html data-theme>`이 같은 값을 강제한다(어두운 token은 `globals.css`의 두 블록에 같은 값으로 둔다). 개별 section이 임의로 theme를 반전하지 않는다.
 
 ### Typography
 
@@ -136,7 +143,7 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 | `CalendarEventChip`·`CalendarAgendaRow` | 유형 점·Mono 시각·제목의 캘린더 칩(r4)과 일별·모바일 목록 행 |
 | `DailyListView`·`AllItemsView` | 날짜별 목록(오늘·내일·어제 표시, 하루 안 종일→시간순, 날짜 머리 오른쪽 추가)과 유형 칩·검색·정렬이 있는 전체 항목 표(좁은 화면은 두 줄 목록). 유형 필터는 일별에도 적용된다 |
 | `NotesDatabase` | 노트 목록의 표/목록 전환(계정별 기억), 열 머리 정렬(aria-sort), 서버 본문 검색, 맨 아래 빠른 새 노트 행, 좁은 화면 두 줄 목록 |
-| `StatusBadge` | registry 기반 상태를 점 + 이름으로 표시(대기=Q&A 노란 점, 완료·도착·예정=강조 파랑, 종료=비활성). 면 있는 칩이 아니다 |
+| `StatusBadge` | registry 기반 상태를 점 + 이름으로 표시(대기=Q&A 노란 점, 완료·도착·예정=글자색 점, 종료=비활성). 면 있는 칩이 아니다 |
 | `UnifiedItemTypeBadge` | 통합 기록의 일정·노트·디깅·Q&A·과제 type icon·label |
 | `UnifiedItemSpaceBadge` | 통합 기록의 학생 스페이스·포탈 출처 label과 접근성 문맥 |
 | `UnifiedItemDetailPanel`·`SlidePanel`·`SlidePanelDock` | 캘린더·일별·전체 보기의 공통 상세 패널. 1280px 이상은 캘린더 옆에 붙는 비모달 `<aside>`(440–520, 왼쪽 선, 52px 머리에 저장 상태·크게 보기·닫기, 날짜·작성자·수정 속성 줄), 그보다 좁으면 오른쪽 서랍, 좁은 화면은 시트. 변경 중 닫힘 잠금, 열면 패널로·닫으면 연 칩으로 초점. 노트는 수정 권한이 있으면 `NoteEditorForm`으로 바로 편집 |
@@ -259,7 +266,7 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 - 임의 hex와 raw red, green, blue, orange 계열 status class가 새로 추가되지 않았는가
 - 되돌리기 어려운 동작이 브라우저 기본 `confirm`·`alert`·`prompt` 대신 화면 안의 `ConfirmPanel`을 쓰는가. `npm run check:ui`가 기본 대화상자 호출을 거부한다.
 - 색 utility가 `globals.css`에 정의된 token만 참조하는가. Tailwind 4는 없는 token의 class를 조용히 버리므로 `*-foreground` 누락은 `npm run check:ui`가 거부한다.
-- 강조 파랑이 오늘·선택·초점에만 쓰이고 주 버튼은 먹색인가
+- 빨강(`highlight`)이 오늘·지금·현재 위치 램프와 막대에만 쓰이고, 주 버튼은 글자색 키인가
 - radius가 control, container, overlay 규칙을 따르는가
 - button·input·focus·placeholder 대비가 충분한가
 - keyboard, mobile 1열, empty·loading·error 상태가 있는가

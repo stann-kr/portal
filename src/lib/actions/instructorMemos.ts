@@ -8,7 +8,7 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { instructorMemos, lessonGroupMembers, lessonGroups, lessons, privateNotes, profiles } from "@/db/schema";
-import { listActiveStudentProfiles, parseActiveProfile } from "@/lib/active-profile";
+import { listActiveStudentProfiles } from "@/lib/active-profile";
 import { activeStudentProfileCondition } from "@/lib/student-status";
 import { findStudentTarget, requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
 import { dayNumberFromKey, kstTodayKey } from "@/lib/assignment-recurrence";
@@ -156,41 +156,6 @@ export async function getRecentPaneMemoDates(scope: Extract<InstructorMemoScope,
     .orderBy(desc(instructorMemos.memoDate))
     .limit(6);
   return rows.flatMap(({ date }) => date ? [date] : []);
-}
-
-/**
- * 그룹 수업 도구의 학생 탭. 현재 멤버십과 활성 학생 여부를 메모와 한 번에 확인한다.
- * 메모가 없는 학생도 빈 편집기를 열 수 있게 남기고 날짜별·노트별 메모는 제외한다.
- */
-export async function getInstructorGroupMemos(groupId: string): Promise<Map<string, InstructorMemoSnapshot>> {
-  await requireAdmin();
-  const rows = await createDb()
-    .select({
-      id: profiles.id,
-      email: profiles.email,
-      displayName: profiles.displayName,
-      role: profiles.role,
-      accountStatus: profiles.accountStatus,
-      memo: {
-        id: instructorMemos.id,
-        contentHtml: instructorMemos.contentHtml,
-        version: instructorMemos.version,
-        updatedAt: instructorMemos.updatedAt,
-      },
-    })
-    .from(lessonGroupMembers)
-    .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
-    .leftJoin(instructorMemos, and(
-      eq(instructorMemos.studentId, profiles.id),
-      isNull(instructorMemos.noteId),
-      isNull(instructorMemos.memoDate),
-    ))
-    .where(and(eq(lessonGroupMembers.groupId, groupId), activeStudentProfileCondition()));
-  const memos = new Map<string, InstructorMemoSnapshot>();
-  for (const row of rows) {
-    if (parseActiveProfile(row)?.role === "student") memos.set(row.id, toSnapshot(row.memo));
-  }
-  return memos;
 }
 
 export async function saveInstructorMemoAction(

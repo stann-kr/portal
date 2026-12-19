@@ -14,13 +14,13 @@ export const UNIFIED_ITEM_TYPE_LABELS: Record<UnifiedItemType, string> = {
   EVENT: "일정",
   NOTE: "노트",
   DIGGING: "디깅",
-  QNA: "Q&A",
+  QNA: "질문",
   ASSIGNMENT: "과제",
 };
 
 export const UNIFIED_ITEM_TYPES: readonly UnifiedItemType[] = ["EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"];
 
-/** 유형 필터·개수 칩의 점. 일정 묶음은 레슨 점으로 대표한다(캔버스 Calendar 보드). */
+/** 유형 하나를 한 점으로 보일 때의 색. 일정 묶음은 레슨 점으로 대표한다(할 일 목록 등). 범례·필터는 `UnifiedItemTypeDots`. */
 export const UNIFIED_ITEM_TYPE_DOT_CLASS: Record<UnifiedItemType, string> = {
   EVENT: "bg-event-lesson",
   NOTE: "bg-item-note",
@@ -28,6 +28,19 @@ export const UNIFIED_ITEM_TYPE_DOT_CLASS: Record<UnifiedItemType, string> = {
   QNA: "bg-item-qna",
   ASSIGNMENT: "bg-item-assignment",
 };
+
+/** 달력에서 일정은 종류(레슨·연습·공연·메모)마다 색이 달라, 범례의 "일정"에는 네 색을 모두 보인다(B-02). */
+const EVENT_KIND_DOT_CLASSES = ["bg-event-lesson", "bg-event-practice", "bg-event-gig", "bg-event-note"] as const;
+
+/** 유형 필터·개수 칩의 범례 점. 일정은 종류별 네 점, 나머지는 한 점. */
+export function UnifiedItemTypeDots({ type, className }: { type: UnifiedItemType; className?: string }) {
+  const dots = type === "EVENT" ? EVENT_KIND_DOT_CLASSES : [UNIFIED_ITEM_TYPE_DOT_CLASS[type]];
+  return (
+    <span aria-hidden="true" data-type-dots={type} className={cn("inline-flex shrink-0 items-center gap-0.5", className)}>
+      {dots.map((dot) => <span key={dot} className={cn("size-1.5 shrink-0", dot)} />)}
+    </span>
+  );
+}
 
 const EVENT_KIND_LABELS: Record<string, string> = {
   LESSON: "레슨",

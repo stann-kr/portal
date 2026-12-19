@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { useState, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type FullCalendar from "@fullcalendar/react";
 import type {
   DateSelectArg,
@@ -40,7 +40,7 @@ import {
   getQuickCreateAnchor,
   type CalendarQuickCreateOptions,
 } from "@/components/calendar/CalendarQuickCreate";
-import { Button, ButtonSpinner } from "@/components/ui/button";
+import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import {
   matchesCalendarPreset,
   type CalendarPreset,
@@ -160,7 +160,7 @@ function getEventPoint(event: Event | null | undefined): { x: number; y: number 
 }
 
 type MoveNotice =
-  | { tone: "status"; message: string; undo?: { item: UnifiedItem; request: CalendarMoveRequest } }
+  | { tone: "status"; key: string; message: string; undo?: { item: UnifiedItem; request: CalendarMoveRequest } }
   | { tone: "error"; message: string };
 
 const KST_TIME = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
@@ -395,6 +395,7 @@ export function UnifiedCalendar({
     latestItemsRef.current = items;
   });
   const [notice, setNotice] = useState<MoveNotice | null>(null);
+  const noticeSeqRef = useRef(0);
   // 관리자가 그룹 캘린더 사본을 끌어 놓은 뒤 확인을 기다리는 이동. 그동안 칩은 놓은 자리에 보인다.
   const [groupCopyMove, setGroupCopyMove] = useState<{
     original: UnifiedItem;
@@ -424,6 +425,12 @@ export function UnifiedCalendar({
     : items.map((item) => withConfirmingMove(withPendingMove(item)));
   // 저장 응답을 기다리는 이동이 있으면 달력 위 알림 자리에 저장 중을 보인다.
   const savingMove = [...pendingMoves.values()].some((pending) => !pending.saved);
+  // 안내 객체가 render마다 새로 만들어지면 UndoToast의 닫힘 타이머가 계속 처음부터 다시 돈다.
+  const moveToast = useMemo<UndoToastMessage | null>(() => {
+    if (savingMove) return { key: "saving", message: "옮긴 자리를 저장하는 중…" };
+    if (notice?.tone !== "status") return null;
+    return { key: notice.key, message: notice.message, undoLabel: notice.undo ? "되돌리기" : undefined };
+  }, [savingMove, notice]);
   const visibleItems = displayedItems.filter((item) => matchesCalendarPreset(item, preset) && visibleTypes.has(item.type));
   const selectedKey = panelOpen && selectedItem ? getUnifiedItemKey(selectedItem) : null;
 
@@ -547,6 +554,7 @@ export function UnifiedCalendar({
       setSelectedItem((current) => selectedItemAfterMove(current, moved));
       setNotice({
         tone: "status",
+        key: `move:${++noticeSeqRef.current}`,
         message: describeMove(original, request, options.detachedGroupCopy),
         undo: options.undoable ? { item: moved, request: reverseRequest(original, request) } : undefined,
       });
@@ -736,7 +744,7 @@ export function UnifiedCalendar({
         if (!press || press.pointerId !== event.pointerId) return;
         if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 6) return;
         lockedPressRef.current = null;
-        setNotice({ tone: "status", message: press.reason });
+        setNotice({ tone: "status", key: `locked:${++noticeSeqRef.current}`, message: press.reason });
       }}
       onPointerUpCapture={() => {
         lockedPressRef.current = null;
@@ -758,50 +766,35 @@ export function UnifiedCalendar({
           void commitMove(groupCopyMove.original, groupCopyMove.request, { undoable: true, detachedGroupCopy: true });
         }}
       />
-      {savingMove ? (
-        <div role="status" className="mx-5 mb-3 flex min-h-10 items-center gap-2 rounded-touch bg-sidebar px-3.5 py-1.5 text-ui text-secondary-foreground md:mx-0 md:mb-0">
-          <ButtonSpinner />
-          옮긴 자리를 저장하는 중…
-        </div>
-      ) : null}
-      {notice ? (
+      {/*
+        저장 중·저장 완료·되돌리기는 화면 아래 고정 안내로 띄운다(C-07). 격자 위에 줄을 끼워 넣으면 격자가 밀려
+        이어서 끌려던 포인터 아래 칸이 바뀐다. 오류만 문제가 난 자리(기간 줄 아래)에 남긴다.
+      */}
+      <UndoToast
+        toast={moveToast}
+        onUndo={() => {
+          const undo = notice?.tone === "status" ? notice.undo : undefined;
+          if (undo) void commitMove(undo.item, undo.request, { undoable: false });
+        }}
+        onDismiss={() => {
+          if (!savingMove) setNotice(null);
+        }}
+      />
+      {notice?.tone === "error" ? (
         <div
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "mx-5 mb-3 flex min-h-10 flex-wrap items-center gap-2 rounded-touch text-ui md:mx-0 md:mb-0",
-            notice.tone === "error"
-              ? "bg-destructive-muted px-3.5 py-2 text-destructive"
-              : "justify-between bg-sidebar py-1.5 pl-3.5 pr-2 text-foreground",
-          )}
+          role="alert"
+          className="mx-5 mb-3 flex min-h-10 flex-wrap items-center gap-2 rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive md:mx-0 md:mb-0"
         >
-          {notice.tone === "error" ? <TriangleAlert className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" /> : null}
+          <TriangleAlert className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
           <span className="min-w-0 flex-1 break-words">{notice.message}</span>
-          <span className="flex items-center gap-1">
-            {notice.tone === "status" && notice.undo ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const undo = notice.undo;
-                  if (undo) void commitMove(undo.item, undo.request, { undoable: false });
-                }}
-              >
-                되돌리기
-              </Button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              aria-label="알림 닫기"
-              className={cn(
-                "inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                notice.tone === "error" ? "hover:bg-background/60" : "text-secondary-foreground hover:bg-background hover:text-foreground",
-              )}
-            >
-              <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-            </button>
-          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="알림 닫기"
+            className="inline-flex size-7 items-center justify-center rounded-md hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 

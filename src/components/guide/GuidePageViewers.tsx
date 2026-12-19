@@ -9,7 +9,7 @@
  */
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, useId } from "react";
 import { Check, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -30,6 +30,7 @@ function selectedMeta(student: GuidePageViewer, totalPages: number): string {
 }
 
 export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; initial: GuidePageViewersView }) {
+  const othersLabelId = useId();
   const [open, setOpen] = useState(false);
   const tab = useTabLocation();
   const foreground = tab?.visible ?? tab?.active ?? true;
@@ -153,8 +154,8 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
             </fieldset>
           ) : null}
           {others.length > 0 ? (
-            <div role="group" aria-labelledby="guide-page-viewers-others" className="flex min-w-0 flex-col">
-              <span id="guide-page-viewers-others" className="pb-1 text-xs text-muted-foreground">
+            <div role="group" aria-labelledby={othersLabelId} className="flex min-w-0 flex-col">
+              <span id={othersLabelId} className="pb-1 text-xs text-muted-foreground">
                 전체 · 닫힘 학생 · 학생 상세에서 바꿉니다
               </span>
               <ul className="rows-alt flex flex-col">

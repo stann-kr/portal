@@ -4,7 +4,7 @@ import React, { act, useEffect } from "react";
 import { resolvePortalLocation } from "@/lib/portal-location";
 import {
   renderToString, browser, AdminPortalClient, navigationProgress, AppSidebar, routerReplacements,
-  routerPushes, settle, render, button, press, bindPortalMocks, portalMocks,
+  routerPushes, settle, render, press, bindPortalMocks, portalMocks,
 } from "./portal-interaction-fixture";
 import { restoredWorkspaceFixture, preserveWorkspaceLocation } from "./portal-workspace-fixture";
 import { installWorkDragGeometry, workPointer } from "./work-tab-drag-fixture";
@@ -263,7 +263,7 @@ test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을
   </StandaloneWorkHomeContext.Provider></>);
   await settle();
   assert.equal(browser.location.pathname + browser.location.search, "/dashboard/admin");
-  assert.ok(button("외부 구독 일정 불러오기"));
+  assert.ok(lastWorkQueueProps?.weekAside, "업무함 외부 캘린더 반영 키는 이번 주 레슨 머리에 둔다");
   assert.ok(lastWorkQueueProps?.onOpenSchedule);
   await act(async () => lastWorkQueueProps?.onOpenSchedule?.());
   assert.equal(routerPushes.at(-1), "/dashboard/admin?section=schedule");

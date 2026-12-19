@@ -1,7 +1,7 @@
 "use client";
 
 import { NoteMountBudget, NoteMountBudgetContext } from "../tabs/note-mount-budget";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
@@ -11,7 +11,7 @@ import { pushInApp } from "../NavigationProgress";
 import { readPaneRatio, writePaneRatio } from "../panel-preferences";
 import { NoteReferencePicker } from "@/components/notes/NoteReferencePicker";
 import { NoteReferencePane } from "@/components/notes/NoteReferencePane";
-import { NotePane } from "@/components/notes/NotePane";
+import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 import { listNoteReferences, openNoteReferenceEditor, readNoteReference, type NoteReferenceEditorSeed, type NoteReferenceSource } from "@/lib/actions/noteReferences";
 import { PaneHeader, REFERENCE_HEADING_ID, REFERENCE_PANE_ID } from "./PaneHeader";
 import { PaneControlsContext } from "./pane-controls";
@@ -29,6 +29,9 @@ import { WorkspaceBar, WorkspaceHost, useWorkspace } from "../tabs/WorkspaceHost
 import type { WorkRoute } from "../tabs/RouteEntry";
 import type { WorkMenuActions } from "../tabs/WorkTabBar";
 import type { WorkTab } from "../tabs/tab-state";
+
+// 옆 노트 편집기는 관리자가 "옆에 열기"를 누를 때만 필요하다. 셸 JS에서 편집기 전체를 빼 따로 내려받는다.
+const NotePane = lazy(() => import("@/components/notes/NotePane").then((module) => ({ default: module.NotePane })));
 
 type OpenMemo = { binding: DateMemoBinding; target: DateMemoTarget };
 type EditingNote = { binding: PaneBinding; note: NoteReferenceEditorSeed; anchor: string; pathname: string; scopeChanged?: boolean };
@@ -667,7 +670,9 @@ export function LegacyPaneHost({ className, fallback, enabled, actorId, noteEdit
               {editing && actorId ? (
                 <div className="pane-reference-content">
                   <PaneGuards.Provider value={referenceGuards}>
-                    <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={workTabsEnabled && (!referenceForeground || !liveAttached)} />
+                    <Suspense fallback={<CollabEditorPending variant="page" />}>
+                      <NotePane key={editing.note.id} note={editing.note} actorId={actorId} statusSlot={editorStatusSlot} visible={referenceVisible} background={workTabsEnabled && (!referenceForeground || !liveAttached)} />
+                    </Suspense>
                   </PaneGuards.Provider>
                 </div>
               ) : memo && actorId ? (

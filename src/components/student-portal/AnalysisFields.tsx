@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,9 @@ export function AnalysisFields({
   entries?: ReactNode;
   draftStatus?: ReactNode;
 }) {
+  const mediaUrlId = useId();
+  const oneLinerId = useId();
+  const entriesHeadingId = useId();
   const {
     fields, update = () => {}, showLinkInput = true, onEditLink, playbackBlocked,
     canAddNow, addNow, count, onAddEntry, onClose, notice,
@@ -49,9 +53,9 @@ export function AnalysisFields({
 
   const linkField = (
     <div className={cn("flex flex-col gap-1.5 max-md:px-5 max-md:pt-4", !showLinkInput && "@max-[900px]:hidden")}>
-      <label htmlFor="analysis-media-url" className="text-ui font-medium text-foreground">믹스셋 링크</label>
+      <label htmlFor={mediaUrlId} className="text-ui font-medium text-foreground">믹스셋 링크</label>
       <Input
-        id="analysis-media-url"
+        id={mediaUrlId}
         name="mediaUrl"
         type="url"
         placeholder="YouTube 또는 SoundCloud 링크"
@@ -170,9 +174,9 @@ export function AnalysisFields({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="analysis-one-liner" className="text-ui font-medium text-foreground">한줄평</label>
+              <label htmlFor={oneLinerId} className="text-ui font-medium text-foreground">한줄평</label>
               <Input
-                id="analysis-one-liner"
+                id={oneLinerId}
                 type="text"
                 value={oneLiner}
                 maxLength={MIX_ANALYSIS_ONE_LINER_MAX_LENGTH}
@@ -183,9 +187,9 @@ export function AnalysisFields({
               />
             </div>
 
-            <section aria-labelledby="analysis-entries-write-heading" className="flex flex-col">
+            <section aria-labelledby={entriesHeadingId} className="flex flex-col">
               <div className="band justify-between gap-3">
-                <h2 id="analysis-entries-write-heading" className="text-ui font-semibold tracking-[0.02em] text-foreground">
+                <h2 id={entriesHeadingId} className="text-ui font-semibold tracking-[0.02em] text-foreground">
                   시점 메모 <span className="font-mono font-normal text-muted-foreground">{count ?? <SkeletonText className="w-[1ch]" />}</span>
                 </h2>
                 <span className="label-ko hidden text-muted-foreground md:inline">시점 순으로 정렬됩니다</span>

@@ -19,7 +19,7 @@ import { Eye } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { AutosaveStatus } from "@/components/editor/AutosaveStatus";
 import { CollabPresence } from "@/components/editor/CollabPresence";
-import { createFullEditorExtensions } from "@/components/editor/FullEditor";
+import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import {
   NOTE_TITLE_FIELD_CLASS,
   NOTE_TOPBAR_BUTTON,

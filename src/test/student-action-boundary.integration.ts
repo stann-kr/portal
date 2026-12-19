@@ -1202,7 +1202,7 @@ test("관리자 child delete는 전달한 학생과 실제 owner가 다르면 �
   assert.equal((await db.select().from(lessons)).length, 0);
 });
 
-test("일정 update는 rogue field, type, 시간 역전과 다른 owner 행을 변경하지 않는다", { concurrency: false }, async (context) => {
+test("일정 상세 수정은 rogue field, type, 시간 역전과 다른 owner 행을 변경하지 않는다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("student-1", "student"));
   await seedProfile(db, "student-1");
   await seedProfile(db, "student-2");
@@ -1219,26 +1219,16 @@ test("일정 update는 rogue field, type, 시간 역전과 다른 owner 행을 �
     { ...original, id: "event-2", userId: "student-2" },
   ]);
 
-  await assert.rejects(() =>
-    calendarActions.updateCalendarEvent(
-      "event-1",
-      { eventType: "ADMIN" } as never,
-    ),
-  );
-  await assert.rejects(() =>
-    calendarActions.updateCalendarEvent(
-      "event-1",
-      { userId: "student-2" } as never,
-    ),
-  );
-  await assert.rejects(() =>
-    calendarActions.updateCalendarEvent("event-1", {
-      startTime: new Date("2026-08-13T03:00:00.000Z"),
-    }),
-  );
-  await assert.rejects(() =>
-    calendarActions.updateCalendarEvent("event-2", { title: "Stolen" }),
-  );
+  // 상세 패널 form: 허용하지 않는 type·시간 역전·다른 학생 일정은 상태로 거부하고, 모르는 칸(userId)은 저장하지 않는다.
+  const edit = (eventId: string, fields: Record<string, string>) => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries({ eventId, title: "Original", eventType: "PRACTICE", startTime: "2026-08-13T01:00:00.000Z", endTime: "2026-08-13T02:00:00.000Z", ...fields })) data.set(key, value);
+    return calendarActions.updateCalendarEventDetails({}, data);
+  };
+  assert.ok((await edit("event-1", { eventType: "ADMIN" })).error);
+  assert.ok((await edit("event-1", { startTime: "2026-08-13T03:00:00.000Z" })).error);
+  assert.ok((await edit("event-2", { title: "Stolen" })).error);
+  assert.equal((await edit("event-1", { userId: "student-2" })).error, undefined);
 
   const rows = await db.select().from(calendarEvents).orderBy(calendarEvents.id);
   assert.deepEqual(
@@ -2370,7 +2360,6 @@ test("Stann 확인함: 관리자만 표시·취소하고, 표시된 제출은 �
   const pendingIds = async () => (await assignmentActions.getPendingFeedbackAssignments()).map((row) => row.id);
 
   assert.deepEqual(await pendingIds(), ["ack-free", "ack-task-sub", "ack-delete"]);
-  assert.equal(await assignmentActions.getPendingFeedbackCount(), 3);
 
   // 학생은 표시할 수 없다.
   activeSession = createSession("student-1", "student");
@@ -2398,7 +2387,6 @@ test("Stann 확인함: 관리자만 표시·취소하고, 표시된 제출은 �
 
   // 표시된 제출은 대기열·대기 수에서 빠지고 요약·과제 목록은 확인 시각을 돌려준다.
   assert.deepEqual(await pendingIds(), []);
-  assert.equal(await assignmentActions.getPendingFeedbackCount(), 0);
   const summaries = await assignmentActions.getAssignmentSummariesByStudent("student-1");
   assert.ok(summaries.find((row) => row.id === "ack-free")?.reviewedAt instanceof Date);
   assert.equal(summaries.find((row) => row.id === "ack-feedback")?.reviewedAt, null);
@@ -2429,7 +2417,6 @@ test("Stann 확인함: 관리자만 표시·취소하고, 표시된 제출은 �
   assert.deepEqual(await assignmentReviewActions.setAssignmentReviewed("ack-free", false), { success: true, reviewedAt: null });
   assert.equal((await rowOf("ack-free"))?.reviewedAt, null);
   assert.deepEqual(await pendingIds(), ["ack-free", "ack-task-sub", "ack-delete"]);
-  assert.equal(await assignmentActions.getPendingFeedbackCount(), 3);
 
   activeSession = createSession("student-1", "student");
   assert.deepEqual(await assignmentActions.deleteMyAssignment("ack-delete"), { success: true });

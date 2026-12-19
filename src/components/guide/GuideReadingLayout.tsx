@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { CircleHelp } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,11 @@ export function GuideQuestions({ showStudentNames, canAsk, onAsk, children }: {
   onAsk?: () => void;
   children?: ReactNode;
 }) {
+  const headingId = useId();
   return (
-    <section aria-labelledby="guide-questions-heading" className="flex flex-col gap-3 pt-6">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 pt-6">
       <div className="band flex-wrap justify-between gap-2">
-        <h2 id="guide-questions-heading" className="text-ui font-semibold tracking-[0.02em] text-foreground">
+        <h2 id={headingId} className="text-ui font-semibold tracking-[0.02em] text-foreground">
           {showStudentNames ? "학생 질문" : "내 질문"}
         </h2>
         {canAsk ? (

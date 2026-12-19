@@ -15,7 +15,7 @@ import {
 import {
   describeUnifiedItemRow,
   UnifiedItemStudentChip,
-  UNIFIED_ITEM_TYPE_DOT_CLASS,
+  UnifiedItemTypeDots,
   UNIFIED_ITEM_TYPE_LABELS,
   UNIFIED_ITEM_TYPES,
   UnifiedItemDot,
@@ -172,7 +172,7 @@ export function AllItemsLayout({
                     active ? "bg-primary text-primary-foreground" : "bg-plate-key text-muted-foreground hover:bg-plate-key-hi hover:text-foreground",
                   )}
                 >
-                  <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
+                  <UnifiedItemTypeDots type={type} />
                   {UNIFIED_ITEM_TYPE_LABELS[type]}
                   <span className={cn("font-mono", active ? "opacity-70" : "text-muted-foreground")}>
                     {pending ? <SkeletonText className="w-[1ch]" /> : items.filter((i) => i.type === type).length}

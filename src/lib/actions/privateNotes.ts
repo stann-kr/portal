@@ -568,24 +568,6 @@ export async function getPrivateNoteRevisionContent(noteId: string, revisionNumb
   return revision?.contentHtml ?? null;
 }
 
-export async function getPrivateNoteRevisions(noteId: string) {
-  const note = await readNoteHeader(await requireAuth(), noteId);
-  if (!note) return [];
-  const rows = await createDb()
-    .select({
-      ...revisionListColumns,
-      contentHtml: privateNoteRevisions.contentHtml,
-      noteDate: privateNoteRevisions.noteDate,
-      deletedAt: privateNoteRevisions.deletedAt,
-      actorId: privateNoteRevisions.actorId,
-    })
-    .from(privateNoteRevisions)
-    .leftJoin(profiles, eq(privateNoteRevisions.actorId, profiles.id))
-    .where(eq(privateNoteRevisions.noteId, noteId))
-    .orderBy(desc(privateNoteRevisions.revisionNumber));
-  return withRevisionActorNames(rows);
-}
-
 async function withRevisionActorNames<T extends { id: string; contributorIds: string | null; actorName: string | null }>(rows: T[]) {
   // 공동 편집 버전은 저장 담당 대신 room이 기록한 실제 편집자 이름을 보인다(0036 이후 버전만, 그 전 버전은 저장한 사람).
   const contributorsOf = new Map(rows.map((row) => [row.id, parseRevisionContributorIds(row.contributorIds)]));

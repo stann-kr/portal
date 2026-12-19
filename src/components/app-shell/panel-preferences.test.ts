@@ -35,7 +35,9 @@ test("패널 쿠키 값은 0과 1만 허용하고 없거나 잘못된 값은 기
     [NAV_RAIL_COOKIE, { value: "1" }],
     [TOOLS_FOLD_COOKIE, { value: "garbage" }],
   ]);
-  assert.deepEqual(readPanelPreferences(store), { navRail: true, toolsFolded: false });
+  assert.deepEqual(readPanelPreferences(store), { navRail: true, navRailSaved: true, toolsFolded: false });
+  // 저장된 메뉴 선택이 없으면 화면 폭으로 기본 접힘을 정하도록 표시한다.
+  assert.deepEqual(readPanelPreferences(new Map()), { navRail: false, navRailSaved: false, toolsFolded: false });
   assert.deepEqual(readPanelPreferences(null), { navRail: false, toolsFolded: false });
 });
 

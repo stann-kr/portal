@@ -191,9 +191,8 @@ test("그룹레슨: 관리자 예약·이동·삭제는 멤버 모두, 학생 �
   assert.deepEqual(pushed.map((entry) => entry.profileIds[0]).sort(), ["student-a", "student-b"]);
   assert.deepEqual(await lessonActions.createGroupLesson("no-group", {}, form({ scheduledAt: "2099-11-18T19:00" })), { error: "그룹을 찾지 못했습니다. 목록을 새로고침해 주세요." });
 
-  // 혼자 레슨(다른 학생)도 하나 있어 다가오는 레슨은 그룹 1 + 혼자 1 = 2.
+  // 다른 학생의 혼자 레슨은 그룹 이동·삭제에 끌려가지 않는다.
   await db.insert(lessons).values({ id: "solo-c", studentId: "student-c", scheduledAt: new Date("2099-11-20T10:00:00.000Z") });
-  assert.equal(await lessonActions.getUpcomingLessonCount(), 2);
 
   // 관리자가 옮기면 둘 다 옮겨진다.
   const lessonA = made.lessons!.find((lesson) => lesson.studentId === "student-a")!.id;
@@ -206,7 +205,6 @@ test("그룹레슨: 관리자 예약·이동·삭제는 멤버 모두, 학생 �
   assert.equal((await lessonActions.moveLesson(lessonB, "student-b", "2099-11-19T21:00")).success, true);
   assert.deepEqual((await lessonTimes()).filter(([id]) => id !== "student-c"), [["student-a", "2099-11-19T11:00:00.000Z"], ["student-b", "2099-11-19T12:00:00.000Z"]]);
   activeSession = createSession("admin-1", "admin");
-  assert.equal(await lessonActions.getUpcomingLessonCount(), 3);
 
   // 다시 같은 시각으로 맞춘 뒤 관리자가 지우면 둘 다 지워진다. 다른 학생 레슨은 남는다.
   assert.equal((await lessonActions.moveLesson(lessonB, "student-b", "2099-11-19T20:00")).success, true);

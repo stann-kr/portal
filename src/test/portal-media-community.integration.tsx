@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
+import { defaultCommunityBoardType } from "@/components/community/default-board";
 import {
   browser, VideoPlayer, type PlaybackController, PostDetailClient, PushNoticeCards, playerStore,
   PersistentPlayerHost, MixsetFeedbackCard, CommentForm, AssignmentDetailClient, CommunityClient,
@@ -380,7 +381,7 @@ test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에
   // 새 목록에서 원 댓글이 사라져도 입력은 원래 자리("삭제된 댓글입니다" 아래)에 남는다.
   await act(async () => root.render(detail([second, third])));
   await settle();
-  const items = [...browser.document.querySelectorAll('section[aria-labelledby="comments-title"] > ol > li')];
+  const items = [...commentsSection()!.querySelectorAll(":scope > ol > li")];
   assert.match(items[0]?.textContent ?? "", /삭제된 댓글입니다/u, "지워진 원 댓글 자리는 작성 순서 그대로");
   assert.equal(replyInput()!.value, "저도 갈게요", "쓴 글은 그대로다");
   assert.equal(browser.document.querySelector(`label[for="${replyInput()!.id}"]`)?.textContent, "삭제된 댓글에 쓰던 답글");
@@ -412,7 +413,7 @@ test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에
   await settle();
   await press("버리기");
   assert.equal(replyInput(), null);
-  assert.equal(browser.document.activeElement?.id, "comments-title");
+  assert.equal(browser.document.activeElement?.id, commentsSection()?.getAttribute("aria-labelledby"));
   await act(async () => root.render(detail([third])));
   await settle();
   await press("박학생 댓글에 답글");
@@ -479,7 +480,7 @@ test("댓글 답글은 원 댓글 묶음 아래 한 입력에서 쓰고, 지워�
     <PostDetailClient postId={post.id} post={post} initialCommentList={list} currentUserId="student-1" isAdmin={false} returnTo="/community" />
   );
   const root = await render(context, detail(comments));
-  const section = browser.document.querySelector('section[aria-labelledby="comments-title"]');
+  const section = commentsSection();
   assert.ok(section);
   assert.match(section.querySelector("h2")?.textContent ?? "", /댓글\s*4/u, "답글을 포함해 보이는 글 수");
   const groups = [...section.querySelectorAll(":scope > ol > li")];
@@ -559,6 +560,13 @@ test("댓글 답글은 원 댓글 묶음 아래 한 입력에서 쓰고, 지워�
   assert.equal(otherLabel(), "박학생 댓글에 답글");
   assert.equal(browser.document.activeElement, replyInput(), "초점도 새로 연 입력에 남는다");
 });
+
+/** 댓글 구역: 제목(h2, useId)으로 이름을 갖는 section. */
+function commentsSection() {
+  return [...browser.document.querySelectorAll("section[aria-labelledby]")]
+    .find((section) => section.querySelector(":scope > h2")?.id === section.getAttribute("aria-labelledby")
+      && /^댓글/u.test(section.querySelector(":scope > h2")?.textContent ?? "")) ?? null;
+}
 
 function mixsetPost(id: string, media: { mediaUrl: string | null; mediaObjectId: string | null }, boardType: "FEEDBACK" | "GENERAL" = "FEEDBACK") {
   return {
@@ -989,7 +997,18 @@ test("community shows the server-loaded list first and explains a board without 
   await settle();
   assert.match(browser.document.body.textContent ?? "", /공유된 믹스셋이 없습니다/u);
 
+  // 채널이 하나도 없으면 주소에 게시판이 없는 첫 화면은 막다른 자유 게시판 대신 믹스셋을 연다(B-13).
+  assert.equal(defaultCommunityBoardType(null, 0), "FEEDBACK");
+  assert.equal(defaultCommunityBoardType("GENERAL", 0), "GENERAL");
+  assert.equal(defaultCommunityBoardType(null, 1), "GENERAL");
   browser.history.replaceState({}, "", "/community");
+  await act(async () => root.render(<CommunityClient key="no-channel" isAdmin={false} initial={{ boardType: "FEEDBACK", category: "", categories: [], posts: [], nextCursor: null }} />));
+  await settle();
+  assert.equal([...browser.document.querySelectorAll('nav[aria-label="게시판"] a')].find((anchor) => anchor.textContent === "믹스셋")?.getAttribute("aria-current"), "page");
+  assert.doesNotMatch(browser.document.body.textContent ?? "", /아직 열린 채널이 없습니다/u);
+
+  // 주소로 자유 게시판을 고르면 채널이 없다는 안내와 관리자의 채널 추가 링크를 보인다.
+  browser.history.replaceState({}, "", "/community?boardType=GENERAL");
   await act(async () => root.render(<CommunityClient key="empty" isAdmin initial={{ boardType: "GENERAL", category: "", categories: [], posts: [], nextCursor: null }} />));
   await settle();
   assert.ok([...browser.document.querySelectorAll("a")].some((anchor) => anchor.getAttribute("href") === "/dashboard/admin/categories" && anchor.textContent === "채널 추가하기"));
@@ -1047,12 +1066,18 @@ test("community load-more appends the next page once and stops at the last page"
   browser.history.replaceState({}, "", "/community?boardType=GENERAL&category=general");
   const category = { id: "category-1", slug: "general", name: "자유", description: null, sortOrder: 0, createdAt: null };
   await render(context, <CommunityClient isAdmin={false} initial={{ boardType: "GENERAL", category: "general", categories: [category], posts: [makePost(1), makePost(2)], nextCursor: "cursor-1" }} />);
-  assert.match(browser.document.getElementById("community-list-count")?.textContent ?? "", /2개/u);
+  // "더 보기"가 설명으로 가리키는 표시 개수 안내(useId).
+  const listCount = () => {
+    const more = [...browser.document.querySelectorAll("button")].find((element) => element.textContent === "게시물 더 보기");
+    const id = more?.getAttribute("aria-describedby");
+    return id ? browser.document.getElementById(id) : null;
+  };
+  assert.match(listCount()?.textContent ?? "", /2개/u);
   await press("게시물 더 보기");
   assert.deepEqual(cursors, ["cursor-1"]);
   const titles = [...browser.document.querySelectorAll("a")].map((anchor) => anchor.textContent ?? "").filter((text) => text.includes("기록"));
   assert.equal(titles.length, 3, "post-2 is not duplicated");
-  assert.equal(browser.document.getElementById("community-list-count"), null, "no more button after the last page");
+  assert.equal(listCount(), null, "no more button after the last page");
 });
 
 test("댓글 칸은 5,000자에서 멈추고 4,500자부터 글자 수를 보이며, 잘린 붙여넣기는 따로 알린다", async (context) => {

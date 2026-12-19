@@ -1,4 +1,3 @@
-import { PrepareOccurrencesButton } from "@/components/admin/assignments/PrepareOccurrencesButton";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { renderStudentHubContent } from "../../StudentHubContent";
@@ -133,10 +132,10 @@ async function AssignmentsTabContent({
     getStudentLessonGroup(studentId),
   ]);
   const returnTo = buildAdminStudentDetailHref(studentId, "assignments");
+  const freeSubmissions = summaries.filter((assignment) => assignment.taskTitle === null);
 
   return (
     <div className="flex flex-col gap-8">
-      {work ? <PrepareOccurrencesButton studentId={studentId} /> : null}
       <AdminAssignmentsPanel
         actorId={actorId}
         studentId={studentId}
@@ -149,16 +148,14 @@ async function AssignmentsTabContent({
         initialCompose={compose?.kind ?? null}
         composeReturnTo={compose?.returnTo ?? null}
         composeForGroup={compose?.group ?? false}
+        prepareOccurrences={work}
       />
-      <LedgerSection labelledBy={`assignments-heading-${studentId}`} className="max-w-[880px]">
-        <SubmittedTasksHeader id={`assignments-heading-${studentId}`} count={summaries.length} />
-        {summaries.length === 0 ? (
-          <p className="px-3.5 py-6 text-body text-muted-foreground">
-            아직 제출이 없습니다. 학생이 받은 과제를 내거나 과제 화면에서 링크·글을 자유롭게 제출하면 이곳에 표시됩니다.
-          </p>
-        ) : (
+      {/* 과제에 연결된 제출은 위 "낸 과제" 줄에서 보이므로, 여기에는 과제 없이 자유롭게 낸 제출만 둔다. 없으면 섹션을 숨긴다(C-06). */}
+      {freeSubmissions.length > 0 ? (
+        <LedgerSection labelledBy={`assignments-heading-${studentId}`} className="max-w-[880px]">
+          <SubmittedTasksHeader id={`assignments-heading-${studentId}`} count={freeSubmissions.length} />
           <ul>
-            {summaries.map((assignment) => {
+            {freeSubmissions.map((assignment) => {
               const submitted = formatKstShortDate(assignment.submittedAt, "", referenceTime);
               return (
                 <li key={assignment.id}>
@@ -183,8 +180,8 @@ async function AssignmentsTabContent({
               );
             })}
           </ul>
-        )}
-      </LedgerSection>
+        </LedgerSection>
+      ) : null}
     </div>
   );
 }

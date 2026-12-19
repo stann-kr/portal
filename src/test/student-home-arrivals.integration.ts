@@ -193,6 +193,16 @@ test("연 것·확인한 도착 항목은 빠지고, 확인 뒤 새로 도착하
   assert.deepEqual(await ids("student-1"), []);
   assert.equal((await db.select().from(studentHomeArrivalReads).where(eq(studentHomeArrivalReads.studentId, "student-1"))).length, 3);
 
+  // "확인" 되돌리기는 본인 기록만 지운다. 다른 학생·관리자의 되돌리기는 student-1 목록을 바꾸지 않는다.
+  activeSession = createSession("student-2", "student");
+  await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered);
+  activeSession = createSession("admin-1", "admin");
+  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered), false);
+  assert.deepEqual(await ids("student-1"), []);
+  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered), true);
+  assert.deepEqual(await ids("student-1"), [`qnaAnswer:${answered}`]);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered), true);
+
   // 확인한 뒤 새 피드백이 오면 그 제출은 다시 보인다(디깅·답변은 그대로 빠진 채).
   await db.insert(feedbacks).values({ id: "f-2", assignmentId: "a-1", content: "추가 피드백", createdAt: new Date(now + 30_000) });
   assert.deepEqual(await ids("student-1"), ["assignmentFeedback:a-1"]);

@@ -29,6 +29,7 @@ import {
   visibleNavItems,
   WORK_BADGE_NAV_ID,
   formatWorkBadge,
+  accountMenuLocation,
   navigateWithinPage,
   resolveActiveNavItem,
   resolveMobileTopBar,
@@ -230,6 +231,7 @@ function AccountRow({
 }) {
   const initial = Array.from(displayName.trim())[0] ?? (role === "admin" ? "S" : "학");
   const isRail = variant === "desktop" && collapsed;
+  const location = useLayoutLocation(role);
   return (
     <AccountLayout variant={variant} role={role} initial={initial} displayName={displayName} collapsed={isRail}>
       <AccountMenu
@@ -241,6 +243,7 @@ function AccountRow({
         size={variant === "drawer" ? "touch" : isRail ? "rail" : "md"}
         avatarInitial={isRail ? initial : undefined}
         tooltipLabel={isRail ? `${displayName} · 계정 메뉴` : undefined}
+        currentLocation={accountMenuLocation(role, location.pathname)}
       />
     </AccountLayout>
   );

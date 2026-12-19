@@ -8,7 +8,7 @@ import React from "react";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
-import { privateNotes, profiles } from "@/db/schema";
+import { privateNoteRevisions, privateNotes, profiles } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { PRIVATE_NOTE_BASE_REVISION_FIELD, PRIVATE_NOTE_GROUP_FIELD } from "@/lib/private-note-continuity";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -214,11 +214,11 @@ test("버전 편집자: 공동 편집 저장은 저장 담당이 아니라 room�
   });
   assert.equal(both.ok, true);
 
-  const revisions = await notes.getPrivateNoteRevisions(noteId);
   const history = await notes.getPrivateNoteHistory(noteId);
-  assert.deepEqual(history?.revisions.map((row) => row.actorName), revisions.map((row) => row.actorName));
+  const receipts = new Map((await db.select().from(privateNoteRevisions).where(eq(privateNoteRevisions.noteId, noteId)))
+    .map((row) => [row.revisionNumber, row.actorId]));
   assert.deepEqual(
-    revisions.map((revision) => [revision.revisionNumber, revision.actorId, revision.actorName]),
+    history?.revisions.map((revision) => [revision.revisionNumber, receipts.get(revision.revisionNumber), revision.actorName]),
     [
       [3, "admin-1", "김학생, Stann"],
       [2, "admin-1", "김학생"],

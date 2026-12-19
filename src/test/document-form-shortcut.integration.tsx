@@ -175,7 +175,7 @@ let changeQnaStatus: typeof import("@/lib/actions/qna").updateThreadStatus = asy
 let changeQnaLifecycle: typeof import("@/lib/actions/qna").trashQnaThread = async () => ({ success: true, currentRevision: 2 });
 let notePageRole: "student" | "admin" = "student";
 let notePageData: Awaited<ReturnType<typeof import("@/lib/actions/privateNotes").getPrivateNotes>> = [];
-let qnaPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getQnaThreads>> = [];
+let qnaPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getQnaThreadList>>["threads"] = [];
 const qnaSearchCalls: string[] = [];
 let qnaTrashPageData: Awaited<ReturnType<typeof import("@/lib/actions/qna").getTrashedQnaThreads>> = [];
 const notePageTargets: string[] = [];
@@ -663,7 +663,7 @@ test("Q&A 목록은 URL 상태 필터와 상세·작성·휴지통의 복귀 문
     const page = (qnaStatus: string) => QnaPage({ searchParams: Promise.resolve({ returnTo: parent, qnaStatus }) });
     await harness.rerender(await page("ANSWERED"));
     // 상태 탭은 서버를 거치지 않는 화면 안 필터다(주소의 qnaStatus만 바꾼다).
-    const group = harness.container.querySelector('[role="group"][aria-label="Q&A 상태 필터"]')!;
+    const group = harness.container.querySelector('[role="group"][aria-label="1:1 질문 상태 필터"]')!;
     assert.ok(group);
     const pressed = [...group.querySelectorAll("button")].filter((button) => button.getAttribute("aria-pressed") === "true");
     assert.equal(pressed.length, 1);
@@ -689,14 +689,14 @@ test("Q&A 목록은 URL 상태 필터와 상세·작성·휴지통의 복귀 문
   await harness.rerender(<ThreadList threads={qnaPageData} isAdmin filter="ANSWERED" returnTo="/dashboard/admin/students/student-1?tab=qna#records" />);
   // 학생 상세 안 Q&A 칩: 상태를 바꿔도 주소의 tab·hash는 그대로 둔다.
   harness.browserWindow.history.replaceState(null, "", "/dashboard/admin/students/student-1?tab=qna&qnaStatus=ANSWERED#records");
-  const closedChip = [...harness.container.querySelectorAll('[role="group"][aria-label="Q&A 상태 필터"] button')]
+  const closedChip = [...harness.container.querySelectorAll('[role="group"][aria-label="1:1 질문 상태 필터"] button')]
     .find((button) => (button.textContent ?? "").includes(QNA_STATUS_LABELS.CLOSED))! as HTMLButtonElement;
   await act(async () => closedChip.click());
   const chipUrl = new URL(harness.browserWindow.location.href);
   assert.equal(chipUrl.searchParams.get("tab"), "qna");
   assert.equal(chipUrl.searchParams.get("qnaStatus"), "CLOSED");
   assert.equal(chipUrl.hash, "#records");
-  const answeredChip = [...harness.container.querySelectorAll('[role="group"][aria-label="Q&A 상태 필터"] button')]
+  const answeredChip = [...harness.container.querySelectorAll('[role="group"][aria-label="1:1 질문 상태 필터"] button')]
     .find((button) => (button.textContent ?? "").includes(QNA_STATUS_LABELS.ANSWERED))! as HTMLButtonElement;
   await act(async () => answeredChip.click());
   const detail = new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/dashboard/qna/"]')!.href, "https://portal.test");
@@ -717,7 +717,7 @@ test("Q&A 검색은 본문 미리보기·빈 결과에서도 검색과 상태·�
     const page = (qnaQuery: string) => QnaPage({ searchParams: Promise.resolve({ qnaQuery, qnaStatus: "ANSWERED", returnTo: parent }) });
     await harness.rerender(await page("  EQ 리듬  "));
     assert.equal(qnaSearchCalls.at(-1), "EQ 리듬");
-    const search = harness.container.querySelector<HTMLFormElement>('form[aria-label="Q&A 검색"]')!;
+    const search = harness.container.querySelector<HTMLFormElement>('form[aria-label="1:1 질문 검색"]')!;
     assert.equal(search.getAttribute("role"), "search");
     const fields = new FormData(search);
     assert.equal(fields.get("qnaQuery"), "EQ 리듬");
@@ -725,13 +725,13 @@ test("Q&A 검색은 본문 미리보기·빈 결과에서도 검색과 상태·�
     assert.equal(fields.get("returnTo"), parent);
     // 검색 중 상태 탭을 바꾸면 검색어는 주소에 그대로 두고 qnaStatus만 바꾼다.
     harness.browserWindow.history.replaceState(null, "", "/dashboard/qna?qnaQuery=EQ+%EB%A6%AC%EB%93%AC&qnaStatus=ANSWERED");
-    const openTab = [...harness.container.querySelectorAll('[role="group"][aria-label="Q&A 상태 필터"] button')]
+    const openTab = [...harness.container.querySelectorAll('[role="group"][aria-label="1:1 질문 상태 필터"] button')]
       .find((button) => (button.textContent ?? "").includes(QNA_STATUS_LABELS.OPEN))! as HTMLButtonElement;
     await act(async () => openTab.click());
     const afterUrl = new URL(harness.browserWindow.location.href);
     assert.equal(afterUrl.searchParams.get("qnaQuery"), "EQ 리듬");
     assert.equal(afterUrl.searchParams.get("qnaStatus"), "OPEN");
-    const answeredTab = [...harness.container.querySelectorAll('[role="group"][aria-label="Q&A 상태 필터"] button')]
+    const answeredTab = [...harness.container.querySelectorAll('[role="group"][aria-label="1:1 질문 상태 필터"] button')]
       .find((button) => (button.textContent ?? "").includes(QNA_STATUS_LABELS.ANSWERED))! as HTMLButtonElement;
     await act(async () => answeredTab.click());
     assert.match(harness.container.textContent ?? "", /EQ & <리듬>을 조절한 답변/u);
@@ -761,7 +761,7 @@ test("Q&A 검색은 본문 미리보기·빈 결과에서도 검색과 상태·�
     assert.equal(harness.container.querySelector<HTMLInputElement>('input[name="qnaQuery"][type="search"]')?.value, "");
   }
   await harness.rerender(<ThreadList threads={[thread]} isAdmin filter="ANSWERED" query="EQ" returnTo="/dashboard/admin/students/student-1?tab=qna#records" />);
-  const search = harness.container.querySelector<HTMLFormElement>('form[aria-label="Q&A 검색"]')!;
+  const search = harness.container.querySelector<HTMLFormElement>('form[aria-label="1:1 질문 검색"]')!;
   assert.equal(new FormData(search).get("tab"), "qna");
   assert.equal(new FormData(search).get("qnaStatus"), "ANSWERED");
   const back = new URL(new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/dashboard/qna/search-thread"]')!.href, "https://portal.test").searchParams.get("returnTo")!, "https://portal.test");
@@ -1452,7 +1452,7 @@ for (const moveFocusElsewhere of [false, true]) {
     const deletedAt = new Date().toISOString();
     const screen = (restored: boolean) => <ThreadDetailClient actorId="restore-focus" threadId="restore-focus-thread" title="복원 질문" status="OPEN" version={restored ? 2 : 1} isAdmin={false} replies={[]} deletedAt={restored ? null : deletedAt} studentName="학생" createdAt={null} returnTo="/dashboard/qna" />;
     const harness = await renderForm(context, screen(false));
-    const restoreButton = [...harness.container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Q&A 복원")!;
+    const restoreButton = [...harness.container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "질문 복원")!;
     await act(async () => { restoreButton.focus(); restoreButton.click(); });
     // 실제 브라우저는 요청 중 disabled가 된 버튼에서 포커스를 해제한다.
     restoreButton.blur();

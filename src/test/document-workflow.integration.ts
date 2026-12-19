@@ -70,13 +70,13 @@ import {
   canonicalizeDocumentServerDraftPayload,
   createDocumentServerDraftRequestHash,
   serializeDocumentServerDraftPayload,
+  validateDocumentServerDraftSource,
 } from "@/lib/document-server-draft-contract";
 import {
   discardDocumentServerDraftAtomically,
   saveDocumentServerDraftAtomically,
 } from "@/lib/document-server-draft-atomic";
 import {
-  DOCUMENT_SERVER_DRAFT_MAX_PAYLOAD_BYTES,
   DOCUMENT_SERVER_DRAFT_RETENTION_SECONDS,
 } from "@/lib/document-server-draft-constants";
 import { createR2BindingDeletionStorage } from "@/lib/r2-deletion-storage";
@@ -158,28 +158,29 @@ before(async () => {
   ]);
 });
 
-function createServerDraftSaveInput(
-  ownerId: string,
-  data: Record<string, unknown>,
-  options: {
-    sourceKey?: string;
-    operationId?: string;
-    expectedDraftVersion?: number;
-    expectedPayloadHash?: string;
-    baseResourceVersion?: number | null;
-    writerDeviceId?: string;
-  } = {},
-) {
-  return {
-    sourceKey:
-      options.sourceKey ?? createDocumentDraftKey("note", ownerId, "new:student-1"),
-    operationId: options.operationId ?? crypto.randomUUID(),
-    expectedDraftVersion: options.expectedDraftVersion ?? 0,
-    expectedPayloadHash: options.expectedPayloadHash,
-    payloadJson: serializeDocumentServerDraftPayload(data),
-    baseResourceVersion: options.baseResourceVersion ?? null,
-    writerDeviceId: options.writerDeviceId ?? crypto.randomUUID(),
-  };
+/** 계정 서버 초안은 더 이상 새로 쓰지 않고 보관함 폐기만 남았다. 폐기 대상 행은 atomic 저장으로 직접 만든다. */
+async function seedServerDraft(db: PortalTestDb, sourceKey: string, data: Record<string, unknown>) {
+  const identity = validateDocumentServerDraftSource(sourceKey, "student-1", "student")!;
+  const payload = canonicalizeDocumentServerDraftPayload(serializeDocumentServerDraftPayload(data))!;
+  const writerDeviceId = crypto.randomUUID();
+  const saved = await saveDocumentServerDraftAtomically({ kind: "d1", db }, {
+    ownerId: "student-1",
+    sourceKey,
+    kind: identity.kind,
+    contextId: identity.contextId,
+    operationId: crypto.randomUUID(),
+    requestHash: createDocumentServerDraftRequestHash({
+      operationType: "UPSERT", sourceKey, expectedDraftVersion: 0, payloadHash: payload.payloadHash, baseResourceVersion: null, writerDeviceId,
+    }),
+    expectedDraftVersion: 0,
+    payloadJson: payload.payloadJson,
+    payloadHash: payload.payloadHash,
+    baseResourceVersion: null,
+    writerDeviceId,
+    now: new Date(),
+  });
+  assert.ok(saved.ok && saved.current);
+  return saved.current;
 }
 
 after(() => {
@@ -424,18 +425,18 @@ test("Q&A 전체 대화 검색은 여러 답변·읽기 배치·학생 경계를
   assert.equal((await qnaActions.createQnaReply("search-own", {}, createDocumentForm("", '<p>게인 조절</p><a href="https://test.invalid/hidden-url">참고</a><script>hidden-code</script>'))).success, true);
   activeSession = createSession("student-1", "student");
   const lastMarker = markers.sort((left, right) => left.id.localeCompare(right.id)).at(-1)!;
-  const lateMatch = await qnaActions.getQnaThreads(lastMarker.word);
+  const lateMatch = (await qnaActions.getQnaThreadList(lastMarker.word)).threads;
   assert.deepEqual(lateMatch.map((thread) => thread.id), ["search-own"]);
   assert.ok(lateMatch[0].searchPreview?.includes(lastMarker.word), "64개 읽기 경계 이후 원문도 검색한다");
-  const matches = await qnaActions.getQnaThreads("2020 비트매칭 게인");
+  const matches = (await qnaActions.getQnaThreadList("2020 비트매칭 게인")).threads;
   assert.deepEqual(matches.map((thread) => thread.id), ["search-own"]);
   assert.match(matches[0].searchPreview ?? "", /비트매칭 & EQ|게인 조절/u);
   assert.equal(matches[0].searchPreview?.includes("<"), false);
-  assert.equal((await qnaActions.getQnaThreads("hidden-url")).length, 0);
-  assert.equal((await qnaActions.getQnaThreads("hidden-code")).length, 0);
+  assert.equal((await qnaActions.getQnaThreadList("hidden-url")).threads.length, 0);
+  assert.equal((await qnaActions.getQnaThreadList("hidden-code")).threads.length, 0);
   await assert.rejects(qnaActions.getQnaThreadsByStudent("student-2", "비트매칭"));
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual((await qnaActions.getQnaThreads("비트매칭")).map((thread) => thread.id).sort(), ["search-own", "search-peer"]);
+  assert.deepEqual((await qnaActions.getQnaThreadList("비트매칭")).threads.map((thread) => thread.id).sort(), ["search-own", "search-peer"]);
   assert.deepEqual((await qnaActions.getQnaThreadsByStudent("student-2", "비트매칭")).map((thread) => thread.id), ["search-peer"]);
   assert.deepEqual((await qnaActions.getQnaThreadsByStudent("student-1")).map((thread) => thread.id), ["search-own"]);
 });
@@ -492,7 +493,7 @@ test("Q&A 스레드 읽기는 첨부가 100개를 넘어도 D1 bind 상한에 �
     await db.batch([first!, ...rest]);
   }
 
-  const thread = await qnaActions.getQnaThread("many-attachments");
+  const thread = await qnaActions.getQnaThreadIncludingTrash("many-attachments");
   assert.ok(thread);
   assert.equal(thread.replies.length, total);
   assert.deepEqual(
@@ -1177,9 +1178,9 @@ test("노트 휴지통 이동과 복원은 기본 조회를 분리하고 각각 
   assert.equal((await privateNoteActions.getPrivateNotes("student-1")).length, 1);
   assert.equal((await privateNoteActions.getTrashedPrivateNotes("student-1")).length, 0);
 
-  const history = await privateNoteActions.getPrivateNoteRevisions(noteId);
+  const history = await privateNoteActions.getPrivateNoteHistory(noteId);
   assert.deepEqual(
-    history.map((revision) => revision.changeType),
+    history?.revisions.map((revision) => revision.changeType),
     ["RESTORE_TRASH", "TRASH", "CREATE"],
   );
   const [head] = await db
@@ -1241,9 +1242,9 @@ test("캘린더 노트 날짜 이동은 수정 권한자만 날짜만 바꾸고 
     noteDate: new Date("2026-08-05T00:00:00.000Z"),
     version: 2,
   });
-  const history = await privateNoteActions.getPrivateNoteRevisions(noteId);
-  assert.equal(history.length, 2);
-  assert.equal(history[0].contentHtml, "<p>보존할 본문</p>");
+  const history = await privateNoteActions.getPrivateNoteHistory(noteId);
+  assert.equal(history?.revisions.length, 2);
+  assert.equal(await privateNoteActions.getPrivateNoteRevisionContent(noteId, history!.revisions[0].revisionNumber), "<p>보존할 본문</p>");
 
   const invalid = await privateNoteActions.movePrivateNoteDate(noteId, "2026-02-30", crypto.randomUUID());
   assert.equal(invalid.ok, false);
@@ -1766,7 +1767,7 @@ test("게시물 full snapshot 이력과 휴지통 수명주기는 댓글을 보�
     3,
   );
   assert.equal(trashed.success, true);
-  assert.equal(await postActions.getPostById(postId), null);
+  assert.ok((await postActions.getPostIncludingTrash(postId))?.deletedAt);
   assert.equal((await postActions.getTrashedPosts()).length, 1);
   assert.equal(
     (await db.select().from(comments).where(eq(comments.postId, postId))).length,
@@ -1787,7 +1788,7 @@ test("게시물 full snapshot 이력과 휴지통 수명주기는 댓글을 보�
   );
   assert.equal(restored.success, true);
   assert.equal(restored.currentRevision, 5);
-  assert.ok(await postActions.getPostById(postId));
+  assert.equal((await postActions.getPostIncludingTrash(postId))?.deletedAt, null);
   assert.equal(
     (await postActions.trashPost(postId, crypto.randomUUID(), 5)).success,
     true,
@@ -2026,7 +2027,7 @@ test("Q&A event 이력과 휴지통 수명주기는 답변을 보존하고 만�
     2,
   );
   assert.equal(trashed.success, true);
-  assert.equal((await qnaActions.getQnaThreads()).length, 0);
+  assert.equal((await qnaActions.getQnaThreadList()).threads.length, 0);
   assert.equal((await qnaActions.getTrashedQnaThreads()).length, 1);
   assert.equal(
     (await db.select().from(qnaReplies).where(eq(qnaReplies.threadId, threadId))).length,
@@ -3049,129 +3050,11 @@ test("operation ID 누락과 비정상 값은 생성 쓰기 전에 거부한다"
   assert.equal(await countTableRows(db, qnaThreads), 0);
 });
 
-test("서버 초안은 exact replay와 draft version CAS로 다중 기기 쓰기를 직렬화한다", { concurrency: false }, async (context) => {
-  const { db } = await setupDatabase(context);
-  await seedProfile(db, "student-1");
-  const sourceKey = createDocumentDraftKey("note", "student-1", "new:student-1");
-  const firstOperationId = crypto.randomUUID();
-  const firstDeviceId = crypto.randomUUID();
-  const firstInput = createServerDraftSaveInput(
-    "student-1",
-    { operationId: "draft-create", title: "첫 기기", contentHtml: "<p>첫 초안</p>" },
-    { sourceKey, operationId: firstOperationId, writerDeviceId: firstDeviceId },
-  );
-
-  const first = await documentDraftActions.saveDocumentServerDraft(firstInput);
-  assert.equal(first.ok, true, JSON.stringify(first));
-  if (!first.ok) return;
-  assert.equal(first.replayed, false);
-  assert.equal(first.operationResultVersion, 1);
-  assert.equal(first.current?.draftVersion, 1);
-
-  const exactReplay = await documentDraftActions.saveDocumentServerDraft(firstInput);
-  assert.equal(exactReplay.ok, true);
-  if (!exactReplay.ok) return;
-  assert.equal(exactReplay.replayed, true);
-  assert.equal(exactReplay.operationResultVersion, 1);
-
-  const operationConflict = await documentDraftActions.saveDocumentServerDraft({
-    ...firstInput,
-    payloadJson: serializeDocumentServerDraftPayload({
-      operationId: "draft-create",
-      title: "같은 operation의 다른 내용",
-      contentHtml: "<p>충돌</p>",
-    }),
-  });
-  assert.equal(operationConflict.ok, false);
-  if (operationConflict.ok) return;
-  assert.equal(operationConflict.reason, "OPERATION_PAYLOAD_CONFLICT");
-
-  const staleDevice = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { operationId: "draft-create", title: "두 번째 기기", contentHtml: "<p>경쟁</p>" },
-      { sourceKey, expectedDraftVersion: 0 },
-    ),
-  );
-  assert.equal(staleDevice.ok, false);
-  if (staleDevice.ok) return;
-  assert.equal(staleDevice.reason, "VERSION_CONFLICT");
-  assert.equal(staleDevice.current?.draftVersion, 1);
-
-  const secondDeviceId = crypto.randomUUID();
-  const second = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { operationId: "draft-create", title: "두 번째 기기", contentHtml: "<p>최신 초안</p>" },
-      {
-        sourceKey,
-        expectedDraftVersion: 1,
-        expectedPayloadHash: first.current?.payloadHash,
-        writerDeviceId: secondDeviceId,
-      },
-    ),
-  );
-  assert.equal(second.ok, true);
-  if (!second.ok) return;
-  assert.equal(second.operationResultVersion, 2);
-  assert.equal(second.current?.writerDeviceId, secondDeviceId);
-
-  const oldReplayAfterAdvance = await documentDraftActions.saveDocumentServerDraft(firstInput);
-  assert.equal(oldReplayAfterAdvance.ok, true);
-  if (!oldReplayAfterAdvance.ok) return;
-  assert.equal(oldReplayAfterAdvance.operationResultVersion, 1);
-  assert.equal(oldReplayAfterAdvance.current?.draftVersion, 2);
-
-  const read = await documentDraftActions.readDocumentServerDraft(sourceKey);
-  assert.equal(read.ok, true);
-  if (!read.ok) return;
-  assert.equal(read.draft?.draftVersion, 2);
-  assert.match(read.draft?.payloadJson ?? "", /최신 초안/u);
-  assert.equal((await db.select().from(documentServerDrafts)).length, 1);
-  assert.equal((await db.select().from(documentServerDraftOperations)).length, 2);
-});
-
-test("같은 서버 초안 payload 저장은 version을 늘리지 않고 재시도 receipt만 남긴다", { concurrency: false }, async (context) => {
-  const { db } = await setupDatabase(context);
-  await seedProfile(db, "student-1");
-  const sourceKey = createDocumentDraftKey("qna-reply", "student-1", "thread-1");
-  const data = {
-    operationId: "reply-create",
-    contentHtml: "<p>같은 답변 초안</p>",
-    attachmentUrl: "",
-  };
-  const first = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput("student-1", data, { sourceKey }),
-  );
-  assert.equal(first.ok, true);
-
-  const noOp = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput("student-1", data, {
-      sourceKey,
-      expectedDraftVersion: 1,
-      expectedPayloadHash: first.ok ? first.current?.payloadHash : undefined,
-      writerDeviceId: crypto.randomUUID(),
-    }),
-  );
-  assert.equal(noOp.ok, true);
-  if (!noOp.ok) return;
-  assert.equal(noOp.operationResultVersion, 1);
-  assert.equal(noOp.current?.draftVersion, 1);
-  assert.equal((await db.select().from(documentServerDraftOperations)).length, 2);
-});
-
 test("서버 초안 명시 폐기는 CAS 충돌 시 최신본을 보존하고 exact replay에 수렴한다", { concurrency: false }, async (context) => {
   const { db } = await setupDatabase(context);
   await seedProfile(db, "student-1");
   const sourceKey = createDocumentDraftKey("community-post", "student-1");
-  const saved = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { operationId: "post-create", title: "서버 초안", contentHtml: "<p>본문</p>" },
-      { sourceKey },
-    ),
-  );
-  assert.equal(saved.ok, true);
+  await seedServerDraft(db, sourceKey, { operationId: "post-create", title: "서버 초안", contentHtml: "<p>본문</p>" });
 
   const staleDiscard = await documentDraftActions.discardDocumentServerDraft({
     sourceKey,
@@ -3206,11 +3089,7 @@ test("제출 초안 정리는 같은 version의 다른 본문과 원자 삭제 �
   const { db } = await setupDatabase(context);
   await seedProfile(db, "student-1");
   const sourceKey = createDocumentDraftKey("note", "student-1", "payload-cleanup");
-  const initial = createServerDraftSaveInput("student-1", { title: "제출 A", contentHtml: "<p>A</p>" }, { sourceKey });
-  const saved = await documentDraftActions.saveDocumentServerDraft(initial);
-  assert.ok(saved.ok && saved.current);
-  if (!saved.ok || !saved.current) return;
-  const initialHash = saved.current.payloadHash;
+  const initialHash = (await seedServerDraft(db, sourceKey, { title: "제출 A", contentHtml: "<p>A</p>" })).payloadHash;
   const [originalRow] = await db.select().from(documentServerDrafts);
   assert.ok(originalRow);
   const peerPayload = canonicalizeDocumentServerDraftPayload(serializeDocumentServerDraftPayload({ title: "다른 B", contentHtml: "<p>B</p>" }));
@@ -3250,8 +3129,7 @@ test("제출 초안 정리는 같은 version의 다른 본문과 원자 삭제 �
   assert.equal(again.ok, false, "같은 version이라도 다른 본문을 삭제하지 않는다");
   const selected = { ...cleanup, targetPayloadHashes: [peerPayload.payloadHash] };
   assert.equal((await documentDraftActions.discardDocumentServerDraft(selected)).ok, true);
-  const recreated = await documentDraftActions.saveDocumentServerDraft(createServerDraftSaveInput("student-1", { title: "다음 C", contentHtml: "<p>C</p>" }, { sourceKey }));
-  assert.ok(recreated.ok);
+  await seedServerDraft(db, sourceKey, { title: "다음 C", contentHtml: "<p>C</p>" });
   const replay = await documentDraftActions.discardDocumentServerDraft(selected);
   assert.ok(replay.ok && replay.replayed);
   assert.equal(replay.current?.draftVersion, 1);
@@ -3260,28 +3138,9 @@ test("제출 초안 정리는 같은 version의 다른 본문과 원자 삭제 �
   assert.equal(changedIntent.ok, false);
   if (!changedIntent.ok) assert.equal(changedIntent.reason, "OPERATION_PAYLOAD_CONFLICT");
 
-  const staleWrite = createServerDraftSaveInput("student-1", { title: "오래된 요청의 D", contentHtml: "<p>D</p>" }, { sourceKey, expectedDraftVersion: 1, expectedPayloadHash: initialHash });
-  const legacyWrite = await documentDraftActions.saveDocumentServerDraft({ ...staleWrite, expectedPayloadHash: undefined });
-  assert.equal(legacyWrite.ok, false, "기준 본문을 모르는 기존 queue는 새 본문을 덮어쓰지 않는다");
-  const stale = await documentDraftActions.saveDocumentServerDraft(staleWrite);
-  assert.equal(stale.ok, false);
-  if (!stale.ok) assert.equal(stale.reason, "VERSION_CONFLICT");
-  assert.match(stale.current?.payloadJson ?? "", /다음 C/);
-
-  injected = false;
-  const updateRace = await documentDraftActions.saveDocumentServerDraft({ ...staleWrite, expectedPayloadHash: stale.current?.payloadHash });
-  assert.equal(updateRace.ok, false, "UPDATE 직전 동일 version 재생성도 본문 CAS가 막는다");
-  if (!updateRace.ok) assert.equal(updateRace.reason, "VERSION_CONFLICT");
-  assert.equal(updateRace.current?.payloadHash, peerPayload.payloadHash);
-  assert.equal((await db.select().from(documentServerDraftOperations).where(eq(documentServerDraftOperations.operationId, staleWrite.operationId))).length, 0);
-  const selectedWrite = { ...staleWrite, expectedPayloadHash: peerPayload.payloadHash };
-  assert.equal((await documentDraftActions.saveDocumentServerDraft(selectedWrite)).ok, true);
-  const updateReplay = await documentDraftActions.saveDocumentServerDraft(selectedWrite);
-  assert.ok(updateReplay.ok && updateReplay.replayed);
-  assert.equal(updateReplay.current?.draftVersion, 2);
 });
 
-test("만료 서버 초안은 30일 경계에서 읽기 전에 제거되고 stale queue가 자동 부활시키지 않는다", { concurrency: false }, async (context) => {
+test("만료 서버 초안은 30일 경계에서 폐기 전에 제거된다", { concurrency: false }, async (context) => {
   const { db } = await setupDatabase(context);
   await seedProfile(db, "student-1");
   const sourceKey = createDocumentDraftKey("note", "student-1", "expired-note");
@@ -3304,60 +3163,16 @@ test("만료 서버 초안은 30일 경계에서 읽기 전에 제거되고 stal
     ),
   });
 
-  const read = await documentDraftActions.readDocumentServerDraft(sourceKey);
-  assert.deepEqual(read, { ok: true, draft: null });
+  const discarded = await documentDraftActions.discardDocumentServerDraft({ sourceKey, operationId: crypto.randomUUID(), expectedDraftVersion: 3 });
+  assert.equal(discarded.current, null);
   assert.equal((await db.select().from(documentServerDrafts)).length, 0);
-
-  const staleSave = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { title: "오래된 queue", contentHtml: "<p>자동 부활 금지</p>" },
-      { sourceKey, expectedDraftVersion: 3 },
-    ),
-  );
-  assert.equal(staleSave.ok, false);
-  if (staleSave.ok) return;
-  assert.equal(staleSave.reason, "VERSION_CONFLICT");
-  assert.equal(staleSave.current, null);
 });
 
-test("서버 초안은 owner 경계를 거부하고 전용 계정 삭제 D1 batch가 payload와 receipt를 제거한다", { concurrency: false }, async (context) => {
+test("전용 계정 삭제 D1 batch가 서버 초안 payload와 receipt를 제거한다", { concurrency: false }, async (context) => {
   const { binding, db } = await setupDatabase(context);
   await seedProfile(db, "student-1");
   await seedProfile(db, "student-2");
-  const foreignSourceKey = createDocumentDraftKey("note", "student-2", "new:student-2");
-  const denied = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { title: "다른 계정", contentHtml: "<p>금지</p>" },
-      { sourceKey: foreignSourceKey },
-    ),
-  );
-  assert.equal(denied.ok, false);
-  if (denied.ok) return;
-  assert.equal(denied.reason, "INVALID_INPUT");
-
-  for (const kind of ["community-comment", "assignment-feedback"] as const) {
-    const localOnly = await documentDraftActions.saveDocumentServerDraft(
-      createServerDraftSaveInput("student-1", { content: "이 기기 초안" }, {
-        sourceKey: createDocumentDraftKey(kind, "student-1", "target-1"),
-      }),
-    );
-    assert.equal(localOnly.ok, false);
-    if (!localOnly.ok) assert.equal(localOnly.reason, "INVALID_INPUT");
-  }
-  assert.equal((await db.select().from(documentServerDrafts)).length, 0);
-  assert.equal((await db.select().from(documentServerDraftOperations)).length, 0);
-
-  const ownSourceKey = createDocumentDraftKey("note", "student-1", "new:student-1");
-  const saved = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { title: "삭제 대상", contentHtml: "<p>계정 삭제</p>" },
-      { sourceKey: ownSourceKey },
-    ),
-  );
-  assert.equal(saved.ok, true);
+  await seedServerDraft(db, createDocumentDraftKey("note", "student-1", "new:student-1"), { title: "삭제 대상", contentHtml: "<p>계정 삭제</p>" });
   const mediaId = "10000000-0000-4000-8000-000000000001";
   await db.insert(mediaObjects).values({
     id: mediaId,
@@ -3488,58 +3303,6 @@ test("서버 초안은 owner 경계를 거부하고 전용 계정 삭제 D1 batc
     ).length,
     1,
   );
-});
-
-test("서버 초안 payload 상한과 원자 실패는 원문·receipt 부분 commit을 남기지 않는다", { concurrency: false }, async (context) => {
-  const { db, binding } = await setupDatabase(context);
-  await seedProfile(db, "student-1");
-  const sourceKey = createDocumentDraftKey("note", "student-1", "failure-note");
-  const oversized = await documentDraftActions.saveDocumentServerDraft({
-    ...createServerDraftSaveInput(
-      "student-1",
-      { title: "대형", contentHtml: "x".repeat(DOCUMENT_SERVER_DRAFT_MAX_PAYLOAD_BYTES) },
-      { sourceKey },
-    ),
-  });
-  assert.equal(oversized.ok, false);
-  if (oversized.ok) return;
-  assert.equal(oversized.reason, "PAYLOAD_TOO_LARGE");
-
-  const futurePayload = await documentDraftActions.saveDocumentServerDraft({
-    ...createServerDraftSaveInput(
-      "student-1",
-      { title: "미래 형식", contentHtml: "<p>보존</p>" },
-      { sourceKey },
-    ),
-    payloadJson: JSON.stringify({
-      data: { title: "미래 형식", contentHtml: "<p>보존</p>" },
-      version: 2,
-    }),
-  });
-  assert.equal(futurePayload.ok, false);
-  if (futurePayload.ok) return;
-  assert.equal(futurePayload.reason, "INVALID_INPUT");
-
-  await binding
-    .prepare(
-      "CREATE TRIGGER document_server_draft_test_failure " +
-        "BEFORE INSERT ON document_server_drafts " +
-        `WHEN NEW.source_key = '${sourceKey}' ` +
-        "BEGIN SELECT RAISE(ABORT, 'FORCED_SERVER_DRAFT_FAILURE'); END",
-    )
-    .run();
-  const failed = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput(
-      "student-1",
-      { title: "실패", contentHtml: "<p>원자 실패</p>" },
-      { sourceKey },
-    ),
-  );
-  assert.equal(failed.ok, false);
-  if (failed.ok) return;
-  assert.equal(failed.reason, "INTERNAL_INVARIANT_FAILURE");
-  assert.equal((await db.select().from(documentServerDrafts)).length, 0);
-  assert.equal((await db.select().from(documentServerDraftOperations)).length, 0);
 });
 
 test("예약 정리는 실제 D1 batch와 R2 binding adapter에서 account alias와 media outbox를 재실행 가능하게 수렴한다", { concurrency: false }, async (context) => {
@@ -4288,108 +4051,10 @@ test("재생 시점 댓글은 매체 있는 믹스셋 게시물에만 저장하�
   assert.equal(unchanged?.seconds, 3930);
 });
 
-test("폐기가 superseded로 지목한 늦은 UPSERT는 서버본을 되살리지 못하고, 그 요청이 만든 서버본은 본문 hash가 대상에 있으면 version이 달라도 지운다", { concurrency: false }, async (context) => {
+test("서버 초안 폐기는 자기 operation ID·개수 초과·형식 오류인 superseded 지목을 거부한다", { concurrency: false }, async (context) => {
   const { db } = await setupDatabase(context);
   await seedProfile(db, "student-1");
   const sourceKey = createDocumentDraftKey("note", "student-1", "new:student-1");
-  const submittedHash = canonicalizeDocumentServerDraftPayload(
-    serializeDocumentServerDraftPayload({ title: "제출한 P2", contentHtml: "<p>P2</p>" }),
-  )!.payloadHash;
-
-  // (a) 폐기가 먼저 도착: 아직 없는 서버본의 정리(expected 0)에 전송 중이던 UPSERT를 지목한다.
-  const late = createServerDraftSaveInput("student-1", { title: "늦은 P1", contentHtml: "<p>P1</p>" }, { sourceKey });
-  const fence = {
-    sourceKey,
-    operationId: crypto.randomUUID(),
-    expectedDraftVersion: 0,
-    targetPayloadHashes: [submittedHash],
-    supersededOperationIds: [late.operationId],
-  };
-  const fenced = await documentDraftActions.discardDocumentServerDraft(fence);
-  assert.equal(fenced.ok, true, JSON.stringify(fenced));
-  assert.equal(fenced.current, null);
-  const lateResult = await documentDraftActions.saveDocumentServerDraft(late);
-  assert.equal(lateResult.ok, false, "fence 뒤 도착한 UPSERT는 쓰지 않는다");
-  if (!lateResult.ok) assert.equal(lateResult.reason, "OPERATION_PAYLOAD_CONFLICT");
-  assert.equal((await db.select().from(documentServerDrafts)).length, 0);
-  const replay = await documentDraftActions.discardDocumentServerDraft(fence);
-  assert.ok(replay.ok && replay.replayed, "같은 폐기 재요청은 exact replay");
-  const changedFence = await documentDraftActions.discardDocumentServerDraft({ ...fence, supersededOperationIds: [crypto.randomUUID()] });
-  assert.equal(changedFence.ok, false);
-  if (!changedFence.ok) assert.equal(changedFence.reason, "OPERATION_PAYLOAD_CONFLICT");
-  const fenceReceipts = await db.select().from(documentServerDraftOperations).where(eq(documentServerDraftOperations.operationId, late.operationId));
-  assert.equal(fenceReceipts.length, 1);
-  assert.equal(fenceReceipts[0]?.operationType, "DISCARD");
-  assert.equal(fenceReceipts[0]?.resultVersion, 0);
-
-  // (b) 늦은 UPSERT가 먼저 반영된 뒤 폐기가 도착: 그 요청이 만든 서버본은 version이 달라도 지운다.
-  //     클라이언트는 superseded UPSERT의 본문 hash를 폐기 대상에 함께 넣는다(기기 ID로 범위를 넓히지 않는다).
-  const early = createServerDraftSaveInput("student-1", { title: "먼저 반영된 P1", contentHtml: "<p>P1b</p>" }, { sourceKey });
-  const earlyHash = canonicalizeDocumentServerDraftPayload(early.payloadJson)!.payloadHash;
-  const saved = await documentDraftActions.saveDocumentServerDraft(early);
-  assert.ok(saved.ok && saved.current?.draftVersion === 1);
-  const cleanup = {
-    sourceKey,
-    operationId: crypto.randomUUID(),
-    expectedDraftVersion: 0,
-    targetPayloadHashes: [submittedHash, earlyHash],
-    supersededOperationIds: [early.operationId],
-  };
-  const cleaned = await documentDraftActions.discardDocumentServerDraft(cleanup);
-  assert.equal(cleaned.ok, true, JSON.stringify(cleaned));
-  if (!cleaned.ok) return;
-  assert.equal(cleaned.current, null);
-  assert.equal(cleaned.operationResultVersion, 1);
-  assert.equal((await db.select().from(documentServerDrafts)).length, 0);
-  const earlyReplay = await documentDraftActions.saveDocumentServerDraft(early);
-  assert.ok(earlyReplay.ok && earlyReplay.replayed, "재전송은 receipt를 되돌려 줄 뿐 서버본을 되살리지 않는다");
-  assert.equal(earlyReplay.ok ? earlyReplay.current : undefined, null);
-  // superseded 지목이 없는 같은 요청은 기존 CAS 그대로다.
-  const peerLike = await documentDraftActions.saveDocumentServerDraft(
-    createServerDraftSaveInput("student-1", { title: "다시 쓴 P1", contentHtml: "<p>P1c</p>" }, { sourceKey }),
-  );
-  assert.ok(peerLike.ok);
-  const plain = await documentDraftActions.discardDocumentServerDraft({ ...cleanup, operationId: crypto.randomUUID(), supersededOperationIds: undefined });
-  assert.equal(plain.ok, false);
-  if (!plain.ok) assert.equal(plain.reason, "VERSION_CONFLICT");
-
-  // (b') 본문 hash를 대상에 넣지 않은 superseded 지목만으로는 서버본을 지우지 않는다(version·초만으로는 생성 증명이 아니다).
-  const peerLikeHash = canonicalizeDocumentServerDraftPayload(
-    (await db.select().from(documentServerDrafts))[0]!.payloadJson,
-  )!.payloadHash;
-  const peerLikeOperationId = (await db.select().from(documentServerDraftOperations)
-    .where(eq(documentServerDraftOperations.resultVersion, 1)))
-    .filter((operation) => operation.operationType === "UPSERT" && operation.operationId !== early.operationId)
-    .map((operation) => operation.operationId);
-  assert.equal(peerLikeOperationId.length, 1);
-  const hashless = await documentDraftActions.discardDocumentServerDraft({
-    sourceKey,
-    operationId: crypto.randomUUID(),
-    expectedDraftVersion: 0,
-    targetPayloadHashes: [submittedHash],
-    supersededOperationIds: peerLikeOperationId,
-  });
-  assert.equal(hashless.ok, false);
-  if (!hashless.ok) assert.equal(hashless.reason, "VERSION_CONFLICT");
-  assert.equal(hashless.current?.payloadHash, peerLikeHash);
-
-  // (c) 다른 기기의 서버본은 지목과 무관하게 보존되지만, 지목된 늦은 UPSERT는 그래도 막힌다.
-  const pendingOwn = createServerDraftSaveInput("student-1", { title: "아직 안 보낸 P1", contentHtml: "<p>P1d</p>" }, { sourceKey });
-  const guarded = await documentDraftActions.discardDocumentServerDraft({
-    sourceKey,
-    operationId: crypto.randomUUID(),
-    expectedDraftVersion: 0,
-    targetPayloadHashes: [submittedHash],
-    supersededOperationIds: [pendingOwn.operationId],
-  });
-  assert.equal(guarded.ok, false);
-  if (!guarded.ok) assert.equal(guarded.reason, "VERSION_CONFLICT");
-  assert.match(guarded.current?.payloadJson ?? "", /다시 쓴 P1/u);
-  const lateOwn = await documentDraftActions.saveDocumentServerDraft(pendingOwn);
-  assert.equal(lateOwn.ok, false);
-  if (!lateOwn.ok) assert.equal(lateOwn.reason, "OPERATION_PAYLOAD_CONFLICT");
-  assert.match((await db.select().from(documentServerDrafts))[0]?.payloadJson ?? "", /다시 쓴 P1/u);
-
   // (d) 입력 검증: 자기 operation ID·개수 초과·형식 오류는 거부한다.
   const selfId = crypto.randomUUID();
   for (const supersededOperationIds of [
@@ -5020,7 +4685,7 @@ test("게시물·댓글·Q&A 응답은 다른 사용자의 이메일 전체를 �
   assert.ok(thread.thread?.id);
 
   activeSession = createSession("student-1", "student");
-  const post = await postActions.getPostById(postId);
+  const post = await postActions.getPostIncludingTrash(postId);
   const page = await postActions.getCommunityPostPage({ boardType: "FEEDBACK" });
   const postComments = await commentActions.getCommentsByPost(postId);
   assert.equal(post?.authorName, "hidden.person");
@@ -5028,7 +4693,7 @@ test("게시물·댓글·Q&A 응답은 다른 사용자의 이메일 전체를 �
   assert.deepEqual(postComments.map((comment) => comment.authorName), ["hidden.person", "student-1"]);
 
   activeSession = createSession("admin-1", "admin");
-  const adminThread = await qnaActions.getQnaThread(thread.thread.id);
+  const adminThread = await qnaActions.getQnaThreadIncludingTrash(thread.thread.id);
   assert.deepEqual(adminThread?.replies.map((reply) => reply.authorName), ["hidden.person"]);
 
   const wire = JSON.stringify([post, page, postComments, adminThread?.replies]);

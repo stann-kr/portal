@@ -19,10 +19,10 @@ import {
   documentEpochSeconds,
   executeDocumentStatementsAtomically,
 } from "@/lib/document-lifecycle-atomic";
-import { listLessonGroups, readGroupLessonTargets, readLessonGroupMemberIds, readStudentLessonGroupId } from "@/lib/lesson-groups";
+import { readGroupLessonTargets, readLessonGroupMemberIds, readStudentLessonGroupId } from "@/lib/lesson-groups";
 import { activeStudentSql } from "@/lib/student-status";
-import { LESSON_WITH_GROUP_FIELD, sharedLessonStarts } from "@/lib/lesson-group-rules";
-import { and, eq, gte, asc, desc } from "drizzle-orm";
+import { LESSON_WITH_GROUP_FIELD } from "@/lib/lesson-group-rules";
+import { and, eq, desc } from "drizzle-orm";
 import {
   requireAdmin,
   requireAuth,
@@ -67,62 +67,6 @@ export async function getConnectedLessonsForStudent(studentId: string): Promise<
 export async function getSubscribedLessonsForStudent(studentId: string): Promise<ConnectedLesson[]> {
   await requireStudentTarget(studentId);
   return querySubscribedLessonsForStudent(createDb(), studentId, new Date(), fetchExternalItemsForUser);
-}
-
-/**
- * 학생 본인의 다음 예정 레슨 조회 (Student Dashboard용).
- */
-export async function getNextLesson(studentId: string) {
-  const session = await requireAuth();
-  await requireStudentOwnerOrAdmin(session, studentId);
-  const db = createDb();
-  const now = new Date();
-  const rows = await db
-    .select()
-    .from(lessons)
-    .where(and(eq(lessons.studentId, studentId), gte(lessons.scheduledAt, now)))
-    .orderBy(asc(lessons.scheduledAt))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-/**
- * Admin Dashboard: 전체 예정 레슨 수 조회.
- */
-export async function getUpcomingLessonCount(): Promise<number> {
-  await requireAdmin();
-  const db = createDb();
-  const now = new Date();
-  const [rows, groups] = await Promise.all([
-    db
-      .select({ studentId: lessons.studentId, scheduledAt: lessons.scheduledAt })
-      .from(lessons)
-      .where(gte(lessons.scheduledAt, now)),
-    listLessonGroups(createDbContext()),
-  ]);
-  // 그룹레슨(같은 그룹 + 같은 시각, 멤버 모두)은 한 번으로 센다.
-  let merged = 0;
-  for (const group of groups) {
-    const starts = group.memberIds.map((id) =>
-      rows.filter((row) => row.studentId === id).map((row) => row.scheduledAt.getTime()));
-    merged += sharedLessonStarts(starts).length * (group.memberIds.length - 1);
-  }
-  return rows.length - merged;
-}
-
-/**
- * .ics 생성용: 특정 학생의 미래 레슨 전체 조회.
- */
-export async function getLessonsForCalendar(studentId: string) {
-  const session = await requireAuth();
-  await requireStudentOwnerOrAdmin(session, studentId);
-  const db = createDb();
-  const now = new Date();
-  return db
-    .select()
-    .from(lessons)
-    .where(and(eq(lessons.studentId, studentId), gte(lessons.scheduledAt, now)))
-    .orderBy(asc(lessons.scheduledAt));
 }
 
 // ───────────────────────────────────────────────

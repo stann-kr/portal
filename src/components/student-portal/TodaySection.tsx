@@ -177,16 +177,19 @@ export function TodaySection({
         todoCount: todoEntries.length,
         todo: (
           <>
-            {todoEntries.length === 0 ? (
-              <LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>
-            ) : (
-              <TodoList
-                entries={todoEntries}
-                referenceTime={referenceTime}
-                returnTo={TODAY_PATH}
-                onArrivalSeen={(arrival) => setSeenArrivals((current) => new Set(current).add(homeArrivalKey(arrival)))}
-              />
-            )}
+            {/* 마지막 줄을 "확인"으로 걷어도 되돌리기 안내가 남도록 빈 문구도 TodoList가 그린다. */}
+            <TodoList
+              entries={todoEntries}
+              referenceTime={referenceTime}
+              returnTo={TODAY_PATH}
+              empty={<LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>}
+              onArrivalSeen={(arrival) => setSeenArrivals((current) => new Set(current).add(homeArrivalKey(arrival)))}
+              onArrivalRestored={(arrival) => setSeenArrivals((current) => {
+                const next = new Set(current);
+                next.delete(homeArrivalKey(arrival));
+                return next;
+              })}
+            />
           </>
         ),
         upcoming: (layout) => (

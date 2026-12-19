@@ -105,6 +105,56 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
   }
 }
 
+// 고정 DOM id 금지(D-04, 2026-12-19): 숨긴 작업 탭도 DOM에 남으므로(WorkspaceHost hidden·inert) 문자열 리터럴 id는 탭 사이에서 겹치고,
+// aria-labelledby·htmlFor가 다른(숨은) 탭의 요소를 가리킨다. tsx의 id·htmlFor·aria-labelledby·aria-describedby·aria-controls 값은
+// useId()(또는 그것에서 만든 template)로 만든다. 허용: 문서에 하나뿐인 셸 id와 작업 탭 밖 공개 화면의 앵커.
+// 아래 대기 목록은 이 계약을 넣을 때(2026-12-19) 다른 작업 영역에 남아 있던 파일이다. 고치면 목록에서 지운다.
+{
+  const allowedLiteralIds = new Set(["main-content", "portal-primary-pane"]);
+  const literalIdFiles = new Set(["src/app/lesson/page.tsx", "src/app/global-error.tsx"]);
+  const literalIdPending = new Set([
+    "src/app/(app)/dashboard/admin/assignments/page.tsx",
+    "src/app/(app)/dashboard/admin/categories/CategoryForm.tsx",
+    "src/app/(app)/dashboard/admin/categories/ChannelLayout.tsx",
+    "src/app/(app)/dashboard/admin/digging/page.tsx",
+    "src/app/(app)/dashboard/admin/students/new/NewStudentFormPage.tsx",
+    "src/app/(app)/dashboard/admin/students/new/NewStudentLayout.tsx",
+    "src/app/(app)/dashboard/notes/[noteId]/page.tsx",
+    "src/components/admin-portal/AccountErasureCleanupControl.tsx",
+    "src/components/admin-portal/LessonGroupDialog.tsx",
+    "src/components/admin-portal/MediaCleanupControl.tsx",
+    "src/components/admin-portal/OperationsLayout.tsx",
+    "src/components/admin-portal/WorkQueueLayout.tsx",
+    "src/components/admin/ActivityLayout.tsx",
+    "src/components/admin/calendar-sync/CalendarSyncLayout.tsx",
+    "src/components/admin/calendar-sync/ICloudConnectForm.tsx",
+    "src/components/admin/CreateTargetPicker.tsx",
+    "src/components/admin/StudentTabLayout.tsx",
+    "src/components/auth/LoginForm.tsx",
+    "src/components/auth/OwnerlessLegacyDraftCleanup.tsx",
+    "src/components/digging/AddTrackInlineForm.tsx",
+    "src/components/digging/ColumnManager.tsx",
+    "src/components/digging/TrackTools.tsx",
+    "src/components/feedback/MixAnalysisReview.tsx",
+    "src/components/lesson/AdminMemoBoard.tsx",
+    "src/components/lesson/MemoLayout.tsx",
+    "src/components/push/NotificationSettingsControl.tsx",
+    "src/components/push/PushPromptBanner.tsx",
+    "src/components/student-portal/AssignmentView.tsx",
+  ]);
+  const literalIdPattern = /(?<![\w-])(?:id|htmlFor|aria-labelledby|aria-describedby|aria-controls)=(?:"([^"]*)"|\{\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`)\s*\})/gu;
+  for (const file of tsxFiles) {
+    const path = repoPath(file);
+    if (/\.test\.tsx$|^src\/test\//u.test(path) || literalIdFiles.has(path) || literalIdPending.has(path)) continue;
+    const text = await readFile(file, "utf8");
+    for (const match of text.matchAll(literalIdPattern)) {
+      const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
+      if (value.split(/\s+/u).every((id) => allowedLiteralIds.has(id))) continue;
+      failures.push(`${path}:${findLine(text, match.index ?? 0)} literal DOM id (use useId(); work tabs keep hidden tabs mounted): ${match[0]}`);
+    }
+  }
+}
+
 // 셸 안 화면 영역이 문서를 늘리지 않는다(2026-12-17 하단 빈 띠): 안쪽 스크롤 영역의 absolute 숨은 상자가 문서 기준으로 놓이지 않게
 // 화면 영역이 위치 기준(relative)이고 넘침을 자른다(overflow-clip).
 {

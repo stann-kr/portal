@@ -7,7 +7,7 @@
 
 import type { UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
 import {
-  UNIFIED_ITEM_TYPE_DOT_CLASS,
+  UnifiedItemTypeDots,
   UNIFIED_ITEM_TYPE_LABELS,
   UNIFIED_ITEM_TYPES,
 } from "@/components/ui/unified-item-type";
@@ -65,7 +65,7 @@ export function CalendarTypeFilter({
         );
         const content = (
           <>
-            <span aria-hidden="true" className={cn("size-1.5 shrink-0", UNIFIED_ITEM_TYPE_DOT_CLASS[type])} />
+            <UnifiedItemTypeDots type={type} />
             {label}
           </>
         );
@@ -75,7 +75,6 @@ export function CalendarTypeFilter({
             type="button"
             onClick={() => onToggle(type)}
             aria-pressed={active}
-            aria-label={`${label} ${active ? "숨기기" : "표시하기"}`}
             className={cn(
               touch ? "flex h-11 shrink-0 items-center" : face,
               "touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

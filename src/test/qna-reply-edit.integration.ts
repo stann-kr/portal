@@ -116,7 +116,7 @@ test("Q&A 고치기: 작성자 본인만 고치고, 원래 글은 남기며 화�
   // 원래 행은 그대로, 화면은 마지막 본문과 고친 시각, 이력은 두 기록.
   const [original] = await db.select().from(qnaReplies).where(eq(qnaReplies.id, question.id));
   assert.equal(original!.contentHtml, "<p>처음 질문</p>");
-  const thread = await qna.getQnaThread(threadId);
+  const thread = await qna.getQnaThreadIncludingTrash(threadId);
   const shown = thread!.replies.find((reply) => reply.id === question.id)!;
   assert.equal(shown.contentHtml, "<p>두 번째</p>");
   assert.ok(shown.editedAt instanceof Date);
@@ -136,7 +136,7 @@ test("Q&A 고치기: 작성자 본인만 고치고, 원래 글은 남기며 화�
 test("Q&A 고치기: 휴지통에 있는 질문의 글은 고칠 수 없다", { concurrency: false }, async (context) => {
   const { db, threadId, question } = await setup(context);
   activeSession = createSession("student-1", "student");
-  const current = await qna.getQnaThread(threadId);
+  const current = await qna.getQnaThreadIncludingTrash(threadId);
   const trashed = await qna.trashQnaThread(threadId, crypto.randomUUID(), current!.version);
   assert.ok(!("error" in trashed) || !trashed.error, JSON.stringify(trashed));
   const result = await qna.editQnaReply(question.id, { expectedHtml: question.contentHtml, contentHtml: "<p>바꿈</p>" });

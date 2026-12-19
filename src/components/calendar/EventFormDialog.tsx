@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +50,7 @@ export function EventFormDialog({
   spaceLabel,
   onSuccess,
 }: EventFormDialogProps) {
+  const errorId = useId();
   const [state, action, isPending] = useActionState<CreateEventState, FormData>(
     async (previous, data) => {
       try {
@@ -102,7 +103,7 @@ export function EventFormDialog({
 
         <form action={action} onSubmit={() => setHasSubmitted(true)} className="flex flex-col gap-4" aria-busy={isPending}>
           {error && (
-            <p id="event-form-error" role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
+            <p id={errorId} role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
               {error}
             </p>
           )}
@@ -112,7 +113,7 @@ export function EventFormDialog({
             values={fields}
             onChange={setFields}
             disabled={isPending}
-            errorId={error ? "event-form-error" : undefined}
+            errorId={error ? errorId : undefined}
           />
 
           {/* 버튼: 취소 · 저장(캔버스 CalendarDialogs). 좁은 화면은 48px 주 버튼이 위로 온다. */}

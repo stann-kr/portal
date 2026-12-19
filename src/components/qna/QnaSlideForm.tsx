@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { useActionState, useState, useEffect, useRef } from "react";
+import { useActionState, useState, useEffect, useRef, useId } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +73,7 @@ function QnaSlideFormContent({
   guideAnchor,
   navigateOnSuccess = true,
 }: QnaSlideFormProps) {
+  const titleInputId = useId();
   // 같은 사람의 같은 위치(새 질문·가이드 문단) 작성본은 기기와 관계없이 하나다.
   const getExtensions = useEditorExtensions();
   const draft = useCollabFormDraft({
@@ -82,6 +83,8 @@ function QnaSlideFormContent({
     extensions: getExtensions,
   });
   const { title, attachmentUrl, attachmentObjectId } = draft.fields;
+  // 아무것도 쓰지 않은 작성본 옆의 "보관됨"은 무엇을 보관했는지 헷갈리게 하므로 눈에서만 숨긴다(B-11).
+  const draftEmpty = !title.trim() && isRichTextEmpty(draft.contentHtml) && !attachmentUrl && !attachmentObjectId;
   const { contentHtml, operationId } = draft;
   const loaded = draft.ready && draft.collab.mode === "write";
   const [isUploading, setIsUploading] = useState(false);
@@ -208,11 +211,11 @@ function QnaSlideFormContent({
 
       {/* 제목 */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="qna-slide-title" className="text-body font-medium text-secondary-foreground md:text-ui">
+        <label htmlFor={titleInputId} className="text-body font-medium text-secondary-foreground md:text-ui">
           제목 <span className="sr-only">필수</span>
         </label>
         <Input
-          id="qna-slide-title"
+          id={titleInputId}
           name="title"
           placeholder="질문 제목을 입력하세요"
           value={title}
@@ -235,9 +238,9 @@ function QnaSlideFormContent({
             placeholder="질문 내용을 자세히 작성하세요..."
             disabled={!loaded || isFormBusy}
             minHeight="12.5rem"
-            ariaLabel="Q&A 질문 내용"
+            ariaLabel="질문 내용"
             toolbar="compact"
-            footer={<CollabDraftStatus draft={draft} />}
+            footer={<div className={draftEmpty ? "sr-only" : undefined}><CollabDraftStatus draft={draft} /></div>}
           />
         ) : (
           <CollabEditorPending collab={draft.collab} minHeight="12.5rem" />

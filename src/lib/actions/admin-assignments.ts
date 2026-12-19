@@ -8,7 +8,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { createDbContext, type DbContext, type DrizzleDb } from "@/db/client";
-import { assignments, assignmentTasks } from "@/db/schema";
+import { assignmentRecurrences, assignments, assignmentTasks } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth-guard";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
 import { assignmentAwaitingReview } from "@/lib/assignment-review-query";
@@ -49,6 +49,8 @@ export type AdminAssignmentsOverview = {
   pending: AdminPendingSubmission[];
   open: AdminOpenTask[];
   reviewed: AdminReviewedSubmission[];
+  /** 고른 학생(전체면 수강 중 학생)에게 멈추지 않은 정기 과제가 있는지. "이번 회차 만들기"는 이때만 보인다. */
+  hasActiveRecurrences: boolean;
 };
 
 function readDb(context: DbContext): DrizzleDb {
@@ -84,7 +86,7 @@ export async function getAdminAssignmentsOverview(
     ? input.studentId
     : null;
   const ids = selectedStudentId ? [selectedStudentId] : students.map((student) => student.id);
-  if (ids.length === 0) return { students, selectedStudentId, pending: [], open: [], reviewed: [] };
+  if (ids.length === 0) return { students, selectedStudentId, pending: [], open: [], reviewed: [], hasActiveRecurrences: false };
 
   // 학생 과제 화면과 같이, 진행 중인 정기 과제의 아직 없는 회차를 먼저 만든다(학생이 과제 화면을 열기 전에도 보이게).
   if (!input.readOnly) {
@@ -101,7 +103,7 @@ export async function getAdminAssignmentsOverview(
     submittedAt: assignments.submittedAt,
   };
 
-  const [pendingRows, openRows, reviewedRows] = await Promise.all([
+  const [pendingRows, openRows, reviewedRows, activeRules] = await Promise.all([
     db
       .select(submissionColumns)
       .from(assignments)
@@ -138,6 +140,11 @@ export async function getAdminAssignmentsOverview(
       ))
       .orderBy(desc(assignments.submittedAt))
       .limit(RECENT_REVIEWED_LIMIT),
+    db
+      .select({ id: assignmentRecurrences.id })
+      .from(assignmentRecurrences)
+      .where(and(inArray(assignmentRecurrences.studentId, owners), isNull(assignmentRecurrences.pausedAt)))
+      .limit(1),
   ]);
 
   const toSubmission = (row: (typeof pendingRows)[number]): AdminPendingSubmission => ({
@@ -152,5 +159,6 @@ export async function getAdminAssignmentsOverview(
     pending: pendingRows.map(toSubmission),
     open: openRows,
     reviewed: reviewedRows.map(toSubmission),
+    hasActiveRecurrences: activeRules.length > 0,
   };
 }

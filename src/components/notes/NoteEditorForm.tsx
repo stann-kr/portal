@@ -11,7 +11,8 @@ import { CalendarDays } from "lucide-react";
 import { AutosaveStatus } from "@/components/editor/AutosaveStatus";
 import { CollabPresence } from "@/components/editor/CollabPresence";
 import { CollabNotices } from "@/components/editor/CollabNotices";
-import { createFullEditorExtensions, FullEditor } from "@/components/editor/FullEditor";
+import { FullEditor } from "@/components/editor/FullEditor";
+import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
 import { cn } from "@/lib/utils";
 import {
   NOTE_TITLE_FIELD_CLASS,

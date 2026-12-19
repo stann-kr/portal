@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -82,9 +83,10 @@ export function SubmissionBrief({ meta, children }: { meta: ReactNode; children:
 }
 
 export function SubmissionText({ children }: { children: ReactNode }) {
+  const headingId = useId();
   return (
-    <section aria-labelledby="assignment-text-heading" className="flex flex-col gap-2">
-      <h2 id="assignment-text-heading" className="band text-ui font-semibold tracking-[0.02em] text-foreground">
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <h2 id={headingId} className="band text-ui font-semibold tracking-[0.02em] text-foreground">
         제출한 글
       </h2>
       {children}

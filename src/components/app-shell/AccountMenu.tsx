@@ -35,6 +35,7 @@ export function AccountMenu({
   avatarInitial,
   tooltipLabel,
   workMenu,
+  currentLocation = null,
 }: {
   ownerId: string;
   /** 비밀번호 변경 form의 암호 관리자용 사용자 이름. */
@@ -49,6 +50,8 @@ export function AccountMenu({
   /** 레일 모드 툴팁 이름(기본 "계정 메뉴"). */
   tooltipLabel?: string;
   workMenu?: WorkMenuActions | null;
+  /** 계정 메뉴에서 연 화면(운영 도구·캘린더 동기화)에 있으면 계정 키에 현재 위치를 표시한다. */
+  currentLocation?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -101,10 +104,12 @@ export function AccountMenu({
             <button
               ref={triggerRef}
               type="button"
-              aria-label={logout.pending ? "계정 메뉴, 로그아웃 중" : "계정 메뉴"}
+              aria-label={logout.pending ? "계정 메뉴, 로그아웃 중" : currentLocation ? `계정 메뉴, 현재 ${currentLocation}` : "계정 메뉴"}
               aria-busy={logout.pending || undefined}
               className={cn(
-                "flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-selected data-[state=open]:text-foreground",
+                "relative flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-selected data-[state=open]:text-foreground",
+                // 현재 위치: 사이드바 현재 메뉴와 같은 키 바탕 + 빨간 점(빨강은 현재 위치에만).
+                currentLocation && "bg-muted text-foreground after:absolute after:right-1 after:top-1 after:size-1.5 after:rounded-full after:bg-highlight",
                 size === "touch"
                   ? "size-11 rounded-touch"
                   : size === "rail"
@@ -159,7 +164,7 @@ export function AccountMenu({
             </> : null}
             {isAdmin ? (
               <DropdownMenu.Item asChild className={ITEM_CLASS}>
-                <Link href={ADMIN_OPERATIONS_HREF}>
+                <Link href={ADMIN_OPERATIONS_HREF} aria-current={currentLocation === "운영 도구" ? "page" : undefined}>
                   <SlidersVertical className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
                   운영 도구
                 </Link>

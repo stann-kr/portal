@@ -307,7 +307,7 @@ mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
   preloadUnifiedNoteDetail: async () => undefined,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
-type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void };
+type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void; weekAside?: React.ReactNode };
 mock.module("@/components/admin-portal/AdminWorkQueueSection", { namedExports: {
   AdminWorkQueueSection: (props: RecordedWorkQueueProps) => { portalMocks.lastWorkQueueProps = props; return null; },
 } });
@@ -603,15 +603,15 @@ export async function escape() {
 }
 
 export function feedbackField(name: "content" | "timeMarker") {
-  const field = browser.document.querySelector(`input[name="${name}"]`);
-  assert.ok(field instanceof browser.HTMLInputElement);
+  const field = browser.document.querySelector(`input[name="${name}"], textarea[name="${name}"]`);
+  assert.ok(field instanceof browser.HTMLInputElement || field instanceof browser.HTMLTextAreaElement);
   return field;
 }
 
 export async function fill(id: string, value: string) {
   const input = browser.document.getElementById(id) ?? browser.document.querySelector(`input[name="${id}"]`);
-  assert.ok(input instanceof browser.HTMLInputElement);
-  const setter = Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set;
+  assert.ok(input instanceof browser.HTMLInputElement || input instanceof browser.HTMLTextAreaElement);
+  const setter = Object.getOwnPropertyDescriptor((input instanceof browser.HTMLTextAreaElement ? browser.HTMLTextAreaElement : browser.HTMLInputElement).prototype, "value")?.set;
   assert.ok(setter);
   await act(async () => {
     input.focus();
@@ -622,7 +622,7 @@ export async function fill(id: string, value: string) {
 }
 
 export function inputValue(name: string): string {
-  const input = browser.document.querySelector(`input[name="${name}"]`);
-  assert.ok(input instanceof browser.HTMLInputElement);
+  const input = browser.document.querySelector(`input[name="${name}"], textarea[name="${name}"]`);
+  assert.ok(input instanceof browser.HTMLInputElement || input instanceof browser.HTMLTextAreaElement);
   return input.value;
 }
