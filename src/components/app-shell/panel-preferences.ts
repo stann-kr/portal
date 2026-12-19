@@ -18,7 +18,15 @@ export type PanelPreferences = {
   navRail: boolean;
   /** true면 넓은 화면(xl 이상) 오른쪽 수업 도구를 0px로 접는다. */
   toolsFolded: boolean;
+  /** false면 이 기기에 저장된 메뉴 접기 선택이 없다. 이때만 본문 폭으로 기본 접힘을 정한다. 없으면 저장된 것으로 본다. */
+  navRailSaved?: boolean;
 };
+
+/**
+ * 저장된 선택이 없을 때 메뉴를 아이콘 레일로 접는 화면 폭. 펼친 메뉴(240px)를 뺀 본문이 61rem(976px)보다 좁으면 접는다.
+ * 좁은 화면(48rem 미만)은 메뉴 서랍이라 해당하지 않는다.
+ */
+export const AUTO_NAV_RAIL_QUERY = "(min-width: 48rem) and (max-width: 1215.98px)";
 
 /** 180일. 명시적으로 토글할 때만 갱신한다. */
 export const PANEL_COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
@@ -64,8 +72,10 @@ export function readPanelCookie(cookieHeader: string | null | undefined, name: P
 /** 서버 `cookies()`에서 두 패널 선호를 읽는다. 없거나 잘못된 값은 기본값(펼침)이다. */
 export function readPanelPreferences(store: CookieStoreLike | null | undefined): PanelPreferences {
   if (!store) return { ...DEFAULT_PANEL_PREFERENCES };
+  const navRail = parsePanelCookieFlag(store.get(NAV_RAIL_COOKIE)?.value);
   return {
-    navRail: parsePanelCookieFlag(store.get(NAV_RAIL_COOKIE)?.value) ?? false,
+    navRail: navRail ?? false,
+    navRailSaved: navRail !== null,
     toolsFolded: parsePanelCookieFlag(store.get(TOOLS_FOLD_COOKIE)?.value) ?? false,
   };
 }

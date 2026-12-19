@@ -3,8 +3,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { createPortal } from "react-dom";
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, MoreHorizontal, Pin, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, MoreHorizontal, PanelLeft, PanelRight, Pin, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
 import { WorkTabDrag } from "./WorkTabDrag";
@@ -151,8 +151,11 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
           onClick={(event) => { if (mobile) setListOpen(false); else if (event.detail !== 0) event.currentTarget.focus({ preventScroll: true }); select(tab.id, event.detail === 0); }}>
           {tab.pinned ? <><Pin className="size-3.5 shrink-0" aria-hidden="true" /><span className="sr-only">고정됨</span></> : <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="truncate">{tab.title}</span>
-          {tab.parked ? <span className="shrink-0 text-xs text-secondary-foreground">대기</span> : null}
-          {position && canSplit ? <span className="shrink-0 text-xs text-secondary-foreground">{position}</span> : null}
+          {tab.parked ? <span className="size-1.5 shrink-0 rounded-full bg-secondary-foreground/60" title="아직 열지 않음" aria-hidden="true" /> : null}
+          {position && canSplit ? <span className="shrink-0 text-secondary-foreground" title={`${position} 칸`}>
+            {position === "왼쪽" ? <PanelLeft className="size-3.5" aria-hidden="true" /> : <PanelRight className="size-3.5" aria-hidden="true" />}
+            <span className="sr-only">{position} 칸</span>
+          </span> : null}
         </button>
         <Menu.Root modal={false}>
           <Menu.Trigger type="button" aria-label={`${tab.title} 작업 메뉴`} className={cn(iconKey, "work-tab-menu-key")}>
@@ -254,21 +257,27 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
               <Dialog.Title className="px-2 font-semibold">{picker === "beside" ? "옆에 열 작업" : "새 작업 탭"}</Dialog.Title>
               <Dialog.Close aria-label="작업 선택 닫기" className={iconKey}><X className="size-5" aria-hidden="true" /></Dialog.Close>
             </div>
-            <input type="search" aria-label="작업 검색" value={query} onChange={(event) => setQuery(event.target.value)}
+            <input type="search" aria-label="작업 검색" placeholder="작업 이름 검색" value={query} onChange={(event) => setQuery(event.target.value)}
               onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => {
                 composing.current = false;
                 const finish = pendingChoice.current;
                 pendingChoice.current = null;
                 finish?.();
-              }} className="min-h-11 bg-background px-3 text-base focus-visible:outline-ring" />
-            <div>
-              {choices.map((tab) => <button type="button" key={tab.id} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => choose(() => {
-                if (picker === "beside") beside(tab.id); else select(tab.id, true);
-              })}>{tab.title}</button>)}
-              {shortcuts.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
-                onClick={() => choose(() => open(href, picker === "beside"))}>{title} 열기</button>)}
-              {closed.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
-                onClick={() => choose(() => open(href, false))}>{title} 다시 열기</button>)}
+              }} className="min-h-11 bg-background px-3 text-base placeholder:text-muted-foreground focus-visible:outline-ring" />
+            <div className="flex flex-col gap-2">
+              {choices.length ? <PickerGroup label="열린 작업">
+                {choices.map((tab) => <button type="button" key={tab.id} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")} onClick={() => choose(() => {
+                  if (picker === "beside") beside(tab.id); else select(tab.id, true);
+                })}>{tab.title}</button>)}
+              </PickerGroup> : null}
+              {shortcuts.length ? <PickerGroup label="새로 열기">
+                {shortcuts.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
+                  onClick={() => choose(() => open(href, picker === "beside"))}>{title} 열기</button>)}
+              </PickerGroup> : null}
+              {closed.length ? <PickerGroup label="최근 닫은 작업">
+                {closed.map(({ title, href }) => <button type="button" key={href} className={cn(PRESS_ROW_CLASS, "min-h-11 w-full px-3 text-left")}
+                  onClick={() => choose(() => open(href, false))}>{title} 다시 열기</button>)}
+              </PickerGroup> : null}
               {!choices.length && !shortcuts.length && !closed.length ? <p role="status" className="px-3 py-2 text-ui">선택할 작업이 없습니다.</p> : null}
             </div>
             {picker === "new" && onToggleRecent ? <label className="flex min-h-11 items-center gap-2 bg-panel px-3 text-ui">
@@ -279,5 +288,16 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
         </Dialog.Portal>
       </Dialog.Root>
     </>
+  );
+}
+
+/** 작업 선택기 안의 묶음(열린 작업·새로 열기·최근 닫은 작업). 머리글은 목록 이름으로 읽힌다. */
+function PickerGroup({ label, children }: { label: string; children: ReactNode }) {
+  const labelId = useId();
+  return (
+    <div role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="label-ko px-3 pb-1 text-xs text-muted-foreground">{label}</p>
+      {children}
+    </div>
   );
 }

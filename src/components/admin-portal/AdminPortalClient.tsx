@@ -11,7 +11,6 @@ import { ALL_STUDENTS_NOTICE } from "@/components/student-portal/CalendarLayout"
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getUnifiedItemKey, replaceUnifiedItemsInRange, upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { getSubscribedNextLessons, type StudentRosterStat } from "@/lib/actions/students";
-import { Button } from "@/components/ui/button";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import type {
   AdminQueueThread,
@@ -41,6 +40,7 @@ import { StudentManagementSection } from "./StudentManagementSection";
 import { StudentFilterDropdown } from "./StudentFilterDropdown";
 import type { DayLessonNote, DiggingWaitingDay, TodayLessonEntry } from "@/lib/admin-work-inbox";
 import { AdminWorkQueueSection } from "./AdminWorkQueueSection";
+import { ExternalCalendarSyncKey, ExternalCalendarSyncResult, type ExternalCalendarSyncOutcome } from "./ExternalCalendarSyncKey";
 import type { MentionInboxItem } from "@/lib/mention-records";
 
 // ── 타입 ──────────────────────────────────────────
@@ -436,7 +436,7 @@ export function AdminPortalClient({
     return members.length >= 2 ? [{ id: group.id, label: group.name, members }] : [];
   }), [lessonGroups, studentChoices]);
   const [externalPending, startExternal] = useTransition();
-  const [externalStatus, setExternalStatus] = useState<{ scope: string; message: string } | null>(null);
+  const [externalStatus, setExternalStatus] = useState<{ scope: string } & ExternalCalendarSyncOutcome | null>(null);
   const readExternal = (studentId?: string) => {
     const scope = studentId ?? "work";
     const generation = calendarRequestRef.current;
@@ -446,7 +446,10 @@ export function AdminPortalClient({
         if (!studentId) {
           const nextLessonDates = await getSubscribedNextLessons();
           setLate({ nextLessonDates });
-          if (!Object.keys(nextLessonDates).length) setExternalStatus({ scope, message: "표시할 외부 일정이 없습니다." });
+          const count = Object.keys(nextLessonDates).length;
+          setExternalStatus({ scope, tone: "status", message: count
+            ? `외부 캘린더에서 학생 ${count}명의 다음 레슨을 반영했습니다.`
+            : "외부 캘린더에 반영할 레슨이 없습니다." });
           return;
         }
         const range = visibleRangeRef.current;
@@ -455,22 +458,18 @@ export function AdminPortalClient({
         if (calendarRequestRef.current !== generation) return;
         setCalendarItems((previous) => upsertUnifiedItems(previous.filter((item) =>
           item.source.kind === "PORTAL" || (range && (item.date < range.start || item.date > range.end))), items));
-        if (!items.length) setExternalStatus({ scope, message: "이 기간에 표시할 외부 일정이 없습니다." });
+        setExternalStatus({ scope, tone: "status", message: items.length
+          ? `외부 캘린더 일정 ${items.length}개를 반영했습니다.`
+          : "이 기간에 반영할 외부 캘린더 일정이 없습니다." });
       } catch {
         if (!studentId || calendarRequestRef.current === generation) {
-          setExternalStatus({ scope, message: "외부 일정을 확인하지 못했습니다." });
+          setExternalStatus({ scope, tone: "alert", message: "외부 캘린더를 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
         }
       }
     });
   };
-  const externalControl = (studentId?: string) => (
-    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-      <Button type="button" size="sm" variant="outline" onClick={() => readExternal(studentId)} disabled={externalPending}>
-        {externalPending ? "외부 일정 확인 중…" : "외부 구독 일정 불러오기"}
-      </Button>
-      {externalStatus?.scope === (studentId ?? "work") ? <p role="status" className="text-ui text-secondary-foreground">{externalStatus.message}</p> : null}
-    </div>
-  );
+  const externalResult = (scope: string) => externalStatus?.scope === scope ? externalStatus : null;
+  const scheduleExternal = work && selectedStudent && selectedStudentId === calendarLoadedStudentId ? selectedStudentId : null;
 
   const allStudentsNotice = isAllStudents && !isLoadingCalendar ? (
     <p role="status">
@@ -492,7 +491,6 @@ export function AdminPortalClient({
         <>
           {activeSection === "work" && (
             <>
-            {work ? externalControl() : null}
             <AdminWorkQueueSection
               students={students}
               threads={qnaThreads}
@@ -507,6 +505,8 @@ export function AdminPortalClient({
               lessonGroups={lessonGroups}
               onOpenSchedule={() => work ? pushInApp("/dashboard/admin?section=schedule") : changeSection("schedule")}
               pushOwnerId={adminId}
+              weekAside={work ? <ExternalCalendarSyncKey pending={externalPending} onSync={() => readExternal()} /> : undefined}
+              weekStatus={work ? <ExternalCalendarSyncResult result={externalResult("work")} /> : undefined}
             />
             </>
           )}
@@ -528,8 +528,8 @@ export function AdminPortalClient({
               groupChoices={groupChoices}
               onVisibleRangeChange={isAllStudents || work ? loadAllStudentsRange : undefined}
               allNotesHref="/dashboard/admin/notes"
-              scopeNotice={work && selectedStudent && selectedStudentId === calendarLoadedStudentId
-                ? externalControl(selectedStudentId) : allStudentsNotice}
+              scopeNotice={scheduleExternal
+                ? <ExternalCalendarSyncResult result={externalResult(scheduleExternal)} className="p-0" /> : allStudentsNotice}
               actorId={adminId}
               spaceLabel={selectedSpaceLabel}
               workspaceRole="admin"
@@ -549,6 +549,7 @@ export function AdminPortalClient({
               }}
               headerSlot={
                 students.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-x-3">
                   <StudentFilterDropdown
                     students={students.map((s) => ({
                       id: s.id,
@@ -560,6 +561,8 @@ export function AdminPortalClient({
                     onStudentChange={handleStudentChange}
                     loading={isLoadingCalendar}
                   />
+                  {scheduleExternal ? <ExternalCalendarSyncKey pending={externalPending} onSync={() => readExternal(scheduleExternal)} /> : null}
+                  </div>
                 ) : undefined
               }
             />

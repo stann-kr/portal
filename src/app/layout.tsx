@@ -20,14 +20,15 @@ const jost = Jost({
   display: "swap",
   variable: "--font-jost",
 });
-// 한글은 unicode-range 조각이라 swap이면 새로고침마다 시스템 한글 글꼴로 먼저 그렸다가 바뀐다.
-// block으로 글꼴이 올 때까지(최대 약 3초) 글자를 숨겨 바뀌는 순간을 없앤다. 캐시된 뒤에는 거의 바로 그려진다.
-// 미리 받기(preload): 400 굵기 한글 조각에는 붙지 않는다. 500·600 굵기 한글 조각에는 next/font가 latin 조각으로
-// 잘못 알아 미리 받기 link를 붙인다(2026-11-14 빌드 기준 164개). 줄이려면 preload 옵션이나 글꼴 파일 구성을 바꿔야 한다.
+// 한글은 굵기마다 unicode-range 조각 수십 개로 나뉜다. Google CSS가 한글 조각에 subset 이름을 달지 않아
+// next/font는 subsets: ["latin"]만 줘도 이름 없는 조각을 latin과 구별하지 못하고 미리 받기 link를 모두 붙였다
+// (페이지마다 woff2 수백 개). 그래서 미리 받지 않고(preload: false) 화면에 실제로 나온 글자의 조각만 받는다.
+// swap: 글꼴이 오기 전에는 next/font가 크기를 맞춘 대체 글꼴로 먼저 그리고, 오면 바꾼다(첫 방문에 한글을 숨기지 않는다).
 const plexSans = IBM_Plex_Sans_KR({
   weight: ["400", "500", "600"],
   subsets: ["latin"],
-  display: "block",
+  display: "swap",
+  preload: false,
   variable: "--font-plex-sans",
 });
 const plexMono = IBM_Plex_Mono({
