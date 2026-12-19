@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,9 @@ export function ExternalCalendarConnection({
   connection: ExternalCalendarConnectionSummary;
   className?: string;
 }) {
+  const helpId = useId();
+  const urlId = useId();
+  const errorId = useId();
   const router = useRouter();
   // form action은 결과와 무관하게 uncontrolled 입력을 비우므로, 거부된 주소를 고쳐 다시 시도할 수 있게 값을 제어한다.
   const [url, setUrl] = useState("");
@@ -56,7 +59,7 @@ export function ExternalCalendarConnection({
         </span>
       </summary>
       <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
-        <p id="external-calendar-help" className="text-ui text-secondary-foreground">
+        <p id={helpId} className="text-ui text-secondary-foreground">
           Google iCal 주소(공개 또는 비공개) 또는 iCloud 공개 캘린더 주소를 붙여 넣으면 제공자를 자동으로 확인합니다. 읽기 전용으로 보이며, 비공개 주소는 암호화해 저장하고 다시 보여 주지 않습니다.
         </p>
 
@@ -89,16 +92,16 @@ export function ExternalCalendarConnection({
           </p>
         ) : null}
 
-        <form action={formAction} className="flex gap-2" aria-describedby="external-calendar-help" aria-busy={pending}>
+        <form action={formAction} className="flex gap-2" aria-describedby={helpId} aria-busy={pending}>
           <div className="min-w-0 flex-1">
-            <label className="sr-only" htmlFor="external-calendar-url">공개 캘린더 주소</label>
-            <Input id="external-calendar-url" name="url" type="url" required aria-required="true" disabled={pending} value={url} onChange={(event) => setUrl(event.target.value)} aria-invalid={Boolean(state.error) && !pending} aria-describedby={state.error ? "external-calendar-help external-calendar-error" : "external-calendar-help"} placeholder="https://…/basic.ics" className="font-mono md:text-xs" />
+            <label className="sr-only" htmlFor={urlId}>공개 캘린더 주소</label>
+            <Input id={urlId} name="url" type="url" required aria-required="true" disabled={pending} value={url} onChange={(event) => setUrl(event.target.value)} aria-invalid={Boolean(state.error) && !pending} aria-describedby={state.error ? `${helpId} ${errorId}` : helpId} placeholder="https://…/basic.ics" className="font-mono md:text-xs" />
           </div>
           <Button type="submit" className="h-11 shrink-0 rounded-touch px-3.5 md:h-9 md:rounded-md" disabled={pending}>
             {pending ? "확인 중" : connection.connected ? "교체" : "연결"}
           </Button>
         </form>
-        {state.error ? <p id="external-calendar-error" className="text-xs text-destructive" role="alert" aria-live="assertive" aria-atomic="true">{state.error}</p> : null}
+        {state.error ? <p id={errorId} className="text-xs text-destructive" role="alert" aria-live="assertive" aria-atomic="true">{state.error}</p> : null}
         {state.success ? <p className="text-xs text-success" role="status" aria-live="polite" aria-atomic="true">{state.success}</p> : null}
       </div>
     </details>

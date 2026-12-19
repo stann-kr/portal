@@ -5,7 +5,7 @@
  * 서버 page가 학생 id를 활성 학생 목록과 다시 맞춰 보므로 모르는 값은 전체로 돌아간다.
  * `remember`를 주면 지금 보이는 학생(전체면 빈 값)을 cookie로 기억해 사이드바로 다시 올 때 그 학생으로 연다.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { serializeAdminListFilterCookie, type AdminListFilterKey } from "@/lib/admin-list-filter-memory";
@@ -30,6 +30,7 @@ export function NotesStudentFilter({
   selectedStudentId: string | null;
   query: string;
 }) {
+  const filterId = useId();
   const router = useProgressRouter();
   // 고른 값을 바로 보인다(서버 응답 전까지 이전 학생으로 되돌아가 보이던 문제). 서버가 다른 값으로 다시 그리면 그 값을 따른다.
   const [rendered, setRendered] = useState(selectedStudentId);
@@ -45,7 +46,7 @@ export function NotesStudentFilter({
       학생
       <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
         <select
-          id="all-notes-student-filter"
+          id={filterId}
           value={pending ? "pending" : value}
           onChange={(event) => {
             setValue(event.target.value);

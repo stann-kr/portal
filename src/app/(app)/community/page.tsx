@@ -14,7 +14,7 @@ import { getCommunityPostPage, searchCommunityPosts } from "@/lib/actions/posts"
 import { listPushNotices } from "@/lib/actions/pushNotices";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search";
 import { resolveCommunitySearchScope } from "@/lib/community-search";
-import { resolveCommunityBoardType } from "@/lib/community-location";
+import { defaultCommunityBoardType } from "@/components/community/default-board";
 import { firstSearchValue } from "@/lib/portal-location";
 import CommunityClient from "./CommunityClient";
 
@@ -31,8 +31,8 @@ export default async function CommunityPage({
   const isAdmin = session.user.role === "admin";
 
   const params = await searchParams;
-  const boardType = resolveCommunityBoardType(firstSearchValue(params.boardType));
   const categories = await getCategories();
+  const boardType = defaultCommunityBoardType(firstSearchValue(params.boardType), categories.length);
   const requestedCategory = firstSearchValue(params.category);
   const category = categories.find((item) => item.slug === requestedCategory)?.slug
     ?? categories[0]?.slug

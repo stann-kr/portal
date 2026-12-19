@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import Link from "next/link";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
@@ -70,6 +70,7 @@ export function ThreadList({
   variant = "chips",
   studentFilter,
 }: ThreadListProps) {
+  const searchInputId = useId();
   const router = useProgressRouter();
   const tab = useTabLocation();
   // 서버가 다시 그리면(검색·뒤로가기·새로고침) 그때 주소의 필터를 따른다. 화면 안 탭 변경은 주소도 함께 바꾸므로 어긋나지 않는다.
@@ -113,7 +114,7 @@ export function ThreadList({
     <ActiveTabRow
       group
       active={current}
-      label="Q&A 상태 필터"
+      label="1:1 질문 상태 필터"
       className={cn(
         "flex",
         isTabs
@@ -178,14 +179,14 @@ export function ThreadList({
     <SoftGetForm
       action={formAction}
       role="search"
-      aria-label="Q&A 검색"
+      aria-label="1:1 질문 검색"
       className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1", isTabs ? "w-full md:w-auto" : "w-full sm:w-auto")}
     >
       {[...listUrl.searchParams].filter(([key]) => key !== "qnaQuery").map(([name, value], index) => (
         <input key={`${name}:${index}`} type="hidden" name={name} value={value} />
       ))}
       <DocumentSearchInput
-        id="qna-search"
+        id={searchInputId}
         name="qnaQuery"
         label="제목·질문·답변 검색"
         query={query}
@@ -193,7 +194,7 @@ export function ThreadList({
         clearHref={buildQnaSearchHref(listHref, "")}
         className={isTabs ? "md:w-60" : "md:w-70"}
       />
-      <span id="qna-search-scope" className="sr-only">전체 기간의 대화를 검색합니다. 띄어 쓴 단어를 제목·질문·답변에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.</span>
+      <span id={`${searchInputId}-scope`} className="sr-only">전체 기간의 대화를 검색합니다. 띄어 쓴 단어를 제목·질문·답변에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.</span>
     </SoftGetForm>
   );
 

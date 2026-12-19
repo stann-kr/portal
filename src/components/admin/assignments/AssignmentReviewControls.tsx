@@ -85,7 +85,7 @@ export function AssignmentReviewStatusRow({
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5 text-ui text-secondary-foreground">
-              <StatusDot className="bg-event-note" />
+              <StatusDot className="bg-item-note" />
               피드백 대기
             </span>
             <Button

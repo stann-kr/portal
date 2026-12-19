@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useId } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -78,6 +78,7 @@ export function CommentThreads({
   /** 원 댓글이 지워진 답글을 새 댓글 입력으로 옮긴다. 옮겼으면 true. */
   onMoveToNewComment?: (text: string, mentions: readonly PickedMention[]) => boolean;
 }) {
+  const commentsTitleId = useId();
   const groupedThreads = useMemo(() => groupCommentThreads(comments), [comments]);
   const deleteConfirm = useConfirmAction<string>();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
@@ -343,10 +344,10 @@ export function CommentThreads({
     ) : null;
 
   return (
-    <section ref={listRef} aria-labelledby="comments-title" className="flex flex-col">
+    <section ref={listRef} aria-labelledby={commentsTitleId} className="flex flex-col">
       <h2
         ref={headingRef}
-        id="comments-title"
+        id={commentsTitleId}
         tabIndex={-1}
         className="band mb-1 text-ui font-semibold tracking-[0.02em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >

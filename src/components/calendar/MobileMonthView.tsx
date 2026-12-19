@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, useId } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { getUnifiedItemColor, getUnifiedItemKey, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { eventDayRange } from "@/lib/student-today";
@@ -132,6 +132,7 @@ export function MobileMonthView({
   selectedDate: string;
   onSelectedDateChange: (dateKey: string) => void;
 }) {
+  const agendaHeadingId = useId();
   const [today] = useState(readTodayKey);
   const cursor = monthOf(selected);
   const byDay = useMemo(() => groupItemsBySpannedDay(items), [items]);
@@ -215,9 +216,9 @@ export function MobileMonthView({
         ))}
       </div>
 
-      <section aria-labelledby="mobile-month-agenda" className="flex flex-col px-5 pb-8 pt-4">
+      <section aria-labelledby={agendaHeadingId} className="flex flex-col px-5 pb-8 pt-4">
         <div className="band mb-0.5 justify-between gap-2 pr-1">
-          <h2 id="mobile-month-agenda" className="text-ui font-semibold tracking-[0.02em] text-foreground">
+          <h2 id={agendaHeadingId} className="text-ui font-semibold tracking-[0.02em] text-foreground">
             {formatAgendaHeading(selected, today)}
           </h2>
           {onCreateForDay ? (

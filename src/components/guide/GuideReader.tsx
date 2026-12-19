@@ -4,7 +4,7 @@
  * 가이드 읽기 화면 본문. 질문이 걸린 블록 옆에 표시를 두고, 학생이 본문 구간을 고르면 "이 부분 질문"으로
  * 그 위치에 Q&A를 남긴다. 어느 질문을 보여 줄지는 서버가 이미 골랐다(학생 본인·관리자 전체).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import Link from "next/link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
@@ -64,6 +64,7 @@ export function GuideReader({
   showStudentNames: boolean;
   actorId: string;
 }) {
+  const movedHeadingId = useId();
   const tab = useTabLocation();
   const active = tab?.active ?? true;
   const visible = tab?.visible ?? active;
@@ -337,8 +338,8 @@ export function GuideReader({
       </GuideQuestions>
 
       {moved.length > 0 ? (
-        <section aria-labelledby="guide-moved-heading" className="flex flex-col gap-3">
-          <h2 id="guide-moved-heading" className="text-base font-semibold text-foreground">위치가 바뀐 질문</h2>
+        <section aria-labelledby={movedHeadingId} className="flex flex-col gap-3">
+          <h2 id={movedHeadingId} className="text-base font-semibold text-foreground">위치가 바뀐 질문</h2>
           <p className="text-ui text-muted-foreground">가이드가 고쳐져 처음 질문한 문단이 지금 본문에 없습니다. 질문할 때 고른 글을 함께 보여 줍니다.</p>
           <QuestionList questions={moved} showStudentNames={showStudentNames} questionHref={questionHref} />
         </section>
@@ -366,7 +367,7 @@ export function GuideReader({
               onSuccess={() => {
                 setPanelAnchor(null);
                 window.getSelection()?.removeAllRanges();
-                setNotice("질문을 남겼습니다. 답변이 오면 Q&A에서 확인할 수 있습니다.");
+                setNotice("질문을 남겼습니다. 답변이 오면 1:1 질문에서 확인할 수 있습니다.");
               }}
               onClose={() => setPanelAnchor(null)}
               onBusyChange={setFormBusy}

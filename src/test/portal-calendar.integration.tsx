@@ -47,7 +47,7 @@ test("admin lesson booking from the calendar keeps the chosen time on failure an
   await press("레슨 예약");
   assert.ok(browser.document.querySelector('[role="dialog"]')?.contains(browser.document.activeElement));
   assert.equal(inputValue("scheduledAt"), "2026-10-09T09:00", "선택한 날짜와 기본 시각으로 시작한다");
-  await fill("lesson-schedule-start", "2026-10-09T19:30");
+  await fill("scheduledAt", "2026-10-09T19:30");
   await press("레슨 저장");
   assert.equal(browser.document.querySelector('[role="alert"]')?.textContent, "유효하지 않은 날짜입니다.");
   assert.equal(inputValue("scheduledAt"), "2026-10-09T19:30");
@@ -230,7 +230,15 @@ test("calendar preserves its date, view and filters across view tabs and admin s
   const nextTitle = browser.document.querySelector("[data-calendar-title]")?.textContent;
   assert.notEqual(nextTitle, initialTitle);
   assert.equal(browser.location.search.includes("view=calendar"), true);
-  await press("노트 숨기기");
+  // 필터 칩의 이름은 보이는 글자 그대로이고 상태는 aria-pressed만 말한다.
+  const noteChip = () => {
+    const chip = [...browser.document.querySelectorAll('[role="group"][aria-label="캘린더 항목 필터"] button')].find((element) => element.textContent === "노트");
+    assert.ok(chip instanceof browser.HTMLButtonElement);
+    return chip;
+  };
+  assert.equal(noteChip().hasAttribute("aria-label"), false);
+  await act(async () => noteChip().click());
+  await settle();
   await press("일별");
   assert.equal(button("일별").getAttribute("aria-selected"), "true");
   assert.equal(new URLSearchParams(browser.location.search).get("view"), "daily", "일별 보기도 주소의 view 값을 지킨다");
@@ -244,7 +252,7 @@ test("calendar preserves its date, view and filters across view tabs and admin s
   assert.equal(button("월").getAttribute("aria-selected"), "true");
   assert.equal(new URLSearchParams(browser.location.search).get("view"), "calendar");
   assert.equal(browser.document.querySelector("[data-calendar-title]")?.textContent, nextTitle);
-  assert.equal(button("노트 표시하기").getAttribute("aria-pressed"), "false");
+  assert.equal(noteChip().getAttribute("aria-pressed"), "false");
   await press("주");
   const weekTitle = browser.document.querySelector("[data-calendar-title]")?.textContent;
   assert.equal(button("주").getAttribute("aria-selected"), "true");
@@ -255,7 +263,7 @@ test("calendar preserves its date, view and filters across view tabs and admin s
   await settle();
   assert.equal(button("주").getAttribute("aria-selected"), "true");
   assert.equal(browser.document.querySelector("[data-calendar-title]")?.textContent, weekTitle);
-  assert.equal(button("노트 표시하기").getAttribute("aria-pressed"), "false");
+  assert.equal(noteChip().getAttribute("aria-pressed"), "false");
 });
 
 test("admin schedule deep link opens that student's lesson once and drops it for another student", async (context) => {
@@ -528,7 +536,9 @@ test("월의 점 달력에서 고른 날짜와 항목은 주·일별을 거쳐�
   />);
   const chosen = "2월 13일, 항목 1개";
   await press(chosen);
-  const agenda = browser.document.querySelector('[aria-labelledby="mobile-month-agenda"]');
+  // 아래 일정 구역은 제목(h2)의 useId로 이름을 갖는다.
+  const agenda = [...browser.document.querySelectorAll("section[aria-labelledby]")]
+    .find((section) => section.querySelector("h2")?.id === section.getAttribute("aria-labelledby"));
   assert.match(agenda?.querySelector("li button")?.getAttribute("aria-label") ?? "", /두 번째 주 연습.*연습.*18:00/u);
   await press("2월 13일 (화)에 추가");
   assert.match(browser.document.querySelector(".calendar-quick-create h2")?.textContent ?? "", /2024년 2월 13일/u);
@@ -782,12 +792,14 @@ test("public lesson calendar keeps a refused address for correction and sends on
   await render(context, <ExternalCalendarConnection connection={{ connected: false }} />);
   assert.equal(browser.document.querySelector("select"), null, "the provider follows the pasted address");
   const privateUrl = "https://example.com/calendar.ics";
-  await fill("external-calendar-url", privateUrl);
+  await fill("url", privateUrl);
   await press("연결");
-  assert.match(browser.document.getElementById("external-calendar-error")?.textContent ?? "", /전용 공개 레슨 캘린더 주소/u);
+  const urlInput = browser.document.querySelector('input[name="url"]');
+  const errorId = urlInput?.getAttribute("aria-describedby")?.split(" ").at(-1) ?? "";
+  assert.match(browser.document.getElementById(errorId)?.textContent ?? "", /전용 공개 레슨 캘린더 주소/u);
   assert.equal(inputValue("url"), privateUrl, "the refused address stays for correction");
   const publicUrl = "https://calendar.google.com/calendar/ical/abc/public/basic.ics";
-  await fill("external-calendar-url", publicUrl);
+  await fill("url", publicUrl);
   await press("연결");
   assert.deepEqual(submitted, [[privateUrl, null], [publicUrl, null]]);
   assert.equal(inputValue("url"), "");
@@ -871,7 +883,7 @@ test("admin schedule opens 전체 학생 by default with student chips, an all-n
 
   // 레슨 예약은 학생을 먼저 고른다. 고르지 않으면 저장하지 않는다.
   await press("레슨 예약");
-  const lessonStudent = browser.document.getElementById("lesson-schedule-student");
+  const lessonStudent = browser.document.querySelector('select[name="lessonStudentId"]');
   assert.ok(lessonStudent instanceof browser.HTMLSelectElement, "레슨 예약 대화상자에 학생 선택이 있다");
   assert.equal(lessonStudent.required, true);
   const dialogForm = lessonStudent.form;

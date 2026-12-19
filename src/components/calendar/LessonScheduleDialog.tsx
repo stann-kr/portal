@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +50,9 @@ export function LessonScheduleDialog({
    */
   groupChoices?: readonly QuickCreateGroupChoice[];
 }) {
+  const errorId = useId();
+  const studentFieldId = useId();
+  const startFieldId = useId();
   const [scheduledAt, setScheduledAt] = useState(defaultStart ?? "");
   const [chosenStudentId, setChosenStudentId] = useState("");
   const chosenStudent = studentChoices?.find((student) => student.id === chosenStudentId) ?? null;
@@ -140,21 +143,21 @@ export function LessonScheduleDialog({
         </DialogHeader>
         <form action={action} onSubmit={() => setHasSubmitted(true)} className="flex flex-col gap-4" aria-busy={isPending}>
           {error ? (
-            <p id="lesson-form-error" role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
+            <p id={errorId} role="alert" className="rounded-touch bg-destructive-muted px-3.5 py-2 text-ui text-destructive">
               {error}
             </p>
           ) : null}
           {studentChoices ? (
-            <label htmlFor="lesson-schedule-student" className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
+            <label htmlFor={studentFieldId} className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
               {groups.length > 0 ? "대상" : "학생"}
               <select
-                id="lesson-schedule-student"
+                id={studentFieldId}
                 name="lessonStudentId"
                 required
                 value={chosenStudentId}
                 onChange={(event) => setChosenStudentId(event.target.value)}
                 disabled={isPending}
-                aria-describedby={error ? "lesson-form-error" : undefined}
+                aria-describedby={error ? errorId : undefined}
                 className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:px-2.5 md:fine-hover:text-ui"
               >
                 <option value="">{groups.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
@@ -178,17 +181,17 @@ export function LessonScheduleDialog({
               {chosenGroup ? <span className="text-xs text-muted-foreground">{groupLessonNotice(chosenGroup)}</span> : null}
             </label>
           ) : null}
-          <label htmlFor="lesson-schedule-start" className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
+          <label htmlFor={startFieldId} className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
             레슨 날짜와 시간
             <Input
-              id="lesson-schedule-start"
+              id={startFieldId}
               name="scheduledAt"
               type="datetime-local"
               required
               value={scheduledAt}
               onChange={(event) => setScheduledAt(event.target.value)}
               disabled={isPending}
-              aria-describedby={error ? "lesson-form-error" : undefined}
+              aria-describedby={error ? errorId : undefined}
               className="font-mono md:px-2.5 md:text-xs"
             />
           </label>

@@ -57,6 +57,11 @@ export interface DailyListLayoutProps {
   mobileFilters?: ReactNode;
 }
 
+/** JS 스크롤은 전역 CSS의 움직임 줄이기 규칙을 따르지 않으므로 직접 확인한다. */
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 function yearOf(dateKey: string): string {
   return dateKey.slice(0, 4);
 }
@@ -124,7 +129,7 @@ export function DailyListLayout({
     requestAnimationFrame(() => {
       mobileListRef.current
         ?.querySelector<HTMLElement>(`[data-day="${dateKey}"]`)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        ?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
     });
   };
 
@@ -141,7 +146,7 @@ export function DailyListLayout({
               onClick={() => {
                 const target = listRef.current?.querySelector<HTMLElement>(`[data-day="${jumpKey}"]`);
                 setSelectedDay(jumpKey);
-                target?.scrollIntoView({ block: "start", behavior: "smooth" });
+                target?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
                 target?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
               }}
             >
@@ -257,7 +262,7 @@ export function DailyListLayout({
                 >
                   {Number(dateKey.slice(8))}
                 </span>
-                <span aria-hidden="true" className={cn("size-1", hasItems ? "bg-event-note" : "bg-transparent")} />
+                <span aria-hidden="true" className={cn("size-1", hasItems ? "bg-item-note" : "bg-transparent")} />
               </button>
             );
           })}

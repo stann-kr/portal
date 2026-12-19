@@ -639,7 +639,7 @@ export function CalendarSection({
           <SlidePanel
             open={qnaSlideOpen}
             onOpenChange={setQnaSlideOpen}
-            title="Q&A 질문 작성"
+            title="1:1 질문 작성"
             size="xl"
             dismissible={!qnaFormBusy}
           >
