@@ -200,7 +200,7 @@ test("그룹 노트: 멤버 A가 만들고 멤버 B·관리자는 같은 결과�
   const revisions = await db.select().from(privateNoteRevisions).where(eq(privateNoteRevisions.noteId, noteId));
   assert.deepEqual(revisions.map((revision) => revision.actorId).sort(), ["student-a", "student-b"]);
   as("student-b");
-  assert.equal((await notes.getPrivateNoteRevisions(noteId)).length, 2, "B도 이력을 본다");
+  assert.equal((await notes.getPrivateNoteHistory(noteId))?.revisions.length, 2, "B도 이력을 본다");
   const history = await notes.getPrivateNoteHistory(noteId);
   assert.equal(history?.canRestore, true);
   assert.deepEqual(history?.revisions.map((row) => [row.revisionNumber, "contentHtml" in row]), [[2, false], [1, false]]);
@@ -439,10 +439,6 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   );
   assert.equal((await memos.getInstructorMemo({ kind: "student", studentId: "student-a" }))?.contentHtml, "<p>A 전체</p>");
   assert.equal((await save({ kind: "date", studentId: "student-b", date: "2026-11-17" }, "<p>날짜 메모</p>")).ok, true);
-  const memberMemos = await memos.getInstructorGroupMemos(groupId);
-  assert.equal(memberMemos.get("student-a")?.contentHtml, "<p>A 전체</p>");
-  assert.deepEqual(memberMemos.get("student-b"), { memoId: null, version: 0, contentHtml: "", updatedAt: null });
-  assert.equal(memberMemos.size, 2, "개인 메모만 읽고 없는 멤버는 빈 편집기로 남긴다");
 
   const date = (await memos.getNoteMemoHead(noteA))!.date;
   const shared = { kind: "date", studentId: "student-b", date } as const;
@@ -470,13 +466,11 @@ test("그룹 노트의 이전 기록은 읽기 전용이고 날짜 메모는 현
   as("student-a");
   await assert.rejects(memos.getInstructorMemo({ kind: "note", noteId: noteA }), /Admin only|Unauthorized/);
   await assert.rejects(memos.getInstructorMemo(paneScope), /Admin only|Unauthorized/);
-  await assert.rejects(memos.getInstructorGroupMemos(groupId), /Admin only|Unauthorized/);
   await assert.rejects(save({ kind: "note", noteId: noteA }, "<p>덮어쓰기</p>", 1), /Admin only|Unauthorized/);
 
   // 만든 학생 A가 수강을 종료해도 그룹의 이전 기록과 활성 멤버의 날짜 메모는 사용할 수 있다.
   await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date("2026-11-17T00:00:00Z") }).where(eq(profiles.id, "student-a"));
   as("admin-1", "admin");
-  assert.deepEqual([...(await memos.getInstructorGroupMemos(groupId)).keys()], ["student-b"], "수강 종료한 멤버는 제외한다");
   assert.equal((await memos.getInstructorMemo({ kind: "note", noteId: noteA }))?.contentHtml, "<p>A 노트 메모</p>");
   assert.equal((await save({ kind: "note", noteId: noteA }, "<p>A 노트 메모 2</p>", 1)).ok, false);
   await assert.rejects(save({ ...groupScope, studentId: "student-a" }, "<p>종료 멤버</p>"), /Student not found/);
@@ -582,7 +576,7 @@ test("Stann이 만든 개인 노트(2026-11-23 사용자 결정): 노트 주인 
   assert.equal(updated.currentRevision, 2);
   const revisions = await db.select().from(privateNoteRevisions).where(eq(privateNoteRevisions.noteId, noteId));
   assert.deepEqual(revisions.map((revision) => revision.actorId).sort(), ["admin-1", "student-a"]);
-  assert.equal((await notes.getPrivateNoteRevisions(noteId)).length, 2, "A도 이력을 본다");
+  assert.equal((await notes.getPrivateNoteHistory(noteId))?.revisions.length, 2, "A도 이력을 본다");
 
   // A가 첫 버전으로 되돌린다(이력 복원은 편집과 같다).
   const restored = await notes.restorePrivateNoteRevision(noteId, crypto.randomUUID(), 2, 1);

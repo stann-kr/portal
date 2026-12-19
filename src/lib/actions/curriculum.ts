@@ -48,27 +48,6 @@ export async function getMyCurriculum() {
   return getCurriculumByStudent(session.user.id!);
 }
 
-/**
- * 가장 최근 미완료 모듈 1개 조회 (Student Dashboard 현재 모듈용).
- */
-export async function getCurrentModule(studentId: string) {
-  const session = await requireAuth();
-  await requireStudentOwnerOrAdmin(session, studentId);
-  const db = createDb();
-  const rows = await db
-    .select()
-    .from(curriculums)
-    .where(
-      and(
-        eq(curriculums.studentId, studentId),
-        eq(curriculums.isCompleted, false),
-      ),
-    )
-    .orderBy(asc(curriculums.weekNum))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
 // ───────────────────────────────────────────────
 // Admin: 모듈 생성
 // ───────────────────────────────────────────────

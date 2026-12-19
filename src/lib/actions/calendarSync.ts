@@ -7,12 +7,11 @@
  */
 
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { createDbContext, type DrizzleDb } from "@/db/client";
 import {
   calendarConnections,
   calendarMappings,
-  lessonGroupMembers,
   lessonGroups,
   profiles,
   type CalendarConnectionStatus,
@@ -103,15 +102,6 @@ export type CalendarSyncOverview = {
 export type RemoteCalendarOption = { id: string; name: string; readOnly: boolean };
 
 export type CalendarSyncFormState = { error?: string; success?: string };
-
-export type StudentCalendarSyncStatus = {
-  mappings: {
-    provider: ExternalCalendarProvider;
-    remoteCalendarName: string;
-    lastSyncedAt: string | null;
-    lastError: string | null;
-  }[];
-};
 
 export type SyncedExternalItems = {
   /** 읽기 전용 외부 항목(iCal 구독 + 원격 반복 일정). */
@@ -551,39 +541,6 @@ async function resolveCalendarTarget(studentId: string | undefined): Promise<str
     return studentId;
   }
   return session.user.id;
-}
-
-/** 학생 본인(studentId 생략) 또는 관리자가 대상 학생의 동기화 상태를 본다. */
-export async function getStudentCalendarSyncStatus(
-  studentId?: string,
-): Promise<StudentCalendarSyncStatus> {
-  const targetId = await resolveCalendarTarget(studentId);
-  const rows = await readDb()
-    .select({
-      provider: calendarConnections.provider,
-      connectionStatus: calendarConnections.status,
-      remoteCalendarName: calendarMappings.remoteCalendarName,
-      lastSyncedAt: calendarMappings.lastSyncedAt,
-      lastError: calendarMappings.lastError,
-    })
-    .from(calendarMappings)
-    .innerJoin(calendarConnections, eq(calendarConnections.id, calendarMappings.connectionId))
-    .where(or(
-      eq(calendarMappings.studentId, targetId),
-      inArray(
-        calendarMappings.groupId,
-        readDb().select({ groupId: lessonGroupMembers.groupId }).from(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, targetId)),
-      ),
-    ))
-    .orderBy(asc(calendarConnections.provider), asc(calendarMappings.id));
-  return {
-    mappings: rows.map((row) => ({
-      provider: row.provider,
-      remoteCalendarName: row.remoteCalendarName,
-      lastSyncedAt: iso(row.lastSyncedAt),
-      lastError: row.connectionStatus === "ACTIVE" ? row.lastError : row.lastError ?? CALENDAR_SYNC_MESSAGES.auth,
-    })),
-  };
 }
 
 /**

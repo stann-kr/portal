@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { calendarEvents } from "@/db/schema";
 import type { CalendarEventType } from "@/db/schema";
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireAuth, requireStudentOwnerOrAdmin } from "@/lib/auth-guard";
 import {
   markLinksDeletedStatement,
@@ -26,29 +26,6 @@ import {
   type CalendarEventPatch,
   type CalendarEventValues,
 } from "@/lib/calendar-event-contract";
-
-// ─── 조회 ────────────────────────────────────────
-
-/**
- * 특정 기간의 본인 캘린더 이벤트 목록 조회.
- * @param start 조회 시작 시각 (ISO string)
- * @param end   조회 종료 시각 (ISO string)
- */
-export async function getCalendarEvents(start: string, end: string) {
-  const session = await requireAuth();
-  const db = createDb();
-
-  return db
-    .select()
-    .from(calendarEvents)
-    .where(
-      and(
-        eq(calendarEvents.userId, session.user.id!),
-        gte(calendarEvents.startTime, new Date(start)),
-        lte(calendarEvents.startTime, new Date(end)),
-      ),
-    );
-}
 
 // ─── 생성 ────────────────────────────────────────
 
@@ -203,24 +180,6 @@ function calendarEventPatchChanges(patch: CalendarEventPatch, current: CalendarE
     }
     return next !== now;
   });
-}
-
-/**
- * 캘린더 이벤트 수정 (드래그&드롭 날짜 변경 포함).
- */
-export async function updateCalendarEvent(
-  eventId: string,
-  data: {
-    title?: string;
-    eventType?: CalendarEventType;
-    startTime?: Date;
-    endTime?: Date | null;
-    description?: string | null;
-  },
-) {
-  const session = await requireAuth();
-  const result = await writeOwnCalendarEventPatch(session.user.id!, eventId, data);
-  if (!result.ok) throw new Error(result.error);
 }
 
 export type MoveCalendarEventResult =

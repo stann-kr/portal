@@ -245,19 +245,6 @@ export async function getMyAssignments() {
 }
 
 /**
- * 특정 학생의 과제 목록 조회 (Admin용).
- */
-export async function getAssignmentsByStudent(studentId: string) {
-  await requireStudentTarget(studentId);
-  const db = createDb();
-  return db
-    .select()
-    .from(assignments)
-    .where(eq(assignments.studentId, studentId))
-    .orderBy(desc(assignments.submittedAt));
-}
-
-/**
  * 관리자 학생 상세의 과제 목록: 제출 최신순과 과제별 피드백 수.
  */
 export async function getAssignmentSummariesByStudent(studentId: string) {
@@ -320,20 +307,6 @@ export async function getAssignmentById(assignmentId: string, expectedStudentId?
       }
     : null;
   return { ...row.assignment, task };
-}
-
-/**
- * Admin Dashboard: 검토 대기(피드백 없고 확인함도 아닌) 제출 수 (Pending Feedbacks 통계).
- */
-export async function getPendingFeedbackCount(): Promise<number> {
-  await requireAdmin();
-  const db = createDb();
-
-  const [row] = await db
-    .select({ value: count() })
-    .from(assignments)
-    .where(assignmentAwaitingReview(db));
-  return Number(row?.value ?? 0);
 }
 
 /**
