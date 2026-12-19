@@ -141,7 +141,6 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
     "src/components/push/NotificationSettingsControl.tsx",
     "src/components/push/PushPromptBanner.tsx",
     "src/components/student-portal/AssignmentView.tsx",
-    "src/components/student-portal/today/TodayLayout.tsx",
   ]);
   const literalIdPattern = /(?<![\w-])(?:id|htmlFor|aria-labelledby|aria-describedby|aria-controls)=(?:"([^"]*)"|\{\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`)\s*\})/gu;
   for (const file of tsxFiles) {

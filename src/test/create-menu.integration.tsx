@@ -362,7 +362,7 @@ test("학생 홈: 오늘 할 것이 먼저이고 늦은·곧 마감 과제 → �
   ));
   const sections = [...container.querySelectorAll("section h2")].map((heading) => heading.textContent ?? "");
   assert.match(sections[0] ?? "", /^오늘 할 것/u, "오늘 할 것이 맨 앞");
-  const todo = container.querySelector('section[aria-labelledby="todo-heading"]');
+  const todo = [...container.querySelectorAll("section")].find((section) => /^오늘 할 것/u.test(section.querySelector("h2")?.textContent ?? ""));
   assert.ok(todo);
   const rows = [...todo.querySelectorAll("a")];
   assert.deepEqual(rows.map((row) => row.querySelector("span span")?.textContent), [
