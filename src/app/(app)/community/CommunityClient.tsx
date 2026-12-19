@@ -8,7 +8,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import Link from "next/link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -24,7 +24,8 @@ import { AnnouncementList } from "@/components/community/AnnouncementList";
 import { MixsetFeedbackCard } from "@/components/community/MixsetFeedbackCard";
 import { CommunityLayout } from "@/components/community/CommunityLayout";
 import { CommunityPostRow, PendingPosts } from "@/components/community/CommunityPostRow";
-import { communityHeaderActions, resolveCommunityBoardType, type CommunityBoardType } from "@/lib/community-location";
+import { communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
+import { defaultCommunityBoardType } from "@/components/community/default-board";
 import { communitySearchHref, communitySearchSummary, type CommunitySearchScope } from "@/lib/community-search";
 
 type Category = Awaited<ReturnType<typeof getCategories>>[number];
@@ -62,6 +63,7 @@ function listKey(boardType: CommunityBoardType, category: string): string | null
 // ─── 메인 컴포넌트 ────────────────────────────────
 
 export default function CommunityClient({ isAdmin, initial, search = null, initialNotices = [] }: CommunityClientProps) {
+  const listCountId = useId();
   // 검색을 끝내고 게시판을 옮길 때도 위쪽 이동 막대를 켠다.
   const router = useProgressRouter();
   const tab = useTabLocation();
@@ -112,7 +114,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
   useEffect(() => {
     const restore = () => {
       const params = new URL(tabHref ?? window.location.href, window.location.origin).searchParams;
-      setActiveTab(resolveCommunityBoardType(params.get("boardType")));
+      setActiveTab(defaultCommunityBoardType(params.get("boardType"), categories.length));
 
       const requestedCategory = params.get("category");
       const restoredCategory = categories.find((item) => item.slug === requestedCategory)?.slug
@@ -400,12 +402,12 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                     variant="outline"
                     onClick={loadMore}
                     pending={loadingMore}
-                    aria-describedby="community-list-count"
+                    aria-describedby={listCountId}
                     className="text-secondary-foreground"
                   >
                     {loadingMore ? "불러오는 중" : "게시물 더 보기"}
                   </Button>
-                  <p id="community-list-count" role="status" className="sr-only">
+                  <p id={listCountId} role="status" className="sr-only">
                     최근 {visibleCount}개 표시 중
                   </p>
                   {loadMoreError ? <p role="alert" className="text-ui text-destructive">{loadMoreError}</p> : null}

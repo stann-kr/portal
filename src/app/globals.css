@@ -77,11 +77,11 @@
   --color-info: #1f1e1a;
   --color-info-muted: #ebe6da;
 
-  /* 항목 유형 점(캘린더 일정 점에만 남는 종류 색). 노트는 일정 노트와 통합 노트가 같은 점을 쓴다. */
+  /* 항목 유형 점(캘린더 일정 점에만 남는 종류 색). 메모 일정(event-note)은 노트(item-note) 회색과 구분되는 올리브를 쓴다(B-02). */
   --color-event-lesson: #2d5bff;
   --color-event-practice: #0e9384;
   --color-event-gig: #e8590c;
-  --color-event-note: #8a8a93;
+  --color-event-note: #4d7c0f;
   --color-item-note: #8a8a93;
   --color-item-digging: #7a5af8;
   --color-item-qna: #ca8a04;
@@ -224,7 +224,7 @@
     --color-event-lesson: #7b95ff;
     --color-event-practice: #34c3b0;
     --color-event-gig: #f2884b;
-    --color-event-note: #a1a1aa;
+    --color-event-note: #84cc16;
     --color-item-note: #a1a1aa;
     --color-item-digging: #a48bfa;
     --color-item-qna: #eab308;
@@ -301,7 +301,7 @@
   --color-event-lesson: #7b95ff;
   --color-event-practice: #34c3b0;
   --color-event-gig: #f2884b;
-  --color-event-note: #a1a1aa;
+  --color-event-note: #84cc16;
   --color-item-note: #a1a1aa;
   --color-item-digging: #a48bfa;
   --color-item-qna: #eab308;

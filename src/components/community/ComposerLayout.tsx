@@ -55,7 +55,7 @@ export function ComposerLayout({ question = false, returnTo, backLabel, isFormBu
               if (isFormBusy) event.preventDefault();
             }}
           >
-            {question ? "Q&A" : "커뮤니티"}
+            {question ? "1:1 질문" : "커뮤니티"}
           </Link>
           <span aria-hidden="true" className="text-faint">/</span>
           <span aria-current="page" className="text-foreground">{question ? "새 질문" : "새 게시물"}</span>

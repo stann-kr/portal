@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useId } from "react";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, QUESTION_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -36,6 +36,7 @@ export function NewQnaForm(props: { actorId: string; returnTo: string }) {
 const QNA_FIELDS = { title: "", attachmentUrl: "", attachmentObjectId: "" };
 
 function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: string }) {
+  const titleInputId = useId();
   // 같은 사람의 새 질문 작성본은 기기와 관계없이 하나다(room `draft:qna-thread:<본인>:new`).
   const getExtensions = useEditorExtensions();
   const draft = useCollabFormDraft({
@@ -45,6 +46,8 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
     extensions: getExtensions,
   });
   const { title, attachmentUrl, attachmentObjectId } = draft.fields;
+  // 아무것도 쓰지 않은 작성본 옆의 "보관됨"은 무엇을 보관했는지 헷갈리게 하므로 눈에서만 숨긴다(B-11).
+  const draftEmpty = !title.trim() && isRichTextEmpty(draft.contentHtml) && !attachmentUrl && !attachmentObjectId;
   const { contentHtml, operationId } = draft;
   const loaded = draft.ready && draft.collab.mode === "write";
   const [isUploading, setIsUploading] = useState(false);
@@ -86,7 +89,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
     state.existingId,
   );
 
-  const backLabel = returnTo.startsWith("/dashboard/qna") ? "Q&A 목록으로" : "이전 화면으로";
+  const backLabel = returnTo.startsWith("/dashboard/qna") ? "1:1 질문 목록으로" : "이전 화면으로";
 
   return (
     <ComposerLayout question returnTo={returnTo} backLabel={backLabel} isFormBusy={isFormBusy}>
@@ -136,12 +139,12 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
           />
         ) : null}
 
-        <label className={TITLE_LABEL_CLASS} htmlFor="qna-title">
+        <label className={TITLE_LABEL_CLASS} htmlFor={titleInputId}>
           <span>
             제목 <span className="sr-only">필수</span>
           </span>
           <Input
-            id="qna-title"
+            id={titleInputId}
             name="title"
             value={title}
             onChange={(event) => draft.setField("title", event.target.value)}
@@ -157,13 +160,13 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
             <FullEditor
               collaboration={draft.collaboration}
               onUploadingChange={setIsEditorUploading}
-              placeholder="질문 내용을 자세히 작성하세요. 악보, 코드, 이미지 등을 첨부할 수 있습니다."
+              placeholder="질문 내용을 자세히 작성하세요. 믹스 녹음, 스크린샷, 트랙 링크를 함께 올릴 수 있습니다."
               disabled={!loaded || isFormBusy}
               minHeight={QUESTION_HEIGHT}
               pendingView={<ComposerPendingEditor question />}
-              ariaLabel="Q&A 질문 내용"
+              ariaLabel="질문 내용"
               toolbar="compact"
-              footer={<CollabDraftStatus draft={draft} />}
+              footer={<div className={draftEmpty ? "sr-only" : undefined}><CollabDraftStatus draft={draft} /></div>}
             />
           ) : (
             <ComposerPendingEditor question><CollabEditorPending collab={draft.collab} variant="bare" /></ComposerPendingEditor>

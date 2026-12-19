@@ -65,6 +65,7 @@ function NewPostFormContent({
   defaultCategory,
   returnTo,
 }: NewPostFormProps) {
+  const titleInputId = useId();
   // 같은 사람의 새 게시물 작성본은 기기와 관계없이 하나다(room `draft:post:<본인>:new`).
   const getExtensions = useEditorExtensions();
   const draft = useCollabFormDraft({
@@ -433,13 +434,13 @@ function NewPostFormContent({
         ) : null}
 
         <div className="flex flex-col gap-1.5">
-          <label className={TITLE_LABEL_CLASS} htmlFor="post-title">
+          <label className={TITLE_LABEL_CLASS} htmlFor={titleInputId}>
             <span>
               제목 <span className="sr-only">필수</span>
             </span>
             <Input
               ref={titleInputRef}
-              id="post-title"
+              id={titleInputId}
               name="title"
               value={title}
               onChange={(event) => {

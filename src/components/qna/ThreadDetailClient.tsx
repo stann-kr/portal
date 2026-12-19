@@ -281,7 +281,7 @@ function ThreadDetailContent({
       : isAdmin
         ? "답변 등록"
         : "질문 추가";
-  const backLabel = backToWorkQueue ? "업무함으로" : returnTo.startsWith("/dashboard/qna") ? "Q&A 목록으로" : "이전 화면으로";
+  const backLabel = backToWorkQueue ? "업무함으로" : returnTo.startsWith("/dashboard/qna") ? "1:1 질문 목록으로" : "이전 화면으로";
   const isClosed = currentStatus === "CLOSED";
   const studentCanClose = !isAdmin && isAuthor && currentStatus === "ANSWERED";
   const studentCanReopen = !isAdmin && isAuthor && isClosed;
@@ -596,7 +596,7 @@ function ThreadDetailContent({
                   contentClassName={cn("px-3 py-2.5 text-base leading-[22px] md:px-4 md:py-3.5 md:text-md md:leading-6", hasReplyDraft && "max-md:pr-16")}
                   placeholder={isAdmin ? "답변을 입력하세요" : "추가 질문을 입력하세요"}
                   disabled={!loaded || composerLocked || isReplyFormBusy}
-                  ariaLabel={isAdmin ? "Q&A 답변 내용" : "Q&A 추가 질문 내용"}
+                  ariaLabel={isAdmin ? "답변 내용" : "추가 질문 내용"}
                 />
               ) : (
                 <CollabEditorPending collab={draft.collab} variant="bare" />
@@ -640,8 +640,8 @@ function ThreadDetailContent({
                       className={cn(
                         "pointer-events-none absolute bottom-3 right-[3.75rem] inline-flex shrink-0 items-center gap-3 text-xs text-muted-foreground",
                         "md:pointer-events-auto md:static md:ml-auto md:text-xs",
-                        // 내용이 없을 때도 live 영역은 남기고 눈에만 숨긴다(display:none이면 안내를 읽지 못한다).
-                        !hasReplyDraft && "max-md:sr-only",
+                        // 내용이 없을 때도 live 영역은 남기고 눈에만 숨긴다(display:none이면 안내를 읽지 못한다). 빈 칸 옆 "보관됨"은 헷갈리므로 넓은 화면도 같다.
+                        !hasReplyDraft && "sr-only md:absolute",
                       )}
                     >
                       <CollabPresence awareness={draft.collab.status === "solo" ? null : draft.collab.provider?.awareness} />

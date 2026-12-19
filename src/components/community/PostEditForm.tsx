@@ -66,6 +66,7 @@ export function PostEditForm(props: PostEditFormProps) {
 }
 
 function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, mixsetLinkUrl: initialLinkUrl }: PostEditFormProps) {
+  const titleInputId = useId();
   const hasLinkField = typeof initialLinkUrl === "string";
   const getExtensions = useEditorExtensions();
   const headRef = useRef<PostHead>({ version: post.version, title: post.title, contentHtml: post.contentHtml });
@@ -330,11 +331,11 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <label className="flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui" htmlFor="edit-post-title">
+        <label className="flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui" htmlFor={titleInputId}>
           <span>제목</span>
           <Input
             ref={titleInputRef}
-            id="edit-post-title"
+            id={titleInputId}
             name="title"
             value={title}
             onChange={(event) => {

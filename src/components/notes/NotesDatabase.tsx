@@ -198,6 +198,7 @@ export function NotesDatabase({
   /** 그 학생에게 그룹이 있으면 "전체 · 내 노트 · 그룹 노트" 보기를 보인다(rows에는 그룹 노트도 들어 있다). */
   scopeFilter?: boolean;
 }) {
+  const quickHintId = useId();
   const router = useProgressRouter();
   const [view, setView] = useNotesViewMode(ownerId);
   const [sort, setSort] = useState<NotesSort>(DEFAULT_NOTES_SORT);
@@ -257,6 +258,14 @@ export function NotesDatabase({
     }
   };
 
+  // 처음 쓰는 빈 목록은 빈 상태 카드 안의 "첫 노트 쓰기" 하나만 둔다(목록 아래 "+ 새 노트" 줄은 노트가 생긴 뒤에).
+  const firstUse = totalCount === 0 && !query;
+  const emptyAction = firstUse && !adding ? (
+    <Button ref={addButtonRef} type="button" variant="outline" className="mt-1" onClick={startAdding}>
+      <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />첫 노트 쓰기
+    </Button>
+  ) : undefined;
+
   const countLabel = query
     ? `전체 ${totalCount}개 중 ${scopedRows.length}개`
     : scope === "all" || !scopeFilter ? `노트 ${totalCount}개` : `노트 ${scopedRows.length}개`;
@@ -265,7 +274,7 @@ export function NotesDatabase({
     <NotesDatabaseLayout
       showViews={showViews}
       query={query}
-      data={{ sortedRows, studentLabel, returnTo, searchAction, countLabel, emptyMessage, now, scopeFilter, view, setView, sort, setSort, scope, setScope }}
+      data={{ sortedRows, studentLabel, returnTo, searchAction, countLabel, emptyMessage, emptyAction, now, scopeFilter, view, setView, sort, setSort, scope, setScope }}
     >
       <>
         {adding ? (
@@ -288,16 +297,16 @@ export function NotesDatabase({
               onChange={(event) => setDraftTitle(event.target.value)}
               maxLength={PRIVATE_NOTE_MAX_TITLE_LENGTH}
               aria-label="새 노트 제목"
-              aria-describedby="quick-note-hint"
+              aria-describedby={quickHintId}
               placeholder="새 노트 제목"
               className="h-11 min-w-0 flex-1 rounded-sm bg-transparent px-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:h-9 md:fine-hover:text-ui"
             />
-            <span id="quick-note-hint" className="sr-only shrink-0 text-xs text-muted-foreground @min-[460px]:not-sr-only">Enter로 작성 · Esc로 취소</span>
+            <span id={quickHintId} className="sr-only shrink-0 text-xs text-muted-foreground @min-[460px]:not-sr-only">Enter로 작성 · Esc로 취소</span>
             <Button ref={submitRef} type="submit" variant="outline" onMouseDown={(event) => event.preventDefault()}>
               작성
             </Button>
           </form>
-        ) : (
+        ) : firstUse ? null : (
           <button
             ref={addButtonRef}
             type="button"
@@ -319,6 +328,8 @@ type DatabaseDisplay = {
   searchAction: string;
   countLabel: string;
   emptyMessage: string;
+  /** 처음 쓰는 빈 목록의 주 행동(빈 상태 카드 안). */
+  emptyAction?: React.ReactNode;
   now?: number;
   scopeFilter: boolean;
   view: NotesViewMode;
@@ -400,7 +411,7 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
 
       <div>
         {data && data.sortedRows.length === 0 ? (
-          <NotesEmptyState message={scopeFilter && scope === "group" && !query ? "아직 그룹 노트가 없습니다." : data.emptyMessage} />
+          <NotesEmptyState message={scopeFilter && scope === "group" && !query ? "아직 그룹 노트가 없습니다." : data.emptyMessage}>{data.emptyAction}</NotesEmptyState>
         ) : (
           <>
             <div className={cn("hidden", layout.wide)}>

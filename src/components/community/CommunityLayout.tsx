@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Bell, Plus, Settings2 } from "lucide-react";
@@ -66,6 +67,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
   topBar?: ReactNode;
   children?: ReactNode;
 }) {
+  const searchInputId = useId();
   const { categories = [], activeCategory = "", requestedKey, trashHref, newPostHref } = data ?? {};
   const currentCat = categories.find((c) => c.slug === activeCategory);
   const { canWrite, canSendNotice } = communityHeaderActions(
@@ -136,7 +138,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
           <input type="hidden" name="boardType" value={activeTab} />
           {activeTab === "GENERAL" && activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
           <DocumentSearchInput
-            id="community-search"
+            id={searchInputId}
             name="q"
             label="게시물 찾기"
             query={query}
@@ -144,7 +146,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
             clearHref={communityHref(activeTab, activeCategory)}
             className="md:w-60"
           />
-          <span id="community-search-scope" className="sr-only">
+          <span id={`${searchInputId}-scope`} className="sr-only">
             {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
           </span>
         </SoftGetForm>

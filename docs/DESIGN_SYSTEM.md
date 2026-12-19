@@ -55,7 +55,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 
 판(plate)별 누름 톤(`--plate*-hi`·`--plate*-key`·`--plate*-key-hi`, utility `bg-plate-hi`·`bg-plate-key`·`bg-plate-key-hi`)은 바탕(0)·패널(1)·짝수 줄(2)·키 톤 띠(3)마다 줄 hover·키·키 hover 값을 따로 두어 서로 구별된다. 값과 대비 기준은 `globals.css`의 판 블록 주석을 따른다.
 
-항목 유형 점(`event-*`, `item-*`): 레슨 #2D5BFF, 연습 #0E9384, 공연 #E8590C, 노트 #8A8A93, 디깅 #7A5AF8, Q&A #CA8A04, 과제 #DD2590. 다크에서는 레슨 #7B95FF, 연습 #34C3B0, 공연 #F2884B, 노트 #A1A1AA(HomeDark 보드)와 디깅 #A48BFA, Q&A #EAB308, 과제 #F472B6로 밝혀 어두운 면에서 3:1 이상을 낸다. 일정 노트와 통합 노트는 같은 점을 쓴다.
+항목 유형 점(`event-*`, `item-*`): 레슨 #2D5BFF, 연습 #0E9384, 공연 #E8590C, 메모 일정 #4D7C0F, 노트 #8A8A93, 디깅 #7A5AF8, Q&A #CA8A04, 과제 #DD2590. 다크에서는 레슨 #7B95FF, 연습 #34C3B0, 공연 #F2884B, 메모 일정 #84CC16, 노트 #A1A1AA(HomeDark 보드)와 디깅 #A48BFA, Q&A #EAB308, 과제 #F472B6로 밝혀 어두운 면에서 3:1 이상을 낸다. 메모 일정과 노트는 색을 가른다(빨강은 오늘·지금, 호박색은 지우기·오류에 쓰이므로 올리브). 범례·필터의 "일정"은 종류별 네 점을 함께 보인다.
 
 운영체제의 `prefers-color-scheme`에 따라 같은 semantic token의 dark 값이 적용되고, 계정 메뉴에서 라이트·다크를 고르면 `<html data-theme>`이 같은 값을 강제한다(어두운 token은 `globals.css`의 두 블록에 같은 값으로 둔다). 개별 section이 임의로 theme를 반전하지 않는다.
 

@@ -82,7 +82,7 @@ const MENU_ITEMS = [
   },
   {
     id: "qna" as const,
-    label: "Q&A 질문",
+    label: "1:1 질문",
     description: "Stann에게 질문",
     Icon: HelpCircle,
   },

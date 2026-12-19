@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -26,10 +27,11 @@ export function TaskItem({ id, highlighted, head, children }: {
 }
 
 export function ReceivedTasks({ children }: { children: ReactNode }) {
+  const headingId = useId();
   return (
-    <section aria-labelledby="assignment-task-heading" className="flex flex-col">
+    <section aria-labelledby={headingId} className="flex flex-col">
       <div className="flex min-h-11 items-center justify-between gap-4 bg-muted px-3.5 md:min-h-9">
-        <h2 id="assignment-task-heading" className="text-ui font-semibold text-foreground">받은 과제</h2>
+        <h2 id={headingId} className="text-ui font-semibold text-foreground">받은 과제</h2>
         <span className="text-xs text-muted-foreground">마감이 가까운 순</span>
       </div>
       <ul className="mt-0.5 flex flex-col gap-0.5">

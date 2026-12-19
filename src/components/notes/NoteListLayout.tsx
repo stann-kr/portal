@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { NotesDatabaseLayout } from "./NotesDatabase";
 import { NotesPageHeader } from "./NotesPageHeader";
@@ -35,6 +36,7 @@ type AllNotesData = {
 };
 
 export function AllNotesLayout({ data, query, children }: { data?: AllNotesData; query: string; children?: ReactNode }) {
+  const searchId = useId();
   const { selectedStudentId = null, selectedLabel, newNote, students, countLabel, filterOnlyHref } = data ?? {};
   return (
     <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
@@ -60,6 +62,7 @@ export function AllNotesLayout({ data, query, children }: { data?: AllNotesData;
               remember={data ? "notes" : undefined}
             />
             <NoteSearch
+              id={searchId}
               action={ALL_NOTES_PATH}
               query={query}
               hiddenFields={selectedStudentId ? { student: selectedStudentId } : undefined}
@@ -69,7 +72,7 @@ export function AllNotesLayout({ data, query, children }: { data?: AllNotesData;
           <div className="flex min-h-11 items-center justify-between gap-3 md:min-h-0">
             <p className="text-ui text-muted-foreground md:text-xs">
               {data ? <span role="status">{countLabel}</span> : <SkeletonText />}{" "}
-              <span id="note-search-scope" className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
+              <span id={`${searchId}-scope`} className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
             </p>
             {/* 학생을 골라 두면 그 학생의 휴지통, 아니면 그룹 노트 휴지통을 고르는 첫 화면을 연다. */}
             <LayoutLink

@@ -104,7 +104,7 @@ export function DiscussionLoading({ question, admin, fromWork }: { question: boo
       <div className={question ? THREAD_BODY : POST_BODY}>
         <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
           {question && fromWork ? <span className="inline-flex h-8 items-center">업무함으로</span> : (
-            <><span className="inline-flex items-center touch:min-h-11">{question ? "Q&A" : "커뮤니티"}</span> / <SkeletonText /></>
+            <><span className="inline-flex items-center touch:min-h-11">{question ? "1:1 질문" : "커뮤니티"}</span> / <SkeletonText /></>
           )}
         </nav>
         <DiscussionHead

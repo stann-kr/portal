@@ -20,7 +20,7 @@ export type QnaLifecycleKind = "trash" | "restore" | "purge";
 
 export const QNA_LIFECYCLE_LABELS: Record<QnaLifecycleKind, string> = {
   trash: "휴지통 이동",
-  restore: "Q&A 복원",
+  restore: "질문 복원",
   purge: "영구 삭제",
 };
 
@@ -130,7 +130,7 @@ export function useQnaThreadLifecycle({
         if (!result.success) {
           restoreFocusRef.current = null;
           setFailure({
-            message: result.error ?? "Q&A 상태를 변경하지 못했습니다.",
+            message: result.error ?? "질문 상태를 변경하지 못했습니다.",
             snapshot,
             refreshRequired: ["VERSION_CONFLICT", "TRASHED", "PURGED"].includes(result.conflictKind ?? ""),
           });
@@ -141,7 +141,7 @@ export function useQnaThreadLifecycle({
         else router.push(returnTo);
       } catch {
         restoreFocusRef.current = null;
-        setFailure({ message: "Q&A 상태를 변경하지 못했습니다. 다시 시도해 주세요.", snapshot, refreshRequired: false });
+        setFailure({ message: "질문 상태를 변경하지 못했습니다. 다시 시도해 주세요.", snapshot, refreshRequired: false });
       }
     });
   };
@@ -158,7 +158,7 @@ export function useQnaThreadLifecycle({
         <ConfirmPanel
           confirm={lifecycleConfirm}
           message={lifecycleConfirm.value === "trash"
-            ? "이 Q&A를 휴지통으로 이동할까요? 30일 동안 복원할 수 있습니다."
+            ? "이 질문을 휴지통으로 이동할까요? 30일 동안 복원할 수 있습니다."
             : "스레드, 모든 답변과 이력을 영구 삭제합니다. 되돌릴 수 없습니다."}
           confirmLabel={lifecycleConfirm.value === "trash" ? "휴지통 이동 확인" : "영구 삭제 확인"}
           pendingLabel={lifecycleConfirm.value === "trash" ? "이동 중..." : "삭제 중..."}
