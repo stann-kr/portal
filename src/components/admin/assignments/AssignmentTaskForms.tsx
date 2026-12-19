@@ -246,7 +246,8 @@ function AlsoStudentsField({
   const partners = group ? others.filter((option) => group.memberIds.includes(option.id)) : [];
   const groupAll = partners.length > 0 && selected.length === partners.length && partners.every((option) => selected.includes(option.id));
   return (
-    <fieldset className="flex flex-col gap-1 bg-background px-3.5 pb-3 pt-1" disabled={disabled}>
+    // 이름은 legend 대신 aria-labelledby로 붙인다. legend는 상자 윗변에 걸치고, "받는 학생" 줄보다 위로 끌려 올라간다(C-12).
+    <fieldset aria-labelledby={`${idPrefix}-also-heading`} className="flex flex-col gap-1 bg-background px-3.5 pb-3 pt-1" disabled={disabled}>
       {group && partners.length > 0 ? (
         <div className="flex flex-col gap-1.5 pb-2 pt-2">
           <span id={`${idPrefix}-recipients`} className="label-ko text-muted-foreground">받는 학생</span>
@@ -288,7 +289,7 @@ function AlsoStudentsField({
           ) : null}
         </div>
       ) : null}
-      <legend className="label-ko px-1 pt-2 text-muted-foreground">다른 학생에게도 내기</legend>
+      <span id={`${idPrefix}-also-heading`} className="label-ko pt-2 text-muted-foreground">다른 학생에게도 내기</span>
       <label htmlFor={`${idPrefix}-also-current`} className={rowClass}>
         <input id={`${idPrefix}-also-current`} type="checkbox" checked disabled className={boxClass} />
         {current?.name ?? "지금 학생"} <span className="text-xs text-muted-foreground">(지금 학생)</span>
@@ -396,6 +397,7 @@ export function AssignmentTaskForm({
   const [dueTime, setDueTime] = useState(() => splitDue(task?.dueAt ?? null).time);
   // 고칠 때는 지금 마감이 없으면 "마감 없음"으로 시작한다. 새 과제는 마감을 정하는 쪽이 기본이다.
   const [noDue, setNoDue] = useState(() => Boolean(task) && task?.dueAt === null);
+  const [dueError, setDueError] = useState(false);
   const [operationId, setOperationId] = useState(createCreationOperationId);
   // 그룹 과제로 열었으면 그룹 멤버를 처음부터 고른다. 이 처음 값은 "아직 아무것도 쓰지 않음"으로 본다(보관·이탈 보호 없음).
   const [initialAlsoStudentIds] = useState<string[]>(() => (
@@ -488,10 +490,35 @@ export function AssignmentTaskForm({
       <div className="flex flex-col gap-2">
         <NoDueToggle idPrefix={idPrefix} checked={noDue} onChange={setNoDue} disabled={isPending} />
         <div className={cn("grid gap-3 sm:grid-cols-2", noDue && "opacity-50")}>
-          <label htmlFor={`${idPrefix}-due-date`} className={FIELD_LABEL}>
-            마감 날짜
-            <Input id={`${idPrefix}-due-date`} name="dueDate" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} required={!noDue} disabled={isPending || noDue} className="font-mono" />
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${idPrefix}-due-date`} className={FIELD_LABEL}>
+              {noDue ? "마감 날짜" : "마감 날짜 (필수)"}
+              <Input
+                id={`${idPrefix}-due-date`}
+                name="dueDate"
+                type="date"
+                value={dueDate}
+                onChange={(event) => {
+                  setDueDate(event.target.value);
+                  setDueError(false);
+                }}
+                // 브라우저 기본 말풍선 대신 칸 아래 문구로 알린다.
+                onInvalid={(event) => {
+                  event.preventDefault();
+                  setDueError(true);
+                  event.currentTarget.focus();
+                }}
+                required={!noDue}
+                disabled={isPending || noDue}
+                aria-invalid={dueError && !noDue ? true : undefined}
+                aria-describedby={dueError && !noDue ? `${idPrefix}-due-error` : undefined}
+                className="font-mono"
+              />
+            </label>
+            {dueError && !noDue ? (
+              <ErrorText id={`${idPrefix}-due-error`}>마감 날짜를 고르거나 위의 &lsquo;마감 없음&rsquo;을 켜 주세요.</ErrorText>
+            ) : null}
+          </div>
           <label htmlFor={`${idPrefix}-due-time`} className={FIELD_LABEL}>
             마감 시각 (선택, 비우면 23:59)
             <Input id={`${idPrefix}-due-time`} name="dueTime" type="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} disabled={isPending || noDue} className="font-mono" />

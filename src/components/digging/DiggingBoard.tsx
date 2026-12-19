@@ -313,7 +313,7 @@ function EditableCell({
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
-            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border-0 border-b-2 border-input bg-muted px-3 text-sm text-foreground shadow-floating outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground shadow-floating md:text-sm touch:text-base! outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             style={{ zIndex: "var(--z-dropdown)" }}
           />
         ) : null}
@@ -500,6 +500,16 @@ export function DiggingBoard({
     [setTracks],
   );
 
+  // 대화상자로 추가한 트랙: 보이는 배치(표·카드)의 그 줄 첫 입력으로 초점을 옮긴다.
+  const focusCreatedTrack = useCallback((trackId: string) => {
+    const target = [...document.querySelectorAll<HTMLElement>(`[data-digging-track="${CSS.escape(trackId)}"]`)]
+      .find((element) => element.getClientRects().length > 0)
+      ?.querySelector<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea, select, a[href]");
+    if (!target) return false;
+    target.focus();
+    return true;
+  }, []);
+
   // "+ 만들기"의 디깅 트랙 추가(캔버스 Simplify1216 ⑤)는 보드 밖 대화상자에서 저장한다. 학생 본인 보드만 받는다.
   useEffect(() => (readonly ? undefined : onDiggingTrackCreated(handleTrackCreated)), [handleTrackCreated, readonly]);
 
@@ -599,6 +609,7 @@ export function DiggingBoard({
                       return (
                         <article
                           key={track.id}
+                          data-digging-track={track.id}
                           aria-label={describeTrack(track)}
                           className="flex flex-col gap-2.5 bg-panel px-4 pb-1.5 pt-3.5"
                         >
@@ -718,7 +729,7 @@ export function DiggingBoard({
                   {!collapsed &&
                     dateRows.map((track) => (
                       <Fragment key={track.id}>
-                        <tr className="group">
+                        <tr className="group" data-digging-track={track.id}>
                           {columns.map((column) => (
                             <td key={column.id} className={cn("h-11 overflow-visible align-middle", readonly ? "px-2" : "px-1")}>
                               <EditableCell
@@ -777,6 +788,7 @@ export function DiggingBoard({
             onOpenChange={setAddOpen}
             columns={columns}
             onTrackCreated={handleTrackCreated}
+            focusCreated={focusCreatedTrack}
             onSuccess={() => setAddOpen(false)}
           />
           <ColumnManager

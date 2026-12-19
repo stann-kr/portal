@@ -11,7 +11,7 @@ import { AssignmentLayout, ReceivedTasks, TaskItem } from "./AssignmentLayout";
 import { useState, useActionState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, FilePlay, Play } from "lucide-react";
+import { ChevronUp, FileText, FilePlay, Play } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getMyAssignments } from "@/lib/actions/assignments";
@@ -56,6 +56,8 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useHasPassed } from "@/lib/hooks/useHasPassed";
 import { mediaSourceLabel } from "@/components/player/media-source";
 import { cn } from "@/lib/utils";
+import { announce } from "@/components/ui/live-announcer";
+import { normalizeAssignmentMediaUrl } from "@/lib/assignment-media-url";
 import { keepEnterFromSubmitting } from "@/components/community/empty-title-enter";
 
 // ── 타입 ──────────────────────────────────────────
@@ -142,6 +144,9 @@ function TaskSubmitForm({
   const [mediaUrl, setMediaUrl] = useState(initial.mediaUrl);
   const [text, setText] = useState(initial.text);
   const [showResult, setShowResult] = useState(false);
+  // 링크 형식 오류는 보내기 전에 칸 아래에 보이고 칸에 초점을 둔다(서버도 같은 판정으로 다시 거절한다).
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
   const applyDraft = (saved: TaskSubmissionDraft) => {
     setMediaUrl(typeof saved.mediaUrl === "string" ? saved.mediaUrl : initial.mediaUrl);
     setText(typeof saved.text === "string" ? saved.text : initial.text);
@@ -184,6 +189,7 @@ function TaskSubmitForm({
       const submittedData = { mediaUrl: String(data.get("mediaUrl") ?? ""), text: String(data.get("text") ?? "") };
       account.markSubmitted();
       draft.clear({ reason: "submitted", submittedData, submittedAliases: [submittedData] });
+      announce(editing ? "수정을 저장했습니다." : "제출했습니다. 피드백을 기다리는 중입니다.");
       await onDone();
     }
     // 제출이 안 됐으면 다시 계정에 맞춘다.
@@ -195,6 +201,7 @@ function TaskSubmitForm({
   const saveDraft = (next: TaskSubmissionDraft) => {
     dismissStaleNotice();
     setShowResult(false);
+    setLinkError(null);
     if (next.mediaUrl !== initial.mediaUrl || next.text !== initial.text) draft.save(next);
     else draft.clear();
   };
@@ -217,6 +224,15 @@ function TaskSubmitForm({
           event.preventDefault();
           return;
         }
+        if (needsLink) {
+          const checked = normalizeAssignmentMediaUrl(mediaUrl);
+          if (!checked.ok) {
+            event.preventDefault();
+            setLinkError(checked.error);
+            linkRef.current?.focus();
+            return;
+          }
+        }
         draft.flush();
         account.pause(true);
         setShowResult(true);
@@ -227,6 +243,7 @@ function TaskSubmitForm({
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${formId}-media`} className="text-xs text-muted-foreground">믹스셋 링크</label>
           <Input
+            ref={linkRef}
             id={`${formId}-media`}
             name="mediaUrl"
             type="url"
@@ -240,7 +257,13 @@ function TaskSubmitForm({
             }}
             required
             disabled={disabled}
+            aria-invalid={linkError ? true : undefined}
+            aria-describedby={linkError ? `${formId}-media-error ${formId}-media-help` : `${formId}-media-help`}
           />
+          {linkError ? <p id={`${formId}-media-error`} className="text-xs text-destructive">{linkError}</p> : null}
+          <p id={`${formId}-media-help`} className="text-xs text-muted-foreground">
+            YouTube 영상·Shorts·라이브와 SoundCloud 트랙·세트 링크를 지원합니다.
+          </p>
         </div>
       ) : null}
       {needsText ? (
@@ -320,6 +343,13 @@ function TaskRow({
   // 피드백이 달린 제출만 잠긴다(확인함은 고치면 다시 피드백 대기).
   const canEdit = submission ? !isSubmissionEditLocked(submission) : !closed;
   const panelId = `task-panel-${task.id}`;
+  const rowId = `task-row-${task.id}`;
+  // 폼이 닫히면 초점이 body로 떨어지지 않게 그 줄의 다음 행동(제출 보기·제출 수정 등)으로 돌린다.
+  const focusRowAction = () => {
+    requestAnimationFrame(() => {
+      document.getElementById(rowId)?.querySelector<HTMLElement>("[data-task-next]")?.focus();
+    });
+  };
   // 계정에 임시 저장한 글(제출 전 "작성 중", 제출 뒤 "고치는 중"). 고칠 수 없는 제출이면 보이지 않는다.
   const draftSavedAt = canEdit ? task.draftSavedAt ?? null : null;
   const meta = [
@@ -330,7 +360,7 @@ function TaskRow({
 
   return (
     <TaskItem
-      id={`task-row-${task.id}`}
+      id={rowId}
       highlighted={highlighted}
       head={
         <>
@@ -353,6 +383,7 @@ function TaskRow({
             {submission ? (
               <Link
                 href={assignmentDetailHref(submission.id)}
+                data-task-next=""
                 className="inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
               >
                 {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
@@ -367,15 +398,22 @@ function TaskRow({
                 {submission ? "분석 고치기" : draftSavedAt ? "이어 쓰기" : "분석 쓰기"}
               </Link>
             ) : canEdit ? (
+              // 펼친 동안은 "접기"(outline)로 바꿔 폼 안의 주 버튼(제출·수정 저장)과 겹치지 않게 한다.
               <Button
                 type="button"
-                variant={submission ? "outline" : "default"}
+                variant={submission || open ? "outline" : "default"}
                 className="max-md:h-11"
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
+                data-task-next=""
                 onClick={() => onToggle(open ? null : task.id)}
               >
-                {submission ? "제출 수정" : draftSavedAt ? "이어 쓰기" : "제출하기"}
+                {open ? (
+                  <>
+                    <ChevronUp className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                    접기
+                  </>
+                ) : submission ? "제출 수정" : draftSavedAt ? "이어 쓰기" : "제출하기"}
               </Button>
             ) : null}
           </span>
@@ -396,8 +434,12 @@ function TaskRow({
             onDone={async () => {
               onToggle(null);
               await onDone();
+              focusRowAction();
             }}
-            onCancel={() => onToggle(null)}
+            onCancel={() => {
+              onToggle(null);
+              focusRowAction();
+            }}
           />
         </div>
       ) : null}

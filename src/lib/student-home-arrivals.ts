@@ -151,3 +151,22 @@ export async function recordStudentHomeArrivalSeen(
     });
   return true;
 }
+
+/**
+ * 방금 남긴 확인을 되돌린다(홈 "확인" 뒤 6초 되돌리기). 그 학생 본인의 확인 기록만 지우므로 남의 기록은 건드리지 않는다.
+ * 기록이 없어지면 그 줄은 확인 전처럼 다시 보인다(확인 전에도 보이던 줄이라 보이는 범위는 같다).
+ */
+export async function clearStudentHomeArrivalSeen(
+  db: DrizzleDb,
+  studentId: string,
+  kind: StudentHomeArrivalKind,
+  itemId: string,
+): Promise<boolean> {
+  if (!itemId || itemId.length > 200) return false;
+  await db.delete(studentHomeArrivalReads).where(and(
+    eq(studentHomeArrivalReads.studentId, studentId),
+    eq(studentHomeArrivalReads.kind, kind),
+    eq(studentHomeArrivalReads.itemId, itemId),
+  ));
+  return true;
+}

@@ -1,7 +1,7 @@
 /**
  * @file src/components/admin/assignments/AdminAssignmentsPanel.tsx
  * @description 관리자 학생 상세 과제 탭: 과제 내기, 정기 과제 관리(멈춤·다시 시작·고치기·삭제), 낸 과제와 상태,
- * 제출 없는 과제의 완료·다시 열기, 과제·정기 회차 삭제(캔버스 FlowGaps1123 ①).
+ * 제출 없는 과제의 제출 없이 닫기·다시 열기, 과제·정기 회차 삭제(캔버스 FlowGaps1123 ①).
  * 서버가 렌더한 목록을 받고, 바꾼 뒤에는 router.refresh로 서버 목록을 다시 받는다.
  */
 "use client";
@@ -23,6 +23,7 @@ import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PrepareOccurrencesButton } from "./PrepareOccurrencesButton";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
   LedgerSection,
@@ -62,7 +63,7 @@ const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
   reviewed: "success",
 };
 
-/** 줄 안의 글자 버튼(완료·다시 열기). 휴대폰에서는 44px 높이. */
+/** 줄 안의 글자 버튼(제출 없이 닫기·다시 열기). 휴대폰에서는 44px 높이. */
 const TEXT_ACTION_CLASS =
   "inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
@@ -85,6 +86,7 @@ export function AdminAssignmentsPanel({
   initialCompose = null,
   composeReturnTo = null,
   composeForGroup = false,
+  prepareOccurrences = false,
 }: {
   /** 과제 폼 보관본(local draft)의 주인(관리자). */
   actorId: string;
@@ -103,6 +105,8 @@ export function AdminAssignmentsPanel({
   composeReturnTo?: string | null;
   /** 처음 펼친 과제 폼에서 받는 학생을 그룹 전체로 골라 둔다(`?recipients=group`). */
   composeForGroup?: boolean;
+  /** 작업 탭(조회 중 회차를 만들지 않음)이면 정기 과제 머리 아래에 "이번 회차 만들기"를 둔다. */
+  prepareOccurrences?: boolean;
 }) {
   const router = useProgressRouter();
   const tab = useTabLocation();
@@ -165,6 +169,16 @@ export function AdminAssignmentsPanel({
 
   return (
     <div className="flex max-w-[880px] flex-col gap-8">
+      {/* 다른 화면(전체 과제의 "과제 내기")에서 폼을 열고 왔으면 그 출발점으로 돌아가는 길을 둔다(C-11). 내거나 취소해도 그쪽으로 간다. */}
+      {editor && returnAfterCompose ? (
+        <Link
+          href={returnAfterCompose}
+          className="-mb-5 inline-flex h-11 items-center gap-1 self-start px-1 text-ui text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+        >
+          <span aria-hidden="true">←</span>
+          {returnAfterCompose.startsWith("/dashboard/admin/assignments") ? "과제 화면으로" : "이전 화면으로"}
+        </Link>
+      ) : null}
       <TaskActions active={editor?.kind} onChoose={(kind) => setEditor({ kind })} />
       {editor?.kind === "new-task" ? (
         <AssignmentTaskForm actorId={actorId} studentId={studentId} studentOptions={studentOptions} lessonGroup={lessonGroup} initialGroupAll={editor.group} onDone={afterSave} onCancel={closeEditor} />
@@ -177,6 +191,7 @@ export function AdminAssignmentsPanel({
       {recurrences.length > 0 ? (
         <LedgerSection labelledBy={`${scopeId}-recurrences`}>
           <LedgerSectionHeader id={`${scopeId}-recurrences`} title="정기 과제" count={recurrences.length} />
+          {prepareOccurrences && recurrences.some((rule) => rule.pausedAt === null) ? <PrepareOccurrencesButton studentId={studentId} /> : null}
           <ul>
             {recurrences.map((rule) => {
               const paused = rule.pausedAt !== null;
@@ -303,8 +318,8 @@ export function AdminAssignmentsPanel({
                             : closeAssignmentTask(studentId, task.id)))}
                           className={TEXT_ACTION_CLASS}
                         >
-                          {task.closedAt ? "다시 열기" : "완료"}
-                          <span className="sr-only">: {task.title}</span>
+                          {task.closedAt ? "다시 열기" : "제출 없이 닫기"}
+                          <span className="sr-only"> — {task.title}</span>
                         </button>
                       )}
                       <Button

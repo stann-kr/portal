@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
+import { LiveAnnouncer } from "@/components/ui/live-announcer";
 import {
   browser, TimelineFeedback, AssignmentView, AssignmentDetailClient, reviewControls, AssignmentTaskForm,
   AssignmentRecurrenceForm, routerReplacements, settle, render, button, press, feedbackField, fill,
@@ -595,7 +596,7 @@ test("a received text task submits only the text field, keeps the draft on failu
     return [{ ...task, submission: { id: "submission-1", mediaUrl: null, textHtml: "<p>BPM 맞추기</p>", analysisJson: null, submittedAt: new Date(), updatedAt: null, reviewedAt: null, feedbackCount: 0 } }];
   };
   context.after(() => { saveTaskSubmission = async () => ({}); loadTasks = async () => []; });
-  await render(context, <AssignmentView actorId="student-task" initialAssignments={[]} initialTasks={[task]} />);
+  await render(context, <><LiveAnnouncer /><AssignmentView actorId="student-task" initialAssignments={[]} initialTasks={[task]} /></>);
   assert.match(browser.document.body.textContent ?? "", /받은 과제/);
   assert.match(browser.document.body.textContent ?? "", /미제출/);
   await press("제출하기");
@@ -619,6 +620,9 @@ test("a received text task submits only the text field, keeps the draft on failu
   assert.equal(taskLoads, 1);
   assert.match(browser.document.body.textContent ?? "", /피드백 대기/);
   assert.equal(browser.document.getElementById("task-task-text-text"), null, "제출 뒤 폼을 닫는다");
+  await settle();
+  assert.match(browser.document.querySelector("[data-live-announcer]")?.textContent ?? "", /제출했습니다/u, "결과를 live 영역으로 알린다");
+  assert.match(browser.document.activeElement?.textContent ?? "", /^제출 보기/u, "초점은 body가 아니라 그 줄의 다음 행동으로 간다");
 });
 
 test("과제 목록은 계정에 임시 저장한 글을 \"작성 중\"·\"고치는 중\"과 이어 쓰기로 보인다", async (context) => {
