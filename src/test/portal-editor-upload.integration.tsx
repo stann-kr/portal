@@ -780,7 +780,18 @@ test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기�
   assert.equal(browser.location.pathname, "/dashboard/student/qna/new");
   assert.deepEqual(browser.history.state, { page: "form" });
   assert.equal(routerSaw, 0);
-  assert.equal(browser.document.querySelector("[data-busy-navigation-status]")?.textContent, BUSY_NAVIGATION_MESSAGE);
+  const status = browser.document.querySelector("[data-busy-navigation-status]");
+  assert.equal(status?.textContent, BUSY_NAVIGATION_MESSAGE);
+  // 링크 클릭도 막고 같은 안내를 다시 읽힌다.
+  const link = browser.document.createElement("a");
+  link.href = "/dashboard/student/notes";
+  browser.document.body.append(link);
+  context.after(() => link.remove());
+  status!.textContent = "";
+  const click = new browser.MouseEvent("click", { bubbles: true, cancelable: true });
+  await act(async () => { link.dispatchEvent(click); await new Promise((resolve) => setTimeout(resolve, 80)); });
+  assert.equal(click.defaultPrevented, true);
+  assert.equal(status?.textContent, BUSY_NAVIGATION_MESSAGE);
   // 잠금이 풀리면 뒤로 가기는 그대로 라우터에 간다.
   await act(async () => root.render(<LockedForm locked={false} />));
   await act(async () => { browser.dispatchEvent(new browser.PopStateEvent("popstate", { state: null })); });

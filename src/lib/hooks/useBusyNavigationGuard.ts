@@ -45,6 +45,7 @@ export function useBusyNavigationGuard(locked: boolean, scoped = false): void {
       if (!(target instanceof Element) || !target.closest("a[href]")) return;
       event.preventDefault();
       event.stopPropagation();
+      announceBlockedNavigation();
     };
     const preventUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
