@@ -33,6 +33,7 @@ import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { formatKst } from "@/lib/kst-format";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 type Column = {
   id: string;
@@ -313,7 +314,7 @@ function EditableCell({
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
-            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground shadow-floating md:text-sm touch:text-base! outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(FIELD_SURFACE_CLASS, "absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md px-3 text-base shadow-floating md:text-sm")}
             style={{ zIndex: "var(--z-dropdown)" }}
           />
         ) : null}
@@ -553,7 +554,7 @@ export function DiggingBoard({
           필터 초기화
         </Button>
       ) : !readonly ? (
-        <Button type="button" onClick={() => setAddOpen(true)}>
+        <Button type="button" variant="outline" onClick={() => setAddOpen(true)}>
           <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
           첫 트랙 추가
         </Button>
@@ -768,8 +769,8 @@ export function DiggingBoard({
             })
           )}
 
-          {/* 인라인 추가 행 (readonly 모드 제외) */}
-          {!readonly && (
+          {/* 인라인 추가 행(readonly 모드 제외). 처음 쓰는 빈 보드는 빈 상태의 "첫 트랙 추가" 하나만 두고, 트랙이 생긴 뒤에 보인다(B-09). */}
+          {!readonly && hasTracks && (
             <tbody>
               <InlineAddRow
                 columns={columns}

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type Dispatch, type ReactNode, type Ref, type SetStateAction } from "react";
 import { CalendarRange, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_BOX_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** 날짜 입력값(YYYY-MM-DD)을 기간 버튼의 짧은 표시(MM.DD)로. */
@@ -59,7 +59,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
   // 트랙 글자 검색: 날짜 필터 옆. 입력하는 대로 거르고 "12곡 중 3곡"을 보인다. 좁은 화면은 16px 글자(확대 방지).
   const trackSearch = (
     <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
-      <label className="flex h-11 items-center gap-2 border-b-2 border-input bg-muted px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring md:fine-hover:h-8 md:w-60 md:rounded-md">
+      <label className={cn(FIELD_BOX_CLASS, "flex h-11 items-center gap-2 px-2.5 text-muted-foreground md:fine-hover:h-8 md:w-60 md:rounded-md")}>
         <Search className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         <span className="sr-only">트랙 찾기</span>
         <input

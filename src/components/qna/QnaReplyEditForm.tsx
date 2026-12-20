@@ -19,6 +19,7 @@ import { canonicalCollabHtml, replaceCollabDocHtml } from "@/lib/collab/client/d
 import { describeCollabStatus, isCollabEditorPending } from "@/lib/collab/client/collab-status";
 import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { isRichTextEmpty } from "@/lib/rich-text";
+import { FIELD_BOX_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 const FullEditor = dynamic(
@@ -155,7 +156,8 @@ export function QnaReplyEditForm({
     >
       <div
         className={cn(
-          "flex min-h-[96px] flex-col border-b-2 border-input bg-muted outline-offset-2 focus-within:outline-2 focus-within:outline-ring",
+          FIELD_BOX_CLASS,
+          "flex min-h-[96px] flex-col",
         )}
       >
         {!isCollabEditorPending(draft.collab) && draft.collaboration ? (

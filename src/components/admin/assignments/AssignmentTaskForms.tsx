@@ -15,7 +15,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { Input } from "@/components/ui/input";
+import { FIELD_SURFACE_CLASS, Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   createAssignmentRecurrence,
   createAssignmentTask,
@@ -51,8 +52,7 @@ import { ErrorText } from "@/components/ui/error-text";
 
 // 칸 이름은 한글 라벨(Jost 12px, 자간 0.04em). 칸 안 글자에는 라벨 자간을 물려주지 않는다.
 const FIELD_LABEL = "label-ko flex flex-col gap-1.5 text-muted-foreground [&_input]:tracking-normal [&_textarea]:tracking-normal [&_select]:tracking-normal";
-const TEXTAREA_CLASS =
-  "min-h-20 w-full resize-y border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:text-body";
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "min-h-20 w-full resize-y px-3 py-2 text-base md:fine-hover:text-body");
 const FORM_CLASS = "flex flex-col gap-4 bg-panel p-4";
 // 168px 날짜 칸에서도 모바일 16px 글자와 브라우저의 달력 버튼을 함께 보인다.
 const RECURRENCE_DATE_CLASS = "font-mono max-md:@max-[184px]:px-1 max-md:@max-[184px]:tracking-tight";
@@ -685,19 +685,19 @@ export function AssignmentRecurrenceForm({
       <div className="grid grid-cols-1 gap-3 @min-[348px]:grid-cols-2 @min-[528px]:grid-cols-3">
         <label htmlFor={`${idPrefix}-interval`} className={FIELD_LABEL}>
           반복
-          <select
+          <NativeSelect
             id={`${idPrefix}-interval`}
             ref={intervalRef}
             name="intervalWeeks"
             value={intervalWeeks}
             onChange={(event) => setIntervalWeeks(event.target.value)}
             disabled={isPending}
-            className="h-11 border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:fine-hover:text-ui"
+            className="h-11 px-3 text-base md:fine-hover:h-8 md:fine-hover:text-ui"
           >
             {Array.from({ length: RECURRENCE_MAX_INTERVAL_WEEKS }, (_, index) => index + 1).map((weeks) => (
               <option key={weeks} value={weeks}>{weeks === 1 ? "매주" : `${weeks}주마다`}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label htmlFor={`${idPrefix}-start`} className={cn(FIELD_LABEL, "@container")}>
           시작일

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction, type ConfirmActionState } from "@/components/ui/confirm-action";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { withObjectParticle } from "@/lib/korean-particle";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { PlaylistImportButton, PlaylistLayout, PLAYLIST_ACTIONS, PLAYLIST_ROW, TEXT_ACTION_CLASS } from "./DiggingLayout";
 import { SoundCloudPlayer } from "@/components/player/SoundCloudPlayer";
 import { PlaylistTrackImport, type DiggingTrackImportBoard } from "@/components/digging/PlaylistTrackImport";
@@ -51,8 +51,7 @@ const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
 
 const LABEL_CLASS = "text-ui font-medium text-foreground";
 const HINT_CLASS = "text-xs text-muted-foreground";
-const TEXTAREA_CLASS =
-  "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive-border md:rounded-md md:py-2 md:text-sm";
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base aria-invalid:border-destructive-border aria-invalid:bg-muted md:rounded-md md:py-2 md:text-sm");
 // 좁은 화면 44px 터치 대상, 넓은 화면 32px 아이콘 버튼.
 const ROW_ACTION_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";

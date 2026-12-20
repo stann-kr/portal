@@ -6,6 +6,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Student = {
   id: string;
@@ -37,13 +38,13 @@ export function StudentFilterDropdown({
         학생
         {/* 엔진마다 다른 기본 화살표 대신 정렬 상자와 같은 화살표를 그린다. */}
         <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
-          <select
+          <NativeSelect
             id={pending ? undefined : "calendar-student-filter"}
             value={selectedStudentId}
             onChange={(event) => onStudentChange(event.target.value)}
             disabled={loading}
             aria-busy={loading}
-            className="h-11 w-full min-w-0 appearance-none border-0 border-b-2 border-input bg-muted pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-8 md:max-w-56 md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+            className="h-11 w-full min-w-0 appearance-none pl-3 pr-8 text-base md:fine-hover:h-8 md:max-w-56 md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
           >
             {allStudentsValue ? <option value={allStudentsValue}>전체 학생</option> : null}
             {pending ? <option value="" disabled>불러오는 중</option> : null}
@@ -52,7 +53,7 @@ export function StudentFilterDropdown({
                 {s.displayName || s.email}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
         </span>
       </label>

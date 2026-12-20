@@ -286,6 +286,23 @@ for (const requiredPath of requiredRouteStates) {
   }
 }
 
+// 입력 표면(채운 바탕 + 아래 2px 선)은 ui/input.tsx의 FIELD_SURFACE_CLASS·FIELD_BOX_CLASS와
+// Input·Textarea·NativeSelect만 정의한다. 복사본은 초점 링·날짜 :focus 보정·터치 16px·틀린 칸 표시를 놓친다.
+const fieldSurfaceExceptions = new Map([
+]);
+const fieldSurfaceFiles = [...tsxFiles, ...(await collectFiles(sourceRoot, ".ts"))];
+for (const file of fieldSurfaceFiles) {
+  const path = repoPath(file);
+  if (path.startsWith("src/components/ui/") || fieldSurfaceExceptions.has(path)) continue;
+  const lines = (await readFile(file, "utf8")).split("\n");
+  lines.forEach((line, index) => {
+    const tokens = new Set(line.match(/[^\s"'`]+/gu) ?? []);
+    if (tokens.has("border-b-2") && tokens.has("border-input") && tokens.has("bg-muted")) {
+      failures.push(`${path}:${index + 1} input surface rewritten; merge FIELD_SURFACE_CLASS/FIELD_BOX_CLASS or use Input·Textarea·NativeSelect (ui/input.tsx)`);
+    }
+  });
+}
+
 if (failures.length > 0) {
   console.error("UI contract check: FAIL");
   for (const failure of failures) console.error(`- ${failure}`);

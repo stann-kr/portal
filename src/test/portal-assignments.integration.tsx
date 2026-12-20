@@ -381,9 +381,9 @@ test("정기 과제를 고치는 동안 그 줄의 멈추기·삭제는 막는�
     startDate: "2026-11-02", dueTime: "21:00", endDate: null, maxOccurrences: null, active: true, version: 2, pausedAt: null,
   };
   await render(context, <AdminAssignmentsPanel actorId="admin-p" studentId="s-1" tasks={[]} recurrences={[rule] as never} referenceTime={new Date("2026-11-13T03:00:00Z")} returnTo="/dashboard/admin" />);
-  assert.equal(button("멈추기").disabled, false);
+  assert.equal(button("멈추기 — 주간 믹스").disabled, false);
   await press("주간 믹스 정기 과제 고치기");
-  assert.equal(button("멈추기").disabled, true, "고치는 동안 멈추기를 막는다");
+  assert.equal(button("멈추기 — 주간 믹스").disabled, true, "고치는 동안 멈추기를 막는다");
   assert.equal(button("주간 믹스 정기 과제 삭제").disabled, true, "고치는 동안 삭제를 막는다");
 });
 

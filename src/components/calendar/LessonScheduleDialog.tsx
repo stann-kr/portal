@@ -23,6 +23,7 @@ import {
 import { findStudentLessonGroup, LessonRecipientChoice, LessonRecipientSummary, memberGroupLessonTagFor } from "./LessonRecipientChoice";
 import { tagMemberGroupLesson, type MemberGroupLessonTag } from "@/lib/group-lesson-items";
 import { LESSON_WITH_GROUP_FIELD } from "@/lib/lesson-group-rules";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** 관리자가 학생 일정 캘린더에서 바로 레슨을 예약한다(머리의 "레슨 예약", 좁은 화면 위쪽 막대의 +). */
 export function LessonScheduleDialog({
@@ -150,7 +151,7 @@ export function LessonScheduleDialog({
           {studentChoices ? (
             <label htmlFor={studentFieldId} className="flex flex-col gap-1.5 text-xs text-secondary-foreground">
               {groups.length > 0 ? "대상" : "학생"}
-              <select
+              <NativeSelect
                 id={studentFieldId}
                 name="lessonStudentId"
                 required
@@ -158,7 +159,7 @@ export function LessonScheduleDialog({
                 onChange={(event) => setChosenStudentId(event.target.value)}
                 disabled={isPending}
                 aria-describedby={error ? errorId : undefined}
-                className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:px-2.5 md:fine-hover:text-ui"
+                className="h-11 w-full rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:px-2.5 md:fine-hover:text-ui"
               >
                 <option value="">{groups.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
                 {groups.length > 0 ? (
@@ -177,7 +178,7 @@ export function LessonScheduleDialog({
                 ) : studentChoices.map((student) => (
                   <option key={student.id} value={student.id}>{student.label}</option>
                 ))}
-              </select>
+              </NativeSelect>
               {chosenGroup ? <span className="text-xs text-muted-foreground">{groupLessonNotice(chosenGroup)}</span> : null}
             </label>
           ) : null}

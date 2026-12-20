@@ -283,10 +283,13 @@ test("digging board add row: Enter right after pasting a link fills title·artis
     { id: "artist", name: "아티스트", columnType: "text" as const, options: null, isDefault: true, sortOrder: 1 },
     { id: "link", name: "링크", columnType: "link" as const, options: null, isDefault: true, sortOrder: 2 },
   ];
-  await render(context, <DiggingBoard initialColumns={columns} initialTracks={[]} />);
+  const root = await render(context, <DiggingBoard initialColumns={columns} initialTracks={[]} />);
   assert.ok(button("첫 트랙 추가"));
+  assert.equal([...browser.document.querySelectorAll("button")].some((element) => element.textContent?.includes("링크를 붙여넣어 트랙 추가")), false, "빈 보드는 주 행동 하나만 둔다");
   assert.equal(browser.document.querySelector('input[type="search"]'), null);
   assert.equal(browser.document.getElementById("digging-date-from"), null);
+  const first = { id: "track-0", linkUrl: null, createdAt: new Date("2026-10-09T01:00:00.000Z"), values: { title: "Intro" } };
+  await act(async () => root.render(<DiggingBoard key="with-track" initialColumns={columns} initialTracks={[first]} />));
   await press("링크를 붙여넣어 트랙 추가");
   const link = () => browser.document.querySelector('table input[aria-label="링크"]') as unknown as HTMLInputElement;
   const keydown = async (target: HTMLElement, init: { key: string; isComposing?: boolean }) => {

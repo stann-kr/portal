@@ -8,7 +8,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import {
   submitAssignment,
@@ -36,8 +36,7 @@ type FreeSubmissionDraft = { mediaUrl: string; text: string };
 /** 초안에는 새 제출의 작업 ID도 함께 둔다(탭을 닫았다 열어 다시 내도 같은 제출로 처리된다). */
 type StoredFreeSubmissionDraft = FreeSubmissionDraft & { operationId?: string };
 
-const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "min-h-32 w-full resize-y rounded-touch px-3 py-2 text-base leading-6 md:rounded-md md:fine-hover:text-body");
 
 interface FreeSubmissionFormProps {
   /** 지금 학생(작성자) ID. 초안을 계정별로 격리한다. */

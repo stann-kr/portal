@@ -49,6 +49,7 @@ import { QNA_LIFECYCLE_LABELS, useQnaThreadLifecycle, type QnaLifecycleKind } fr
 import { ADMIN_TRASHED_DETAIL_NOTE } from "@/lib/trash-restore";
 import { abandonMediaUpload } from "@/lib/actions/upload";
 import { formatKst, formatKstShortDate } from "@/lib/kst-format";
+import { FIELD_BOX_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 import { QueueNextBar, type QueueNext } from "@/components/admin/assignments/AssignmentReviewControls";
@@ -582,7 +583,8 @@ function ThreadDetailContent({
               className={cn(
                 composerCells.editor,
                 // MobileQnaThread 입력란: 44px부터 자라는 선 있는 r8 칸. QnaThread는 상자 안의 선 없는 글 칸(최소 96 + 위아래 14).
-                "flex max-h-[40dvh] min-h-11 flex-col border-b-2 border-input bg-muted outline-offset-2 focus-within:outline-2 focus-within:outline-ring",
+                FIELD_BOX_CLASS,
+                "flex max-h-[40dvh] min-h-11 flex-col",
                 "md:max-h-none md:min-h-[124px] md:border-0 md:bg-transparent md:focus-within:outline-0",
               )}
             >

@@ -7,13 +7,15 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { createDiggingTrack, fetchLinkMeta } from "@/lib/actions/digging";
 import { StarRating } from "./StarRating";
 import { fillEmptyFromLinkMeta, hasTrackInput, needsLinkMeta } from "./inline-add-values";
 import { CamelotPicker } from "./CamelotPicker";
 import type { DiggingColumnType } from "@/db/schema";
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
+import { NativeSelect } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 const LABEL_CLASS = "text-ui font-medium text-foreground";
 
@@ -172,7 +174,7 @@ export function AddTrackInlineForm({
                   onChange={(e) => setValue(col.id, e.target.value)}
                   rows={3}
                   disabled={isPending}
-                  className="w-full resize-none rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:fine-hover:text-sm"
+                  className={cn(FIELD_SURFACE_CLASS, "w-full resize-none rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:fine-hover:text-sm")}
                 />
               )}
 
@@ -188,18 +190,18 @@ export function AddTrackInlineForm({
               )}
 
               {col.columnType === "select" && (
-                <select
+                <NativeSelect
                   id={`digging-column-${col.id}`}
                   value={(val as string) ?? ""}
                   onChange={(e) => setValue(col.id, e.target.value)}
                   disabled={isPending}
-                  className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+                  className="h-11 w-full rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
                 >
                   <option value="">선택</option>
                   {options.map((o) => (
                     <option key={o} value={o}>{o}</option>
                   ))}
-                </select>
+                </NativeSelect>
               )}
 
               {col.columnType === "rating" && (

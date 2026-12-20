@@ -7,6 +7,7 @@ import { LEDGER_ROW_CLASS, LedgerSection, LedgerSectionHeader } from "@/componen
 import { dayNumberFromKey } from "@/lib/assignment-recurrence";
 import { cn } from "@/lib/utils";
 import { formatMemoDate, shiftMemoDateKey } from "./memo-date";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export const CHIP_CLASS = cn(
   "inline-flex h-9 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-plate-key px-3 text-ui text-secondary-foreground transition-colors duration-[var(--duration-fast)]",
@@ -107,7 +108,7 @@ export function MemoLayout({ date, today, data }: {
               onChange={(event) => {
                 if (dayNumberFromKey(event.target.value) !== null) data?.onDate(event.target.value);
               }}
-              className="h-9 border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:text-base")}
             />
           </label>
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, 1) })} aria-label="다음 날" className={buttonClassName({ variant: "ghost", size: "icon" })}>

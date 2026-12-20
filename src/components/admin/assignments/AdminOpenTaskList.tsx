@@ -1,14 +1,12 @@
 /**
  * @file src/components/admin/assignments/AdminOpenTaskList.tsx
  * @description 관리자 전체 과제의 "아직 안 낸 과제" 목록(캔버스 FlowGaps1123 ①).
- * 줄을 누르면 학생 상세 과제 탭의 그 과제로 가고, 줄 끝에서 바로 제출 없이 닫거나 삭제한다.
+ * 줄을 누르면 학생 상세 과제 탭의 그 과제로 가고(고치기도 그곳에서), 줄 끝에서 바로 제출 없이 닫거나 삭제한다(RowActions, C-05).
  * 닫기는 학생 과제 탭에서 다시 열 수 있어 확인 없이 하고, 삭제는 되돌릴 수 없어 확인 영역을 연다.
  */
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Ellipsis } from "lucide-react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -20,6 +18,7 @@ import {
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
 import { cn } from "@/lib/utils";
 import { ErrorText } from "@/components/ui/error-text";
+import { ROW_TEXT_ACTION_CLASS, RowActions, RowIconAction } from "../RowActions";
 
 export type AdminOpenTaskRow = {
   id: string;
@@ -32,61 +31,6 @@ export type AdminOpenTaskRow = {
   recurring: boolean;
   href: string;
 };
-
-const ACTION_CLASS =
-  "inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
-
-function TaskMenu({ task, pending, onCloseTask, onDelete }: {
-  task: AdminOpenTaskRow;
-  pending: boolean;
-  onCloseTask: () => void;
-  onDelete: (trigger: HTMLButtonElement) => void;
-}) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const confirmOnClose = useRef(false);
-  const itemClass = "flex min-h-11 cursor-pointer items-center px-3 text-ui outline-none data-[highlighted]:bg-plate-hi";
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          ref={triggerRef}
-          type="button"
-          disabled={pending}
-          aria-label={`${task.studentLabel} ${task.title} 더 보기`}
-          className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[680px]:hidden"
-        >
-          <Ellipsis className="size-4" aria-hidden="true" />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="portal-menu z-50 w-40 bg-surface-elevated p-1 shadow-floating"
-          onCloseAutoFocus={(event) => {
-            // 메뉴의 초점 복귀가 끝날 때 확인을 연다. 취소·Esc는 더 보기로 돌아간다.
-            if (confirmOnClose.current && triggerRef.current) {
-              event.preventDefault();
-              confirmOnClose.current = false;
-              onDelete(triggerRef.current);
-            }
-          }}
-        >
-          <DropdownMenu.Item className={itemClass} disabled={pending} onSelect={onCloseTask}>
-            제출 없이 닫기<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            className={cn(itemClass, "text-destructive")}
-            disabled={pending}
-            onSelect={() => { confirmOnClose.current = true; }}
-          >
-            삭제<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
 
 export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
   const refresh = useTabRefresh();
@@ -126,31 +70,23 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                   {task.status.label}
                 </span>
               </Link>
-              <TaskMenu
-                task={task}
-                pending={isPending}
-                onCloseTask={() => run(() => closeAssignmentTask(task.studentId, task.id))}
-                onDelete={(trigger) => deleteConfirm.request(trigger, task.id)}
-              />
-              <span className="hidden shrink-0 items-center gap-1 pr-2 touch:gap-2 @min-[680px]:flex">
+              <RowActions className="pr-2">
                 <button
                   type="button"
                   disabled={isPending}
                   onClick={() => run(() => closeAssignmentTask(task.studentId, task.id))}
-                  className={ACTION_CLASS}
+                  className={ROW_TEXT_ACTION_CLASS}
                 >
                   제출 없이 닫기<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
                 </button>
-                <button
-                  type="button"
+                <RowIconAction
+                  kind="delete"
                   disabled={isPending}
                   aria-expanded={deleteConfirm.value === task.id}
+                  aria-label={`${task.studentLabel} ${task.title} 과제 삭제`}
                   onClick={(event) => deleteConfirm.request(event.currentTarget, task.id)}
-                  className={cn(ACTION_CLASS, "bg-transparent text-destructive hover:bg-destructive-muted hover:text-destructive")}
-                >
-                  삭제<span className="sr-only"> — {task.studentLabel} · {task.title}</span>
-                </button>
-              </span>
+                />
+              </RowActions>
             </div>
             {deleteConfirm.value === task.id ? (
               <ConfirmPanel

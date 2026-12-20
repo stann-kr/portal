@@ -10,6 +10,7 @@ import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { movePostToChannel } from "@/lib/actions/posts";
 import { createCreationOperationId } from "@/lib/creation-operation";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export type PostChannelOption = { slug: string; name: string };
 
@@ -78,7 +79,7 @@ export function PostChannelMove({
       ) : (
         <>
           <label htmlFor={fieldId} className="text-ui font-medium text-foreground">옮길 채널</label>
-          <select
+          <NativeSelect
             ref={selectRef}
             id={fieldId}
             value={target}
@@ -87,12 +88,12 @@ export function PostChannelMove({
               setTarget(event.target.value);
               setError(null);
             }}
-            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+            className="h-11 rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
           >
             {others.map((channel) => (
               <option key={channel.slug} value={channel.slug}># {channel.name}</option>
             ))}
-          </select>
+          </NativeSelect>
         </>
       )}
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}

@@ -21,6 +21,8 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { formatTimestamp } from "@/lib/utils/format";
 import { FEEDBACK_CONTENT_MAX_LENGTH } from "@/lib/feedback-content";
 import { formatTimeRange } from "@/lib/time-range";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type EditBaseline = { content: string; timeMarker: number | null; timeMarkerEnd: number | null };
 type EditDraft = { timeMarker: string; content: string; expected?: EditBaseline };
@@ -190,7 +192,7 @@ export function FeedbackEditForm({
               title="예: 01:30 (분:초), 구간은 01:30~02:10. 비우면 전체 피드백"
               disabled={!draft.loaded || isPending || legacy !== null}
               onChange={(event) => change({ timeMarker: event.target.value, content })}
-              className="h-11 w-28 rounded-sm border-0 border-b-2 border-input bg-muted px-1.5 font-mono text-base md:text-xs touch:text-base! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:w-24"
+              className={cn(FIELD_SURFACE_CLASS, "h-11 w-28 rounded-sm px-1.5 font-mono text-base md:text-xs md:h-6 md:w-24")}
             />
           </label>
         ) : (
@@ -217,7 +219,7 @@ export function FeedbackEditForm({
           onChange={(event) => change({ timeMarker, content: event.target.value })}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputIdBase}-error` : undefined}
-          className="h-11 w-full border-0 border-b-2 border-input bg-muted px-2.5 text-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:text-body"
+          className={cn(FIELD_SURFACE_CLASS, "h-11 w-full px-2.5 text-md md:h-9 md:text-body")}
         />
       </label>
       {legacy ? (

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Image as ImageIcon, ImagePlus, List } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FIELD_BOX_CLASS } from "@/components/ui/input";
 
-export const BOXED_EDITOR_CLASS = "relative flex flex-col overflow-hidden border-0 border-b-2 border-input bg-muted outline-offset-2 transition-[outline-color] duration-[var(--duration-fast)] focus-within:outline-2 focus-within:outline-ring motion-reduce:transition-none";
+export const BOXED_EDITOR_CLASS = cn(FIELD_BOX_CLASS, "relative flex flex-col overflow-hidden transition-[outline-color] duration-[var(--duration-fast)] motion-reduce:transition-none");
 export const BOXED_EDITOR_FOOTER_CLASS = "flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 text-xs text-muted-foreground";
 
 export function toolbarClass(isCompactToolbar: boolean) {

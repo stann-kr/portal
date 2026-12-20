@@ -8,10 +8,8 @@
 
 import {
   ASSIGNMENT_ROW,
-  TASK_BUTTONS,
   TASK_CONTENT,
   TASK_DESCRIPTION,
-  TASK_ICON_BUTTON,
   TaskActions,
   TaskStatus,
   TasksHeader,
@@ -21,8 +19,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
-import { Pencil, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ROW_TEXT_ACTION_CLASS, RowActions, RowIconAction } from "../RowActions";
 import { PrepareOccurrencesButton } from "./PrepareOccurrencesButton";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {
@@ -62,10 +59,6 @@ const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
   acknowledged: "success",
   reviewed: "success",
 };
-
-/** 줄 안의 글자 버튼(제출 없이 닫기·다시 열기). 휴대폰에서는 44px 높이. */
-const TEXT_ACTION_CLASS =
-  "inline-flex h-11 items-center bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:fine-hover:h-8 touch:min-w-11";
 
 type Editor =
   | { kind: "new-task"; group?: boolean }
@@ -207,41 +200,31 @@ export function AdminAssignmentsPanel({
                       </span>
                     </span>
                     <TaskStatus tone={paused ? "neutral" : "info"} label={paused ? "멈춤" : "진행 중"} />
-                    <span className={TASK_BUTTONS}>
-                      <Button
+                    <RowActions>
+                      <button
                         type="button"
-                        variant="outline"
                         disabled={isPending || editingThis}
                         title={editingThis ? "고치기를 저장하거나 닫은 뒤 바꿀 수 있습니다." : undefined}
                         onClick={() => run(() => setAssignmentRecurrencePaused(studentId, rule.id, !paused, rule.version))}
-                        className="max-md:h-11"
+                        className={ROW_TEXT_ACTION_CLASS}
                       >
                         {paused ? "다시 시작" : "멈추기"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
+                        <span className="sr-only"> — {rule.title}</span>
+                      </button>
+                      <RowIconAction
+                        kind="edit"
                         aria-label={`${rule.title} 정기 과제 고치기`}
                         aria-expanded={editingThis}
                         onClick={() => setEditor({ kind: "recurrence", id: rule.id })}
-                        className={TASK_ICON_BUTTON}
-                      >
-                        <Pencil className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
+                      />
+                      <RowIconAction
+                        kind="delete"
                         aria-label={`${rule.title} 정기 과제 삭제`}
                         aria-expanded={recurrenceConfirm.value === rule.id}
                         disabled={isPending || editingThis}
                         onClick={(event) => recurrenceConfirm.request(event.currentTarget, rule.id)}
-                        className={cn(TASK_ICON_BUTTON, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
-                      >
-                        <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
-                    </span>
+                      />
+                    </RowActions>
                   </div>
                   {paused ? (
                     <p className="text-xs text-muted-foreground">멈춘 동안에는 새 회차를 만들지 않습니다. 다시 시작하면 그때부터 회차를 만듭니다.</p>
@@ -301,11 +284,11 @@ export function AdminAssignmentsPanel({
                       </span>
                     </span>
                     <TaskStatus tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
-                    <span className={TASK_BUTTONS}>
+                    <RowActions>
                       {task.submission ? (
                         <Link
                           href={`/dashboard/student/assignments/${encodeURIComponent(task.submission.id)}?returnTo=${encodeURIComponent(returnTo)}`}
-                          className="inline-flex h-11 items-center gap-1 bg-plate-key px-3 text-ui font-medium text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
+                          className={ROW_TEXT_ACTION_CLASS}
                         >
                           {task.submission.feedbackCount > 0 ? "제출·피드백 보기" : "제출 보고 피드백"} <span aria-hidden="true">→</span>
                         </Link>
@@ -316,36 +299,26 @@ export function AdminAssignmentsPanel({
                           onClick={() => run(() => (task.closedAt
                             ? reopenAssignmentTask(studentId, task.id)
                             : closeAssignmentTask(studentId, task.id)))}
-                          className={TEXT_ACTION_CLASS}
+                          className={ROW_TEXT_ACTION_CLASS}
                         >
                           {task.closedAt ? "다시 열기" : "제출 없이 닫기"}
                           <span className="sr-only"> — {task.title}</span>
                         </button>
                       )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
+                      <RowIconAction
+                        kind="edit"
                         aria-label={`${task.title} 과제 고치기`}
                         aria-expanded={editor?.kind === "task" && editor.id === task.id}
                         onClick={() => setEditor({ kind: "task", id: task.id })}
-                        className={TASK_ICON_BUTTON}
-                      >
-                        <Pencil className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
+                      />
+                      <RowIconAction
+                        kind="delete"
                         aria-label={`${task.title} 과제 삭제`}
                         aria-expanded={taskConfirm.value === task.id}
                         disabled={isPending}
                         onClick={(event) => taskConfirm.request(event.currentTarget, task.id)}
-                        className={cn(TASK_ICON_BUTTON, "text-destructive hover:bg-destructive-muted hover:text-destructive")}
-                      >
-                        <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
-                    </span>
+                      />
+                    </RowActions>
                   </div>
                   {editor?.kind === "task" && editor.id === task.id ? (
                     <AssignmentTaskForm key={`${task.id}:${task.version}`} actorId={actorId} studentId={studentId} task={task} onDone={afterSave} onCancel={closeEditor} />

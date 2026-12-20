@@ -30,6 +30,7 @@ import { formatLessonClock, lessonTimestampRangeText, lessonTimestampText } from
 import { lessonTimerScope, useLessonTimer } from "./useLessonTimer";
 import { useLessonNoteEditor, useLessonNoteStructure } from "./useLessonNoteStructure";
 import { ErrorText } from "@/components/ui/error-text";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export type InstructorLessonPanelProps = {
   noteId: string | null;
@@ -648,7 +649,7 @@ export function InstructorLessonPanel({
                 nextTrack();
               }}
               placeholder="비워도 됩니다"
-              className="h-9 border-0 border-b-2 border-input bg-muted px-2.5 font-sans text-base tracking-normal md:text-sm touch:text-base! text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2.5 font-sans text-base tracking-normal md:text-sm")}
             />
           </label>
           <Button type="button" className="h-11 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
