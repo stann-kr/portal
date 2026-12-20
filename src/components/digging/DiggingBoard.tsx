@@ -33,6 +33,7 @@ import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { formatKst } from "@/lib/kst-format";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 type Column = {
   id: string;
@@ -313,7 +314,7 @@ function EditableCell({
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
-            className="absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground shadow-floating md:text-sm touch:text-base! outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(FIELD_SURFACE_CLASS, "absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md px-3 text-base shadow-floating md:text-sm")}
             style={{ zIndex: "var(--z-dropdown)" }}
           />
         ) : null}

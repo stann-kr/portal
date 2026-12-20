@@ -289,9 +289,6 @@ for (const requiredPath of requiredRouteStates) {
 // 입력 표면(채운 바탕 + 아래 2px 선)은 ui/input.tsx의 FIELD_SURFACE_CLASS·FIELD_BOX_CLASS와
 // Input·Textarea·NativeSelect만 정의한다. 복사본은 초점 링·날짜 :focus 보정·터치 16px·틀린 칸 표시를 놓친다.
 const fieldSurfaceExceptions = new Map([
-  // w6(관리자 과제 행 동작·학생 디깅 빈 상태)이 같은 파일을 고치는 중이라 w6 merge 뒤 이전한다.
-  ["src/components/admin/assignments/AssignmentTaskForms.tsx", "w6 merge 뒤 이전"],
-  ["src/components/digging/DiggingBoard.tsx", "w6 merge 뒤 이전"],
 ]);
 const fieldSurfaceFiles = [...tsxFiles, ...(await collectFiles(sourceRoot, ".ts"))];
 for (const file of fieldSurfaceFiles) {
