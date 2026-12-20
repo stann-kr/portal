@@ -4,7 +4,6 @@ import { IBM_Plex_Mono, IBM_Plex_Sans_KR, Jost } from "next/font/google";
 import { cookies } from "next/headers";
 import { parseThemeCookie, THEME_COOKIE, themeColorsFor } from "@/lib/web-app-theme";
 import { appleStartupImages } from "@/lib/apple-splash";
-import { InputFontAlias } from "@/components/fonts/InputFontAlias";
 import { PersistentPlayerHost } from "@/components/player/PersistentPlayerHost";
 import { NavigationProgress } from "@/components/app-shell/NavigationProgress";
 import { ServiceWorkerNavigation } from "@/components/push/ServiceWorkerNavigation";
@@ -12,8 +11,7 @@ import "./globals.css";
 
 // 패밀리룩 글자(2026-12-17 정함 D): 라틴 글자·숫자·라벨·제목은 Jost, 한글은 IBM Plex Sans KR로 넘어간다("Jost, IBM Plex Sans KR").
 // 고정폭 IBM Plex Mono는 편집기 코드 블록에만 쓴다. 모두 빌드 때 받아 자체 호스팅한다.
-// Jost는 latin 조각 하나라 미리 받고(preload) swap으로 둔다. next/font가 크기를 맞춘 대체 글꼴을 함께 선언해 바뀌는 순간 밀림이 작고,
-// 입력 영역 글꼴 목록(--font-sans-input)에도 그대로 넣을 수 있다(block 글꼴이 끼면 입력 글자가 투명해진다).
+// Jost는 latin 조각 하나라 미리 받고(preload) swap으로 둔다. next/font가 크기를 맞춘 대체 글꼴을 함께 선언해 바뀌는 순간 밀림이 작다.
 const jost = Jost({
   weight: ["400", "500", "600"],
   subsets: ["latin"],
@@ -24,6 +22,7 @@ const jost = Jost({
 // next/font는 subsets: ["latin"]만 줘도 이름 없는 조각을 latin과 구별하지 못하고 미리 받기 link를 모두 붙였다
 // (페이지마다 woff2 수백 개). 그래서 미리 받지 않고(preload: false) 화면에 실제로 나온 글자의 조각만 받는다.
 // swap: 글꼴이 오기 전에는 next/font가 크기를 맞춘 대체 글꼴로 먼저 그리고, 오면 바꾼다(첫 방문에 한글을 숨기지 않는다).
+// 입력칸도 같은 글꼴을 그대로 쓴다. block이면 한글을 처음 칠 때 그 조각을 받는 동안 입력 글자가 투명해져 깜빡이므로 block으로 되돌리지 않는다.
 const plexSans = IBM_Plex_Sans_KR({
   weight: ["400", "500", "600"],
   subsets: ["latin"],
@@ -114,7 +113,6 @@ export default async function RootLayout({
         <ServiceWorkerNavigation />
         {/* 페이지를 옮겨도 이어지는 하단 미니 플레이어. 레이아웃이 바뀌어도 남도록 루트에 한 번만 둔다. */}
         <PersistentPlayerHost />
-        <InputFontAlias />
       </body>
     </html>
   );

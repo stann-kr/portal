@@ -46,29 +46,14 @@ test("prefers-color-scheme는 globals.css의 어두운 token 블록 한 곳에�
   assert.equal(css.match(/prefers-color-scheme/g)?.length, 1);
 });
 
-test("입력 영역 글꼴은 별칭(swap)을 쓰고 본문은 하나만 선언한다(입력 중 글자 깜빡임 회귀)", () => {
-  // next/font로 같은 글꼴을 두 번 선언하면 family 이름이 같아 본문까지 swap이 된다. 본문 선언은 하나만 둔다.
+test("본문 한글 글꼴은 하나만 swap으로 선언하고 입력칸도 같은 글꼴을 쓴다(입력 중 글자 깜빡임 회귀)", () => {
+  // next/font로 같은 글꼴을 두 번 선언하면 family 이름이 같아 섞인다. 본문 선언은 하나만 둔다.
   assert.equal(layout.match(/IBM_Plex_Sans_KR\(\{/g)?.length, 1);
   // 본문 한글은 미리 받지 않고 swap(크기 맞춘 대체 글꼴)이다. 페이지마다 조각 수백 개를 미리 받던 회귀를 막는다(D-02).
+  // block이면 한글 조각을 처음 받는 동안 입력 글자가 투명해진다. 입력 전용 별칭 없이 swap 하나로 둘 다 막는다(O-54).
   assert.match(layout, /IBM_Plex_Sans_KR\(\{[^}]*display: "swap",\s*preload: false/);
-  assert.match(layout, /<InputFontAlias \/>/);
-
-  const inputVariable = css.match(/--font-sans-input:\s*([^;]+);/);
-  assert.ok(inputVariable, "--font-sans-input이 정의돼야 한다");
-  // 라틴은 Jost(swap)가 먼저, 한글은 입력 별칭(swap)으로 넘어간다(패밀리룩 정함 D).
-  assert.match(inputVariable[1], /^var\(--font-jost\), "Portal Input Sans"/);
   assert.match(layout, /Jost\(\{[^}]*display: "swap"/);
-  // 대체 목록에 block 글꼴이 끼면 그 글꼴을 받는 동안 다시 투명해진다.
-  assert.doesNotMatch(inputVariable[1], /--font-plex-sans\)|--font-sans\b|"IBM Plex Sans KR"/);
-
-  const ruleAt = css.search(/\{\s*font-family:\s*var\(--font-sans-input\);/);
-  assert.ok(ruleAt >= 0, "입력 선택자에 --font-sans-input이 붙어야 한다");
-  const head = css.slice(0, ruleAt);
-  const selectorText = head.slice(Math.max(head.lastIndexOf("}"), head.lastIndexOf("*/") + 1, head.lastIndexOf("{")) + 1);
-  const selectors = selectorText.split(",").map((selector) => selector.trim());
-  for (const selector of ["input", "textarea", "select", "[contenteditable]", ".ProseMirror"]) {
-    assert.ok(selectors.includes(selector), selector);
-  }
+  assert.doesNotMatch(layout, /display: "block"/);
 });
 
 test("루트 layout은 화면 모드 cookie로 data-theme과 theme-color를 첫 HTML에 그린다", () => {

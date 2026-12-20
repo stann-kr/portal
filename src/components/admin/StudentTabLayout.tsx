@@ -3,7 +3,8 @@ import { FileText, Plus } from "lucide-react";
 import { LESSON_NOTE_LINK_CLASS } from "@/lib/lesson-note-links";
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
 import { StudentAccountSection } from "./StudentAccountLayout";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ROW_ACTIONS_CLASS, ROW_ICON_PLACEHOLDER_CLASS } from "./RowActions";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SkeletonCircle, SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
@@ -38,13 +39,6 @@ export function LessonsHeader({ scheduleHref, id = "lessons-heading" }: { schedu
 
 export const LESSON_LINE = "flex h-12 items-center gap-3 md:h-11 md:gap-3.5";
 
-/**
- * 목록 행 끝의 수정·삭제 아이콘 버튼: 마우스가 있는 넓은 화면만 32px·행 hover/focus 때 보임. 터치는 44px, 모바일은 위쪽 막대
- * 더 보기의 "레슨·커리큘럼 편집"(`?edit=1`)일 때만 보임(MobileAdminStudentDetail 보드는 행에 아이콘이 없다).
- */
-export const ROW_ICON_BUTTON_CLASS =
-  "size-11 shrink-0 rounded-touch opacity-100 transition-opacity md:rounded-md md:fine-hover:size-8 md:fine-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100";
-
 export const LESSON_DATE = "min-w-35 shrink-0 font-mono text-ui md:min-w-40";
 
 export function AddLessonButton({ onAdd, id }: { onAdd?: () => void; id?: string }) {
@@ -77,7 +71,7 @@ export function OverviewLoading() {
                 <span className={LESSON_DATE}><SkeletonText /></span>
                 <span className="min-w-0 flex-1 truncate text-xs"><SkeletonText className="w-14" /></span>
                 <LessonNoteLink />
-                <span className={cn(ROW_ICON_BUTTON_CLASS, "max-md:hidden")} />
+                <span className={cn(ROW_ICON_PLACEHOLDER_CLASS, "max-md:hidden")} />
               </div>
             </SkeletonRows>
           </ul>
@@ -98,8 +92,6 @@ export function OverviewLoading() {
 export const ASSIGNMENT_ROW = "flex flex-col gap-3 px-3.5 py-3 even:bg-row";
 export const TASK_CONTENT = "flex flex-wrap items-center gap-x-3 gap-y-2";
 export const TASK_DESCRIPTION = "flex min-w-0 flex-1 basis-60 flex-col gap-0.5";
-export const TASK_BUTTONS = "flex shrink-0 items-center gap-1 touch:gap-2";
-export const TASK_ICON_BUTTON = "-my-1 shrink-0 max-md:size-11";
 
 export function TaskStatus({ tone, label }: { tone?: PortalStatusTone; label?: string }) {
   return (
@@ -163,10 +155,10 @@ export function AssignmentTabLoading() {
                 <span className="text-xs"><span className="font-mono"><SkeletonText /></span></span>
               </span>
               <TaskStatus />
-              <span className={TASK_BUTTONS}>
+              <span className={ROW_ACTIONS_CLASS}>
                 <span className="inline-flex h-11 items-center text-ui md:fine-hover:h-8"><SkeletonText className="w-24" /></span>
                 {[0, 1].map((action) => (
-                  <span key={action} className={buttonClassName({ variant: "ghost", size: "icon", className: TASK_ICON_BUTTON })}>
+                  <span key={action} className={ROW_ICON_PLACEHOLDER_CLASS}>
                     <SkeletonCircle className="size-3.5" />
                   </span>
                 ))}
