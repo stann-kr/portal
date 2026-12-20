@@ -7,13 +7,14 @@
  */
 "use client";
 
-import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns, ROW_ICON_BUTTON_CLASS } from "./StudentTabLayout";
+import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns } from "./StudentTabLayout";
+import { RowIconAction } from "./RowActions";
 import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, CALENDAR_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -402,7 +403,8 @@ export function OverviewTab({
   const searchParams = useTabSearchParams();
   const overviewId = useId();
   const rowEditing = searchParams?.get("edit") === "1";
-  const rowIconClass = cn(ROW_ICON_BUTTON_CLASS, !rowEditing && "max-md:hidden");
+  // 휴대폰은 위쪽 막대 더 보기의 "레슨·커리큘럼 편집"(`?edit=1`)일 때만 행 아이콘을 보인다. 넓은 화면은 항상 보인다(C-05).
+  const rowIconClass = rowEditing ? undefined : "max-md:hidden";
   const [openedAt] = useState(() => Date.now());
   const [lateLessons, setLateLessons] = useState<ConnectedLesson[]>(NO_CONNECTED_LESSONS);
   const [subscriptionPending, loadSubscription] = useTransition();
@@ -553,17 +555,14 @@ export function OverviewTab({
                           />
                         );
                       })() : null}
-                      {l.connected ? null : <Button
-                        variant="ghost"
-                        size="icon"
+                      {l.connected ? null : <RowIconAction
+                        kind="delete"
                         onClick={(event) => lessonDeleteConfirm.request(event.currentTarget, l.id)}
                         disabled={isPending}
                         aria-expanded={lessonDeleteConfirm.value === l.id}
                         aria-label={`${lessonLabel} ${groupLesson ? "그룹레슨" : "레슨"} 삭제`}
-                        className={cn(rowIconClass, "text-destructive hover:text-destructive")}
-                      >
-                        <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>}
+                        className={rowIconClass}
+                      />}
                     </div>
                     {lessonDeleteConfirm.value === l.id ? (
                       <ConfirmPanel
@@ -632,28 +631,22 @@ export function OverviewTab({
                       <span className={cn("min-w-0 flex-1 break-words py-2 text-md md:text-body", m.isCompleted && "text-muted-foreground line-through")}>
                         {m.title}
                       </span>
-                      <Button
+                      <RowIconAction
+                        kind="edit"
                         id={`module-edit-trigger-${m.id}`}
-                        variant="ghost"
-                        size="icon"
                         onClick={() => setEditingModuleId(m.id)}
                         disabled={isPending}
                         aria-label={`${m.title} 모듈 수정`}
                         className={rowIconClass}
-                      >
-                        <Pencil className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
+                      />
+                      <RowIconAction
+                        kind="delete"
                         onClick={(event) => moduleDeleteConfirm.request(event.currentTarget, m.id)}
                         disabled={isPending}
                         aria-expanded={moduleDeleteConfirm.value === m.id}
                         aria-label={`${m.title} 모듈 삭제`}
-                        className={cn(rowIconClass, "text-destructive hover:text-destructive")}
-                      >
-                        <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                      </Button>
+                        className={rowIconClass}
+                      />
                     </div>
                     {moduleDeleteConfirm.value === m.id ? (
                       <ConfirmPanel
