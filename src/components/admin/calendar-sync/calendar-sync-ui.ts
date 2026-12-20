@@ -1,4 +1,6 @@
 import type { ExternalCalendarProvider } from "@/db/schema";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export const GOOGLE_CONNECT_HREF = "/api/calendar-connections/google/start";
 
@@ -14,8 +16,7 @@ export const CALENDAR_SYNC_MESSAGES = {
 } as const;
 
 // 캔버스 입력과 같은 높이·모서리·초점 선(AssignmentTaskForms의 select와 같은 값).
-export const SELECT_CLASS =
-  "h-11 w-full min-w-0 border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:text-ui";
+export const SELECT_CLASS = cn(FIELD_SURFACE_CLASS, "h-11 w-full min-w-0 px-3 text-base md:h-8 md:text-ui");
 /** 칸 이름: 한글 라벨(Jost 12px, 자간 0.04em). */
 export const FIELD_LABEL_CLASS = "label-ko text-muted-foreground";
 export const ACTION_BUTTON_CLASS = "h-11 text-body md:h-8 md:text-ui";

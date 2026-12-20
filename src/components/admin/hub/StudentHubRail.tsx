@@ -25,6 +25,7 @@ import {
 } from "@/lib/student-hub";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { cn } from "@/lib/utils";
+import { FIELD_BOX_CLASS, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 /** 허브 layout 안이면 true. 그 안의 로딩 화면은 목록을 다시 그리지 않는다(목록은 이미 옆에 있다). */
 const StudentHubRailContext = createContext(false);
@@ -58,8 +59,7 @@ function itemClass(active: boolean) {
 const SECTION_LABEL_CLASS = "label-ko px-2 pb-1 pt-3 text-muted-foreground";
 
 /** 찾기 칸: 패밀리룩 입력(채운 키 바탕 + 아래 2px 선, 모서리 0). */
-const SEARCH_CLASS =
-  "h-8 w-full min-w-0 border-0 border-b-2 border-input bg-muted pl-8 pr-2 text-ui text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:text-base!";
+const SEARCH_CLASS = cn(FIELD_SURFACE_CLASS, "h-8 w-full min-w-0 pl-8 pr-2 text-ui touch:min-h-11");
 
 /** 고른 뒤 다음 화면을 기다리는 동안 줄 끝에 회전 표시를 둔다. */
 function PendingMark() {
@@ -161,7 +161,7 @@ export function StudentHubRailSkeleton() {
     <aside aria-hidden="true" className={RAIL_CLASS} data-student-hub-rail="">
       <span className="flex flex-col gap-1 px-1 pb-2">
         <span className={"label-ko px-1 text-muted-foreground"}>학생 찾기</span>
-        <span className="h-8 border-b-2 border-input bg-muted touch:min-h-11" />
+        <span className={cn(FIELD_BOX_CLASS, "h-8 touch:min-h-11")} />
       </span>
       <span className={SECTION_LABEL_CLASS}><SkeletonText className="w-12" /></span>
       {[0, 1, 2, 3].map((index) => (

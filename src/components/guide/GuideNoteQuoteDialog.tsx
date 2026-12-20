@@ -22,6 +22,7 @@ import { buildGuideNoteQuoteHtml, describeGuideQuote, guideQuoteNoteTitle } from
 import { guideQuoteNoteHref, stashGuideQuote } from "@/lib/guide-note-quote-handoff";
 import type { CollectedGuideQuote } from "@/lib/guide-note-quote-selection";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** 처음 보이는 노트 수. 나머지는 "노트 더 보기". */
 const VISIBLE_NOTES = 5;
@@ -173,7 +174,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
       {isAdmin ? (
         <label htmlFor={`${fieldId}-space`} className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           학생
-          <select
+          <NativeSelect
             id={`${fieldId}-space`}
             value={destinations ? spaceValue(destinations.space) : requestedSpace ? spaceValue(requestedSpace) : ""}
             disabled={!destinations?.spaces || busy}
@@ -185,7 +186,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
               setShowAll(false);
               setOpenPage(true);
             }}
-            className="h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 md:h-9 md:rounded-md md:text-ui"
+            className="h-11 rounded-touch px-2.5 text-base disabled:opacity-60 md:h-9 md:rounded-md md:text-ui"
           >
             {destinations?.spaces ? (
               <>
@@ -199,7 +200,7 @@ function GuideNoteQuoteDialogBody({ draft, isAdmin, onClose }: { draft: GuideNot
             ) : (
               <option value="">불러오는 중…</option>
             )}
-          </select>
+          </NativeSelect>
         </label>
       ) : null}
 

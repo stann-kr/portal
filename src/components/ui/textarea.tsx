@@ -8,6 +8,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
   autoResize?: { minRows: number; maxRows: number };
@@ -48,8 +49,9 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           onInput?.(event);
         }}
         className={cn(
-          // Input과 같은 칸: 채운 바탕(키) + 아래 2px 선, 초점은 글자색 2px 링·2px 띄움, 틀린 칸은 호박색.
-          "flex w-full border-0 border-b-2 border-input bg-muted px-3 py-2 text-base leading-6 text-foreground transition-[border-color,background-color] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:bg-destructive-muted md:text-sm md:leading-5 touch:text-base! touch:leading-6!",
+          // Input과 같은 칸(FIELD_SURFACE_CLASS): 채운 바탕(키) + 아래 2px 선, 초점은 글자색 2px 링·2px 띄움, 틀린 칸은 호박색.
+          "flex w-full px-3 py-2 text-base leading-6 md:text-sm md:leading-5 touch:leading-6!",
+          FIELD_SURFACE_CLASS,
           autoResize ? "resize-none" : "resize-y",
           className,
         )}

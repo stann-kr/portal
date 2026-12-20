@@ -24,6 +24,7 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
 import { cn } from "@/lib/utils";
 import { readSoundCloudPlaylistSounds } from "./soundcloud-playlist-sounds";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export type ImportedDiggingTrack = Extract<ImportDiggingTracksResult, { ok: true }>["created"][number];
 
@@ -39,8 +40,7 @@ type SoundCloudState =
   | { status: "ready"; total: number; candidates: DiggingImportCandidate[] }
   | { status: "error" };
 
-const TEXTAREA_CLASS =
-  "w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:py-2 md:text-sm";
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-sm");
 const NOTE_CLASS = "text-ui text-secondary-foreground";
 const ACTION_CLASS = "md:h-9 md:rounded-md md:px-3.5 md:text-ui";
 

@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { addDiggingColumn, deleteDiggingColumn, moveDiggingColumn, updateDiggingColumn } from "@/lib/actions/digging";
 import type { DiggingColumnType } from "@/db/schema";
 import { DIGGING_COLUMNS_MAX_COUNT } from "@/lib/digging-contract";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const COLUMN_TYPE_LABELS: Record<DiggingColumnType, string> = {
   text: "텍스트",
@@ -309,19 +310,19 @@ export function ColumnManager({
               disabled={isPending}
             />
             <label htmlFor="digging-new-column-type" className="sr-only">새 컬럼 유형</label>
-            <select
+            <NativeSelect
               id="digging-new-column-type"
               value={newType}
               onChange={(e) => setNewType(e.target.value as DiggingColumnType)}
               disabled={isPending}
-              className="h-11 shrink-0 rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+              className="h-11 shrink-0 rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
             >
               {(Object.entries(COLUMN_TYPE_LABELS) as [DiggingColumnType, string][]).map(
                 ([v, l]) => (
                   <option key={v} value={v}>{l}</option>
                 ),
               )}
-            </select>
+            </NativeSelect>
           </div>
           {newType === "select" && (
             <div className="flex flex-col gap-1.5">

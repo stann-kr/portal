@@ -18,6 +18,7 @@ import { htmlToPlainText } from "@/lib/assignment-submission";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { ErrorText } from "@/components/ui/error-text";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export { formatMemoDate, shiftMemoDateKey };
 
@@ -113,7 +114,7 @@ export function DatedInstructorMemos({
               type="date"
               value={date}
               onChange={(event) => open(event.target.value)}
-              className="h-9 border-0 border-b-2 border-input bg-muted px-2 text-ui tabular-nums touch:h-11 touch:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:text-base")}
             />
           </label>
           <Button type="button" size="icon" variant="ghost" aria-label="다음 날" onClick={() => open(shiftMemoDateKey(date, 1))}>

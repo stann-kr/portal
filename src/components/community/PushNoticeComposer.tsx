@@ -12,6 +12,7 @@ import { PUSH_NOTICE_MAX_LENGTH } from "@/db/schema";
 import { listPushNoticeStudents, sendPushNotice } from "@/lib/actions/pushNotices";
 import { createCreationOperationId } from "@/lib/creation-operation";
 import { cn } from "@/lib/utils";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 const RECIPIENT_KEY =
   "group flex h-11 cursor-pointer items-center gap-2 bg-plate-key px-3.5 text-body text-secondary-foreground hover:bg-plate-key-hi has-[:checked]:bg-foreground has-[:checked]:font-medium has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 md:h-8 md:text-ui";
@@ -137,7 +138,7 @@ export function PushNoticeComposer({
               aria-describedby={error ? errorId : undefined}
               aria-invalid={length > PUSH_NOTICE_MAX_LENGTH || undefined}
               placeholder="예: 내일 레슨은 30분 늦게 7시 30분에 시작해요."
-              className="w-full resize-none rounded-lg border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-body text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+              className={cn(FIELD_SURFACE_CLASS, "w-full resize-none rounded-lg px-3 py-2.5 text-body")}
             />
             <p className={cn("self-end font-mono text-xs", length > PUSH_NOTICE_MAX_LENGTH ? "text-destructive" : "text-muted-foreground")}>
               {length}/{PUSH_NOTICE_MAX_LENGTH}

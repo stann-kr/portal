@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronUp, FileText, FilePlay, Play } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { getMyAssignments } from "@/lib/actions/assignments";
 import {
   getMyAssignmentTasks,
@@ -84,8 +84,7 @@ const HIGHLIGHT_MS = 1500;
 // ── 헬퍼 ─────────────────────────────────────────
 
 const ASSIGNMENT_LIST_HREF = STUDENT_LEGACY_REDIRECTS.assignments;
-const TEXTAREA_CLASS =
-  "min-h-32 w-full resize-y rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:fine-hover:text-body";
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "min-h-32 w-full resize-y rounded-touch px-3 py-2 text-base leading-6 md:rounded-md md:fine-hover:text-body");
 
 const TASK_STATUS_TONE: Record<AssignmentTaskStatus, PortalStatusTone> = {
   open: "neutral",

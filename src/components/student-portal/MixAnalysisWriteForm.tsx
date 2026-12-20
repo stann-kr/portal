@@ -14,7 +14,7 @@ import { X } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { VideoPlayer, type PlaybackPositionReader } from "@/components/player/VideoPlayer";
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { AnalysisFields } from "./AnalysisFields";
 import {
   submitAssignmentTask,
@@ -38,6 +38,7 @@ import {
 } from "@/lib/mix-analysis";
 import { AssignmentBrief } from "@/components/student-portal/AssignmentBrief";
 import { keepEnterFromSubmitting } from "@/components/community/empty-title-enter";
+import { cn } from "@/lib/utils";
 
 type Entry = { key: string; at: string; memo: string };
 type WriteDraft = { mediaUrl: string; analysis: MixAnalysisDraft };
@@ -318,7 +319,7 @@ export function MixAnalysisWriteForm({
                   onChange={(event) => updateEntry(entry.key, { memo: event.target.value })}
                   placeholder="이 구간에서 들린 것, 느낀 것"
                   disabled={disabled}
-                  className="min-h-11 w-full resize-none rounded-touch [field-sizing:content] border-0 border-b-2 border-input bg-muted px-3 py-2.5 text-base leading-[22px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 @min-[900px]:min-h-8 @min-[900px]:rounded-md @min-[900px]:px-2.5 @min-[900px]:py-1.5 @min-[900px]:text-body @min-[900px]:leading-5"
+                  className={cn(FIELD_SURFACE_CLASS, "min-h-11 w-full resize-none rounded-touch [field-sizing:content] px-3 py-2.5 text-base leading-[22px] @min-[900px]:min-h-8 @min-[900px]:rounded-md @min-[900px]:px-2.5 @min-[900px]:py-1.5 @min-[900px]:text-body @min-[900px]:leading-5")}
                 />
                 <button
                   type="button"

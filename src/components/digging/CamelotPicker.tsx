@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { OPEN_ESCAPE_LAYER } from "@/components/ui/escape-layer";
 
@@ -132,10 +133,10 @@ export function CamelotPicker({
         disabled={disabled}
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex w-full items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+          "flex w-full items-center text-left disabled:opacity-50",
           variant === "table"
-            ? "h-11 px-1 font-mono text-ui hover:bg-plate-hi"
-            : "h-11 rounded-touch border-0 border-b-2 border-input bg-muted px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm",
+            ? "h-11 px-1 font-mono text-ui hover:bg-plate-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            : cn(FIELD_SURFACE_CLASS, "h-11 rounded-touch px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"),
         )}
       >
         {value || <span className="font-sans text-muted-foreground">키 선택</span>}

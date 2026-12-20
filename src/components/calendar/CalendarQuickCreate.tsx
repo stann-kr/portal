@@ -31,6 +31,8 @@ import { formatDayLong } from "./calendar-dates";
 import { findStudentLessonGroup, LessonRecipientChoice, LessonRecipientSummary, memberGroupLessonTagFor } from "./LessonRecipientChoice";
 import { tagMemberGroupLesson } from "@/lib/group-lesson-items";
 import { LESSON_WITH_GROUP_FIELD } from "@/lib/lesson-group-rules";
+import { NativeSelect } from "@/components/ui/native-select";
+import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 export type QuickCreateStudentChoice = { id: string; label: string };
 /** 관리자 "전체 학생"에서 레슨 대상으로 고를 수 있는 그룹. 고르면 멤버마다 레슨이 하나씩 생긴다. */
@@ -316,7 +318,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
   const caption = [formatKstDateLabel(defaults.dateKey), defaults.spanLabel, options.canCreateLesson && !studentChoices ? options.spaceLabel : null]
     .filter(Boolean)
     .join(" · ");
-  const timeInput = "h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs";
+  const timeInput = cn(FIELD_SURFACE_CLASS, "h-11 w-full rounded-touch px-3 font-mono text-base md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs");
 
   const form = (
     <form
@@ -347,7 +349,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
       {studentChoices ? (
         <label htmlFor={studentSelectId} className="flex flex-col gap-1.5 text-ui text-secondary-foreground md:flex-row md:items-center md:justify-between md:text-xs md:text-muted-foreground">
           {groupChoices.length > 0 ? "대상" : "학생"}
-          <select
+          <NativeSelect
             ref={studentSelectRef}
             id={studentSelectId}
             value={chosenStudentId}
@@ -358,7 +360,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             required
             aria-required="true"
             aria-invalid={error !== null && !target ? true : undefined}
-            className="h-11 w-full rounded-touch border-0 border-b-2 border-input bg-muted px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs"
+            className="h-11 w-full rounded-touch px-3 text-base md:fine-hover:h-[30px] md:w-[150px] md:rounded-md md:px-2 md:fine-hover:text-xs"
           >
             <option value="">{groupChoices.length > 0 ? "대상 고르기" : "학생 고르기"}</option>
             {groupChoices.length > 0 ? (
@@ -377,7 +379,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             ) : studentChoices.map((student) => (
               <option key={student.id} value={student.id}>{student.label}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       ) : null}
       {chosenGroup ? <p className="text-xs text-muted-foreground">{groupLessonNotice(chosenGroup)}</p> : null}
@@ -438,7 +440,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           maxLength={maxTitle}
           placeholder={kind === "note" ? "새 노트 제목" : "일정 제목"}
           aria-label={kind === "note" ? "노트 제목" : "일정 제목"}
-          className="h-[52px] w-full border-0 border-b-2 border-input bg-muted px-3 text-xl font-semibold text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-9 md:px-2.5 md:fine-hover:text-md"
+          className={cn(FIELD_SURFACE_CLASS, "h-[52px] w-full px-3 text-xl font-semibold touch:text-xl! md:fine-hover:h-9 md:px-2.5 md:fine-hover:text-md")}
         />
       ) : null}
 

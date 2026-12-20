@@ -134,6 +134,7 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 |---|---|
 | `Button` | variant, size, focus, disabled, active feedback |
 | `Input` | label과 조합되는 입력 surface, focus, disabled |
+| `FIELD_SURFACE_CLASS`·`FIELD_BOX_CLASS`·`Textarea`·`NativeSelect` | 입력 표면(채운 바탕 + 아래 2px 선)·초점 링·날짜 :focus 보정·터치 16px·틀린 칸 표시의 단일 정의(`ui/input.tsx`). 다른 칸은 크기만 `cn`으로 더하고 표면 문자열을 다시 쓰지 않는다(check:ui) |
 | `AppSidebar`·`MobileTopBar` | 240px↔64px 아이콘 레일 접기가 되는 사이드바(`portal-nav-rail`, `RailTooltip`), 좁은 화면 52px 위쪽 막대(주소 기본값 `resolveMobileTopBar`, 화면이 제목·뒤로·행동을 덮어쓰고 `action: null`로 숨김)와 280px 메뉴 서랍 |
 | `PanelToggle`·`LessonToolsButton` | 왼쪽 메뉴(`메뉴 접기`/`메뉴 펼치기`)와 오른쪽 수업 도구(`수업 도구 접기`)의 공통 토글 버튼(`KEY_GHOST_CLASS`, `aria-expanded`·`aria-controls`), 노트 머리줄 상시 `수업 도구` 키(잠금 아이콘, 접힘 시 `타이머 실행 중`·`메모 저장 실패`만 표시) |
 | `PortalShell` | 역할별 section 상태, URL·section별 스크롤 복원, viewport 안의 공통 content frame |

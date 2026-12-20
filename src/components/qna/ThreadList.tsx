@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { formatKstMonthDay } from "@/lib/kst-format";
 import { QnaStatusLabel } from "./qna-display";
 import { setQnaListFilter } from "./qna-list-filter";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Thread = {
   id: string;
@@ -157,19 +158,19 @@ export function ThreadList({
     <label className="flex min-w-0 items-center gap-2 text-ui text-muted-foreground max-md:w-full">
       학생
       <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
-        <select
+        <NativeSelect
           // 서버가 다른 학생으로 다시 그리면 그 값으로 맞춘다.
           key={studentFilter.selected ?? ""}
           defaultValue={studentFilter.selected ?? ""}
           onChange={(event) => router.push(buildQnaStudentHref(listHref, event.target.value || null))}
-          className="h-11 w-full min-w-0 appearance-none rounded-touch border-0 border-b-2 border-input bg-muted pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+          className="h-11 w-full min-w-0 appearance-none rounded-touch pl-3 pr-8 text-base md:fine-hover:h-8 md:max-w-48 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {pending ? <option value="pending" disabled>불러오는 중</option> : null}
           {studentFilter.options.map((option) => (
             <option key={option.id} value={option.id}>{option.label}</option>
           ))}
-        </select>
+        </NativeSelect>
         <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
       </span>
     </label>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import type { CalendarEventType } from "@/db/schema";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +128,7 @@ export function CalendarEventFields({
           maxLength={2000}
           placeholder="추가 메모..."
           disabled={disabled}
-          className="min-h-16 w-full resize-none rounded-touch border-0 border-b-2 border-input bg-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:rounded-md md:text-body"
+          className={cn(FIELD_SURFACE_CLASS, "min-h-16 w-full resize-none rounded-touch px-3 py-2 text-base md:rounded-md md:text-body")}
         />
       </label>
     </>

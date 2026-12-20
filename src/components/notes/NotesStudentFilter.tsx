@@ -9,6 +9,7 @@ import { useEffect, useState, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { serializeAdminListFilterCookie, type AdminListFilterKey } from "@/lib/admin-list-filter-memory";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function rememberStudent(key: AdminListFilterKey | undefined, studentId: string | null) {
   if (!key) return;
@@ -45,7 +46,7 @@ export function NotesStudentFilter({
     <label className="flex min-w-0 items-center gap-2 text-ui text-muted-foreground max-md:w-full">
       학생
       <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
-        <select
+        <NativeSelect
           id={filterId}
           value={pending ? "pending" : value}
           onChange={(event) => {
@@ -58,14 +59,14 @@ export function NotesStudentFilter({
             const search = params.toString();
             router.push(search ? `${action}?${search}` : action);
           }}
-          className="h-11 w-full min-w-0 appearance-none border-0 border-b-2 border-input bg-muted pl-3 pr-8 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+          className="h-11 w-full min-w-0 appearance-none pl-3 pr-8 text-base md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {pending ? <option value="pending" disabled>불러오는 중</option> : null}
           {students.map((student) => (
             <option key={student.id} value={student.id}>{student.label}</option>
           ))}
-        </select>
+        </NativeSelect>
         <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
       </span>
     </label>
