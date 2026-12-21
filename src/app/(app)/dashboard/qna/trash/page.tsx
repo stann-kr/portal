@@ -16,9 +16,9 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { getRequestNow } from "@/lib/request-time";
 import { ADMIN_TRASHED_BADGE, adminTrashedState } from "@/lib/trash-restore";
 
-export const metadata = { title: "Q&A 휴지통" };
+export const metadata = { title: "1:1 질문 휴지통" };
 
-/** Q&A 휴지통. 노트 휴지통(NotesTrash 보드)과 같은 틀이다. */
+/** 1:1 질문 휴지통. 노트 휴지통(NotesTrash 보드)과 같은 틀이다. */
 export default async function QnaTrashPage({ searchParams }: {
   searchParams: Promise<{ returnTo?: string }>;
 }) {
@@ -36,7 +36,7 @@ export default async function QnaTrashPage({ searchParams }: {
       {threads.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
       ) : (
-        <RecordList label="휴지통의 Q&A">
+        <RecordList label="휴지통의 1:1 질문">
           {threads.map((thread) => {
             const expired = Boolean(
               thread.purgeEligibleAt && thread.purgeEligibleAt.getTime() <= now,
@@ -76,7 +76,7 @@ export default async function QnaTrashPage({ searchParams }: {
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/dashboard/qna/trash"}
-      title="Q&A 휴지통" skeleton="qna-trash" readAt={now} params={query}>
+      title="1:1 질문 휴지통" skeleton="qna-trash" readAt={now} params={query}>
       {body}
     </WorkPage>
   );

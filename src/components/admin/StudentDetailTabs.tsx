@@ -1,6 +1,6 @@
 /**
  * @file src/components/admin/StudentDetailTabs.tsx
- * @description 학생 상세 탭(AdminStudentDetail 보드): 개요 · 노트 · 과제 · 디깅 · Q&A 한 줄. 하위 탭은 두지 않는다(2026-12-17 사용자 결정).
+ * @description 학생 상세 탭(AdminStudentDetail 보드): 개요 · 노트 · 과제 · 디깅 · 1:1 질문 한 줄. 하위 탭은 두지 않는다(2026-12-17 사용자 결정).
  * 개요·과제·디깅·Q&A는 `?tab=`, 노트는 학생 스페이스 노트 화면(검색·표/목록)이 canonical이다.
  */
 import { LayoutLink } from "@/components/ui/layout-link";
@@ -18,7 +18,7 @@ const TABS: { key: StudentDetailTab; label: string }[] = [
   { key: "notes", label: "노트" },
   { key: "assignments", label: "과제" },
   { key: "digging", label: "디깅" },
-  { key: "qna", label: "Q&A" },
+  { key: "qna", label: "1:1 질문" },
 ];
 
 export function buildAdminStudentNotesHref(studentId: string): string {

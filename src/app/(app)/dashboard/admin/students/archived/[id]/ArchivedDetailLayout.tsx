@@ -11,7 +11,7 @@ import { ArchivedNotice } from "./ArchivedStudentBanner";
 export const TABS: { key: ArchivedRecordTab; label: string; empty: string }[] = [
   { key: "notes", label: "노트", empty: "노트가 없습니다." },
   { key: "assignments", label: "과제", empty: "제출한 과제가 없습니다." },
-  { key: "qna", label: "Q&A", empty: "질문이 없습니다." },
+  { key: "qna", label: "1:1 질문", empty: "질문이 없습니다." },
   { key: "digging", label: "디깅", empty: "디깅 기록이 없습니다." },
 ];
 
