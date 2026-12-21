@@ -23,9 +23,12 @@ import { cn } from "@/lib/utils";
 export function ExternalCalendarConnection({
   connection,
   onChanged,
+  autoFocus = false,
   className,
 }: {
   connection: ExternalCalendarConnectionSummary;
+  /** 대화상자 안에서는 상태를 읽은 뒤 나타나므로 주소 입력칸으로 초점을 옮긴다. */
+  autoFocus?: boolean;
   /** 연결·해제가 끝난 뒤(화면 새로 고침과 함께) 부르는 쪽이 상태를 다시 읽는다. */
   onChanged?: () => void;
   className?: string;
@@ -60,7 +63,7 @@ export function ExternalCalendarConnection({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <p id={helpId} className="text-ui text-secondary-foreground">
-        레슨 일정이 있는 Google 캘린더의 iCal 주소(공개 또는 비공개)나 iCloud 공개 캘린더 주소를 붙여 넣으면 포탈 캘린더에 함께 보입니다. 읽기 전용이며, 비공개 주소는 암호화해 저장하고 다시 보여 주지 않습니다.
+        레슨 일정이 있는 Google 캘린더의 iCal 주소(공개 또는 비공개)나 iCloud 공개 캘린더 주소를 붙여 넣으세요. 읽기 전용이며, 비공개 주소는 암호화해 저장하고 다시 보여 주지 않습니다.
       </p>
 
       {connection.connected ? (
@@ -100,7 +103,7 @@ export function ExternalCalendarConnection({
       <form action={formAction} className="flex gap-2" aria-describedby={helpId} aria-busy={pending}>
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor={urlId}>레슨 캘린더 주소</label>
-          <Input id={urlId} name="url" type="url" required aria-required="true" disabled={pending} value={url} onChange={(event) => setUrl(event.target.value)} aria-invalid={Boolean(state.error) && !pending} aria-describedby={state.error ? `${helpId} ${errorId}` : helpId} placeholder="https://…/basic.ics" className="font-mono md:text-xs" />
+          <Input id={urlId} autoFocus={autoFocus} name="url" type="url" required aria-required="true" disabled={pending} value={url} onChange={(event) => setUrl(event.target.value)} aria-invalid={Boolean(state.error) && !pending} aria-describedby={state.error ? `${helpId} ${errorId}` : helpId} placeholder="https://…/basic.ics" className="font-mono md:text-xs" />
         </div>
         <Button type="submit" className="h-11 shrink-0 rounded-touch px-3.5 md:h-9 md:rounded-md" disabled={pending}>
           {pending ? "확인 중" : connection.connected ? "교체" : "연결"}
@@ -161,6 +164,8 @@ export function ExternalCalendarDialog({
             key={`${current.connected}:${current.provider ?? "NONE"}`}
             connection={current}
             onChanged={connection ? undefined : load}
+            // 상태를 읽은 뒤 나타나는 form만 입력칸으로 초점을 옮긴다. 처음부터 있으면 대화상자가 첫 칸에 초점을 두고 닫을 때 연 키로 돌려준다.
+            autoFocus={!connection}
           />
         ) : loaded.kind === "error" ? (
           <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2.5 text-ui text-destructive">
@@ -169,7 +174,7 @@ export function ExternalCalendarDialog({
         ) : (
           <p role="status" className="text-ui text-muted-foreground">연결 상태를 확인하는 중입니다.</p>
         )}
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" className="h-11 flex-auto rounded-touch text-body md:h-8 md:flex-none md:rounded-md md:text-ui">
               닫기
@@ -193,7 +198,7 @@ export function ExternalCalendarNotice({
 }) {
   const dialogRef = useRef<AccountDialogHandle>(null);
   return (
-    <div className={cn("flex min-h-11 items-center justify-between gap-3 text-xs text-muted-foreground", className)}>
+    <div className={cn("flex min-h-11 flex-wrap items-center gap-x-1 text-xs text-muted-foreground", className)}>
       <p className="flex min-w-0 items-center gap-2">
         <CalendarSync className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
         {connection.connected

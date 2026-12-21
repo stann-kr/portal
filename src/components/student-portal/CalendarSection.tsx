@@ -529,7 +529,7 @@ export function CalendarSection({
               {workspaceRole === "student" && externalCalendarConnection ? (
                 <ExternalCalendarNotice
                   connection={externalCalendarConnection}
-                  className="mx-5 mt-4 md:mx-auto md:mt-0 md:w-full md:max-w-[640px]"
+                  className="mx-5 mt-2 md:mx-0 md:mt-0"
                 />
               ) : null}
             </>

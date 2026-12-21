@@ -813,6 +813,8 @@ test("캘린더 아래 레슨 캘린더 안내는 연결 전 한 줄과 연결 �
   assert.match(dialog?.textContent ?? "", /레슨 캘린더 가져오기/u);
   assert.ok(dialog?.contains(browser.document.activeElement), "대화상자로 초점을 옮긴다");
   assert.ok(dialog?.querySelector('input[name="url"]'), "주소 입력은 대화상자 안에 있다");
+  await escape();
+  assert.equal(browser.document.activeElement, button("레슨 캘린더 연결"), "닫으면 연 키로 초점을 돌려준다");
 });
 
 test("학생 상세 레슨 행은 그 날짜 노트가 있으면 노트 열기, 없으면 날짜를 채운 새 노트로 간다", async (context) => {
