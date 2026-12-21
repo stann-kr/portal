@@ -22,6 +22,10 @@ const NON_WORK_ROUTES = {
   "/login": "인증",
   "/lesson": "공개 레슨 안내",
   "/privacy": "공개 개인정보 안내",
+  "/community/surveys": "커뮤니티 설문 목록(작업 탭 밖)",
+  "/community/surveys/new": "관리자 설문 만들기(작업 탭 밖)",
+  "/community/surveys/[surveyId]": "설문 결과·응답(작업 탭 밖)",
+  "/community/surveys/[surveyId]/edit": "관리자 설문 고치기(작업 탭 밖)",
 } as const;
 
 function pages(dir: string, prefix = ""): string[] {
