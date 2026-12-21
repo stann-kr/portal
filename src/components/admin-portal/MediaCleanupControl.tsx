@@ -38,9 +38,9 @@ export function MediaCleanupControl({ inactive = false }: { inactive?: boolean }
   return (
     <section aria-labelledby="media-cleanup-heading" className={OPERATION_ROW_CLASS}>
       <div className={OPERATION_TEXT_CLASS}>
-        <h2 id="media-cleanup-heading" className={OPERATION_TITLE_CLASS}>
+        <h3 id="media-cleanup-heading" className={OPERATION_TITLE_CLASS}>
           미디어 저장소 정리
-        </h2>
+        </h3>
         <p id={descriptionId} className={OPERATION_DESCRIPTION_CLASS}>
           만료된 미제출 파일과 실패한 삭제 작업을 최대 10건씩 정리합니다.
         </p>
