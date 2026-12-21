@@ -12,6 +12,7 @@ import { createDbContext, type DrizzleDb } from "@/db/client";
 import {
   calendarConnections,
   calendarMappings,
+  externalCalendarSubscriptions,
   lessonGroups,
   profiles,
   type CalendarConnectionStatus,
@@ -290,6 +291,93 @@ export async function getCalendarSyncOverview(): Promise<CalendarSyncOverview> {
   };
 }
 
+/** 학생 한 명 또는 그룹 하나에 대한 캘린더 동기화 상태: 관리자 연결 계정마다 이 대상의 매핑(없으면 null). */
+export type CalendarSyncTargetState = {
+  availability: CalendarSyncAvailability;
+  connections: {
+    id: string;
+    provider: ExternalCalendarProvider;
+    accountLabel: string;
+    status: CalendarConnectionStatus;
+    mapping: Pick<CalendarMappingSummary, "id" | "remoteCalendarName" | "lastSyncedAt" | "lastError"> | null;
+  }[];
+  /** 학생 대상일 때만: 학생이 붙인 레슨 캘린더(iCal 읽기 전용)의 제공자. 연결 전이면 null. */
+  lessonCalendarProvider?: ExternalCalendarProvider | null;
+};
+
+export type CalendarSyncTarget = { kind: "student" | "group"; id: string };
+
+/**
+ * 학생 상세 개요 "캘린더" 구역과 그룹 관리 창이 읽는 대상 하나의 동기화 상태(IA-01).
+ * 관리자만, 대상은 수강 중인 학생 또는 해제되지 않고 수강 중 멤버가 둘 이상인 그룹만 받는다(saveCalendarMapping과 같은 기준).
+ * 대상이 없으면 null.
+ */
+export async function getCalendarSyncTargetState(target: CalendarSyncTarget): Promise<CalendarSyncTargetState | null> {
+  const session = await requireAdmin();
+  const db = readDb();
+  const id = typeof target?.id === "string" ? target.id : "";
+  if (!id) return null;
+  if (target.kind === "student") {
+    try {
+      await requireStudentTarget(id);
+    } catch {
+      return null;
+    }
+  } else if (target.kind === "group") {
+    const [group] = await db.select({ id: lessonGroups.id }).from(lessonGroups).where(and(eq(lessonGroups.id, id), isNull(lessonGroups.dissolvedAt))).limit(1);
+    if (!group || (await readLessonGroupMemberIds(createDbContext(), id)).length < 2) return null;
+  } else {
+    return null;
+  }
+  const [connectionRows, mappingRows, subscription] = await Promise.all([
+    db
+      .select({
+        id: calendarConnections.id,
+        provider: calendarConnections.provider,
+        accountLabel: calendarConnections.accountLabel,
+        status: calendarConnections.status,
+      })
+      .from(calendarConnections)
+      .where(eq(calendarConnections.ownerId, session.user.id))
+      .orderBy(asc(calendarConnections.provider)),
+    db
+      .select({
+        id: calendarMappings.id,
+        connectionId: calendarMappings.connectionId,
+        remoteCalendarName: calendarMappings.remoteCalendarName,
+        lastSyncedAt: calendarMappings.lastSyncedAt,
+        lastError: calendarMappings.lastError,
+      })
+      .from(calendarMappings)
+      .innerJoin(calendarConnections, eq(calendarConnections.id, calendarMappings.connectionId))
+      .where(and(
+        eq(calendarConnections.ownerId, session.user.id),
+        target.kind === "student" ? eq(calendarMappings.studentId, id) : eq(calendarMappings.groupId, id),
+      )),
+    target.kind === "student"
+      ? db
+        .select({ provider: externalCalendarSubscriptions.provider })
+        .from(externalCalendarSubscriptions)
+        .where(eq(externalCalendarSubscriptions.studentId, id))
+        .limit(1)
+        .then(([row]) => row?.provider ?? null)
+      : Promise.resolve(undefined),
+  ]);
+  return {
+    availability: { encryptionConfigured: isCalendarEncryptionConfigured(), googleConfigured: isGoogleConfigured() },
+    connections: connectionRows.map((connection) => {
+      const mapping = mappingRows.find((row) => row.connectionId === connection.id);
+      return {
+        ...connection,
+        mapping: mapping
+          ? { id: mapping.id, remoteCalendarName: mapping.remoteCalendarName, lastSyncedAt: iso(mapping.lastSyncedAt), lastError: mapping.lastError }
+          : null,
+      };
+    }),
+    ...(subscription === undefined ? {} : { lessonCalendarProvider: subscription }),
+  };
+}
+
 /** 연결 계정에서 고를 수 있는 캘린더 목록. */
 export async function listRemoteCalendars(
   connectionId: string,
@@ -345,7 +433,7 @@ export async function connectICloudCalendar(
     return { error: error instanceof CalendarSyncConfigError ? error.message : MESSAGES.iCloudFailed };
   }
   revalidatePath(SETTINGS_PATH);
-  return { success: "iCloud 계정을 연결했습니다. 학생마다 캘린더를 지정해 주세요." };
+  return { success: "iCloud 계정을 연결했습니다. 학생 상세 개요의 캘린더 구역에서 학생마다 캘린더를 정해 주세요." };
 }
 
 // Google 연결 완료는 공개 server action이 아니다. OAuth callback route만 `@/lib/calendar-sync/google-connection`을 부른다.

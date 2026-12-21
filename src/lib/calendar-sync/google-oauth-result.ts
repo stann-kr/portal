@@ -55,5 +55,5 @@ export function parseGoogleOAuthResult(
 }
 
 export function googleOAuthResultMessage(result: GoogleOAuthResult): string {
-  return result.kind === "connected" ? "Google 캘린더 계정을 연결했습니다. 학생별로 동기화할 캘린더를 골라 주세요." : ERROR_MESSAGES[result.code];
+  return result.kind === "connected" ? "Google 캘린더 계정을 연결했습니다. 학생 상세 개요의 캘린더 구역에서 학생마다 캘린더를 정해 주세요." : ERROR_MESSAGES[result.code];
 }

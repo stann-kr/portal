@@ -4,10 +4,11 @@
  * 다른 그룹에 있는 학생은 고를 수 없고 그 그룹 이름이 함께 보인다. 서버 action이 같은 규칙을 다시 확인한다.
  * "그룹 해제"는 창 안에 확인을 펼친 뒤 실행하고, 저장·해제 결과는 학생 목록 위 한 줄로 알린다(캔버스 UxReview1120Lessons ⑦).
  * 한두 칸짜리 짧은 form이라 로컬 초안·이탈 보호 대상이 아니다(2026-11-13 사용자 결정).
+ * 관리할 때는 창 아래에 이 그룹의 캘린더 동기화(Google·iCloud 그룹 캘린더) 줄을 둔다(IA-01). 그룹 form과 따로 바로 저장된다.
  */
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Trash2 } from "lucide-react";
@@ -26,6 +27,7 @@ import { withObjectParticle } from "@/lib/korean-particle";
 import { deleteLessonGroupAction, saveLessonGroupAction } from "@/lib/actions/lessonGroups";
 import { groupTrashHref, LESSON_GROUP_MIN_MEMBERS, LESSON_GROUP_NAME_MAX, type LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { ErrorText } from "@/components/ui/error-text";
+import { CalendarSyncTargetPanel } from "@/components/admin/calendar-sync/CalendarSyncTargetPanel";
 
 export type LessonGroupStudentChoice = { id: string; label: string };
 
@@ -56,6 +58,7 @@ export function LessonGroupDialog({
   const [isPending, startTransition] = useTransition();
   const dissolveConfirm = useConfirmAction();
   const dissolved = useRef(false);
+  const calendarHeadingId = useId();
 
   // 열 때마다 대상 그룹 값으로 새로 채운다. 이전 값과 렌더 중에 비교해 바로 맞춘다.
   const [resetSource, setResetSource] = useState({ open, groupId: group?.id ?? null });
@@ -230,6 +233,15 @@ export function LessonGroupDialog({
             </div>
           ) : null}
         </form>
+        {group ? (
+          <section aria-labelledby={calendarHeadingId} className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-0.5">
+              <h3 id={calendarHeadingId} className="label-ko text-muted-foreground">그룹 캘린더 동기화</h3>
+              <p className="text-ui text-muted-foreground md:text-xs">멤버 모두 같은 시각인 그룹레슨을 Google·iCloud 캘린더 하나와 양쪽으로 맞춥니다.</p>
+            </div>
+            <CalendarSyncTargetPanel key={group.id} target={{ kind: "group", id: group.id }} targetName={group.name} />
+          </section>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

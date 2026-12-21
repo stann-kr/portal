@@ -197,14 +197,14 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   await act(async () => groupDelete.click());
   await settle();
   assert.match(rows[0].textContent ?? "", /그룹레슨을 삭제할까요\? 김학생 · 이학생 모두의 일정과 구독 캘린더에서 사라집니다\./u);
-  await press("레슨 추가");
+  await press("레슨 예약");
   const withGroup = browser.document.querySelector('input[name="withGroup"]');
   assert.ok(withGroup instanceof browser.HTMLInputElement);
   assert.equal(withGroup.checked, false);
   assert.equal(withGroup.closest("label")?.textContent, "화요일반 이학생에게도 같은 시각 레슨 추가");
   await act(async () => withGroup.click());
   await fill("scheduledAt", "2026-12-02T19:00");
-  await press("추가");
+  await press("예약");
   assert.deepEqual(requests.at(-1), { studentId: "student-1", scheduledAt: "2026-12-02T19:00", withGroup: "1" });
   assert.equal(withGroup.checked, false, "추가한 뒤에는 기본(이 학생만)으로 돌아간다");
 });
@@ -877,8 +877,8 @@ test("admin schedule opens 전체 학생 by default with student chips, an all-n
   assert.deepEqual(allLoads, [], "서버가 읽은 기간 안이면 다시 읽지 않는다");
   const chips = [...browser.document.querySelectorAll(".fc [data-student-chip]")].map((chip) => chip.textContent);
   assert.deepEqual(chips.sort(), ["민지", "준호"], "달력 항목마다 학생 이름 칩이 붙는다");
-  const notesLink = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기 →");
-  assert.equal(notesLink?.getAttribute("href"), "/dashboard/admin/notes");
+  // 전체 노트는 사이드바 "노트"와 … 메뉴가 맡는다. 일정 머리에 같은 링크를 또 두지 않는다(IA-08).
+  assert.equal([...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기 →"), undefined);
   assert.match(browser.document.body.textContent ?? "", /외부 캘린더 제외/u);
 
   // 레슨 예약은 학생을 먼저 고른다. 고르지 않으면 저장하지 않는다.

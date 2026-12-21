@@ -258,6 +258,11 @@ mock.module("@/lib/actions/session", { namedExports: {
 } });
 mock.module("@/lib/actions/calendarSync", { namedExports: {
   syncAndGetExternalItems: async () => ({ items: [], localChanged: false }),
+  getCalendarSyncTargetState: (...args: Parameters<typeof portalMocks.calendarSyncTarget>) => portalMocks.calendarSyncTarget(...args),
+  listRemoteCalendars: async () => ({ calendars: [{ id: "cal-1", name: "레슨", readOnly: false }] }),
+  saveCalendarMapping: (...args: Parameters<typeof portalMocks.saveCalendarMapping>) => portalMocks.saveCalendarMapping(...args),
+  removeCalendarMapping: async () => ({ success: "해제했습니다." }),
+  syncCalendarMappingNow: async () => ({ success: "동기화를 마쳤습니다." }),
 } });
 mock.module("@/lib/actions/unifiedItems", { namedExports: {
   getUnifiedItemsForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendar>) => portalMocks.loadStudentCalendar(...args),
@@ -362,6 +367,8 @@ export const portalMocks: {
   inviteStatus: typeof import("@/lib/actions/invite").getInviteStatus;
   completeInviteAction: typeof import("@/lib/actions/invite").completeInvite;
   issueFeedUrl: typeof import("@/lib/actions/calendarFeed").issueStudentCalendarFeedUrl;
+  calendarSyncTarget: typeof import("@/lib/actions/calendarSync").getCalendarSyncTargetState;
+  saveCalendarMapping: typeof import("@/lib/actions/calendarSync").saveCalendarMapping;
   guideAccessActions: typeof guideAccessDefaults;
   connectCalendar: typeof import("@/lib/actions/externalCalendars").connectExternalCalendar;
   saveInstructorMemoMock: SaveInstructorMemoAction;
@@ -420,6 +427,8 @@ export const portalMocks: {
   inviteStatus: async () => ({ status: "invalid" }),
   completeInviteAction: async () => ({ success: true }),
   issueFeedUrl: async () => "/api/calendar/feed?token=test",
+  calendarSyncTarget: async () => ({ availability: { encryptionConfigured: true, googleConfigured: true }, connections: [], lessonCalendarProvider: null }),
+  saveCalendarMapping: async () => ({ success: "캘린더를 연결하고 첫 동기화를 마쳤습니다." }),
   guideAccessActions: { ...guideAccessDefaults },
   connectCalendar: async () => ({}),
   saveInstructorMemoMock: async (_scope, input) => ({

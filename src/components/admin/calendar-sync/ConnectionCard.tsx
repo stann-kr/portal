@@ -15,8 +15,9 @@ import {
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackDescribedBy } from "./FeedbackMessages";
-import { MappingForm, type MappingTargetOptions } from "./MappingForm";
-import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, PROVIDER_LABEL } from "./calendar-sync-ui";
+import Link from "next/link";
+import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
+import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, PROVIDER_LABEL, studentCalendarAnchorId } from "./calendar-sync-ui";
 import { ErrorText } from "@/components/ui/error-text";
 
 type Feedback = { tone: "error" | "success"; text: string } | null;
@@ -26,14 +27,15 @@ function toFeedback(result: CalendarSyncFormState): Feedback {
   return result.success ? { tone: "success", text: result.success } : null;
 }
 
-/** 연결 계정 한 개: 상태·오류, 학생·그룹 캘린더 매핑 목록·추가, 연결 해제. */
+/**
+ * 연결 계정 한 개: 상태·오류, 학생·그룹 캘린더 매핑 목록(학생 이름은 학생 상세로 가는 링크), 연결 해제.
+ * 매핑 추가는 학생 상세 개요 "캘린더" 구역과 그룹 관리 창에서 한다(IA-01).
+ */
 export function ConnectionCard({
   connection,
-  targets,
   googleReconnectEnabled,
 }: {
   connection: CalendarConnectionSummary;
-  targets: MappingTargetOptions;
   googleReconnectEnabled: boolean;
 }) {
   const refresh = useTabRefresh();
@@ -46,15 +48,6 @@ export function ConnectionCard({
   const removeConfirm = useConfirmAction<string>();
   const needsReauth = connection.status === "NEEDS_REAUTH";
   const providerLabel = PROVIDER_LABEL[connection.provider];
-  const mappedStudentIds = new Set(connection.mappings.flatMap((mapping) => (mapping.studentId ? [mapping.studentId] : [])));
-  const mappedGroupIds = new Set(connection.mappings.flatMap((mapping) => (mapping.groupId ? [mapping.groupId] : [])));
-  const availableTargets: MappingTargetOptions = {
-    students: targets.students.filter((student) => !mappedStudentIds.has(student.id)),
-    groups: targets.groups.filter((group) => !mappedGroupIds.has(group.id)),
-  };
-  const allTargetsMapped =
-    targets.students.length > 0 && availableTargets.students.length === 0 && availableTargets.groups.length === 0;
-
   function run(key: string, action: () => Promise<CalendarSyncFormState>) {
     setPendingAction(key);
     startTransition(async () => {
@@ -105,8 +98,11 @@ export function ConnectionCard({
 
       <div className="flex flex-col gap-2">
         <h4 className="label-ko text-muted-foreground">학생·그룹 캘린더</h4>
+        <p className="text-ui text-secondary-foreground md:text-xs">
+          새 캘린더는 학생 상세 개요의 &ldquo;캘린더&rdquo; 구역이나 학생 목록의 그룹 관리 창에서 연결합니다.
+        </p>
         {connection.mappings.length === 0 ? (
-          <p className="text-ui text-muted-foreground">아직 동기화할 학생·그룹 캘린더를 정하지 않았습니다.</p>
+          <p className="text-ui text-muted-foreground">아직 이 계정의 캘린더를 정한 학생·그룹이 없습니다.</p>
         ) : (
           <ul className="flex flex-col" aria-label={`${connection.accountLabel} 학생·그룹 캘린더 매핑`}>
             {connection.mappings.map((mapping) => (
@@ -125,14 +121,6 @@ export function ConnectionCard({
           </ul>
         )}
       </div>
-
-      {needsReauth ? null : (
-        <MappingForm
-          connectionId={connection.id}
-          targets={availableTargets}
-          allTargetsMapped={allTargetsMapped}
-        />
-      )}
 
       <FeedbackMessages
         id={statusId}
@@ -197,7 +185,16 @@ function MappingRow({
     <li className="flex flex-col gap-2 bg-background px-3.5 py-3 even:bg-row md:flex-row md:flex-wrap md:items-center md:gap-4">
       <div className="flex min-w-0 flex-col gap-0.5 md:flex-[1_1_320px]">
         <p className="text-body text-foreground md:text-ui">
-          <span className="font-medium">{label}</span>
+          {isGroup || !mapping.studentId ? (
+            <span className="font-medium">{label}</span>
+          ) : (
+            <Link
+              href={`${buildAdminStudentDetailHref(mapping.studentId, "overview")}#${studentCalendarAnchorId(mapping.studentId)}`}
+              className="font-medium underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {label}
+            </Link>
+          )}
           <span className="text-muted-foreground"> · </span>
           <span className="break-all">{mapping.remoteCalendarName}</span>
         </p>

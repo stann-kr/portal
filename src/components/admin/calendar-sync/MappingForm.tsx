@@ -22,35 +22,32 @@ type CalendarList =
 
 const READ_ONLY_SUFFIX = " (읽기 전용이라 선택할 수 없음)";
 
-export type MappingTargetOptions = {
-  students: { id: string; name: string }[];
-  groups: { id: string; name: string; memberNames: string[] }[];
-};
-
 /**
- * 연결 계정의 원격 캘린더 하나를 학생 한 명 또는 레슨 그룹 하나에 정한다(그룹은 2026-11-16 사용자 결정).
+ * 연결 계정의 원격 캘린더 하나를 정해진 대상(학생 한 명 또는 레슨 그룹 하나)에 잇는다(IA-01: 학생 상세 개요 "캘린더" 구역과
+ * 그룹 관리 창이 대상을 고정해 연다. 대상 검증은 saveCalendarMapping이 그대로 한다).
  * 캘린더 목록은 관리자가 요청할 때만 불러온다.
  * 입력값은 컴포넌트 state가 가지고, 제출은 form 자동 초기화 없이 action만 부르므로 오류 뒤에도 고른 값이 남는다.
  */
 export function MappingForm({
   connectionId,
-  targets,
-  allTargetsMapped,
+  target,
+  onSaved,
+  onCancel,
 }: {
   connectionId: string;
-  /** 이 계정에 아직 캘린더가 없는 대상만. */
-  targets: MappingTargetOptions;
-  allTargetsMapped: boolean;
+  /** 고정 대상: `student:<id>` 또는 `group:<id>`. */
+  target: string;
+  /** 저장(첫 동기화 결과 포함) 뒤 알릴 한 줄. */
+  onSaved?: (message: string) => void;
+  onCancel?: () => void;
 }) {
   const refresh = useTabRefresh();
   const baseId = useId();
   const headingId = `${baseId}-heading`;
-  const targetFieldId = `${baseId}-target`;
   const calendarFieldId = `${baseId}-calendar`;
   const calendarHelpId = `${baseId}-calendar-help`;
   const resultId = `${baseId}-result`;
 
-  const [target, setTarget] = useState("");
   const [remoteCalendarId, setRemoteCalendarId] = useState("");
   const [list, setList] = useState<CalendarList>({ phase: "idle" });
   const [, startSubmit] = useTransition();
@@ -59,8 +56,8 @@ export function MappingForm({
       try {
         const result = await saveCalendarMapping(previous, data);
         if (result.success) {
-          setTarget("");
           setRemoteCalendarId("");
+          onSaved?.(result.success);
           refresh();
         }
         return result;
@@ -96,21 +93,11 @@ export function MappingForm({
     startSubmit(() => formAction(data));
   }
 
-  const { students, groups } = targets;
-  if (students.length === 0 && groups.length === 0) {
-    return (
-      <p className="text-ui text-muted-foreground">
-        {allTargetsMapped
-          ? "모든 학생과 그룹에 이 계정의 캘린더를 정했습니다."
-          : "캘린더를 정할 학생이 없습니다. 수강생을 먼저 추가해 주세요."}
-      </p>
-    );
-  }
   const groupSelected = target.startsWith("group:");
 
   const writableCount = list.phase === "ready" ? list.calendars.filter((calendar) => !calendar.readOnly).length : 0;
   const hasReadOnly = list.phase === "ready" && list.calendars.some((calendar) => calendar.readOnly);
-  const canSubmit = list.phase === "ready" && Boolean(target) && Boolean(remoteCalendarId) && !pending;
+  const canSubmit = list.phase === "ready" && Boolean(remoteCalendarId) && !pending;
   const calendarHelp =
     list.phase === "idle"
       ? "이 계정의 캘린더 목록을 불러온 뒤 고를 수 있습니다."
@@ -127,40 +114,21 @@ export function MappingForm({
                 : "고른 캘린더와 이 학생의 포탈 레슨·일정을 양쪽으로 맞춥니다.";
 
   return (
-    <form onSubmit={submit} aria-labelledby={headingId} className="flex flex-col gap-3 bg-background p-3.5">
-      <h4 id={headingId} className="label-ko text-muted-foreground">학생·그룹 캘린더 추가</h4>
+    <form
+      onSubmit={submit}
+      aria-labelledby={headingId}
+      className="flex flex-col gap-3 bg-background p-3.5"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !pending && onCancel) {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <h4 id={headingId} className="label-ko text-muted-foreground">{groupSelected ? "그룹 캘린더 연결" : "캘린더 연결"}</h4>
       <input type="hidden" name="connectionId" value={connectionId} />
+      <input type="hidden" name="target" value={target} />
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-end">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor={targetFieldId} className={FIELD_LABEL_CLASS}>대상</label>
-          <select
-            id={targetFieldId}
-            name="target"
-            required
-            disabled={pending}
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-            className={SELECT_CLASS}
-          >
-            <option value="">학생·그룹 선택</option>
-            {groups.length > 0 ? (
-              <optgroup label="그룹">
-                {groups.map((group) => (
-                  <option key={group.id} value={`group:${group.id}`}>
-                    {`그룹 · ${group.name} (${group.memberNames.join("·")})`}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {students.length > 0 ? (
-              <optgroup label="학생">
-                {students.map((student) => (
-                  <option key={student.id} value={`student:${student.id}`}>{student.name}</option>
-                ))}
-              </optgroup>
-            ) : null}
-          </select>
-        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <label htmlFor={calendarFieldId} className={FIELD_LABEL_CLASS}>원격 캘린더</label>
           <select
@@ -203,6 +171,11 @@ export function MappingForm({
         {calendarHelp}
       </p>
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-end">
+        {onCancel ? (
+          <Button type="button" variant="ghost" disabled={pending} onClick={onCancel} className={cn(ACTION_BUTTON_CLASS, "w-full md:w-auto")}>
+            취소
+          </Button>
+        ) : null}
         <Button type="submit" pending={pending} disabled={!canSubmit} className={cn(ACTION_BUTTON_CLASS, "w-full md:w-auto")}>
           {pending ? "저장하고 동기화 중" : "저장하고 동기화"}
         </Button>

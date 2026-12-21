@@ -24,3 +24,8 @@ export const ACTION_BUTTON_CLASS = "h-11 text-body md:h-8 md:text-ui";
 export const NOTICE_CLASS = "px-3.5 py-2.5 text-body md:text-ui";
 /** 화면 구역 띠(한 구역에 한 번). */
 export const SECTION_BAND_CLASS = "flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground";
+
+/** 학생 상세 개요의 "캘린더" 구역 id(캘린더 동기화 화면의 학생 이름이 이 자리로 바로 간다, IA-01). */
+export function studentCalendarAnchorId(studentId: string): string {
+  return `student-calendar-${studentId}`;
+}

@@ -3,6 +3,7 @@ import { FileText, Plus } from "lucide-react";
 import { LESSON_NOTE_LINK_CLASS } from "@/lib/lesson-note-links";
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
 import { StudentAccountSection } from "./StudentAccountLayout";
+import { StudentCalendarSection } from "./calendar-sync/StudentCalendarSection";
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CLASS, ROW_ICON_PLACEHOLDER_CLASS } from "./RowActions";
 import { LayoutLink } from "@/components/ui/layout-link";
@@ -45,7 +46,7 @@ export function AddLessonButton({ onAdd, id }: { onAdd?: () => void; id?: string
   return (
     <button id={id} type="button" className={LEDGER_ADD_ROW_CLASS} onClick={onAdd}>
       <Plus className="size-4 md:size-3.5" strokeWidth={1.8} aria-hidden="true" />
-      레슨 추가
+      레슨 예약
     </button>
   );
 }
@@ -80,8 +81,9 @@ export function OverviewLoading() {
       </LessonColumn>
       <AccountColumn>
         <StudentAccountSection />
+        <StudentCalendarSection headingId="calendar-heading" studentId="" pending />
         <LedgerSection labelledBy="guide-access-heading">
-          <LedgerSectionHeader id="guide-access-heading" title="가이드" />
+          <LedgerSectionHeader id="guide-access-heading" title="가이드 열람" />
           <div className="mt-3"><SkeletonText /></div>
         </LedgerSection>
       </AccountColumn>
