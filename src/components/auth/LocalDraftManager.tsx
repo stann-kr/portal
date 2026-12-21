@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { AlertCircle, FileText } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowRight, FileText } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -13,6 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
 import { Button } from "@/components/ui/button";
+import { hasLocalLegacyDrafts } from "@/components/drafts/legacy-draft-presence";
+import { hasLegacyServerDrafts } from "@/lib/actions/legacyDrafts";
 import {
   discardAllLocalDocumentDrafts,
   discardLocalDocumentDraft,
@@ -22,14 +25,14 @@ import type { DocumentDraftKind } from "@/lib/form-draft";
 import type { LocalDocumentDraftSummary } from "@/lib/local-document-drafts";
 import { formatKst, formatKstShortDate } from "@/lib/kst-format";
 
-// 화면 메뉴 이름(노트·커뮤니티·과제·Q&A)과 같은 말로 초안 종류를 보인다(캔버스 "Q&A 질문", "새 노트").
+// 화면 메뉴 이름(노트·커뮤니티·과제·1:1 질문)과 같은 말로 초안 종류를 보인다(캔버스 "Q&A 질문", "새 노트").
 export const DRAFT_KIND_LABELS: Readonly<Record<DocumentDraftKind, string>> = {
   note: "노트",
   "community-post": "커뮤니티 글",
   "community-comment": "커뮤니티 댓글",
   "assignment-feedback": "과제 피드백",
-  "qna-thread": "Q&A 질문",
-  "qna-reply": "Q&A 답변",
+  "qna-thread": "1:1 질문",
+  "qna-reply": "1:1 질문 답변",
   "guide-page": "가이드 페이지",
   "instructor-memo": "수업 메모",
 };
@@ -74,10 +77,15 @@ export function LocalDraftManager({
   const focusAfterDiscardRef = useRef<string | null | undefined>(undefined);
   const discardButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const emptyStateRef = useRef<HTMLParagraphElement>(null);
+  // 이전 초안 보관함 링크: 이 기기나 계정에 이전 초안이 남아 있을 때만 보인다(IA-07). 확인하지 못하면 보관함에서 오류를 보도록 보인다.
+  const [localArchive, setLocalArchive] = useState(false);
+  const [serverArchive, setServerArchive] = useState(false);
+  const serverCheckRef = useRef(0);
 
   const refresh = useCallback(() => {
     const result = readLocalDocumentDrafts(ownerId);
     setDrafts(result.drafts);
+    setLocalArchive(hasLocalLegacyDrafts(ownerId, result.drafts) !== false || result.storageUnavailable || result.enumerationFailed);
     setError(
       result.storageUnavailable || result.enumerationFailed
         ? "브라우저 저장소에 접근할 수 없어 초안 목록을 불러오지 못했습니다."
@@ -158,6 +166,10 @@ export function LocalDraftManager({
     setOpen(nextOpen);
     if (nextOpen) {
       refresh();
+      const check = ++serverCheckRef.current;
+      void hasLegacyServerDrafts().then((found) => found, () => true).then((found) => {
+        if (serverCheckRef.current === check) setServerArchive(found);
+      });
     } else {
       setConfirmSourceKey(null);
       setConfirmAll(false);
@@ -173,17 +185,17 @@ export function LocalDraftManager({
         <button
           type="button"
           className="flex size-11 items-center justify-center rounded-touch text-secondary-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:size-8 md:rounded-md"
-          aria-label="이 기기의 초안 관리"
-          title="이 기기의 초안"
+          aria-label="초안 관리"
+          title="초안"
         >
           <FileText className="size-4" strokeWidth={1.6} aria-hidden="true" />
         </button>
       </DialogTrigger>}
       <DialogContent className="md:max-w-lg">
         <DialogHeader>
-          <DialogTitle>이 기기의 초안</DialogTitle>
+          <DialogTitle>초안</DialogTitle>
           <DialogDescription>
-            이 계정이 아직 게시하거나 저장하지 않은 로컬 문서입니다. 로그아웃하면 모두 삭제됩니다.
+            이 기기에서 이 계정이 아직 게시하거나 저장하지 않은 문서입니다. 로그아웃하면 모두 삭제됩니다.
           </DialogDescription>
         </DialogHeader>
 
@@ -269,6 +281,20 @@ export function LocalDraftManager({
               })}
             </ul>
           )}
+
+          {localArchive || serverArchive ? (
+            <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-panel py-1 pl-3.5 pr-1 text-xs text-muted-foreground">
+              실시간 공동 편집 전에 남은 초안이 있습니다.
+              <Link
+                href="/dashboard/drafts"
+                onClick={() => handleOpenChange(false)}
+                className="flex h-11 items-center gap-1 rounded-touch px-2.5 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:rounded-md"
+              >
+                이전 초안 보관함
+                <ArrowRight className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+              </Link>
+            </p>
+          ) : null}
 
           <div className="flex items-center justify-between gap-2">
             {drafts.length > 0 ? (

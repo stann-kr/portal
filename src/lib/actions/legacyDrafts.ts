@@ -52,3 +52,20 @@ export async function listLegacyServerDrafts(): Promise<LegacyServerDraft[]> {
     };
   });
 }
+
+/**
+ * 계정 메뉴 "초안" 대화상자가 이전 초안 보관함 링크를 보일지 정하는 가벼운 확인. 본문을 읽지 않고 이 계정의 만료되지 않은 서버 초안이 있는지만 본다.
+ */
+export async function hasLegacyServerDrafts(): Promise<boolean> {
+  const session = await requireAuth();
+  const db = createDbContext().db as unknown as DrizzleDb;
+  const [row] = await db
+    .select({ sourceKey: documentServerDrafts.sourceKey })
+    .from(documentServerDrafts)
+    .where(and(
+      eq(documentServerDrafts.ownerId, session.user.id),
+      gt(documentServerDrafts.expiresAt, new Date()),
+    ))
+    .limit(1);
+  return Boolean(row);
+}
