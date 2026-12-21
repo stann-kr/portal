@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, useTransition, type FormEvent } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +50,11 @@ export function MappingForm({
 
   const [remoteCalendarId, setRemoteCalendarId] = useState("");
   const [list, setList] = useState<CalendarList>({ phase: "idle" });
+  const loadButtonRef = useRef<HTMLButtonElement>(null);
+  // 연 버튼은 폼으로 바뀌어 사라지므로 첫 조작(목록 불러오기)으로 초점을 옮긴다. Esc는 폼을 닫는다.
+  useEffect(() => {
+    loadButtonRef.current?.focus();
+  }, []);
   const [, startSubmit] = useTransition();
   const [state, formAction, pending] = useActionState<CalendarSyncFormState, FormData>(
     async (previous, data) => {
@@ -153,6 +158,7 @@ export function MappingForm({
           </select>
         </div>
         <Button
+          ref={loadButtonRef}
           type="button"
           variant="outline"
           pending={list.phase === "loading"}
@@ -170,7 +176,7 @@ export function MappingForm({
       >
         {calendarHelp}
       </p>
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-end">
+      <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-end">
         {onCancel ? (
           <Button type="button" variant="ghost" disabled={pending} onClick={onCancel} className={cn(ACTION_BUTTON_CLASS, "w-full md:w-auto")}>
             취소

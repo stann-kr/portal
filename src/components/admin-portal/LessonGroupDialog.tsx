@@ -234,7 +234,7 @@ export function LessonGroupDialog({
           ) : null}
         </form>
         {group ? (
-          <section aria-labelledby={calendarHeadingId} className="flex flex-col gap-1.5">
+          <section aria-labelledby={calendarHeadingId} className="mt-6 flex flex-col gap-1.5 md:mt-4">
             <div className="flex flex-col gap-0.5">
               <h3 id={calendarHeadingId} className="label-ko text-muted-foreground">그룹 캘린더 동기화</h3>
               <p className="text-ui text-muted-foreground md:text-xs">멤버 모두 같은 시각인 그룹레슨을 Google·iCloud 캘린더 하나와 양쪽으로 맞춥니다.</p>

@@ -47,6 +47,7 @@ export function CalendarSyncTargetPanel({
   className?: string;
 }) {
   const statusId = useId();
+  const connectId = (connectionId: string) => `${statusId}-connect-${connectionId}`;
   const [state, setState] = useState<CalendarSyncTargetState | null | undefined>(initial);
   const [loadError, setLoadError] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -217,11 +218,16 @@ export function CalendarSyncTargetPanel({
                       setFeedback({ tone: "success", text: message });
                       void reload();
                     }}
-                    onCancel={() => setFormFor(null)}
+                    onCancel={() => {
+                      setFormFor(null);
+                      // 폼을 닫으면 연 버튼으로 초점을 돌려준다.
+                      requestAnimationFrame(() => document.getElementById(connectId(connection.id))?.focus());
+                    }}
                   />
                 </div>
               ) : (
                 <Button
+                  id={connectId(connection.id)}
                   type="button"
                   variant="outline"
                   className={cn(ACTION_BUTTON_CLASS, "self-start max-md:w-full")}

@@ -190,7 +190,7 @@ function MappingRow({
           ) : (
             <Link
               href={`${buildAdminStudentDetailHref(mapping.studentId, "overview")}#${studentCalendarAnchorId(mapping.studentId)}`}
-              className="font-medium underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="font-medium underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {label}
             </Link>
