@@ -736,6 +736,9 @@ function accountDeletionStatements(input: {
     // 커뮤니티 멘션(0045): 이 계정을 부른 기록과 이 계정이 부른 기록. 글·댓글 삭제의 cascade에 기대지 않고 명시적으로 지운다.
     { query: "DELETE FROM community_mentions WHERE mentioned_id = ? OR author_id = ?", params: [actorId, actorId] },
     { query: "DELETE FROM push_notices WHERE author_id = ?", params: [actorId] },
+    // 커뮤니티 설문(0048): 이 학생의 응답(답은 cascade)과, 관리자라면 만든 설문. FK cascade에 기대지 않고 명시적으로 지운다.
+    { query: "DELETE FROM survey_responses WHERE student_id = ?", params: [actorId] },
+    { query: "DELETE FROM surveys WHERE created_by_id = ?", params: [actorId] },
     { query: "DELETE FROM posts WHERE author_id = ?", params: [actorId] },
     { query: "DELETE FROM qna_threads WHERE student_id = ?", params: [actorId] },
     {

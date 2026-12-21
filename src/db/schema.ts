@@ -2547,3 +2547,102 @@ export const postReminders = sqliteTable("post_reminders", {
     .references(() => posts.id, { onDelete: "cascade" }),
   lastRemindedAt: integer("last_reminded_at", { mode: "timestamp" }).notNull(),
 });
+
+/**
+ * 커뮤니티 익명 설문(0048, 2026-12-22 사용자 결정). 관리자만 만들고 열고 닫으며, 수강 중 학생이 한 번 응답한다.
+ * 상태: DRAFT(학생에게 안 보임) → OPEN(응답 받음) → CLOSED(마감). closes_at이 지나도 마감으로 본다.
+ * request_id는 같은 만들기 요청(두 번 누름·재시도)을 하나로 만든다. opened_at은 처음 연 시각(새 설문 알림은 한 번만).
+ */
+export const surveys = sqliteTable(
+  "surveys",
+  {
+    id: text("id").primaryKey(),
+    requestId: text("request_id").notNull(),
+    title: text("title").notNull(),
+    description: text("description").default("").notNull(),
+    status: text("status", { enum: ["DRAFT", "OPEN", "CLOSED"] }).default("DRAFT").notNull(),
+    closesAt: integer("closes_at", { mode: "timestamp" }),
+    createdById: text("created_by_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+    openedAt: integer("opened_at", { mode: "timestamp" }),
+    version: integer("version").default(1).notNull(),
+  },
+  (table) => [
+    uniqueIndex("surveys_request_unique").on(table.requestId),
+    index("surveys_status_created_idx").on(table.status, table.createdAt),
+    check("surveys_status_check", sql`${table.status} IN ('DRAFT', 'OPEN', 'CLOSED')`),
+    check("surveys_title_check", sql`length(trim(${table.title})) BETWEEN 1 AND 120`),
+    check("surveys_description_check", sql`length(${table.description}) <= 2000`),
+  ],
+);
+
+/**
+ * 설문 질문. kind: SINGLE(하나 고르기)·MULTI(여러 개 고르기)·TEXT(여러 줄 글)·SCALE(1~5).
+ * options는 선택지 이름의 JSON 배열(고르기 질문만), 답은 선택지 순번으로 남긴다. 응답이 생기면 질문 구조는 바꾸지 않는다.
+ */
+export const surveyQuestions = sqliteTable(
+  "survey_questions",
+  {
+    id: text("id").primaryKey(),
+    surveyId: text("survey_id")
+      .references(() => surveys.id, { onDelete: "cascade" })
+      .notNull(),
+    position: integer("position").notNull(),
+    kind: text("kind", { enum: ["SINGLE", "MULTI", "TEXT", "SCALE"] }).notNull(),
+    prompt: text("prompt").notNull(),
+    required: integer("required", { mode: "boolean" }).default(false).notNull(),
+    options: text("options"),
+    scaleMinLabel: text("scale_min_label"),
+    scaleMaxLabel: text("scale_max_label"),
+  },
+  (table) => [
+    uniqueIndex("survey_questions_position_unique").on(table.surveyId, table.position),
+    check("survey_questions_kind_check", sql`${table.kind} IN ('SINGLE', 'MULTI', 'TEXT', 'SCALE')`),
+    check("survey_questions_prompt_check", sql`length(trim(${table.prompt})) BETWEEN 1 AND 300`),
+  ],
+);
+
+/**
+ * 학생의 응답. 학생마다 설문당 한 줄이고 마감 전까지 고칠 수 있다. 응답한 학생은 DB에만 남고
+ * 관리자 화면·결과 데이터에는 나가지 않는다(서버가 집계해 보낸다, "화면에서만 숨김").
+ */
+export const surveyResponses = sqliteTable(
+  "survey_responses",
+  {
+    id: text("id").primaryKey(),
+    surveyId: text("survey_id")
+      .references(() => surveys.id, { onDelete: "cascade" })
+      .notNull(),
+    studentId: text("student_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    submittedAt: integer("submitted_at", { mode: "timestamp" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("survey_responses_survey_student_unique").on(table.surveyId, table.studentId),
+    index("survey_responses_student_idx").on(table.studentId),
+  ],
+);
+
+/** 응답의 질문별 답. 고르기는 선택지 순번(여러 개는 JSON 배열), 척도는 1~5, 글은 원문이다. 답하지 않은 질문은 줄이 없다. */
+export const surveyAnswers = sqliteTable(
+  "survey_answers",
+  {
+    responseId: text("response_id")
+      .references(() => surveyResponses.id, { onDelete: "cascade" })
+      .notNull(),
+    questionId: text("question_id")
+      .references(() => surveyQuestions.id, { onDelete: "cascade" })
+      .notNull(),
+    value: text("value").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.responseId, table.questionId] }),
+    index("survey_answers_question_idx").on(table.questionId),
+    check("survey_answers_value_check", sql`length(${table.value}) BETWEEN 1 AND 4000`),
+  ],
+);

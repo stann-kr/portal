@@ -1,0 +1,252 @@
+/**
+ * 커뮤니티 익명 설문(0048)의 입력 규칙·답 검증·집계. 서버 action과 화면이 같은 규칙을 쓴다.
+ * 익명 수준은 "화면에서만 숨김"(2026-12-22 사용자 결정): DB에는 응답한 학생이 남지만
+ * 관리자에게 가는 결과에는 학생을 알 수 있는 값(id·이름·응답 시각)을 넣지 않는다.
+ */
+
+export const SURVEY_QUESTION_KINDS = ["SINGLE", "MULTI", "TEXT", "SCALE"] as const;
+export type SurveyQuestionKind = (typeof SURVEY_QUESTION_KINDS)[number];
+export type SurveyStatus = "DRAFT" | "OPEN" | "CLOSED";
+
+export const SURVEY_QUESTION_KIND_LABELS: Record<SurveyQuestionKind, string> = {
+  SINGLE: "하나 고르기",
+  MULTI: "여러 개 고르기",
+  TEXT: "주관식",
+  SCALE: "척도 1~5",
+};
+
+export const SURVEY_LIMITS = {
+  title: 120,
+  description: 2000,
+  questions: 30,
+  prompt: 300,
+  options: 20,
+  option: 100,
+  scaleLabel: 30,
+  textAnswer: 2000,
+} as const;
+
+export const SCALE_VALUES = [1, 2, 3, 4, 5] as const;
+
+export type SurveyQuestionInput = {
+  kind: SurveyQuestionKind;
+  prompt: string;
+  required: boolean;
+  /** 고르기 질문의 선택지. 다른 종류에서는 비어 있다. */
+  options: string[];
+  scaleMinLabel: string;
+  scaleMaxLabel: string;
+};
+
+export type SurveyInput = {
+  title: string;
+  description: string;
+  questions: SurveyQuestionInput[];
+};
+
+/** 저장된 질문(화면에 보내는 모양). */
+export type SurveyQuestion = SurveyQuestionInput & { id: string };
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const oneLine = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/gu, " ").trim() : "");
+const multiLine = (value: unknown) =>
+  typeof value === "string" ? value.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim() : "";
+const length = (value: string) => [...value].length;
+
+/** 만들기·고치기 입력을 다듬고 검사한다. 빈 선택지 줄은 버린다. */
+export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
+  const input = (raw ?? {}) as Record<string, unknown>;
+  const title = oneLine(input.title);
+  if (!title) return { ok: false, error: "설문 제목을 적어 주세요." };
+  if (length(title) > SURVEY_LIMITS.title) return { ok: false, error: `제목은 ${SURVEY_LIMITS.title}자까지 쓸 수 있습니다.` };
+  const description = multiLine(input.description);
+  if (length(description) > SURVEY_LIMITS.description) {
+    return { ok: false, error: `설명은 ${SURVEY_LIMITS.description}자까지 쓸 수 있습니다.` };
+  }
+  const rawQuestions = Array.isArray(input.questions) ? input.questions : [];
+  if (rawQuestions.length === 0) return { ok: false, error: "질문을 하나 이상 넣어 주세요." };
+  if (rawQuestions.length > SURVEY_LIMITS.questions) return { ok: false, error: `질문은 ${SURVEY_LIMITS.questions}개까지 넣을 수 있습니다.` };
+  const questions: SurveyQuestionInput[] = [];
+  for (const [index, item] of rawQuestions.entries()) {
+    const question = (item ?? {}) as Record<string, unknown>;
+    const at = `${index + 1}번 질문`;
+    const kind = SURVEY_QUESTION_KINDS.find((value) => value === question.kind);
+    if (!kind) return { ok: false, error: `${at}의 종류를 골라 주세요.` };
+    const prompt = multiLine(question.prompt);
+    if (!prompt) return { ok: false, error: `${at}을 적어 주세요.` };
+    if (length(prompt) > SURVEY_LIMITS.prompt) return { ok: false, error: `${at}은 ${SURVEY_LIMITS.prompt}자까지 쓸 수 있습니다.` };
+    const choice = kind === "SINGLE" || kind === "MULTI";
+    const options = choice && Array.isArray(question.options) ? question.options.map(oneLine).filter(Boolean) : [];
+    if (choice) {
+      if (options.length < 2) return { ok: false, error: `${at}에 선택지를 두 개 이상 넣어 주세요.` };
+      if (options.length > SURVEY_LIMITS.options) return { ok: false, error: `${at}의 선택지는 ${SURVEY_LIMITS.options}개까지입니다.` };
+      if (options.some((option) => length(option) > SURVEY_LIMITS.option)) {
+        return { ok: false, error: `${at}의 선택지는 ${SURVEY_LIMITS.option}자까지 쓸 수 있습니다.` };
+      }
+      if (new Set(options).size !== options.length) return { ok: false, error: `${at}에 같은 선택지가 두 번 있습니다.` };
+    }
+    const scaleMinLabel = kind === "SCALE" ? oneLine(question.scaleMinLabel) : "";
+    const scaleMaxLabel = kind === "SCALE" ? oneLine(question.scaleMaxLabel) : "";
+    if (length(scaleMinLabel) > SURVEY_LIMITS.scaleLabel || length(scaleMaxLabel) > SURVEY_LIMITS.scaleLabel) {
+      return { ok: false, error: `${at}의 척도 이름은 ${SURVEY_LIMITS.scaleLabel}자까지 쓸 수 있습니다.` };
+    }
+    questions.push({ kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel });
+  }
+  return { ok: true, value: { title, description, questions } };
+}
+
+/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. */
+export function surveyStructureSignature(questions: readonly SurveyQuestionInput[]): string {
+  return JSON.stringify(questions.map((question) => [
+    question.kind,
+    question.prompt,
+    question.required,
+    question.options,
+    question.scaleMinLabel,
+    question.scaleMaxLabel,
+  ]));
+}
+
+/** 응답을 받는 중인지(열림이고 마감 시각 전). */
+export function isSurveyAccepting(status: SurveyStatus, closesAt: Date | null, now: number): boolean {
+  return status === "OPEN" && (!closesAt || closesAt.getTime() > now);
+}
+
+/** 학생이 보는 상태 이름. 초안은 학생에게 보이지 않는다. */
+export function surveyStatusLabel(status: SurveyStatus, closesAt: Date | null, now: number): string {
+  if (status === "DRAFT") return "초안";
+  return isSurveyAccepting(status, closesAt, now) ? "응답 받는 중" : "마감됨";
+}
+
+/** 화면의 답 값: 하나 고르기는 선택지 순번, 여러 개는 순번 목록, 척도는 1~5, 주관식은 글. 비었으면 답하지 않은 것이다. */
+export type SurveyAnswerValue = number | number[] | string | null;
+
+/** 답 묶음을 검사해 저장할 값(질문 id → 저장 문자열)으로 바꾼다. 모르는 질문 id·범위 밖 값은 거부한다. */
+export function normalizeSurveyAnswers(
+  questions: readonly SurveyQuestion[],
+  raw: unknown,
+): Result<Map<string, string>> {
+  const answers = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const known = new Set(questions.map((question) => question.id));
+  if (Object.keys(answers).some((id) => !known.has(id))) {
+    return { ok: false, error: "설문이 그 사이 바뀌었습니다. 화면을 새로 고친 뒤 다시 답해 주세요." };
+  }
+  const stored = new Map<string, string>();
+  for (const [index, question] of questions.entries()) {
+    const value = answers[question.id];
+    const at = `${index + 1}번 질문`;
+    let text: string | null = null;
+    if (question.kind === "TEXT") {
+      const body = multiLine(value);
+      if (length(body) > SURVEY_LIMITS.textAnswer) return { ok: false, error: `${at}의 답은 ${SURVEY_LIMITS.textAnswer}자까지 쓸 수 있습니다.` };
+      text = body || null;
+    } else if (question.kind === "SCALE") {
+      if (value !== null && value !== undefined && value !== "") {
+        if (!SCALE_VALUES.some((scale) => scale === value)) return { ok: false, error: `${at}의 답을 다시 골라 주세요.` };
+        text = String(value);
+      }
+    } else if (question.kind === "SINGLE") {
+      if (value !== null && value !== undefined && value !== "") {
+        if (!Number.isInteger(value) || (value as number) < 0 || (value as number) >= question.options.length) {
+          return { ok: false, error: `${at}의 답을 다시 골라 주세요.` };
+        }
+        text = String(value);
+      }
+    } else {
+      const list = Array.isArray(value) ? value : [];
+      if (list.some((item) => !Number.isInteger(item) || item < 0 || item >= question.options.length)) {
+        return { ok: false, error: `${at}의 답을 다시 골라 주세요.` };
+      }
+      const unique = [...new Set(list as number[])].sort((first, second) => first - second);
+      text = unique.length ? JSON.stringify(unique) : null;
+    }
+    if (text === null) {
+      if (question.required) return { ok: false, error: `${at}은 꼭 답해야 합니다.` };
+      continue;
+    }
+    stored.set(question.id, text);
+  }
+  return { ok: true, value: stored };
+}
+
+/** 저장된 답 문자열을 화면 값으로 되돌린다(학생 본인의 응답 고치기). */
+export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string): SurveyAnswerValue {
+  if (kind === "TEXT") return value;
+  if (kind === "MULTI") {
+    try {
+      const list: unknown = JSON.parse(value);
+      return Array.isArray(list) ? list.filter((item): item is number => Number.isInteger(item)) : [];
+    } catch {
+      return [];
+    }
+  }
+  const number = Number(value);
+  return Number.isInteger(number) ? number : null;
+}
+
+export type SurveyQuestionResult =
+  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[] }
+  | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null }
+  | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] };
+
+/**
+ * 질문별 집계. 들어오는 답에는 응답 id만 있고(학생 id 없음), 주관식 원문은 응답 시각이 아니라 응답 id(무작위 UUID) 순서로 둔다.
+ * 응답 id는 결과에 넣지 않는다.
+ */
+export function summarizeSurvey(
+  questions: readonly SurveyQuestion[],
+  answers: readonly { responseId: string; questionId: string; value: string }[],
+): SurveyQuestionResult[] {
+  const byQuestion = new Map<string, { responseId: string; value: string }[]>();
+  for (const answer of answers) {
+    const list = byQuestion.get(answer.questionId) ?? [];
+    list.push(answer);
+    byQuestion.set(answer.questionId, list);
+  }
+  return questions.map((question) => {
+    const rows = [...(byQuestion.get(question.id) ?? [])].sort((first, second) =>
+      first.responseId < second.responseId ? -1 : first.responseId > second.responseId ? 1 : 0);
+    const base = { id: question.id, prompt: question.prompt, required: question.required, answered: rows.length };
+    if (question.kind === "TEXT") return { ...base, kind: "TEXT", texts: rows.map((row) => row.value) };
+    if (question.kind === "SCALE") {
+      const counts = SCALE_VALUES.map(() => 0);
+      let sum = 0;
+      for (const row of rows) {
+        const value = parseStoredSurveyAnswer("SCALE", row.value);
+        if (typeof value === "number" && value >= 1 && value <= 5) {
+          counts[value - 1]! += 1;
+          sum += value;
+        }
+      }
+      const total = counts.reduce((first, second) => first + second, 0);
+      return {
+        ...base,
+        kind: "SCALE",
+        minLabel: question.scaleMinLabel,
+        maxLabel: question.scaleMaxLabel,
+        counts,
+        average: total ? Math.round((sum / total) * 10) / 10 : null,
+      };
+    }
+    const options = question.options.map((label) => ({ label, count: 0 }));
+    for (const row of rows) {
+      const value = parseStoredSurveyAnswer(question.kind, row.value);
+      for (const index of Array.isArray(value) ? value : typeof value === "number" ? [value] : []) {
+        if (options[index]) options[index]!.count += 1;
+      }
+    }
+    return { ...base, kind: question.kind, options };
+  });
+}
+
+/** 저장된 선택지 JSON. 깨졌으면 빈 목록. */
+export function parseSurveyOptions(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const list: unknown = JSON.parse(value);
+    return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}

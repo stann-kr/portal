@@ -1,0 +1,495 @@
+/**
+ * 커뮤니티 익명 설문(0048 `surveys`·`survey_questions`·`survey_responses`·`survey_answers`, 2026-12-22 사용자 결정).
+ * - 관리자(Stann)만 만들고·고치고·열고·닫고·지우고·결과를 본다. 관리자는 응답할 수 없다.
+ * - 학생은 초안이 아닌 설문만 보고, 응답 받는 중인 설문에만 자기 응답 하나를 남기고 고친다. 결과는 보지 않는다.
+ * - 익명 수준은 "화면에서만 숨김": 응답에는 학생 id가 남지만, 관리자에게 가는 값(목록·결과)에는
+ *   학생 id·이름·응답 시각을 넣지 않고 서버에서 집계한다. 주관식 원문은 응답 id(무작위) 순서다.
+ * - 응답이 하나라도 생기면 질문 구조는 잠근다(제목·설명·마감만 고친다).
+ */
+"use server";
+
+import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { createDb, createDbContext } from "@/db/client";
+import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys } from "@/db/schema";
+import { requireAdmin, requireAuth, type AuthSession } from "@/lib/auth-guard";
+import { parseCreationOperationId } from "@/lib/creation-operation";
+import { parseKstDateTimeInput } from "@/lib/date-input";
+import {
+  DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+  executeDocumentStatementsAtomically,
+  type DocumentAtomicStatement,
+} from "@/lib/document-lifecycle-atomic";
+import { notifyPush } from "@/lib/push/notify";
+import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { createSecureUuid } from "@/lib/secure-uuid";
+import {
+  isSurveyAccepting,
+  normalizeSurveyAnswers,
+  normalizeSurveyInput,
+  parseStoredSurveyAnswer,
+  parseSurveyOptions,
+  summarizeSurvey,
+  surveyStructureSignature,
+  type SurveyAnswerValue,
+  type SurveyInput,
+  type SurveyQuestion,
+  type SurveyQuestionResult,
+  type SurveyStatus,
+} from "@/lib/survey";
+
+type ActionResult<T = object> = ({ success: true } & T) | { success: false; error: string };
+
+export type SurveyListItem = {
+  id: string;
+  title: string;
+  status: SurveyStatus;
+  closesAt: Date | null;
+  createdAt: Date;
+  /** 관리자: 응답 수. 학생: 내가 응답했는지(1 또는 0). */
+  responseCount: number;
+  responded: boolean;
+};
+
+export type SurveyEditData = {
+  id: string;
+  version: number;
+  title: string;
+  description: string;
+  status: SurveyStatus;
+  closesAt: Date | null;
+  questions: SurveyQuestion[];
+  responseCount: number;
+};
+
+export type SurveyResults = {
+  id: string;
+  version: number;
+  title: string;
+  description: string;
+  status: SurveyStatus;
+  closesAt: Date | null;
+  responseCount: number;
+  /** 지금 수강 중이고 가입한 학생 수. */
+  targetCount: number;
+  questions: SurveyQuestionResult[];
+};
+
+export type StudentSurvey = {
+  id: string;
+  title: string;
+  description: string;
+  status: SurveyStatus;
+  closesAt: Date | null;
+  accepting: boolean;
+  questions: SurveyQuestion[];
+  /** 내가 낸 답(질문 id → 값). 아직 내지 않았으면 null. */
+  answers: Record<string, SurveyAnswerValue> | null;
+  submittedAt: Date | null;
+};
+
+const seconds = (value: number) => Math.floor(value / 1000);
+
+function revalidateSurveys(surveyId?: string) {
+  revalidatePath("/community/surveys");
+  if (surveyId) revalidatePath(`/community/surveys/${surveyId}`);
+}
+
+function parseClosesAt(raw: unknown, now: number): { ok: true; value: Date | null } | { ok: false; error: string } {
+  if (raw === null || raw === undefined || raw === "") return { ok: true, value: null };
+  const value = typeof raw === "string" ? parseKstDateTimeInput(raw) : null;
+  if (!value) return { ok: false, error: "마감 시각을 다시 골라 주세요." };
+  if (value.getTime() <= now) return { ok: false, error: "마감 시각은 지금보다 뒤여야 합니다." };
+  return { ok: true, value };
+}
+
+async function loadQuestions(surveyId: string): Promise<SurveyQuestion[]> {
+  const rows = await createDb()
+    .select()
+    .from(surveyQuestions)
+    .where(eq(surveyQuestions.surveyId, surveyId))
+    .orderBy(asc(surveyQuestions.position));
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    prompt: row.prompt,
+    required: row.required,
+    options: parseSurveyOptions(row.options),
+    scaleMinLabel: row.scaleMinLabel ?? "",
+    scaleMaxLabel: row.scaleMaxLabel ?? "",
+  }));
+}
+
+async function countResponses(surveyId: string): Promise<number> {
+  const [row] = await createDb().select({ value: count() }).from(surveyResponses).where(eq(surveyResponses.surveyId, surveyId));
+  return row?.value ?? 0;
+}
+
+async function findSurvey(surveyId: unknown) {
+  if (typeof surveyId !== "string" || !surveyId) return null;
+  const [row] = await createDb().select().from(surveys).where(eq(surveys.id, surveyId)).limit(1);
+  return row ?? null;
+}
+
+function questionInsertStatements(surveyId: string, questions: SurveyInput["questions"]): DocumentAtomicStatement[] {
+  return questions.map((question, position) => ({
+    query: `INSERT INTO survey_questions (id, survey_id, position, kind, prompt, required, options, scale_min_label, scale_max_label)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [
+      createSecureUuid(),
+      surveyId,
+      position,
+      question.kind,
+      question.prompt,
+      question.required ? 1 : 0,
+      question.kind === "SINGLE" || question.kind === "MULTI" ? JSON.stringify(question.options) : null,
+      question.kind === "SCALE" ? question.scaleMinLabel || null : null,
+      question.kind === "SCALE" ? question.scaleMaxLabel || null : null,
+    ],
+  }));
+}
+
+function requireStudent(session: AuthSession) {
+  if (session.user.role !== "student") throw new Error("Forbidden");
+  return session.user.id;
+}
+
+// ─── 관리자 ────────────────────────────────
+
+/** 관리자: 설문을 초안으로 만든다. 같은 operationId(두 번 누름·재시도)는 설문 하나만 만든다. */
+export async function createSurvey(input: {
+  survey: unknown;
+  closesAt: unknown;
+  operationId: unknown;
+}): Promise<ActionResult<{ surveyId: string }>> {
+  const session = await requireAdmin();
+  const requestId = parseCreationOperationId(input?.operationId);
+  if (!requestId) return { success: false, error: "요청을 확인하지 못했습니다. 다시 시도해 주세요." };
+  const parsed = normalizeSurveyInput(input?.survey);
+  if (!parsed.ok) return { success: false, error: parsed.error };
+  const now = Date.now();
+  const closesAt = parseClosesAt(input?.closesAt, now);
+  if (!closesAt.ok) return { success: false, error: closesAt.error };
+
+  const db = createDb();
+  const existing = async () => (await db.select({ id: surveys.id }).from(surveys).where(eq(surveys.requestId, requestId)).limit(1))[0];
+  const already = await existing();
+  if (already) return { success: true, surveyId: already.id };
+  const surveyId = createSecureUuid();
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), [
+      {
+        query: `INSERT INTO surveys (id, request_id, title, description, status, closes_at, created_by_id, created_at, updated_at, version)
+          VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, 1)`,
+        params: [
+          surveyId, requestId, parsed.value.title, parsed.value.description,
+          closesAt.value ? seconds(closesAt.value.getTime()) : null, session.user.id, seconds(now), seconds(now),
+        ],
+      },
+      ...questionInsertStatements(surveyId, parsed.value.questions),
+    ]);
+  } catch {
+    // 같은 요청이 먼저 저장했으면 그 설문을 돌려준다.
+    const raced = await existing();
+    if (raced) return { success: true, surveyId: raced.id };
+    return { success: false, error: "설문을 저장하지 못했습니다. 다시 시도해 주세요." };
+  }
+  revalidateSurveys();
+  return { success: true, surveyId };
+}
+
+/**
+ * 관리자: 설문을 고친다. 응답이 하나라도 있으면 질문 구조(종류·질문·선택지·필수·척도 이름)는 바꾸지 않고 거부한다.
+ * version이 다르면(다른 곳에서 고쳤으면) 덮지 않는다.
+ */
+export async function updateSurvey(input: {
+  surveyId: unknown;
+  version: unknown;
+  survey: unknown;
+  closesAt: unknown;
+}): Promise<ActionResult<{ version: number }>> {
+  await requireAdmin();
+  const survey = await findSurvey(input?.surveyId);
+  if (!survey) return { success: false, error: "설문을 찾을 수 없습니다." };
+  if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 저장해 주세요." };
+  const parsed = normalizeSurveyInput(input.survey);
+  if (!parsed.ok) return { success: false, error: parsed.error };
+  const now = Date.now();
+  const unchangedClose = typeof input.closesAt === "string" && survey.closesAt
+    && parseKstDateTimeInput(input.closesAt)?.getTime() === survey.closesAt.getTime();
+  // 이미 지난 마감 시각을 그대로 두는 것은 허용한다(닫힌 설문의 제목만 고칠 때).
+  const closesAt = unchangedClose ? { ok: true as const, value: survey.closesAt } : parseClosesAt(input.closesAt, now);
+  if (!closesAt.ok) return { success: false, error: closesAt.error };
+
+  const current = await loadQuestions(survey.id);
+  const structureChanged = surveyStructureSignature(current) !== surveyStructureSignature(parsed.value.questions);
+  if (structureChanged && (await countResponses(survey.id)) > 0) {
+    return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다." };
+  }
+  const nextVersion = survey.version + 1;
+  const statements: DocumentAtomicStatement[] = [
+    {
+      query: `UPDATE surveys SET title = ?, description = ?, closes_at = ?, updated_at = ?, version = ?
+        WHERE id = ? AND version = ?${structureChanged ? " AND NOT EXISTS (SELECT 1 FROM survey_responses WHERE survey_id = ?)" : ""}`,
+      params: [
+        parsed.value.title, parsed.value.description, closesAt.value ? seconds(closesAt.value.getTime()) : null,
+        seconds(now), nextVersion, survey.id, survey.version, ...(structureChanged ? [survey.id] : []),
+      ],
+    },
+    DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+  ];
+  if (structureChanged) {
+    statements.push({ query: "DELETE FROM survey_questions WHERE survey_id = ?", params: [survey.id] });
+    statements.push(...questionInsertStatements(survey.id, parsed.value.questions));
+  }
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), statements);
+  } catch {
+    if (structureChanged && (await countResponses(survey.id)) > 0) {
+      return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다." };
+    }
+    return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 저장해 주세요." };
+  }
+  revalidateSurveys(survey.id);
+  return { success: true, version: nextVersion };
+}
+
+/** 관리자: 설문을 열거나 닫는다. 처음 열 때만 수강 중 학생에게 알린다. */
+export async function setSurveyStatus(input: {
+  surveyId: unknown;
+  version: unknown;
+  status: unknown;
+}): Promise<ActionResult<{ version: number }>> {
+  const session = await requireAdmin();
+  const survey = await findSurvey(input?.surveyId);
+  if (!survey) return { success: false, error: "설문을 찾을 수 없습니다." };
+  const status = input.status === "OPEN" || input.status === "CLOSED" ? input.status : null;
+  if (!status) return { success: false, error: "바꿀 상태를 확인하지 못했습니다." };
+  if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
+  const now = Date.now();
+  if (status === "OPEN") {
+    if (survey.closesAt && survey.closesAt.getTime() <= now) {
+      return { success: false, error: "마감 시각이 지났습니다. 설문을 고쳐 마감 시각을 바꾼 뒤 여세요." };
+    }
+    if ((await loadQuestions(survey.id)).length === 0) return { success: false, error: "질문이 없는 설문은 열 수 없습니다." };
+  }
+  const nextVersion = survey.version + 1;
+  const firstOpen = status === "OPEN" && !survey.openedAt;
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), [
+      {
+        query: `UPDATE surveys SET status = ?, version = ?, updated_at = ?, opened_at = COALESCE(opened_at, ?)
+          WHERE id = ? AND version = ?`,
+        params: [status, nextVersion, seconds(now), status === "OPEN" ? seconds(now) : null, survey.id, survey.version],
+      },
+      DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+    ]);
+  } catch {
+    return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
+  }
+  if (firstOpen) {
+    const students = await createDb().select({ id: profiles.id }).from(profiles).where(activeSignedUpStudent);
+    if (students.length > 0) {
+      await notifyPush(
+        { kind: "profiles", profileIds: students.map((student) => student.id) },
+        {
+          category: "announcement",
+          title: "새 설문",
+          body: `‘${survey.title.length > 40 ? `${survey.title.slice(0, 39)}…` : survey.title}’ 설문에 답해 주세요.`,
+          url: `/community/surveys/${encodeURIComponent(survey.id)}`,
+          tag: `survey:${survey.id}`,
+        },
+        { excludeProfileId: session.user.id },
+      );
+    }
+  }
+  revalidateSurveys(survey.id);
+  return { success: true, version: nextVersion };
+}
+
+/** 관리자: 설문과 모든 응답을 지운다. */
+export async function deleteSurvey(input: { surveyId: unknown; version: unknown }): Promise<ActionResult> {
+  await requireAdmin();
+  const survey = await findSurvey(input?.surveyId);
+  if (!survey) return { success: true };
+  if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
+  await createDb().delete(surveys).where(and(eq(surveys.id, survey.id), eq(surveys.version, survey.version)));
+  revalidateSurveys();
+  return { success: true };
+}
+
+/** 관리자: 고치기 화면의 설문과 질문. 응답 수로 질문 잠금을 정한다. */
+export async function getSurveyForEdit(surveyId: string): Promise<SurveyEditData | null> {
+  await requireAdmin();
+  const survey = await findSurvey(surveyId);
+  if (!survey) return null;
+  const [questions, responseCount] = await Promise.all([loadQuestions(survey.id), countResponses(survey.id)]);
+  return {
+    id: survey.id,
+    version: survey.version,
+    title: survey.title,
+    description: survey.description,
+    status: survey.status,
+    closesAt: survey.closesAt,
+    questions,
+    responseCount,
+  };
+}
+
+/**
+ * 관리자: 결과. 응답 수·대상 수와 질문별 집계만 보낸다. 학생 id·이름·응답 시각·응답 id는 넣지 않는다.
+ */
+export async function getSurveyResults(surveyId: string): Promise<SurveyResults | null> {
+  await requireAdmin();
+  const survey = await findSurvey(surveyId);
+  if (!survey) return null;
+  const db = createDb();
+  const [questions, responseCount, [target], answers] = await Promise.all([
+    loadQuestions(survey.id),
+    countResponses(survey.id),
+    db.select({ value: count() }).from(profiles).where(activeSignedUpStudent),
+    db
+      .select({ responseId: surveyAnswers.responseId, questionId: surveyAnswers.questionId, value: surveyAnswers.value })
+      .from(surveyAnswers)
+      .innerJoin(surveyResponses, eq(surveyResponses.id, surveyAnswers.responseId))
+      .where(eq(surveyResponses.surveyId, survey.id)),
+  ]);
+  return {
+    id: survey.id,
+    version: survey.version,
+    title: survey.title,
+    description: survey.description,
+    status: survey.status,
+    closesAt: survey.closesAt,
+    responseCount,
+    targetCount: target?.value ?? 0,
+    questions: summarizeSurvey(questions, answers),
+  };
+}
+
+// ─── 목록(관리자·학생) ────────────────────────────────
+
+/** 설문 목록. 관리자는 모든 설문과 응답 수, 학생은 초안이 아닌 설문과 내 응답 여부. */
+export async function listSurveys(): Promise<SurveyListItem[]> {
+  const session = await requireAuth();
+  const db = createDb();
+  const isAdmin = session.user.role === "admin";
+  const rows = await db
+    .select({ id: surveys.id, title: surveys.title, status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt })
+    .from(surveys)
+    .where(isAdmin ? undefined : ne(surveys.status, "DRAFT"))
+    .orderBy(desc(surveys.createdAt), desc(surveys.id))
+    .limit(100);
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const counts = new Map<string, number>();
+  for (let start = 0; start < ids.length; start += 90) {
+    const chunk = ids.slice(start, start + 90);
+    const found = await db
+      .select({ surveyId: surveyResponses.surveyId, value: count() })
+      .from(surveyResponses)
+      .where(isAdmin
+        ? inArray(surveyResponses.surveyId, chunk)
+        : and(inArray(surveyResponses.surveyId, chunk), eq(surveyResponses.studentId, session.user.id)))
+      .groupBy(surveyResponses.surveyId);
+    for (const row of found) counts.set(row.surveyId, row.value);
+  }
+  return rows.map((row) => ({
+    ...row,
+    responseCount: counts.get(row.id) ?? 0,
+    responded: !isAdmin && (counts.get(row.id) ?? 0) > 0,
+  }));
+}
+
+// ─── 학생 ────────────────────────────────
+
+/** 학생: 응답 화면. 초안은 없는 것으로 본다. 내 응답만 함께 읽는다. */
+export async function getSurveyForStudent(surveyId: string): Promise<StudentSurvey | null> {
+  const studentId = requireStudent(await requireAuth());
+  const survey = await findSurvey(surveyId);
+  if (!survey || survey.status === "DRAFT") return null;
+  const db = createDb();
+  const [questions, [response]] = await Promise.all([
+    loadQuestions(survey.id),
+    db
+      .select({ id: surveyResponses.id, submittedAt: surveyResponses.submittedAt })
+      .from(surveyResponses)
+      .where(and(eq(surveyResponses.surveyId, survey.id), eq(surveyResponses.studentId, studentId)))
+      .limit(1),
+  ]);
+  let answers: StudentSurvey["answers"] = null;
+  if (response) {
+    const rows = await db
+      .select({ questionId: surveyAnswers.questionId, value: surveyAnswers.value })
+      .from(surveyAnswers)
+      .where(eq(surveyAnswers.responseId, response.id));
+    const kinds = new Map(questions.map((question) => [question.id, question.kind]));
+    answers = {};
+    for (const row of rows) {
+      const kind = kinds.get(row.questionId);
+      if (kind) answers[row.questionId] = parseStoredSurveyAnswer(kind, row.value);
+    }
+  }
+  return {
+    id: survey.id,
+    title: survey.title,
+    description: survey.description,
+    status: survey.status,
+    closesAt: survey.closesAt,
+    accepting: isSurveyAccepting(survey.status, survey.closesAt, Date.now()),
+    questions,
+    answers,
+    submittedAt: response?.submittedAt ?? null,
+  };
+}
+
+/**
+ * 학생: 응답을 내거나 고친다. 한 학생은 설문당 응답 하나이고 다시 내면 답을 바꾼다.
+ * 응답 받는 중(열림·마감 전)인 설문에만 쓰고, 학생 id는 session에서만 정한다.
+ */
+export async function submitSurveyResponse(input: { surveyId: unknown; answers: unknown }): Promise<ActionResult<{ updated: boolean }>> {
+  const studentId = requireStudent(await requireAuth());
+  const survey = await findSurvey(input?.surveyId);
+  if (!survey || survey.status === "DRAFT") return { success: false, error: "설문을 찾을 수 없습니다." };
+  const now = Date.now();
+  if (!isSurveyAccepting(survey.status, survey.closesAt, now)) return { success: false, error: "마감된 설문입니다." };
+  const questions = await loadQuestions(survey.id);
+  const parsed = normalizeSurveyAnswers(questions, input.answers);
+  if (!parsed.ok) return { success: false, error: parsed.error };
+
+  const db = createDb();
+  const [before] = await db
+    .select({ id: surveyResponses.id })
+    .from(surveyResponses)
+    .where(and(eq(surveyResponses.surveyId, survey.id), eq(surveyResponses.studentId, studentId)))
+    .limit(1);
+  const responseOf = "(SELECT id FROM survey_responses WHERE survey_id = ? AND student_id = ?)";
+  const statements: DocumentAtomicStatement[] = [
+    {
+      // 응답 받는 중일 때만 응답 줄을 만들거나 고친 시각을 바꾼다. 아니면 아래 sentinel이 전체를 되돌린다.
+      query: `INSERT INTO survey_responses (id, survey_id, student_id, submitted_at, updated_at)
+        SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+          SELECT 1 FROM surveys WHERE id = ? AND status = 'OPEN' AND (closes_at IS NULL OR closes_at > ?)
+        )
+        ON CONFLICT (survey_id, student_id) DO UPDATE SET updated_at = excluded.updated_at`,
+      params: [createSecureUuid(), survey.id, studentId, seconds(now), seconds(now), survey.id, seconds(now)],
+    },
+    DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+    { query: `DELETE FROM survey_answers WHERE response_id = ${responseOf}`, params: [survey.id, studentId] },
+    ...[...parsed.value].map(([questionId, value]) => ({
+      query: `INSERT INTO survey_answers (response_id, question_id, value)
+        SELECT ${responseOf}, id, ? FROM survey_questions WHERE id = ? AND survey_id = ?`,
+      params: [survey.id, studentId, value, questionId, survey.id],
+    })),
+  ];
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), statements);
+  } catch {
+    const latest = await findSurvey(survey.id);
+    if (!latest || !isSurveyAccepting(latest.status, latest.closesAt, Date.now())) return { success: false, error: "마감된 설문입니다." };
+    return { success: false, error: "응답을 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요." };
+  }
+  revalidateSurveys(survey.id);
+  // 관리자 목록·결과의 응답 수가 바뀐다. 학생 본인에게는 응답함 표시가 바뀐다.
+  return { success: true, updated: Boolean(before) };
+}

@@ -55,6 +55,7 @@ export const integrationSuites = {
     "src/test/student-action-boundary.integration.ts",
     "src/test/student-archive.integration.ts",
     "src/test/student-home-arrivals.integration.ts",
+    "src/test/surveys.integration.ts",
   ],
 };
 

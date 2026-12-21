@@ -77,6 +77,9 @@ export const STUDENT_DELETION_RECORD_COLUMNS: readonly ProfileReference[] = [
   // 커뮤니티 멘션(0045). 부를 수 있는 사람은 가입한 학생뿐이고 쓴 사람도 로그인한 계정이라 가입 전 학생에게는 생기지 않는다.
   ["community_mentions", "mentioned_id"],
   ["community_mentions", "author_id"],
+  // 커뮤니티 설문(0048). 응답은 로그인한 학생만 남기므로 가입 전 학생에게는 생기지 않고, 설문은 관리자만 만든다.
+  ["survey_responses", "student_id"],
+  ["surveys", "created_by_id"],
   ["document_server_drafts", "owner_id"],
   ["document_server_draft_operations", "owner_id"],
   ["document_operation_ledger", "actor_id"],
