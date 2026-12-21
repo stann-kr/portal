@@ -28,7 +28,7 @@ export function DraftIntroduction() {
   return (
     <p className="text-body text-secondary-foreground">
       문서 편집이 실시간 공동 편집으로 바뀌어 예전 초안은 더 이상 편집 화면에 자동으로 뜨지 않습니다. 필요한 내용은 복사해 문서에 붙여 넣으세요.{" "}
-      지금 작성 중인 댓글·제출은 계정 메뉴의 ‘이 기기의 초안’에서 확인하세요.
+      지금 작성 중인 댓글·제출은 계정 메뉴의 ‘초안’에서 확인하세요.
     </p>
   );
 }

@@ -17,7 +17,7 @@ export default async function LegacyDraftsPage() {
 
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/drafts"
-      title="초안 보관함" skeleton="drafts" readAt={getRequestNow()}>
+      title="이전 초안 보관함" skeleton="drafts" readAt={getRequestNow()}>
     <RecordPageFrame kind="drafts" backHref={session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student"}>
       <LegacyDraftArchive actorId={session.user.id} serverDrafts={serverDrafts} />
     </RecordPageFrame>

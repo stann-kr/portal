@@ -73,6 +73,7 @@ export const guideAccessDefaults: Pick<GuideAccessActions, "getStudentGuideAcces
   setStudentGuideAccessPage: async () => ({ ok: true }),
 };
 export let ExternalCalendarConnection: typeof import("@/components/student-portal/ExternalCalendarConnection").ExternalCalendarConnection;
+export let ExternalCalendarNotice: typeof import("@/components/student-portal/ExternalCalendarConnection").ExternalCalendarNotice;
 export let AppSidebar: typeof import("@/components/app-shell/AppSidebar").AppSidebar;
 export let PanelPreferencesProvider: typeof import("@/components/app-shell/PanelPreferencesProvider").PanelPreferencesProvider;
 export let NoteLessonFrame: typeof import("@/components/notes/NoteLessonFrame").NoteLessonFrame;
@@ -555,7 +556,7 @@ before(async () => {
   ({ InviteSignup } = await import("@/components/auth/InviteSignup"));
   confirmActionModule = await import("@/components/ui/confirm-action");
   ({ CalendarFeedControl } = await import("@/components/admin/CalendarFeedControl"));
-  ({ ExternalCalendarConnection } = await import("@/components/student-portal/ExternalCalendarConnection"));
+  ({ ExternalCalendarConnection, ExternalCalendarNotice } = await import("@/components/student-portal/ExternalCalendarConnection"));
   ({ AppSidebar } = await import("@/components/app-shell/AppSidebar"));
   ({ PanelPreferencesProvider } = await import("@/components/app-shell/PanelPreferencesProvider"));
   ({ NoteLessonFrame } = await import("@/components/notes/NoteLessonFrame"));

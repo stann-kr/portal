@@ -40,7 +40,7 @@ test("학생 상세 탭은 개요·노트·과제·디깅·Q&A 한 줄이고 하
     await render(context, <StudentDetailTabs studentId="s-kim" activeTab={activeTab} counts={{ assignments: 2 }} />);
     const rows = [...browser.document.querySelectorAll('[aria-label="학생 상세"]')];
     const links = [...rows.at(-1)!.querySelectorAll("a")];
-    assert.deepEqual(links.map((link) => link.textContent), ["개요", "노트", "과제, 피드백 대기 2건", "디깅", "Q&A"]);
+    assert.deepEqual(links.map((link) => link.textContent), ["개요", "노트", "과제, 피드백 대기 2건", "디깅", "1:1 질문"]);
     assert.deepEqual(links.map((link) => link.getAttribute("href")), [
       "/dashboard/admin/students/s-kim?tab=overview",
       "/dashboard/admin/students/s-kim/notes",

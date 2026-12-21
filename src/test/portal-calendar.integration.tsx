@@ -8,7 +8,7 @@ import {
   renderToString, browser, navigateWithinPage, SlidePanelDock, CreateEntryDropdown, AdminPortalClient,
   StudentPortalClient, EventFormDialog, GroupCopyMoveDialog, UnifiedCalendar, CalendarQuickCreate,
   renderCalendarEventContent, CalendarEventActions, LessonActions, OverviewTab,
-  ExternalCalendarConnection, settle, render, button, press, escape, fill, inputValue, bindPortalMocks,
+  ExternalCalendarConnection, ExternalCalendarNotice, settle, render, button, press, escape, fill, inputValue, bindPortalMocks,
   portalMocks,
 } from "./portal-interaction-fixture";
 
@@ -306,7 +306,7 @@ test("예전 위쪽 막대 + 주소(create=)는 캘린더에서 만들기 창을
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />);
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.ok(button("새로 만들기"), "만들기는 머리의 버튼(넓은 화면)과 셸의 + 만들기가 맡는다");
+  assert.ok(button("일정 추가"), "학생 캘린더 머리는 만드는 것을 적은 버튼 하나(일정 추가)이고 나머지는 셸의 + 만들기가 맡는다");
   await act(async () => student.unmount());
   await settle();
 
@@ -517,7 +517,7 @@ test("calendar views share one 월·주·일별·전체 segment on the server an
   assert.equal(markup.querySelector('[aria-label="달력 보기"]'), null, "달력 안의 월/주/목록 전환은 세그먼트로 합쳤다");
   assert.equal(markup.querySelector(".fc-list"), null);
   assert.equal(markup.querySelector("[data-calendar-title]")?.textContent, "2024년 2월", "달력이 준비되기 전에도 주소가 지정한 기간을 표시한다");
-  assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("새로 만들기")));
+  assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("일정 추가")));
 });
 
 test("월의 점 달력에서 고른 날짜와 항목은 주·일별을 거쳐도 유지된다", async (context) => {
@@ -803,6 +803,18 @@ test("public lesson calendar keeps a refused address for correction and sends on
   await press("연결");
   assert.deepEqual(submitted, [[privateUrl, null], [publicUrl, null]]);
   assert.equal(inputValue("url"), "");
+});
+
+test("캘린더 아래 레슨 캘린더 안내는 연결 전 한 줄과 연결 키만 두고, 그 키가 계정 메뉴와 같은 연결 대화상자를 연다", async (context) => {
+  await render(context, <ExternalCalendarNotice connection={{ connected: false }} />);
+  assert.equal(browser.document.querySelector('input[name="url"]'), null, "연결 전에는 입력 상자 없이 한 줄 안내만 보인다");
+  await press("레슨 캘린더 연결");
+  const dialog = browser.document.querySelector('[role="dialog"]');
+  assert.match(dialog?.textContent ?? "", /레슨 캘린더 가져오기/u);
+  assert.ok(dialog?.contains(browser.document.activeElement), "대화상자로 초점을 옮긴다");
+  assert.ok(dialog?.querySelector('input[name="url"]'), "주소 입력은 대화상자 안에 있다");
+  await escape();
+  assert.equal(browser.document.activeElement, button("레슨 캘린더 연결"), "닫으면 연 키로 초점을 돌려준다");
 });
 
 test("학생 상세 레슨 행은 그 날짜 노트가 있으면 노트 열기, 없으면 날짜를 채운 새 노트로 간다", async (context) => {

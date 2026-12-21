@@ -128,7 +128,7 @@ test("초안 관리자 개별 삭제는 해당 작업만 확인하고 모두 삭
     return <LocalDraftManager ownerId={actorId} />;
   }
   await render(context, <PaneHost className="app-content" actorId={actorId} enabled workTabsEnabled pathname="/dashboard/admin"><Checks /></PaneHost>);
-  await press("이 기기의 초안 관리");
+  await press("초안 관리");
   await act(async () => {
     const row = [...browser.document.querySelectorAll("[aria-label='로컬 초안 목록'] li")].find((item) => item.textContent?.includes("작업 메모 초안"));
     row?.querySelector("button")?.click();

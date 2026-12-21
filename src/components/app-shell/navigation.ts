@@ -217,7 +217,7 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
     return { title: "믹스셋 분석", back: { href: STUDENT_ASSIGNMENTS_VIEW_HREF, label: "과제 목록으로" } };
   }
   if (pathname.startsWith("/dashboard/qna")) {
-    const back = { href: "/dashboard/qna", label: "Q&A 목록으로" };
+    const back = { href: "/dashboard/qna", label: "1:1 질문 목록으로" };
     if (pathname === "/dashboard/qna") return { title: "1:1 질문", create: role === "student" || undefined };
     if (pathname === "/dashboard/qna/new") return { title: "새 질문 작성", back };
     if (pathname === "/dashboard/qna/trash") return { title: "휴지통", back };
