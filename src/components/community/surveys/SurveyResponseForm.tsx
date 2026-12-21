@@ -238,6 +238,8 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
     return (
       <li className="flex flex-col gap-3 bg-panel p-4 md:p-5">
         <span id={fieldId} tabIndex={-1} className="focus-visible:outline-none">{heading}</span>
+        {/* 양 끝 이름이 세그먼트 폭에 맞게 같은 상자에 둔다. */}
+        <div className="flex w-fit max-w-full flex-col gap-1.5">
         <ChoiceGroup
           label={`${number}번 질문 척도${question.scaleMinLabel ? `, 1 ${question.scaleMinLabel}` : ""}${question.scaleMaxLabel ? `, 5 ${question.scaleMaxLabel}` : ""}`}
           labelHidden
@@ -248,11 +250,12 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
           onChange={(next) => onChange(Number(next))}
         />
         {question.scaleMinLabel || question.scaleMaxLabel ? (
-          <p aria-hidden="true" className="flex max-w-[22rem] justify-between gap-4 text-xs text-muted-foreground">
+          <p aria-hidden="true" className="flex justify-between gap-4 text-xs text-muted-foreground">
             <span>1 {question.scaleMinLabel}</span>
             <span>5 {question.scaleMaxLabel}</span>
           </p>
         ) : null}
+        </div>
         {selected && !question.required && !disabled ? (
           <Button type="button" variant="ghost" className="self-start text-secondary-foreground" onClick={() => onChange(null)}>선택 지우기</Button>
         ) : null}
