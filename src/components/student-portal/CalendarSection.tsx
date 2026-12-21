@@ -2,7 +2,7 @@
  * @file src/components/student-portal/CalendarSection.tsx
  * @description 캘린더(학생)·일정(관리자) 화면과 같은 워크스페이스의 커리큘럼·과제 보기.
  * 캘린더는 "월·주·일별·전체" 하나의 세그먼트로 보기를 바꾼다(좁은 화면은 월·일별·전체, MobileSpec).
- * 머리의 "새로 만들기"(관리자는 "레슨 예약")가 만들기를 맡는다. 좁은 화면 위쪽 막대의 +는 셸의 "+ 만들기" 목록을 연다.
+ * 머리의 주 버튼은 이 화면이 만드는 것 하나다: 학생은 "일정 추가", 관리자는 "레슨 예약"(IA-09). 노트·디깅·1:1 질문은 셸의 "+ 만들기" 목록이 맡는다.
  * 넓은 화면의 항목 상세는 이 화면 옆에 붙는 비모달 패널(`SlidePanelDock`, 캔버스 Calendar 보드)이다.
  */
 "use client";
@@ -17,7 +17,6 @@ import { TabsContent } from "@/components/ui/tabs";
 import { CalendarHeader, CalendarScope, CalendarTabs, type SegmentValue } from "./CalendarLayout";
 import { Button } from "@/components/ui/button";
 import type { UnifiedItem, UnifiedItemType } from "@/lib/utils/unifiedItemUtils";
-import { getOrSeedColumns } from "@/lib/actions/digging";
 import { UnifiedCalendar, type CalendarGridView } from "./UnifiedCalendar";
 import { DailyListView } from "./DailyListView";
 import { AllItemsView } from "./AllItemsView";
@@ -25,10 +24,7 @@ import { CurriculumView } from "./CurriculumView";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { AssignmentView } from "./AssignmentView";
 import { CreateEntryDropdown } from "./CreateEntryDropdown";
-import { SlidePanel, SlidePanelDock } from "./SlidePanel";
-import { LazyLoadFailed, retryableLazy } from "@/components/ui/retryable-lazy";
-import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
-import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
+import { SlidePanelDock } from "./SlidePanel";
 import { CalendarTypeFilter } from "@/components/calendar/CalendarTypeFilter";
 import {
   type CalendarQuickCreateOptions,
@@ -36,10 +32,9 @@ import {
   type QuickCreateStudentChoice,
 } from "@/components/calendar/CalendarQuickCreate";
 import { UNIFIED_ITEM_TYPES } from "@/components/ui/unified-item-type";
-import type { DiggingColumnType } from "@/db/schema";
 import { assertAccountOwnerMayPersist } from "@/lib/account-terminal-lock";
 import { createAccountCalendarTabStorageKey } from "@/lib/local-owner-keys";
-import { ExternalCalendarConnection } from "./ExternalCalendarConnection";
+import { ExternalCalendarNotice } from "./ExternalCalendarConnection";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
 import { buildNoteCreateHref } from "@/lib/note-create-route";
 import { buildAdminStudentDetailHref, buildStudentDiggingBoardHref } from "@/lib/student-space-routes";
@@ -54,28 +49,7 @@ import {
   type CalendarTabValue,
 } from "@/lib/calendar-section-contract";
 import { NARROW_QUERY, useNarrowViewport } from "@/components/calendar/useNarrowViewport";
-import { ADMIN_NOTE_PICKER_HREF } from "@/components/app-shell/navigation";
 
-/**
- * Q&A 작성 폼은 편집기·공동 편집 코드를 함께 끌어온다. 패널을 열 때만 렌더하므로 나눠 받아
- * 서버 첫 렌더(Worker 첫 요청 평가)와 초기 JS에서 빼고, 화면이 뜬 뒤 한가할 때 미리 받아 둔다.
- */
-const preloadQnaSlideForm = () => import("@/components/qna/QnaSlideForm");
-const QnaSlideForm = retryableLazy(
-  () => import("@/components/qna/QnaSlideForm").then((m) => m.QnaSlideForm),
-  {
-    loading: <CollabEditorPending minHeight="12.5rem" />,
-    // 받지 못하면 화면 전체 오류로 넘기지 않고 같은 높이의 자리에서 알린다(캔버스 "코드 리뷰 2차 후속" ①).
-    failed: (retry) => (
-      <LazyLoadFailed
-        message="작성 칸을 불러오지 못했습니다."
-        description="연결을 확인한 뒤 다시 시도해 주세요."
-        minHeight="12.5rem"
-        onRetry={retry}
-      />
-    ),
-  },
-);
 
 // ── 타입 ──────────────────────────────────────────
 
@@ -88,19 +62,14 @@ type CurriculumModule = {
 };
 
 
-type DiggingColumn = {
-  id: string;
-  name: string;
-  columnType: DiggingColumnType;
-  options: string | null | undefined;
-};
 
 /** 이전 버전 캘린더 내부 탭 localStorage 키 */
 const LEGACY_CALENDAR_TAB_STORAGE_KEY = "studentPortal:calendarTab";
 
 /** 같은 일정을 다른 모양으로 보는 보기. 화면 안에서 전환한다. */
 const CALENDAR_FAMILY_VIEWS: ReadonlySet<CalendarTabValue> = new Set(["calendar", "daily", "all"]);
-const NO_DIGGING_COLUMNS: DiggingColumn[] = [];
+// 학생 캘린더 머리는 "일정 추가" 하나라 디깅 트랙 창을 열지 않는다. 디깅 추가는 셸의 "+ 만들기"가 맡는다.
+const NO_DIGGING_COLUMNS: never[] = [];
 
 /**
  * 상세 패널을 캘린더 옆에 붙이는 폭(xl, 1280px 이상). 캔버스 Calendar 보드는 1440 기준이고, 그보다 좁은
@@ -149,7 +118,7 @@ interface CalendarSectionProps {
   onAddItem?: (item: UnifiedItem) => void;
   /** 학생 본인 일정 삭제 성공 시 즉시 목록에서 제외한다. */
   onRemoveItem?: (item: UnifiedItem) => void;
-  /** 학생 전용 Q&A 생성 허용 여부 */
+  /** 예전 머리 메뉴의 1:1 질문 작성 허용 값. 머리는 이제 "일정 추가"·"레슨 예약" 하나라 쓰지 않는다(부르는 쪽 정리 전까지 받기만 한다). */
   canCreateQna?: boolean;
   /** 숨김 마운트 상태에서도 section 진입 시 view URL을 canonicalize하기 위한 활성 상태 */
   isActive?: boolean;
@@ -190,7 +159,6 @@ export function CalendarSection({
   headerSlot,
   onAddItem,
   onRemoveItem,
-  canCreateQna = true,
   isActive = true,
   loading = false,
   loadError = null,
@@ -211,14 +179,6 @@ export function CalendarSection({
     else window.history[mode === "push" ? "pushState" : "replaceState"](null, "", href);
   };
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  // 불러온 컬럼은 어느 학생 것인지 함께 둔다. 지금 학생 본인의 스페이스가 아니면 렌더에서 빈 목록으로 본다.
-  const [loadedDiggingColumns, setLoadedDiggingColumns] = useState<{
-    studentId: string;
-    columns: DiggingColumn[];
-  } | null>(null);
-  const [qnaSlideOpen, setQnaSlideOpen] = useState(false);
-  const [qnaFormBusy, setQnaFormBusy] = useState(false);
-  useIdlePreload(preloadQnaSlideForm, canCreateQna);
   const [activeTab, setActiveTab] = useState<CalendarTabValue>(initialLocation?.view ?? "calendar");
   // 관리자 일정은 주 보기(AdminSchedule 보드), 학생 캘린더는 월 보기(Calendar 보드)로 시작한다. 이 세션 동안 유지한다.
   const [calendarView, setCalendarView] = useState<CalendarGridView>(
@@ -235,10 +195,6 @@ export function CalendarSection({
   const calendarPanelId = `${useId().replace(/:/gu, "")}-calendar-grid`;
   const calendarTabStorageKey = createAccountCalendarTabStorageKey(actorId);
   const isStudentWorkspace = actorId === studentId;
-  const diggingColumns =
-    studentId && isStudentWorkspace && loadedDiggingColumns?.studentId === studentId
-      ? loadedDiggingColumns.columns
-      : NO_DIGGING_COLUMNS;
   const showSpaceContext = workspaceRole === "admin";
   // 관리자 "전체 학생": 항목의 학생은 item.space.studentId가 정하고, 만들 때는 학생을 먼저 고른다.
   const allStudents = workspaceRole === "admin" && studentChoices !== undefined;
@@ -259,16 +215,6 @@ export function CalendarSection({
     ? "/dashboard/student/notes/new"
     : `/dashboard/admin/students/${targetStudentId}/notes/new`;
   const noteReturnFallback = workspaceRole === "student" ? "/dashboard/student" : "/dashboard/admin";
-  // 머리·더 보기의 "새 노트". 학생 한 명이면 그 학생의 새 노트, 관리자 "전체 학생"이면 그룹·학생 고르기를 먼저 연다.
-  const noteCreateHref = hasSingleNoteTarget
-    ? buildNoteCreateHref({
-      pathname: noteCreatePathnameFor(studentId),
-      returnTo: workspaceReturnTo,
-      returnFallback: noteReturnFallback,
-    })
-    : hasNoteTarget
-      ? `${ADMIN_NOTE_PICKER_HREF}?returnTo=${encodeURIComponent(workspaceReturnTo)}`
-      : undefined;
   const diggingBoardHref = workspaceRole === "student"
     ? buildStudentDiggingBoardHref(workspaceReturnTo)
     : hasSingleNoteTarget
@@ -277,10 +223,8 @@ export function CalendarSection({
   const canManageLessons = workspaceRole === "admin"
     && (allStudents ? (studentChoices?.length ?? 0) > 0 : studentId.trim().length > 0);
   const isCalendarFamily = CALENDAR_FAMILY_VIEWS.has(activeTab);
-  // 관리자 머리의 주 버튼은 "레슨 예약" 하나다. 노트는 칸 선택의 빠른 만들기와 더 보기 메뉴가 맡는다.
-  const canShowCreateMenu = workspaceRole === "admin"
-    ? canManageLessons
-    : Boolean(noteCreateHref) || canCreateQna || isStudentWorkspace;
+  // 머리의 주 버튼은 하나다: 관리자 "레슨 예약", 학생 "일정 추가"(IA-09). 노트는 칸 선택의 빠른 만들기와 셸의 "+ 만들기"가 맡는다.
+  const canShowCreateMenu = workspaceRole === "admin" ? canManageLessons : isStudentWorkspace;
   const segmentValue: SegmentValue = activeTab === "calendar"
     ? calendarView === "timeGridWeek" && !narrow ? "week" : "month"
     : activeTab === "daily" ? "daily" : "all";
@@ -379,31 +323,6 @@ export function CalendarSection({
     writeLocation(url, "push");
   };
 
-  // 마운트 시 1회 digging columns 패치
-  useEffect(() => {
-    if (!studentId || !isStudentWorkspace) return;
-    let cancelled = false;
-    type RawCol = Awaited<ReturnType<typeof getOrSeedColumns>>[number];
-    getOrSeedColumns(studentId).then((cols) => {
-      if (cancelled) return;
-      setLoadedDiggingColumns({
-        studentId,
-        columns: cols.map((c: RawCol) => ({
-          id: c.id,
-          name: c.name,
-          columnType: c.columnType as DiggingColumnType,
-          options: c.options,
-        })),
-      });
-    }).catch(() => {
-      // 컬럼을 못 불러와도 일정·노트 작성은 계속 쓸 수 있다. 디깅 추가는 링크만 받는다.
-      if (!cancelled) setLoadedDiggingColumns({ studentId, columns: [] });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isStudentWorkspace, studentId]);
-
   // 캘린더 칸에서 바로 만들기. 노트는 그 날짜의 작성 페이지로, 일정·레슨은 그 자리에서 저장한다.
   const quickCreate: CalendarQuickCreateOptions = {
     buildNoteHref: hasNoteTarget
@@ -475,15 +394,13 @@ export function CalendarSection({
                 {canShowCreateMenu ? (
                   <CreateEntryDropdown
                     studentId={studentId}
-                    diggingColumns={diggingColumns}
+                    diggingColumns={NO_DIGGING_COLUMNS}
                     spaceLabel={spaceLabel}
                     open={createMenuOpen}
                     onOpenChange={setCreateMenuOpen}
-                    noteCreateHref={workspaceRole === "admin" ? undefined : noteCreateHref}
-                    onOpenQnaPanel={() => setQnaSlideOpen(true)}
-                    canCreateQna={workspaceRole === "admin" ? false : canCreateQna}
+                    canCreateQna={false}
                     canCreateEvent={isStudentWorkspace}
-                    canCreateDigging={isStudentWorkspace}
+                    canCreateDigging={false}
                     canCreateLesson={canManageLessons}
                     lessonStudentChoices={allStudents ? studentChoices : undefined}
                     lessonGroupChoices={groupChoices}
@@ -608,11 +525,11 @@ export function CalendarSection({
                 />
               </TabsContent>
 
+              {/* 레슨 캘린더 가져오기: 연결 전에는 한 줄 안내, 연결 뒤에는 작은 상태 표시(IA-05). 설정은 계정 메뉴 "캘린더 연결"과 같은 대화상자. */}
               {workspaceRole === "student" && externalCalendarConnection ? (
-                <ExternalCalendarConnection
-                  key={`${externalCalendarConnection.connected}:${externalCalendarConnection.provider ?? "NONE"}`}
+                <ExternalCalendarNotice
                   connection={externalCalendarConnection}
-                  className="mx-5 mt-6 md:mx-auto md:mt-0 md:max-w-[640px]"
+                  className="mx-5 mt-4 md:mx-auto md:mt-0 md:w-full md:max-w-[640px]"
                 />
               ) : null}
             </>
@@ -634,28 +551,6 @@ export function CalendarSection({
           ) : null}
         </CalendarTabs>
 
-        {/* Q&A 작성 슬라이드 패널 */}
-        {canCreateQna ? (
-          <SlidePanel
-            open={qnaSlideOpen}
-            onOpenChange={setQnaSlideOpen}
-            title="1:1 질문 작성"
-            size="xl"
-            dismissible={!qnaFormBusy}
-          >
-            <QnaSlideForm
-              actorId={actorId}
-              spaceLabel={spaceLabel}
-              returnTo={workspaceReturnTo}
-              onSuccess={(item) => {
-                onAddItem?.(item);
-                setQnaSlideOpen(false);
-              }}
-              onClose={() => setQnaSlideOpen(false)}
-              onBusyChange={setQnaFormBusy}
-            />
-          </SlidePanel>
-        ) : null}
       </div>
     </SlidePanelDock>
   );
