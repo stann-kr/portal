@@ -1,0 +1,305 @@
+/**
+ * @file src/components/community/surveys/SurveyResponseForm.tsx
+ * @description 학생의 설문 응답. 하나 고르기(라디오)·여러 개 고르기(체크)·척도 1~5(세그먼트)·주관식(여러 줄 글).
+ * 응답은 학생마다 하나이고 마감 전까지 고칠 수 있다. 마감된 설문은 내 답만 읽기 전용으로 보인다. 결과는 보지 않는다.
+ * 주관식이 길 수 있어 쓰던 답을 이 기기에 보관하고(local draft) 보내는 중에는 이동을 막는다(AGENTS.md 불변식).
+ */
+"use client";
+
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { DraftStatus } from "@/components/editor/DraftStatus";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ui/choice-group";
+import { ErrorText } from "@/components/ui/error-text";
+import { Textarea } from "@/components/ui/textarea";
+import { submitSurveyResponse, type StudentSurvey } from "@/lib/actions/surveys";
+import { createDocumentDraftKey } from "@/lib/form-draft";
+import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
+import { useFormDraft } from "@/lib/hooks/useFormDraft";
+import { formatKstMonthDayTime } from "@/lib/kst-format";
+import { SCALE_VALUES, SURVEY_LIMITS, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { cn } from "@/lib/utils";
+import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
+
+type Answers = Record<string, SurveyAnswerValue>;
+
+const OPTION_ROW = "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-body text-foreground hover:bg-plate-key has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed md:min-h-9 md:text-ui";
+
+/** 보관본의 답 중 지금 질문에 맞는 값만 되살린다. */
+function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answers {
+  const raw = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>;
+  const answers: Answers = {};
+  for (const question of questions) {
+    const value = raw[question.id];
+    if (question.kind === "TEXT" && typeof value === "string") answers[question.id] = value;
+    else if (question.kind === "MULTI" && Array.isArray(value)) {
+      answers[question.id] = value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < question.options.length);
+    } else if (question.kind === "SINGLE" && Number.isInteger(value) && (value as number) >= 0 && (value as number) < question.options.length) {
+      answers[question.id] = value as number;
+    } else if (question.kind === "SCALE" && SCALE_VALUES.some((scale) => scale === value)) answers[question.id] = value as number;
+  }
+  return answers;
+}
+
+const isEmpty = (value: SurveyAnswerValue | undefined) =>
+  value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+
+export function SurveyResponseForm({ actorId, survey }: { actorId: string; survey: StudentSurvey }) {
+  const formId = useId();
+  const statusId = useId();
+  const initial = survey.answers ?? {};
+  const [answers, setAnswers] = useState<Answers>(initial);
+  const [submittedAt, setSubmittedAt] = useState<Date | null>(survey.submittedAt);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; questionId?: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  useBusyNavigationGuard(pending);
+  const editable = survey.accepting;
+
+  const [restoreCount, setRestoreCount] = useState(0);
+  const restoredRef = useRef(0);
+  const draft = useFormDraft<{ answers: Answers }>(
+    createDocumentDraftKey("community-post", actorId, `survey-response:${survey.id}`),
+    (saved) => {
+      // 마감된 설문의 보관본은 되살리지 않는다(낼 수 없다).
+      if (!editable) return;
+      setAnswers(readAnswers(survey.questions, saved?.answers));
+      setRestoreCount((count) => count + 1);
+    },
+  );
+  const { loaded, save, clear } = draft;
+  const signature = JSON.stringify(answers);
+  const initialSignature = useRef(JSON.stringify(initial));
+  const lastSignature = useRef(signature);
+  useEffect(() => {
+    if (restoreCount !== restoredRef.current) {
+      restoredRef.current = restoreCount;
+      lastSignature.current = signature;
+      return;
+    }
+    if (!loaded || !editable || signature === lastSignature.current) return;
+    lastSignature.current = signature;
+    if (signature === initialSignature.current) clear({ reason: "empty" });
+    else save({ answers });
+  }, [answers, clear, editable, loaded, restoreCount, save, signature]);
+
+  const setAnswer = (questionId: string, value: SurveyAnswerValue) => {
+    setAnswers((current) => ({ ...current, [questionId]: value }));
+    setMessage(null);
+    if (error?.questionId === questionId) setError(null);
+  };
+
+  const submit = () => {
+    if (!editable || pending || !draft.loaded || !draft.canSubmit) return;
+    // 필수 질문을 비웠으면 보내기 전에 그 질문으로 초점을 옮긴다.
+    const missing = survey.questions.findIndex((question) => question.required && isEmpty(answers[question.id]));
+    if (missing >= 0) {
+      const question = survey.questions[missing]!;
+      setError({ text: `${missing + 1}번 질문은 꼭 답해야 합니다.`, questionId: question.id });
+      document.getElementById(`${formId}-${question.id}`)?.focus();
+      return;
+    }
+    draft.flush();
+    setError(null);
+    setMessage(null);
+    const sending = answers;
+    startTransition(async () => {
+      try {
+        const result = await submitSurveyResponse({ surveyId: survey.id, answers: sending });
+        if (!result.success) {
+          setError({ text: result.error });
+          return;
+        }
+        clear({ reason: "submitted", submittedData: { answers: sending } });
+        initialSignature.current = JSON.stringify(sending);
+        setSubmittedAt((current) => current ?? new Date());
+        setMessage(result.updated ? "응답을 고쳤습니다." : "응답을 보냈습니다. 마감 전까지 고칠 수 있습니다.");
+      } catch {
+        setError({ text: "보낸 결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인한 뒤 다시 시도해 주세요." });
+      }
+    });
+  };
+
+  const disabled = !editable || pending || !loaded;
+  return (
+    <form
+      aria-label={`${survey.title} 응답`}
+      aria-describedby={statusId}
+      className="flex flex-col gap-5"
+      onBlur={editable ? draft.flush : undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <div id={statusId} className="flex flex-col gap-2 bg-panel px-4 py-3 text-ui text-secondary-foreground">
+        {survey.description ? <p className="whitespace-pre-wrap text-body text-foreground">{survey.description}</p> : null}
+        <p>
+          {editable
+            ? survey.closesAt ? `${formatKstMonthDayTime(survey.closesAt)}에 마감합니다. ` : "Stann이 닫을 때까지 응답을 받습니다. "
+            : "마감된 설문입니다. "}
+          Stann의 결과 화면에는 이름이 나오지 않습니다.{editable ? " 응답은 마감 전까지 고칠 수 있습니다." : ""}
+        </p>
+        {submittedAt ? (
+          <p className="flex items-center gap-1.5 text-foreground">
+            <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+            응답함
+          </p>
+        ) : null}
+      </div>
+
+      <ol className="flex flex-col gap-3">
+        {survey.questions.map((question, index) => (
+          <QuestionField
+            key={question.id}
+            fieldId={`${formId}-${question.id}`}
+            number={index + 1}
+            question={question}
+            value={answers[question.id]}
+            disabled={disabled}
+            invalid={error?.questionId === question.id}
+            errorText={error?.questionId === question.id ? error.text : null}
+            onChange={(value) => setAnswer(question.id, value)}
+          />
+        ))}
+      </ol>
+
+      {error && !error.questionId ? <ErrorText role="alert">{error.text}</ErrorText> : null}
+      <p role="status" className={cn("text-ui text-foreground", !message && "sr-only")}>{message}</p>
+      {editable ? <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={pending} quiet /> : null}
+
+      <div className="sticky bottom-0 -mx-5 flex gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:justify-end md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+        <Link
+          href={COMMUNITY_SURVEYS_HREF}
+          aria-disabled={pending}
+          tabIndex={pending ? -1 : undefined}
+          className={cn(buttonClassName({ variant: "outline", className: "h-12 flex-1 md:h-9 md:flex-none" }), pending && "pointer-events-none opacity-50")}
+          onClick={(event) => {
+            if (pending) event.preventDefault();
+          }}
+        >
+          설문 목록
+        </Link>
+        {editable ? (
+          <Button type="submit" size="touch" pending={pending} disabled={disabled || !draft.canSubmit} className="flex-[2] md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
+            {submittedAt ? "응답 고치기" : "응답 보내기"}
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function QuestionField({ fieldId, number, question, value, disabled, invalid, errorText, onChange }: {
+  fieldId: string;
+  number: number;
+  question: SurveyQuestion;
+  value: SurveyAnswerValue | undefined;
+  disabled: boolean;
+  invalid: boolean;
+  errorText: string | null;
+  onChange: (value: SurveyAnswerValue) => void;
+}) {
+  const id = useId();
+  const promptId = `${id}-prompt`;
+  const errorId = `${id}-error`;
+  const heading = (
+    <span id={promptId} className="flex flex-wrap items-baseline gap-x-2 text-md font-medium text-foreground">
+      <span className="font-mono text-xs text-muted-foreground">{number}</span>
+      <span className="min-w-0 whitespace-pre-wrap break-words">{question.prompt}</span>
+      <span className="text-xs font-normal text-muted-foreground">{question.required ? "필수" : "선택"}</span>
+    </span>
+  );
+  const error = errorText ? <ErrorText id={errorId}>{errorText}</ErrorText> : null;
+
+  if (question.kind === "TEXT") {
+    return (
+      <li className="flex flex-col gap-3 bg-panel p-4 md:p-5">
+        <label htmlFor={fieldId}>{heading}</label>
+        <Textarea
+          id={fieldId}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value)}
+          maxLength={SURVEY_LIMITS.textAnswer}
+          autoResize={{ minRows: 3, maxRows: 12 }}
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-describedby={errorText ? errorId : undefined}
+        />
+        {error}
+      </li>
+    );
+  }
+
+  if (question.kind === "SCALE") {
+    const selected = typeof value === "number" ? String(value) : "";
+    return (
+      <li className="flex flex-col gap-3 bg-panel p-4 md:p-5">
+        <span id={fieldId} tabIndex={-1} className="focus-visible:outline-none">{heading}</span>
+        <ChoiceGroup
+          label={`${number}번 질문 척도${question.scaleMinLabel ? `, 1 ${question.scaleMinLabel}` : ""}${question.scaleMaxLabel ? `, 5 ${question.scaleMaxLabel}` : ""}`}
+          labelHidden
+          variant="segment"
+          options={SCALE_VALUES.map((scale) => ({ value: String(scale), label: String(scale) }))}
+          value={selected}
+          disabled={disabled}
+          onChange={(next) => onChange(Number(next))}
+        />
+        {question.scaleMinLabel || question.scaleMaxLabel ? (
+          <p aria-hidden="true" className="flex max-w-[22rem] justify-between gap-4 text-xs text-muted-foreground">
+            <span>1 {question.scaleMinLabel}</span>
+            <span>5 {question.scaleMaxLabel}</span>
+          </p>
+        ) : null}
+        {selected && !question.required && !disabled ? (
+          <Button type="button" variant="ghost" className="self-start text-secondary-foreground" onClick={() => onChange(null)}>선택 지우기</Button>
+        ) : null}
+        {error}
+      </li>
+    );
+  }
+
+  const multi = question.kind === "MULTI";
+  const chosen = new Set(Array.isArray(value) ? value : typeof value === "number" ? [value] : []);
+  return (
+    <li className="bg-panel p-4 md:p-5">
+      <fieldset
+        className="flex flex-col gap-1"
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        aria-describedby={errorText ? errorId : undefined}
+      >
+        <legend className="mb-2">{heading}{multi ? <span className="sr-only"> (여러 개 고를 수 있음)</span> : null}</legend>
+        {multi ? <p aria-hidden="true" className="-mt-1 mb-1 text-xs text-muted-foreground">여러 개 고를 수 있습니다.</p> : null}
+        {question.options.map((option, index) => (
+          <label key={index} className={OPTION_ROW}>
+            <input
+              id={index === 0 ? fieldId : undefined}
+              type={multi ? "checkbox" : "radio"}
+              name={fieldId}
+              checked={chosen.has(index)}
+              className="size-4 shrink-0 accent-foreground"
+              onChange={(event) => {
+                if (!multi) {
+                  onChange(index);
+                  return;
+                }
+                const next = new Set(chosen);
+                if (event.target.checked) next.add(index);
+                else next.delete(index);
+                onChange([...next].sort((first, second) => first - second));
+              }}
+            />
+            <span className="min-w-0 break-words">{option}</span>
+          </label>
+        ))}
+        {!multi && chosen.size > 0 && !question.required && !disabled ? (
+          <Button type="button" variant="ghost" className="mt-1 self-start text-secondary-foreground" onClick={() => onChange(null)}>선택 지우기</Button>
+        ) : null}
+        {error}
+      </fieldset>
+    </li>
+  );
+}

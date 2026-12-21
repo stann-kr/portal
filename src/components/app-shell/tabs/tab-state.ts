@@ -61,7 +61,8 @@ export function workResource(href: string, { documents = false, memos = false, a
   if (detail) {
     try {
       const id = decodeURIComponent(detail[2]!);
-      if (!/^(new|trash|edit)$/u.test(id) && !id.includes("/")) return `${detail[1] === "/community" ? "post" : "thread"}:${id}`;
+      // 설문(/community/surveys)은 게시물이 아니라 작업 탭 밖의 화면이다.
+      if (!/^(new|trash|edit|surveys)$/u.test(id) && !id.includes("/")) return `${detail[1] === "/community" ? "post" : "thread"}:${id}`;
     } catch { return null; }
   }
   return null;

@@ -1,0 +1,39 @@
+/**
+ * @file src/app/(app)/community/surveys/[surveyId]/edit/page.tsx
+ * @description 관리자 설문 고치기. 응답이 있으면 질문 구조는 잠기고 제목·설명·마감만 고친다.
+ */
+export const dynamic = "force-dynamic";
+
+import { notFound, redirect } from "next/navigation";
+import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getSurveyForEdit } from "@/lib/actions/surveys";
+import { toKstDateTimeInputValue } from "@/lib/date-input";
+import { SurveyEditorForm } from "@/components/community/surveys/SurveyEditorForm";
+import { SurveyFrame } from "@/components/community/surveys/SurveyFrame";
+
+export const metadata = { title: "설문 고치기" };
+
+export default async function EditSurveyPage({ params }: { params: Promise<{ surveyId: string }> }) {
+  const session = await getActiveAuthSession();
+  if (!session?.user?.id) redirect("/login");
+  const { surveyId } = await params;
+  if (session.user.role !== "admin") redirect(`/community/surveys/${encodeURIComponent(surveyId)}`);
+  const survey = await getSurveyForEdit(surveyId);
+  if (!survey) notFound();
+  return (
+    <SurveyFrame title="설문 고치기" backHref={`/community/surveys/${survey.id}`} backLabel="설문으로">
+      <SurveyEditorForm
+        actorId={session.user.id}
+        survey={{
+          id: survey.id,
+          version: survey.version,
+          title: survey.title,
+          description: survey.description,
+          closesAt: survey.closesAt ? toKstDateTimeInputValue(survey.closesAt) : "",
+          questions: survey.questions,
+          responseCount: survey.responseCount,
+        }}
+      />
+    </SurveyFrame>
+  );
+}

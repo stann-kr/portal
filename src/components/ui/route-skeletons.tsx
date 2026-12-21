@@ -28,6 +28,7 @@ const StudentHubLoadingFrame = lazy(() => import("@/components/admin/hub/Student
 const StudentDetailLoading = lazy(() => import("@/components/admin/StudentTabLoading").then((m) => ({ default: m.StudentDetailLoading })));
 const CommunityLayout = lazy(() => import("@/components/community/CommunityLayout").then((m) => ({ default: m.CommunityLayout })));
 const ComposerLoading = lazy(() => import("@/components/community/ComposerLayout").then((m) => ({ default: m.ComposerLoading })));
+const SurveyLoading = lazy(() => import("@/components/community/surveys/SurveyFrame").then((m) => ({ default: m.SurveyLoading })));
 const DiscussionLoading = lazy(() => import("@/components/community/DiscussionLayout").then((m) => ({ default: m.DiscussionLoading })));
 const DiggingLayout = lazy(() => import("@/components/digging/DiggingLayout").then((m) => ({ default: m.DiggingLayout })));
 const GuideLoading = lazy(() => import("@/components/guide/GuideShell").then((m) => ({ default: m.GuideLoading })));
@@ -95,6 +96,10 @@ function RouteContent({ kind, role, search, guideArticleOnly }: PendingRoute) {
       return <QnaLoading isAdmin={admin} search={search} />;
     case "community":
       return <CommunityLayout isAdmin={admin} activeTab={resolveCommunityBoardType(search.get("boardType"))} query={query} />;
+    case "surveys":
+      return <CommunityLayout isAdmin={admin} activeTab="SURVEY" query="" />;
+    case "survey":
+      return <SurveyLoading />;
     case "qna-thread":
     case "post":
       return <DiscussionLoading question={kind === "qna-thread"} admin={admin} fromWork={search.get("returnTo") === ADMIN_WORK_QUEUE_PATH} />;

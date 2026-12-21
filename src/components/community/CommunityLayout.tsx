@@ -3,7 +3,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, Plus, Settings2 } from "lucide-react";
+import { Bell, ClipboardList, Plus, Settings2 } from "lucide-react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { DocumentSearchInput } from "@/components/ui/document-search-input";
@@ -17,17 +17,24 @@ import { PendingPosts } from "./CommunityPostRow";
 /** 채널이 아닌 게시판. 자유 게시판은 채널(#)로 바로 고른다. */
 const BOARD_LINKS: readonly CommunityBoardType[] = ["ANNOUNCEMENT", "FEEDBACK"];
 
-/** 게시판 한 줄의 항목. 새로고침·새 탭에서도 같은 위치를 여는 주소를 갖고, 클릭은 화면 안에서 바꾼다. */
-function BoardLink({ href, active, onSelect, children }: { href: string; active: boolean; onSelect: () => void; children: ReactNode }) {
+/** 게시판 줄의 현재 항목. 설문(SURVEY)은 게시물이 아니라 따로 있는 화면(`/community/surveys`)이다. */
+export type CommunityLayoutTab = CommunityBoardType | "SURVEY";
+export const COMMUNITY_SURVEYS_HREF = "/community/surveys";
+
+/**
+ * 게시판 한 줄의 항목. 새로고침·새 탭에서도 같은 위치를 여는 주소를 갖는다.
+ * onSelect가 있으면 클릭은 화면 안에서 바꾸고, 없으면(설문 화면과 오가는 링크) 앱 안 이동을 한다.
+ */
+function BoardLink({ href, active, onSelect, children }: { href: string; active: boolean; onSelect?: () => void; children: ReactNode }) {
   return (
     <Link
       prefetch={false}
       href={href}
       // 클릭은 서버 이동 없이 화면 안에서 바꾸므로 위쪽 진행 막대를 켜지 않는다(목록 skeleton이 대신 보인다).
-      data-progress-skip=""
+      data-progress-skip={onSelect ? "" : undefined}
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!onSelect || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         if (!active) onSelect();
       }}
@@ -55,13 +62,14 @@ type BoardData = {
   requestedKey: string | null;
   trashHref: string;
   newPostHref: string;
-  changeLocation: (board: CommunityBoardType, category?: string) => void;
-  onSendNotice: () => void;
+  /** 게시판을 화면 안에서 바꾼다. 없으면(설문 화면) 게시판 링크가 그 목록으로 이동한다. */
+  changeLocation?: (board: CommunityBoardType, category?: string) => void;
+  onSendNotice?: () => void;
 };
 
 export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, children }: {
   isAdmin: boolean;
-  activeTab: CommunityBoardType;
+  activeTab: CommunityLayoutTab;
   query: string;
   data?: BoardData;
   topBar?: ReactNode;
@@ -70,9 +78,12 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
   const searchInputId = useId();
   const { categories = [], activeCategory = "", requestedKey, trashHref, newPostHref } = data ?? {};
   const currentCat = categories.find((c) => c.slug === activeCategory);
-  const { canWrite, canSendNotice } = communityHeaderActions(
+  const surveys = activeTab === "SURVEY";
+  const { canWrite, canSendNotice } = surveys ? { canWrite: false, canSendNotice: false } : communityHeaderActions(
     isAdmin, activeTab, Boolean(query), Boolean(data && activeTab === "GENERAL" && !categories.length),
   );
+  const changeLocation = data?.changeLocation;
+  const select = (board: CommunityBoardType, category?: string) => (changeLocation ? () => changeLocation(board, category) : undefined);
   return (
     <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       {topBar}
@@ -80,6 +91,11 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
         <header className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">커뮤니티</h1>
           <div className="hidden gap-2 md:flex">
+            {surveys ? (isAdmin ? (
+              <LayoutLink href={data ? `${COMMUNITY_SURVEYS_HREF}/new` : undefined} className={buttonClassName({ className: "gap-1.5" })}>
+                <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />설문 만들기
+              </LayoutLink>
+            ) : null) : <>
             {isAdmin ? (
               <LayoutLink href={data ? "/dashboard/admin/categories" : undefined} className={buttonClassName({ variant: "ghost", className: "gap-1.5" })}>
                 <Settings2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />채널 관리
@@ -96,6 +112,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
                 <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 글
               </LayoutLink>
             ) : null}
+            </>}
           </div>
         </header>
 
@@ -106,11 +123,14 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               key={tab}
               href={communityHref(tab, activeCategory)}
               active={tab === activeTab}
-              onSelect={() => data?.changeLocation(tab)}
+              onSelect={select(tab)}
             >
               {COMMUNITY_BOARD_LABELS[tab]}
             </BoardLink>
           ))}
+          <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>
+            <ClipboardList className="mr-1 size-3.5 opacity-60" strokeWidth={1.6} aria-hidden="true" />설문
+          </BoardLink>
           {!data || categories.length > 0 ? <span aria-hidden="true" className="w-3 shrink-0" /> : null}
           {!data ? <SkeletonText className="w-36 shrink-0" /> : null}
           {categories.map((cat) => (
@@ -118,18 +138,18 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               key={cat.id}
               href={communityHref("GENERAL", cat.slug)}
               active={activeTab === "GENERAL" && cat.slug === activeCategory}
-              onSelect={() => data?.changeLocation("GENERAL", cat.slug)}
+              onSelect={select("GENERAL", cat.slug)}
             >
               <span aria-hidden="true" className="mr-0.5 opacity-60">#</span>{cat.name}
             </BoardLink>
           ))}
           {data && categories.length === 0 && activeTab === "GENERAL" ? (
-            <BoardLink href={communityHref("GENERAL", "")} active onSelect={() => undefined}>자유</BoardLink>
+            <BoardLink href={communityHref("GENERAL", "")} active={!surveys} onSelect={select("GENERAL")}>자유</BoardLink>
           ) : null}
         </ActiveTabRow>
 
-        {/* 게시물 찾기: Q&A 검색과 같은 GET form. 지금 게시판·채널 안에서 제목·본문을 찾는다. */}
-        <SoftGetForm
+        {/* 게시물 찾기: Q&A 검색과 같은 GET form. 지금 게시판·채널 안에서 제목·본문을 찾는다. 설문 화면에는 없다. */}
+        {surveys ? null : <SoftGetForm
           action="/community"
           role="search"
           aria-label="게시물 검색"
@@ -149,9 +169,9 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
           <span id={`${searchInputId}-scope`} className="sr-only">
             {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
           </span>
-        </SoftGetForm>
+        </SoftGetForm>}
 
-        {data ? children : (
+        {data ? children : surveys ? <PendingPosts board="GENERAL" /> : (
           <div className="flex flex-col">
             {query ? <p className="px-3.5 py-3 text-ui"><SkeletonText /></p> : null}
             <PendingPosts board={query ? "GENERAL" : activeTab} />

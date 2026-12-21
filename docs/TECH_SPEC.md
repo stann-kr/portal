@@ -105,6 +105,7 @@ OpenNext → Cloudflare Worker
 | `/dashboard/admin/categories` | 자유 게시판 채널 추가·수정·삭제. 게시물이 참조하는 주소 식별자(slug)는 생성 뒤 바꾸지 않고 이름·설명·정렬 순서만 수정한다. 관리자 커뮤니티 section과 `/community`에서 진입 |
 | `/dashboard/qna/**` | Q&A 목록·작성·상세·불변 event 이력·휴지통 |
 | `/community/**` | 커뮤니티 목록·작성·상세 |
+| `/community/surveys/**` | 익명 설문(FR-051). 목록은 게시판 줄의 "설문", 관리자는 `new`·`[id]`(결과·열기·닫기·지우기)·`[id]/edit`, 학생은 `[id]` 응답. 데이터 `0048_community_surveys`(`surveys`·`survey_questions`·`survey_answers`·`survey_responses`), action `src/lib/actions/surveys.ts`, 규칙·집계 `src/lib/survey.ts`. 작업 탭 밖의 화면이다 |
 | `/dashboard/calendar` | 공유 캘린더 |
 | `/api/calendar/feed` | raw 계정 ID를 URL에 넣지 않는 opaque v2 token `.ics` feed |
 | `/api/calendar/[studentId]` | session과 기존 v1 서명 token 호환 `.ics` feed |
