@@ -46,7 +46,7 @@ const CATEGORY_ROWS: Record<"student" | "admin", CategoryRow[]> = {
     { category: "feedback", label: "과제 피드백", description: "내 과제에 피드백이 달리면" },
     { category: "assignment", label: "새 과제", description: "새 과제가 나오면" },
     { category: "lesson", label: "레슨 일정", description: "레슨이 잡히거나 바뀌면" },
-    { category: "qna", label: "Q&A 답변", description: "내 질문에 답이 달리면" },
+    { category: "qna", label: "1:1 질문 답변", description: "내 질문에 답이 달리면" },
     { category: "announcement", label: "공지", description: "커뮤니티에 공지가 올라오면" },
     { category: "community_post", label: "커뮤니티 새 글", description: "누군가 새 글을 올리면" },
     { category: "community_comment", label: "댓글", description: "내 글이나 댓글 단 글에 새 댓글이 달리면" },
@@ -55,7 +55,7 @@ const CATEGORY_ROWS: Record<"student" | "admin", CategoryRow[]> = {
   admin: [
     { category: "assignment", label: "과제 제출", description: "학생이 과제를 내면" },
     { category: "lesson", label: "레슨 일정", description: "학생이 레슨을 옮기면" },
-    { category: "qna", label: "Q&A", description: "새 질문이나 학생 답글이 오면" },
+    { category: "qna", label: "1:1 질문", description: "새 질문이나 학생 답글이 오면" },
     { category: "community_post", label: "커뮤니티 새 글", description: "누군가 새 글을 올리면" },
     { category: "community_comment", label: "댓글", description: "내 글이나 댓글 단 글에 새 댓글이 달리면" },
     { category: "mention", label: "멘션", description: "글이나 댓글에서 누군가 나를 부르면" },

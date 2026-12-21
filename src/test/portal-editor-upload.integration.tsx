@@ -470,7 +470,7 @@ test("이전 초안 보관함은 실시간 편집으로 옮겨 간 문서 종류
   await render(context, <LegacyDraftArchive actorId="student-archive" serverDrafts={[]} />);
   await settle();
   const text = browser.document.body.textContent ?? "";
-  assert.match(text, /계정 메뉴의 ‘이 기기의 초안’/u);
+  assert.match(text, /계정 메뉴의 ‘초안’/u);
   assert.match(text, /옛 노트 초안/u, "실시간 편집으로 옮겨 간 노트의 기기 초안은 보관함에 보인다");
   assert.doesNotMatch(text, /지금 쓰는 댓글/u, "댓글 폼이 지금 되살리는 초안은 보관함에 보이지 않는다");
 });

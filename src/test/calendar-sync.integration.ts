@@ -139,6 +139,7 @@ test("학생은 연결·매핑·동기화 관리자 action을 부를 수 없다"
   await setup(context, createSession("student-1", "student"));
   const calls: Array<[string, () => Promise<unknown>]> = [
     ["overview", () => syncActions.getCalendarSyncOverview()],
+    ["targetState", () => syncActions.getCalendarSyncTargetState({ kind: "student", id: "student-1" })],
     ["list", () => syncActions.listRemoteCalendars("any")],
     ["icloud", () => syncActions.connectICloudCalendar({}, form({ appleId: "x@icloud.com", appPassword: APP_PASSWORD }))],
     ["google", () => googleConnection.completeGoogleCalendarConnection({ code: "code", codeVerifier: "verifier" })],
@@ -236,6 +237,14 @@ test("iCloud 자격 증명은 암호화해 저장하고 overview로 돌려주지
   assert.equal(overview.connections.length, 1);
   assert.equal(overview.connections[0].mappings.length, 1);
   assert.equal(overview.connections[0].mappings[0].targetName, "student-1");
+  // 학생 상세 캘린더 구역(IA-01): 그 학생의 매핑만, 실제 수강 중 학생만 받는다. 자격 증명은 돌려주지 않는다.
+  const own = await syncActions.getCalendarSyncTargetState({ kind: "student", id: "student-1" });
+  assert.equal(own?.connections[0]?.mapping?.id, overview.connections[0].mappings[0].id);
+  assert.equal(own?.lessonCalendarProvider, null);
+  assert.doesNotMatch(JSON.stringify(own), new RegExp(APP_PASSWORD, "u"));
+  assert.equal((await syncActions.getCalendarSyncTargetState({ kind: "student", id: "student-2" }))?.connections[0]?.mapping, null);
+  assert.equal(await syncActions.getCalendarSyncTargetState({ kind: "student", id: "admin-1" }), null);
+  assert.equal(await syncActions.getCalendarSyncTargetState({ kind: "group", id: "missing-group" }), null);
 
   await db.update(calendarConnections).set({ status: "NEEDS_REAUTH", lastError: "x" }).where(eq(calendarConnections.id, connectionId));
   const reconnected = await syncActions.connectICloudCalendar({}, form({ appleId: "teacher@icloud.com", appPassword: APP_PASSWORD }));
@@ -893,6 +902,8 @@ test("그룹 캘린더: 관리자가 그룹에 캘린더를 정하면 그룹레�
   const again = await syncActions.saveCalendarMapping({}, form({ connectionId: connection.id, target: "group:group-1", remoteCalendarId: "cal-g" }));
   assert.match(again.error ?? "", /이미 이 계정의 그룹 캘린더/u);
 
+  const groupState = await syncActions.getCalendarSyncTargetState({ kind: "group", id: "group-1" });
+  assert.ok(groupState?.connections[0]?.mapping, "그룹 관리 창은 그 그룹의 매핑을 읽는다");
   const overview = await syncActions.getCalendarSyncOverview();
   assert.deepEqual(overview.groups, [{ id: "group-1", name: "화요일 2:1", memberNames: ["student-1", "student-2"] }]);
   const [groupSummary, studentSummary] = overview.connections[0].mappings;

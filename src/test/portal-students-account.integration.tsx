@@ -40,7 +40,7 @@ test("학생 상세 탭은 개요·노트·과제·디깅·Q&A 한 줄이고 하
     await render(context, <StudentDetailTabs studentId="s-kim" activeTab={activeTab} counts={{ assignments: 2 }} />);
     const rows = [...browser.document.querySelectorAll('[aria-label="학생 상세"]')];
     const links = [...rows.at(-1)!.querySelectorAll("a")];
-    assert.deepEqual(links.map((link) => link.textContent), ["개요", "노트", "과제, 피드백 대기 2건", "디깅", "Q&A"]);
+    assert.deepEqual(links.map((link) => link.textContent), ["개요", "노트", "과제, 피드백 대기 2건", "디깅", "1:1 질문"]);
     assert.deepEqual(links.map((link) => link.getAttribute("href")), [
       "/dashboard/admin/students/s-kim?tab=overview",
       "/dashboard/admin/students/s-kim/notes",
@@ -451,7 +451,7 @@ test("calendar feed replacement asks before expiring the student's existing subs
   context.after(() => { issueFeedUrl = async () => "/api/calendar/feed?token=test"; });
 
   const first = await render(context, <CalendarFeedControl studentId="new-student" issuedAt={null} />);
-  assert.match(browser.document.body.textContent ?? "", /캘린더 구독발급 전/u);
+  assert.match(browser.document.body.textContent ?? "", /구독 URL발급 전/u);
   await press("구독 URL 발급");
   assert.deepEqual(issued, ["new-student"], "a first URL has no subscription to break");
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/api/calendar/feed?token=token-1");
@@ -826,19 +826,56 @@ test("admin overview account rows keep their order", async (context) => {
   const rowFor = (label: string) => children.find((child) => child.tagName === "P" && child.textContent?.startsWith(label));
   assert.equal(order(rowFor("가입")!), "order-1");
   assert.match(rowFor("가입")?.textContent ?? "", /임시 비밀번호를 학생이 아직 바꾸지 않았습니다/u);
-  assert.equal(order(rowFor("캘린더 구독")!), "order-2");
-  assert.match(rowFor("캘린더 구독")?.textContent ?? "", /10월 14일 발급 · 사용 중/u);
   const actionOrder = children.filter((child) => child.querySelector("button")).map((child) => [child.querySelector("button")?.textContent, order(child)]);
-  assert.deepEqual(actionOrder, [["구독 URL 다시 발급", "order-3"], ["임시 비밀번호 다시 발급", "order-4"]], "tab order follows the visual button order");
+  assert.deepEqual(actionOrder, [["임시 비밀번호 다시 발급", "order-2"]], "tab order follows the visual button order");
+  // 구독 URL은 계정이 아니라 캘린더 구역의 "캘린더 내보내기"에 있다(IA-04). 오른쪽 구역 순서는 계정 → 캘린더 → 가이드 열람.
+  const calendar = browser.document.querySelector('[aria-labelledby$="-calendar-heading"]');
+  assert.match(calendar?.textContent ?? "", /캘린더 동기화.*레슨 캘린더 가져오기.*캘린더 내보내기.*구독 URL10월 14일 발급 · 사용 중/u);
+  assert.equal(calendar?.querySelector("button")?.textContent, "구독 URL 다시 발급");
 
-  await press("레슨 추가");
+  await press("레슨 예약");
   assert.equal(browser.document.activeElement, browser.document.querySelector('input[name="scheduledAt"]'), "the revealed form takes focus");
   await act(async () => {
     browser.document.activeElement?.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   await act(async () => { await new Promise((resolve) => browser.requestAnimationFrame(() => resolve(undefined))); });
   assert.equal(browser.document.querySelector('input[name="scheduledAt"]'), null);
-  assert.equal(browser.document.activeElement, button("레슨 추가"), "Esc returns focus to the add button");
+  assert.equal(browser.document.activeElement, button("레슨 예약"), "Esc returns focus to the add button");
+});
+
+test("학생 개요 캘린더 구역은 이 학생으로 대상을 고정해 캘린더를 연결하고, 계정이 없으면 동기화 화면으로 보낸다(IA-01)", async (context) => {
+  const saved: FormData[] = [];
+  const connection = { id: "conn-1", provider: "GOOGLE" as const, accountLabel: "stann@example.test", status: "ACTIVE" as const, mapping: null };
+  const sync = { availability: { encryptionConfigured: true, googleConfigured: true }, connections: [connection], lessonCalendarProvider: "ICLOUD" as const };
+  const mapped = { ...sync, connections: [{ ...connection, mapping: { id: "m-1", remoteCalendarName: "김학생 레슨", lastSyncedAt: null, lastError: null } }] };
+  portalMocks.calendarSyncTarget = async () => mapped;
+  portalMocks.saveCalendarMapping = async (_previous, data) => { saved.push(data); return { success: "캘린더를 연결하고 첫 동기화를 마쳤습니다." }; };
+  context.after(() => {
+    portalMocks.calendarSyncTarget = async () => ({ ...sync, connections: [], lessonCalendarProvider: null });
+    portalMocks.saveCalendarMapping = async () => ({ success: "" });
+  });
+  const root = await render(context, <OverviewTab studentId="student-1" studentName="김학생" calendarSync={sync} modules={[]} lessons={[]} />);
+  const calendar = () => browser.document.querySelector('[aria-labelledby$="-calendar-heading"]')?.textContent ?? "";
+  assert.match(calendar(), /iCloud 캘린더 연결됨/u, "레슨 캘린더 가져오기는 제공자 이름만 보인다");
+  await press("캘린더 연결");
+  assert.equal(browser.document.querySelector("select[name=target]"), null, "대상은 고르지 않는다");
+  await press("캘린더 목록 불러오기");
+  const select = browser.document.querySelector("select[name=remoteCalendarId]");
+  assert.ok(select instanceof browser.HTMLSelectElement);
+  await act(async () => {
+    select.value = "cal-1";
+    select.dispatchEvent(new browser.Event("change", { bubbles: true }));
+  });
+  await press("저장하고 동기화");
+  await settle();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].get("target"), "student:student-1");
+  assert.equal(saved[0].get("connectionId"), "conn-1");
+  assert.match(calendar(), /김학생 레슨 · 아직 동기화 전/u, "저장 뒤 이 학생 상태만 다시 읽는다");
+
+  await act(async () => root.render(<OverviewTab key="none" studentId="student-1" calendarSync={{ ...sync, connections: [] }} modules={[]} lessons={[]} />));
+  const link = [...browser.document.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes("먼저 캘린더 동기화에서 계정 연결"));
+  assert.equal(link?.getAttribute("href"), "/dashboard/admin/calendar-sync");
 });
 
 test("그룹 해제는 창 안 확인을 거치고, 쓰이는 그룹 노트가 남아 막히면 그 개수를 알리며, 저장·해제 결과는 목록 위 한 줄로 남긴다", async (context) => {

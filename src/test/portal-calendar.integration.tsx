@@ -8,7 +8,7 @@ import {
   renderToString, browser, navigateWithinPage, SlidePanelDock, CreateEntryDropdown, AdminPortalClient,
   StudentPortalClient, EventFormDialog, GroupCopyMoveDialog, UnifiedCalendar, CalendarQuickCreate,
   renderCalendarEventContent, CalendarEventActions, LessonActions, OverviewTab,
-  ExternalCalendarConnection, settle, render, button, press, escape, fill, inputValue, bindPortalMocks,
+  ExternalCalendarConnection, ExternalCalendarNotice, settle, render, button, press, escape, fill, inputValue, bindPortalMocks,
   portalMocks,
 } from "./portal-interaction-fixture";
 
@@ -197,14 +197,14 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   await act(async () => groupDelete.click());
   await settle();
   assert.match(rows[0].textContent ?? "", /그룹레슨을 삭제할까요\? 김학생 · 이학생 모두의 일정과 구독 캘린더에서 사라집니다\./u);
-  await press("레슨 추가");
+  await press("레슨 예약");
   const withGroup = browser.document.querySelector('input[name="withGroup"]');
   assert.ok(withGroup instanceof browser.HTMLInputElement);
   assert.equal(withGroup.checked, false);
   assert.equal(withGroup.closest("label")?.textContent, "화요일반 이학생에게도 같은 시각 레슨 추가");
   await act(async () => withGroup.click());
   await fill("scheduledAt", "2026-12-02T19:00");
-  await press("추가");
+  await press("예약");
   assert.deepEqual(requests.at(-1), { studentId: "student-1", scheduledAt: "2026-12-02T19:00", withGroup: "1" });
   assert.equal(withGroup.checked, false, "추가한 뒤에는 기본(이 학생만)으로 돌아간다");
 });
@@ -306,7 +306,7 @@ test("예전 위쪽 막대 + 주소(create=)는 캘린더에서 만들기 창을
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />);
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
-  assert.ok(button("새로 만들기"), "만들기는 머리의 버튼(넓은 화면)과 셸의 + 만들기가 맡는다");
+  assert.ok(button("일정 추가"), "학생 캘린더 머리는 만드는 것을 적은 버튼 하나(일정 추가)이고 나머지는 셸의 + 만들기가 맡는다");
   await act(async () => student.unmount());
   await settle();
 
@@ -517,7 +517,7 @@ test("calendar views share one 월·주·일별·전체 segment on the server an
   assert.equal(markup.querySelector('[aria-label="달력 보기"]'), null, "달력 안의 월/주/목록 전환은 세그먼트로 합쳤다");
   assert.equal(markup.querySelector(".fc-list"), null);
   assert.equal(markup.querySelector("[data-calendar-title]")?.textContent, "2024년 2월", "달력이 준비되기 전에도 주소가 지정한 기간을 표시한다");
-  assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("새로 만들기")));
+  assert.ok([...markup.querySelectorAll("button")].some((element) => element.textContent?.includes("일정 추가")));
 });
 
 test("월의 점 달력에서 고른 날짜와 항목은 주·일별을 거쳐도 유지된다", async (context) => {
@@ -805,6 +805,18 @@ test("public lesson calendar keeps a refused address for correction and sends on
   assert.equal(inputValue("url"), "");
 });
 
+test("캘린더 아래 레슨 캘린더 안내는 연결 전 한 줄과 연결 키만 두고, 그 키가 계정 메뉴와 같은 연결 대화상자를 연다", async (context) => {
+  await render(context, <ExternalCalendarNotice connection={{ connected: false }} />);
+  assert.equal(browser.document.querySelector('input[name="url"]'), null, "연결 전에는 입력 상자 없이 한 줄 안내만 보인다");
+  await press("레슨 캘린더 연결");
+  const dialog = browser.document.querySelector('[role="dialog"]');
+  assert.match(dialog?.textContent ?? "", /레슨 캘린더 가져오기/u);
+  assert.ok(dialog?.contains(browser.document.activeElement), "대화상자로 초점을 옮긴다");
+  assert.ok(dialog?.querySelector('input[name="url"]'), "주소 입력은 대화상자 안에 있다");
+  await escape();
+  assert.equal(browser.document.activeElement, button("레슨 캘린더 연결"), "닫으면 연 키로 초점을 돌려준다");
+});
+
 test("학생 상세 레슨 행은 그 날짜 노트가 있으면 노트 열기, 없으면 날짜를 채운 새 노트로 간다", async (context) => {
   await render(context, <OverviewTab
     studentId="student-1"
@@ -877,8 +889,8 @@ test("admin schedule opens 전체 학생 by default with student chips, an all-n
   assert.deepEqual(allLoads, [], "서버가 읽은 기간 안이면 다시 읽지 않는다");
   const chips = [...browser.document.querySelectorAll(".fc [data-student-chip]")].map((chip) => chip.textContent);
   assert.deepEqual(chips.sort(), ["민지", "준호"], "달력 항목마다 학생 이름 칩이 붙는다");
-  const notesLink = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기 →");
-  assert.equal(notesLink?.getAttribute("href"), "/dashboard/admin/notes");
+  // 전체 노트는 사이드바 "노트"와 … 메뉴가 맡는다. 일정 머리에 같은 링크를 또 두지 않는다(IA-08).
+  assert.equal([...browser.document.querySelectorAll("a")].find((link) => link.textContent === "전체 노트 보기 →"), undefined);
   assert.match(browser.document.body.textContent ?? "", /외부 캘린더 제외/u);
 
   // 레슨 예약은 학생을 먼저 고른다. 고르지 않으면 저장하지 않는다.

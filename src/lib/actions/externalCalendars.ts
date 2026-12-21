@@ -66,7 +66,7 @@ export async function connectExternalCalendar(
   try {
     encryptionKey = getExternalCalendarEncryptionKey();
   } catch {
-    return { error: "지금은 공개 레슨 캘린더를 연결할 수 없습니다. Stann에게 문의해 주세요." };
+    return { error: "지금은 레슨 캘린더를 연결할 수 없습니다. Stann에게 문의해 주세요." };
   }
   try {
     const normalized = await validateExternalCalendarConnection({
@@ -95,7 +95,7 @@ export async function connectExternalCalendar(
       set: { provider: normalized.provider, label: normalized.label, ...encrypted, updatedAt: new Date() },
     });
     revalidateCalendars();
-    return { success: "공개 레슨 캘린더를 연결했습니다." };
+    return { success: "레슨 캘린더를 연결했습니다." };
   } catch {
     return { error: "주소에서 공개 캘린더를 읽지 못했습니다. 캘린더가 공개 상태인지와 iCal 주소를 확인해 주세요." };
   }

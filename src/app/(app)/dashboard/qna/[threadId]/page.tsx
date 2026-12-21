@@ -24,7 +24,7 @@ import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 
 type QnaReply = NonNullable<Awaited<ReturnType<typeof getQnaThreadIncludingTrash>>>["replies"][number];
 
-export const metadata = { title: "Q&A 대화" };
+export const metadata = { title: "1:1 질문" };
 
 export default async function QnaThreadPage({
   params,

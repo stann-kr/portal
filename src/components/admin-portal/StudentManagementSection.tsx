@@ -64,7 +64,7 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
       { label: "과제", href: detailHref("assignments") },
       { label: "디깅", href: detailHref("digging") },
       { label: "노트", href: `/dashboard/admin/students/${encodeURIComponent(student.id)}/notes` },
-      { label: "Q&A", href: detailHref("qna") },
+      { label: "1:1 질문", href: detailHref("qna") },
     ],
   ];
   return (

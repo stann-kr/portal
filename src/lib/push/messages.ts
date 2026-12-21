@@ -124,7 +124,7 @@ export const pushMessages = {
   replyAdded(input: { threadId: string; authorName: string | null; title: string; toStudent: boolean }): PushMessage {
     return {
       category: "qna",
-      title: input.toStudent ? "Q&A 답변" : "Q&A 답글",
+      title: input.toStudent ? "1:1 질문 답변" : "1:1 질문 답글",
       body: input.toStudent
         ? `${quoted(input.title, "내 질문")}에 답이 달렸습니다.`
         : `${person(input.authorName, "학생")}님 답글: ${quoted(input.title, "질문")}`,

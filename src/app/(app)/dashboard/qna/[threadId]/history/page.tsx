@@ -22,10 +22,10 @@ import { QNA_STATUS_LABELS } from "@/lib/qna-status";
 import { getRequestNow } from "@/lib/request-time";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Q&A 변경 이력" };
+export const metadata = { title: "1:1 질문 변경 이력" };
 
 const EVENT_LABELS = {
-  BASELINE: "기존 Q&A 이관",
+  BASELINE: "기존 1:1 질문 이관",
   CREATE: "질문 생성",
   APPEND_REPLY: "답변 추가",
   SET_STATUS: "상태 변경",
@@ -33,7 +33,7 @@ const EVENT_LABELS = {
   RESTORE_TRASH: "휴지통 복원",
 } as const;
 
-/** Q&A 변경 이력. 노트 변경 이력(NoteHistory 보드)과 같은 틀이며, 복원 대신 그 시점의 상태를 보인다. */
+/** 1:1 질문 변경 이력. 노트 변경 이력(NoteHistory 보드)과 같은 틀이며, 복원 대신 그 시점의 상태를 보인다. */
 export default async function QnaHistoryPage({
   params,
   searchParams,
@@ -61,7 +61,7 @@ export default async function QnaHistoryPage({
     <RecordPageFrame kind="qna-history" backHref={threadHref}
       subtitle={<>{thread.title} · 현재 <span className="font-mono">{thread.version}</span>번 이벤트</>}
     >
-      <RecordList ordered label="Q&A 변경 이력">
+      <RecordList ordered label="1:1 질문 변경 이력">
         {events.map((event) => (
           <HistoryRecordItem
             key={event.id}
@@ -113,7 +113,7 @@ export default async function QnaHistoryPage({
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/dashboard/qna/${encodeURIComponent(threadId)}/history`}
-      title="Q&A 변경 이력" skeleton="qna-history" readAt={now} params={query} restoreUnavailable={restoreUnavailable}>
+      title="1:1 질문 변경 이력" skeleton="qna-history" readAt={now} params={query} restoreUnavailable={restoreUnavailable}>
       {body}
     </WorkPage>
   );

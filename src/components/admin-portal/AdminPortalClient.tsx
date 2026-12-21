@@ -10,7 +10,7 @@ import { ALL_STUDENTS_NOTICE } from "@/components/student-portal/CalendarLayout"
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { getUnifiedItemKey, replaceUnifiedItemsInRange, upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
-import { getSubscribedNextLessons, type StudentRosterStat } from "@/lib/actions/students";
+import type { StudentRosterStat } from "@/lib/actions/students";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import type {
   AdminQueueThread,
@@ -437,21 +437,13 @@ export function AdminPortalClient({
   }), [lessonGroups, studentChoices]);
   const [externalPending, startExternal] = useTransition();
   const [externalStatus, setExternalStatus] = useState<{ scope: string } & ExternalCalendarSyncOutcome | null>(null);
-  const readExternal = (studentId?: string) => {
-    const scope = studentId ?? "work";
+  // 레슨 캘린더 다시 읽기(IA-02): 일정 머리에서 고른 학생 한 명만. 업무함은 처리할 일 중심이라 두지 않는다.
+  const readExternal = (studentId: string) => {
+    const scope = studentId;
     const generation = calendarRequestRef.current;
     setExternalStatus(null);
     startExternal(async () => {
       try {
-        if (!studentId) {
-          const nextLessonDates = await getSubscribedNextLessons();
-          setLate({ nextLessonDates });
-          const count = Object.keys(nextLessonDates).length;
-          setExternalStatus({ scope, tone: "status", message: count
-            ? `외부 캘린더에서 학생 ${count}명의 다음 레슨을 반영했습니다.`
-            : "외부 캘린더에 반영할 레슨이 없습니다." });
-          return;
-        }
         const range = visibleRangeRef.current;
         const bounds = range ? { start: range.start.toISOString(), end: range.end.toISOString() } : undefined;
         const items = await getExternalUnifiedItemsForStudent(studentId, bounds);
@@ -459,11 +451,11 @@ export function AdminPortalClient({
         setCalendarItems((previous) => upsertUnifiedItems(previous.filter((item) =>
           item.source.kind === "PORTAL" || (range && (item.date < range.start || item.date > range.end))), items));
         setExternalStatus({ scope, tone: "status", message: items.length
-          ? `외부 캘린더 일정 ${items.length}개를 반영했습니다.`
-          : "이 기간에 반영할 외부 캘린더 일정이 없습니다." });
+          ? `레슨 캘린더에서 이 기간 일정 ${items.length}개를 읽었습니다.`
+          : "레슨 캘린더에 이 기간 일정이 없습니다." });
       } catch {
-        if (!studentId || calendarRequestRef.current === generation) {
-          setExternalStatus({ scope, tone: "alert", message: "외부 캘린더를 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
+        if (calendarRequestRef.current === generation) {
+          setExternalStatus({ scope, tone: "alert", message: "레슨 캘린더를 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
         }
       }
     });
@@ -505,8 +497,6 @@ export function AdminPortalClient({
               lessonGroups={lessonGroups}
               onOpenSchedule={() => work ? pushInApp("/dashboard/admin?section=schedule") : changeSection("schedule")}
               pushOwnerId={adminId}
-              weekAside={work ? <ExternalCalendarSyncKey pending={externalPending} onSync={() => readExternal()} /> : undefined}
-              weekStatus={work ? <ExternalCalendarSyncResult result={externalResult("work")} /> : undefined}
             />
             </>
           )}
@@ -527,7 +517,6 @@ export function AdminPortalClient({
               studentChoices={isAllStudents ? studentChoices : undefined}
               groupChoices={groupChoices}
               onVisibleRangeChange={isAllStudents || work ? loadAllStudentsRange : undefined}
-              allNotesHref="/dashboard/admin/notes"
               scopeNotice={scheduleExternal
                 ? <ExternalCalendarSyncResult result={externalResult(scheduleExternal)} className="p-0" /> : allStudentsNotice}
               actorId={adminId}

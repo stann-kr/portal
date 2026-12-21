@@ -66,7 +66,6 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
         pending
         workspaceRole={role}
         calendarPanelId={id}
-        allNotesHref={admin ? "/dashboard/admin/notes" : undefined}
         headerSlot={admin ? (
           <StudentFilterDropdown
             pending
@@ -79,7 +78,7 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
       >
         <Button type="button" className="shrink-0">
           <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-          {admin ? "레슨 예약" : "새로 만들기"}
+          {admin ? "레슨 예약" : "일정 추가"}
         </Button>
         {admin ? <Button type="button" variant="ghost" size="icon" aria-label="더 보기"><Ellipsis className="size-4" strokeWidth={1.6} /></Button> : null}
       </CalendarHeader>

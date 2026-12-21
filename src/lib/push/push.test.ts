@@ -199,7 +199,7 @@ test("메시지: 눌렀을 때 열 포탈 경로와 같은 대상의 알림을 �
     "/dashboard/student/assignments/analysis/t%201",
     "분석 과제는 분석 쓰기 화면",
   );
-  assert.equal(pushMessages.replyAdded({ threadId: "t", authorName: "Stann", title: "큐", toStudent: true }).title, "Q&A 답변");
+  assert.equal(pushMessages.replyAdded({ threadId: "t", authorName: "Stann", title: "큐", toStudent: true }).title, "1:1 질문 답변");
   assert.equal(pushMessages.replyAdded({ threadId: "t", authorName: "김학생", title: "큐", toStudent: false }).body, "김학생님 답글: ‘큐’");
   for (const message of [feedback, long, lesson, moved, pushMessages.test()]) {
     assert.ok(message.url.startsWith("/") && !message.url.startsWith("//"), "같은 출처 경로");

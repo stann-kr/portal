@@ -17,7 +17,7 @@ const ITEM_CLASS =
 
 /**
  * 좁은 화면 학생 상세 위쪽 막대(MobileAdminStudentDetail 보드): 뒤로 "학생 목록으로" · 학생 · 더 보기.
- * 더 보기에는 탭 막대에 없는 이 학생의 바로가기(레슨 편집, 캘린더)만 둔다. 새 노트·과제 내기는 그 탭 안의 주 버튼 하나로 연다
+ * 더 보기에는 탭 막대에 없는 이 학생의 바로가기(레슨 일정 편집, 캘린더)만 둔다. 새 노트·과제 내기는 그 탭 안의 주 버튼 하나로 연다
  * (캔버스 Simplify1216 ③).
  * 다른 학생이 있으면 제목 자리가 학생 이름 버튼이 되고, 누르면 학생 고르기가 아래 시트로 열린다(캔버스 UxReview1120Admin ③).
  */
@@ -60,7 +60,7 @@ export function StudentDetailTopBar({
                 replace
               >
                 <Pencil className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
-                {editing ? "편집 완료" : isCurriculumVisible() ? "레슨·커리큘럼 편집" : "레슨 편집"}
+                {editing ? "편집 완료" : isCurriculumVisible() ? "레슨 일정·커리큘럼 편집" : "레슨 일정 편집"}
               </Link>
             </DropdownMenu.Item>
           ) : null}

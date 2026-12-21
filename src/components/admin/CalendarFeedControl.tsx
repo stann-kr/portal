@@ -10,9 +10,9 @@ import { formatKstShortDate } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
 
 /**
- * 학생 레슨 캘린더 구독 URL 발급·교체. URL 원문은 발급 직후 한 번만 보여 준다.
+ * 캘린더 내보내기(IA-02): 학생 레슨 캘린더 구독 URL 발급·교체. URL 원문은 발급 직후 한 번만 보여 준다.
  * 이미 발급한 URL이 있으면 교체가 학생의 기존 구독을 끊으므로 취소 우선 확인을 거친다.
- * 계정 구역에서 상태 줄(캘린더 구독)과 조작(버튼·확인·발급 값)을 따로 배치할 수 있게 둘을 형제로 그린다.
+ * 학생 상세 개요 "캘린더" 구역에서 상태 줄(구독 URL)과 조작(버튼·확인·발급 값)을 형제로 그린다.
  */
 export function CalendarFeedControl({
   studentId,
@@ -55,7 +55,7 @@ export function CalendarFeedControl({
 
   return (
     <>
-      <AccountStatusRow label="캘린더 구독" className={statusClassName}>
+      <AccountStatusRow label="구독 URL" className={statusClassName}>
         {lastIssuedAt ? `${formatKstShortDate(lastIssuedAt, "", referenceTime)} 발급 · 사용 중` : "발급 전"}
       </AccountStatusRow>
 

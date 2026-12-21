@@ -37,6 +37,7 @@ import { getAssignmentTasksForStudent } from "@/lib/actions/assignmentTasks";
 import { AdminAssignmentsPanel } from "@/components/admin/assignments/AdminAssignmentsPanel";
 import { getLessonGroups, getStudentGroupLessonStarts, getStudentLessonGroup } from "@/lib/actions/lessonGroups";
 import { getStudentCalendarFeedIssuedAt } from "@/lib/actions/calendarFeed";
+import { getCalendarSyncTargetState, type CalendarSyncTargetState } from "@/lib/actions/calendarSync";
 import { getStudentGuideAccess, type StudentGuideAccessView } from "@/lib/actions/guideAccess";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getSubmissionReviewStatus } from "@/lib/assignment-submission";
@@ -262,7 +263,7 @@ export default async function StudentDetailPage({
     ? getSubscribedLessonsForStudent(studentId).catch(() => [])
     : undefined;
   // Overview 탭 데이터는 미리 병렬 fetch
-  const [modules, lessons, calendarFeedIssuedAt, accountState, studentMemo, connectedLessons, lessonNoteIds, guideAccess] = await (activeTab === "overview"
+  const [modules, lessons, calendarFeedIssuedAt, accountState, studentMemo, connectedLessons, lessonNoteIds, guideAccess, calendarSync] = await (activeTab === "overview"
     ? Promise.all([
         // 커리큘럼이 숨겨져 있으면 읽지 않는다(src/lib/curriculum-visibility.ts).
         isCurriculumVisible() ? getCurriculumByStudent(studentId) : Promise.resolve([]),
@@ -273,8 +274,10 @@ export default async function StudentDetailPage({
         getConnectedLessonsForStudent(studentId),
         getLessonNoteIdsForStudent(studentId),
         getStudentGuideAccess(studentId),
+        // 캘린더 구역(IA-01): 이 학생의 동기화 매핑과 레슨 캘린더 가져오기 상태. 못 읽으면 구역이 열릴 때 다시 읽는다.
+        getCalendarSyncTargetState({ kind: "student", id: studentId }).catch(() => undefined),
       ])
-    : Promise.resolve([[], [], null, { kind: "active" }, null, [], {}, undefined] as [
+    : Promise.resolve([[], [], null, { kind: "active" }, null, [], {}, undefined, undefined] as [
         Awaited<ReturnType<typeof getCurriculumByStudent>>,
         Awaited<ReturnType<typeof getLessonsByStudent>>,
         Date | null,
@@ -283,6 +286,7 @@ export default async function StudentDetailPage({
         Awaited<ReturnType<typeof getConnectedLessonsForStudent>>,
         Record<string, string>,
         StudentGuideAccessView | undefined,
+        CalendarSyncTargetState | null | undefined,
       ]));
   // 만료·지난 레슨 판단은 서버 시각 하나로 정해 화면 hydration과 어긋나지 않게 한다.
   const referenceTime = new Date(getRequestNow());
@@ -319,6 +323,42 @@ export default async function StudentDetailPage({
     }
     : null;
 
+  // 학생 메모·날짜별 메모는 개요의 레슨 일정 바로 아래에 둔다(IA-04, 좁은 화면에서 계정·캘린더 구역보다 먼저).
+  const memos = activeTab === "overview" ? (
+    <>
+      {studentMemo ? (
+        <section aria-labelledby={`student-memo-heading-${studentId}`} className="flex max-w-[880px] flex-col gap-3">
+          <h2 id={`student-memo-heading-${studentId}`} className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
+            <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+            학생 메모
+            <span className="font-normal text-muted-foreground">· 나만 보기</span>
+          </h2>
+          <InstructorMemoEditor
+            scope={{ kind: "student", studentId }}
+            initial={studentMemo}
+            actorId={session.user.id!}
+            label={`${name} 학생 메모`}
+            placeholder="성향, 장기 과제, 주의할 점처럼 계속 볼 메모(학생에게 보이지 않음)"
+          />
+        </section>
+      ) : null}
+
+      {datedMemos?.[0] ? (
+        <DatedInstructorMemos
+          key={`${studentId}:${initialMemoDate}`}
+          studentId={studentId}
+          studentName={name}
+          actorId={session.user.id!}
+          today={memoToday}
+          initialMemo={datedMemos[0]}
+          initialDate={initialMemoDate}
+          initialList={datedMemos[1]}
+          lessonDates={lessonMemoDates}
+        />
+      ) : null}
+    </>
+  ) : null;
+
   const body = (
     <StudentDetailLayout
       topBar={
@@ -348,6 +388,8 @@ export default async function StudentDetailPage({
           subscribedLessons={subscribedLessons}
           readSubscribedLessons={workEnabled ? getSubscribedLessonsForStudent.bind(null, studentId) : undefined}
           calendarFeedIssuedAt={calendarFeedIssuedAt}
+          calendarSync={calendarSync}
+          memos={memos}
           account={account}
           guideAccess={guideAccess}
           studentName={name}
@@ -362,37 +404,6 @@ export default async function StudentDetailPage({
           } : null}
         />
       )}
-
-      {activeTab === "overview" && studentMemo ? (
-        <section aria-labelledby={`student-memo-heading-${studentId}`} className="mt-8 flex max-w-[880px] flex-col gap-3">
-          <h2 id={`student-memo-heading-${studentId}`} className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
-            <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            학생 메모
-            <span className="font-normal text-muted-foreground">· 나만 보기</span>
-          </h2>
-          <InstructorMemoEditor
-            scope={{ kind: "student", studentId }}
-            initial={studentMemo}
-            actorId={session.user.id!}
-            label={`${name} 학생 메모`}
-            placeholder="성향, 장기 과제, 주의할 점처럼 계속 볼 메모(학생에게 보이지 않음)"
-          />
-        </section>
-      ) : null}
-
-      {activeTab === "overview" && datedMemos?.[0] ? (
-        <DatedInstructorMemos
-          key={`${studentId}:${initialMemoDate}`}
-          studentId={studentId}
-          studentName={name}
-          actorId={session.user.id!}
-          today={memoToday}
-          initialMemo={datedMemos[0]}
-          initialDate={initialMemoDate}
-          initialList={datedMemos[1]}
-          lessonDates={lessonMemoDates}
-        />
-      ) : null}
 
       {activeTab === "assignments" && (
         <Suspense fallback={<StudentTabLoading tab={activeTab} />}>
