@@ -1,0 +1,28 @@
+/**
+ * @file src/app/(app)/community/surveys/page.tsx
+ * @description 커뮤니티 "설문" 목록. 관리자는 모든 설문과 응답 수, 학생은 열렸거나 마감된 설문과 내 응답 여부를 본다.
+ */
+export const dynamic = "force-dynamic";
+
+import { redirect } from "next/navigation";
+import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getCategories } from "@/lib/actions/categories";
+import { listSurveys } from "@/lib/actions/surveys";
+import { getRequestNow } from "@/lib/request-time";
+import { SurveyListClient } from "@/components/community/surveys/SurveyListClient";
+
+export const metadata = { title: "설문" };
+
+export default async function SurveysPage() {
+  const session = await getActiveAuthSession();
+  if (!session?.user?.id) redirect("/login");
+  const [categories, surveys] = await Promise.all([getCategories(), listSurveys()]);
+  return (
+    <SurveyListClient
+      isAdmin={session.user.role === "admin"}
+      categories={categories.map(({ id, slug, name }) => ({ id, slug, name }))}
+      surveys={surveys}
+      now={getRequestNow()}
+    />
+  );
+}

@@ -236,6 +236,8 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   if (pathname.startsWith("/community")) {
     const back = { href: "/community", label: "커뮤니티 목록으로" };
     if (pathname === "/community") return { title: "커뮤니티", create: true };
+    // 설문은 게시판 줄의 한 칸이라 커뮤니티 목록처럼 뒤로가 없다.
+    if (pathname === "/community/surveys") return { title: "커뮤니티" };
     if (pathname === "/community/new") return { title: "새 게시물", back };
     if (pathname === "/community/trash") return { title: "휴지통", back };
     return { title: "커뮤니티", back };
