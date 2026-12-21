@@ -14,7 +14,7 @@ export function CalendarSyncLayout({ children }: { children?: ReactNode }) {
         <header className="flex flex-col gap-1">
           <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">캘린더 동기화</h1>
           <p className="text-body text-secondary-foreground">
-            Google·iCloud 캘린더를 학생별로 연결해 포탈 레슨·일정과 양쪽으로 맞춥니다.
+            Google·iCloud 계정을 연결하고 학생·그룹별 캘린더 연결을 한눈에 봅니다. 학생 캘린더는 학생 상세 개요, 그룹 캘린더는 그룹 관리 창에서 정합니다.
           </p>
         </header>
         {children ?? <SyncSections />}
@@ -60,7 +60,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
         <div className="flex flex-col gap-1.5 pb-2">
           <h2 id="calendar-sync-connect-heading" className={SECTION_BAND_CLASS}>계정 연결</h2>
           <p className="px-3.5 text-body text-secondary-foreground md:text-ui">
-            Stann 계정의 공유 캘린더를 연결하면 학생별로 고른 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.
+            Stann 계정의 공유 캘린더를 연결하면 학생·그룹마다 고른 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.
           </p>
         </div>
         <div className="flex flex-col gap-3 bg-panel p-4">

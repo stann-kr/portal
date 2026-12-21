@@ -5,8 +5,7 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS } from "./OneTimeSecret";
 
-export const CALENDAR_PLACEMENT = { statusClassName: "order-2", actionsClassName: "order-3 mt-3 md:mt-4" };
-export const ACCOUNT_PLACEMENT = { statusClassName: "order-1", actionsClassName: "order-4 mt-3 md:mt-2" };
+export const ACCOUNT_PLACEMENT = { statusClassName: "order-1", actionsClassName: "order-2 mt-2" };
 export const ARCHIVE_GROUP_CLASS = "flex flex-col gap-2.5 pt-3 md:gap-2 md:pt-4";
 export const ARCHIVE_PLACEMENT = "order-6 mt-4";
 
@@ -35,17 +34,21 @@ function PendingAccountRow({ label, statusClassName, actionsClassName }: {
 
 export function AccountNotice({ invitation }: { invitation?: boolean }) {
   return (
-    <p className="order-5 mt-3 text-xs leading-[18px] text-muted-foreground md:mt-4">
+    <p className="order-3 mt-3 text-xs leading-[18px] text-muted-foreground">
       {invitation === undefined
-        ? <>구독 URL과 <SkeletonText className="w-[6em]" />는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다.</>
+        ? <><SkeletonText className="w-[6em]" />는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다.</>
         : invitation
-          ? "구독 URL과 가입 링크는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다."
-          : "구독 URL과 임시 비밀번호는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다."}
+          ? "가입 링크는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 링크는 즉시 만료됩니다."
+          : "임시 비밀번호는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다."}
     </p>
   );
 }
 
-/** 가입 여부와 발급 상태를 읽을 때까지 학생 정보와 동작을 연결하지 않는다. */
+/**
+ * 학생 상세 개요 "계정" 구역: 가입 상태·임시 비밀번호(가입 링크), 그 아래 수강 종료와 가입 전 학생 삭제(IA-04, 위험 동작은 맨 아래).
+ * 캘린더 구독 URL은 "캘린더" 구역(calendar-sync/StudentCalendarSection)으로 옮겼다.
+ * 가입 여부와 발급 상태를 읽을 때까지 학생 정보와 동작을 연결하지 않는다.
+ */
 export function StudentAccountSection({ children, headingId = "account-heading" }: { children?: ReactNode; headingId?: string }) {
   return (
     <LedgerSection labelledBy={headingId}>
@@ -53,7 +56,6 @@ export function StudentAccountSection({ children, headingId = "account-heading" 
       <div className="mt-3 flex flex-col md:mt-4">
         {children ?? (
           <>
-            <PendingAccountRow label="캘린더 구독" {...CALENDAR_PLACEMENT} />
             <PendingAccountRow label="가입" {...ACCOUNT_PLACEMENT} />
             <AccountNotice />
             <div className={cn(ARCHIVE_GROUP_CLASS, ARCHIVE_PLACEMENT)}>

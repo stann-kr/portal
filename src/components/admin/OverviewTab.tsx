@@ -1,7 +1,8 @@
 /**
  * @file src/components/admin/OverviewTab.tsx
  * @description 학생 상세 — 개요 탭(AdminStudentDetail·MobileAdminStudentDetail 보드).
- * 넓은 화면은 왼쪽 레슨 일정·커리큘럼, 오른쪽 계정·가이드. 좁은 화면은 레슨 일정 → 커리큘럼 → 계정 → 가이드 순서다.
+ * 넓은 화면은 왼쪽 레슨 일정·학생 메모·커리큘럼, 오른쪽 계정·캘린더·가이드 열람(IA-04). 좁은 화면도 같은 순서라
+ * 수업 중 자주 쓰는 학생 메모가 레슨 일정 바로 아래에 온다.
  * 커리큘럼은 src/lib/curriculum-visibility.ts 스위치가 켜졌을 때만 그린다.
  * 데이터는 RSC 부모(page.tsx)에서 props로 전달받음.
  */
@@ -9,9 +10,9 @@
 
 import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns } from "./StudentTabLayout";
 import { RowIconAction } from "./RowActions";
-import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, CALENDAR_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
+import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { Plus } from "lucide-react";
@@ -28,7 +29,8 @@ import {
   deleteLesson,
   type CreateLessonState,
 } from "@/lib/actions/lessons";
-import { CalendarFeedControl } from "@/components/admin/CalendarFeedControl";
+import { StudentCalendarSection } from "@/components/admin/calendar-sync/StudentCalendarSection";
+import type { CalendarSyncTargetState } from "@/lib/actions/calendarSync";
 import { GuideAccessControl } from "@/components/admin/GuideAccessControl";
 import { StudentInviteControl } from "@/components/admin/StudentInviteControl";
 import { StudentPasswordResetControl } from "@/components/admin/StudentPasswordResetControl";
@@ -89,6 +91,10 @@ interface OverviewTabProps {
   readSubscribedLessons?: () => Promise<ConnectedLesson[]>;
   /** 현재 레슨 캘린더 구독 URL의 마지막 발급 시각. */
   calendarFeedIssuedAt?: Date | null;
+  /** 이 학생의 캘린더 동기화 매핑·레슨 캘린더 가져오기 상태(캘린더 구역). 없으면 읽는 중으로 그린다. */
+  calendarSync?: CalendarSyncTargetState | null;
+  /** 레슨 일정 바로 아래 둘 학생 메모·날짜별 메모(서버가 그린다). */
+  memos?: ReactNode;
   /** 학생 계정 상태. 가입 대기면 만료 시각과 서버가 판단한 만료 여부를 함께 받는다. */
   account?:
     | { kind: "active" | "temporary" }
@@ -277,7 +283,7 @@ function EditModuleForm({
   );
 }
 
-// ─── 레슨 추가 폼 ──────────────────────────────────
+// ─── 레슨 예약 폼 ──────────────────────────────────
 
 function AddLessonForm({
   studentId,
@@ -304,7 +310,7 @@ function AddLessonForm({
         }
         return result;
       } catch {
-        return { error: "레슨을 추가하지 못했습니다. 다시 시도해 주세요." };
+        return { error: "레슨을 예약하지 못했습니다. 다시 시도해 주세요." };
       }
     },
     {},
@@ -317,7 +323,7 @@ function AddLessonForm({
   return (
     <form
       action={action}
-      aria-label="레슨 추가"
+      aria-label="레슨 예약"
       aria-busy={isPending}
       className="flex flex-wrap items-end gap-2 bg-row px-3.5 py-3"
       onKeyDown={(event) => {
@@ -331,7 +337,7 @@ function AddLessonForm({
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="h-11 rounded-touch md:h-9 md:rounded-md" onClick={onClose} disabled={isPending}>닫기</Button>
         <Button type="submit" className="h-11 rounded-touch md:h-9 md:rounded-md" disabled={isPending}>
-          {isPending ? "추가 중..." : "추가"}
+          {isPending ? "예약 중..." : "예약"}
         </Button>
       </div>
       {lessonGroup && partners.length > 0 ? (
@@ -391,6 +397,8 @@ export function OverviewTab({
   subscribedLessons,
   readSubscribedLessons,
   calendarFeedIssuedAt = null,
+  calendarSync,
+  memos,
   account = { kind: "active" },
   guideAccess,
   studentName,
@@ -417,10 +425,10 @@ export function OverviewTab({
         const lessons = await readSubscribedLessons();
         setLateLessons(lessons);
         setSubscriptionStatus({ tone: "status", message: lessons.length
-          ? `외부 캘린더 레슨 ${lessons.length}개를 반영했습니다.`
-          : "외부 캘린더에 반영할 레슨이 없습니다." });
+          ? `레슨 캘린더에서 앞으로의 레슨 ${lessons.length}개를 읽었습니다.`
+          : "레슨 캘린더에 앞으로의 레슨이 없습니다." });
       } catch {
-        setSubscriptionStatus({ tone: "alert", message: "외부 캘린더를 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
+        setSubscriptionStatus({ tone: "alert", message: "레슨 캘린더를 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요." });
       }
     });
   };
@@ -515,7 +523,8 @@ export function OverviewTab({
             id={`${overviewId}-lessons-heading`}
             title="레슨 일정"
             aside={<div className="flex items-center md:gap-4">
-              {readSubscribedLessons ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} /> : null}
+              {/* 학생이 레슨 캘린더를 붙이지 않았으면(가져오기 연결 전) 다시 읽을 것이 없다. */}
+              {readSubscribedLessons && calendarSync?.lessonCalendarProvider !== null ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} /> : null}
               <LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>
             </div>}
           />
@@ -596,6 +605,9 @@ export function OverviewTab({
             <AddLessonButton id={`${overviewId}-lesson-add-trigger`} onAdd={() => setAddingLesson(true)} />
           )}
         </LedgerSection>
+
+        {/* 학생 메모·날짜별 메모: 수업 중 자주 쓰므로 레슨 일정 바로 아래(좁은 화면에서 계정·캘린더 구역보다 먼저, IA-04). */}
+        {memos ? <div className="flex min-w-0 flex-col">{memos}</div> : null}
 
         {/* 커리큘럼(숨김 스위치가 켜졌을 때만) */}
         {showCurriculum ? (
@@ -684,16 +696,10 @@ export function OverviewTab({
         ) : null}
       </LessonColumn>
 
-      {/* 계정: 상태 줄을 먼저 모으고(order 1·2) 조작은 버튼 순서대로(order 3·4) 둔다. DOM은 조작마다 자기 상태 줄과 붙어 있다.
-          수강 종료는 안내 문구 아래 구분선 뒤(order 6, 캔버스 StudentArchive ①), 가입 전 학생의 삭제·이유 안내는 그 아래 맨 끝(order 7, 5번). */}
+      {/* 오른쪽: 계정 → 캘린더 → 가이드 열람(IA-04). 계정은 가입 상태·조작(order 1·2)과 안내, 그 아래 수강 종료(order 6,
+          캔버스 StudentArchive ①)와 가입 전 학생의 삭제·이유 안내(order 7, 5번)를 맨 끝에 둔다. */}
       <AccountColumn>
         <StudentAccountSection headingId={`${overviewId}-account-heading`}>
-          <CalendarFeedControl
-            studentId={studentId}
-            issuedAt={calendarFeedIssuedAt}
-            referenceTime={reference}
-            {...CALENDAR_PLACEMENT}
-          />
           {account.kind === "invite" ? (
             <StudentInviteControl
               studentId={studentId}
@@ -722,10 +728,20 @@ export function OverviewTab({
           ) : null}
         </StudentAccountSection>
 
-        {/* 가이드: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
+        {/* 캘린더: 동기화·레슨 캘린더 가져오기·캘린더 내보내기(IA-01·IA-02). */}
+        <StudentCalendarSection
+          headingId={`${overviewId}-calendar-heading`}
+          studentId={studentId}
+          studentName={studentName}
+          sync={calendarSync}
+          feedIssuedAt={calendarFeedIssuedAt}
+          referenceTime={reference}
+        />
+
+        {/* 가이드 열람: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
         {guideAccess ? (
           <LedgerSection labelledBy={`${overviewId}-guide-access-heading`}>
-            <LedgerSectionHeader id={`${overviewId}-guide-access-heading`} title="가이드" />
+            <LedgerSectionHeader id={`${overviewId}-guide-access-heading`} title="가이드 열람" />
             <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
           </LedgerSection>
         ) : null}

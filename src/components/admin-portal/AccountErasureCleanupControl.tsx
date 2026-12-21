@@ -40,9 +40,9 @@ export function AccountErasureCleanupControl({ inactive = false }: { inactive?: 
   return (
     <section aria-labelledby="account-erasure-heading" className={OPERATION_ROW_CLASS}>
       <div className={OPERATION_TEXT_CLASS}>
-        <h2 id="account-erasure-heading" className={OPERATION_TITLE_CLASS}>
+        <h3 id="account-erasure-heading" className={OPERATION_TITLE_CLASS}>
           계정 식별자 정리
-        </h2>
+        </h3>
         <p id={descriptionId} className={OPERATION_DESCRIPTION_CLASS}>
           삭제 후 30일이 지난 계정 식별자를 최대 10건씩 익명 값으로 바꿉니다.
         </p>

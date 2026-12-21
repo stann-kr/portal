@@ -10,7 +10,8 @@ import { SyncSections } from "./CalendarSyncLayout";
 import { ERROR_MARK_CLASS } from "@/components/ui/error-text";
 
 /**
- * 관리자 캘린더 동기화 설정: 서버 설정 안내, Google·iCloud 계정 연결, 연결별 학생 캘린더 매핑.
+ * 관리자 캘린더 동기화 설정: 서버 설정 안내, Google·iCloud 계정 연결, 연결별 학생·그룹 캘린더 매핑 목록.
+ * 매핑 추가는 학생 상세 개요 "캘린더" 구역과 그룹 관리 창이 맡는다(IA-01).
  * 화면 데이터는 server page가 읽고, 변경 뒤에는 router.refresh로 다시 받는다.
  */
 export function CalendarSyncSettings({
@@ -20,7 +21,7 @@ export function CalendarSyncSettings({
   overview: CalendarSyncOverview;
   result: GoogleOAuthResult | null;
 }) {
-  const { availability, connections, students, groups } = overview;
+  const { availability, connections } = overview;
   const unavailableId = useId();
   const [banner, setBanner] = useState(result);
   const googleEnabled = availability.encryptionConfigured && availability.googleConfigured;
@@ -65,7 +66,6 @@ export function CalendarSyncSettings({
             <ConnectionCard
               key={connection.id}
               connection={connection}
-              targets={{ students, groups }}
               googleReconnectEnabled={googleEnabled}
             />
           ))}

@@ -386,9 +386,8 @@ test("학생의 디깅 검색 위 동작 줄과 받은 과제 설명을 같은 �
 
 test("관리자 학생 상세는 계정 값과 탭 건수만 가리고 각 탭의 주요 조작을 유지한다", async () => {
   const overview = await renderPending("student-detail", "admin");
-  assert.match(overview, /레슨 추가/u);
-  assert.match(overview, /캘린더 구독/u);
-  assert.match(overview, /수강 종료/u);
+  assert.match(overview, /레슨 예약/u);
+  assert.match(overview, /수강 종료[\s\S]*캘린더 동기화[\s\S]*레슨 캘린더 가져오기[\s\S]*캘린더 내보내기[\s\S]*가이드 열람/u);
   assert.doesNotMatch(overview, /가입 링크 다시 발급|임시 비밀번호 발급|구독 URL 발급|발급 전|발급 · 사용 중/u);
   const digging = await renderPending("student-detail", "admin", "tab=digging");
   assert.match(digging, /디깅한 날 · 피드백[\s\S]*플레이리스트 추가[\s\S]*type="search"/u);

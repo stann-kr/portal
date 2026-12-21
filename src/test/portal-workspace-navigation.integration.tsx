@@ -263,7 +263,7 @@ test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을
   </StandaloneWorkHomeContext.Provider></>);
   await settle();
   assert.equal(browser.location.pathname + browser.location.search, "/dashboard/admin");
-  assert.ok(lastWorkQueueProps?.weekAside, "업무함 외부 캘린더 반영 키는 이번 주 레슨 머리에 둔다");
+  assert.equal(lastWorkQueueProps?.weekAside, undefined, "업무함 이번 주 레슨 머리에는 레슨 캘린더 다시 읽기 키를 두지 않는다(IA-02)");
   assert.ok(lastWorkQueueProps?.onOpenSchedule);
   await act(async () => lastWorkQueueProps?.onOpenSchedule?.());
   assert.equal(routerPushes.at(-1), "/dashboard/admin?section=schedule");

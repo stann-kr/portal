@@ -66,7 +66,6 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
         pending
         workspaceRole={role}
         calendarPanelId={id}
-        allNotesHref={admin ? "/dashboard/admin/notes" : undefined}
         headerSlot={admin ? (
           <StudentFilterDropdown
             pending
