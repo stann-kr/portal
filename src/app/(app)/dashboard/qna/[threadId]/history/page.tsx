@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "1:1 질문 변경 이력" };
 
 const EVENT_LABELS = {
-  BASELINE: "기존 Q&A 이관",
+  BASELINE: "기존 1:1 질문 이관",
   CREATE: "질문 생성",
   APPEND_REPLY: "답변 추가",
   SET_STATUS: "상태 변경",

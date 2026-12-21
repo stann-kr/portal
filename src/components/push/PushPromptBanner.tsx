@@ -45,7 +45,7 @@ async function readPromptState(): Promise<PromptState> {
 }
 
 const COPY = {
-  student: "피드백·새 과제·레슨 일정 변경·Q&A 답변·공지를 바로 알려 드립니다.",
+  student: "피드백·새 과제·레슨 일정 변경·1:1 질문 답변·공지를 바로 알려 드립니다.",
   admin: "과제 제출·학생이 옮긴 레슨·새 질문과 학생 답글을 바로 알려 드립니다.",
 } as const;
 

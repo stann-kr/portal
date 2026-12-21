@@ -161,11 +161,11 @@ function canAccessThread(
 function lifecycleError(reason: QnaMutationFailureReason): string {
   switch (reason) {
     case "VERSION_CONFLICT":
-      return "다른 화면에서 이 Q&A가 먼저 변경되었습니다. 최신 상태를 확인해 주세요.";
+      return "다른 화면에서 이 질문이 먼저 변경되었습니다. 최신 상태를 확인해 주세요.";
     case "TRASHED":
-      return "이 Q&A는 휴지통에 있습니다.";
+      return "이 질문은 휴지통에 있습니다.";
     case "PURGED":
-      return "이 Q&A는 영구 삭제되어 다시 저장할 수 없습니다.";
+      return "이 질문은 영구 삭제되어 다시 저장할 수 없습니다.";
     case "CLOSED":
       return "종료된 스레드에는 답변을 추가할 수 없습니다.";
     case "OPERATION_PAYLOAD_CONFLICT":
@@ -177,11 +177,11 @@ function lifecycleError(reason: QnaMutationFailureReason): string {
     case "RETENTION_EXPIRED":
       return "복원 가능 기간이 지났습니다.";
     case "NOT_FOUND_OR_FORBIDDEN":
-      return "Q&A를 찾을 수 없거나 권한이 없습니다.";
+      return "질문을 찾을 수 없거나 권한이 없습니다.";
     case "STATUS_TRANSITION_FORBIDDEN":
       return "지금 상태에서는 바꿀 수 없습니다. 답변을 받은 질문만 해결됨으로 닫고, 닫힌 질문만 다시 열 수 있습니다.";
     case "INTERNAL_INVARIANT_FAILURE":
-      return "Q&A 상태를 안전하게 변경하지 못했습니다. 다시 시도해 주세요.";
+      return "질문 상태를 안전하게 변경하지 못했습니다. 다시 시도해 주세요.";
   }
 }
 
@@ -445,7 +445,7 @@ async function createQnaThreadRecord(
   const contentHtml = sanitizeHtml(rawHtml);
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
   if (!isQnaContentWithinLimit(contentHtml)) {
-    return { error: `Q&A 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
+    return { error: `질문 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
   }
   const operationId = resolveCreationOperationId(formData.get(CREATION_OPERATION_FIELD));
   if (!operationId) {
@@ -538,7 +538,7 @@ export async function createQnaThread(
 ): Promise<CreateThreadState> {
   const session = await requireAuth();
   if (session.user.role === "admin") {
-    return { error: "학생만 새 Q&A 스레드를 생성할 수 있습니다." };
+    return { error: "학생만 새 1:1 질문을 만들 수 있습니다." };
   }
   const result = await createQnaThreadRecord(session, formData);
   if (!result.thread) return result;
@@ -559,7 +559,7 @@ export async function createQnaThreadInline(
 ): Promise<CreateThreadInlineState> {
   const session = await requireAuth();
   if (session.user.role === "admin") {
-    return { error: "학생만 새 Q&A 스레드를 생성할 수 있습니다." };
+    return { error: "학생만 새 1:1 질문을 만들 수 있습니다." };
   }
   const result = await createQnaThreadRecord(session, formData);
   if (!result.thread) return result;
@@ -611,7 +611,7 @@ export async function createQnaReply(
   const contentHtml = sanitizeHtml(rawHtml);
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
   if (!isQnaContentWithinLimit(contentHtml)) {
-    return { error: `Q&A 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
+    return { error: `질문 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
   }
   const operationId = resolveCreationOperationId(formData.get(CREATION_OPERATION_FIELD));
   if (!operationId) {
@@ -698,7 +698,7 @@ export async function editQnaReply(
   const contentHtml = sanitizeHtml(rawHtml);
   if (isRichTextEmpty(contentHtml)) return { ok: false, error: "유효한 내용을 입력해 주세요." };
   if (!isQnaContentWithinLimit(contentHtml)) {
-    return { ok: false, error: `Q&A 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
+    return { ok: false, error: `질문 본문은 ${QNA_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
   }
   const result = await editQnaReplyAtomically(createDbContext(), {
     actorId: session.user.id!,
@@ -757,7 +757,7 @@ export async function updateThreadStatus(
 ): Promise<QnaLifecycleState> {
   const session = await requireAuth();
   if (!["OPEN", "ANSWERED", "CLOSED"].includes(status)) {
-    return { success: false, error: "올바른 Q&A 상태가 아닙니다." };
+    return { success: false, error: "올바른 질문 상태가 아닙니다." };
   }
   const result = await setQnaStatusAtomically(createDbContext(), {
     actor: actor(session),

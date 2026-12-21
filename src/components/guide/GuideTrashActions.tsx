@@ -43,7 +43,7 @@ export function GuideTrashActions({ pageId, title }: { pageId: string; title: st
       {purgeConfirm.isOpen ? (
         <ConfirmPanel
           confirm={purgeConfirm}
-          message={`‘${title}’ 페이지와 이전 판을 영구 삭제합니다. 되돌릴 수 없습니다. 이 페이지에서 시작한 질문은 Q&A에 제목·인용과 함께 남습니다.`}
+          message={`‘${title}’ 페이지와 이전 판을 영구 삭제합니다. 되돌릴 수 없습니다. 이 페이지에서 시작한 질문은 1:1 질문에 제목·인용과 함께 남습니다.`}
           confirmLabel="영구 삭제 확인"
           pendingLabel="삭제 중…"
           pending={isPending}

@@ -279,7 +279,7 @@ export function AccountDeletionControlImpl({
           <DialogTitle>계정을 삭제할까요?</DialogTitle>
           {/* 2단계(캔버스 "계정 삭제 · 2단계")는 제목만 보이고, 설명은 보조기기에만 남긴다. */}
           <DialogDescription className={confirming ? "sr-only" : undefined}>
-            계정과 포탈의 학습 기록, 문서, 댓글과 Q&A 원문은 복구할 수 없습니다.
+            계정과 포탈의 학습 기록, 문서, 댓글과 1:1 질문 원문은 복구할 수 없습니다.
             관리되는 첨부 파일은 비동기 저장소 정리 작업에 등록됩니다.
           </DialogDescription>
         </DialogHeader>

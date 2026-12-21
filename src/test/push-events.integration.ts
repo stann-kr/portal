@@ -236,7 +236,7 @@ test("Q&A: 학생 질문은 관리자에게, 관리자 답변은 질문한 학�
   assert.equal(reply.success, true, JSON.stringify(reply));
   assert.deepEqual(sent[1], {
     audience: { kind: "profiles", profileIds: ["student-1"] },
-    message: { category: "qna", title: "Q&A 답변", body: "‘헤드폰 큐 볼륨’에 답이 달렸습니다.", url: `/dashboard/qna/${threadId}`, tag: `qna:${threadId}` },
+    message: { category: "qna", title: "1:1 질문 답변", body: "‘헤드폰 큐 볼륨’에 답이 달렸습니다.", url: `/dashboard/qna/${threadId}`, tag: `qna:${threadId}` },
     exclude: "admin-1",
   });
 
