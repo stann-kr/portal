@@ -26,7 +26,7 @@ type Feedback = { tone: "error" | "success"; text: string } | null;
 
 /** 동기화 화면으로 가는 조용한 링크(계정 연결·다시 연결은 그 화면이 맡는다). */
 const SETTINGS_LINK_CLASS =
-  "inline-flex min-h-11 items-center self-start px-1 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-7";
+  "inline-flex -mx-1 min-h-11 items-center self-start px-1 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-7";
 
 /**
  * 학생 한 명 또는 그룹 하나의 캘린더 동기화(Google·iCloud 양방향, IA-01): 관리자 연결 계정마다 이 대상에 정한 원격 캘린더,
@@ -140,7 +140,7 @@ export function CalendarSyncTargetPanel({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <ul className="flex flex-col">
+      <ul className={cn("flex flex-col", !isGroup && "-mx-3.5")}>
         {state.connections.map((connection) => {
           const provider = PROVIDER_LABEL[connection.provider];
           const mapping = connection.mapping;

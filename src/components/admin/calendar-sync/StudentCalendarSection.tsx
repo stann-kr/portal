@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CalendarFeedControl } from "@/components/admin/CalendarFeedControl";
 import { ACCOUNT_ACTION_BUTTON_CLASS, AccountStatusRow } from "@/components/admin/OneTimeSecret";
+import { ACCOUNT_BODY_CLASS } from "@/components/admin/StudentAccountLayout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
@@ -13,7 +14,7 @@ import { PROVIDER_LABEL, studentCalendarAnchorId } from "./calendar-sync-ui";
 function CalendarPart({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex flex-col gap-0.5 px-3.5">
+      <div className="flex flex-col gap-0.5">
         <h3 className="text-body font-medium text-foreground md:text-ui">{title}</h3>
         <p className="text-ui text-muted-foreground md:text-xs">{description}</p>
       </div>
@@ -52,10 +53,10 @@ export function StudentCalendarSection({
       <div id={pending ? undefined : studentCalendarAnchorId(studentId)} className="scroll-mt-24">
         <LedgerSectionHeader id={headingId} title="캘린더" />
       </div>
-      <div className="mt-3 flex flex-col gap-5 md:mt-4">
+      <div className={cn(ACCOUNT_BODY_CLASS, "mt-3 gap-5")}>
         <CalendarPart title="캘린더 동기화" description="Google·iCloud 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.">
           {pending ? (
-            <p className="px-3.5 text-ui"><SkeletonText className="w-40" /></p>
+            <p className="text-ui"><SkeletonText className="w-40" /></p>
           ) : (
             <CalendarSyncTargetPanel target={{ kind: "student", id: studentId }} targetName={studentName ?? "이 학생"} initial={sync} />
           )}
@@ -72,12 +73,12 @@ export function StudentCalendarSection({
             {pending ? (
               <>
                 <AccountStatusRow label="구독 URL"><SkeletonText className="w-16" /></AccountStatusRow>
-                <Button type="button" variant="outline" className={cn(ACCOUNT_ACTION_BUTTON_CLASS, "mt-2")}><SkeletonText /></Button>
+                <Button type="button" variant="outline" className={cn(ACCOUNT_ACTION_BUTTON_CLASS, "mt-1.5")}><SkeletonText /></Button>
               </>
             ) : (
-              <CalendarFeedControl studentId={studentId} issuedAt={feedIssuedAt} referenceTime={referenceTime} actionsClassName="mt-2" />
+              <CalendarFeedControl studentId={studentId} issuedAt={feedIssuedAt} referenceTime={referenceTime} actionsClassName="mt-1.5" />
             )}
-            <p className="mt-3 px-3.5 text-xs leading-[18px] text-muted-foreground">
+            <p className="mt-2 text-xs leading-[18px] text-muted-foreground">
               구독 URL은 발급 직후 한 번만 보입니다. 다시 발급하면 이전 URL은 즉시 만료됩니다.
             </p>
           </div>

@@ -381,7 +381,7 @@ test("학생의 디깅 검색 위 동작 줄과 받은 과제 설명을 같은 �
   const board = await renderPending("board");
   assert.match(board, /트랙 가져오기[\s\S]*type="search"/u);
   assert.doesNotMatch(board, /aria-controls=.*-import-|textarea/u);
-  assert.match(await renderPending("student-assignments"), /<summary[^>]*>Stann의 과제 설명/u);
+  assert.match(await renderPending("student-assignments"), /<button[^>]*aria-expanded="false"[^>]*>과제 설명/u);
 });
 
 test("관리자 학생 상세는 계정 값과 탭 건수만 가리고 각 탭의 주요 조작을 유지한다", async () => {

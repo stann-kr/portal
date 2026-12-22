@@ -93,7 +93,7 @@ export function RecordPageFrame({
           {page.back}
         </LayoutLink>
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-display font-semibold tracking-display text-foreground">{title ?? page.title}</h1>
+          <h1 className="text-mobile-title font-semibold md:text-display tracking-display text-foreground">{title ?? page.title}</h1>
           {subtitle ? <p className="text-body text-secondary-foreground">{subtitle}</p> : null}
           {details ? (
             <p className={width === "history" ? "mt-1 text-ui text-muted-foreground" : "text-body text-secondary-foreground"}>

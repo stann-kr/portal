@@ -71,7 +71,7 @@ export function StudentDeleteControl({
   };
 
   return (
-    <div className={cn("flex flex-col gap-2.5 md:gap-2", className)}>
+    <div className={cn("flex flex-col gap-2", className)}>
       <Button
         type="button"
         variant="destructive"

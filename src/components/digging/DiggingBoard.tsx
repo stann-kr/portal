@@ -77,16 +77,42 @@ function linkName(columnName: string): string {
   return columnName.endsWith("링크") ? columnName : `${columnName} 링크`;
 }
 
-/** 카드에서 반 칸을 쓰는 짧은 값(선호도·별점처럼 나란히 놓는다). */
+/** 카드에서 나란히 놓는 짧은 값(선호도·별점). */
 const COMPACT_TYPES: ReadonlySet<DiggingColumnType> = new Set(["select", "rating", "number", "camelot_key"]);
 
+/** 카드 칸 순서: 제목 → 아티스트와 링크(한 줄) → 다른 글 칸 → 짧은 값 → 별점 → 긴 글. 같은 순위는 컬럼 순서를 따른다. */
+function cardOrder(column: Column, labelColumnId?: string, sideColumnId?: string): number {
+  if (column.id === labelColumnId) return 0;
+  if (column.id === sideColumnId) return 1;
+  switch (column.columnType) {
+    case "link": return 2;
+    case "text": return 3;
+    case "rating": return 5;
+    case "textarea": return 6;
+    default: return 4;
+  }
+}
+
+/** 고치는 카드의 칸 폭. 링크는 여는 버튼이 제목 줄에 있으므로 아티스트 옆 좁은 칸만 쓴다. */
+function cardFieldClass(column: Column, sideColumnId?: string): string {
+  if (column.id === sideColumnId) return "mr-4 min-w-0 flex-[1_1_50%]";
+  switch (column.columnType) {
+    // 아티스트와 합쳐 줄을 채워, 폭이 넓어도 선호도·별점이 다음 줄에 함께 온다.
+    case "link": return "min-w-0 flex-[1_1_calc(50%-1.25rem)]";
+    case "rating": return "shrink-0";
+    case "text":
+    case "textarea": return "basis-full";
+    default: return "min-w-[4.5rem] max-w-full";
+  }
+}
+
 /**
- * 기본 컬럼 폭(트랙명 240, 다른 글 칸 172, 감상평 나머지, 선호도 88, 별점 104, 링크 56/64).
+ * 기본 컬럼 폭(트랙명 248, 다른 글 칸 172, 감상평 나머지, 선호도 88, 별점 104, 링크 56/64).
  * 폭을 % 대신 정수 px로 둔다: 소수 px 칸 경계에서는 줄 번갈아 톤 사이에 1px 밝은 이음매가 생겨 선처럼 보인다.
  */
 function columnWidth(column: Column, isLabelColumn: boolean, readonly: boolean): string | number | undefined {
   switch (column.columnType) {
-    case "text": return isLabelColumn ? 240 : 172;
+    case "text": return isLabelColumn ? 248 : 172;
     case "textarea": return undefined;
     case "rating": return 104;
     case "link": return readonly ? 64 : 56;
@@ -98,7 +124,7 @@ function columnWidth(column: Column, isLabelColumn: boolean, readonly: boolean):
 function selectChipClass(value: string): string {
   if (value === "좋음") return "bg-accent text-accent-foreground";
   if (value === "별로") return "bg-destructive-muted text-destructive";
-  return "bg-muted text-secondary-foreground";
+  return "bg-plate-key text-secondary-foreground";
 }
 
 function formatGroupLabel(date: Date): string {
@@ -199,19 +225,21 @@ function EditableCell({
   // 표 칸은 글자처럼 보이다가 누르면 바로 고친다. 카드 칸은 터치 높이 44와 16px 글자(확대 방지)를 쓴다.
   const fieldClass = cn(
     "w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground transition-colors duration-[var(--duration-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none",
-    table ? "h-11 px-1 hover:bg-plate-hi focus-visible:bg-background" : "-mx-2 h-11 w-[calc(100%+1rem)] px-2 text-base hover:bg-plate-hi",
+    table ? "h-11 px-1 hover:bg-plate-hi focus-visible:bg-background" : "-mx-2 block h-11 w-[calc(100%+1rem)] px-2 text-base hover:bg-plate-hi",
     emphasis ? cn("font-medium text-foreground", !table && "font-semibold") : table ? "text-secondary-foreground" : "text-foreground",
   );
 
   if (columnType === "rating") {
     return withStatus(
-      <StarRating
-        aria-label={columnName}
-        size={table ? "sm" : "touch"}
-        value={Number(value) || 0}
-        disabled={isPending}
-        onChange={(rating) => save(rating || "")}
-      />,
+      <div className={table ? "ml-0.5" : undefined}>
+        <StarRating
+          aria-label={columnName}
+          size={table ? "sm" : "touch"}
+          value={Number(value) || 0}
+          disabled={isPending}
+          onChange={(rating) => save(rating || "")}
+        />
+      </div>,
     );
   }
 
@@ -219,7 +247,7 @@ function EditableCell({
     return withStatus(
       <CamelotPicker
         aria-label={columnName}
-        variant={table ? "table" : "field"}
+        variant="table"
         value={text}
         onChange={save}
       />,
@@ -229,16 +257,17 @@ function EditableCell({
   if (columnType === "select") {
     // 보이는 것은 칩, 실제 조작은 칸 높이(44)를 덮는 투명한 기본 select가 맡는다.
     return withStatus(
-      <span className="relative inline-flex h-11 max-w-full items-center rounded-sm touch:min-w-11 has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring">
+      <span className={cn("relative inline-flex h-11 max-w-full items-center rounded-sm touch:min-w-11 has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring", table && "ml-1", !table && !text && "w-full")}>
         <span
           aria-hidden="true"
           className={cn(
-            "inline-flex max-w-full items-center truncate rounded-sm px-2",
-            table ? "h-[22px] text-xs" : "h-6 text-ui",
+            "inline-flex max-w-full items-center truncate rounded-sm",
+            text && "px-2",
+            table ? "h-[22px] text-xs" : text ? "h-6 text-ui" : "h-6 text-base",
             text ? selectChipClass(text) : "text-muted-foreground",
           )}
         >
-          {text || "—"}
+          {text || (table ? "—" : columnName)}
         </span>
         <select
           aria-label={columnName}
@@ -264,8 +293,8 @@ function EditableCell({
           onChange={(e) => setValue(e.target.value)}
           onBlur={(e) => save(e.target.value)}
           disabled={isPending}
-          placeholder="https://..."
-          className={fieldClass}
+          placeholder={columnName}
+          className={cn(fieldClass, "truncate text-muted-foreground")}
         />,
       );
     }
@@ -324,21 +353,30 @@ function EditableCell({
 
   if (columnType === "textarea") {
     return withStatus(
-      <textarea
-        aria-label={columnName}
-        value={text}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={(e) => save(e.target.value)}
-        disabled={isPending}
-        rows={1}
-        className={cn(
-          fieldClass,
-          "resize-none",
-          table
-            ? "overflow-hidden whitespace-nowrap py-[11px] text-ui leading-[22px] focus-visible:h-24 focus-visible:overflow-auto focus-visible:whitespace-pre-wrap"
-            : "min-h-11 py-2.5 leading-6 field-sizing-content",
-        )}
-      />,
+      <>
+        <textarea
+          aria-label={columnName}
+          value={text}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={(e) => save(e.target.value)}
+          disabled={isPending}
+          rows={1}
+          placeholder={table ? undefined : columnName}
+          className={cn(
+            fieldClass,
+            "block resize-none",
+            table
+              ? "peer overflow-hidden whitespace-nowrap py-[11px] text-ui leading-[22px] not-focus:text-transparent focus:h-24 focus:overflow-auto focus:whitespace-pre-wrap"
+              : "h-auto min-h-11 py-2.5 leading-6 field-sizing-content",
+          )}
+        />
+        {/* textarea는 말줄임을 못 하므로, 고치지 않는 동안에는 같은 자리에 한 줄 글을 겹쳐 보인다. */}
+        {table ? (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-[11px] truncate text-ui leading-[22px] text-secondary-foreground peer-focus:hidden peer-disabled:opacity-50">
+            {text}
+          </span>
+        ) : null}
+      </>,
     );
   }
 
@@ -347,6 +385,7 @@ function EditableCell({
     <input
       aria-label={columnName}
       type={columnType === "number" ? "number" : "text"}
+      placeholder={table ? undefined : columnName}
       value={text}
       onChange={(e) => setValue(e.target.value)}
       onBlur={(e) => save(e.target.value)}
@@ -440,6 +479,8 @@ export function DiggingBoard({
   const trackLabelColumn = columns.find((column) => column.name === "트랙명")
     ?? columns.find((column) => column.columnType === "text");
   const primaryLinkColumn = columns.find((column) => column.columnType === "link");
+  // 카드에서 링크와 한 줄에 놓는 칸(기본 보드는 아티스트).
+  const sideColumnId = columns.find((column) => column.columnType === "text" && column.id !== trackLabelColumn?.id)?.id;
   const describeTrack = (track: Track) => {
     const label = trackLabelColumn ? track.values[trackLabelColumn.id] : null;
     return typeof label === "string" && label.trim() ? `‘${label.trim()}’ 트랙` : "이 트랙";
@@ -601,72 +642,109 @@ export function DiggingBoard({
                   <span className="font-mono font-normal text-muted-foreground">{dateRows.length}곡</span>
                 </button>
                 {!collapsed ? (
-                  <div className="flex flex-col gap-2.5 pt-3">
+                  <div className="flex flex-col gap-0.5 pt-0.5">
                     {dateRows.map((track) => {
                       const link = trackLink(track);
-                      const fields = readonly && primaryLinkColumn
+                      const fields = (readonly && primaryLinkColumn
                         ? columns.filter((column) => column.id !== primaryLinkColumn.id)
-                        : columns;
+                        : [...columns])
+                        .sort((a, b) => cardOrder(a, trackLabelColumn?.id, sideColumnId) - cardOrder(b, trackLabelColumn?.id, sideColumnId));
+                      const cell = (column: Column) => (
+                        <EditableCell
+                          trackId={track.id}
+                          columnId={column.id}
+                          columnName={column.name}
+                          columnType={column.columnType}
+                          value={track.values[column.id]}
+                          options={column.options}
+                          readonly={readonly}
+                          edits={edits}
+                          variant="card"
+                          onSaved={handleCellSaved}
+                          emphasis={column.id === trackLabelColumn?.id}
+                        />
+                      );
+                      const openLink = link ? (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`${describeTrack(track)} 링크 열기`}
+                          className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <ExternalLink className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                        </a>
+                      ) : null;
+
+                      const cardActions = (
+                        <span className="-mr-3 flex shrink-0">
+                          {openLink}
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => removeTrack(track)}
+                            aria-label={`${describeTrack(track)} 삭제`}
+                            className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                          </button>
+                        </span>
+                      );
+
+                      if (readonly) {
+                        return (
+                          <article
+                            key={track.id}
+                            data-digging-track={track.id}
+                            aria-label={describeTrack(track)}
+                            className="relative grid grid-cols-2 gap-x-2 gap-y-2 bg-panel px-3.5 py-3"
+                          >
+                            {fields.map((column) => {
+                              const isLabel = column.id === trackLabelColumn?.id;
+                              return (
+                                <div
+                                  key={column.id}
+                                  className={cn(
+                                    "flex min-w-0 flex-col gap-0.5",
+                                    COMPACT_TYPES.has(column.columnType) ? "col-span-1" : "col-span-2",
+                                    isLabel && link && "pr-10",
+                                  )}
+                                >
+                                  <span className={isLabel ? "sr-only" : "label-ko text-muted-foreground"}>{column.name}</span>
+                                  {cell(column)}
+                                </div>
+                              );
+                            })}
+                            {openLink ? <span className="absolute right-0.5 top-0.5">{openLink}</span> : null}
+                          </article>
+                        );
+                      }
+
+                      // 고치는 카드: 제목 줄 끝에 링크 열기·삭제를 두고, 이름표 대신 빈 칸의 placeholder와 접근 가능한 이름이 칸을 알린다.
+                      // 값만 보고 알 수 없는 직접 만든 컬럼은 값 앞에 이름을 붙인다.
                       return (
                         <article
                           key={track.id}
                           data-digging-track={track.id}
                           aria-label={describeTrack(track)}
-                          className="flex flex-col gap-2.5 bg-panel px-4 pb-1.5 pt-3.5"
+                          className="flex flex-wrap items-start bg-panel px-3.5 py-1"
                         >
-                          <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
-                            {fields.map((column) => (
-                              <div
-                                key={column.id}
-                                className={cn(
-                                  "flex min-w-0 flex-col",
-                                  // 고칠 수 있는 별점은 별 다섯 개가 각각 44px이라 한 줄을 다 쓴다.
-                                  COMPACT_TYPES.has(column.columnType) && !(column.columnType === "rating" && !readonly)
-                                    ? "col-span-1 gap-1"
-                                    : "col-span-2 gap-0.5",
-                                )}
-                              >
-                                <span className="label-ko text-muted-foreground">{column.name}</span>
-                                <EditableCell
-                                  trackId={track.id}
-                                  columnId={column.id}
-                                  columnName={column.name}
-                                  columnType={column.columnType}
-                                  value={track.values[column.id]}
-                                  options={column.options}
-                                  readonly={readonly}
-                                  edits={edits}
-                                  variant="card"
-                                  onSaved={handleCellSaved}
-                                  emphasis={column.id === trackLabelColumn?.id}
-                                />
-                              </div>
-                            ))}
+                          <div className="flex min-w-0 basis-full justify-end">
+                            {trackLabelColumn ? <div className="min-w-0 flex-1">{cell(trackLabelColumn)}</div> : null}
+                            {cardActions}
                           </div>
-                          {link || !readonly ? (
-                            <div className="flex items-center justify-between">
-                              {link ? (
-                                <a
-                                  href={link}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex h-11 items-center gap-1.5 px-1 text-body font-medium text-foreground hover:bg-plate-key"
-                                >
-                                  링크 열기 <span aria-hidden="true">↗</span>
-                                </a>
-                              ) : <span />}
-                              {!readonly ? (
-                                <button
-                                  type="button"
-                                  disabled={isPending}
-                                  onClick={() => removeTrack(track)}
-                                  className="h-11 rounded-sm px-1 text-body text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                                >
-                                  트랙 삭제
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
+                          {fields.filter((column) => column.id !== trackLabelColumn?.id).map((column) => {
+                            const raw = track.values[column.id];
+                            const filled = raw !== null && raw !== undefined && raw !== "";
+                            const named = !column.isDefault
+                              && (filled || column.columnType === "rating" || column.columnType === "camelot_key");
+                            return (
+                              <div key={column.id} className={cn(cardFieldClass(column, sideColumnId), named && "flex items-start gap-2")}>
+                                {named ? <span className="label-ko max-w-[40%] shrink-0 truncate leading-[44px] text-muted-foreground">{column.name}</span> : null}
+                                {named ? <div className="min-w-0 flex-1">{cell(column)}</div> : cell(column)}
+                              </div>
+                            );
+                          })}
                         </article>
                       );
                     })}
@@ -688,7 +766,7 @@ export function DiggingBoard({
                 <th
                   key={column.id}
                   scope="col"
-                  className="label-ko h-9 truncate px-2 text-left text-muted-foreground"
+                  className="label-ko h-9 truncate px-2 text-left text-muted-foreground first:pl-3.5"
                   style={{ width: columnWidth(column, column.id === trackLabelColumn?.id, readonly) }}
                 >
                   {column.name}
@@ -716,7 +794,7 @@ export function DiggingBoard({
               return (
                 <tbody key={date} className="rows-alt">
                   <tr>
-                    <th scope="rowgroup" colSpan={columnCount} className="label-ko h-10 px-2 pb-1 pt-3 text-left text-foreground">
+                    <th scope="rowgroup" colSpan={columnCount} className="label-ko h-10 pb-1 pl-2.5 pr-2 pt-3 text-left text-foreground">
                       <button
                         type="button"
                         onClick={() => toggleDate(date)}
@@ -732,7 +810,7 @@ export function DiggingBoard({
                       <Fragment key={track.id}>
                         <tr className="group" data-digging-track={track.id}>
                           {columns.map((column) => (
-                            <td key={column.id} className={cn("h-11 overflow-visible align-middle", readonly ? "px-2" : "px-1")}>
+                            <td key={column.id} className={cn("h-11 overflow-visible align-middle", readonly ? "px-2 first:pl-3.5" : "px-1 first:pl-2.5")}>
                               <EditableCell
                                 trackId={track.id}
                                 columnId={column.id}

@@ -25,7 +25,8 @@ import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
 type Answers = Record<string, SurveyAnswerValue>;
 
-const OPTION_ROW = "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-body text-foreground hover:bg-plate-key has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed md:min-h-9 md:text-ui";
+/** 고르는 칸의 누름 면은 판 여백 쪽으로 넓히고, 표시는 질문 글 왼쪽에 맞춘다. */
+const OPTION_ROW = "-mx-3 flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-body text-foreground hover:bg-plate-key has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed md:min-h-9 md:text-ui";
 
 /** 보관본의 답 중 지금 질문에 맞는 값만 되살린다. */
 function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answers {
@@ -134,7 +135,7 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
         submit();
       }}
     >
-      <div id={statusId} className="flex flex-col gap-2 bg-panel px-4 py-3 text-ui text-secondary-foreground">
+      <div id={statusId} className="flex flex-col gap-2 bg-panel px-4 py-3 text-ui md:px-5 text-secondary-foreground">
         {survey.description ? <p className="whitespace-pre-wrap text-body text-foreground">{survey.description}</p> : null}
         <p>
           {editable

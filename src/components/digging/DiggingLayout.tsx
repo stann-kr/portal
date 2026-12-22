@@ -13,7 +13,7 @@ export const PLAYLIST_ACTIONS = "-ml-2 flex flex-wrap items-center gap-1";
 export const TRACK_BOARD = "@container flex flex-col gap-3 md:gap-6";
 
 export function TrackHeading() {
-  return <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">트랙</h2>;
+  return <h2 className="band flex-1 text-ui font-semibold tracking-[0.02em] text-foreground">트랙</h2>;
 }
 
 export function PendingTracks({ readonly = false }: { readonly?: boolean }) {
@@ -91,7 +91,7 @@ export function PlaylistLayout({ sectionRef, headingId, count, adding, addButton
             ref={addButtonRef}
             type="button"
             onClick={onAdd}
-            className={TEXT_ACTION_CLASS}
+            className={cn(TEXT_ACTION_CLASS, "-mr-2")}
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             플레이리스트 추가
@@ -107,8 +107,8 @@ export function PlaylistLayout({ sectionRef, headingId, count, adding, addButton
               <span className="inline-flex min-h-11 items-center text-body md:min-h-0">
                 <span><SkeletonText className="w-44" /></span>
               </span>
-              {canImport ? <div className={PLAYLIST_ACTIONS}><PlaylistImportButton /></div> : null}
             </div>
+            {canImport ? <div className={PLAYLIST_ACTIONS}><PlaylistImportButton /></div> : null}
           </li>
         </ul>
       )}

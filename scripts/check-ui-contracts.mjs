@@ -114,11 +114,9 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
   const literalIdFiles = new Set(["src/app/lesson/page.tsx", "src/app/global-error.tsx"]);
   const literalIdPending = new Set([
     "src/app/(app)/dashboard/admin/assignments/page.tsx",
-    "src/app/(app)/dashboard/admin/categories/CategoryForm.tsx",
     "src/app/(app)/dashboard/admin/categories/ChannelLayout.tsx",
     "src/app/(app)/dashboard/admin/digging/page.tsx",
     "src/app/(app)/dashboard/admin/students/new/NewStudentFormPage.tsx",
-    "src/app/(app)/dashboard/admin/students/new/NewStudentLayout.tsx",
     "src/app/(app)/dashboard/notes/[noteId]/page.tsx",
     "src/components/admin-portal/AccountErasureCleanupControl.tsx",
     "src/components/admin-portal/LessonGroupDialog.tsx",
@@ -127,7 +125,6 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
     "src/components/admin-portal/WorkQueueLayout.tsx",
     "src/components/admin/ActivityLayout.tsx",
     "src/components/admin/calendar-sync/CalendarSyncLayout.tsx",
-    "src/components/admin/calendar-sync/ICloudConnectForm.tsx",
     "src/components/admin/CreateTargetPicker.tsx",
     "src/components/admin/StudentTabLayout.tsx",
     "src/components/auth/LoginForm.tsx",

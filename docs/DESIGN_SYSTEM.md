@@ -11,6 +11,9 @@
 - 따뜻한 회색 바탕에 먹색 글자를 쓴다. 선 대신 틈과 바탕 톤(바탕·패널·줄·키)으로 나누고, 모서리는 0, 조각 그림자는 없다.
 - 빨강(`highlight`)은 오늘·지금·현재 위치를 알리는 램프와 막대에만 쓴다. 선택 면은 `accent`(따뜻한 회색), 키보드 초점 링(`ring`)은 글자색이다. 주 버튼은 글자색 키다.
 - hover는 줄무늬가 아니라 판(plate)별 바탕 톤 변화로 보이고, 누름 톤은 `@/components/ui/plate`의 `press-row`·`KEY_CLASS` 등을 쓴다.
+- 줄 링크 옆에 형제 키를 두면 줄무늬와 누름 톤은 `li`가 갖는다. 링크가 가지면 키가 그 줄의 판 톤을 물려받지 못해 짝수 줄에서 묻힌다. 줄 위의 칩·배지는 `bg-muted` 대신 `bg-plate-key`를 쓴다.
+- 구역 띠 아래의 줄·상태·키·안내 글은 띠 안 여백(14px)에 맞춘다. 색 상자 안에 색 상자를 또 두지 않고 면 없는 펼침(`TaskBriefToggle`)을 쓴다.
+- 화면 제목 위에 필터나 메뉴와 같은 말을 되풀이하는 작은 글자를 두지 않는다. 설명은 제목 아래에 둔다.
 - 일정·노트·디깅·Q&A·과제 같은 유형과 상태는 작은 점(6–8px)으로 구분하고 글자는 먹색을 유지한다.
 - 지우기·오류(`destructive`)와 경고(`warning`)는 같은 호박색 계열이다. 완료(`success`)와 안내(`info`)는 초록·파랑 대신 글자색과 줄 톤으로 나타낸다. 이 색들은 의미 전달에만 사용한다.
 - 학생과 관리자의 첫 화면은 다음 행동과 그 근거가 되는 시간·상태를 먼저 보여준다.
@@ -61,7 +64,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 
 ### Typography
 
-글자는 본문 IBM Plex Sans KR(400·500·600), 시간·숫자 IBM Plex Mono(400·500)다. `next/font/google`이 빌드 때 받아 자체 호스팅하고 `--font-sans`·`--font-mono`로 연결한다. 한국어 줄바꿈은 `word-break: keep-all`이다.
+라틴 글자·숫자는 Jost, 한글은 IBM Plex Sans KR(400·500·600)이고 시간·숫자는 tabular-nums다. IBM Plex Mono는 편집기 코드 블록에만 쓴다. `next/font/google`이 빌드 때 받아 자체 호스팅하고 `--font-sans`·`--font-mono`로 연결한다. 한국어 줄바꿈은 `word-break: keep-all`이다.
 
 | 단계 | Utility | 크기/줄 | 굵기 |
 |---|---|---|---|
@@ -77,19 +80,13 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 | 인증·학생 상세 제목 | `text-2xl` | 24/32 | 600 |
 | 문서 본문 | `text-base leading-7` | 16/28 | 400 |
 
+문서 본문의 문단 사이는 0이고(빈 줄로 띄운다), 제목 바로 다음 문단만 0.375em 띄운다. 편집 화면과 읽기 화면이 같다.
+
 모바일 본문은 15/24(`text-md leading-6`), 보조 13/20, 입력 글자는 16px(확대 방지)이다.
 
 ### Shape
 
-| 역할 | Radius |
-|---|---|
-| 칩·세그먼트 칸 | `xs`/`sm`, 4px |
-| 버튼·입력 등 데스크톱 control | `md`, 6px |
-| 모바일 control(입력·주 버튼·목록 버튼) | `touch`, 8px |
-| 패널·대화상자·메뉴 | `lg`, 10px |
-| 시트 위 모서리 | `xl`, 16px |
-
-pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 가질 때만 사용한다.
+모든 radius token은 0이다(2026-12-17 정함). 둥근 모양(`rounded-full`)은 아바타와 개수 점처럼 모양 자체가 의미를 가질 때만 쓰고, 종류·상태 점은 6px 네모다.
 
 ### Elevation
 
@@ -134,7 +131,7 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 |---|---|
 | `Button` | variant, size, focus, disabled, active feedback |
 | `Input` | label과 조합되는 입력 surface, focus, disabled |
-| `FIELD_SURFACE_CLASS`·`FIELD_BOX_CLASS`·`Textarea`·`NativeSelect` | 입력 표면(채운 바탕 + 아래 2px 선)·초점 링·날짜 :focus 보정·터치 16px·틀린 칸 표시의 단일 정의(`ui/input.tsx`). 다른 칸은 크기만 `cn`으로 더하고 표면 문자열을 다시 쓰지 않는다(check:ui) |
+| `FIELD_SURFACE_CLASS`·`FIELD_BOX_CLASS`·`Textarea`·`NativeSelect` | 입력 표면(채운 바탕 + 아래 2px 선)·초점 링·날짜 :focus 보정·터치 16px·틀린 칸 표시의 단일 정의(`ui/input.tsx`). 다른 칸은 크기만 `cn`으로 더하고 표면 문자열을 다시 쓰지 않는다(check:ui). `NativeSelect`는 화살표와 오른쪽 여백도 정하므로 쓰는 곳은 높이·폭·왼쪽 여백만 정한다 |
 | `AppSidebar`·`MobileTopBar` | 240px↔64px 아이콘 레일 접기가 되는 사이드바(`portal-nav-rail`, `RailTooltip`), 좁은 화면 52px 위쪽 막대(주소 기본값 `resolveMobileTopBar`, 화면이 제목·뒤로·행동을 덮어쓰고 `action: null`로 숨김)와 280px 메뉴 서랍 |
 | `PanelToggle`·`LessonToolsButton` | 왼쪽 메뉴(`메뉴 접기`/`메뉴 펼치기`)와 오른쪽 수업 도구(`수업 도구 접기`)의 공통 토글 버튼(`KEY_GHOST_CLASS`, `aria-expanded`·`aria-controls`), 노트 머리줄 상시 `수업 도구` 키(잠금 아이콘, 접힘 시 `타이머 실행 중`·`메모 저장 실패`만 표시) |
 | `PortalShell` | 역할별 section 상태, URL·section별 스크롤 복원, viewport 안의 공통 content frame |
@@ -175,8 +172,8 @@ pill 형태는 오늘 날짜 표시와 개수처럼 모양 자체가 의미를 �
 | `CreationConflictActions` | 같은 생성 초안의 payload 충돌에서 기존 문서 열기와 별도 문서 분리 선택 |
 | `RichTextContent` | 저장된 rich text의 공통 typography·embed 렌더 경계 |
 | `DocumentRecordFrame` | 노트·Q&A·게시물의 변경 이력과 휴지통 6화면 공통 틀(NoteHistory·NotesTrash 보드) |
-| `DiggingBoard` | 날짜별 트랙 표(넓은 화면)와 카드 목록(좁은 화면), 바뀐 칸만 저장, 한 줄 프롬프트로 여는 인라인 추가, 컬럼 관리·기간 필터, 읽기 전용 모드(관리자, 별점 `role="img"`). `heading`(화면 h1·설명), `mobileTopBar`(위쪽 막대 트랙 추가), `mobileBack`(다른 화면에서 열었을 때 뒤로) |
-| `StarRating`·`CamelotPicker` | 1–5점 radio 묶음(같은 별 다시 누르면 지움)과 카멜롯 키 선택. 별점 `size` sm(표 칸)·md(대화상자, 좁은 화면 누르는 곳 44×44)·touch(카드 44×44), 키 선택 `variant` |
+| `DiggingBoard` | 날짜별 트랙 표(넓은 화면)와 카드 목록(좁은 화면: 제목과 조작, 아티스트와 링크, 선호도와 별점, 감상평 순이며 이름표 대신 placeholder), 바뀐 칸만 저장, 한 줄 프롬프트로 여는 인라인 추가, 컬럼 관리·기간 필터, 읽기 전용 모드(관리자, 별점 `role="img"`). `heading`(화면 h1·설명), `mobileTopBar`(위쪽 막대 트랙 추가), `mobileBack`(다른 화면에서 열었을 때 뒤로) |
+| `StarRating`·`CamelotPicker` | 1–5점 radio 묶음(같은 별 다시 누르면 지움, 채운 별은 글자색 면·빈 별은 윤곽만)과 카멜롯 키 선택. 별점 `size` sm(표 칸)·md(대화상자, 좁은 화면 누르는 곳 44×44)·touch(카드 44×44), 키 선택 `variant` |
 | `VideoPlayer`·`OriginalLink` | 과제 미디어 재생(구간 이동 요청)과 원본 새 창 열기 링크 |
 | `AssignmentView`·`CurriculumView` | 과제 목록(행 = 상세 링크)과 커리큘럼 진도(주차 단위 완료, 현재 숨김), `pageHeader`로 화면 제목·여백을 직접 그린다 |
 | `ThreadList` | Q&A 목록. `variant="tabs"`(Q&A 화면 상태 탭)·`"chips"`(관리자 학생 상세) |

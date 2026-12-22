@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FileText, Plus } from "lucide-react";
 import { LESSON_NOTE_LINK_CLASS } from "@/lib/lesson-note-links";
 import { STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } from "@/lib/portal-status";
-import { StudentAccountSection } from "./StudentAccountLayout";
+import { ACCOUNT_BODY_CLASS, StudentAccountSection } from "./StudentAccountLayout";
 import { StudentCalendarSection } from "./calendar-sync/StudentCalendarSection";
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CLASS, ROW_ICON_PLACEHOLDER_CLASS } from "./RowActions";
@@ -84,7 +84,7 @@ export function OverviewLoading() {
         <StudentCalendarSection headingId="calendar-heading" studentId="" pending />
         <LedgerSection labelledBy="guide-access-heading">
           <LedgerSectionHeader id="guide-access-heading" title="가이드 열람" />
-          <div className="mt-3"><SkeletonText /></div>
+          <div className={ACCOUNT_BODY_CLASS}><SkeletonText /></div>
         </LedgerSection>
       </AccountColumn>
     </OverviewColumns>
@@ -198,7 +198,7 @@ export function PendingDiggingDay() {
             <h3 className="text-body"><SkeletonText className="w-32" /></h3>
             <span className="font-mono text-xs"><SkeletonText className="w-36" /></span>
             <span className="flex-1" />
-            <span className="-mr-2 flex items-center">
+            <span className="flex items-center max-md:-ml-2">
               <span className={DIGGING_DAY_ACTION}><SkeletonText className="w-20" /></span>
             </span>
           </div>

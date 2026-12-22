@@ -134,7 +134,7 @@ export function AllItemsLayout({
   const dateSort = sort === "date-desc" ? "descending" : sort === "date-asc" ? "ascending" : undefined;
 
   return (
-    <div className="flex flex-col md:gap-5">
+    <div className="flex w-full max-w-[1080px] flex-col md:mx-auto md:gap-5">
       {/* 검색 → 유형 → 정렬 순서로 Tab과 화면의 순서를 맞춘다. */}
       <div className="flex flex-col gap-2 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:gap-3 md:px-0 md:pt-0">
         <label className="relative flex min-w-0 items-center md:w-[220px]">
@@ -215,7 +215,7 @@ export function AllItemsLayout({
       ) : (
         <>
           {/* 넓은 화면: 표 */}
-          <table className="hidden w-full max-w-[1080px] table-fixed border-collapse text-body md:table md:mx-auto">
+          <table className="hidden w-full table-fixed border-collapse text-body md:table">
             <thead>
               <tr className="bg-muted">
                 <th scope="col" aria-sort={sort === "title" ? "ascending" : undefined} className={cn("h-9 px-3.5 text-left label-ko", sort === "title" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>

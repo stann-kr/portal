@@ -236,7 +236,7 @@ export function SurveyEditorForm({ actorId, survey }: {
             value={values.closesAt}
             onChange={(event) => update({ closesAt: event.target.value })}
             disabled={disabled}
-            className="font-mono"
+            className="font-mono font-normal"
           />
         </label>
       </div>

@@ -100,7 +100,7 @@ function SortableHeader({ column, sort, onSort, className }: {
   const state = getNotesSortAria(sort, column);
   const DirectionIcon = state === "ascending" ? ArrowUp : ArrowDown;
   return (
-    <th scope="col" aria-sort={state} className={cn("h-9 px-2 text-left label-ko text-muted-foreground", className)}>
+    <th scope="col" aria-sort={state} className={cn("h-9 px-2 text-left label-ko text-muted-foreground first:pl-3.5", className)}>
       <button
         type="button"
         onClick={() => onSort(column)}
@@ -140,7 +140,7 @@ function NotesTable({ rows, returnTo, sort, onSort, now, showViews }: {
         {rows === undefined ? <PendingNoteRows columns={showViews ? 5 : 4} /> : rows.map((row) => (
           // 행 전체를 덮는 제목 링크 하나로 연다(행마다 링크는 하나).
           <tr key={row.id} className="press-row relative">
-            <td className="h-11 overflow-hidden px-2">
+            <td className="h-11 overflow-hidden pl-3.5 pr-2">
               <Link
                 href={buildPrivateNoteHref(row.id, returnTo)}
                 className="flex min-w-0 items-center gap-2.5 text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
@@ -311,7 +311,7 @@ export function NotesDatabase({
             ref={addButtonRef}
             type="button"
             onClick={startAdding}
-            className="flex h-11 w-full items-center gap-2 rounded-sm text-left text-ui text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:text-body md:px-2"
+            className="flex h-11 w-full items-center gap-2 rounded-sm text-left text-ui text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:text-body md:px-3.5"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 노트
           </button>

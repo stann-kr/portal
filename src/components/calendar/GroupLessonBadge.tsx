@@ -9,7 +9,7 @@ export function GroupLessonBadge({ groupName, className }: { groupName?: string;
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] min-w-0 items-center bg-muted px-2 text-xs text-secondary-foreground",
+        "inline-flex h-[22px] min-w-0 items-center bg-plate-key px-2 text-xs text-secondary-foreground",
         className,
       )}
     >

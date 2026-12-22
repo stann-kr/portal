@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useId } from "react";
+import { useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -261,6 +261,14 @@ export function CommentThreads({
     </Button>
   );
 
+  /** 고치기·삭제. 좁은 화면은 이름 줄 오른쪽 끝에 겹쳐 놓아 내 댓글도 본문이 줄 전체를 쓴다(고치는 동안은 칸 옆에 둔다). */
+  const ownActions = (comment: ThreadComment, edit: ReactNode, remove: ReactNode) => edit || remove ? (
+    <div className={cn("flex shrink-0 items-start md:gap-2.5", editingId !== comment.id && "max-md:absolute max-md:right-0 max-md:top-0")}>
+      {edit}
+      {remove}
+    </div>
+  ) : null;
+
   const confirmPanel = (comment: ThreadComment, message: string, confirmLabel: string, className: string) =>
     canDelete(comment.authorId) && deleteConfirm.value === comment.id ? (
       <ConfirmPanel
@@ -280,12 +288,12 @@ export function CommentThreads({
         const name = communityAuthorName(reply);
         return (
           <li key={reply.id} id={`comment-${reply.id}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-2.5">
-            <div className="flex gap-2.5">
+            <div className="relative flex gap-2.5">
               <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", avatarTone(reply))}>
                 {initialOf(name)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-ui">
-                <p className="flex flex-wrap items-center gap-2">
+                <p className={cn("flex flex-wrap items-center gap-2", (canEdit(reply.authorId) || canDelete(reply.authorId)) && "max-md:pr-20")}>
                   <span className="font-semibold">{name}</span>
                   <span className="font-mono text-xs text-muted-foreground">{formatKstMonthDayTime(reply.createdAt, "날짜 정보 없음")}</span>
                   {editedMark(reply)}
@@ -299,8 +307,11 @@ export function CommentThreads({
                   </>
                 )}
               </div>
-              {canEdit(reply.authorId) && editingId !== reply.id ? editButton(reply, `${name} 답글 고치기`) : null}
-              {canDelete(reply.authorId) ? deleteButton(reply, `${name} 답글 삭제`) : null}
+              {ownActions(
+                reply,
+                canEdit(reply.authorId) && editingId !== reply.id ? editButton(reply, `${name} 답글 고치기`) : null,
+                canDelete(reply.authorId) ? deleteButton(reply, `${name} 답글 삭제`) : null,
+              )}
             </div>
             {confirmPanel(reply, "이 답글을 삭제할까요? 삭제한 답글은 되돌릴 수 없습니다.", "답글 삭제 확인", "ml-[2.125rem]")}
           </li>
@@ -380,7 +391,7 @@ export function CommentThreads({
             const replyCount = thread.replies.length;
             return (
               <li key={thread.id} className="flex flex-col px-3.5 py-3 even:bg-row md:py-3.5">
-                <div key="root" id={`comment-${c.id}`} tabIndex={-1} className="flex scroll-mt-4 gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <div key="root" id={`comment-${c.id}`} tabIndex={-1} className="relative flex scroll-mt-4 gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", avatarTone(c))}>
                     {initialOf(name)}
                   </span>
@@ -394,7 +405,9 @@ export function CommentThreads({
                         "grid min-w-0 items-center gap-x-2 gap-y-0.5 text-ui",
                         c.timeMarkerSeconds === null
                           ? "grid-cols-1"
-                          : "grid-cols-[auto_auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)]",
+                          : canDelete(c.authorId)
+                            ? "grid-cols-[auto_auto_minmax(5rem,1fr)] md:grid-cols-[auto_minmax(0,1fr)]"
+                            : "grid-cols-[auto_auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)]",
                       )}
                     >
                       <p className="col-start-1 row-start-1 flex flex-wrap items-center gap-2 md:col-span-full">
@@ -429,8 +442,11 @@ export function CommentThreads({
                     </div>
                     {canComment && editingId !== c.id ? replyButton(c.id, c.id, null, name, name, "댓글") : null}
                   </div>
-                  {canEdit(c.authorId) && editingId !== c.id ? editButton(c, `${name} 댓글 고치기`) : null}
-                  {canDelete(c.authorId) ? deleteButton(c, `${name} 댓글 삭제`) : null}
+                  {ownActions(
+                    c,
+                    canEdit(c.authorId) && editingId !== c.id ? editButton(c, `${name} 댓글 고치기`) : null,
+                    canDelete(c.authorId) ? deleteButton(c, `${name} 댓글 삭제`) : null,
+                  )}
                 </div>
                 {confirmPanel(
                   c,

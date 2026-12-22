@@ -143,7 +143,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
             ref={promptRef}
             type="button"
             onClick={() => setExpanded(true)}
-            className="flex h-11 w-full items-center gap-2 px-2 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] press-row hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+            className="flex h-11 w-full items-center gap-2 px-3.5 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] press-row hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             링크를 붙여넣어 트랙 추가
@@ -170,7 +170,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
         const first = col.id === firstColId ? { "data-inline-add-first": "" } : {};
 
         return (
-          <td key={col.id} className="px-1 align-middle">
+          <td key={col.id} className="px-1 align-middle first:pl-2.5">
             {col.columnType === "rating" ? (
               <StarRating
                 aria-label={col.name}
@@ -211,10 +211,12 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
                 disabled={isPending}
                 rows={1}
                 placeholder={col.name}
-                className={`${CELL_INPUT} resize-none py-[11px] text-ui leading-[22px]`}
+                className={`${CELL_INPUT} block resize-none py-[11px] text-ui leading-[22px]`}
               />
             ) : col.columnType === "link" ? (
               <>
+              {/* 링크 칸(56px)은 좁으므로 쓰는 동안 왼쪽으로 펼친다(표의 링크 고치기와 같은 모양). */}
+              <div className="relative h-11">
               <input
                 {...first}
                 aria-label={col.name}
@@ -226,8 +228,9 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
                 disabled={isPending}
                 placeholder="https://..."
                 aria-describedby={isFetching ? `${rowId}-link-status` : undefined}
-                className={`${CELL_INPUT} text-ui`}
+                className={`${CELL_INPUT} text-ui focus:absolute focus:right-0 focus:top-1 focus:z-[var(--z-dropdown)] focus:h-9 focus:w-64 focus:bg-muted focus:px-3 focus:shadow-floating`}
               />
+              </div>
               {isFetching ? (
                 <span id={`${rowId}-link-status`} role="status" className="flex items-center gap-1 px-2 pb-1 text-xs text-muted-foreground">
                   <ButtonSpinner className="size-3" />링크 정보를 가져오는 중

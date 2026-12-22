@@ -32,7 +32,7 @@ const pageColumns: Array<[file: string, container: string]> = [
   ["src/components/student-portal/today/TodayLayout.tsx", "flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto"],
   ["src/components/student-portal/CurriculumView.tsx", "flex max-w-[760px] flex-col gap-6 md:gap-8 md:mx-auto"],
   ["src/components/student-portal/AssignmentLayout.tsx", "max-w-[880px] md:mx-auto"],
-  ["src/components/student-portal/AllItemsLayout.tsx", "w-full max-w-[1080px] table-fixed border-collapse text-body md:table md:mx-auto"],
+  ["src/components/student-portal/AllItemsLayout.tsx", "flex w-full max-w-[1080px] flex-col md:mx-auto md:gap-5"],
   ["src/components/student-portal/DailyListLayout.tsx", "flex max-w-[880px] flex-col gap-3 md:mx-auto"],
   ["src/components/notes/DocumentRecordFrame.tsx", "\"md:mx-auto\""],
   ["src/components/community/ComposerLayout.tsx", "flex max-w-[760px] flex-col gap-5 md:gap-7 md:mx-auto"],

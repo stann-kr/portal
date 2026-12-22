@@ -16,7 +16,7 @@ interface StarRatingProps {
 
 /**
  * 1–5점 별점. 고르는 화면은 radio 묶음(같은 별을 다시 누르면 지움), 읽기 화면은 "별점 N점" 그림 하나로 읽힌다.
- * 채운 별은 글자색, 빈 별은 장식 회색(faint)이다.
+ * 채운 별은 글자색 면, 빈 별은 윤곽만 그린다(매기지 않은 줄이 5점으로 보이지 않게).
  */
 export function StarRating({
   value,
@@ -34,14 +34,14 @@ export function StarRating({
       <span
         role="img"
         aria-label={value > 0 ? `${ariaLabel} ${value}점` : `${ariaLabel} 미입력`}
-        className="inline-flex items-center gap-0.5"
+        className={cn("flex items-center gap-0.5", size !== "sm" && "h-6")}
       >
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
             aria-hidden="true"
             strokeWidth={1.6}
-            className={cn(iconClass, star <= value ? "fill-foreground text-foreground" : "fill-faint text-faint")}
+            className={cn(iconClass, star <= value ? "fill-foreground text-foreground" : "fill-none text-muted-foreground")}
           />
         ))}
       </span>
@@ -74,7 +74,7 @@ export function StarRating({
               className={cn(
                 iconClass,
                 "transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none",
-                filled ? "fill-foreground text-foreground" : "fill-faint text-faint",
+                filled ? "fill-foreground text-foreground" : "fill-none text-muted-foreground",
               )}
             />
           </button>

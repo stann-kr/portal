@@ -191,9 +191,9 @@ export function ColumnManager({
         </DialogHeader>
 
         {/* 현재 컬럼 목록 */}
-        <ul className="-mx-1 flex max-h-60 flex-col overflow-y-auto px-1">
+        <ul className="-mx-1 flex max-h-70 flex-col overflow-y-auto px-1">
           {columns.map((col, index) => (
-            <li key={col.id} className="flex flex-col gap-2 px-2 py-1.5 even:bg-row">
+            <li key={col.id} className="flex flex-col gap-2 px-3.5 py-1.5 even:bg-row">
               {editingId === col.id ? (
                 <form
                   ref={revealEditForm}
@@ -230,12 +230,12 @@ export function ColumnManager({
                     {COLUMN_TYPE_LABELS[col.columnType]}
                   </span>
                   {col.isDefault && (
-                    <span className="shrink-0 rounded-sm bg-muted px-1.5 text-xs leading-5 text-secondary-foreground">
+                    <span className="shrink-0 rounded-sm bg-plate-key px-1.5 text-xs leading-5 text-secondary-foreground">
                       기본
                     </span>
                   )}
                 </div>
-                <span className="flex shrink-0 items-center">
+                <span className="-mr-2 flex shrink-0 items-center">
                 <button
                   type="button"
                   onClick={() => handleMove(col.id, "up")}

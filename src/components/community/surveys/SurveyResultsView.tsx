@@ -83,7 +83,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
 
   return (
     <SurveyFrame title={results.title} busy={busy} actions={actions}>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 empty:hidden">
         {confirm.isOpen && confirm.value === "open" ? (
           <ConfirmPanel
             confirm={confirm}
@@ -135,7 +135,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 bg-panel px-4 py-3">
+    <div className="flex flex-col gap-1 bg-panel px-4 py-3 md:px-5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-md font-medium text-foreground">{value}</dd>
     </div>

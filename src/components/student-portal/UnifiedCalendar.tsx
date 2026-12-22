@@ -811,6 +811,8 @@ export function UnifiedCalendar({
           slotEventOverlap={false}
           eventMinHeight={weekMinHeight}
           defaultTimedEventDuration="01:00:00"
+          // 끝이 없는 23:59 마감이 기본 길이 한 시간 때문에 월 보기의 다음 날 칸까지 번지지 않게 한다.
+          nextDayThreshold="01:00:00"
           headerToolbar={false}
           timeZone={CALENDAR_TIME_ZONE}
           now={getCalendarNow}
