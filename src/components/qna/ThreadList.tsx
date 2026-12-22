@@ -278,7 +278,7 @@ export function ThreadList({
                     ) : null}
                   </span>
                   <span className="flex items-center gap-2.5 text-ui md:contents">
-                    <QnaStatusLabel status={thread.status} className="shrink-0 md:order-3 md:w-24" />
+                    <QnaStatusLabel status={thread.status} className="shrink-0 md:order-3 md:min-w-[3.875rem]" />
                     {isAdmin ? <span className="text-xs text-muted-foreground md:hidden">{student} /</span> : null}
                     <span className={cn("font-mono text-xs text-muted-foreground md:order-2 md:w-16 md:shrink-0", isAdmin && "md:hidden")}>{date}</span>
                   </span>

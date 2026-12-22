@@ -24,6 +24,7 @@ const FullEditor = dynamic(
   { ssr: false, loading: () => <CollabEditorPending variant="bare" /> }
 );
 import { ReplyCard } from "./ReplyCard";
+import { REPLY_ACTION } from "./ReplyLayout";
 import { QnaReplyEditForm } from "./QnaReplyEditForm";
 import { AttachmentField } from "./AttachmentField";
 import { MobileMoreMenu, type MobileMoreMenuItem } from "@/components/ui/mobile-more-menu";
@@ -313,6 +314,19 @@ function ThreadDetailContent({
     submit: cn("col-start-3", hasAttachment ? "row-start-3" : "row-start-2"),
   };
 
+  // 질문한 학생: 답변을 받으면 해결됨으로 닫고, 닫은 질문은 다시 열어 추가 질문을 쓴다.
+  const studentStatusAction = studentCanClose ? (
+    <Button type="button" variant="outline" pending={isPending} disabled={isPending || isReplyFormBusy} onClick={() => handleStatusChange("CLOSED")}>
+      <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+      해결됨으로 닫기
+    </Button>
+  ) : studentCanReopen ? (
+    <Button type="button" variant="outline" pending={isPending} disabled={isPending || isReplyFormBusy} onClick={() => handleStatusChange("OPEN")}>
+      <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+      다시 열기
+    </Button>
+  ) : null;
+
   return (
     <div className={THREAD_BODY}>
       <MobileTopBar title="1:1 질문" back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
@@ -351,6 +365,7 @@ function ThreadDetailContent({
         title={title}
         actions={(
           <>
+            {isTrashed ? null : studentStatusAction}
             <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
             <Link href={historyHref} className={buttonClassName({ variant: "ghost" })}>
               변경 이력
@@ -420,26 +435,11 @@ function ThreadDetailContent({
         </p>
       ) : null}
 
-      {/* 질문한 학생: 답변을 받으면 해결됨으로 닫고, 닫은 질문은 다시 열어 추가 질문을 쓴다. 좁은 화면은 링크 복사도 여기 둔다. */}
+      {/* 좁은 화면: 위쪽 막대에 없는 링크 복사와 닫기·다시 열기. 넓은 화면은 제목 옆 조작 줄에 모은다. */}
       {!isTrashed ? (
-        <div
-          className={cn(
-            "flex w-full flex-wrap items-center justify-end gap-2 md:justify-start",
-            !studentCanClose && !studentCanReopen && "md:hidden",
-          )}
-        >
-          <CopyLinkButton className="md:hidden" path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
-          {studentCanClose ? (
-            <Button type="button" variant="outline" pending={isPending} disabled={isPending || isReplyFormBusy} onClick={() => handleStatusChange("CLOSED")}>
-              <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-              해결됨으로 닫기
-            </Button>
-          ) : studentCanReopen ? (
-            <Button type="button" variant="outline" pending={isPending} disabled={isPending || isReplyFormBusy} onClick={() => handleStatusChange("OPEN")}>
-              <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-              다시 열기
-            </Button>
-          ) : null}
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 md:hidden">
+          <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
+          {studentStatusAction}
         </div>
       ) : null}
 
@@ -468,7 +468,7 @@ function ThreadDetailContent({
                   type="button"
                   onClick={() => setEditingReplyId(reply.id)}
                   aria-label={`${editLabel} 고치기`}
-                  className="inline-flex h-11 items-center rounded-sm px-2 text-xs text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-7"
+                  className={cn(REPLY_ACTION, "text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
                 >
                   고치기
                 </button>

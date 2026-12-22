@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { SkeletonCircle, SkeletonText } from "@/components/ui/skeleton";
 
+/** 이름 줄 끝의 "고치기". 누르는 곳(44·28px)이 이름 줄(20px)을 키워 머리와 본문 사이를 벌리지 않게 위아래로 겹친다. */
+export const REPLY_ACTION = "relative -my-3 inline-flex h-11 items-center px-2 text-xs md:fine-hover:-my-1 md:fine-hover:h-7";
+
 export const REPLY_CONTENT = "text-md leading-6 md:leading-[26px]";
 
 export function ReplyLayout({ avatar, meta, children }: {
@@ -27,7 +30,7 @@ export function PendingReply({ own }: { own: boolean }) {
         <>
           <span><SkeletonText className="w-16" /></span>
           <span className="font-mono text-xs"><SkeletonText className="w-20" /></span>
-          {own ? <span className="ml-auto inline-flex h-11 items-center md:fine-hover:h-7"><SkeletonText className="w-10" /></span> : null}
+          {own ? <span className={`ml-auto ${REPLY_ACTION}`}><SkeletonText className="w-10" /></span> : null}
         </>
       )}
     >
