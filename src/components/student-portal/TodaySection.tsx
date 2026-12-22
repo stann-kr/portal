@@ -217,7 +217,7 @@ export function TodaySection({
                   );
                 })}
                 {upcoming.totalCount > upcoming.shownCount ? (
-                  <p className="pt-2 text-xs text-muted-foreground md:px-1">
+                  <p className="px-3.5 pt-2 text-xs text-muted-foreground">
                     외 {upcoming.totalCount - upcoming.shownCount}개 일정은{" "}
                     <WithinPageLink href={CALENDAR_HREF} className="font-medium text-foreground hover:bg-plate-key">
                       캘린더 →
