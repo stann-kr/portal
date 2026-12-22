@@ -97,7 +97,8 @@ function cardOrder(column: Column, labelColumnId?: string, sideColumnId?: string
 function cardFieldClass(column: Column, sideColumnId?: string): string {
   if (column.id === sideColumnId) return "mr-4 min-w-0 flex-[1_1_50%]";
   switch (column.columnType) {
-    case "link": return "min-w-0 flex-[1_1_35%]";
+    // 아티스트와 합쳐 줄을 채워, 폭이 넓어도 선호도·별점이 다음 줄에 함께 온다.
+    case "link": return "min-w-0 flex-[1_1_calc(50%-1.25rem)]";
     case "rating": return "shrink-0";
     case "text":
     case "textarea": return "basis-full";

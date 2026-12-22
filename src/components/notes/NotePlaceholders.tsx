@@ -4,7 +4,7 @@ export function PendingNoteRows({ columns }: { columns: number }) {
   return [0, 1, 2, 3, 4].map((row) => (
     <tr key={row}>
       {Array.from({ length: columns }, (_, index) => (
-        <td key={index} className="h-11 px-2"><SkeletonText className={index ? "w-[65%]" : "w-[82%]"} /></td>
+        <td key={index} className="h-11 px-2 first:pl-3.5"><SkeletonText className={index ? "w-[65%]" : "w-[82%]"} /></td>
       ))}
     </tr>
   ));
