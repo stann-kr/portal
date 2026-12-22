@@ -39,13 +39,10 @@ export function AllNotesLayout({ data, query, children }: { data?: AllNotesData;
   const searchId = useId();
   const { selectedStudentId = null, selectedLabel, newNote, students, countLabel, filterOnlyHref } = data ?? {};
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="hidden text-xs text-muted-foreground md:block">전체 학생</p>
-            <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">전체 노트</h1>
-          </div>
+          <h1 className="text-display font-semibold tracking-display text-foreground">전체 노트</h1>
           <LayoutLink href={newNote?.href} aria-label={newNote?.label} className={buttonClassName({ className: "hidden md:inline-flex" })}>
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 노트
           </LayoutLink>

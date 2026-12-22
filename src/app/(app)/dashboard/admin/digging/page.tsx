@@ -11,7 +11,7 @@ import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { DiggingAckButton } from "@/components/digging/DiggingAckButton";
 import { formatDiggingDay } from "@/lib/digging-day";
-import { ActivityLayout, ActivitySection, DIGGING_ROW as ROW_CLASS } from "@/components/admin/ActivityLayout";
+import { ActivityLayout, ActivitySection, DIGGING_ITEM, DIGGING_ROW } from "@/components/admin/ActivityLayout";
 import {
   LedgerEmptyRow,
 } from "@/components/student-portal/today/HomeSection";
@@ -44,9 +44,9 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
   const dayLabel = formatDiggingDay(day.dugOn);
   return (
     // 줄은 학생 상세로 가는 링크이고, 확인 키는 링크 안이 아니라 그 위 오른쪽에 겹쳐 둔다(링크 안에 버튼을 둘 수 없다).
-    // 줄 색(줄무늬·hover)은 링크 하나가 정하고, 링크는 키 자리만큼 오른쪽을 비워 상태 열이 줄마다 같은 자리에 온다.
-    <li className="relative">
-      <Link href={href} className={cn(ROW_CLASS, "pr-[120px]")}>
+    // 줄 색(줄무늬·hover)은 li가 정해 키가 그 줄의 판 톤을 물려받고, 링크는 키 자리만큼 오른쪽을 비워 상태 열이 줄마다 같은 자리에 온다.
+    <li className={DIGGING_ITEM}>
+      <Link href={href} className={cn(DIGGING_ROW, "pr-[120px]")}>
         <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{dayLabel}</span>
         <span className="truncate text-ui text-secondary-foreground md:order-first md:w-20 md:shrink-0">{studentLabel}</span>
         <span className="label-ko shrink-0 text-muted-foreground">{counts(day)}</span>
@@ -83,7 +83,6 @@ export default async function AdminDiggingPage({
   });
   const labels = new Map(students.map((student) => [student.id, student.label]));
   const label = (id: string) => labels.get(id) ?? "학생";
-  const selectedLabel = selectedStudentId ? label(selectedStudentId) : null;
 
   // 피드백도 확인도 없는 날만 기다린다. 확인한 날은 피드백 남긴 날과 함께 아래 목록에 둔다.
   const waiting = days.filter((day) => day.feedback === null && day.ackedAt === null);
@@ -95,7 +94,7 @@ export default async function AdminDiggingPage({
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/admin/digging"
       title="디깅" skeleton="digging-list" readAt={getRequestNow()} params={params}>
-    <ActivityLayout kind="digging" data={{ students, selectedStudentId, selectedLabel, totals: [waiting.length, weekTracks, days.length] }}>
+    <ActivityLayout kind="digging" data={{ students, selectedStudentId, totals: [waiting.length, weekTracks, days.length] }}>
       <MobileTopBar title="디깅" />
       {/* 학생이 트랙·플레이리스트를 넣거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />

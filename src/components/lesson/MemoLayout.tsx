@@ -18,11 +18,12 @@ export const CHIP_CLASS = cn(
 
 export function MemoPage({ children }: { children: ReactNode }) {
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
-        <header className="flex flex-col gap-1 max-md:sr-only">
-          <p className="label-ko hidden text-muted-foreground md:block">나만 보기 · 학생에게 보이지 않음</p>
+        <header className="flex flex-col gap-1">
+          {/* 좁은 화면은 위쪽 막대가 제목을 보이므로 설명만 남긴다. */}
           <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">메모</h1>
+          <p className="label-ko text-muted-foreground">나만 보기 · 학생에게 보이지 않음</p>
         </header>
         {children}
       </div>

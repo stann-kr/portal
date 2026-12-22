@@ -5,6 +5,7 @@ import { NotesStudentFilter } from "@/components/notes/NotesStudentFilter";
 import { LEDGER_HEADER_NOTE_CLASS, LEDGER_ROW_CLASS, LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
 import { buttonClassName } from "@/components/ui/button";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -12,8 +13,10 @@ export const SUBMISSION_ROW = cn(
   LEDGER_ROW_CLASS,
   "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0",
 );
+/** 디깅 줄: 확인 키가 링크 밖 형제라 줄 색(줄무늬·hover)은 li가 갖는다. 키가 그 줄의 판 톤을 물려받아 줄보다 진하다. */
+export const DIGGING_ITEM = cn(PRESS_ROW_CLASS, "relative even:bg-row");
 export const DIGGING_ROW = cn(
-  LEDGER_ROW_CLASS,
+  "px-3.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:py-0",
 );
 
@@ -42,7 +45,7 @@ export function ActivitySection({ id, count, children }: {
       />
       {count === undefined ? (
         <ul>
-          <SkeletonRows className={digging ? DIGGING_ROW : SUBMISSION_ROW}>
+          <SkeletonRows className={digging ? cn(DIGGING_ITEM, DIGGING_ROW) : SUBMISSION_ROW}>
             <span className={digging ? "basis-full text-md md:flex-1 md:basis-auto" : "basis-full text-md @min-[680px]:flex-1 @min-[680px]:basis-auto"}>
               <SkeletonText className="w-48" />
             </span>
@@ -57,7 +60,6 @@ export function ActivitySection({ id, count, children }: {
 type ActivityData = {
   students: readonly { id: string; label: string }[];
   selectedStudentId: string | null;
-  selectedLabel: string | null;
   compose?: { href: string; label: string };
   totals: [number, number, number];
 };
@@ -70,15 +72,12 @@ export function ActivityLayout({ kind, data, children }: {
 }) {
   const assignments = kind === "assignments";
   const metrics = assignments ? ["피드백 대기", "마감 지남", "아직 안 냄"] : ["피드백 전", "최근 7일 트랙", "디깅한 날"];
-  const { students = [], selectedStudentId = null, selectedLabel, compose } = data ?? {};
+  const { students = [], selectedStudentId = null, compose } = data ?? {};
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className={cn("flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7", assignments && "@container")}>
         <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="label-ko hidden text-muted-foreground md:block">{data ? selectedLabel ?? "전체 학생" : <SkeletonText className="w-14" />}</p>
-            <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">{assignments ? "과제" : "디깅"}</h1>
-          </div>
+          <h1 className="text-display font-semibold tracking-display text-foreground">{assignments ? "과제" : "디깅"}</h1>
           {assignments ? <LayoutLink href={compose?.href} aria-label={compose?.label} className={buttonClassName({ className: "hidden md:inline-flex" })}>
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />과제 내기
           </LayoutLink> : null}
