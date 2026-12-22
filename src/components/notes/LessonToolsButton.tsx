@@ -50,13 +50,13 @@ export const LessonToolsButton = React.forwardRef<HTMLButtonElement, LessonTools
             <span
               aria-hidden="true"
               data-lesson-tools-status="memo-failed"
-              className="absolute right-2 top-2 size-2 rounded-full bg-destructive"
+              className="absolute right-2 top-2 size-1.5 bg-destructive"
             />
           ) : timerRunning ? (
             <span
               aria-hidden="true"
               data-lesson-tools-status="timer"
-              className="absolute right-2 top-2 size-2 rounded-full bg-highlight"
+              className="absolute right-2 top-2 size-1.5 bg-highlight"
             />
           ) : null}
         </Button>
