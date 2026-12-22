@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,13 +34,15 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
     {},
   );
 
-  const helpId = "icloud-connect-help";
-  const resultId = "icloud-connect-result";
+  // 불러오는 화면의 같은 폼이 DOM에 남아 있어도 label이 이 칸을 가리키게 한다.
+  const id = useId();
+  const helpId = `${id}-help`;
+  const resultId = `${id}-result`;
 
   return (
-    <form action={inactive ? undefined : formAction} aria-labelledby="icloud-connect-heading" className="flex flex-col gap-3 bg-panel p-4">
+    <form action={inactive ? undefined : formAction} aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 bg-panel px-3.5 py-4">
       <div className="flex flex-col gap-0.5">
-        <h3 id="icloud-connect-heading" className="text-body font-medium text-foreground">iCloud 캘린더</h3>
+        <h3 id={`${id}-heading`} className="text-body font-medium text-foreground">iCloud 캘린더</h3>
         <p id={helpId} className="text-ui text-muted-foreground md:text-xs">
           Apple ID 암호 대신 앱 전용 암호를 씁니다.{" "}
           <a
@@ -56,9 +58,9 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
       </div>
       <fieldset disabled={disabled || pending} aria-describedby={describedBy} className="flex min-w-0 flex-col gap-3 md:flex-row md:items-end">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor="icloud-apple-id" className={FIELD_LABEL_CLASS}>Apple ID</label>
+          <label htmlFor={`${id}-icloud-apple-id`} className={FIELD_LABEL_CLASS}>Apple ID</label>
           <Input
-            id="icloud-apple-id"
+            id={`${id}-icloud-apple-id`}
             name="appleId"
             type="email"
             inputMode="email"
@@ -72,9 +74,9 @@ export function ICloudConnectForm({ disabled, describedBy, inactive = false }: {
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor="icloud-app-password" className={FIELD_LABEL_CLASS}>앱 전용 암호</label>
+          <label htmlFor={`${id}-icloud-app-password`} className={FIELD_LABEL_CLASS}>앱 전용 암호</label>
           <Input
-            id="icloud-app-password"
+            id={`${id}-icloud-app-password`}
             name="appPassword"
             type="password"
             autoComplete="off"

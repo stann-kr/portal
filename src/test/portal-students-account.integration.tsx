@@ -337,7 +337,7 @@ test("creating a student shows the signup link once and starts a fresh form for 
   assert.equal(detail?.getAttribute("href"), "/dashboard/admin/students/student-9?tab=overview");
   await press("다른 수강생 추가");
   assert.equal(browser.document.querySelector("code"), null, "the link is not shown again");
-  assert.equal((browser.document.getElementById("displayName") as InstanceType<typeof browser.HTMLInputElement> | null)?.value, "");
+  assert.equal((browser.document.querySelector('input[name="displayName"]') as InstanceType<typeof browser.HTMLInputElement> | null)?.value, "");
 });
 
 test("signup link checks the token, lets the student set a password and enters the portal once", async (context) => {
