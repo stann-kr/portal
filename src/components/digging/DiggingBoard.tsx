@@ -95,7 +95,7 @@ function cardOrder(column: Column, labelColumnId?: string, sideColumnId?: string
 
 /** 고치는 카드의 칸 폭. 링크는 여는 버튼이 제목 줄에 있으므로 아티스트 옆 좁은 칸만 쓴다. */
 function cardFieldClass(column: Column, sideColumnId?: string): string {
-  if (column.id === sideColumnId) return "mr-2 min-w-0 flex-[1_1_50%]";
+  if (column.id === sideColumnId) return "mr-4 min-w-0 flex-[1_1_50%]";
   switch (column.columnType) {
     case "link": return "min-w-0 flex-[1_1_35%]";
     case "rating": return "shrink-0";
@@ -726,7 +726,7 @@ export function DiggingBoard({
                           key={track.id}
                           data-digging-track={track.id}
                           aria-label={describeTrack(track)}
-                          className="flex flex-wrap items-start gap-x-2 bg-panel px-3.5 py-1"
+                          className="flex flex-wrap items-start bg-panel px-3.5 py-1"
                         >
                           <div className="flex min-w-0 basis-full justify-end">
                             {trackLabelColumn ? <div className="min-w-0 flex-1">{cell(trackLabelColumn)}</div> : null}
