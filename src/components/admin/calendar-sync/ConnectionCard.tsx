@@ -64,7 +64,7 @@ export function ConnectionCard({
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 bg-panel p-4 md:p-5">
+    <section aria-labelledby={headingId} className="flex flex-col gap-4 bg-panel px-3.5 py-4">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 id={headingId} className="min-w-0 break-all text-body font-semibold text-foreground">

@@ -84,7 +84,7 @@ export function AccountStatusRow({
   className?: string;
 }) {
   return (
-    <p className={cn("flex items-start px-3.5 py-[7px] text-body md:py-1.5 md:text-ui", className)}>
+    <p className={cn("flex items-start py-[7px] text-body md:py-1.5 md:text-ui", className)}>
       <span className="w-26 shrink-0 text-muted-foreground">{label}</span>
       <span className="min-w-0 break-words text-foreground">{children}</span>
     </p>

@@ -724,7 +724,7 @@ export function OverviewTab({
             />
           ) : null}
           {studentName ? (
-            <StudentDeleteControl studentId={studentId} studentName={studentName} deletion={deletion} className="order-7 mt-4" />
+            <StudentDeleteControl studentId={studentId} studentName={studentName} deletion={deletion} className="order-7 mt-5" />
           ) : null}
         </StudentAccountSection>
 

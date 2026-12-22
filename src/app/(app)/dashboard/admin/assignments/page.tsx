@@ -82,7 +82,7 @@ export default async function AdminAssignmentsPage({
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
       pathname={ADMIN_ASSIGNMENTS_HREF} title="과제" skeleton="assignment-list" params={params} readAt={now}>
-    <ActivityLayout kind="assignments" data={{ students, selectedStudentId, selectedLabel, compose, totals: [pending.length, overdueCount, open.length] }}>
+    <ActivityLayout kind="assignments" data={{ students, selectedStudentId, compose, totals: [pending.length, overdueCount, open.length] }}>
       <MobileTopBar title="과제" create />
       {/* 학생이 제출하거나 다른 화면에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />

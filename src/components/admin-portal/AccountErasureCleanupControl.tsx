@@ -8,7 +8,7 @@ import { processDueAccountErasures } from "@/lib/actions/accountPrivacy";
 // 캔버스 AdminOps·MobileAdminOps 운영 작업 줄: 넓은 화면은 설명과 버튼을 한 줄에, 확인 줄은 그 아래 전체 폭.
 // 좁은 화면은 설명·전체 폭 44px 버튼·확인 줄을 세로로 쌓는다.
 export const OPERATION_ROW_CLASS =
-  "flex flex-col gap-3 bg-panel px-4 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-5";
+  "flex flex-col gap-3 bg-panel px-3.5 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4";
 export const OPERATION_TEXT_CLASS = "flex min-w-0 flex-col gap-1 md:flex-[1_1_360px]";
 export const OPERATION_TITLE_CLASS = "text-md font-semibold text-foreground";
 export const OPERATION_DESCRIPTION_CLASS = "text-body text-secondary-foreground md:text-ui";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { createCategory, type CategoryState } from "@/lib/actions/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ const LABEL_CLASS = "label-ko flex flex-col gap-1.5 text-muted-foreground [&_inp
 
 /** 새 채널 추가(캔버스 AdminCategories 왼쪽 열). */
 export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defaultSortOrder?: number; inactive?: boolean }) {
+  // 불러오는 화면의 같은 폼이 DOM에 남아 있어도 label이 이 칸을 가리키게 한다.
+  const id = useId();
   const emptyFields = (): CategoryFields => ({ name: "", slug: "", description: "", sortOrder: String(defaultSortOrder) });
   // 서버 검증이 실패해도 입력이 사라지지 않도록 controlled field를 사용한다.
   const [fields, setFields] = useState<CategoryFields>(emptyFields);
@@ -37,11 +39,11 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
       setFields((current) => ({ ...current, [key]: event.target.value }));
 
   return (
-    <form action={inactive ? undefined : formAction} className="flex flex-col gap-4 bg-panel p-4" aria-busy={pending}>
-      <label htmlFor="name" className={LABEL_CLASS}>
+    <form action={inactive ? undefined : formAction} className="flex flex-col gap-4 bg-panel px-3.5 py-4" aria-busy={pending}>
+      <label htmlFor={`${id}-name`} className={LABEL_CLASS}>
         채널 이름
         <Input
-          id="name"
+          id={`${id}-name`}
           name="name"
           type="text"
           required
@@ -54,27 +56,27 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
       </label>
 
       <div className={LABEL_CLASS}>
-        <label htmlFor="slug">주소 식별자</label>
+        <label htmlFor={`${id}-slug`}>주소 식별자</label>
         <Input
-          id="slug"
+          id={`${id}-slug`}
           name="slug"
           type="text"
           required
           maxLength={60}
           placeholder="예: gear-and-setup"
-          aria-describedby="slug-help"
+          aria-describedby={`${id}-slug-help`}
           value={fields.slug}
           onChange={update("slug")}
           disabled={pending}
           className="font-mono md:text-ui"
         />
-        <span id="slug-help" className="text-xs text-muted-foreground">영문 소문자, 숫자와 하이픈만 사용할 수 있습니다.</span>
+        <span id={`${id}-slug-help`} className="text-xs text-muted-foreground">영문 소문자, 숫자와 하이픈만 사용할 수 있습니다.</span>
       </div>
 
-      <label htmlFor="description" className={LABEL_CLASS}>
+      <label htmlFor={`${id}-description`} className={LABEL_CLASS}>
         설명 (선택)
         <Input
-          id="description"
+          id={`${id}-description`}
           name="description"
           type="text"
           maxLength={200}
@@ -84,10 +86,10 @@ export function CategoryForm({ defaultSortOrder = 0, inactive = false }: { defau
         />
       </label>
 
-      <label htmlFor="sortOrder" className={LABEL_CLASS}>
+      <label htmlFor={`${id}-sortOrder`} className={LABEL_CLASS}>
         정렬 순서(숫자)
         <Input
-          id="sortOrder"
+          id={`${id}-sortOrder`}
           name="sortOrder"
           type="number"
           value={inactive ? "" : fields.sortOrder}

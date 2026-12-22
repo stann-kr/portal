@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,19 +23,21 @@ export function NewStudentFields({ form }: {
     update: (key: Field) => React.ChangeEventHandler<HTMLInputElement>;
   };
 }) {
+  // 불러오는 화면의 같은 폼이 DOM에 남아 있어도 label이 이 칸을 가리키게 한다.
+  const id = useId();
   const isPending = form?.isPending ?? false;
   return (
     <form action={form?.action} className="flex flex-col gap-5 bg-panel p-4 md:p-5" aria-busy={isPending}>
       {form?.error && !isPending && (
-        <ErrorText id="new-student-error" role="alert" className="bg-destructive-muted px-3.5 py-3">
+        <ErrorText id={`${id}-new-student-error`} role="alert" className="bg-destructive-muted px-3.5 py-3">
           {form.error}
         </ErrorText>
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="displayName" className={FIELD_LABEL_CLASS}>이름</label>
+        <label htmlFor={`${id}-displayName`} className={FIELD_LABEL_CLASS}>이름</label>
         <Input
-          id="displayName"
+          id={`${id}-displayName`}
           name="displayName"
           type="text"
           placeholder="예: 김민준"
@@ -50,9 +52,9 @@ export function NewStudentFields({ form }: {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="email" className={FIELD_LABEL_CLASS}>이메일</label>
+        <label htmlFor={`${id}-email`} className={FIELD_LABEL_CLASS}>이메일</label>
         <Input
-          id="email"
+          id={`${id}-email`}
           name="email"
           type="email"
           placeholder="student@example.com"
@@ -61,10 +63,10 @@ export function NewStudentFields({ form }: {
           value={form?.fields.email}
           onChange={form?.update("email")}
           disabled={isPending}
-          aria-describedby="email-help"
+          aria-describedby={`${id}-email-help`}
           className="md:h-10"
         />
-        <p id="email-help" className="text-xs leading-[18px] text-muted-foreground">
+        <p id={`${id}-email-help`} className="text-xs leading-[18px] text-muted-foreground">
           학생이 로그인할 때 쓰는 주소입니다. 계정을 만들면 이 주소로 가입 링크를 보내고, 학생이 그 링크에서 비밀번호를 정합니다.
         </p>
       </div>
