@@ -134,7 +134,7 @@ export function AllItemsLayout({
   const dateSort = sort === "date-desc" ? "descending" : sort === "date-asc" ? "ascending" : undefined;
 
   return (
-    <div className="flex flex-col md:gap-5">
+    <div className="flex w-full max-w-[1080px] flex-col md:mx-auto md:gap-5">
       {/* 검색 → 유형 → 정렬 순서로 Tab과 화면의 순서를 맞춘다. */}
       <div className="flex flex-col gap-2 px-5 pt-3 md:flex-row md:flex-wrap md:items-center md:gap-3 md:px-0 md:pt-0">
         <label className="relative flex min-w-0 items-center md:w-[220px]">
