@@ -198,7 +198,7 @@ export function PendingDiggingDay() {
             <h3 className="text-body"><SkeletonText className="w-32" /></h3>
             <span className="font-mono text-xs"><SkeletonText className="w-36" /></span>
             <span className="flex-1" />
-            <span className="-mr-2 flex items-center">
+            <span className="flex items-center max-md:-ml-2">
               <span className={DIGGING_DAY_ACTION}><SkeletonText className="w-20" /></span>
             </span>
           </div>

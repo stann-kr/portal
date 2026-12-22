@@ -47,7 +47,6 @@ export default async function StudentNotesPage({ searchParams }: {
       <RouteAutoRefresh />
       <CollabNotifyRefresh topic="student-notes" id={session.user.id} since={now} keepPollingInterval />
       <NotesPageHeader
-        eyebrow="내 스페이스"
         timelineHref={timelineHref}
         trashHref={trashHref}
         newNoteHref={`${composerPath}?returnTo=${encodeURIComponent(returnTo)}`}

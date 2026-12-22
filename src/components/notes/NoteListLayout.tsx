@@ -17,7 +17,7 @@ export function MyNotesLayout({ children }: { children: ReactNode }) {
 export function MyNotesLoading({ query }: { query: string }) {
   return (
     <MyNotesLayout>
-      <NotesPageHeader eyebrow="내 스페이스" />
+      <NotesPageHeader />
       <NotesDatabaseLayout query={query} showViews={false} />
     </MyNotesLayout>
   );

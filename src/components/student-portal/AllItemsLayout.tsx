@@ -215,7 +215,7 @@ export function AllItemsLayout({
       ) : (
         <>
           {/* 넓은 화면: 표 */}
-          <table className="hidden w-full max-w-[1080px] table-fixed border-collapse text-body md:table md:mx-auto">
+          <table className="hidden w-full table-fixed border-collapse text-body md:table">
             <thead>
               <tr className="bg-muted">
                 <th scope="col" aria-sort={sort === "title" ? "ascending" : undefined} className={cn("h-9 px-3.5 text-left label-ko", sort === "title" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>

@@ -14,14 +14,12 @@ const MOBILE_LINK =
  * 시간으로 보기·휴지통은 목록 뒤에 렌더하는 `NotesMobileLinks`가 맡는다(화면 순서와 읽기·Tab 순서를 같게 둔다).
  */
 export function NotesPageHeader({
-  eyebrow,
   title = "노트",
   backLink,
   timelineHref,
   trashHref,
   newNoteHref,
 }: {
-  eyebrow: ReactNode;
   title?: string;
   backLink?: ReactNode;
   timelineHref?: string;
@@ -34,10 +32,7 @@ export function NotesPageHeader({
       <header className={cn("flex flex-col gap-3", !backLink && "max-md:sr-only")}>
         {backLink}
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="hidden text-xs text-muted-foreground md:block">{eyebrow}</p>
-            <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">{title}</h1>
-          </div>
+          <h1 className="sr-only min-w-0 text-display font-semibold tracking-display text-foreground md:not-sr-only">{title}</h1>
           <div className="hidden items-center gap-2 md:flex">
             <LayoutLink href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
               <Clock3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
