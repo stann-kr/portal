@@ -104,35 +104,29 @@ function StudentRowMenu({ student }: { student: StudentRosterStat }) {
 
 /** 처리할 일 숫자. 0이 아니면 그 학생의 해당 탭(과제·Q&A)으로 가는 링크다(캔버스 AdminUx1123 ③). */
 const COUNT_LINK_CLASS =
-  "-mx-1.5 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-plate-key px-2 font-mono text-xs tabular-nums text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "-mx-2 inline-flex h-8 items-center touch:min-h-11 touch:min-w-11 gap-1.5 bg-plate-key px-2 font-mono text-xs tabular-nums text-foreground hover:bg-plate-key-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** 할 일이 없는 칸: 두 숫자 열이 같은 자리·같은 흐린 글자로 머리글에 맞는다. */
+function ZeroCount() {
+  return (
+    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+      0<span className="sr-only">건</span>
+    </span>
+  );
+}
 
 function PendingFeedback({ studentId, name, count }: { studentId: string; name: string; count: number }) {
-  const dot = (
-    <span aria-hidden="true" className={cn("size-1.5 shrink-0", count > 0 ? "bg-item-qna" : "bg-transparent")} />
-  );
-  if (count === 0) {
-    return (
-      <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-foreground">
-        {dot}0<span className="sr-only">건</span>
-      </span>
-    );
-  }
+  if (count === 0) return <ZeroCount />;
   return (
     <Link href={buildAdminStudentDetailHref(studentId, "assignments")} aria-label={`${name} 피드백 대기 ${count}건`} className={COUNT_LINK_CLASS}>
-      {dot}{count}
+      <span aria-hidden="true" className="size-1.5 shrink-0 bg-item-qna" />{count}
       <span className="sr-only">건</span>
     </Link>
   );
 }
 
 function OpenQnaCount({ studentId, name, count }: { studentId: string; name: string; count: number }) {
-  if (count === 0) {
-    return (
-      <span className="font-mono text-xs tabular-nums text-foreground">
-        0<span className="sr-only">건</span>
-      </span>
-    );
-  }
+  if (count === 0) return <ZeroCount />;
   return (
     <Link href={buildAdminStudentDetailHref(studentId, "qna")} aria-label={`${name} 미답변 질문 ${count}건`} className={COUNT_LINK_CLASS}>
       {count}
@@ -295,19 +289,24 @@ export function StudentManagementSection({
                               href={buildAdminStudentDetailHref(student.id, "overview")}
                               className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
-                              <span className="flex min-w-0 items-center gap-2">
-                                <span className="min-w-0 flex-1 truncate text-md font-medium">{studentName(student)}</span>
+                              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span className="min-w-0 flex-auto break-words text-md font-medium">{studentName(student)}</span>
                                 <span className="shrink-0 text-xs text-muted-foreground">
                                   다음 레슨 <span className="font-mono tabular-nums text-foreground">{nextLessonLabel(student)}</span>
                                 </span>
                               </span>
-                              <span className="flex flex-wrap items-center gap-x-3 text-ui text-secondary-foreground">
-                                <span className="inline-flex items-center gap-1">
-                                  {student.pendingFeedbackCount > 0 ? <span className="size-1.5 bg-item-qna" aria-hidden="true" /> : null}
-                                  피드백 대기 <span className="font-mono tabular-nums">{student.pendingFeedbackCount}</span>
+                              {/* 할 일이 있는 항목만 적는다(0을 줄마다 되풀이하면 할 일 있는 학생이 묻힌다). */}
+                              {student.pendingFeedbackCount > 0 || student.openQnaCount > 0 ? (
+                                <span className="flex flex-wrap items-center gap-x-3 text-ui font-medium text-foreground">
+                                  {student.pendingFeedbackCount > 0 ? (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span className="size-1.5 bg-item-qna" aria-hidden="true" />
+                                      <span>피드백 대기 <span className="font-mono tabular-nums">{student.pendingFeedbackCount}</span></span>
+                                    </span>
+                                  ) : null}
+                                  {student.openQnaCount > 0 ? <span>미답변 질문 <span className="font-mono tabular-nums">{student.openQnaCount}</span></span> : null}
                                 </span>
-                                <span>미답변 질문 <span className="font-mono tabular-nums">{student.openQnaCount}</span></span>
-                              </span>
+                              ) : null}
                               <span className="truncate text-xs text-muted-foreground">
                                 {showCurriculum ? student.currentModule || "진도 미지정" : student.email}
                               </span>
