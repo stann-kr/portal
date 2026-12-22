@@ -158,7 +158,7 @@ export function DiggingFeedbackPanel({
                   ) : null}
                   <span className="flex-1" />
                   {!isEditing ? (
-                    <span className="-mr-2 flex items-center">
+                    <span className={cn("flex items-center max-md:-ml-2", day.feedback && "-mr-2")}>
                       <button
                         type="button"
                         onClick={() => { setEditing(day.dugOn); setError(null); }}

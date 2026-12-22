@@ -261,80 +261,82 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                     }}
                   />
                 ) : (
-                  <div className="flex items-start gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="font-mono text-xs text-muted-foreground">
-                        <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PROVIDER_LABEL[playlist.provider]}
-                      </span>
-                      {playlist.provider === "beatport" ? (
-                        <a
-                          href={playlist.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
-                        >
-                          <span className="break-words">{name}</span>
-                          <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
-                          <span className="sr-only">(새 탭에서 Beatport 열기)</span>
-                        </a>
-                      ) : (
-                        <p className="break-words text-body font-medium text-foreground">{name}</p>
-                      )}
-                      {playlist.note ? (
-                        <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p>
-                      ) : null}
-                      {playlist.provider === "soundcloud" ? (
-                        <div className={PLAYLIST_ACTIONS}>
-                          <button
-                            type="button"
-                            aria-expanded={playing}
-                            aria-controls={playing ? playerId : undefined}
-                            onClick={() => setPlayingId(playing ? null : playlist.id)}
-                            className={TEXT_ACTION_CLASS}
-                          >
-                            {playing
-                              ? <Square className="size-3 fill-current" strokeWidth={1.6} aria-hidden="true" />
-                              : <Play className="size-3.5 fill-current" strokeWidth={1.6} aria-hidden="true" />}
-                            {playing ? "플레이어 닫기" : "재생"}
-                            <span className="sr-only">: {name}</span>
-                          </button>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-start gap-3">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PROVIDER_LABEL[playlist.provider]}
+                        </span>
+                        {playlist.provider === "beatport" ? (
                           <a
                             href={playlist.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={TEXT_ACTION_CLASS}
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
                           >
-                            SoundCloud에서 열기
-                            <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
-                            <span className="sr-only">(새 탭)</span>
+                            <span className="break-words">{name}</span>
+                            <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
+                            <span className="sr-only">(새 탭에서 Beatport 열기)</span>
                           </a>
-                          {importToggle}
-                        </div>
-                      ) : importToggle ? (
-                        <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
-                      ) : null}
+                        ) : (
+                          <p className="break-words text-body font-medium text-foreground">{name}</p>
+                        )}
+                        {playlist.note ? (
+                          <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-center -mr-3 md:-mr-2">
+                        <button
+                          id={`${headingId}-edit-${playlist.id}`}
+                          type="button"
+                          aria-label={`‘${name}’ 수정`}
+                          onClick={(event) => startEdit(playlist.id, event.currentTarget)}
+                          disabled={isDeleting}
+                          className={ROW_ACTION_CLASS}
+                        >
+                          <Pencil className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`‘${name}’ 삭제`}
+                          onClick={() => removePlaylist(playlist, name)}
+                          disabled={isDeleting}
+                          className={cn(ROW_ACTION_CLASS, "hover:text-destructive")}
+                        >
+                          <Trash2 className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center">
-                      <button
-                        id={`${headingId}-edit-${playlist.id}`}
-                        type="button"
-                        aria-label={`‘${name}’ 수정`}
-                        onClick={(event) => startEdit(playlist.id, event.currentTarget)}
-                        disabled={isDeleting}
-                        className={ROW_ACTION_CLASS}
-                      >
-                        <Pencil className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`‘${name}’ 삭제`}
-                        onClick={() => removePlaylist(playlist, name)}
-                        disabled={isDeleting}
-                        className={cn(ROW_ACTION_CLASS, "hover:text-destructive")}
-                      >
-                        <Trash2 className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      </button>
-                    </div>
+                    {playlist.provider === "soundcloud" ? (
+                      <div className={PLAYLIST_ACTIONS}>
+                        <button
+                          type="button"
+                          aria-expanded={playing}
+                          aria-controls={playing ? playerId : undefined}
+                          onClick={() => setPlayingId(playing ? null : playlist.id)}
+                          className={TEXT_ACTION_CLASS}
+                        >
+                          {playing
+                            ? <Square className="size-3 fill-current" strokeWidth={1.6} aria-hidden="true" />
+                            : <Play className="size-3.5 fill-current" strokeWidth={1.6} aria-hidden="true" />}
+                          {playing ? "플레이어 닫기" : "재생"}
+                          <span className="sr-only">: {name}</span>
+                        </button>
+                        <a
+                          href={playlist.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={TEXT_ACTION_CLASS}
+                        >
+                          <span>SoundCloud<span className="max-md:sr-only">에서 열기</span></span>
+                          <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
+                          <span className="sr-only">(새 탭)</span>
+                        </a>
+                        {importToggle}
+                      </div>
+                    ) : importToggle ? (
+                      <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
+                    ) : null}
                   </div>
                 )}
                 {importing && !editing ? (

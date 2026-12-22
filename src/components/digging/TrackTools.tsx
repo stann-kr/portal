@@ -59,7 +59,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
   // 트랙 글자 검색: 날짜 필터 옆. 입력하는 대로 거르고 "12곡 중 3곡"을 보인다. 좁은 화면은 16px 글자(확대 방지).
   const trackSearch = (
     <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
-      <label className={cn(FIELD_BOX_CLASS, "flex h-11 items-center gap-2 px-2.5 text-muted-foreground md:fine-hover:h-8 md:w-60 md:rounded-md")}>
+      <label className={cn(FIELD_BOX_CLASS, "flex h-11 items-center gap-2 px-2.5 text-muted-foreground md:fine-hover:h-9 md:w-60 md:rounded-md")}>
         <Search className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         <span className="sr-only">트랙 찾기</span>
         <input
@@ -116,7 +116,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           type="date"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
-          className={cn("px-2 font-mono text-foreground max-md:font-sans", readonly && "md:h-8 md:w-36 md:px-2 md:text-xs")}
+          className={cn("px-2 font-mono text-foreground max-md:font-sans", readonly && "md:h-9 md:w-36 md:px-2 md:text-xs")}
         />
       </label>
       <label htmlFor="digging-date-to" className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -126,7 +126,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           type="date"
           value={dateTo}
           onChange={(e) => setDateTo(e.target.value)}
-          className={cn("px-2 font-mono text-foreground max-md:font-sans", readonly && "md:h-8 md:w-36 md:px-2 md:text-xs")}
+          className={cn("px-2 font-mono text-foreground max-md:font-sans", readonly && "md:h-9 md:w-36 md:px-2 md:text-xs")}
         />
       </label>
       {(dateFrom || dateTo) && (
@@ -134,7 +134,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           type="button"
           variant="ghost"
           onClick={() => { setDateFrom(""); setDateTo(""); }}
-          className="col-span-2 h-11 justify-self-start md:col-span-1 md:h-8"
+          className="col-span-2 h-11 justify-self-start md:col-span-1 md:h-9"
         >
           초기화
         </Button>
@@ -144,8 +144,9 @@ export function TrackTools({ heading, readonly = false, filters }: {
 
   return (
     <>
+      {/* 넓은 화면 도구는 "트랙" 띠와 같은 36px이고, 터치에서 44px로 커지면 띠도 같이 늘어난다. */}
       {/* 검색과 기간은 한 벌만 그려 폭이 바뀌어도 값과 초점을 보존한다. */}
-      <div className="relative flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4">
+      <div className={cn("relative flex flex-col gap-3 md:flex-row md:flex-wrap md:justify-between md:gap-4", readonly ? "md:items-end" : "md:items-stretch")}>
         {heading ? <div className="sr-only md:not-sr-only md:flex md:min-w-48 md:flex-1 md:flex-col md:gap-1">{heading}</div> : null}
         <div className="flex min-w-0 flex-col gap-3 md:ml-auto md:flex-row md:flex-wrap md:items-end md:gap-2">
           {showFilters ? trackSearch : null}
@@ -165,17 +166,17 @@ export function TrackTools({ heading, readonly = false, filters }: {
                       setRangeOpen(false);
                     }
                   }}
-                  className="px-2.5 text-secondary-foreground"
+                  className="h-9 px-2.5 text-secondary-foreground"
                 >
                   <CalendarRange className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
                   {rangeLabel}
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" onClick={filters?.onManage} className="px-2.5 text-secondary-foreground">
+              <Button type="button" variant="outline" onClick={filters?.onManage} className="h-9 px-2.5 text-secondary-foreground">
                 컬럼
               </Button>
               {hasTracks ? (
-                <Button type="button" onClick={filters?.onAdd}>
+                <Button type="button" onClick={filters?.onAdd} className="h-9 touch:min-h-11">
                   <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
                   트랙 추가
                 </Button>
