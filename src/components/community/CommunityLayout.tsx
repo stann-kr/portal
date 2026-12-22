@@ -3,7 +3,7 @@
 import { useId } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, ClipboardList, Plus, Settings2 } from "lucide-react";
+import { Bell, Plus, Settings2 } from "lucide-react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { DocumentSearchInput } from "@/components/ui/document-search-input";
@@ -128,9 +128,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               {COMMUNITY_BOARD_LABELS[tab]}
             </BoardLink>
           ))}
-          <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>
-            <ClipboardList className="mr-1 size-3.5 opacity-60" strokeWidth={1.6} aria-hidden="true" />설문
-          </BoardLink>
+          <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>설문</BoardLink>
           {!data || categories.length > 0 ? <span aria-hidden="true" className="w-3 shrink-0" /> : null}
           {!data ? <SkeletonText className="w-36 shrink-0" /> : null}
           {categories.map((cat) => (

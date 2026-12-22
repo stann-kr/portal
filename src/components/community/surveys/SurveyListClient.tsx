@@ -73,7 +73,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, now }: {
                   <Link href={`${COMMUNITY_SURVEYS_HREF}/${survey.id}`} className={ROW}>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex min-w-0 items-center gap-2 text-md font-medium">
-                        {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-foreground" /> : null}
+                        {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" /> : null}
                         <span className="min-w-0 break-words">{survey.title}</span>
                       </span>
                       <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)}</span>
