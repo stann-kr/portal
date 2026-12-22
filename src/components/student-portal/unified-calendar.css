@@ -443,7 +443,7 @@
 }
 
 .fc-notion .calendar-chip-block {
-  container-type: inline-size;
+  container-type: size;
   height: 100%;
   flex-direction: column;
   align-items: stretch;
@@ -487,9 +487,44 @@
   }
 }
 
+/* 좁은 칸은 종류 점을 빼고(칸 바탕색이 종류를 알린다) 안쪽 여백을 줄여 이름 세 글자가 들어가게 한다. */
+@container (max-width: 44px) {
+  .fc-notion .calendar-chip-block .calendar-chip-dot {
+    display: none;
+  }
+
+  .fc-notion .calendar-chip-block > .calendar-chip-line,
+  .fc-notion .calendar-chip-block > .calendar-chip-title {
+    margin-inline: -5px;
+  }
+}
+
+/* 제목은 칸 높이에 온전히 들어가는 줄 수만 보이고 넘치면 말줄임한다. 한 시간 칸은 한 줄, 그 뒤 16px마다 한 줄씩 는다. */
 .fc-notion .calendar-chip-block .calendar-chip-title {
+  flex-shrink: 0;
   font-weight: 500;
-  white-space: normal;
+}
+
+@container (min-height: 50px) {
+  .fc-notion .calendar-chip-block .calendar-chip-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+@container (min-height: 66px) {
+  .fc-notion .calendar-chip-block .calendar-chip-title {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container (min-height: 82px) {
+  .fc-notion .calendar-chip-block .calendar-chip-title {
+    -webkit-line-clamp: 4;
+  }
 }
 
 /* 30분 이하 등 두 줄이 들어가지 않는 칸은 점과 제목을 한 줄에 둔다. */
