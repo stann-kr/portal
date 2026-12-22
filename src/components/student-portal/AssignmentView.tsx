@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { AssignmentLayout, ReceivedTasks, TaskItem } from "./AssignmentLayout";
+import { AssignmentLayout, ReceivedTasks, TASK_ACTIONS, TaskBriefToggle, TaskItem } from "./AssignmentLayout";
 
 import { useState, useActionState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -46,7 +46,7 @@ import { getPortalStatus, STATUS_TONE_DOT_CLASS_NAMES, type PortalStatusTone } f
 import { STUDENT_LEGACY_REDIRECTS } from "@/lib/legacy-dashboard-routes";
 import { analysisWriteHref, assignmentTaskHref } from "@/lib/student-space-routes";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
-import { AssignmentBrief } from "@/components/student-portal/AssignmentBrief";
+import { RichTextContent } from "@/components/editor/RichTextContent";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useAccountDraftSync } from "@/lib/hooks/useAccountDraftSync";
@@ -108,8 +108,8 @@ function formatSubmittedAt(date: Date | null): string {
 
 function StatusDot({ tone, label }: { tone: PortalStatusTone; label: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground">
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[tone])} />
+    <span className="inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap text-secondary-foreground">
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0 self-center", STATUS_TONE_DOT_CLASS_NAMES[tone])} />
       {label}
     </span>
   );
@@ -341,6 +341,11 @@ function TaskRow({
   // Stann이 완료로 처리한 과제는 더 낼 수 없다(설명은 펼쳐 볼 수 있다).
   // 피드백이 달린 제출만 잠긴다(확인함은 고치면 다시 피드백 대기).
   const canEdit = submission ? !isSubmissionEditLocked(submission) : !closed;
+  // 과제 설명은 제출 폼을 열지 않았거나 피드백으로 잠겨도 펼쳐 볼 수 있다. 제출 폼을 열고 닫으면 함께 펼치고 접는다.
+  const [brief, setBrief] = useState({ formOpen: open, open });
+  if (brief.formOpen !== open) setBrief({ formOpen: open, open });
+  const briefOpen = brief.open;
+  const briefId = `task-brief-${task.id}`;
   const panelId = `task-panel-${task.id}`;
   const rowId = `task-row-${task.id}`;
   // 폼이 닫히면 초점이 body로 떨어지지 않게 그 줄의 다음 행동(제출 보기·제출 수정 등)으로 돌린다.
@@ -366,6 +371,8 @@ function TaskRow({
           <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
             <span className={cn("break-words text-md font-medium md:text-body", closed && "text-muted-foreground")}>{task.title}</span>
             <span className="text-xs text-muted-foreground">
+              <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
+              {" · "}
               <span className="font-mono">{meta}</span>
               {late ? " · 늦은 제출" : ""}
               {draftSavedAt ? (
@@ -377,13 +384,20 @@ function TaskRow({
               ) : null}
             </span>
           </span>
-          <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
-          <span className="flex shrink-0 gap-2">
+          <span className={TASK_ACTIONS}>
+            {task.descriptionHtml ? (
+              <TaskBriefToggle
+                open={briefOpen}
+                controls={briefId}
+                title={task.title}
+                onToggle={() => setBrief({ formOpen: open, open: !briefOpen })}
+              />
+            ) : null}
             {submission ? (
               <Link
                 href={assignmentDetailHref(submission.id)}
                 data-task-next=""
-                className="inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
+                className={cn("inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8", !canEdit && "-mr-2")}
               >
                 {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
               </Link>
@@ -419,8 +433,11 @@ function TaskRow({
         </>
       }
     >
-      {/* 과제 설명은 제출 폼을 열지 않았거나 피드백으로 잠겨도 펼쳐 볼 수 있다. 제출 폼을 열면 함께 펼친다. */}
-      {task.descriptionHtml ? <AssignmentBrief html={task.descriptionHtml} open={open} /> : null}
+      {task.descriptionHtml && briefOpen ? (
+        <div id={briefId}>
+          <RichTextContent html={task.descriptionHtml} className="max-w-[72ch] text-body leading-[22px] text-secondary-foreground" />
+        </div>
+      ) : null}
       {open && canEdit && task.submissionFormat !== "ANALYSIS" ? (
         <div id={panelId} className="flex flex-col gap-3">
           <div className="flex justify-end">

@@ -1,7 +1,7 @@
 /**
  * @file src/components/student-portal/AssignmentBrief.tsx
  * @description Stann이 낸 과제 설명을 접고 펼치는 상자(UsabilityBundle ②).
- * 분석 쓰기 화면 맨 위(처음부터 펼침)와 학생 과제 목록 행(피드백이 달려 잠겨도 펼칠 수 있음)에서 쓴다.
+ * 분석 쓰기 화면 맨 위(처음부터 펼침)에서 쓴다. 과제 목록 줄은 면 없는 `TaskBriefToggle`을 쓴다.
  */
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { AssignmentBriefFrame, BRIEF_CONTENT } from "./AssignmentBriefFrame";

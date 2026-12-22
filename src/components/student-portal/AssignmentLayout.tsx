@@ -1,14 +1,40 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { KEY_GHOST_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
-import { AssignmentBriefFrame } from "./AssignmentBriefFrame";
+
+/** 과제 줄 오른쪽 조작 묶음. 좁은 화면은 제목 아래 한 줄을 다 써서 설명은 왼쪽 끝, 제출은 오른쪽 끝에 온다. */
+export const TASK_ACTIONS = "flex items-center justify-end gap-2 max-md:w-full md:ml-auto md:shrink-0";
+
+/** 과제 설명을 펼치는 면 없는 키. 줄 안에 색 상자를 또 두지 않는다. */
+export function TaskBriefToggle({ open, controls, title, onToggle }: {
+  open: boolean;
+  controls?: string;
+  title?: string;
+  onToggle?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={open ? controls : undefined}
+      onClick={onToggle}
+      className={cn("inline-flex h-11 items-center gap-1.5 px-2 text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:-ml-2 max-md:mr-auto md:fine-hover:h-8", KEY_GHOST_CLASS)}
+    >
+      과제 설명
+      {title ? <span className="sr-only">: {title}</span> : null}
+      <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-[var(--duration-fast)] motion-reduce:transition-none", open && "rotate-180")} strokeWidth={1.6} aria-hidden="true" />
+    </button>
+  );
+}
 
 export function TaskItem({ id, highlighted, head, children }: {
   id?: string;
   highlighted?: boolean;
   head: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <li
@@ -80,13 +106,13 @@ export function AssignmentLoading() {
                   <span className="text-md md:text-body"><SkeletonText className="w-48" /></span>
                   <span className="font-mono text-xs"><SkeletonText /></span>
                 </span>
-                <SkeletonText className="w-16" />
-                <span className="flex h-11 items-center md:h-8"><SkeletonText className="w-20" /></span>
+                <span className={TASK_ACTIONS}>
+                  <TaskBriefToggle open={false} />
+                  <span className="flex h-11 items-center md:h-8"><SkeletonText className="w-20" /></span>
+                </span>
               </>
             }
-          >
-            <AssignmentBriefFrame open={false} />
-          </TaskItem>
+          />
         ))}
       </ReceivedTasks>
     </AssignmentLayout>
