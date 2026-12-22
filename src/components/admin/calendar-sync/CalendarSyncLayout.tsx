@@ -63,7 +63,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
             Stann 계정의 공유 캘린더를 연결하면 학생·그룹마다 고른 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.
           </p>
         </div>
-        <div className="flex flex-col gap-3 bg-panel p-4">
+        <div className="flex flex-col gap-3 bg-panel px-3.5 py-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
             <div className="flex min-w-0 flex-col gap-0.5">
               <h3 className="text-body font-medium text-foreground">Google 캘린더</h3>
@@ -89,7 +89,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
 
       <section aria-labelledby="calendar-sync-connections-heading" className="flex flex-col gap-2">
         <h2 id="calendar-sync-connections-heading" className={SECTION_BAND_CLASS}>연결된 계정</h2>
-        {children ?? <p className="bg-panel p-4 text-body md:text-ui"><SkeletonText className="w-52" /></p>}
+        {children ?? <p className="bg-panel px-3.5 py-4 text-body md:text-ui"><SkeletonText className="w-52" /></p>}
       </section>
     </div>
   );

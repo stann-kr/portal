@@ -59,7 +59,7 @@ export function CalendarSyncSettings({
       ) : null}
     >
       {connections.length === 0 ? (
-        <p className="bg-panel p-4 text-body text-muted-foreground md:text-ui">아직 연결한 캘린더 계정이 없습니다.</p>
+        <p className="bg-panel px-3.5 py-4 text-body text-muted-foreground md:text-ui">아직 연결한 캘린더 계정이 없습니다.</p>
       ) : (
         <div className="flex flex-col gap-4">
           {connections.map((connection) => (

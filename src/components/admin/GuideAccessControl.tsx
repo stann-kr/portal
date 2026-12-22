@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { AccountStatusRow } from "@/components/admin/OneTimeSecret";
+import { ACCOUNT_BODY_CLASS } from "@/components/admin/StudentAccountLayout";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import {
   getStudentGuideAccess,
@@ -110,7 +111,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
             : null;
 
   return (
-    <div className="mt-3 flex flex-col gap-3 md:mt-4 md:gap-4">
+    <div className={cn(ACCOUNT_BODY_CLASS, "gap-2")}>
       <AccountStatusRow label="열람">{describeGuideAccess(setting, pages.length, openCount)}</AccountStatusRow>
       {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고르면 바로 저장됩니다.</p> : null}
       <ChoiceGroup label="가이드 열람" labelHidden options={SETTING_OPTIONS} value={setting} onChange={changeSetting} variant="segment" />
@@ -124,7 +125,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
               <label
                 key={page.id}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-body even:bg-row press-row md:fine-hover:min-h-8 md:text-ui",
+                  "-mx-3.5 flex min-h-11 cursor-pointer items-center gap-2.5 px-3.5 py-1.5 text-body even:bg-row press-row md:fine-hover:min-h-8 md:text-ui",
                   checked ? "text-foreground" : "text-secondary-foreground",
                 )}
               >

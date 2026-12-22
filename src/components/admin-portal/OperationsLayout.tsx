@@ -5,7 +5,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { CALENDAR_SYNC_ADMIN_PATH } from "@/lib/calendar-sync/google-oauth-result";
 
 // AccountErasureCleanupControl의 OPERATION_* 줄 class와 같은 값. 그 파일은 client module이라 server page에서 상수를 import하지 않는다.
-const ROW_CLASS = "flex flex-col gap-3 bg-panel px-4 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-5";
+const ROW_CLASS = "flex flex-col gap-3 bg-panel px-3.5 py-5 md:flex-row md:flex-wrap md:items-center md:gap-4";
 const TEXT_CLASS = "flex min-w-0 flex-col gap-1 md:flex-[1_1_360px]";
 const TITLE_CLASS = "text-md font-semibold text-foreground";
 const DESCRIPTION_CLASS = "text-body text-secondary-foreground md:text-ui";

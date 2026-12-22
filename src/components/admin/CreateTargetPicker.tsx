@@ -16,7 +16,7 @@ export type { CreateTarget };
 
 const ROW_CLASS = cn(
   LEDGER_ROW_CLASS,
-  "flex min-h-13 items-center justify-between gap-3 py-2 text-md font-medium md:min-h-12 md:px-1 md:text-body",
+  "flex min-h-13 items-center justify-between gap-3 py-2 text-md font-medium md:min-h-12 md:text-body",
 );
 
 function TargetList({ id, title, targets }: { id: string; title: string; targets?: readonly CreateTarget[] }) {

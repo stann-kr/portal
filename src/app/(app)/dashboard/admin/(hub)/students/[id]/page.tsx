@@ -328,7 +328,7 @@ export default async function StudentDetailPage({
     <>
       {studentMemo ? (
         <section aria-labelledby={`student-memo-heading-${studentId}`} className="flex max-w-[880px] flex-col gap-3">
-          <h2 id={`student-memo-heading-${studentId}`} className="inline-flex items-center gap-1.5 text-ui font-semibold text-secondary-foreground">
+          <h2 id={`student-memo-heading-${studentId}`} className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
             <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             학생 메모
             <span className="font-normal text-muted-foreground">· 나만 보기</span>

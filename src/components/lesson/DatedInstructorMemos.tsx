@@ -185,7 +185,7 @@ export function DatedInstructorMemos({
           ))}
         </ul>
       ) : (
-        <p className="text-ui text-muted-foreground">아직 남긴 날짜 메모가 없습니다. 수업한 날을 골라 진도와 다음 수업 메모를 남겨 두세요.</p>
+        <p className="px-3.5 text-ui text-muted-foreground">아직 남긴 날짜 메모가 없습니다. 수업한 날을 골라 진도와 다음 수업 메모를 남겨 두세요.</p>
       )}
     </section>
   );

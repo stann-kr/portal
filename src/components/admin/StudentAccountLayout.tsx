@@ -5,9 +5,11 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS } from "./OneTimeSecret";
 
-export const ACCOUNT_PLACEMENT = { statusClassName: "order-1", actionsClassName: "order-2 mt-2" };
-export const ARCHIVE_GROUP_CLASS = "flex flex-col gap-2.5 pt-3 md:gap-2 md:pt-4";
-export const ARCHIVE_PLACEMENT = "order-6 mt-4";
+/** 학생 상세 오른쪽 구역(계정·캘린더·가이드 열람)의 본문 상자: 상태 줄·키·안내 글이 모두 띠 안 여백에 맞는다. */
+export const ACCOUNT_BODY_CLASS = "mt-2 flex flex-col px-3.5";
+export const ACCOUNT_PLACEMENT = { statusClassName: "order-1", actionsClassName: "order-2 mt-1.5" };
+export const ARCHIVE_GROUP_CLASS = "flex flex-col gap-2";
+export const ARCHIVE_PLACEMENT = "order-6 mt-5";
 
 export function ArchiveHelp() {
   return (
@@ -34,7 +36,7 @@ function PendingAccountRow({ label, statusClassName, actionsClassName }: {
 
 export function AccountNotice({ invitation }: { invitation?: boolean }) {
   return (
-    <p className="order-3 mt-3 text-xs leading-[18px] text-muted-foreground">
+    <p className="order-3 mt-2 text-xs leading-[18px] text-muted-foreground">
       {invitation === undefined
         ? <><SkeletonText className="w-[6em]" />는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다.</>
         : invitation
@@ -53,7 +55,7 @@ export function StudentAccountSection({ children, headingId = "account-heading" 
   return (
     <LedgerSection labelledBy={headingId}>
       <LedgerSectionHeader id={headingId} title="계정" />
-      <div className="mt-3 flex flex-col md:mt-4">
+      <div className={ACCOUNT_BODY_CLASS}>
         {children ?? (
           <>
             <PendingAccountRow label="가입" {...ACCOUNT_PLACEMENT} />
