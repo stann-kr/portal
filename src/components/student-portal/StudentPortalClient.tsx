@@ -16,7 +16,8 @@ import {
   getUnifiedItemKey,
   type UnifiedItem,
 } from "@/lib/utils/unifiedItemUtils";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { resolveMobileTopBar } from "@/components/app-shell/navigation";
 import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
 import { PortalShell } from "@/components/ui/portal-shell";
 
@@ -197,6 +198,14 @@ export function StudentPortalClient({
       document.removeEventListener("visibilitychange", onReturn);
     };
   }, [externalCalendarConnection.connected, externalCalendarConnection.provider]);
+
+  // 홈·캘린더·과제는 서버를 거치지 않고 주소만 바꿔 옮기므로 브라우저 탭 제목도 여기서 맞춘다.
+  const pathname = usePathname();
+  const search = useSearchParams()?.toString() ?? "";
+  useEffect(() => {
+    if (pathname !== "/dashboard/student") return;
+    document.title = `${resolveMobileTopBar("student", { pathname, searchParams: new URLSearchParams(search) }).title} | Portal - Stann`;
+  }, [pathname, search]);
 
   return (
     <PortalShell
