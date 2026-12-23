@@ -379,7 +379,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
             aria-describedby={linkError ? `${linkHintId} ${linkErrorId}` : linkHintId}
             className="h-12 px-3.5 font-normal md:h-10 md:px-3"
           />
-          <p id={linkHintId} className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+          <p id={linkHintId} className="text-xs text-muted-foreground">
             YouTube 영상·Shorts·라이브와 SoundCloud 트랙·세트 링크로 바꿀 수 있습니다.
           </p>
           {linkError ? (

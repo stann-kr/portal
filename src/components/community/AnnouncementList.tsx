@@ -82,7 +82,6 @@ export function AnnouncementList({
   if (posts.length === 0 && notices.length === 0) {
     return (
       <EmptyState
-        className="mt-4 md:mt-0"
         icon={<Megaphone className="size-4" strokeWidth={1.6} aria-hidden="true" />}
         title="등록된 공지가 없습니다"
         description={isAdmin ? "공지 작성으로 첫 공지를 올려 보세요." : "Stann이 공지를 올리면 여기에 보입니다."}
@@ -119,7 +118,7 @@ export function AnnouncementList({
 
   return (
     <div className="flex flex-col gap-3">
-      {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="px-3.5 text-ui text-destructive">{error}</p> : null}
       <ul className="rows-alt flex flex-col">
         {mergeEntries(posts, isAdmin ? notices : [], hasMorePosts).map((entry) => {
           if (entry.kind === "notice") {
@@ -145,7 +144,7 @@ export function AnnouncementList({
           if (post.isPinned) {
             const preview = communityPreview(post.contentHtml, 240);
             return (
-              <li key={post.id} className="flex flex-col gap-2.5 px-3.5 py-4 even:bg-row md:gap-3 md:py-[18px]">
+              <li key={post.id} className="flex flex-col gap-2.5 px-3.5 py-3.5 even:bg-row md:gap-3 md:py-4">
                 <div className="flex items-start gap-2.5 md:items-center">
                   <Pin
                     role="img"
@@ -154,7 +153,7 @@ export function AnnouncementList({
                     strokeWidth={1.4}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
-                    <span className="break-words text-md font-medium md:flex-1">{post.title}</span>
+                    <span className="line-clamp-2 break-words text-md font-medium md:flex-1">{post.title}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>
                   </span>
                 </div>

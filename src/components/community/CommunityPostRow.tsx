@@ -57,11 +57,11 @@ export function AnnouncementRow({ href, title, meta, pinButton }: {
       <LayoutLink
         href={href}
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pl-6 text-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "flex min-w-0 flex-1 flex-col gap-0.5 py-3 pl-3.5 text-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           "md:flex-row md:items-center md:gap-2.5 md:py-0",
         )}
       >
-        <span className="text-md md:min-w-0 md:flex-1 md:truncate">{title}</span>
+        <span className="break-words text-md max-md:line-clamp-2 md:min-w-0 md:flex-1 md:truncate">{title}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>
       </LayoutLink>
       {pinButton}
@@ -120,7 +120,7 @@ export function CommunityPostRow({ post, returnTo }: { post: CommunityPostSummar
         href={`/community/${post.id}?returnTo=${encodeURIComponent(returnTo)}`}
         className={POST_ROW}
       >
-        <span className="text-md font-medium">{post.title}</span>
+        <span className="line-clamp-2 break-words text-md font-medium">{post.title}</span>
         {preview ? <span className="truncate text-ui text-secondary-foreground">{preview}</span> : null}
         <span className="text-xs text-muted-foreground">{meta}</span>
       </Link>

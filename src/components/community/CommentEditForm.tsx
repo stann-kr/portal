@@ -163,7 +163,7 @@ export function CommentEditForm({
         onKeyDown={(event) => { mentionInput.handleKeyDown(event); }}
         {...mentionInput.fieldProps}
         aria-invalid={error || tooLong ? true : undefined}
-        className={cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-sm")}
+        className={cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body")}
       />
       </div>
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}

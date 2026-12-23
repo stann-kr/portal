@@ -7,7 +7,8 @@
  */
 "use client";
 
-import { DiscussionHead, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
+import { BackLink } from "@/components/ui/page-frame";
+import { DiscussionHead, DiscussionMeta, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
@@ -225,14 +226,9 @@ export function PostDetailClient({
     <article className={cn(POST_BODY, !canComment && "pb-8 md:pb-0")}>
       <MobileTopBar title={boardLabel} back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
-      <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
-        <Link href={returnTo} className="inline-flex items-center text-secondary-foreground touch:min-h-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">커뮤니티</Link>
-        <span aria-hidden="true" className="text-faint">/</span>
-        <span className="text-secondary-foreground">{boardLabel}</span>
-      </nav>
-
       {/* 머리 */}
       <DiscussionHead
+        back={<BackLink href={returnTo}>{returnTo.startsWith("/community") ? "커뮤니티" : "이전 화면"}</BackLink>}
         title={post.title}
         actions={(
           <>
@@ -265,7 +261,8 @@ export function PostDetailClient({
           </>
         )}
       >
-        <p className="text-ui text-muted-foreground">
+        <DiscussionMeta copy={post.deletedAt ? undefined : <CopyLinkButton path={postPath} title={post.title} />}>
+        <p>
           {boardType === "GENERAL" ? (
             <>
               {canMoveChannel ? (
@@ -276,7 +273,7 @@ export function PostDetailClient({
                   disabled={isBusy}
                   aria-expanded={movingChannel}
                   aria-label={`채널 옮기기 (지금 # ${channelName ?? post.category})`}
-                  className="inline-flex items-center gap-1 px-1 text-secondary-foreground touch:min-h-11 touch:min-w-11 hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="-my-1.5 -ml-1 inline-flex min-h-8 items-center gap-1 px-1 text-secondary-foreground touch:min-h-11 touch:min-w-11 hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   # {channelName ?? post.category}
                   <ChevronDown className={cn("size-3.5", movingChannel && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
@@ -298,9 +295,7 @@ export function PostDetailClient({
             </>
           ) : null}
         </p>
-        {post.deletedAt ? null : (
-          <CopyLinkButton className="-ml-2.5 self-start md:hidden" path={postPath} title={post.title} />
-        )}
+        </DiscussionMeta>
       </DiscussionHead>
 
       {readSummary && readersOpen ? <PostReadersPanel summary={readSummary} postId={post.id} /> : null}

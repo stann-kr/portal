@@ -309,7 +309,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
           ) : awaitingList ? (
             <div role="status" aria-label="게시물을 불러오는 중"><PendingPosts board={activeTab} /></div>
           ) : loadError ? (
-            <div role="alert" className="mt-4 flex flex-col items-start gap-3 bg-panel px-5 py-8 md:mt-0">
+            <div role="alert" className="flex flex-col items-start gap-3 bg-panel px-3.5 py-8">
               <p className="text-body text-foreground">{loadError}</p>
               <Button type="button" onClick={() => setReloadToken((token) => token + 1)} className="gap-1.5">
                 <RotateCcw className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
@@ -319,7 +319,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
           ) : (
             <>
               {activeTab === "ANNOUNCEMENT" && sentMessage ? (
-                <p role="status" className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-ui text-foreground md:mt-0">
+                <p role="status" className="flex items-center gap-2 bg-muted px-3.5 py-2 text-ui text-foreground">
                   <Bell className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
                   {sentMessage}
                 </p>
@@ -343,7 +343,6 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
               {activeTab === "GENERAL" ? (
                 hasNoChannel ? (
                   <EmptyState
-                    className="mt-4 md:mt-0"
                     icon={<Hash className="size-4" strokeWidth={1.6} aria-hidden="true" />}
                     title={isAdmin ? "채널이 아직 없습니다" : "아직 열린 채널이 없습니다"}
                     description={isAdmin
@@ -355,7 +354,6 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                   />
                 ) : generalPosts.length === 0 ? (
                   <EmptyState
-                    className="mt-4 md:mt-0"
                     icon={<MessageSquare className="size-4" strokeWidth={1.6} aria-hidden="true" />}
                     title="아직 게시물이 없습니다"
                     description={currentCat ? `# ${currentCat.name} 채널의 첫 글을 남겨 보세요.` : "첫 글을 남겨 보세요."}
@@ -373,7 +371,6 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
               {activeTab === "FEEDBACK" ? (
                 feedbackPosts.length === 0 ? (
                   <EmptyState
-                    className="mt-4 md:mt-0"
                     icon={<Music2 className="size-4" strokeWidth={1.6} aria-hidden="true" />}
                     title="공유된 믹스셋이 없습니다"
                     description="녹음한 믹스셋을 올리고 피드백을 나눠 보세요."
@@ -418,12 +415,12 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
         </div>
 
         {/* 좁은 화면은 머리 버튼 대신 목록 아래에서 휴지통·채널 관리로 간다. */}
-        <div className="mt-2 flex flex-col md:hidden">
-          <Link href={trashHref} className="flex h-11 items-center gap-2 self-start text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <div className="flex flex-col md:hidden">
+          <Link href={trashHref} className="flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />휴지통
           </Link>
           {isAdmin ? (
-            <Link href="/dashboard/admin/categories" className="flex h-11 items-center gap-2 self-start text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href="/dashboard/admin/categories" className="flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Settings2 className="size-4" strokeWidth={1.6} aria-hidden="true" />채널 관리
             </Link>
           ) : null}

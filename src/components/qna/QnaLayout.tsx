@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { QnaListContextLink, QnaListTopBar, type ListContext } from "@/components/qna/QnaListContextLink";
 import { ThreadList } from "./ThreadList";
@@ -13,26 +14,23 @@ export function QnaLayout({ isAdmin, context, children }: {
 }) {
   const links = context ?? { parentReturnTo: "/dashboard", filter: "ALL" as const, search: "" };
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+    <PageFrame width="list">
       {context ? <QnaListTopBar title="1:1 질문" newQuestion={!isAdmin} /> : null}
-      <div className="flex max-w-[880px] flex-col md:gap-6 md:mx-auto">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">1:1 질문</h1>
-            <p className="hidden text-body text-secondary-foreground md:block">
-              {isAdmin ? "전체 학생의 질문을 관리합니다." : "Stann에게 질문을 남기고 답변을 받으세요."}
-            </p>
-          </div>
-          {/* 설명 줄이 아니라 제목 줄에 맞춘다(커뮤니티와 같은 자리). */}
-          <div className="hidden gap-2 pt-1 md:flex">
-            <QnaListContextLink path="/dashboard/qna/trash" {...links} prefetch={context ? undefined : false} className={buttonClassName({ variant: "ghost" })}>휴지통</QnaListContextLink>
-            {!isAdmin ? (
-              <QnaListContextLink path="/dashboard/qna/new" {...links} prefetch={context ? undefined : false} className={buttonClassName({ className: "gap-1.5" })}>
-                <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 질문
-              </QnaListContextLink>
-            ) : null}
-          </div>
-        </header>
+        <PageHeader
+          className="max-md:sr-only"
+          title="1:1 질문"
+          description={isAdmin ? "전체 학생의 질문을 관리합니다." : "Stann에게 질문을 남기고 답변을 받으세요."}
+          actions={(
+            <div className="hidden gap-2 md:flex">
+              <QnaListContextLink path="/dashboard/qna/trash" {...links} prefetch={context ? undefined : false} className={buttonClassName({ variant: "ghost" })}>휴지통</QnaListContextLink>
+              {!isAdmin ? (
+                <QnaListContextLink path="/dashboard/qna/new" {...links} prefetch={context ? undefined : false} className={buttonClassName({ className: "gap-1.5" })}>
+                  <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 질문
+                </QnaListContextLink>
+              ) : null}
+            </div>
+          )}
+        />
 
         {children}
 
@@ -41,13 +39,12 @@ export function QnaLayout({ isAdmin, context, children }: {
           <QnaListContextLink
             path="/dashboard/qna/trash"
             {...context}
-            className="mt-2 flex h-11 items-center gap-2 self-start text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            className="flex h-11 items-center gap-2 self-start px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
             <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />휴지통
           </QnaListContextLink>
         ) : null}
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
