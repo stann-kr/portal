@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
 import { AnalysisFields } from "./AnalysisFields";
 import { AssignmentBriefFrame } from "./AssignmentBriefFrame";
-import { AssignmentCrumb } from "./SubmissionLayout";
 
 export function AnalysisLayout({ topBar, listHref, title, dueLabel, brief, children }: {
   topBar?: ReactNode;
@@ -14,16 +14,18 @@ export function AnalysisLayout({ topBar, listHref, title, dueLabel, brief, child
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col md:gap-7 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    // 좁은 화면은 플레이어가 화면 폭 가득 맨 위로 가고 제목은 폼 안에 있으므로 틀의 여백을 폼이 맡는다.
+    <PageFrame back className="max-md:px-0 max-md:pb-0 max-md:pt-0" columnClassName="max-md:gap-0">
       {topBar}
-      <AssignmentCrumb breadcrumb={{ href: listHref, label: "과제" }} title={title} />
-      <header className="hidden flex-col gap-1 md:flex">
-        <h1 className="text-display font-semibold tracking-display">{title}</h1>
-        <p className="text-ui text-muted-foreground">{dueLabel} · {ASSIGNMENT_FORMAT_LABELS.ANALYSIS}</p>
-      </header>
+      <PageHeader
+        title={title}
+        back={<BackLink href={listHref}>과제</BackLink>}
+        description={<p className="text-ui text-muted-foreground">{dueLabel} · {ASSIGNMENT_FORMAT_LABELS.ANALYSIS}</p>}
+        className="max-md:hidden"
+      />
       {brief}
       {children}
-    </div>
+    </PageFrame>
   );
 }
 
@@ -35,7 +37,7 @@ export function AnalysisLoading() {
     <AnalysisLayout
       title={title}
       dueLabel={dueLabel}
-      brief={<AssignmentBriefFrame open className="hidden max-w-[880px] md:block" />}
+      brief={<AssignmentBriefFrame open className="hidden md:block" />}
     >
       <AnalysisFields title={title} dueLabel={dueLabel} brief={<AssignmentBriefFrame open className="mt-3" />} />
     </AnalysisLayout>

@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { AssignmentLayout, ReceivedTasks, TASK_ACTIONS, TaskBriefToggle, TaskItem } from "./AssignmentLayout";
+import { AssignmentLayout, ReceivedTasks, TaskBriefToggle, TaskItem } from "./AssignmentLayout";
 
 import { useState, useActionState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -55,6 +55,7 @@ import { useStaleDraftDrop } from "@/lib/hooks/useStaleDraftDrop";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useHasPassed } from "@/lib/hooks/useHasPassed";
 import { mediaSourceLabel } from "@/components/player/media-source";
+import { SectionHeader } from "@/components/ui/section-header";
 import { cn } from "@/lib/utils";
 import { announce } from "@/components/ui/live-announcer";
 import { normalizeAssignmentMediaUrl } from "@/lib/assignment-media-url";
@@ -210,7 +211,7 @@ function TaskSubmitForm({
   return (
     <form
       action={action}
-      className="flex flex-col gap-3 bg-row p-4"
+      className="flex flex-col gap-3 bg-panel p-3.5"
       aria-label={editing ? `${task.title} 제출 수정` : `${task.title} 제출`}
       onBlur={() => {
         draft.flush();
@@ -362,80 +363,82 @@ function TaskRow({
     task.recurrenceId || task.occurrenceDate ? "정기" : null,
   ].filter(Boolean).join(" · ");
 
+  const submissionLink = submission ? (
+    <Link
+      href={assignmentDetailHref(submission.id)}
+      data-task-next=""
+      className={cn("inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8", !canEdit && "-mr-2")}
+    >
+      {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
+    </Link>
+  ) : null;
+
   return (
     <TaskItem
       id={rowId}
       highlighted={highlighted}
-      head={
+      title={(
         <>
-          <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
-            <span className={cn("break-words text-md font-medium md:text-body", closed && "text-muted-foreground")}>{task.title}</span>
-            <span className="text-xs text-muted-foreground">
-              <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
-              {" · "}
-              <span className="font-mono">{meta}</span>
-              {late ? " · 늦은 제출" : ""}
-              {draftSavedAt ? (
-                <>
-                  {" · "}
-                  <span className="text-secondary-foreground">{submission ? "고치는 중" : "작성 중"}</span>{" "}
-                  <span className="font-mono">{formatKstMonthDayTime(draftSavedAt)}</span>
-                </>
-              ) : null}
-            </span>
-          </span>
-          <span className={TASK_ACTIONS}>
-            {task.descriptionHtml ? (
-              <TaskBriefToggle
-                open={briefOpen}
-                controls={briefId}
-                title={task.title}
-                onToggle={() => setBrief({ formOpen: open, open: !briefOpen })}
-              />
-            ) : null}
-            {submission ? (
-              <Link
-                href={assignmentDetailHref(submission.id)}
-                data-task-next=""
-                className={cn("inline-flex h-11 items-center px-2 text-ui font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8", !canEdit && "-mr-2")}
-              >
-                {submission.feedbackCount > 0 ? "피드백 보기" : "제출 보기"} <span aria-hidden="true" className="ml-1">→</span>
-              </Link>
-            ) : null}
-            {canEdit && task.submissionFormat === "ANALYSIS" ? (
-              // 믹스셋 분석은 플레이어 옆에서 쓰는 전용 화면으로 간다(AnalysisWrite 보드).
-              <Link
-                href={analysisWriteHref(task.id)}
-                className={buttonClassName({ variant: submission ? "outline" : "default", className: "max-md:h-11" })}
-              >
-                {submission ? "분석 고치기" : draftSavedAt ? "이어 쓰기" : "분석 쓰기"}
-              </Link>
-            ) : canEdit ? (
-              // 펼친 동안은 "접기"(outline)로 바꿔 폼 안의 주 버튼(제출·수정 저장)과 겹치지 않게 한다.
-              <Button
-                type="button"
-                variant={submission || open ? "outline" : "default"}
-                className="max-md:h-11"
-                aria-expanded={open}
-                aria-controls={open ? panelId : undefined}
-                data-task-next=""
-                onClick={() => onToggle(open ? null : task.id)}
-              >
-                {open ? (
-                  <>
-                    <ChevronUp className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                    접기
-                  </>
-                ) : submission ? "제출 수정" : draftSavedAt ? "이어 쓰기" : "제출하기"}
-              </Button>
+          <span className={cn("line-clamp-2 break-words text-md font-medium md:text-body", closed && "text-muted-foreground")}>{task.title}</span>
+          <span className="text-xs text-muted-foreground">
+            <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
+            {" · "}
+            <span className="font-mono">{meta}</span>
+            {late ? " · 늦은 제출" : ""}
+            {draftSavedAt ? (
+              <>
+                {" · "}
+                <span className="text-secondary-foreground">{submission ? "고치는 중" : "작성 중"}</span>{" "}
+                <span className="font-mono">{formatKstMonthDayTime(draftSavedAt)}</span>
+              </>
             ) : null}
           </span>
         </>
-      }
+      )}
+      secondary={task.descriptionHtml || (submission && canEdit) ? (
+        <>
+          {task.descriptionHtml ? (
+            <TaskBriefToggle
+              open={briefOpen}
+              controls={briefId}
+              title={task.title}
+              onToggle={() => setBrief({ formOpen: open, open: !briefOpen })}
+            />
+          ) : null}
+          {canEdit ? submissionLink : null}
+        </>
+      ) : null}
+      primary={canEdit && task.submissionFormat === "ANALYSIS" ? (
+        // 믹스셋 분석은 플레이어 옆에서 쓰는 전용 화면으로 간다(AnalysisWrite 보드).
+        <Link
+          href={analysisWriteHref(task.id)}
+          className={buttonClassName({ variant: submission ? "outline" : "default", className: "max-md:h-11" })}
+        >
+          {submission ? "분석 고치기" : draftSavedAt ? "이어 쓰기" : "분석 쓰기"}
+        </Link>
+      ) : canEdit ? (
+        // 펼친 동안은 "접기"(outline)로 바꿔 폼 안의 주 버튼(제출·수정 저장)과 겹치지 않게 한다.
+        <Button
+          type="button"
+          variant={submission || open ? "outline" : "default"}
+          className="max-md:h-11"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          data-task-next=""
+          onClick={() => onToggle(open ? null : task.id)}
+        >
+          {open ? (
+            <>
+              <ChevronUp className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+              접기
+            </>
+          ) : submission ? "제출 수정" : draftSavedAt ? "이어 쓰기" : "제출하기"}
+        </Button>
+      ) : submissionLink}
     >
       {task.descriptionHtml && briefOpen ? (
         <div id={briefId}>
-          <RichTextContent html={task.descriptionHtml} className="max-w-[72ch] text-body leading-[22px] text-secondary-foreground" />
+          <RichTextContent html={task.descriptionHtml} className="max-w-[72ch] text-body text-secondary-foreground" />
         </div>
       ) : null}
       {open && canEdit && task.submissionFormat !== "ANALYSIS" ? (
@@ -592,7 +595,7 @@ export function AssignmentView({
 
       {tasks.length > 0 ? (
         <ReceivedTasks>
-            {tasks.map((task) => (
+          {tasks.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}
@@ -605,7 +608,7 @@ export function AssignmentView({
             ))}
         </ReceivedTasks>
       ) : (
-        <p className="text-body text-muted-foreground">아직 배정된 과제가 없습니다.</p>
+        <ReceivedTasks empty="아직 배정된 과제가 없습니다." />
       )}
 
       <FreeSubmissionForm actorId={actorId} idPrefix="assignment" inputRef={inputRef} onDone={refresh} />
@@ -625,10 +628,7 @@ export function AssignmentView({
         ) : null
       ) : (
         <section aria-labelledby="assignment-list-heading" className="flex flex-col">
-          <div className="flex min-h-11 items-center justify-between gap-4 bg-muted px-3.5 md:min-h-9">
-            <h2 id="assignment-list-heading" className="text-ui font-semibold text-foreground">자유 제출 내역</h2>
-            <span className="text-xs text-muted-foreground">최신순</span>
-          </div>
+          <SectionHeader title="자유 제출 내역" titleId="assignment-list-heading" action={<span className="text-muted-foreground">최신순</span>} />
           <ul className="rows-alt">
             {freeAssignments.map((assignment) => <AssignmentRow key={assignment.id} assignment={assignment} />)}
           </ul>

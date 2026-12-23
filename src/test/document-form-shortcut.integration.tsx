@@ -778,7 +778,7 @@ test("Q&A 휴지통은 전달받은 검색·상태 문맥을 상세 왕복과 �
   const page = (returnTo: string) => QnaTrashPage({ searchParams: Promise.resolve({ returnTo }) });
   const harness = await renderForm(context, <div />);
   await harness.rerender(await page(parent));
-  const back = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent?.includes("목록으로 돌아가기"))!;
+  const back = [...harness.container.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent === "1:1 질문")!;
   assert.equal(back.getAttribute("href"), parent);
   const detail = new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/dashboard/qna/trashed-thread"]')!.href, "https://portal.test");
   const trash = new URL(detail.searchParams.get("returnTo")!, "https://portal.test");
@@ -1149,9 +1149,9 @@ test("업무함에서 연 Q&A는 돌아가기가 업무함으로이고, 답한 �
     backToWorkQueue: true,
     queueNext: { remaining: 2, queueHref: "/dashboard/admin?section=work", next: { href: "/dashboard/qna/thread-2?from=work", label: "이학생 · 헤드폰 볼륨이 작아요" } },
   }));
-  const location = harness.container.querySelector('nav[aria-label="위치"]');
-  assert.equal(location?.textContent, "업무함으로");
-  assert.equal(location?.querySelector("a")?.getAttribute("href"), "/dashboard/admin?section=work");
+  const back = harness.container.querySelector("header a");
+  assert.equal(back?.textContent, "업무함");
+  assert.equal(back?.getAttribute("href"), "/dashboard/admin?section=work");
   const next = harness.container.querySelector('nav[aria-label="다음 미답변 질문"]');
   assert.match(next?.textContent ?? "", /남은 미답변 질문 2건/u);
   assert.equal(next?.querySelector("a")?.getAttribute("href"), "/dashboard/qna/thread-2?from=work");
@@ -1160,9 +1160,9 @@ test("업무함에서 연 Q&A는 돌아가기가 업무함으로이고, 답한 �
   await harness.rerender(screen({ backToWorkQueue: true, queueNext: { remaining: 0, queueHref: "/dashboard/admin?section=work", next: null } }));
   assert.equal(harness.container.querySelector('nav[aria-label="다음 미답변 질문"]')?.textContent, "미답변 질문을 모두 처리했습니다 · 업무함으로 →");
 
-  // Q&A 목록에서 열면 위치 줄은 그대로이고 다음 질문 줄이 없다.
+  // Q&A 목록에서 열면 돌아가기가 목록이고 다음 질문 줄이 없다.
   await harness.rerender(screen({ returnTo: "/dashboard/qna" }));
-  assert.match(harness.container.querySelector('nav[aria-label="위치"]')?.textContent ?? "", /^1:1 질문\/큐 포인트는 어디에 찍나요\?$/u);
+  assert.equal(harness.container.querySelector("header a")?.textContent, "1:1 질문");
   assert.equal(harness.container.querySelector('nav[aria-label="다음 미답변 질문"]'), null);
 });
 

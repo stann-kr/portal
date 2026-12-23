@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
 import type { QnaStatus } from "@/db/schema";
 import { QNA_STATUS_LABELS } from "@/lib/qna-status";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { SkeletonCircle, SkeletonLines, SkeletonText } from "@/components/ui/skeleton";
 import { PendingReply } from "@/components/qna/ReplyLayout";
@@ -9,16 +10,20 @@ import { cn } from "@/lib/utils";
 
 export function DiscussionFrame({ question, children }: { question?: boolean; children: ReactNode }) {
   return (
-    <div className={cn("flex min-h-[calc(100dvh-var(--app-topbar-height))] flex-col md:block md:min-h-0 px-5 pt-5 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10", question && "pb-8")}>
-      <div className="flex max-w-[760px] flex-1 flex-col md:block md:mx-auto">
-        {children}
-      </div>
-    </div>
+    <PageFrame
+      width="doc"
+      back
+      // 좁은 화면은 아래에 붙는 입력란이 화면 끝에 닿도록 본문 높이를 채운다.
+      className={cn("flex min-h-[calc(100dvh-var(--app-topbar-height))] flex-col md:block md:min-h-0", !question && "max-md:pb-0")}
+      columnClassName="flex-1 md:block"
+    >
+      {children}
+    </PageFrame>
   );
 }
 
-export const THREAD_BODY = "flex flex-1 flex-col gap-4 md:gap-7";
-export const POST_BODY = "flex flex-1 flex-col gap-4 md:gap-6";
+export const THREAD_BODY = "flex flex-1 flex-col gap-5 md:gap-7";
+export const POST_BODY = "flex flex-1 flex-col gap-5 md:gap-7";
 export const POST_ACTION_LABEL = { edit: "수정", history: "이력" } as const;
 
 /** 권한에 따라 달라지는 버튼은 내용을 보이지 않고 실제 글꼴로 폭만 잡는다. */
@@ -35,27 +40,34 @@ function PendingAction({ label }: { label?: string }) {
   );
 }
 
-export function DiscussionHead({ question, titleRef, title, children, actions }: {
-  question?: boolean;
+/** 상세 머리: 돌아가기·제목·메타와 오른쪽 조작. 좁은 화면의 조작은 위쪽 막대 … 메뉴와 메타 줄이 맡는다. */
+export function DiscussionHead({ back, titleRef, title, children, actions }: {
+  back: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;
   title: ReactNode;
   children: ReactNode;
   actions: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className={cn("flex min-w-0 flex-col gap-1.5", !question && "md:gap-2")}>
-        <h1
-          ref={titleRef}
-          tabIndex={question ? -1 : undefined}
-          className={cn("break-words text-xl font-semibold tracking-title md:tracking-display", question ? "focus:outline-none md:text-2xl" : "md:text-display")}
-        >
-          {title}
-        </h1>
-        {children}
-      </div>
-      <div className={cn("hidden shrink-0 items-center gap-1 md:flex", question && "touch:gap-2")}>{actions}</div>
-    </header>
+    <PageHeader
+      titleOnMobile
+      back={back}
+      title={title}
+      titleRef={titleRef}
+      className="max-md:[&>div>div]:w-full max-md:[&>div>div+div]:hidden"
+      description={<div className="flex flex-col gap-1.5 text-ui text-muted-foreground">{children}</div>}
+      actions={actions}
+    />
+  );
+}
+
+/** 메타 줄: 좁은 화면은 오른쪽 끝에 링크 복사를 함께 둔다. 누르는 곳(44px)이 줄 높이를 벌리지 않게 위아래로 겹친다. */
+export function DiscussionMeta({ children, copy }: { children: ReactNode; copy?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">{children}</div>
+      {copy ? <div className="-my-2 -mr-2.5 shrink-0 md:hidden">{copy}</div> : null}
+    </div>
   );
 }
 
@@ -102,13 +114,8 @@ export function DiscussionLoading({ question, admin, fromWork }: { question: boo
   return (
     <DiscussionFrame question={question}>
       <div className={question ? THREAD_BODY : POST_BODY}>
-        <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
-          {question && fromWork ? <span className="inline-flex h-8 items-center">업무함으로</span> : (
-            <><span className="inline-flex items-center touch:min-h-11">{question ? "1:1 질문" : "커뮤니티"}</span> / <SkeletonText /></>
-          )}
-        </nav>
         <DiscussionHead
-          question={question}
+          back={<BackLink>{question ? (fromWork ? "업무함" : "1:1 질문") : "커뮤니티"}</BackLink>}
           title={<SkeletonText className={question ? "w-60" : "w-72"} />}
           actions={(
             <>
@@ -125,12 +132,12 @@ export function DiscussionLoading({ question, admin, fromWork }: { question: boo
             </>
           )}
         >
-          <p className={cn("text-ui", admin && !question && "min-h-6")}><SkeletonText className="w-48" /></p>
-          {!question ? <div className="-ml-2.5 self-start md:hidden">{copy}</div> : null}
+          <DiscussionMeta copy={copy}>
+            <p className={cn(admin && !question && "min-h-6")}><SkeletonText className="w-48" /></p>
+          </DiscussionMeta>
         </DiscussionHead>
         {question ? (
           <>
-            <div className="flex w-full justify-end md:hidden">{copy}</div>
             {admin ? <ThreadStatusActions /> : null}
             <ol className="rows-alt flex flex-col">
               <PendingReply own={!admin} />
@@ -144,7 +151,7 @@ export function DiscussionLoading({ question, admin, fromWork }: { question: boo
               <span><SkeletonText className="w-1/2" /></span>
             </div>
             <section className="flex flex-col">
-              <h2 className="band mb-1 text-ui font-semibold tracking-[0.02em] text-foreground">댓글 <SkeletonText className="w-4" /></h2>
+              <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">댓글 <SkeletonText className="w-4" /></h2>
               <SkeletonLines />
             </section>
           </>

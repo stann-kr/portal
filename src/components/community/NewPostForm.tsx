@@ -360,11 +360,11 @@ function NewPostFormContent({
               aria-describedby={[linkHintId, mediaUrl ? linkHeldAudioId : null, linkError ? linkErrorId : null].filter(Boolean).join(" ")}
               className="h-12 px-3.5 font-normal md:h-10 md:px-3"
             />
-            <p id={linkHintId} className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+            <p id={linkHintId} className="text-xs text-muted-foreground">
               YouTube 영상·Shorts·라이브와 SoundCloud 트랙·세트 링크를 올릴 수 있습니다.
             </p>
             {mediaUrl ? (
-              <p id={linkHeldAudioId} className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+              <p id={linkHeldAudioId} className="text-xs text-muted-foreground">
                 업로드한 오디오 파일은 보관 중입니다. 링크로 게시하면 오디오 파일은 첨부되지 않습니다.
               </p>
             ) : null}
@@ -399,7 +399,7 @@ function NewPostFormContent({
                   </button>
                 </span>
                 {loweredBitrate && loweredBitrate.mediaObjectId === mediaObjectId ? (
-                  <span className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+                  <span className="text-xs text-muted-foreground">
                     길이가 길어 95MB 안에 들도록 MP3 {loweredBitrate.kbps}kbps로 바꿔 올렸습니다.
                   </span>
                 ) : null}

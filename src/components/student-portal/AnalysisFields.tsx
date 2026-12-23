@@ -63,7 +63,7 @@ export function AnalysisFields({
         onChange={(event) => update({ mediaUrl: event.target.value })}
         required
         disabled={disabled}
-        className="md:h-11 md:rounded-touch md:text-base @min-[900px]:h-9 @min-[900px]:rounded-md @min-[900px]:text-sm"
+        className="md:h-11 md:rounded-touch md:text-base @min-[900px]:h-9 @min-[900px]:rounded-md @min-[900px]:text-body"
       />
     </div>
   );
@@ -77,8 +77,8 @@ export function AnalysisFields({
         {analysisValue !== undefined ? <input type="hidden" name="analysis" value={analysisValue} /> : null}
 
         {/* 좁은 화면 머리(넓은 화면은 페이지가 위치·제목을 그린다). 플레이어는 order로 이 위에 놓인다. */}
-        <div className="flex flex-col gap-0.5 px-5 pt-4 md:hidden">
-          <h1 className="text-xl font-semibold tracking-title">{title}</h1>
+        <div className="flex flex-col gap-1 px-5 pt-5 md:hidden">
+          <h1 className="break-words text-mobile-title font-semibold tracking-display">{title}</h1>
           <p className="text-ui text-muted-foreground">
             {dueLabel}
             {!showLinkInput ? (
@@ -105,7 +105,7 @@ export function AnalysisFields({
               onClick={addNow}
               disabled={disabled || !canAddNow}
               aria-keyshortcuts="Alt+M"
-              className="h-11 gap-2 rounded-lg text-sm font-medium @min-[900px]:h-8 @min-[900px]:gap-1.5 @min-[900px]:rounded-md @min-[900px]:text-ui @min-[900px]:font-normal"
+              className="h-11 gap-2 rounded-lg text-body font-medium @min-[900px]:h-8 @min-[900px]:gap-1.5 @min-[900px]:rounded-md @min-[900px]:text-ui @min-[900px]:font-normal"
             >
               <Plus className="size-4 @min-[900px]:size-3.5" strokeWidth={1.8} aria-hidden="true" />
               지금 위치로 한 줄 추가
@@ -130,8 +130,8 @@ export function AnalysisFields({
         </div>
 
         {/* 오른쪽(좁은 화면은 아래): 머리(좁은 화면)·평가·시점 메모·제출 */}
-        <div className="flex min-w-0 flex-col gap-[18px] px-5 pt-4 md:gap-5 md:px-0 md:pt-0 @min-[900px]:gap-6">
-          <div className="flex flex-col gap-[18px] md:gap-5 @min-[900px]:gap-6">
+        <div className="flex min-w-0 flex-col gap-5 px-5 pt-4 md:px-0 md:pt-0 @min-[900px]:gap-7">
+          <div className="flex flex-col gap-5 @min-[900px]:gap-7">
             {accountNotice}
             <div className="flex items-center justify-between gap-3 md:flex-wrap md:gap-x-4 md:gap-y-2 @min-[900px]:flex-col @min-[900px]:items-stretch @min-[900px]:gap-6">
               <fieldset className="flex flex-col gap-2" disabled={disabled}>
@@ -183,7 +183,7 @@ export function AnalysisFields({
                 onChange={(event) => update({ oneLiner: event.target.value })}
                 placeholder="이 셋을 한 문장으로"
                 disabled={disabled}
-                className="md:h-11 md:rounded-touch md:text-base @min-[900px]:h-9 @min-[900px]:rounded-md @min-[900px]:text-sm"
+                className="md:h-11 md:rounded-touch md:text-base @min-[900px]:h-9 @min-[900px]:rounded-md @min-[900px]:text-body"
               />
             </div>
 
@@ -224,11 +224,11 @@ export function AnalysisFields({
 
         {/* 좁은 화면 아래 막대: 지금 위치 추가 · 제출 */}
         <div className="sticky bottom-0 z-10 mt-4 grid grid-cols-[minmax(0,1fr)_96px] gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 md:hidden">
-          <Button type="button" variant="outline" className="h-12 text-[15px]" onClick={addNow} disabled={disabled || !canAddNow}>
+          <Button type="button" variant="outline" className="h-12 text-md" onClick={addNow} disabled={disabled || !canAddNow}>
             <Plus className="size-4" strokeWidth={1.8} aria-hidden="true" />
             지금 위치 추가
           </Button>
-          <Button type="submit" className="h-12 text-[15px]" disabled={disabled || !canSubmit} pending={isPending}>
+          <Button type="submit" className="h-12 text-md" disabled={disabled || !canSubmit} pending={isPending}>
             {isPending ? "저장 중..." : editing ? "저장" : "제출"}
           </Button>
         </div>

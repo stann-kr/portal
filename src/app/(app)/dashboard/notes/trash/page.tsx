@@ -103,7 +103,7 @@ export default async function NoteTrashPage({
       <RecordPageFrame kind="note-trash" backHref={returnTo}>
         <NoteTrashChoice />
         {groups.length > 0 ? (
-          <nav aria-label="그룹 노트 휴지통" className="flex flex-col gap-2">
+          <nav aria-label="그룹 노트 휴지통" className="flex flex-col">
             <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">그룹 노트 휴지통</h2>
             <ul className="rows-alt flex flex-col">
               {groups.map((group) => (

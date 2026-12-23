@@ -58,7 +58,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
 
   // 트랙 글자 검색: 날짜 필터 옆. 입력하는 대로 거르고 "12곡 중 3곡"을 보인다. 좁은 화면은 16px 글자(확대 방지).
   const trackSearch = (
-    <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-none md:flex-row md:items-center md:gap-2">
       <label className={cn(FIELD_BOX_CLASS, "flex h-11 items-center gap-2 px-2.5 text-muted-foreground md:fine-hover:h-9 md:w-60 md:rounded-md")}>
         <Search className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         <span className="sr-only">트랙 찾기</span>
@@ -104,7 +104,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
         readonly
           ? "md:flex md:items-end"
           : cn(
-            "md:absolute md:right-0 md:top-full md:z-[var(--z-dropdown)] md:mt-2 md:w-80 md:bg-surface-elevated md:p-3 md:shadow-floating",
+            "md:absolute md:right-3.5 md:top-full md:z-[var(--z-dropdown)] md:mt-2 md:w-80 md:bg-surface-elevated md:p-3 md:shadow-floating",
             rangeOpen ? "md:grid" : "md:hidden",
           ),
       )}
@@ -143,15 +143,23 @@ export function TrackTools({ heading, readonly = false, filters }: {
   );
 
   return (
-    <>
-      {/* 넓은 화면 도구는 "트랙" 띠와 같은 36px이고, 터치에서 44px로 커지면 띠도 같이 늘어난다. */}
+    <div className="flex flex-col gap-3">
+      {/* 띠는 다른 구역과 같은 전체 폭이고, 찾기·기간·컬럼·추가는 그 아래 한 줄에 모은다. */}
+      {heading}
       {/* 검색과 기간은 한 벌만 그려 폭이 바뀌어도 값과 초점을 보존한다. */}
-      <div className={cn("relative flex flex-col gap-3 md:flex-row md:flex-wrap md:justify-between md:gap-4", readonly ? "md:items-end" : "md:items-stretch")}>
-        {heading ? <div className="sr-only md:not-sr-only md:flex md:min-w-48 md:flex-1 md:flex-col md:gap-1">{heading}</div> : null}
-        <div className="flex min-w-0 flex-col gap-3 md:ml-auto md:flex-row md:flex-wrap md:items-end md:gap-2">
-          {showFilters ? trackSearch : null}
+      {showFilters || !readonly ? (
+        <div className={cn("relative flex flex-col gap-3 px-3.5 md:flex-row md:flex-wrap md:justify-between md:gap-x-4 md:gap-y-2", readonly ? "md:items-end" : "md:items-center")}>
+          <div className="flex min-w-0 items-start gap-1">
+            {showFilters ? trackSearch : null}
+            {!readonly ? (
+              // 좁은 화면은 위쪽 막대가 트랙 추가를 맡고, 컬럼 관리는 찾기 옆에 둔다.
+              <Button type="button" variant="ghost" onClick={filters?.onManage} className="-mr-2.5 ml-auto h-11 md:hidden">
+                컬럼 관리
+              </Button>
+            ) : null}
+          </div>
           {!readonly ? (
-            <div className="hidden flex-wrap items-center gap-2 md:flex">
+            <div className="ml-auto hidden flex-wrap items-center gap-2 md:flex">
               {showFilters ? (
                 <Button
                   ref={rangeTriggerRef}
@@ -185,16 +193,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           ) : null}
           {showFilters ? dateRange : null}
         </div>
-      </div>
-
-      {!readonly ? (
-        // 좁은 화면: 위쪽 막대가 트랙 추가를 맡고, 컬럼 관리는 기간 아래 보조 줄에 둔다.
-        <div className="-mt-1 flex justify-end md:hidden">
-          <Button type="button" variant="ghost" onClick={filters?.onManage} className="h-11 text-body">
-            컬럼 관리
-          </Button>
-        </div>
       ) : null}
-    </>
+    </div>
   );
 }

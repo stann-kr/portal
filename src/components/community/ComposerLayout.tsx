@@ -8,6 +8,7 @@ import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { Input } from "@/components/ui/input";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonBlock, SkeletonText } from "@/components/ui/skeleton";
 import { resolveCommunityBoardType, type CommunityBoardType as PostBoardType } from "@/lib/community-location";
 import { cn } from "@/lib/utils";
@@ -37,34 +38,19 @@ export function ComposerLayout({ question = false, returnTo, backLabel, isFormBu
 }) {
   const title = question ? "새 질문 작성" : "새 게시물";
   return (
-    <div className="px-5 pt-5 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <PageFrame width="doc" back className="max-md:pb-0">
       {returnTo && backLabel ? <MobileTopBar title={title} back={{ href: returnTo, label: backLabel }} /> : null}
-      <div className="flex max-w-[760px] flex-col gap-5 md:gap-7 md:mx-auto">
-        <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex">
-          <Link
-            href={returnTo ?? "/dashboard"}
-            prefetch={returnTo ? undefined : false}
-            aria-disabled={isFormBusy}
-            tabIndex={isFormBusy ? -1 : undefined}
-            className={cn(
-              !question && "inline-flex items-center touch:min-h-11 touch:min-w-11",
-              "text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isFormBusy && "pointer-events-none opacity-50",
-            )}
-            onClick={(event) => {
-              if (isFormBusy) event.preventDefault();
-            }}
-          >
-            {question ? "1:1 질문" : "커뮤니티"}
-          </Link>
-          <span aria-hidden="true" className="text-faint">/</span>
-          <span aria-current="page" className="text-foreground">{question ? "새 질문" : "새 게시물"}</span>
-        </nav>
-        <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">{title}</h1>
+        <PageHeader
+          title={title}
+          back={(
+            <BackLink href={returnTo} busy={isFormBusy}>
+              {returnTo && !returnTo.startsWith(question ? "/dashboard/qna" : "/community") ? "이전 화면" : question ? "1:1 질문" : "커뮤니티"}
+            </BackLink>
+          )}
+        />
 
         {children}
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -174,7 +160,7 @@ export function ComposerLoading({ question, admin, search }: { question: boolean
   const board = !admin && requested === "ANNOUNCEMENT" ? "GENERAL" : requested;
   return (
     <ComposerLayout question={question}>
-      <div className={question ? "flex flex-col gap-[18px] md:gap-5" : "flex flex-col gap-5"}>
+      <div className="flex flex-col gap-5">
         {!question ? (
           <>
             <ChoiceGroup label="게시판 유형" variant="segment" options={BOARD_TYPES.filter(({ value }) => value !== "ANNOUNCEMENT" || admin)} value={board} onChange={() => {}} />

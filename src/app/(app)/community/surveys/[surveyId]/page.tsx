@@ -26,7 +26,7 @@ export default async function SurveyPage({ params }: { params: Promise<{ surveyI
   const survey = await getSurveyForStudent(surveyId);
   if (!survey) notFound();
   return (
-    <SurveyFrame title={survey.title}>
+    <SurveyFrame detail title={survey.title}>
       <SurveyResponseForm actorId={session.user.id} survey={survey} />
     </SurveyFrame>
   );

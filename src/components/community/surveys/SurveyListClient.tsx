@@ -52,9 +52,9 @@ export function SurveyListClient({ isAdmin, categories, surveys, now }: {
         />
       )}
     >
-      <section aria-label="설문" className="mt-3 flex flex-col gap-3 md:mt-0">
+      <section aria-label="설문" className="flex flex-col gap-3">
         {isAdmin ? null : (
-          <p className="text-ui text-secondary-foreground">Stann이 레슨에 대해 묻는 설문입니다. Stann의 결과 화면에는 이름이 나오지 않습니다.</p>
+          <p className="px-3.5 text-ui text-secondary-foreground">Stann이 레슨에 대해 묻는 설문입니다. Stann의 결과 화면에는 이름이 나오지 않습니다.</p>
         )}
         {surveys.length === 0 ? (
           <EmptyState
@@ -74,7 +74,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, now }: {
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex min-w-0 items-center gap-2 text-md font-medium">
                         {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" /> : null}
-                        <span className="min-w-0 break-words">{survey.title}</span>
+                        <span className="line-clamp-2 min-w-0 break-words">{survey.title}</span>
                       </span>
                       <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)}</span>
                     </span>

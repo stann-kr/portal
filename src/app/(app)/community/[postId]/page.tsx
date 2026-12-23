@@ -16,6 +16,7 @@ import { PostDetailClient } from "./PostDetailClient";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { redirect } from "next/navigation";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
 import { countMyUnreadPostMentions, getMentionCandidates } from "@/lib/actions/mentions";
@@ -53,14 +54,11 @@ export default async function PostDetailPage({
 
   if (!post) {
     return (
-      <div className="px-5 pb-8 pt-10 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-        <div className="flex max-w-[760px] flex-col items-start gap-3 md:mx-auto">
-          <WorkRouteUnavailable />
-          <h1 className="text-xl font-semibold tracking-title">게시물을 찾을 수 없습니다</h1>
-          <p className="text-body text-secondary-foreground">삭제되었거나 볼 수 있는 권한이 없는 게시물입니다.</p>
-          <Link href={returnTo} className={buttonClassName({ variant: "outline" })}>목록으로</Link>
-        </div>
-      </div>
+      <PageFrame width="doc">
+        <WorkRouteUnavailable />
+        <PageHeader title="게시물을 찾을 수 없습니다" titleOnMobile description="삭제되었거나 볼 수 있는 권한이 없는 게시물입니다." />
+        <Link href={returnTo} className={buttonClassName({ variant: "outline", className: "self-start" })}>목록으로</Link>
+      </PageFrame>
     );
   }
 

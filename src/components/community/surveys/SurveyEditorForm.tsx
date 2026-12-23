@@ -199,7 +199,7 @@ export function SurveyEditorForm({ actorId, survey }: {
     <form
       id={formId}
       aria-label={creating ? "설문 만들기" : "설문 고치기"}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5 md:gap-7"
       onBlur={draft.flush}
       onSubmit={(event) => {
         event.preventDefault();
@@ -329,7 +329,7 @@ function QuestionCard({ index, count, question, disabled, onChange, onMove, onRe
   const id = useId();
   const number = index + 1;
   return (
-    <li className="flex flex-col gap-3 bg-panel p-4 md:p-5" aria-labelledby={`${id}-title`}>
+    <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4" aria-labelledby={`${id}-title`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 id={`${id}-title`} className="text-ui font-semibold text-secondary-foreground">질문 {number}</h3>
         <label className="sr-only" htmlFor={`${id}-kind`}>질문 {number} 종류</label>

@@ -315,7 +315,7 @@ export function ColumnManager({
               value={newType}
               onChange={(e) => setNewType(e.target.value as DiggingColumnType)}
               disabled={isPending}
-              className="h-11 shrink-0 rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+              className="h-11 shrink-0 rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-body"
             >
               {(Object.entries(COLUMN_TYPE_LABELS) as [DiggingColumnType, string][]).map(
                 ([v, l]) => (

@@ -8,6 +8,7 @@ import { DiscussionFrame } from "@/components/community/DiscussionLayout";
 import Link from "next/link";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
@@ -44,13 +45,13 @@ export default async function QnaThreadPage({
   const thread = await getQnaThreadIncludingTrash(threadId);
   if (!thread) {
     if (!isWorkTabsEnabled(session.user.role)) redirect("/dashboard/qna");
-    return <DiscussionFrame question>
-      <WorkRouteUnavailable />
-      <div className="grid justify-items-start gap-3">
-        <h1 className="text-xl font-semibold tracking-title">대화를 찾을 수 없습니다</h1>
-        <Link href={returnTo} className={buttonClassName({ variant: "outline" })}>목록으로</Link>
-      </div>
-    </DiscussionFrame>;
+    return (
+      <PageFrame width="doc">
+        <WorkRouteUnavailable />
+        <PageHeader title="대화를 찾을 수 없습니다" titleOnMobile />
+        <Link href={returnTo} className={buttonClassName({ variant: "outline", className: "self-start" })}>목록으로</Link>
+      </PageFrame>
+    );
   }
 
   const isAdmin = session.user.role === "admin";

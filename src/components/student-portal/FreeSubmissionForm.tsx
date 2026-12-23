@@ -193,10 +193,12 @@ export function FreeSubmissionForm({
         <h2 id={headingId} className="band text-ui font-semibold tracking-[0.02em] text-foreground">
           {editing ? "제출 수정" : "자유 제출"}
         </h2>
-        <p className="px-3.5 text-xs leading-[18px] text-muted-foreground md:leading-4">
+        <p className="px-3.5 text-xs text-muted-foreground">
           링크나 글 중 하나 이상을 넣어 주세요.{editing ? "" : " 받은 과제와 별도로 자유롭게 제출합니다."}
         </p>
       </div>
+      {/* 띠 아래 라벨·입력·버튼은 안내 글과 같은 14px 기준선에 놓는다. */}
+      <div className="flex flex-col gap-4 px-3.5">
       <AccountDraftNotice sync={account} disabled={isPending} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor={mediaId} className="text-xs text-muted-foreground">링크 (선택)</label>
@@ -218,7 +220,7 @@ export function FreeSubmissionForm({
           aria-describedby={`${mediaId}-help${emptyError ? ` ${errorId}` : ""}`}
           className="h-12 px-3.5 md:h-10 md:px-3"
         />
-        <p id={`${mediaId}-help`} className="text-xs leading-[18px] text-muted-foreground md:leading-4">
+        <p id={`${mediaId}-help`} className="text-xs text-muted-foreground">
           YouTube 영상·Shorts·라이브와 SoundCloud 트랙·세트 링크를 지원합니다.
         </p>
       </div>
@@ -244,7 +246,10 @@ export function FreeSubmissionForm({
           빈 줄로 문단을 나눕니다. {ASSIGNMENT_TEXT_MAX_LENGTH_LABEL}자까지 쓸 수 있습니다.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      {error ? <p id={emptyError ? errorId : undefined} role="alert" className="text-ui text-destructive">{error}</p> : null}
+      {submitted && !editing ? <p role="status" className="text-ui text-success">제출했습니다.</p> : null}
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+      <div className="flex shrink-0 flex-wrap gap-2">
         <Button
           type="submit"
           size="touch"
@@ -260,16 +265,18 @@ export function FreeSubmissionForm({
           </Button>
         ) : null}
       </div>
-      {error ? <p id={emptyError ? errorId : undefined} role="alert" className="text-ui text-destructive">{error}</p> : null}
-      {submitted && !editing ? <p role="status" className="text-ui text-success">제출했습니다.</p> : null}
-      <DraftStatus
-        {...draft}
-        staleDropped={staleDropped || account.remoteCleared}
-        account={{ state: account.state, at: account.stateAt }}
-        onRestoreRecovery={draft.restoreRecovery}
-        onDiscardRecovery={draft.discardRecovery}
-        disabled={isPending}
-      />
+      <div className="min-w-0 empty:hidden md:flex-1">
+        <DraftStatus
+          {...draft}
+          staleDropped={staleDropped || account.remoteCleared}
+          account={{ state: account.state, at: account.stateAt }}
+          onRestoreRecovery={draft.restoreRecovery}
+          onDiscardRecovery={draft.discardRecovery}
+          disabled={isPending}
+        />
+      </div>
+      </div>
+      </div>
     </form>
   );
 }
