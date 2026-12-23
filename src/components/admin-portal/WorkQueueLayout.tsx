@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { formatKst } from "@/lib/kst-format";
@@ -7,14 +8,19 @@ import { cn } from "@/lib/utils";
 
 /**
  * 업무함 목록 행(캔버스 Simplify1216 ②): 넓은 화면은 종류 · 학생 · 내용 · 행동 한 줄 52px,
- * 좁은 화면은 종류·학생 아래 내용, 행동은 오른쪽. DOM은 종류 → 학생 → 내용 → 행동 순서로 읽힌다.
+ * 좁은 화면은 왼쪽 두 줄(학생 / 종류·내용)과 오른쪽 행동. 이름이 길어도 줄 구조는 같고 글자만 말줄임한다.
  */
 export const WORK_ROW_CLASS = cn(
   // 줄무늬(짝수 줄 row 톤) + 판별 hover(ui/plate.ts): 홀수·짝수 줄 모두 hover 톤이 바탕·줄무늬와 다르다.
   "px-3.5 text-foreground even:bg-row",
   PRESS_ROW_CLASS,
-  "flex flex-wrap items-center gap-x-2.5 gap-y-1 py-3 md:min-h-13 md:flex-nowrap md:gap-x-3.5 md:py-2",
+  "flex items-center gap-x-2.5 py-3 md:min-h-13 md:gap-x-3.5 md:py-2",
 );
+
+/** 줄의 글자 묶음: 좁은 화면은 이름 / 내용 두 줄, 넓은 화면은 한 줄. */
+export const WORK_TEXT_CLASS = "flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-3.5";
+export const WORK_NAME_CLASS = "min-w-0 truncate font-medium md:max-w-[40%] md:shrink-0";
+export const WORK_META_CLASS = "min-w-0 truncate text-ui text-muted-foreground md:flex-1";
 
 /** 줄 오른쪽 행동 버튼(메모·수업 열기·피드백 쓰기·답하기 등). 휴대폰은 누르는 곳 44px. */
 export const WORK_ACTION_CLASS =
@@ -27,8 +33,11 @@ function SkeletonList() {
   return (
     <ul>
       <SkeletonRows className={WORK_ROW_CLASS}>
-        <span className="w-12"><SkeletonText className="w-10" /></span>
-        <span className="min-w-0 flex-1"><SkeletonText className="w-[55%]" /></span>
+        <span className={WORK_TEXT_CLASS}>
+          <span className={WORK_NAME_CLASS}><SkeletonText className="w-24" /></span>
+          <span className={WORK_META_CLASS}><SkeletonText className="w-[55%]" /></span>
+        </span>
+        <span className="h-11 md:fine-hover:h-8" />
       </SkeletonRows>
     </ul>
   );
@@ -51,13 +60,9 @@ type WorkData = {
 
 export function WorkQueueLayout({ referenceTime, data }: { referenceTime: Date; data?: WorkData }) {
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1040px] flex-col gap-8 md:mx-auto md:gap-10">
+    <PageFrame>
+        <PageHeader title="업무함" meta={formatKst(referenceTime, { month: "long", day: "numeric", weekday: "short" })} />
         {data?.banner}
-        <header className="flex items-baseline gap-3">
-          <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">업무함</h1>
-          <p className="label-ko text-muted-foreground">{formatKst(referenceTime, { month: "long", day: "numeric", weekday: "short" })}</p>
-        </header>
 
         <LedgerSection labelledBy="today-lesson-heading">
           <LedgerSectionHeader
@@ -85,8 +90,7 @@ export function WorkQueueLayout({ referenceTime, data }: { referenceTime: Date; 
           {data?.weekStatus}
           {data ? data.week : <SkeletonText className="mt-3 w-[60%]" />}
         </LedgerSection>
-      </div>
       {data?.toast}
-    </div>
+    </PageFrame>
   );
 }

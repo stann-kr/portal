@@ -34,7 +34,7 @@ const UNUSABLE_COPY: Record<"invalid" | "expired" | "limited" | "failed", { titl
 };
 
 const AUTH_HEADING_CLASS = "break-words text-2xl font-semibold tracking-display text-foreground focus:outline-none";
-const AUTH_LEAD_CLASS = "text-md leading-6 text-secondary-foreground md:text-body md:leading-[22px]";
+const AUTH_LEAD_CLASS = "text-md text-secondary-foreground md:text-body";
 
 /** 입력에 연결할 설명 id를 오류 먼저, 도움말 다음 순서로 잇는다. */
 function describedBy(...ids: (string | null)[]): string | undefined {

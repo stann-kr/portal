@@ -746,7 +746,7 @@ export function FullEditor({
       type="button"
       onClick={handleMarkdownToggle}
       title="마크다운 / WYSIWYG 전환"
-      className="inline-flex items-center gap-1 touch:min-h-11 rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="-mx-1.5 inline-flex min-h-7 items-center gap-1 px-1.5 touch:min-h-11 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <MarkdownToggleIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
       {markdownToggleLabel}

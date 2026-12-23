@@ -74,7 +74,7 @@ export function StudentArchiveControl({
   const preview = upcomingLessons?.preview.slice(0, PREVIEW_LIMIT) ?? [];
   const rest = upcomingCount - preview.length;
   const upcomingDetail = upcomingLessons && upcomingCount > 0 ? (
-    <label className="flex items-start gap-2.5 bg-row px-3 py-2.5 text-body leading-5 text-foreground md:text-ui">
+    <label className="flex items-start gap-2.5 bg-row px-3 py-2.5 text-body text-foreground md:text-ui">
       <input
         type="checkbox"
         checked={deleteUpcoming}
@@ -84,7 +84,7 @@ export function StudentArchiveControl({
       />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span>예정 레슨 {upcomingCount}개도 지우기</span>
-        <span className="text-xs leading-[18px] text-muted-foreground">
+        <span className="text-ui text-muted-foreground">
           {preview.map((lesson, index) => (
             <Fragment key={lesson.key}>
               {index > 0 ? " · " : null}

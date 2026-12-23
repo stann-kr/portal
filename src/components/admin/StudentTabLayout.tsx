@@ -14,26 +14,29 @@ import { cn } from "@/lib/utils";
 
 export function OverviewColumns({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-10">
+    <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-7">
       {children}
     </div>
   );
 }
 
 export function LessonColumn({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-6 md:flex-[2_1_480px] md:gap-10">{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-5 md:flex-[2_1_480px] md:gap-7">{children}</div>;
 }
 
 export function AccountColumn({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-6 md:flex-[1_1_280px] md:gap-10">{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-5 md:flex-[1_1_280px] md:gap-7">{children}</div>;
 }
+
+/** 띠 오른쪽 링크: 띠(36px) 안에서 누르는 높이 28px을 갖고, 글자는 띠 안 여백 선에 맞는다. */
+export const HEADER_LINK_TARGET_CLASS = "hidden md:-mr-2 md:flex md:px-2 md:hover:bg-plate-key-hi md:fine-hover:h-7";
 
 export function LessonsHeader({ scheduleHref, id = "lessons-heading" }: { scheduleHref?: string; id?: string }) {
   return (
     <LedgerSectionHeader
       id={id}
       title="레슨 일정"
-      aside={<LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>}
+      aside={<LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, HEADER_LINK_TARGET_CLASS)}>캘린더에서 보기</LayoutLink>}
     />
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Plus, Search, Users } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { Input } from "@/components/ui/input";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -20,15 +21,13 @@ export function RosterLayout({ notice, countLabel = <SkeletonText />, count, que
   dialog?: ReactNode;
 }) {
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="@container flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto">
-        {notice}
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
-            <h1 className="text-display font-semibold tracking-display text-foreground">학생</h1>
-            <p className="label-ko text-muted-foreground">{countLabel}</p>
-          </div>
-          {count !== 0 ? (
+    <PageFrame columnClassName="@container">
+        <PageHeader
+          title="학생"
+          meta={countLabel}
+          // 좁은 화면은 검색 칸이 줄 전체를 쓴다.
+          className="max-md:[&>div>div:last-child]:w-full"
+          actions={count !== 0 ? (
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
               <label className="relative flex min-w-0 flex-1 items-center md:w-[220px] md:flex-auto">
                 <span className="sr-only">이름·이메일 검색</span>
@@ -62,15 +61,11 @@ export function RosterLayout({ notice, countLabel = <SkeletonText />, count, que
               </Link>
             </div>
           ) : null}
-        </header>
-
-        {count !== 0 ? (
-          <p className="label-ko flex h-11 items-center text-muted-foreground md:hidden" aria-hidden="true">{countLabel}</p>
-        ) : null}
+        />
+        {notice}
         {count === undefined ? <RosterRows showCurriculum={isCurriculumVisible()} /> : children}
-      </div>
       {dialog}
-    </div>
+    </PageFrame>
   );
 }
 

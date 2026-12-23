@@ -19,7 +19,7 @@ export default async function InvitePage() {
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold tracking-display text-foreground">이미 로그인돼 있습니다</h1>
-        <p className="text-md leading-6 text-secondary-foreground md:text-body md:leading-[22px]">
+        <p className="text-md text-secondary-foreground md:text-body">
           가입 링크로 새 계정을 만들려면 로그아웃한 뒤 받은 링크를 다시 열어 주세요.
         </p>
       </div>

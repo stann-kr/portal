@@ -43,7 +43,7 @@ export function NotesStudentFilter({
   // 다른 화면에서 `?student=`로 온 경우도 마지막으로 본 학생으로 기억한다.
   useEffect(() => rememberStudent(remember, selectedStudentId), [remember, selectedStudentId]);
   return (
-    <label className="flex min-w-0 items-center gap-2 text-ui text-muted-foreground max-md:w-full">
+    <label className="flex min-w-0 items-center gap-2.5 text-ui text-muted-foreground max-md:w-full">
       학생
       <span className="relative flex min-w-0 flex-1 items-center md:flex-none">
         <NativeSelect
@@ -59,7 +59,7 @@ export function NotesStudentFilter({
             const search = params.toString();
             router.push(search ? `${action}?${search}` : action);
           }}
-          className="h-11 w-full min-w-0 appearance-none pl-3 pr-8 text-base md:fine-hover:h-8 md:max-w-56 md:rounded-md md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
+          className="h-11 w-full min-w-0 appearance-none pl-3 pr-8 text-base md:fine-hover:h-8 md:max-w-56 md:pl-2.5 md:pr-7 md:fine-hover:text-ui"
         >
           <option value="">전체 학생</option>
           {pending ? <option value="pending" disabled>불러오는 중</option> : null}

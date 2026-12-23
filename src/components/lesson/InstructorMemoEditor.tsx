@@ -481,7 +481,7 @@ function OwnedMemoEditor({
           )}
           {preview ? (
             <div className="flex flex-col gap-2 bg-background p-3">
-              <RichTextContent html={preview.contentHtml} className="max-h-60 overflow-y-auto text-sm leading-6" />
+              <RichTextContent html={preview.contentHtml} className="max-h-60 overflow-y-auto text-body leading-6" />
               <div className="flex gap-2">
                 <Button
                   type="button"

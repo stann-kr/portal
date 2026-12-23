@@ -1,25 +1,23 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
+import { SectionHeader } from "@/components/ui/section-header";
 import { SkeletonText } from "@/components/ui/skeleton";
 import type { CalendarSyncOverview } from "@/lib/actions/calendarSync";
 import { cn } from "@/lib/utils";
 import { ICloudConnectForm } from "./ICloudConnectForm";
-import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, SECTION_BAND_CLASS } from "./calendar-sync-ui";
+import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS } from "./calendar-sync-ui";
 
 export function CalendarSyncLayout({ children }: { children?: ReactNode }) {
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1080px] flex-col gap-6 md:gap-8 md:mx-auto">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">캘린더 동기화</h1>
-          <p className="text-body text-secondary-foreground">
-            Google·iCloud 계정을 연결하고 학생·그룹별 캘린더 연결을 한눈에 봅니다. 학생 캘린더는 학생 상세 개요, 그룹 캘린더는 그룹 관리 창에서 정합니다.
-          </p>
-        </header>
+    <PageFrame>
+        <PageHeader
+          title="캘린더 동기화"
+          description="Google·iCloud 계정을 연결하고 학생·그룹별 캘린더 연결을 한눈에 봅니다. 학생 캘린더는 학생 상세 개요, 그룹 캘린더는 그룹 관리 창에서 정합니다."
+        />
         {children ?? <SyncSections />}
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -31,7 +29,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
 }) {
   const googleEnabled = availability?.encryptionConfigured && availability.googleConfigured;
   return (
-    <div className="flex flex-col gap-6 md:gap-8">
+    <div className="flex flex-col gap-5 md:gap-7">
       {banner}
       {!availability ? (
         <div className={cn(NOTICE_CLASS, "bg-panel")}>
@@ -58,7 +56,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
 
       <section aria-labelledby="calendar-sync-connect-heading" className="flex flex-col gap-0.5">
         <div className="flex flex-col gap-1.5 pb-2">
-          <h2 id="calendar-sync-connect-heading" className={SECTION_BAND_CLASS}>계정 연결</h2>
+          <SectionHeader titleId="calendar-sync-connect-heading" title="계정 연결" />
           <p className="px-3.5 text-body text-secondary-foreground md:text-ui">
             Stann 계정의 공유 캘린더를 연결하면 학생·그룹마다 고른 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.
           </p>
@@ -66,7 +64,7 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
         <div className="flex flex-col gap-3 bg-panel px-3.5 py-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <h3 className="text-body font-medium text-foreground">Google 캘린더</h3>
+              <h3 className="text-body font-semibold text-foreground">Google 캘린더</h3>
               <p className="text-ui text-muted-foreground md:text-xs">Google 로그인 화면에서 캘린더 접근을 허용하면 이 화면으로 돌아옵니다.</p>
             </div>
             {googleEnabled ? (
@@ -87,8 +85,8 @@ export function SyncSections({ availability, unavailableId, banner, children }: 
         />
       </section>
 
-      <section aria-labelledby="calendar-sync-connections-heading" className="flex flex-col gap-2">
-        <h2 id="calendar-sync-connections-heading" className={SECTION_BAND_CLASS}>연결된 계정</h2>
+      <section aria-labelledby="calendar-sync-connections-heading" className="flex flex-col">
+        <SectionHeader titleId="calendar-sync-connections-heading" title="연결된 계정" />
         {children ?? <p className="bg-panel px-3.5 py-4 text-body md:text-ui"><SkeletonText className="w-52" /></p>}
       </section>
     </div>

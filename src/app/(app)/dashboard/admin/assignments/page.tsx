@@ -35,7 +35,7 @@ export const metadata = { title: "과제" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function RowStudent({ children }: { children: string }) {
-  return <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-20 @min-[680px]:shrink-0">{children}</span>;
+  return <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-32 @min-[680px]:shrink-0">{children}</span>;
 }
 
 function RowTitle({ children }: { children: string }) {

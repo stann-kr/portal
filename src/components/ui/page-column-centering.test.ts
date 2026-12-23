@@ -9,26 +9,28 @@ import test from "node:test";
  */
 const root = process.cwd();
 const pageColumns: Array<[file: string, container: string]> = [
+  // 공통 틀. `<PageFrame`을 쓰는 화면은 이 열을 물려받는다.
+  ["src/components/ui/page-frame.tsx", "flex flex-col gap-5 md:mx-auto md:gap-7"],
   ["src/components/guide/GuideReadingScreen.tsx", "flex max-w-[720px] flex-col gap-6 md:mx-auto"],
   ["src/components/guide/GuideShell.tsx", "flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto"],
   ["src/app/(app)/dashboard/student/assignments/[id]/page.tsx", "flex max-w-[880px] flex-col items-start gap-2 md:mx-auto"],
   ["src/app/(app)/dashboard/student/assignments/analysis/[taskId]/page.tsx", "flex max-w-[880px] flex-col items-start gap-2 md:mx-auto"],
   ["src/components/digging/DiggingLayout.tsx", "flex max-w-[1120px] flex-col gap-8 md:gap-12 md:mx-auto"],
-  ["src/components/notes/NoteListLayout.tsx", "md:pt-14 md:mx-auto"],
-  ["src/components/admin-portal/OperationsLayout.tsx", "flex max-w-[1080px] flex-col gap-6 md:gap-8 md:mx-auto"],
-  ["src/components/admin/calendar-sync/CalendarSyncLayout.tsx", "flex max-w-[1080px] flex-col gap-6 md:gap-8 md:mx-auto"],
-  ["src/app/(app)/dashboard/admin/students/new/NewStudentLayout.tsx", "flex max-w-[560px] flex-col gap-7 md:mx-auto"],
-  ["src/components/admin/StudentDetailLayout.tsx", "flex max-w-[1080px] flex-col md:gap-7 md:mx-auto"],
+  ["src/components/notes/NoteListLayout.tsx", "<PageFrame"],
+  ["src/components/admin-portal/OperationsLayout.tsx", "<PageFrame"],
+  ["src/components/admin/calendar-sync/CalendarSyncLayout.tsx", "<PageFrame"],
+  ["src/app/(app)/dashboard/admin/students/new/NewStudentLayout.tsx", "<PageFrame"],
+  ["src/components/admin/StudentDetailLayout.tsx", "<PageFrame"],
 
-  ["src/components/admin/ActivityLayout.tsx", "flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7"],
-  ["src/app/(app)/dashboard/admin/categories/ChannelLayout.tsx", "flex max-w-[1040px] flex-col gap-6 md:gap-7 md:mx-auto"],
+  ["src/components/admin/ActivityLayout.tsx", "<PageFrame"],
+  ["src/app/(app)/dashboard/admin/categories/ChannelLayout.tsx", "<PageFrame"],
   ["src/components/qna/QnaLayout.tsx", "flex max-w-[880px] flex-col md:gap-6 md:mx-auto"],
   ["src/components/community/DiscussionLayout.tsx", "flex max-w-[760px] flex-1 flex-col md:block md:mx-auto"],
   ["src/components/community/CommunityLayout.tsx", "flex max-w-[880px] flex-col md:gap-6 md:mx-auto"],
 
   ["src/app/(app)/community/[postId]/page.tsx", "flex max-w-[760px] flex-col items-start gap-3 md:mx-auto"],
-  ["src/components/admin-portal/RosterLayout.tsx", "flex max-w-[1080px] flex-col gap-1 md:gap-6 md:mx-auto"],
-  ["src/components/admin-portal/WorkQueueLayout.tsx", "flex max-w-[1040px] flex-col gap-8 md:mx-auto md:gap-10"],
+  ["src/components/admin-portal/RosterLayout.tsx", "<PageFrame"],
+  ["src/components/admin-portal/WorkQueueLayout.tsx", "<PageFrame"],
   ["src/components/student-portal/today/TodayLayout.tsx", "flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto"],
   ["src/components/student-portal/CurriculumView.tsx", "flex max-w-[760px] flex-col gap-6 md:gap-8 md:mx-auto"],
   ["src/components/student-portal/AssignmentLayout.tsx", "max-w-[880px] md:mx-auto"],

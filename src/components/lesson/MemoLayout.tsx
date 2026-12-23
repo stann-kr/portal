@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
+import { LIST_FILTER_BAR_CLASS } from "@/components/notes/list-filter-bar";
 import { buttonClassName } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { LEDGER_ROW_CLASS, LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
@@ -18,16 +20,10 @@ export const CHIP_CLASS = cn(
 
 export function MemoPage({ children }: { children: ReactNode }) {
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7">
-        <header className="flex flex-col gap-1">
-          {/* 좁은 화면은 위쪽 막대가 제목을 보이므로 설명만 남긴다. */}
-          <h1 className="sr-only text-display font-semibold tracking-display text-foreground md:not-sr-only">메모</h1>
-          <p className="label-ko text-muted-foreground">나만 보기 · 학생에게 보이지 않음</p>
-        </header>
+    <PageFrame>
+        <PageHeader title="메모" description="나만 보기 · 학생에게 보이지 않음" />
         {children}
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -87,16 +83,16 @@ export function MemoLayout({ date, today, data }: {
 }) {
   const count = <SkeletonText className="w-[1ch]" />;
   return (
-    <div className="@container flex flex-col gap-7">
-      <div className="flex flex-wrap items-center justify-between gap-3 md:bg-panel md:py-1.5 md:pl-3.5 md:pr-1.5">
-        <p className="inline-flex flex-wrap items-center text-ui text-secondary-foreground">
+    <div className="@container flex flex-col gap-5 md:gap-7">
+      <div className={cn(LIST_FILTER_BAR_CLASS, "gap-x-1")}>
+        <p className="inline-flex min-w-0 flex-wrap items-center text-ui text-secondary-foreground max-md:max-w-32 max-md:text-xs">
           {/* 오늘이면 빨간 램프(빨강은 오늘·지금·현재 위치에만). */}
           {date === today ? <span aria-hidden="true" className="mr-2 size-2 shrink-0 bg-highlight" /> : null}
           <span className="font-medium text-foreground">{formatMemoDate(date)}</span>
           {date === today ? "\u00a0· 오늘" : null}
-          <span className="tabular-nums text-muted-foreground">&nbsp;· 레슨 {data?.lessonCount ?? count}명 · 메모 {data?.dayCount ?? count}</span>
+          <span className="tabular-nums text-muted-foreground"><span className="max-md:hidden">&nbsp;· </span>레슨 {data?.lessonCount ?? count}명 · 메모 {data?.dayCount ?? count}</span>
         </p>
-        <div className="flex flex-wrap items-center gap-1 touch:gap-2">
+        <div className="ml-auto flex items-center md:gap-1 md:touch:gap-2">
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, -1) })} aria-label="전날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
             <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </LayoutLink>
@@ -109,7 +105,7 @@ export function MemoLayout({ date, today, data }: {
               onChange={(event) => {
                 if (dayNumberFromKey(event.target.value) !== null) data?.onDate(event.target.value);
               }}
-              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:text-base")}
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:px-1.5 touch:text-base")}
             />
           </label>
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, 1) })} aria-label="다음 날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
@@ -129,7 +125,7 @@ export function MemoLayout({ date, today, data }: {
         )}
       </nav>
       {data ? data.editor : <p className="text-body"><SkeletonText className="w-64" /></p>}
-      <div className="grid gap-7 @min-[600px]:grid-cols-2">
+      <div className="grid gap-5 md:gap-7 @min-[600px]:grid-cols-2">
         <LedgerSection labelledBy="admin-memo-day-heading">
           <LedgerSectionHeader id="admin-memo-day-heading" title="이 날 남긴 메모" count={data?.dayCount ?? count} />
           {data ? data.day : <EntriesLoading />}

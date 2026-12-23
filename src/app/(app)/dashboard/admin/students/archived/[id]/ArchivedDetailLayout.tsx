@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { TabPendingMark } from "@/components/ui/tab-pending-mark";
 import { buildArchivedStudentHref, type ArchivedRecordTab } from "@/lib/archived-student-routes";
@@ -15,9 +16,6 @@ export const TABS: { key: ArchivedRecordTab; label: string; empty: string }[] = 
   { key: "digging", label: "디깅", empty: "디깅 기록이 없습니다." },
 ];
 
-const BREADCRUMB_LINK_CLASS =
-  "inline-flex items-center text-muted-foreground touch:min-h-11 touch:min-w-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 export function ArchivedDetailLayout({ activeTab, student, counts, banner, children }: {
   activeTab: ArchivedRecordTab;
   student?: { id: string; name: string };
@@ -26,18 +24,14 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
   children?: ReactNode;
 }) {
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <div className="flex max-w-[880px] flex-col gap-4 md:mx-auto md:gap-6">
-        <nav aria-label="위치" className="label-ko hidden items-center gap-1.5 md:flex">
-          <LayoutLink href={student ? "/dashboard/admin?section=students" : undefined} className={BREADCRUMB_LINK_CLASS}>학생</LayoutLink>
-          <span aria-hidden="true" className="text-faint">/</span>
-          <LayoutLink href={student ? "/dashboard/admin/students/archived" : undefined} className={BREADCRUMB_LINK_CLASS}>수강 종료한 학생</LayoutLink>
-        </nav>
-
-        <header className="flex flex-col gap-2.5">
-          <h1 className="break-words text-xl font-semibold tracking-title text-foreground md:text-2xl md:tracking-display">{student?.name ?? <SkeletonText className="w-28" />}</h1>
+    <PageFrame width="list" back>
+        <PageHeader
+          back={<BackLink href={student ? "/dashboard/admin/students/archived" : undefined}>수강 종료한 학생</BackLink>}
+          title={student?.name ?? <SkeletonText className="w-28" />}
+        />
+        <div className="flex flex-col gap-2.5">
           {banner ?? <ArchivedNotice archivedLabel={<SkeletonText className="w-10" />} />}
-        </header>
+        </div>
 
         <div className="flex flex-col">
           <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto text-body">
@@ -78,7 +72,6 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
             </ul>
           )}
         </div>
-      </div>
-    </div>
+    </PageFrame>
   );
 }

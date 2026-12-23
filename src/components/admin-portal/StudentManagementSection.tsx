@@ -229,7 +229,7 @@ export function StudentManagementSection({
           role="status"
           tabIndex={-1}
           className={notice
-            ? "mb-2 flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-0"
+            ? "flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             : "sr-only"}
         >
           {notice ?? ""}
@@ -249,7 +249,6 @@ export function StudentManagementSection({
     >
         {students.length === 0 ? (
           <EmptyState
-            className="mt-4 md:mt-0"
             icon={<UserPlus strokeWidth={1.6} aria-hidden="true" />}
             title="등록된 수강생이 없습니다"
             description="학생 계정을 만들면 가입 링크가 발급되고, 학생이 직접 비밀번호를 정해 로그인합니다."

@@ -8,7 +8,7 @@
  */
 "use client";
 
-import { AccountColumn, AddLessonButton, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns } from "./StudentTabLayout";
+import { AccountColumn, AddLessonButton, HEADER_LINK_TARGET_CLASS, LESSON_DATE, LESSON_LINE, LessonColumn, LessonNoteLink, OverviewColumns } from "./StudentTabLayout";
 import { RowIconAction } from "./RowActions";
 import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
@@ -525,7 +525,7 @@ export function OverviewTab({
             aside={<div className="flex items-center md:gap-4">
               {/* 학생이 레슨 캘린더를 붙이지 않았으면(가져오기 연결 전) 다시 읽을 것이 없다. */}
               {readSubscribedLessons && calendarSync?.lessonCalendarProvider !== null ? <ExternalCalendarSyncKey pending={subscriptionPending} onSync={readSubscription} /> : null}
-              <LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>
+              <LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, HEADER_LINK_TARGET_CLASS)}>캘린더에서 보기</LayoutLink>
             </div>}
           />
           <ExternalCalendarSyncResult result={subscriptionStatus} />

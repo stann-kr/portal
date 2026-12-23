@@ -596,7 +596,7 @@ export function InstructorLessonPanel({
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id={headingId} className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+          <h2 id={headingId} className="inline-flex min-w-0 items-center gap-1.5 text-body font-semibold text-foreground">
             <Lock className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
             <span className="shrink-0">{lessonSelected ? "수업 도구" : "비공개 메모"}</span>
             <span className="truncate text-xs font-normal text-muted-foreground">
@@ -630,12 +630,12 @@ export function InstructorLessonPanel({
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="label-ko text-muted-foreground">지금</span>
-              <span className="truncate text-[22px] font-semibold leading-[30px] tracking-[-0.01em] text-foreground">
+              <span className="truncate text-mobile-title font-semibold tracking-[-0.01em] text-foreground">
                 {current ? `트랙 ${padTrack(current.number)}` : "시작 전"}
                 {current?.title ? <span className="font-normal text-muted-foreground"> · {current.title}</span> : null}
               </span>
             </div>
-            {clock ? <span className="text-[15px] leading-[22px] text-foreground">{clock}</span> : null}
+            {clock ? <span className="text-md text-foreground">{clock}</span> : null}
           </div>
           <label className="label-ko flex flex-col gap-1.5 text-muted-foreground">
             다음 곡 제목 (선택)
@@ -649,23 +649,23 @@ export function InstructorLessonPanel({
                 nextTrack();
               }}
               placeholder="비워도 됩니다"
-              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2.5 font-sans text-base tracking-normal md:text-sm")}
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2.5 font-sans text-base tracking-normal md:text-body")}
             />
           </label>
-          <Button type="button" className="h-11 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
+          <Button type="button" className="h-11 text-body" onMouseDown={keepEditorFocus} onClick={nextTrack} aria-keyshortcuts="Alt+N">
             <ArrowLeftRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
             {current ? "다음 곡으로" : "첫 곡 시작"} · 트랙 {padTrack(upcoming)}
             <kbd className="ml-1 font-mono text-xs text-primary-foreground/60">⌥N</kbd>
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="h-9" onMouseDown={keepEditorFocus} onClick={songFeedback} aria-keyshortcuts="Alt+F">
-              곡 피드백 <kbd className="font-mono text-[11px] text-muted-foreground">⌥F</kbd>
+              곡 피드백 <kbd className="font-mono text-xs text-muted-foreground">⌥F</kbd>
             </Button>
             <Button type="button" variant="outline" className="h-9" onMouseDown={keepEditorFocus} onClick={transitionNote} aria-keyshortcuts="Alt+M">
-              전환 메모 <kbd className="font-mono text-[11px] text-muted-foreground">⌥M</kbd>
+              전환 메모 <kbd className="font-mono text-xs text-muted-foreground">⌥M</kbd>
             </Button>
           </div>
-          <p className="text-xs leading-[18px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             다음 곡으로: 전환 칸과 다음 트랙 제목을 함께 넣고 전환 칸에 커서를 둡니다. 곡 피드백·전환 메모는 지금 트랙 구간 끝에 줄을 엽니다.
           </p>
           {notice ? <ErrorText role="status" className="text-xs">{notice}</ErrorText> : null}
@@ -679,7 +679,7 @@ export function InstructorLessonPanel({
         <section aria-labelledby={`${headingId}-set`} hidden={!lessonSelected} className={cn("flex-col gap-1.5", lessonSelected && "flex")}>
           <div className="flex items-center justify-between">
             <h3 id={`${headingId}-set`} className="label-ko text-muted-foreground">세트 · <span className="tabular-nums">{structure.tracks.length}</span>곡</h3>
-            <span className="inline-flex items-center gap-2.5 text-[11px] text-muted-foreground" aria-hidden="true">
+            <span className="inline-flex items-center gap-2.5 text-xs text-muted-foreground" aria-hidden="true">
               <span>● 곡</span>
               <span>⇄ 전환</span>
             </span>
@@ -710,7 +710,7 @@ export function InstructorLessonPanel({
                     >
                       <span className={cn("w-[22px] font-mono text-xs tabular-nums", isCurrent ? "text-background/70" : "text-muted-foreground")}>{padTrack(track.number)}</span>
                       <span className="min-w-0 flex-1 truncate">{track.title || `트랙 ${padTrack(track.number)}`}</span>
-                      <span aria-hidden="true" className="w-7 text-right text-[10px] tracking-[1px]">
+                      <span aria-hidden="true" className="w-7 text-right text-xs tracking-[1px]">
                         {"●".repeat(Math.min(track.songCount, 3))}
                       </span>
                       <span aria-hidden="true" className="w-4 text-right">{track.transition?.hasNotes ? "⇄" : ""}</span>
@@ -856,12 +856,12 @@ export function InstructorLessonPanel({
             aria-label="수업 도구 전체 열기"
             className="flex min-h-11 min-w-16 flex-col items-start justify-center px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="text-[15px] font-semibold leading-5 text-foreground">{current ? `트랙 ${padTrack(current.number)}` : "시작 전"}</span>
+            <span className="text-md font-semibold leading-5 text-foreground">{current ? `트랙 ${padTrack(current.number)}` : "시작 전"}</span>
             {clock ? <span className="text-xs leading-4 tabular-nums text-muted-foreground">{clock}</span> : null}
           </button>
           <Button type="button" variant="outline" className="h-11 px-3" onMouseDown={keepEditorFocus} onClick={songFeedback}>곡</Button>
           <Button type="button" variant="outline" className="h-11 px-3" onMouseDown={keepEditorFocus} onClick={transitionNote}>전환</Button>
-          <Button type="button" className="h-11 flex-1 text-sm" onMouseDown={keepEditorFocus} onClick={nextTrack}>
+          <Button type="button" className="h-11 flex-1 text-body" onMouseDown={keepEditorFocus} onClick={nextTrack}>
             <ArrowLeftRight className="size-4" strokeWidth={1.8} aria-hidden="true" />
             {current ? "다음 곡" : "첫 곡 시작"}
           </Button>

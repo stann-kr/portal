@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { restoreStudent } from "@/lib/actions/students";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { ERROR_MARK_CLASS } from "@/components/ui/error-text";
@@ -36,9 +37,9 @@ function initialOf(name: string): string {
  */
 export function ArchivedStudentsClient({ students }: { students?: ArchivedStudentRow[] }) {
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+    <PageFrame back columnClassName="@container">
       <ArchivedStudentsList students={students} />
-    </div>
+    </PageFrame>
   );
 }
 
@@ -78,22 +79,16 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
   const rows = students ?? [null, null, null];
 
   return (
-    <div className="@container flex max-w-[1080px] flex-col gap-1 md:mx-auto md:gap-6">
-      <header className="sr-only md:not-sr-only md:flex md:flex-col md:gap-1">
-        <LayoutLink
-          href={students ? ADMIN_STUDENTS_HREF : undefined}
-          className="label-ko self-start text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          ← 학생
-        </LayoutLink>
-        <h1 className="text-display font-semibold tracking-display text-foreground">수강 종료한 학생</h1>
-        <p className="text-body text-secondary-foreground">
-          {countLabel} · 로그인할 수 없고 학생 목록·선택지에 보이지 않습니다. 복원하면 기록과 함께 그대로 돌아옵니다.
-        </p>
-      </header>
-      <p className="flex min-h-11 items-center text-ui leading-[18px] text-muted-foreground md:hidden" aria-hidden="true">
-        {countLabel} · 복원하면 기록과 함께 그대로 돌아옵니다.
-      </p>
+    <>
+      <PageHeader
+        back={<BackLink href={students ? ADMIN_STUDENTS_HREF : undefined}>학생</BackLink>}
+        title="수강 종료한 학생"
+        description={(
+          <>
+            {countLabel} · <span className="max-md:hidden">로그인할 수 없고 학생 목록·선택지에 보이지 않습니다. </span>복원하면 기록과 함께 그대로 돌아옵니다.
+          </>
+        )}
+      />
 
       {/* 알림 영역은 늘 있어야 읽어 주므로, 비어 있을 때 간격을 더 만들지 않게 목록과 한 묶음으로 둔다. */}
       <div className="flex flex-col">
@@ -202,6 +197,6 @@ function ArchivedStudentsList({ students }: { students?: ArchivedStudentRow[] })
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }

@@ -5,8 +5,10 @@ import { NotesStudentFilter } from "@/components/notes/NotesStudentFilter";
 import { LEDGER_HEADER_NOTE_CLASS, LEDGER_ROW_CLASS, LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
 import { buttonClassName } from "@/components/ui/button";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
+import { LIST_FILTER_BAR_CLASS } from "@/components/notes/list-filter-bar";
 import { cn } from "@/lib/utils";
 
 export const SUBMISSION_ROW = cn(
@@ -74,16 +76,16 @@ export function ActivityLayout({ kind, data, children }: {
   const metrics = assignments ? ["피드백 대기", "마감 지남", "아직 안 냄"] : ["피드백 전", "최근 7일 트랙", "디깅한 날"];
   const { students = [], selectedStudentId = null, compose } = data ?? {};
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className={cn("flex max-w-[1080px] flex-col gap-5 md:mx-auto md:gap-7", assignments && "@container")}>
-        <header className="flex flex-wrap items-end justify-between gap-4 max-md:sr-only">
-          <h1 className="text-display font-semibold tracking-display text-foreground">{assignments ? "과제" : "디깅"}</h1>
-          {assignments ? <LayoutLink href={compose?.href} aria-label={compose?.label} className={buttonClassName({ className: "hidden md:inline-flex" })}>
+    <PageFrame columnClassName={assignments ? "@container" : undefined}>
+        <PageHeader
+          title={assignments ? "과제" : "디깅"}
+          className="max-md:sr-only"
+          actions={assignments ? <LayoutLink href={compose?.href} aria-label={compose?.label} className={buttonClassName({ className: "hidden md:inline-flex" })}>
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />과제 내기
           </LayoutLink> : null}
-        </header>
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 md:bg-panel md:py-1.5 md:pl-1.5 md:pr-3.5">
+        <div className={cn(LIST_FILTER_BAR_CLASS, "md:pr-3.5")}>
           <NotesStudentFilter pending={!data} action={assignments ? ADMIN_ASSIGNMENTS_HREF : ADMIN_DIGGING_HREF} students={students} selectedStudentId={selectedStudentId} query="" remember={data ? kind : undefined} />
           <dl className="flex flex-wrap gap-x-6 gap-y-1 text-ui">
             {metrics.map((label, index) => (
@@ -107,7 +109,6 @@ export function ActivityLayout({ kind, data, children }: {
             <ActivitySection id="admin-digging-done-heading" />
           </>
         )}
-      </div>
-    </div>
+    </PageFrame>
   );
 }

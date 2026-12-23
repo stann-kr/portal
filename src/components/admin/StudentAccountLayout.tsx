@@ -13,7 +13,7 @@ export const ARCHIVE_PLACEMENT = "order-6 mt-5";
 
 export function ArchiveHelp() {
   return (
-    <p className="text-xs leading-[18px] text-muted-foreground">
+    <p className="text-ui text-muted-foreground">
       로그인과 학생 목록·선택지에서 빠집니다. 기록은 남고 언제든 복원할 수 있습니다.
     </p>
   );
@@ -36,7 +36,7 @@ function PendingAccountRow({ label, statusClassName, actionsClassName }: {
 
 export function AccountNotice({ invitation }: { invitation?: boolean }) {
   return (
-    <p className="order-3 mt-2 text-xs leading-[18px] text-muted-foreground">
+    <p className="order-3 mt-2 text-ui text-muted-foreground">
       {invitation === undefined
         ? <><SkeletonText className="w-[6em]" />는 발급 직후 한 번만 보입니다. 다시 발급하면 이전 값은 즉시 만료됩니다.</>
         : invitation

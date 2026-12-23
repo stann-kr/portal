@@ -15,8 +15,8 @@ function CalendarPart({ title, description, children }: { title: string; descrip
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-col gap-0.5">
-        <h3 className="text-body font-medium text-foreground md:text-ui">{title}</h3>
-        <p className="text-ui text-muted-foreground md:text-xs">{description}</p>
+        <h3 className="text-body font-semibold text-foreground md:text-ui">{title}</h3>
+        <p className="text-ui text-muted-foreground">{description}</p>
       </div>
       {children}
     </div>
@@ -78,7 +78,7 @@ export function StudentCalendarSection({
             ) : (
               <CalendarFeedControl studentId={studentId} issuedAt={feedIssuedAt} referenceTime={referenceTime} actionsClassName="mt-1.5" />
             )}
-            <p className="mt-2 text-xs leading-[18px] text-muted-foreground">
+            <p className="mt-2 text-ui text-muted-foreground">
               구독 URL은 발급 직후 한 번만 보입니다. 다시 발급하면 이전 URL은 즉시 만료됩니다.
             </p>
           </div>
