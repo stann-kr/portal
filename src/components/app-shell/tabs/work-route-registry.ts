@@ -37,7 +37,7 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
     preset: oneOf("notes-lessons"), type: oneOf("EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"),
   }),
   route(/^\/dashboard\/admin\/notes\/new$/u, "새 노트 선택", "none", "열람만"),
-  route(/^\/dashboard\/admin\/students\/new$/u, "학생 추가", "form", "명시적 계정 발급; 원문은 저장 안 함"),
+  route(/^\/dashboard\/admin\/students\/new$/u, "수강생 추가", "form", "명시적 계정 발급; 원문은 저장 안 함"),
   route(/^\/dashboard\/admin\/students\/archived$/u, "수강 종료 학생", "none", "열람만"),
   route(/^\/dashboard\/admin\/students\/archived\/[^/]+$/u, "수강 종료 기록", "none", "보관 권한 재확인", { tab: oneOf("notes", "assignments", "digging", "qna") }),
   route(/^\/dashboard\/admin\/students\/[^/]+\/notes\/new$/u, "새 노트", "document", "기존 파생 작성본; 생성은 저장 시", { date, space: oneOf("personal", "group") }),

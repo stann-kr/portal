@@ -25,6 +25,7 @@ import { CreationConflictActions } from "@/components/editor/CreationConflictAct
 import { abandonMediaUpload } from "@/lib/actions/upload";
 import { CollabEditorPending } from "@/components/editor/CollabEditorPending";
 import { isCollabEditorPending } from "@/lib/collab/client/collab-status";
+import { missingFieldsHint } from "@/components/community/ComposerLayout";
 
 const FullEditor = dynamic(
   () => import("@/components/editor/FullEditor").then((m) => ({ default: m.FullEditor })),
@@ -105,6 +106,7 @@ function QnaSlideFormContent({
   const handledThreadIdRef = useRef<string | null>(null);
   const router = useProgressRouter();
   const isFormBusy = isPending || isUploading;
+  const missingHint = !loaded || isFormBusy || isEditorUploading || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록");
   useBusyNavigationGuard(isFormBusy);
 
   useEffect(() => {
@@ -264,6 +266,7 @@ function QnaSlideFormContent({
         />
       </div>
 
+      {missingHint ? <p className="-mb-1 text-ui text-muted-foreground">{missingHint}</p> : null}
       <div className="flex justify-end gap-2 pt-3">
         <Button type="button" variant="outline" size="touch" onClick={onClose} disabled={isFormBusy || isEditorUploading} className="md:h-9 md:rounded-md md:px-3.5 md:text-ui">
           취소

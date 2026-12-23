@@ -47,7 +47,7 @@ function optionClass(current: boolean, touch: boolean) {
   return cn(
     "flex w-full items-center justify-between gap-2 rounded-md px-2 text-left text-foreground outline-none",
     touch ? "h-11 rounded-touch px-3 text-md" : "h-9 text-ui touch:min-h-11",
-    current ? "bg-muted font-medium" : "hover:bg-plate-key data-[highlighted]:bg-plate-hi focus-visible:bg-plate-hi",
+    current ? "bg-muted font-medium data-[highlighted]:bg-plate-key-hi focus-visible:bg-plate-key-hi" : "hover:bg-plate-key data-[highlighted]:bg-plate-hi focus-visible:bg-plate-hi",
   );
 }
 

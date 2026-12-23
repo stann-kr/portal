@@ -12,7 +12,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, POST_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, BOARD_TYPES, ChannelLoading, MIXSET_MEDIA_MODES, type MixsetMediaMode } from "@/components/community/ComposerLayout";
+import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, POST_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, BOARD_TYPES, ChannelLoading, MIXSET_MEDIA_MODES, type MixsetMediaMode, missingFieldsHint } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { Music2, X } from "lucide-react";
@@ -482,6 +482,7 @@ function NewPostFormContent({
           isFormBusy={isFormBusy}
           disabled={isSubmitDisabled}
           pending={isPending || isRedirecting}
+          hint={isSubmitBlocked ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "게시")}
         >
           {isUploading || isEditorUploading ? "업로드 완료 대기…" : isPending || isRedirecting ? "게시 중…" : "게시하기"}
         </ComposerActions>

@@ -308,7 +308,7 @@ export function MixAnalysisWriteForm({
                   value={entry.at}
                   onChange={(event) => updateEntry(entry.key, { at: event.target.value })}
                   disabled={disabled}
-                  className="bg-accent px-2 font-mono font-medium text-accent-foreground placeholder:text-muted-foreground md:h-11 md:rounded-touch md:text-base @min-[900px]:h-8 @min-[900px]:rounded-md @min-[900px]:text-body"
+                  className="bg-accent px-2 font-mono font-medium text-accent-foreground placeholder:text-secondary-foreground md:h-11 md:rounded-touch md:text-base @min-[900px]:h-8 @min-[900px]:rounded-md @min-[900px]:text-body"
                 />
                 <textarea
                   id={`analysis-memo-${entry.key}`}

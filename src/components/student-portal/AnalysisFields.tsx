@@ -148,7 +148,7 @@ export function AnalysisFields({
                         onClick={() => update({ rating: rating === value ? null : value })}
                         className={cn(
                           "flex size-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[900px]:size-9",
-                          filled ? "text-foreground" : "text-faint hover:text-secondary-foreground",
+                          filled ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         <Star className="size-[22px]" fill={filled ? "currentColor" : "none"} strokeWidth={1.6} aria-hidden="true" />
