@@ -32,9 +32,9 @@ export function GuideQuestions({ showStudentNames, canAsk, onAsk, children }: {
         ) : null}
       </div>
       {canAsk ? (
-        <p className="text-ui text-muted-foreground">본문에서 궁금한 부분을 드래그해 고르면 그 위치에 질문을 남길 수 있습니다. 질문은 나와 Stann만 봅니다.</p>
+        <p className="px-3.5 text-ui text-muted-foreground">본문에서 궁금한 부분을 드래그해 고르면 그 위치에 질문을 남길 수 있습니다. 질문은 나와 Stann만 봅니다.</p>
       ) : null}
-      {children ?? <p className="text-ui"><SkeletonText className="w-36" /></p>}
+      {children ?? <p className="px-3.5 text-ui"><SkeletonText className="w-36" /></p>}
     </section>
   );
 }

@@ -326,7 +326,7 @@ export function GuideReader({
         onAsk={() => openQuestion({ pageId: page.id, pageTitle: page.title, blockId: null, quote: page.title })}
       >
         {questions.length === 0 ? (
-          <p className="text-ui text-secondary-foreground">아직 이 페이지에 남긴 질문이 없습니다.</p>
+          <p className="px-3.5 text-ui text-secondary-foreground">아직 이 페이지에 남긴 질문이 없습니다.</p>
         ) : (
           <QuestionList
             questions={[...[...byBlock.values()].flat(), ...pageLevel]}

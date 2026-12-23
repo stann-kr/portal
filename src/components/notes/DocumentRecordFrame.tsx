@@ -4,22 +4,23 @@
  */
 import { LayoutLink } from "@/components/ui/layout-link";
 import { GuideTrashButtons } from "@/components/guide/GuideTrashButtons";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronLeft, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronDown, Trash2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const RECORD_PAGES = {
-  "post-history": { width: "history", title: "변경 이력", back: "게시물로 돌아가기", description: "과거 버전을 복원해도 기존 기록은 유지되고 새 현재 버전이 추가됩니다." },
-  "qna-history": { width: "history", title: "변경 이력", back: "질문으로 돌아가기", description: "질문 생성, 답변 추가, 상태 변경과 휴지통 작업을 발생 순서대로 보존합니다. 고친 글은 처음 올린 글과 고친 본문을 모두 남깁니다." },
-  "note-history": { width: "history", title: "변경 이력", back: "노트로 돌아가기", description: "과거 버전을 복원하면 기존 기록을 덮어쓰지 않고 새 현재 버전이 추가됩니다." },
-  "guide-history": { width: "history", title: "변경 이력", back: "페이지로 돌아가기", description: "고치기 전 판을 10분에 한 번 남깁니다. 이전 판으로 되돌려도 지금 판은 이력에 남습니다." },
-  "post-trash": { width: "trash", title: "게시물 휴지통", back: "커뮤니티로 돌아가기", description: "삭제한 게시물과 댓글은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
-  "qna-trash": { width: "trash", title: "1:1 질문 휴지통", back: "1:1 질문 목록으로 돌아가기", description: "삭제한 스레드와 답변은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
-  "guide-trash": { width: "trash", title: "가이드 휴지통", back: "가이드로 돌아가기", description: "삭제한 가이드 페이지는 되살릴 때까지 학생에게 보이지 않습니다. 되살리면 질문 위치와 학생 열람 설정이 다시 이어집니다." },
-  "note-trash": { width: "trash", title: "노트 휴지통", back: "이전 작업으로 돌아가기", description: "삭제한 노트는 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
-  drafts: { width: "trash", title: "이전 초안 보관함", back: "홈으로 돌아가기", description: null },
+  "post-history": { width: "history", title: "변경 이력", place: "게시물", back: "게시물로 돌아가기", description: "과거 버전을 복원해도 기존 기록은 유지되고 새 현재 버전이 추가됩니다." },
+  "qna-history": { width: "history", title: "변경 이력", place: "질문", back: "질문으로 돌아가기", description: "질문 생성, 답변 추가, 상태 변경과 휴지통 작업을 발생 순서대로 보존합니다. 고친 글은 처음 올린 글과 고친 본문을 모두 남깁니다." },
+  "note-history": { width: "history", title: "변경 이력", place: "노트", back: "노트로 돌아가기", description: "과거 버전을 복원하면 기존 기록을 덮어쓰지 않고 새 현재 버전이 추가됩니다." },
+  "guide-history": { width: "history", title: "변경 이력", place: "가이드", back: "페이지로 돌아가기", description: "고치기 전 판을 10분에 한 번 남깁니다. 이전 판으로 되돌려도 지금 판은 이력에 남습니다." },
+  "post-trash": { width: "trash", title: "게시물 휴지통", place: "커뮤니티", back: "커뮤니티로 돌아가기", description: "삭제한 게시물과 댓글은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  "qna-trash": { width: "trash", title: "1:1 질문 휴지통", place: "1:1 질문", back: "1:1 질문 목록으로 돌아가기", description: "삭제한 스레드와 답변은 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  "guide-trash": { width: "trash", title: "가이드 휴지통", place: "가이드", back: "가이드로 돌아가기", description: "삭제한 가이드 페이지는 되살릴 때까지 학생에게 보이지 않습니다. 되살리면 질문 위치와 학생 열람 설정이 다시 이어집니다." },
+  "note-trash": { width: "trash", title: "노트 휴지통", place: "노트", back: "이전 작업으로 돌아가기", description: "삭제한 노트는 30일 동안 보존되며, 만료 뒤에는 Stann만 영구 삭제할 수 있습니다." },
+  drafts: { width: "trash", title: "이전 초안 보관함", place: "홈", back: "홈으로 돌아가기", description: null },
 } as const;
 
 export type RecordKind = keyof typeof RECORD_PAGES;
@@ -37,7 +38,7 @@ export const DRAFT_HEADINGS = { local: "이 기기에 남은 초안", server: "�
 
 export function DraftSection({ heading, children }: { heading: string; children?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3" aria-label={heading}>
+    <section className="flex flex-col" aria-label={heading}>
       <h2 className="band text-ui font-semibold tracking-[0.02em] text-foreground">{heading}</h2>
       {children ?? <DraftMessage><SkeletonText /></DraftMessage>}
     </section>
@@ -45,7 +46,7 @@ export function DraftSection({ heading, children }: { heading: string; children?
 }
 
 export function DraftMessage({ children }: { children: ReactNode }) {
-  return <p className="px-3.5 text-ui text-secondary-foreground">{children}</p>;
+  return <p className="px-3.5 py-3 text-ui text-secondary-foreground">{children}</p>;
 }
 
 /** 이력 행 오른쪽 위 칸(복원 버튼·상태). 복원 버튼은 확인 영역이 행 전체 폭에 열리도록 이 칸에 직접 놓인다. */
@@ -58,7 +59,7 @@ export const RESTORE_CONFIRM_CLASS =
 
 /**
  * 돌아가기·제목·설명과 목록. 돌아가기 링크도 머리말(`<header>`) 안에 둔다.
- * history 760px, trash 880px 열(넓은 화면 위 40·아래 80, 좁은 화면 좌우 20).
+ * history는 문서 폭(doc), trash는 목록 폭(list)이다.
  */
 export function RecordPageFrame({
   kind, backHref, title, subtitle, description, children,
@@ -71,39 +72,25 @@ export function RecordPageFrame({
   children: ReactNode;
 }) {
   const page = RECORD_PAGES[kind];
-  const { width } = page;
+  const history = page.width === "history";
   const details = description ?? page.description;
+  const heading = title ?? page.title;
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-7 px-5 pb-10 pt-6 md:box-content md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10",
-        width === "history" ? "max-w-[760px]" : "max-w-[880px]",
-        "md:mx-auto",
-      )}
-    >
-      {/* 좁은 화면 위쪽 막대의 뒤로도 같은 복귀 주소로(주소 기본값은 목록 첫 화면이라 고른 탭·검색을 잃었다). */}
-      {backHref ? <MobileTopBar back={{ href: backHref, label: page.back }} /> : null}
-      {/* 좁은 화면은 위쪽 막대의 뒤로만 둔다(같은 행동 두 번 반복 금지, 다른 모바일 상세와 같다). */}
-      <header className="flex flex-col gap-7">
-        <LayoutLink
-          href={backHref}
-          className="-ml-1 hidden h-11 items-center gap-1.5 self-start md:inline-flex rounded-md pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:h-8"
-        >
-          <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-          {page.back}
-        </LayoutLink>
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-mobile-title font-semibold md:text-display tracking-display text-foreground">{title ?? page.title}</h1>
-          {subtitle ? <p className="text-body text-secondary-foreground">{subtitle}</p> : null}
-          {details ? (
-            <p className={width === "history" ? "mt-1 text-ui text-muted-foreground" : "text-body text-secondary-foreground"}>
-              {details}
-            </p>
-          ) : null}
-        </div>
-      </header>
+    <PageFrame width={history ? "doc" : "list"} back>
+      {/* 좁은 화면은 위쪽 막대가 제목과 뒤로를 맡는다. 뒤로도 같은 복귀 주소로 둔다(주소 기본값은 목록 첫 화면이라 고른 탭·검색을 잃었다). */}
+      <MobileTopBar title={heading} back={backHref ? { href: backHref, label: page.back } : undefined} />
+      <PageHeader
+        title={heading}
+        back={<BackLink href={backHref}>{page.place}</BackLink>}
+        description={subtitle || details ? (
+          <>
+            {subtitle ? <p>{subtitle}</p> : null}
+            {details ? <p className={history ? "mt-1 text-ui text-muted-foreground" : undefined}>{details}</p> : null}
+          </>
+        ) : undefined}
+      />
       {children}
-    </div>
+    </PageFrame>
   );
 }
 
@@ -204,7 +191,7 @@ export function TrashRecordItem({
 }) {
   const label = (
     <>
-      <span className="break-words text-md font-medium text-foreground">{title} <span aria-hidden="true" className="text-muted-foreground group-hover:text-foreground">→</span></span>
+      <span className="line-clamp-2 break-words text-md font-medium text-foreground">{title} <span aria-hidden="true" className="text-muted-foreground group-hover:text-foreground">→</span></span>
       <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {meta}
         {badge ? (
@@ -214,8 +201,9 @@ export function TrashRecordItem({
     </>
   );
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3.5 py-4">
-      <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
+    // 조작은 폭과 제목 길이에 관계없이 오른쪽 같은 자리다. 영구 삭제 확인이 열려 폭이 모자랄 때만 다음 줄로 내려간다.
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-3.5 py-3">
+      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
         {href || pendingLink ? (
           <LayoutLink
             href={href}
@@ -234,11 +222,11 @@ export function TrashRecordItem({
 /** 비어 있는 기록(States 보드 빈 화면). */
 export function RecordEmpty({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 bg-panel px-6 py-10 md:px-8 md:py-12">
+    <div className="flex flex-col items-start gap-3 bg-panel px-3.5 py-8 md:py-10">
       <span className="flex size-9 items-center justify-center bg-muted text-muted-foreground">
         <Icon className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
       </span>
-      <p className="max-w-[300px] text-body text-secondary-foreground">{children}</p>
+      <p className="max-w-[44ch] text-body text-secondary-foreground">{children}</p>
     </div>
   );
 }
@@ -252,7 +240,7 @@ export function RecordLoading({ kind, chooseStudent }: { kind: RecordKind; choos
   return (
     <RecordPageFrame kind={kind} subtitle={history ? <SkeletonText className="w-60" /> : undefined}>
       {kind === "note-trash" && chooseStudent ? <NoteTrashChoice /> : kind === "drafts" ? (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-5 md:gap-7">
           <DraftIntroduction />
           {Object.values(DRAFT_HEADINGS).map((heading) => <DraftSection key={heading} heading={heading} />)}
         </div>
