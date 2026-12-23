@@ -53,9 +53,8 @@ export function BackLink({ href, children, busy = false, className }: {
       href={href}
       aria-disabled={busy || undefined}
       tabIndex={busy ? -1 : undefined}
-      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        if (busy) event.preventDefault();
-      }}
+      // server component에서도 쓰므로 막을 때만 함수를 넘긴다(함수는 client 경계를 넘지 못한다).
+      onClick={busy ? (event: MouseEvent<HTMLAnchorElement>) => event.preventDefault() : undefined}
       className={cn(
         "-ml-1 hidden h-11 items-center gap-1 self-start pl-0.5 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex md:fine-hover:h-8",
         busy && "pointer-events-none opacity-50",
