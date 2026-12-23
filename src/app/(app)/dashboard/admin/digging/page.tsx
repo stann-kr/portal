@@ -49,7 +49,7 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
       <Link href={href} className={cn(DIGGING_ROW, "pr-[120px]")}>
         <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{dayLabel}</span>
         <span className="truncate text-ui text-secondary-foreground max-md:shrink-0 max-md:max-w-[45%] md:order-first md:w-32 md:shrink-0">{studentLabel}</span>
-        <span className="label-ko min-w-0 flex-1 truncate text-muted-foreground md:w-40 md:flex-none">{counts(day)}</span>
+        <span className="label-ko min-w-0 flex-1 truncate text-muted-foreground max-md:-ml-1.5 max-md:before:mr-1.5 max-md:before:content-['·'] md:w-40 md:flex-none">{counts(day)}</span>
         <span className={cn(
           "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground max-md:basis-full md:w-28",
           // 좁은 화면의 "피드백 전" 구역은 띠가 이미 상태를 말한다.

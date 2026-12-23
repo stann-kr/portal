@@ -41,7 +41,7 @@ export function LessonsHeader({ scheduleHref, id = "lessons-heading" }: { schedu
   );
 }
 
-export const LESSON_LINE = "flex h-12 items-center gap-3 md:h-11 md:gap-3.5";
+export const LESSON_LINE = "flex h-14 items-center gap-3 md:h-11 md:gap-3.5";
 
 export const LESSON_DATE = "min-w-35 shrink-0 font-mono text-ui md:min-w-40";
 

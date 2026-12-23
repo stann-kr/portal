@@ -14,11 +14,11 @@ export function ErrorText({ className, children, ...props }: ComponentPropsWitho
 }
 
 const ERROR_BOX_CLASS =
-  "before:mt-0.5 before:flex before:size-4 before:shrink-0 before:items-center before:justify-center before:bg-destructive before:text-[11px] before:font-semibold before:leading-none before:text-destructive-foreground before:content-['!'_/_'']";
+  "before:mt-0.5 before:flex before:size-4 before:shrink-0 before:items-center before:justify-center before:bg-destructive before:text-xs before:font-semibold before:leading-none before:text-destructive-foreground before:content-['!'_/_'']";
 
 /**
  * 비어 있을 때도 DOM에 남아야 하는 오류 줄(role="alert" 자리)에 붙이는 ! 네모. 글자 앞 가상 요소라 읽기 프로그램에는
  * 읽히지 않는다(content의 대체 글이 빈 값).
  */
 export const ERROR_MARK_CLASS =
-  "text-destructive before:mr-2 before:inline-flex before:size-4 before:translate-y-[3px] before:items-start before:justify-center before:bg-destructive before:text-[11px] before:font-semibold before:leading-4 before:text-destructive-foreground before:content-['!'_/_'']";
+  "text-destructive before:mr-2 before:inline-flex before:size-4 before:translate-y-[3px] before:items-start before:justify-center before:bg-destructive before:text-xs before:font-semibold before:leading-4 before:text-destructive-foreground before:content-['!'_/_'']";

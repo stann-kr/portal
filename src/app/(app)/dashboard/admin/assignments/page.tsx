@@ -99,7 +99,7 @@ export default async function AdminAssignmentsPage({
                   <Link href={buildAssignmentQueueHref(submission.id, returnTo, submission.studentId)} className={ROW_CLASS}>
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
-                    <span className="label-ko shrink-0 text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
+                    <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:-ml-1.5 @max-[680px]:before:mr-1.5 @max-[680px]:before:content-['·']">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
                     <span className="shrink-0 text-ui font-medium text-foreground @max-[680px]:sr-only">제출 보고 피드백 <span aria-hidden="true">→</span></span>
                   </Link>
                 </li>
@@ -144,7 +144,7 @@ export default async function AdminAssignmentsPage({
                   >
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
-                    <span className="label-ko shrink-0 text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
+                    <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:-ml-1.5 @max-[680px]:before:mr-1.5 @max-[680px]:before:content-['·']">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
                   </Link>
                 </li>
               );

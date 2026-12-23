@@ -252,7 +252,7 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
             className="flex min-w-0 flex-1 flex-col rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-[220px] md:flex-none md:gap-0.5"
           >
             <span className="truncate text-ui font-medium">{track.title}</span>
-            <span className="truncate font-mono text-[11px] text-muted-foreground md:hidden">
+            <span className="truncate font-mono text-xs text-muted-foreground md:hidden">
               {formatTimeMarker(position)} / {durationText}
             </span>
             <span className="hidden truncate text-xs text-muted-foreground md:block">
@@ -260,9 +260,9 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
             </span>
           </Link>
           <div className="hidden min-w-0 flex-1 items-center gap-2.5 md:flex">
-            <span className="font-mono text-[11px] text-secondary-foreground">{formatTimeMarker(position)}</span>
+            <span className="font-mono text-xs text-secondary-foreground">{formatTimeMarker(position)}</span>
             <SeekBar position={position} duration={duration} onSeek={seekTo} />
-            <span className="font-mono text-[11px] text-secondary-foreground">{durationText}</span>
+            <span className="font-mono text-xs text-secondary-foreground">{durationText}</span>
           </div>
           {track.kind === "youtube" && state.videoCollapsed ? (
             <button

@@ -26,7 +26,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         className={cn(
           // 높이 36, 좁은 화면 44 · 16px(확대 방지).
-          "flex h-11 w-full px-3 py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium md:h-9 md:text-sm touch:min-h-11",
+          "flex h-11 w-full px-3 py-1 text-base file:border-0 file:bg-transparent file:text-body file:font-medium md:h-9 md:text-body touch:min-h-11",
           FIELD_SURFACE_CLASS,
           className,
         )}

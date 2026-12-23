@@ -92,7 +92,7 @@ export default async function RootLayout({
         <a
           href="#main-content"
           style={{ zIndex: "var(--z-toast)" }}
-          className="sr-only fixed left-3 top-3 bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only"
+          className="sr-only fixed left-3 top-3 bg-primary px-3 py-2 text-body font-semibold text-primary-foreground focus:not-sr-only"
         >
           본문으로 건너뛰기
         </a>

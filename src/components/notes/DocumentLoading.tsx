@@ -71,7 +71,7 @@ export function NoteLoading({ admin, creating }: { admin: boolean; creating: boo
   const { toolsFolded } = usePanelPreferences();
   const tools = admin && !toolsFolded ? (
     <aside className={`hidden flex-col gap-5 bg-panel p-4 xl:flex ${LESSON_PANEL_WIDTH}`}>
-      <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold"><Lock className="size-3.5" />수업 도구</h2>
+      <h2 className="inline-flex items-center gap-1.5 text-body font-semibold"><Lock className="size-3.5" />수업 도구</h2>
       <SkeletonLines />
     </aside>
   ) : null;

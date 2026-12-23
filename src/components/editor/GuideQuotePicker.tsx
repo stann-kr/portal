@@ -139,7 +139,7 @@ export function GuideQuotePicker({
           ) : (
             <span className="w-3 md:hidden" aria-hidden="true" />
           )}
-          <DialogTitle className="truncate pr-0 text-md font-semibold md:text-[15px]">
+          <DialogTitle className="truncate pr-0 text-md font-semibold">
             {showBody && page?.kind === "ready" ? <span className="md:hidden">{page.value.title}</span> : null}
             <span className={cn(showBody && page?.kind === "ready" && "max-md:hidden")}>가이드 인용</span>
           </DialogTitle>
@@ -199,7 +199,7 @@ export function GuideQuotePicker({
             </div>
           ) : page?.kind === "ready" ? (
             <div ref={contentRef} className="[&_a]:pointer-events-none">
-              <RichTextContent html={page.value.contentHtml} className="text-sm leading-6 md:text-sm md:leading-6" />
+              <RichTextContent html={page.value.contentHtml} className="text-body leading-6" />
             </div>
           ) : (
             <p className="max-md:hidden text-ui text-muted-foreground">왼쪽에서 페이지를 고르세요.</p>

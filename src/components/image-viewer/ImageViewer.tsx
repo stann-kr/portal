@@ -88,7 +88,7 @@ export function ImageViewer({ images, index, onIndexChange, returnFocus }: Image
           className="image-viewer portal-fade fixed inset-0 z-50 flex flex-col text-white outline-none"
         >
           <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 pl-4 pr-1 md:h-14 md:pl-5 md:pr-2">
-            <DialogPrimitive.Title className="min-w-0 truncate text-[13px] font-normal text-[var(--image-viewer-caption)]">
+            <DialogPrimitive.Title className="min-w-0 truncate text-ui font-normal text-[var(--image-viewer-caption)]">
               {/* 휴대폰은 번호만 보이고 이미지 이름은 화면 읽기 프로그램에만 준다. */}
               <span className="sr-only md:not-sr-only">{label}{total > 1 ? " · " : ""}</span>
               {total > 1 ? `${current + 1} / ${total}` : null}

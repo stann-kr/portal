@@ -300,6 +300,28 @@ for (const file of fieldSurfaceFiles) {
   });
 }
 
+// 본문 틀·글자 단계(2026-12-23): 화면 여백과 제목은 ui/page-frame.tsx(PageFrame·PageHeader·BackLink)만 정의한다.
+// 복사본 약 30개에서 제목 높이·크기와 돌아가기 모양이 갈라졌다. 글자 크기는 globals.css 단계만 쓰고(배지 숫자 11px 예외),
+// Tailwind 기본 text-sm(14/20)은 text-body(14/22)와 줄높이가 달라 쓰지 않는다.
+{
+  const pageGutter = "md:px-[clamp(20px,4.5vw,64px)]";
+  const gutterOwners = new Set(["src/components/ui/page-frame.tsx", "src/components/guide/GuideShell.tsx"]);
+  // 공개 소개 화면과 노트 문서 제목은 앱 글자 단계 밖의 큰 글자를 쓴다.
+  const textSizeExceptions = new Set(["src/app/lesson/page.tsx", "src/components/notes/NoteDocumentChrome.tsx"]);
+  for (const file of tsxFiles) {
+    const path = repoPath(file);
+    if (/\.test\.tsx$|^src\/test\//u.test(path)) continue;
+    const text = await readFile(file, "utf8");
+    if (!gutterOwners.has(path) && text.includes(pageGutter)) {
+      failures.push(`${path}:${findLine(text, text.indexOf(pageGutter))} page gutter rewritten; use PageFrame (ui/page-frame.tsx)`);
+    }
+    if (textSizeExceptions.has(path)) continue;
+    for (const match of text.matchAll(/(?<![\w-])text-(?:sm|\[(?!11px)[\d.]+(?:px|rem)\])(?![\w-])/gu)) {
+      failures.push(`${path}:${findLine(text, match.index ?? 0)} text size outside the type scale: ${match[0]}`);
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error("UI contract check: FAIL");
   for (const failure of failures) console.error(`- ${failure}`);

@@ -213,7 +213,7 @@ export default async function NotePage({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.8} aria-hidden="true" />
             <div className="flex flex-col gap-1">
-              <h2 id="note-trash-state" className="text-sm font-semibold leading-5 text-foreground">휴지통에 있는 노트입니다</h2>
+              <h2 id="note-trash-state" className="text-body font-semibold leading-5 text-foreground">휴지통에 있는 노트입니다</h2>
               <p className="text-ui text-secondary-foreground">
                 {formatTrashTime(note.deletedAt, now)}에 삭제되었습니다. 복원 가능 기한은{" "}
                 {formatTrashDeadline(purgeEligibleAt, now)}까지이며, 휴지통에서는 편집할 수 없습니다.

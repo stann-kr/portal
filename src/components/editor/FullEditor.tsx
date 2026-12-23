@@ -1091,7 +1091,7 @@ export function FullEditor({
           disabled={disabled}
           aria-label={`${ariaLabel} 마크다운`}
           className={cn(
-            "w-full flex-1 resize-none bg-background font-mono text-sm leading-relaxed text-foreground focus:outline-none",
+            "w-full flex-1 resize-none bg-background font-mono text-body leading-relaxed text-foreground focus:outline-none",
             isPage ? "py-1" : isBare ? contentClassName : "px-3.5 py-3 md:px-4 md:py-3.5",
           )}
           style={minHeight ? { minHeight } : undefined}

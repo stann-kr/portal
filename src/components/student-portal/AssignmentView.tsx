@@ -380,7 +380,7 @@ function TaskRow({
       title={(
         <>
           <span className={cn("line-clamp-2 break-words text-md font-medium md:text-body", closed && "text-muted-foreground")}>{task.title}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-pretty text-xs text-muted-foreground">
             <StatusDot tone={TASK_STATUS_TONE[status]} label={ASSIGNMENT_TASK_STATUS_LABELS[status]} />
             {" · "}
             <span className="font-mono">{meta}</span>
