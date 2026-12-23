@@ -25,6 +25,7 @@ export type AdminOpenTaskRow = {
   studentId: string;
   studentLabel: string;
   title: string;
+  /** 마감 날짜("12.22 (화)"). 없으면 null. */
   dueLabel: string | null;
   status: { tone: PortalStatusTone; label: string };
   /** 정기 과제 회차면 삭제 확인 문구가 달라진다. */
@@ -65,7 +66,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                 <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>
                 <span className="truncate text-ui text-secondary-foreground @max-[680px]:basis-full @min-[680px]:order-first @min-[680px]:w-32 @min-[680px]:shrink-0">{task.studentLabel}</span>
                 {/* 좁은 화면 셋째 줄: 상태 · 마감. 이름 길이와 무관하게 둘은 늘 한 줄에 있다. */}
-                {task.dueLabel ? <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:order-last @min-[680px]:w-26">{task.dueLabel}</span> : null}
+                {task.dueLabel ? <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:order-last @min-[680px]:w-26">{task.dueLabel}<span className="@max-[680px]:hidden"> 마감</span></span> : null}
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground @min-[680px]:w-24">
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[task.status.tone])} />
                   {task.status.label}

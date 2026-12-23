@@ -288,8 +288,8 @@ export function StudentManagementSection({
                               href={buildAdminStudentDetailHref(student.id, "overview")}
                               className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
-                              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                <span className="min-w-0 flex-auto break-words text-md font-medium">{studentName(student)}</span>
+                              <span className="flex min-w-0 items-baseline gap-2">
+                                <span className="min-w-0 flex-1 truncate text-md font-medium">{studentName(student)}</span>
                                 <span className="shrink-0 text-xs text-muted-foreground">
                                   다음 레슨 <span className="font-mono tabular-nums text-foreground">{nextLessonLabel(student)}</span>
                                 </span>

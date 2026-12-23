@@ -120,7 +120,7 @@ export default async function AdminAssignmentsPage({
               studentId: task.studentId,
               studentLabel: label(task.studentId),
               title: task.title,
-              dueLabel: task.dueAt ? `${formatKstDot(task.dueAt, { weekday: true, referenceTime })} 마감` : null,
+              dueLabel: task.dueAt ? formatKstDot(task.dueAt, { weekday: true, referenceTime }) : null,
               status: openTaskStatus(task.dueAt, referenceTime),
               recurring: task.recurrenceId !== null,
               href: `${buildAdminStudentDetailHref(task.studentId, "assignments")}#${assignmentTaskAnchorId(task.id)}`,

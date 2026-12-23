@@ -134,13 +134,22 @@ function WorkTag({ children }: { children: ReactNode }) {
 }
 
 /** 처리할 일 한 줄의 글자: 종류는 넓은 화면에서 첫 열, 좁은 화면에서 둘째 줄 앞에 온다. */
-function WorkText({ kind, name, children }: { kind: string; name: string; children: ReactNode }) {
+function WorkText({ kind, name, tail, children }: {
+  kind: string;
+  name: string;
+  /** 내용이 길어 잘려도 남는 값(질문이 기다린 시간). */
+  tail?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
       <span className="hidden md:inline-flex"><WorkTag>{kind}</WorkTag></span>
       <span className={WORK_TEXT_CLASS}>
         <span className={WORK_NAME_CLASS}>{name}</span>
-        <span className={WORK_META_CLASS}><span className="md:hidden">{kind} · </span>{children}</span>
+        <span className={cn(WORK_META_CLASS, "flex")}>
+          <span className="min-w-0 truncate"><span className="md:hidden">{kind} · </span>{children}</span>
+          {tail}
+        </span>
       </span>
     </>
   );
@@ -435,8 +444,8 @@ export function AdminWorkQueueSection({
         const waiting = formatWaiting(thread.updatedAt ?? thread.createdAt, referenceTime);
         return (
           <li key={item.id} className={WORK_ROW_CLASS}>
-            <WorkText kind="질문" name={name}>
-              “{thread.title}”{waiting ? <span className="text-warning"> · {waiting} 대기</span> : null}
+            <WorkText kind="질문" name={name} tail={waiting ? <span className="shrink-0 whitespace-pre text-warning"> · {waiting} 대기</span> : null}>
+              “{thread.title}”
             </WorkText>
             <Link href={buildQnaQueueHref(thread.id, WORK_QUEUE_PATH)} aria-label={`${name} 질문 “${thread.title}” 답하기`} className={WORK_ACTION_CLASS}>
               답하기

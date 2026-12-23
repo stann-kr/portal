@@ -84,15 +84,15 @@ export function MemoLayout({ date, today, data }: {
   const count = <SkeletonText className="w-[1ch]" />;
   return (
     <div className="@container flex flex-col gap-5 md:gap-7">
-      <div className={cn(LIST_FILTER_BAR_CLASS, "gap-x-1")}>
-        <p className="inline-flex min-w-0 flex-wrap items-center text-ui text-secondary-foreground max-md:max-w-32 max-md:text-xs">
+      <div className={cn(LIST_FILTER_BAR_CLASS, "max-md:flex-nowrap max-md:gap-1")}>
+        <p className="inline-flex min-w-0 flex-wrap items-center text-ui text-secondary-foreground max-md:text-xs">
           {/* 오늘이면 빨간 램프(빨강은 오늘·지금·현재 위치에만). */}
           {date === today ? <span aria-hidden="true" className="mr-2 size-2 shrink-0 bg-highlight" /> : null}
           <span className="font-medium text-foreground">{formatMemoDate(date)}</span>
           {date === today ? "\u00a0· 오늘" : null}
-          <span className="tabular-nums text-muted-foreground"><span className="max-md:hidden">&nbsp;· </span>레슨 {data?.lessonCount ?? count}명 · 메모 {data?.dayCount ?? count}</span>
+          <span className="tabular-nums text-muted-foreground"><span className="max-md:hidden">&nbsp;· </span>레슨 {data?.lessonCount ?? count}명<span className="max-md:hidden"> · 메모 {data?.dayCount ?? count}</span></span>
         </p>
-        <div className="ml-auto flex items-center md:gap-1 md:touch:gap-2">
+        <div className="ml-auto flex shrink-0 items-center md:gap-1 md:touch:gap-2">
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, -1) })} aria-label="전날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
             <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </LayoutLink>
@@ -105,7 +105,7 @@ export function MemoLayout({ date, today, data }: {
               onChange={(event) => {
                 if (dayNumberFromKey(event.target.value) !== null) data?.onDate(event.target.value);
               }}
-              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:px-1.5 touch:text-base")}
+              className={cn(FIELD_SURFACE_CLASS, "h-9 px-2 text-ui tabular-nums touch:h-11 touch:text-base max-md:w-[132px] max-md:px-1.5")}
             />
           </label>
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, 1) })} aria-label="다음 날" className={buttonClassName({ variant: "ghost", size: "icon" })}>
