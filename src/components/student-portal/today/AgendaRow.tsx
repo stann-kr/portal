@@ -36,9 +36,9 @@ export function UpcomingGroup({ headingId, title, children }: {
 export function AgendaPlaceholder({ variant }: { variant: keyof typeof ROW_VARIANT_CLASS }) {
   const row = (
     <li className={agendaRowClass(variant)}>
-      <span className="flex w-10 shrink-0 flex-col gap-0.5 md:w-11">
-        <span className="text-xs leading-[22px] md:leading-normal"><SkeletonText className="w-9" /></span>
-        <span className="text-[11px] leading-4 md:hidden"><SkeletonText className="w-6" /></span>
+      <span className="flex w-12 shrink-0 flex-col gap-0.5 md:w-11">
+        <span className="text-xs leading-[22px] md:leading-4"><SkeletonText className="w-9" /></span>
+        <span className="text-xs md:hidden"><SkeletonText className="w-6" /></span>
       </span>
       <SkeletonText className="w-1/2" />
     </li>
@@ -70,16 +70,16 @@ export function AgendaRow({
   const className = agendaRowClass(variant);
   const content = (
     <>
-      <span className="flex w-10 shrink-0 flex-col gap-0.5 md:w-11">
-        <span className="font-mono text-xs leading-[22px] tabular-nums text-muted-foreground md:leading-normal">{when}</span>
-        <span className="truncate text-[11px] leading-4 text-muted-foreground md:hidden">{kind}</span>
+      <span className="flex w-12 shrink-0 flex-col gap-0.5 md:w-11">
+        <span className="font-mono text-xs leading-[22px] md:leading-4 tabular-nums text-muted-foreground">{when}</span>
+        <span className="truncate text-xs text-muted-foreground md:hidden">{kind}</span>
       </span>
       <span
         className="mt-2 size-1.5 shrink-0 md:mt-0"
         style={{ backgroundColor: getUnifiedItemColor(item) }}
         aria-hidden="true"
       />
-      <span className={cn("line-clamp-2 min-w-0 flex-1 md:line-clamp-none md:truncate", variant === "today" ? "text-md leading-[22px] md:text-body md:leading-normal" : "text-body leading-[22px] md:leading-normal")}>{title}</span>
+      <span className={cn("line-clamp-2 min-w-0 flex-1 md:line-clamp-none md:truncate", variant === "today" ? "text-md md:text-body" : "text-body")}>{title}</span>
       <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground md:inline">{kind}</span>
     </>
   );

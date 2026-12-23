@@ -136,7 +136,7 @@ export function CamelotPicker({
           "flex w-full items-center text-left disabled:opacity-50",
           variant === "table"
             ? "h-11 px-1 font-mono text-ui hover:bg-plate-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            : cn(FIELD_SURFACE_CLASS, "h-11 rounded-touch px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"),
+            : cn(FIELD_SURFACE_CLASS, "h-11 rounded-touch px-3 font-mono text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-body"),
         )}
       >
         {value || <span className="font-sans text-muted-foreground">키 선택</span>}

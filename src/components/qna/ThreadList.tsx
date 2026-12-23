@@ -119,7 +119,7 @@ export function ThreadList({
       className={cn(
         "flex",
         isTabs
-          ? "scroll-row -mx-5 gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:overflow-visible md:px-0 md:text-ui"
+          ? "scroll-row -mx-5 gap-0.5 px-5 text-body md:mx-0 md:overflow-visible md:px-0 md:text-ui"
           : "flex-wrap gap-1 touch:gap-2",
       )}
     >
@@ -202,7 +202,7 @@ export function ThreadList({
   return (
     <div className="flex flex-col">
       {isTabs ? (
-        <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
           {statusFilter}
           {studentSelect ? (
             <div className="flex min-w-0 flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3">
@@ -226,7 +226,7 @@ export function ThreadList({
 
       {!pending && filteredThreads.length === 0 ? (
         <EmptyState
-          className="mt-4 md:mt-6"
+          className={isTabs ? "mt-5 md:mt-7" : "mt-4"}
           icon={<MessageCircle className="size-4" strokeWidth={1.6} aria-hidden="true" />}
           title={query
             ? "검색 조건에 맞는 대화가 없습니다"
@@ -244,7 +244,7 @@ export function ThreadList({
                 : "궁금한 점을 Stann에게 질문해 보세요."}
         />
       ) : (
-        <ul className={cn("rows-alt flex flex-col", isTabs ? "mt-4 md:mt-6" : "mt-4")}>
+        <ul className={cn("rows-alt flex flex-col", isTabs ? "mt-5 md:mt-7" : "mt-4")}>
           {pending ? (
             <SkeletonRows className={threadRowClass(isAdmin || Boolean(query))} count={5}>
               <span className="flex min-w-0 flex-col gap-0.5 md:flex-1">
@@ -267,7 +267,7 @@ export function ThreadList({
                   className={threadRowClass(twoLine)}
                 >
                   <span className="flex min-w-0 flex-col gap-0.5 md:order-1 md:flex-1">
-                    <span className="text-md md:truncate md:text-body">{thread.title}</span>
+                    <span className="break-words text-md max-md:line-clamp-2 md:truncate md:text-body">{thread.title}</span>
                     {thread.searchPreview ? (
                       <span className="line-clamp-2 text-ui text-secondary-foreground md:text-xs">{thread.searchPreview}</span>
                     ) : null}
@@ -277,10 +277,12 @@ export function ThreadList({
                       </span>
                     ) : null}
                   </span>
-                  <span className="flex items-center gap-2.5 text-ui md:contents">
-                    <QnaStatusLabel status={thread.status} className="shrink-0 md:order-3 md:min-w-[3.875rem]" />
-                    {isAdmin ? <span className="text-xs text-muted-foreground md:hidden">{student} /</span> : null}
-                    <span className={cn("font-mono text-xs text-muted-foreground md:order-2 md:w-16 md:shrink-0", isAdmin && "md:hidden")}>{date}</span>
+                  {/* 좁은 화면 메타는 다른 목록처럼 " · "로 잇는다. */}
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:contents">
+                    <QnaStatusLabel status={thread.status} className="shrink-0 max-md:text-xs md:order-3 md:min-w-[3.875rem]" />
+                    {isAdmin ? <><span aria-hidden="true" className="md:hidden">·</span><span className="min-w-0 truncate md:hidden">{student}</span></> : null}
+                    <span aria-hidden="true" className="md:hidden">·</span>
+                    <span className={cn("shrink-0 font-mono md:order-2 md:w-16", isAdmin && "md:hidden")}>{date}</span>
                   </span>
                 </Link>
               </li>

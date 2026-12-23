@@ -13,7 +13,6 @@ import { markMyMentionRead } from "@/lib/actions/mentions";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import { formatKstDot } from "@/lib/kst-format";
 import { mentionHref } from "@/lib/mentions";
-import { cn } from "@/lib/utils";
 
 export function MentionCards({ mentions }: { mentions: MentionInboxItem[] }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -34,7 +33,7 @@ export function MentionCards({ mentions }: { mentions: MentionInboxItem[] }) {
           <section
             key={mention.id}
             aria-label={`${mention.authorName}님의 멘션`}
-            className="flex flex-col gap-2.5 bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
+            className="flex flex-col gap-2.5 bg-panel px-3.5 py-3.5 md:flex-row md:items-center md:gap-4"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:gap-1.5">
               <p className="label-ko text-muted-foreground">
@@ -52,7 +51,7 @@ export function MentionCards({ mentions }: { mentions: MentionInboxItem[] }) {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-touch px-4 text-body md:h-9 md:rounded-md"
+                className="max-md:h-11"
                 onClick={() => markRead(mention.id)}
               >
                 확인<span className="sr-only">: {mention.authorName}님의 멘션</span>
@@ -60,7 +59,7 @@ export function MentionCards({ mentions }: { mentions: MentionInboxItem[] }) {
               <Link
                 href={mentionHref(mention)}
                 onClick={() => markRead(mention.id)}
-                className={cn(buttonClassName(), "h-11 rounded-touch px-4 text-body font-medium md:h-9 md:rounded-md")}
+                className={buttonClassName({ className: "max-md:h-11" })}
               >
                 보기<span className="sr-only">: ‘{mention.postTitle}’ {place}</span>
               </Link>

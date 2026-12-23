@@ -360,7 +360,7 @@ export function CommentThreads({
         ref={headingRef}
         id={commentsTitleId}
         tabIndex={-1}
-        className="band mb-1 text-ui font-semibold tracking-[0.02em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="band text-ui font-semibold tracking-[0.02em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         댓글 <span className="font-mono font-normal text-muted-foreground">{comments.length}</span>
       </h2>

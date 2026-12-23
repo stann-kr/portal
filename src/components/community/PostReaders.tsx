@@ -110,7 +110,7 @@ export function ReadersPanel({
         <p className="text-ui text-secondary-foreground">아직 읽은 학생이 없습니다.</p>
       )}
       {unread.length > 0 ? (
-        <p className="text-ui leading-[22px] text-secondary-foreground">
+        <p className="text-ui text-secondary-foreground">
           <span className="font-semibold">
             아직 안 읽음 <span className="font-mono font-normal text-muted-foreground">{unread.length}</span>
           </span>

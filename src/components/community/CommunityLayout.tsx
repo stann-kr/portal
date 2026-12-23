@@ -8,6 +8,7 @@ import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { DocumentSearchInput } from "@/components/ui/document-search-input";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 import { COMMUNITY_BOARD_LABELS, communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
@@ -85,12 +86,10 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
   const changeLocation = data?.changeLocation;
   const select = (board: CommunityBoardType, category?: string) => (changeLocation ? () => changeLocation(board, category) : undefined);
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+    <PageFrame width="list">
       {topBar}
-      <div className="flex max-w-[880px] flex-col md:gap-6 md:mx-auto">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="sr-only md:not-sr-only md:text-display md:font-semibold md:tracking-display">커뮤니티</h1>
-          <div className="hidden gap-2 md:flex">
+        <PageHeader title="커뮤니티" className="max-md:sr-only" actions={(
+          <div className="hidden flex-wrap gap-2 md:flex">
             {surveys ? (isAdmin ? (
               <LayoutLink href={data ? `${COMMUNITY_SURVEYS_HREF}/new` : undefined} className={buttonClassName({ className: "gap-1.5" })}>
                 <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />설문 만들기
@@ -114,10 +113,12 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
             ) : null}
             </>}
           </div>
-        </header>
+        )} />
 
+        {/* 찾기는 1:1 질문과 같이 게시판 줄 오른쪽 끝에 두고, 채널이 많으면 다음 줄로 내린다. */}
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
         {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 pt-3 text-body md:pt-0 md:mx-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
+        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 text-body md:mx-0 md:min-w-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
           {BOARD_LINKS.map((tab) => (
             <BoardLink
               key={tab}
@@ -151,7 +152,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
           action="/community"
           role="search"
           aria-label="게시물 검색"
-          className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:mt-0"
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:ml-auto"
         >
           <input type="hidden" name="boardType" value={activeTab} />
           {activeTab === "GENERAL" && activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
@@ -168,6 +169,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
             {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
           </span>
         </SoftGetForm>}
+        </div>
 
         {data ? children : surveys ? <PendingPosts board="GENERAL" /> : (
           <div className="flex flex-col">
@@ -175,7 +177,6 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
             <PendingPosts board={query ? "GENERAL" : activeTab} />
           </div>
         )}
-      </div>
-    </div>
+    </PageFrame>
   );
 }

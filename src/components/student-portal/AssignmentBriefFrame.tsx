@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export const BRIEF_CONTENT = "-mt-1 px-3.5 pb-3 text-body leading-[22px] text-secondary-foreground";
+export const BRIEF_CONTENT = "-mt-1 px-3.5 pb-3 text-body text-secondary-foreground";
 
 export function AssignmentBriefFrame({ open, className, children }: {
   open: boolean;

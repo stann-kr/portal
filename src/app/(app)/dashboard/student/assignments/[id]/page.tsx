@@ -3,6 +3,8 @@ import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { getRequestNow } from "@/lib/request-time";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { buttonClassName } from "@/components/ui/button";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { adminReturnLabel } from "@/components/student-portal/SubmissionLayout";
 /**
  * @file src/app/(app)/dashboard/student/assignments/[id]/page.tsx
@@ -57,18 +59,16 @@ export default async function AssignmentDetailPage({
   const student = isAdmin && assignment ? await getStudentById(assignment.studentId) : null;
   if (!assignment || (isAdminWorkspaceEnabled(session.user.role) && !student)) {
     return (
-      <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+      <PageFrame width="list">
         <WorkRouteUnavailable />
-        <div className="flex max-w-[880px] flex-col items-start gap-2 md:mx-auto">
-          <p className="text-body text-secondary-foreground">과제를 찾을 수 없습니다.</p>
-          <Link
-            href={returnTo}
-            className="-ml-1 inline-flex min-h-11 items-center px-1 text-ui font-medium text-foreground hover:bg-plate-key md:min-h-0"
-          >
-            이전 화면으로 돌아가기
-          </Link>
-        </div>
-      </div>
+        <PageHeader title="과제를 찾을 수 없습니다" titleOnMobile />
+        <Link
+          href={returnTo}
+          className={buttonClassName({ variant: "outline", className: "self-start" })}
+        >
+          이전 화면으로 돌아가기
+        </Link>
+      </PageFrame>
     );
   }
 

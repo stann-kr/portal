@@ -311,7 +311,7 @@ export function NotesDatabase({
             ref={addButtonRef}
             type="button"
             onClick={startAdding}
-            className="flex h-11 w-full items-center gap-2 rounded-sm text-left text-ui text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:text-body md:px-3.5"
+            className="flex h-11 w-full items-center gap-2 rounded-sm text-left px-3.5 text-ui text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:text-body"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />새 노트
           </button>
@@ -366,6 +366,8 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
     </button>
   );
 
+  const count = data ? <span role="status">{data.countLabel}</span> : <SkeletonText className="w-16" />;
+
   const scopeButton = (value: NotesScope, label: string) => (
     <button
       type="button"
@@ -381,11 +383,12 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
   );
 
   return (
-    <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-6">
+    <section aria-label="노트 데이터베이스" className="@container flex flex-col gap-1 md:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="보기" className={cn("hidden items-center gap-1", layout.controls)}>
           {viewButton("table", "표", Table2)}
           {viewButton("list", "목록", List)}
+          <span className="ml-2 text-ui text-muted-foreground">{count}</span>
         </div>
         {scopeFilter ? (
           <div role="group" aria-label="노트 범위" className="flex items-center gap-1 touch:gap-2 max-md:w-full">
@@ -396,17 +399,15 @@ export function NotesDatabaseLayout({ showViews, query, data, children }: {
         ) : null}
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
           <NoteSearch id={searchId} action={searchAction} query={query} />
-          {/* 좁은 화면에서는 개수 줄 오른쪽에 같은 정렬을 둔다. */}
+          <span id={`${searchId}-scope`} className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
           <SortSelect id={`${searchId}-sort`} sort={sort} onChange={(value) => data?.setSort(value)} className={cn("hidden", layout.controls)} />
         </div>
       </div>
 
-      <div className="flex h-11 items-center justify-between gap-3 md:h-auto">
-        <p className="text-ui text-muted-foreground md:text-xs">
-          {data ? <span role="status">{data.countLabel}</span> : <SkeletonText className="w-16" />}{" "}
-          <span id={`${searchId}-scope`} className="sr-only">전체 기간에서 띄어 쓴 단어를 모두 포함한 노트를 찾습니다.</span>
-        </p>
-        <SortSelect id={`${searchId}-sort-mobile`} sort={sort} onChange={(value) => data?.setSort(value)} compact className={cn("flex", layout.compact)} />
+      {/* 좁은 화면만: 개수와 정렬 한 줄. 넓은 화면의 개수는 보기 전환 옆에 있다. */}
+      <div className={cn("flex h-11 items-center justify-between gap-3 px-3.5", layout.compact)}>
+        <span className="text-ui text-muted-foreground">{count}</span>
+        <SortSelect id={`${searchId}-sort-mobile`} sort={sort} onChange={(value) => data?.setSort(value)} compact />
       </div>
 
       <div>
@@ -451,24 +452,24 @@ function SortSelect({ id, sort, onChange, compact = false, className }: {
   compact?: boolean;
   className?: string;
 }) {
+  const value = formatNotesSortValue(sort);
   return (
-    <div className={cn("relative shrink-0 items-center", compact && "-mr-2", className)}>
+    // 보이는 글자는 개수와 같은 13px이고, 누르는 select는 투명하게 덮는다(16px 미만이면 iOS가 화면을 확대한다).
+    <div
+      className={cn(
+        "relative inline-flex shrink-0 items-center gap-1.5 text-ui text-secondary-foreground transition-colors hover:text-foreground has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-ring",
+        compact ? "-mr-2 h-11 px-2" : "h-8 bg-plate-key px-2.5 hover:bg-plate-key-hi touch:min-h-11",
+        className,
+      )}
+    >
       <label htmlFor={id} className="sr-only">정렬</label>
-      <ArrowUpDown
-        className={cn("pointer-events-none absolute size-3.5 text-secondary-foreground", compact ? "left-2" : "left-2.5")}
-        strokeWidth={1.6}
-        aria-hidden="true"
-      />
+      <ArrowUpDown className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <span aria-hidden="true">{SORT_OPTIONS.find((option) => option.value === value)?.label}</span>
       <select
         id={id}
-        value={formatNotesSortValue(sort)}
+        value={value}
         onChange={(event) => onChange(parseNotesSort(event.target.value) ?? DEFAULT_NOTES_SORT)}
-        className={cn(
-          "appearance-none bg-background text-ui text-secondary-foreground touch:min-h-11 touch:text-base transition-colors field-sizing-content hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          compact
-            ? "h-11 rounded-touch pl-[30px] pr-2"
-            : "h-8 rounded-md bg-plate-key pl-8 pr-2.5 hover:bg-plate-key-hi",
-        )}
+        className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
       >
         {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

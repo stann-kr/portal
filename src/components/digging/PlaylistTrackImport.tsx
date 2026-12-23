@@ -40,7 +40,7 @@ type SoundCloudState =
   | { status: "ready"; total: number; candidates: DiggingImportCandidate[] }
   | { status: "error" };
 
-const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-sm");
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body");
 const NOTE_CLASS = "text-ui text-secondary-foreground";
 const ACTION_CLASS = "md:h-9 md:rounded-md md:px-3.5 md:text-ui";
 

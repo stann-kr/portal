@@ -82,7 +82,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   );
 
   return (
-    <SurveyFrame title={results.title} busy={busy} actions={actions}>
+    <SurveyFrame detail title={results.title} busy={busy} actions={actions}>
       <div className="flex flex-col gap-3 empty:hidden">
         {confirm.isOpen && confirm.value === "open" ? (
           <ConfirmPanel
@@ -135,7 +135,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 bg-panel px-4 py-3 md:px-5">
+    <div className="flex flex-col gap-1 bg-panel px-3.5 py-3 md:px-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-md font-medium text-foreground">{value}</dd>
     </div>
@@ -159,7 +159,7 @@ function Bar({ label, count, total }: { label: ReactNode; count: number; total: 
 
 function QuestionResult({ number, question }: { number: number; question: SurveyQuestionResult }) {
   return (
-    <li className="flex flex-col gap-4 bg-panel p-4 md:p-5">
+    <li className="flex flex-col gap-4 bg-panel p-3.5 md:p-4">
       <div className="flex flex-col gap-1">
         <h2 className="flex flex-wrap items-baseline gap-x-2 text-md font-medium text-foreground">
           <span className="font-mono text-xs text-muted-foreground">{number}</span>

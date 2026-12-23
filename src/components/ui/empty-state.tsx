@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * 비어 있는 이유와 다음 행동(캔버스 FamilyLook-AreaA ③ "빈 화면"): 선 없는 패널 톤 면에
- * 36px 키 톤 아이콘 칸·15px 제목·글자 2 설명·보조 행동을 왼쪽 정렬로 쌓는다.
+ * 36px 키 톤 아이콘 칸·15px 제목·글자 2 설명·보조 행동을 왼쪽 정렬로 쌓는다. 왼쪽 여백은 구역 띠·목록 줄과 같은 14px이다.
  */
 export function EmptyState({
   title,
@@ -25,7 +25,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-start justify-center gap-3 bg-panel px-6 py-10 md:px-8 md:py-12",
+        "flex flex-col items-start justify-center gap-3 bg-panel px-3.5 py-8 md:py-10",
         className,
       )}
     >
@@ -34,7 +34,7 @@ export function EmptyState({
       </div>
       <Title className="text-md font-semibold text-foreground">{title}</Title>
       {description ? (
-        <p className="max-w-[300px] text-body text-secondary-foreground">
+        <p className="max-w-[44ch] text-body text-secondary-foreground">
           {description}
         </p>
       ) : null}

@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { BookOpen, Check } from "lucide-react";
 import { toggleModuleComplete } from "@/lib/actions/curriculum";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { cn } from "@/lib/utils";
 
 type Module = {
@@ -66,27 +67,20 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
 
   const frame = (content: React.ReactNode) => (
     pageHeader ? (
-      <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-        <div className="flex max-w-[760px] flex-col gap-6 md:gap-8 md:mx-auto">{content}</div>
-      </div>
-    ) : (
-      <div className="flex flex-col gap-6 md:gap-8">{content}</div>
-    )
+      <PageFrame width="doc">
+        <PageHeader title="커리큘럼" />
+        {content}
+      </PageFrame>
+    ) : <div className="flex flex-col gap-5 md:gap-7">{content}</div>
   );
-  const title = pageHeader
-    ? <h1 className="text-mobile-title font-semibold tracking-display md:text-display">커리큘럼</h1>
-    : null;
 
   if (modules.length === 0) {
     return frame(
-      <>
-        {title}
-        <EmptyState
-          title="아직 등록된 커리큘럼이 없습니다"
-          description="Stann이 주차별 학습 모듈을 등록하면 이곳에서 진도를 체크할 수 있습니다."
-          icon={<BookOpen className="size-4.5" strokeWidth={1.6} aria-hidden="true" />}
-        />
-      </>,
+      <EmptyState
+        title="아직 등록된 커리큘럼이 없습니다"
+        description="Stann이 주차별 학습 모듈을 등록하면 이곳에서 진도를 체크할 수 있습니다."
+        icon={<BookOpen className="size-4.5" strokeWidth={1.6} aria-hidden="true" />}
+      />,
     );
   }
 
@@ -116,12 +110,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
 
   return frame(
     <>
-      {title ? (
-        <header className="flex flex-col gap-3.5 md:gap-4">
-          {title}
-          {progressBlock}
-        </header>
-      ) : progressBlock}
+      {progressBlock}
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
 
       {/* 좁은 화면: 44×44 체크 | 주차 위·제목 아래. 넓은 화면: 20px 체크 | 64px 주차 칸 | 제목. */}
@@ -137,7 +126,7 @@ export function CurriculumView({ initialModules, pageHeader = false }: Curriculu
               disabled={isPending}
               aria-pressed={m.isCompleted}
               aria-label={`${m.isCompleted ? "완료 취소" : "완료 표시"}: ${m.title}`}
-              className="row-span-2 -ml-3 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:ml-0 md:mt-px md:size-5"
+              className="row-span-2 -ml-3 flex size-11 items-center justify-center rounded-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 md:row-span-1 md:-ml-3 md:-my-2.5 md:fine-hover:-ml-1.5 md:fine-hover:-my-1.5 md:fine-hover:size-8"
             >
               <span
                 aria-hidden="true"

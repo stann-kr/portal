@@ -36,7 +36,7 @@ import { diggingFeedbackAnchorId } from "@/lib/student-space-routes";
 import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-sm");
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body");
 
 function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): string {
   const parts = [
@@ -46,15 +46,15 @@ function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): strin
   return parts.length > 0 ? parts.join(" · ") : "디깅 기록 없음";
 }
 
-function FeedbackBody({ feedback }: { feedback: DiggingFeedback }) {
+function FeedbackBody({ feedback, plain = false }: { feedback: DiggingFeedback; /** 학생 목록처럼 줄 자체가 피드백이면 상자를 겹치지 않는다. */ plain?: boolean }) {
   const edited = new Date(feedback.updatedAt).getTime() !== new Date(feedback.createdAt).getTime();
   return (
-    <div className="flex flex-col gap-1.5 bg-panel px-4 py-3">
+    <div className={cn("flex flex-col gap-1.5", !plain && "bg-panel px-3.5 py-3")}>
       <p className="label-ko text-muted-foreground">
         Stann의 피드백 · <span className="font-mono">{formatKstMonthDayTime(new Date(feedback.createdAt))}</span>
         {edited ? <> · 수정됨 <span className="font-mono">{formatKstMonthDayTime(new Date(feedback.updatedAt))}</span></> : null}
       </p>
-      <p className="whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">{feedback.body}</p>
+      <p className="whitespace-pre-wrap break-words text-body text-foreground">{feedback.body}</p>
     </div>
   );
 }
@@ -84,13 +84,13 @@ export function DiggingFeedbackList({ feedbacks }: { feedbacks: DiggingFeedback[
   const { root, scoped } = useScrollToHashOnMount<HTMLElement>();
   if (feedbacks.length === 0) return null;
   return (
-    <section ref={root} aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section ref={root} aria-labelledby={headingId} className="flex flex-col">
       <SectionHeader title="Stann의 디깅 피드백" titleId={headingId} count={feedbacks.length} />
-      <ul className="flex flex-col gap-4">
+      <ul className="rows-alt flex flex-col">
         {feedbacks.map((feedback) => (
-          <li key={feedback.dugOn} id={scoped ? undefined : diggingFeedbackAnchorId(feedback.dugOn)} data-work-anchor={scoped ? diggingFeedbackAnchorId(feedback.dugOn) : undefined} className="flex scroll-mt-24 flex-col gap-2">
-            <h3 className="label-ko text-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
-            <FeedbackBody feedback={feedback} />
+          <li key={feedback.dugOn} id={scoped ? undefined : diggingFeedbackAnchorId(feedback.dugOn)} data-work-anchor={scoped ? diggingFeedbackAnchorId(feedback.dugOn) : undefined} className="flex scroll-mt-24 flex-col gap-1.5 px-3.5 py-3">
+            <h3 className="text-body font-semibold text-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
+            <FeedbackBody feedback={feedback} plain />
           </li>
         ))}
       </ul>
@@ -137,7 +137,7 @@ export function DiggingFeedbackPanel({
     <DiggingDays headingId={headingId} count={days.length}>
       {error ? <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
       {days.length === 0 ? (
-        <p className="bg-panel px-4 py-8 text-center text-ui text-muted-foreground">
+        <p className="bg-panel px-3.5 py-8 text-ui text-muted-foreground">
           아직 디깅한 날이 없습니다. 학생이 트랙이나 플레이리스트를 올리면 날짜별로 피드백을 남길 수 있습니다.
         </p>
       ) : (
@@ -158,7 +158,7 @@ export function DiggingFeedbackPanel({
                   ) : null}
                   <span className="flex-1" />
                   {!isEditing ? (
-                    <span className={cn("flex items-center max-md:-ml-2", day.feedback && "-mr-2")}>
+                    <span className={cn("flex items-center max-md:w-full max-md:justify-end", day.feedback && "-mr-2")}>
                       <button
                         type="button"
                         onClick={() => { setEditing(day.dugOn); setError(null); }}

@@ -166,7 +166,7 @@ export function QnaReplyEditForm({
             onUploadingChange={setIsEditorUploading}
             variant="bare"
             toolbar="none"
-            contentClassName="px-3 py-2.5 text-base leading-[22px] md:px-4 md:py-3 md:text-md md:leading-6"
+            contentClassName="px-3 py-2.5 text-base md:px-4 md:py-3 md:text-md md:leading-6"
             disabled={!loaded || isPending}
             ariaLabel={`${label} 내용`}
           />
