@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonLines, SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { AgendaPlaceholder } from "./AgendaRow";
 import {
@@ -24,7 +25,7 @@ const ANNOUNCEMENTS_HREF = "/community?boardType=ANNOUNCEMENT";
  * "오늘 할 것"과 같은 높이에서 시작한다(B-10, 오른쪽 위가 비던 배치). 좁은 화면에서는 두 열 묶음을 풀어(`contents`) 문서 순서 그대로 놓는다.
  * 사이드바와 같은 곳으로 가는 링크(캘린더 열기·모든 노트·전체 Q&A)와 빠른 기록 버튼은 두지 않는다. 만들기는 "+ 만들기"가 맡는다.
  */
-const COLUMN_CLASS = "contents @min-[816px]:flex @min-[816px]:min-w-0 @min-[816px]:flex-col @min-[816px]:gap-10";
+const COLUMN_CLASS = "contents @min-[816px]:flex @min-[816px]:min-w-0 @min-[816px]:flex-col @min-[816px]:gap-7";
 
 type Layout = "narrow" | "wide";
 const LAYOUT_ONLY_CLASS: Record<Layout, string> = { narrow: "@min-[816px]:hidden", wide: "@max-[816px]:hidden" };
@@ -60,21 +61,17 @@ export function TodayLayout({ referenceTime, data }: { referenceTime: Date; data
   );
 
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <div className="@container flex max-w-[1040px] flex-col gap-7 md:gap-10 md:mx-auto">
+    <PageFrame columnClassName="@container">
         {data?.banner}
-        <header className="flex flex-col gap-1.5 md:gap-2">
-          <p className="font-mono text-xs text-muted-foreground">{formatKst(referenceTime, { month: "long", day: "numeric", weekday: "long" })}</p>
-          <h1 className="break-words text-mobile-title font-semibold tracking-display text-foreground md:text-display">
-            {data ? data.name : <SkeletonText className="w-16" />}님, 오늘의 흐름입니다.
-          </h1>
-          {data ? data.summary : (
-            <p className="text-body text-secondary-foreground"><SkeletonText className="w-72" /></p>
-          )}
-        </header>
+        <PageHeader
+          titleOnMobile
+          title={<>{data ? data.name : <SkeletonText className="w-16" />}님, 오늘의 흐름입니다.</>}
+          meta={<span className="font-mono text-xs">{formatKst(referenceTime, { month: "long", day: "numeric", weekday: "long" })}</span>}
+          description={data ? data.summary : <p className="text-body text-secondary-foreground"><SkeletonText className="w-72" /></p>}
+        />
         {data?.notices}
 
-        <div className="flex flex-col gap-7 @min-[816px]:flex-row @min-[816px]:items-start @min-[816px]:gap-x-14">
+        <div className="flex flex-col gap-5 md:gap-7 @min-[816px]:flex-row @min-[816px]:items-start @min-[816px]:gap-x-10">
           <div className={cn(COLUMN_CLASS, "@min-[816px]:flex-[2_1_480px]")}>
             <LedgerSection labelledBy={`${headingId}-todo`}>
               <LedgerSectionHeader
@@ -115,7 +112,6 @@ export function TodayLayout({ referenceTime, data }: { referenceTime: Date; data
             </LedgerSection>
           </div>
         </div>
-      </div>
-    </div>
+    </PageFrame>
   );
 }

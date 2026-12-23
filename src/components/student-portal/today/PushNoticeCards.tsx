@@ -57,7 +57,7 @@ export function PushNoticeCards({
           <section
             key={notice.id}
             aria-label="Stann의 알림"
-            className="flex flex-col gap-2.5 bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-4 md:px-5 md:py-4"
+            className="flex flex-col gap-2.5 bg-panel px-3.5 py-3.5 md:flex-row md:items-center md:gap-4"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:gap-1.5">
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -69,14 +69,14 @@ export function PushNoticeCards({
               <p className="whitespace-pre-line break-words text-md text-foreground">{notice.body}</p>
             </div>
             {isConfirmed ? (
-              <p role="status" className="flex h-11 items-center gap-1.5 self-end text-ui text-secondary-foreground md:h-9 md:self-auto">
+              <p role="status" className="flex h-11 items-center gap-1.5 self-end text-ui text-secondary-foreground md:fine-hover:h-8 md:self-auto">
                 <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />확인됨
               </p>
             ) : (
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 self-end rounded-touch px-4 text-ui font-medium md:h-9 md:self-auto md:rounded-md"
+                className="self-end max-md:h-11 md:self-auto"
                 onClick={() => acknowledge(notice.id)}
               >
                 확인<span className="sr-only">: {notice.body}</span>

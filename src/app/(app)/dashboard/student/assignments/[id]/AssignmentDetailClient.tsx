@@ -318,7 +318,7 @@ export function AssignmentDetailClient({
         submission={{ id: assignmentId, mediaUrl, textHtml, savedAt }}
         idPrefix={`free-submission-${assignmentId}`}
         inputRef={editInputRef}
-        className="bg-panel p-4"
+        className="bg-panel pb-3.5"
         onDone={() => {
           closeFreeEdit();
           router.refresh();

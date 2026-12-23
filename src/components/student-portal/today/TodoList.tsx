@@ -124,8 +124,8 @@ export function TodoList({
                   <Link href={href} className={TODO_ROW_CLASS} data-todo-kind="task">
                     <UnifiedItemDot item={item} className="mt-2" />
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="break-words text-md md:text-body">{item.title}</span>
-                      <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeTask(entry, referenceTime)}</span>
+                      <span className="line-clamp-2 break-words text-md md:text-body">{item.title}</span>
+                      <span className="text-xs text-muted-foreground">{describeTask(entry, referenceTime)}</span>
                     </span>
                   </Link>
                 </li>
@@ -143,8 +143,8 @@ export function TodoList({
                 >
                   <span aria-hidden="true" className={cn("mt-2 size-1.5 shrink-0", ARRIVAL_DOT_CLASS[arrival.kind])} />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="break-words text-md md:text-body">{arrival.title}</span>
-                    <span className="text-ui leading-[18px] text-muted-foreground md:text-xs">{describeArrival(arrival, referenceTime)}</span>
+                    <span className="line-clamp-2 break-words text-md md:text-body">{arrival.title}</span>
+                    <span className="text-xs text-muted-foreground">{describeArrival(arrival, referenceTime)}</span>
                   </span>
                 </Link>
                 <button
