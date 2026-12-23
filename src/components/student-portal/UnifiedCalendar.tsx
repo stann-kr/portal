@@ -32,7 +32,7 @@ import { renderCalendarEventContent } from "@/components/calendar/CalendarEventC
 import { MobileMonthView } from "@/components/calendar/MobileMonthView";
 import { CalendarAgendaRow } from "@/components/calendar/CalendarAgendaRow";
 import { formatDayHeading, getItemDateKey, todayKey } from "@/components/calendar/calendar-dates";
-import { crowdedWeekGroups, weekColumnCapacity, WEEK_EVENT_MIN_HEIGHT, WEEK_TOUCH_MIN_HEIGHT } from "@/components/calendar/week-event-groups";
+import { crowdedWeekGroups, weekColumnCapacity, weekDisplayRange, WEEK_EVENT_MIN_HEIGHT, WEEK_TOUCH_MIN_HEIGHT } from "@/components/calendar/week-event-groups";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CalendarQuickCreate,
@@ -75,7 +75,7 @@ import { createCreationOperationId } from "@/lib/creation-operation";
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
 import { calendarHour, WeekdayTitle, WEEK_START_HOUR } from "@/components/calendar/CalendarDates";
-import { CalendarGridFrame, CalendarPeriod, calendarGridDisplay, initialPeriodTitle, weekTitle, WEEK_MIN_HEIGHT } from "./CalendarLayout";
+import { CalendarGridFrame, CalendarPeriod, CalendarScope, calendarGridDisplay, initialPeriodTitle, weekTitle, WEEK_MIN_HEIGHT } from "./CalendarLayout";
 import { LazyLoadFailed, retryableLazy } from "@/components/ui/retryable-lazy";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
 
@@ -133,6 +133,8 @@ interface UnifiedCalendarProps extends UnifiedItemChangeHandlers {
   showStudentChip?: boolean;
   /** 달력이 보여 주는 기간(실제 시각)이 바뀔 때. "전체 학생"은 이 기간을 아직 읽지 않았으면 더 읽는다. */
   onVisibleRangeChange?: (start: Date, end: Date) => void;
+  /** 달력 아래 안내에 이어 적는 일정 범위("전체 학생의 포탈 일정입니다…"). */
+  scopeNotice?: ReactNode;
 }
 
 type PendingMove = { request: CalendarMoveRequest; saved: boolean };
@@ -317,6 +319,7 @@ export function UnifiedCalendar({
   quickCreate,
   showStudentChip = false,
   onVisibleRangeChange,
+  scopeNotice,
   canManageEvents,
   canManageLessons,
   onItemUpdated,
@@ -471,14 +474,16 @@ export function UnifiedCalendar({
     const timeLabel = allDay ? null : formatKst(item.date, KST_TIME);
     const timeRangeLabel = timeLabel && item.endDate ? `${timeLabel}–${formatKst(item.endDate, KST_TIME)}` : timeLabel;
     const when = timeRangeLabel ?? "종일";
+    // 주 보기: 23:59 마감처럼 그리면 자정을 넘는 항목은 마지막 시간 칸 안에 올려 그린다. 글자는 실제 시각 그대로다.
+    const display = view === "timeGridWeek" && !allDay ? weekDisplayRange(item) : null;
     return {
       id: key,
       // 학생 한 명 일정은 칩에 제목만 둔다(학생은 상세 패널 머리의 칩이 보인다). "전체 학생"은 학생 이름 칩을 함께 그린다.
       title,
-      start: allDay && allDayStartDate ? allDayStartDate : toCalendarWallTime(item.date),
+      start: allDay && allDayStartDate ? allDayStartDate : toCalendarWallTime(display?.shift ? new Date(display.start) : item.date),
       end: allDay
         ? allDayEndDate ?? undefined
-        : item.endDate ? toCalendarWallTime(new Date(item.endDate)) : undefined,
+        : display?.shift ? toCalendarWallTime(new Date(display.end)) : item.endDate ? toCalendarWallTime(new Date(item.endDate)) : undefined,
       allDay,
       startEditable: movable,
       durationEditable: movable && editing?.resizable === true && Boolean(item.endDate),
@@ -492,6 +497,7 @@ export function UnifiedCalendar({
       ],
       extendedProps: {
         itemType: item.type,
+        displayShift: display?.shift ?? 0,
         movable,
         color,
         timeLabel,
@@ -567,10 +573,12 @@ export function UnifiedCalendar({
     // 저장됐지만 아직 목록에 반영되지 않은 이동이 있으면 그 자리를 출발점으로 삼는다.
     const original = listed ? withPendingMove(listed) : undefined;
     const editing = original && context ? getCalendarItemEditing(original, context) : null;
+    // 올려 그린 항목은 올린 만큼 되돌려 실제 시각을 옮긴다. 그 끝은 그리기용이라 저장하지 않는다.
+    const displayShift = Number(info.event.extendedProps.displayShift) || 0;
     const request = editing
       ? buildCalendarMoveRequest(editing, {
-        start: info.event.start ? fromCalendarWallTime(info.event.start) : null,
-        end: info.event.end ? fromCalendarWallTime(info.event.end) : null,
+        start: info.event.start ? new Date(fromCalendarWallTime(info.event.start).getTime() + displayShift) : null,
+        end: info.event.end && !displayShift ? fromCalendarWallTime(info.event.end) : null,
         allDay: info.event.allDay,
         startStr: info.event.startStr,
       })
@@ -846,7 +854,9 @@ export function UnifiedCalendar({
           fixedWeekCount={false}
         />
       </CalendarGridFrame>
-      {hint ? <p className={cn("hidden text-xs text-muted-foreground", gridDisplay)}>{hint}</p> : null}
+      {hint || scopeNotice ? (
+        <CalendarScope className={cn("hidden", gridDisplay)}>{hint}{hint && scopeNotice ? " " : null}{scopeNotice}</CalendarScope>
+      ) : null}
 
       {/* 좁은 화면: 작은 월 달력과 고른 날 목록(MobileCalendarMonth) */}
       <div className={view === "timeGridWeek" ? "hidden" : "md:@min-[700px]:hidden"}>
@@ -865,6 +875,7 @@ export function UnifiedCalendar({
           selectedDate={activeDate}
           onSelectedDateChange={selectDate}
         />
+        {scopeNotice ? <CalendarScope className="mx-5 pb-8 md:mx-0">{scopeNotice}</CalendarScope> : null}
       </div>
 
       {openGroup ? (

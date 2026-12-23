@@ -14,7 +14,6 @@ import {
 } from "@/lib/utils/unifiedItemUtils";
 import {
   describeUnifiedItemRow,
-  UnifiedItemStudentChip,
   UnifiedItemTypeDots,
   UNIFIED_ITEM_TYPE_LABELS,
   UNIFIED_ITEM_TYPES,
@@ -35,13 +34,15 @@ import { cn } from "@/lib/utils";
 const NARROW_ITEM =
   "flex w-full flex-col gap-0.5 px-3.5 py-[11px] text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-function TypeLabel({ item }: { item: UnifiedItem }) {
+/** 유형. 관리자 "전체 학생"은 학생 이름을 이어 적는다(제목 시작 자리가 이름 길이에 밀리지 않는다). */
+function TypeLabel({ item, student = false }: { item: UnifiedItem; student?: boolean }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <UnifiedItemDot item={item} />
       <span className="truncate">
         {UNIFIED_ITEM_TYPE_LABELS[item.type]}
         {item.source.kind !== "PORTAL" ? ` · ${item.source.label}` : null}
+        {student ? ` · ${item.space.label}` : null}
       </span>
     </span>
   );
@@ -221,7 +222,7 @@ export function AllItemsLayout({
                 <th scope="col" aria-sort={sort === "title" ? "ascending" : undefined} className={cn("h-9 px-3.5 text-left label-ko", sort === "title" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
                   제목{sort === "title" ? " ↑" : ""}
                 </th>
-                <th scope="col" className={cn("w-[140px] px-3.5 text-left label-ko", sort === "type" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
+                <th scope="col" className={cn(showStudentChip ? "w-60" : "w-[140px]", "px-3.5 text-left label-ko", sort === "type" ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
                   유형
                 </th>
                 <th scope="col" aria-sort={dateSort} className={cn("w-40 px-3.5 text-left label-ko", dateSort ? "font-medium text-foreground" : "font-normal text-muted-foreground")}>
@@ -249,20 +250,12 @@ export function AllItemsLayout({
                       type="button"
                       aria-label={describeUnifiedItemRow(item, formatLedgerDate(item, { withYear: true }), showSpaceContext)}
                       onClick={() => onOpen?.(item)}
-                      className={cn(
-                        "w-full rounded-sm text-left touch:min-h-11 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        showStudentChip ? "flex min-w-0 items-center gap-2" : "block truncate",
-                      )}
+                      className="block w-full truncate rounded-sm text-left touch:min-h-11 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {showStudentChip ? (
-                        <>
-                          <UnifiedItemStudentChip label={item.space.label} />
-                          <span className="min-w-0 truncate">{item.title}</span>
-                        </>
-                      ) : item.title}
+                      {item.title}
                     </button>
                   </td>
-                  <td className="px-3.5 text-ui text-secondary-foreground"><TypeLabel item={item} /></td>
+                  <td className="px-3.5 text-ui text-secondary-foreground"><TypeLabel item={item} student={showStudentChip} /></td>
                   <td className="px-3.5 font-mono text-xs text-secondary-foreground">{formatLedgerDate(item, { withYear: true })}</td>
                 </tr>
               ))}
@@ -285,13 +278,10 @@ export function AllItemsLayout({
                   onClick={() => onOpen?.(item)}
                   className={NARROW_ITEM}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {showStudentChip ? <UnifiedItemStudentChip label={item.space.label} /> : null}
-                    <span className="min-w-0 truncate text-md">{item.title}</span>
-                  </span>
-                  <span className="flex items-center gap-2 text-xs text-secondary-foreground">
-                    <TypeLabel item={item} />
-                    <span className="font-mono text-muted-foreground">{formatLedgerDate(item, { withYear: false })}</span>
+                  <span className="min-w-0 truncate text-md">{item.title}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-xs text-secondary-foreground">
+                    <TypeLabel item={item} student={showStudentChip} />
+                    <span className="shrink-0 font-mono text-muted-foreground">{formatLedgerDate(item, { withYear: false })}</span>
                   </span>
                 </button>
               </li>
