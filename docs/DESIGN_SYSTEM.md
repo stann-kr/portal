@@ -46,7 +46,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 | 글자 | `foreground`, `primary`, `ring` | #1F1E1A | #EDEBE6 | 본문·제목, 주 버튼 키, 키보드 초점 링 |
 | 주 버튼 글자 | `primary-foreground` | #FCFBF7 | #0A0A0A | 주 버튼 위 글자 |
 | 글자 2 | `secondary-foreground` | #46433B | #B3B0AA | 보조 글자, 비활성 메뉴, 섹션 머리 |
-| 글자 3 | `muted-foreground` | #59554B | #8F8D88 | 날짜·메타·캡션. 읽는 글자는 글자 3까지만 쓴다 |
+| 글자 3 | `muted-foreground` | #59554B | #93918C | 날짜·메타·캡션. 읽는 글자는 글자 3까지만 쓴다 |
 | 비활성·장식 | `faint` | #A8A294 | #55534E | 체크 테두리와 구분 기호에만 쓴다 |
 | 빨강 | `highlight` / `highlight-foreground` | #C23B22 / #FCFBF7 | #F0574A / #0A0A0A | 오늘·지금·현재 위치 램프와 막대 |
 | 선택 면 | `accent` / `accent-foreground` | #E4DDCC / #1F1E1A | #34312B / #EDEBE6 | 글 선택·형광펜·시점 칩과 그 위 글자 |

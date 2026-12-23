@@ -7,7 +7,7 @@
 
 import { useActionState, useEffect, useRef, useState, useId } from "react";
 import dynamic from "next/dynamic";
-import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, QUESTION_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS } from "@/components/community/ComposerLayout";
+import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, QUESTION_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, missingFieldsHint } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Input } from "@/components/ui/input";
 import { AttachmentField } from "@/components/qna/AttachmentField";
@@ -194,6 +194,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
           isFormBusy={isFormBusy}
           disabled={!loaded || isFormBusy || isEditorUploading || !operationId || !title.trim() || isRichTextEmpty(contentHtml)}
           pending={isPending || isRedirecting}
+          hint={!loaded || isFormBusy || isEditorUploading || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록")}
         >
           {isUploading || isEditorUploading ? "업로드 완료 대기…" : isPending || isRedirecting ? "등록 중…" : "질문 등록"}
         </ComposerActions>

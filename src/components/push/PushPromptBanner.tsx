@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPushSetup } from "@/lib/actions/push";
@@ -11,10 +11,7 @@ const DISMISS_STORAGE_KEY = "portal:push-prompt-dismissed-at";
 /** "나중에"를 누르면 이 기기에서 숨기는 기간. */
 const DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
 
-type PromptState =
-  | { kind: "hidden" }
-  | { kind: "ask"; publicKey: string }
-  | { kind: "install" };
+type PromptKind = "hidden" | "ask" | "install";
 
 function dismissedRecently(now: number): boolean {
   try {
@@ -34,15 +31,16 @@ function rememberDismiss(now: number): void {
 }
 
 /** 이 기기에서 아직 알림을 켜지 않았고 허용 여부도 고르지 않았을 때만 보인다. */
-async function readPromptState(): Promise<PromptState> {
-  if (dismissedRecently(Date.now())) return { kind: "hidden" };
+function readPromptKind(): PromptKind {
+  if (dismissedRecently(Date.now())) return "hidden";
   const support = readPushSupport();
-  if (support === "needs-install") return { kind: "install" };
+  if (support === "needs-install") return "install";
   // 권한을 아직 고르지 않았다면 남아 있는 옛 구독이 있어도 알림이 표시되지 않으므로 안내한다.
-  if (support !== "supported" || readNotificationPermission() !== "default") return { kind: "hidden" };
-  const setup = await getPushSetup(null);
-  return setup.publicKey ? { kind: "ask", publicKey: setup.publicKey } : { kind: "hidden" };
+  return support === "supported" && readNotificationPermission() === "default" ? "ask" : "hidden";
 }
+
+const subscribeNothing = () => () => undefined;
+const readServerPromptKind = (): PromptKind => "hidden";
 
 const COPY = {
   student: "피드백·새 과제·레슨 일정 변경·1:1 질문 답변·공지를 바로 알려 드립니다.",
@@ -51,38 +49,47 @@ const COPY = {
 
 /** 홈·업무함 맨 위의 "알림 받기" 줄(캔버스 PushPrompt 보드). 누르면 바로 브라우저 허용 창을 띄운다. */
 export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmin: boolean }) {
-  const [state, setState] = useState<PromptState>({ kind: "hidden" });
+  // 보일지는 이 기기의 값만으로 바로 정한다. 서버 응답을 기다렸다 띄우면 읽던 목록이 뒤늦게 아래로 밀린다.
+  const kind = useSyncExternalStore(subscribeNothing, readPromptKind, readServerPromptKind);
+  const [closed, setClosed] = useState(false);
+  const [publicKey, setPublicKey] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 허용 창은 누른 자리에서 바로 띄워야 하므로 공개키를 미리 받아 둔다. 받지 못하면 켤 수 없으니 줄을 거둔다.
   useEffect(() => {
+    if (kind !== "ask") return;
     let cancelled = false;
-    void readPromptState()
-      .then((next) => { if (!cancelled) setState(next); })
-      .catch(() => undefined);
+    void getPushSetup(null)
+      .then((setup) => {
+        if (cancelled) return;
+        if (setup.publicKey) setPublicKey(setup.publicKey);
+        else setClosed(true);
+      })
+      .catch(() => { if (!cancelled) setClosed(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [kind]);
 
-  if (state.kind === "hidden") return null;
+  if (closed || kind === "hidden") return null;
 
   const dismiss = () => {
     rememberDismiss(Date.now());
-    setState({ kind: "hidden" });
+    setClosed(true);
   };
 
   const enable = () => {
-    if (state.kind !== "ask" || pending) return;
+    if (!publicKey || pending) return;
     setPending(true);
     setError(null);
-    void enablePushOnThisDevice(state.publicKey, ownerId).then((result) => {
+    void enablePushOnThisDevice(publicKey, ownerId).then((result) => {
       setPending(false);
       if (result.kind === "failed") setError(result.error);
       else if (result.kind === "dismissed") return;
-      else setState({ kind: "hidden" });
+      else setClosed(true);
     });
   };
 
-  const install = state.kind === "install";
+  const install = kind === "install";
   return (
     <section
       aria-labelledby="push-prompt-title"
@@ -114,6 +121,7 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
           type="button"
           className="h-11 flex-1 rounded-touch text-md md:h-8 md:flex-none md:rounded-md md:text-ui"
           pending={pending}
+          disabled={!install && !publicKey}
           onClick={install ? requestOpenNotificationSettings : enable}
         >
           {install ? "방법 보기" : "알림 받기"}

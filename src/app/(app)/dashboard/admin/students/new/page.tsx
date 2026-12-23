@@ -9,7 +9,7 @@ export default async function NewStudentPage() {
   if (!session?.user?.id) redirect("/login");
   if (session.user.role !== "admin") redirect("/dashboard/student");
   return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
-    pathname="/dashboard/admin/students/new" title="학생 추가" readAt={getRequestNow()} skeleton="student-new">
+    pathname="/dashboard/admin/students/new" title="수강생 추가" readAt={getRequestNow()} skeleton="student-new">
     <NewStudentFormPage />
   </WorkPage>;
 }

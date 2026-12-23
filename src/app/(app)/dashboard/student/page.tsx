@@ -31,10 +31,15 @@ import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
 import { getUnifiedItemKey } from "@/lib/utils/unifiedItemUtils";
 import { getMyHomeLessonGroup } from "@/lib/actions/lessonGroups";
 import { tagStudentGroupLessons } from "@/lib/group-lesson-items";
+import { resolveMobileTopBar } from "@/components/app-shell/navigation";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { CollabNotifyRefresh } from "@/components/app-shell/CollabNotifyRefresh";
 
-export const metadata = { title: "학생 포탈" };
+/** 홈·캘린더·과제가 한 주소를 쓰므로 브라우저 탭·방문 기록에서 구별되게 보기 이름을 제목으로 쓴다. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
+  const search = new URLSearchParams(portalSearchString(await searchParams));
+  return { title: resolveMobileTopBar("student", { pathname: "/dashboard/student", searchParams: search }).title };
+}
 
 export default async function StudentPortalPage({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
   const session = await getActiveAuthSession();

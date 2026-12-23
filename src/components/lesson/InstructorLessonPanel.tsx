@@ -659,10 +659,10 @@ export function InstructorLessonPanel({
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="h-9" onMouseDown={keepEditorFocus} onClick={songFeedback} aria-keyshortcuts="Alt+F">
-              곡 피드백 <kbd className="font-mono text-xs text-muted-foreground">⌥F</kbd>
+              곡 피드백 <kbd className="font-mono text-xs text-secondary-foreground">⌥F</kbd>
             </Button>
             <Button type="button" variant="outline" className="h-9" onMouseDown={keepEditorFocus} onClick={transitionNote} aria-keyshortcuts="Alt+M">
-              전환 메모 <kbd className="font-mono text-xs text-muted-foreground">⌥M</kbd>
+              전환 메모 <kbd className="font-mono text-xs text-secondary-foreground">⌥M</kbd>
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">

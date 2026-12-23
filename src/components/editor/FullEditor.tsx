@@ -400,6 +400,8 @@ export function FullEditor({
         role: "textbox",
         "aria-label": ariaLabel,
         "aria-multiline": "true",
+        // 편집기 안 Tab은 들여쓰기라, 키보드로 나가는 방법을 화면 낭독기에 알린다.
+        "aria-description": "편집 영역에서 나가려면 Esc를 누른 뒤 Tab을 누르세요.",
       },
       // 붙여넣거나 끌어 놓은 이미지 파일은 data URL 대신 업로드한 주소로 넣는다.
       handlePaste: (_view: unknown, event: ClipboardEvent) => {

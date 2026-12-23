@@ -54,15 +54,23 @@ export function ComposerLayout({ question = false, returnTo, backLabel, isFormBu
   );
 }
 
-export function ComposerActions({ returnTo, isFormBusy, disabled, pending, children }: {
+/** 등록 버튼이 꺼진 까닭. 빠진 칸이 없으면 아무 말도 하지 않는다. */
+export function missingFieldsHint(title: string, contentEmpty: boolean, action: "등록" | "게시"): string | undefined {
+  const missing = !title.trim() ? (contentEmpty ? "제목과 내용을" : "제목을") : contentEmpty ? "내용을" : null;
+  return missing ? `${missing} 적으면 ${action}할 수 있습니다.` : undefined;
+}
+
+export function ComposerActions({ returnTo, isFormBusy, disabled, pending, hint, children }: {
   returnTo?: string;
   isFormBusy?: boolean;
   disabled: boolean;
   pending?: boolean;
+  hint?: string;
   children: ReactNode;
 }) {
   return (
     <div className="sticky bottom-0 -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+      {hint ? <p className="mb-2 text-ui text-muted-foreground md:mb-0 md:mr-auto md:self-center">{hint}</p> : null}
       <Link
         href={returnTo ?? "/dashboard"}
         prefetch={returnTo ? undefined : false}
