@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { MemoPage } from "@/components/lesson/MemoLayout";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { InstructorMemoEditor } from "@/components/lesson/InstructorMemoEditor";
 import { formatMemoDate } from "@/components/lesson/memo-date";
 import { Button } from "@/components/ui/button";
@@ -41,13 +41,15 @@ export default async function DayMemoPage({ params, searchParams }: {
   return (
     <WorkPage feature="memos" role={session.user.role} actorId={session.user.id} pathname={workDayMemoHref(studentId, date)}
       title={label} skeleton="memos" readAt={getRequestNow()} params={query}>
-      <MemoPage>
+      <PageFrame width="doc" back>
         <MobileTopBar title="하루 메모" back={{ href: board, label: "메모판으로" }} />
-        <section className="mx-auto grid w-full max-w-3xl gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-xl font-semibold tracking-title">{name} 하루 메모</h1>
-            <Button asChild variant="ghost"><Link href={board}>메모판으로</Link></Button>
-          </div>
+        <PageHeader
+          back={<BackLink href={board}>메모</BackLink>}
+          title={`${name} 하루 메모`}
+          titleOnMobile
+          description="나만 보기 · 학생에게 보이지 않음"
+        />
+        <section className="flex min-w-0 flex-col gap-4">
           <nav className="flex flex-wrap items-center gap-2" aria-label="메모 날짜">
             <Button asChild variant="ghost"><Link href={href(adjacentNoteMemoDate(date, -1))}>전날</Link></Button>
             <time dateTime={date} className="text-ui tabular-nums">{formatMemoDate(date)}</time>
@@ -64,7 +66,7 @@ export default async function DayMemoPage({ params, searchParams }: {
             </nav>
           </details> : null}
         </section>
-      </MemoPage>
+      </PageFrame>
     </WorkPage>
   );
 }

@@ -38,7 +38,7 @@ function CalendarEventChip({ arg }: { arg: EventContentArg }) {
   const dot = itemType ? <span className="calendar-chip-dot" aria-hidden="true" /> : null;
   const movable = props.movable === true ? "true" : undefined;
   const studentChip = typeof props.studentLabel === "string" && props.studentLabel
-    ? <UnifiedItemStudentChip label={props.studentLabel} className="h-4 px-[3px] text-[10px]" />
+    ? <UnifiedItemStudentChip label={props.studentLabel} className="h-4 px-[3px]" />
     : null;
 
   // 주 보기의 시간 블록: 첫 줄에 점과 시간 범위, 둘째 줄에 제목.

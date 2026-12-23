@@ -2,6 +2,7 @@ import { Clock3, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { buttonClassName } from "@/components/ui/button";
 import { LayoutLink } from "@/components/ui/layout-link";
+import { PageFrame } from "@/components/ui/page-frame";
 
 export function StudentDetailLayout({ topBar, head, children }: {
   topBar?: ReactNode;
@@ -9,13 +10,12 @@ export function StudentDetailLayout({ topBar, head, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="px-5 pb-8 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      {topBar}
-      <div className="flex max-w-[1080px] flex-col md:gap-7 md:mx-auto">
+    // 넓은 화면(xl)은 왼쪽 학생 목록이 돌아가기를 맡지만, 위 여백은 돌아가기 있는 화면과 같다.
+    <PageFrame back>
+        {topBar}
         {head}
-        <div className="pt-2 md:pt-0">{children}</div>
-      </div>
-    </div>
+        <div className="min-w-0">{children}</div>
+    </PageFrame>
   );
 }
 

@@ -174,7 +174,7 @@ export function AddTrackInlineForm({
                   onChange={(e) => setValue(col.id, e.target.value)}
                   rows={3}
                   disabled={isPending}
-                  className={cn(FIELD_SURFACE_CLASS, "w-full resize-none rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:fine-hover:text-sm")}
+                  className={cn(FIELD_SURFACE_CLASS, "w-full resize-none rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:fine-hover:text-body")}
                 />
               )}
 
@@ -195,7 +195,7 @@ export function AddTrackInlineForm({
                   value={(val as string) ?? ""}
                   onChange={(e) => setValue(col.id, e.target.value)}
                   disabled={isPending}
-                  className="h-11 w-full rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-sm"
+                  className="h-11 w-full rounded-touch px-3 text-base md:fine-hover:h-9 md:rounded-md md:fine-hover:text-body"
                 >
                   <option value="">선택</option>
                   {options.map((o) => (

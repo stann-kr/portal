@@ -45,7 +45,7 @@ export interface DailyListLayoutProps {
   selectedDate: string | null;
   onSelectedDateChange: (dateKey: string) => void;
   showSpaceContext: boolean;
-  /** 관리자 일정 "전체 학생": 줄마다 학생 이름 칩. */
+  /** 관리자 일정 "전체 학생": 줄마다 종류 옆에 학생 이름. */
   showStudentChip?: boolean;
   /** 캘린더와 같은 빠른 만들기. 없으면 날짜별 추가를 숨긴다. */
   onCreate?: (dateKey: string, trigger: HTMLElement) => void;
@@ -189,7 +189,7 @@ export function DailyListLayout({
                       {relative ? (
                         <span
                           className={cn(
-                            "inline-flex h-5 items-center gap-1.5 px-1.5 text-[11px] font-medium",
+                            "inline-flex h-5 items-center gap-1.5 px-1.5 text-xs font-medium",
                             relative === "오늘" ? "bg-background text-foreground" : "bg-background text-secondary-foreground",
                           )}
                         >
@@ -252,7 +252,7 @@ export function DailyListLayout({
                 onClick={() => selectMobileDay(dateKey)}
                 className="flex h-[68px] flex-col items-center gap-1 rounded-touch pt-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <span className={cn("text-[11px] leading-4", isToday ? "font-medium text-foreground" : "text-muted-foreground")}>{weekday}</span>
+                <span className={cn("text-xs", isToday ? "font-medium text-foreground" : "text-muted-foreground")}>{weekday}</span>
                 <span
                   className={cn(
                     "flex size-8 items-center justify-center font-mono text-body",

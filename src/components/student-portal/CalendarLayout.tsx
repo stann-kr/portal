@@ -104,8 +104,9 @@ export function CalendarHeader({ workspaceRole, headerSlot, calendarPanelId, all
   );
 }
 
-export function CalendarScope({ children }: { children: ReactNode }) {
-  return <div className="mx-5 mt-3 text-xs text-muted-foreground md:mx-0 md:mt-0">{children}</div>;
+/** 달력·목록 아래의 안내 한 줄(만드는 법·일정 범위). 표가 위로 올라오게 머리에는 두지 않는다. */
+export function CalendarScope({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("text-xs text-muted-foreground", className)}>{children}</div>;
 }
 
 export function weekTitle(start: Date, last: Date, thisYear: number) {

@@ -277,7 +277,7 @@ export function DatedMemoSlot({
             ))}
           </div>
           {activeMember ? (
-            <p className="break-words text-sm font-medium">
+            <p className="break-words text-body font-medium">
               {activeMember.name} · {active?.kind === "student" ? "학생 전체" : active?.date ? formatMemoDate(active.date) : "날짜 선택"} · 나만 보기
             </p>
           ) : null}
@@ -343,7 +343,7 @@ export function DatedMemoSlot({
       {config.legacyMemo?.memoId && !isRichTextEmpty(config.legacyMemo.contentHtml) ? (
         <details className="bg-row p-3">
           <summary className="cursor-pointer text-ui font-medium">이전 노트 메모</summary>
-          <RichTextContent html={config.legacyMemo.contentHtml} className="mt-2 text-sm" />
+          <RichTextContent html={config.legacyMemo.contentHtml} className="mt-2 text-body" />
           {mergeKey && !independent ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {groupId && confirmGroupMerge === mergeKey ? (

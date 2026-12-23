@@ -25,6 +25,7 @@ export default async function AdminAssignmentPickerPage({ searchParams }: { sear
 
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, ASSIGNMENTS_HREF);
+  const parent = resolveNoteParent(returnTo);
   const students = await getStudentRosterStats({ subscribed: !isAdminWorkspaceEnabled(session.user.role) });
 
   return (
@@ -32,7 +33,7 @@ export default async function AdminAssignmentPickerPage({ searchParams }: { sear
       pathname={`${ASSIGNMENTS_HREF}/new`} title="과제 내기" skeleton="pick-assignment" params={query} readAt={getRequestNow()}>
     <CreateTargetPicker
       kind="assignment"
-      back={{ href: returnTo, label: resolveNoteParent(returnTo).backLabel }}
+      back={{ href: returnTo, label: parent.backLabel, name: parent.label }}
       students={buildCreateStudentTargets(students, getRequestNow(), (id) => buildAdminAssignmentComposeHref(id, returnTo))}
     />
     </WorkPage>

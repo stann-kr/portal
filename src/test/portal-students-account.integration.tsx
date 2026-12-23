@@ -332,7 +332,7 @@ test("creating a student shows the signup link once and starts a fresh form for 
   assert.deepEqual(submitted, [["민지", "minji@example.com", "null"]]);
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/invite#student-9.secret-value");
   assert.match(browser.document.body.textContent ?? "", /minji@example\.com로 가입 링크를 보냈습니다/u, "메일을 보냈다고 알리고 링크도 남긴다");
-  assert.equal(browser.document.activeElement?.id, "created-student-heading");
+  assert.equal(browser.document.activeElement?.tagName, "H1", "만든 결과 제목으로 초점을 옮긴다");
   const detail = [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "학생 상세로 이동");
   assert.equal(detail?.getAttribute("href"), "/dashboard/admin/students/student-9?tab=overview");
   await press("다른 수강생 추가");
@@ -1163,7 +1163,7 @@ test("수강 종료한 학생은 확인 없이 바로 복원하고, 사라진 �
   ]} />);
   assert.match(browser.document.body.textContent ?? "", /2명 · 로그인할 수 없고 학생 목록·선택지에 보이지 않습니다/u);
   assert.equal(
-    [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "← 학생")?.getAttribute("href"),
+    [...browser.document.querySelectorAll("a")].find((link) => link.textContent === "학생")?.getAttribute("href"),
     "/dashboard/admin?section=students",
   );
   await press("정학생 복원");

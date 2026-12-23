@@ -436,7 +436,6 @@ export function CalendarSection({
               {loading ? (
                 <p className="mx-5 mt-3 text-xs text-muted-foreground md:mx-0 md:mt-0" role="status">학생 일정을 불러오는 중입니다.</p>
               ) : null}
-              {scopeNotice ? <CalendarScope>{scopeNotice}</CalendarScope> : null}
               {loadError ? (
                 <div className="mx-5 mt-3 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-touch bg-destructive-muted py-1.5 pl-3.5 pr-2 md:mx-0 md:mt-0" role="alert">
                   <p className="flex items-center gap-2 text-ui text-destructive">
@@ -475,6 +474,7 @@ export function CalendarSection({
                   showSpaceContext={showSpaceContext}
                   showStudentChip={allStudents}
                   onVisibleRangeChange={onVisibleRangeChange}
+                  scopeNotice={scopeNotice}
                   canManageEvents={isStudentWorkspace}
                   canManageLessons={canManageLessons}
                   onItemUpdated={onAddItem}
@@ -524,6 +524,8 @@ export function CalendarSection({
                   }}
                 />
               </TabsContent>
+
+              {scopeNotice && activeTab !== "calendar" ? <CalendarScope className="mx-5 pb-8 md:mx-0 md:pb-0">{scopeNotice}</CalendarScope> : null}
 
               {/* 레슨 캘린더 가져오기: 연결 전에는 한 줄 안내, 연결 뒤에는 작은 상태 표시(IA-05). 설정은 계정 메뉴 "캘린더 연결"과 같은 대화상자. */}
               {workspaceRole === "student" && externalCalendarConnection ? (

@@ -35,7 +35,7 @@ export const metadata = { title: "과제" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function RowStudent({ children }: { children: string }) {
-  return <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-20 @min-[680px]:shrink-0">{children}</span>;
+  return <span className="truncate text-ui text-secondary-foreground @min-[680px]:order-first @min-[680px]:w-32 @min-[680px]:shrink-0">{children}</span>;
 }
 
 function RowTitle({ children }: { children: string }) {
@@ -99,7 +99,7 @@ export default async function AdminAssignmentsPage({
                   <Link href={buildAssignmentQueueHref(submission.id, returnTo, submission.studentId)} className={ROW_CLASS}>
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
-                    <span className="label-ko shrink-0 text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
+                    <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:-ml-1.5 @max-[680px]:before:mr-1.5 @max-[680px]:before:content-['·']">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
                     <span className="shrink-0 text-ui font-medium text-foreground @max-[680px]:sr-only">제출 보고 피드백 <span aria-hidden="true">→</span></span>
                   </Link>
                 </li>
@@ -120,7 +120,7 @@ export default async function AdminAssignmentsPage({
               studentId: task.studentId,
               studentLabel: label(task.studentId),
               title: task.title,
-              dueLabel: task.dueAt ? `${formatKstDot(task.dueAt, { weekday: true, referenceTime })} 마감` : null,
+              dueLabel: task.dueAt ? formatKstDot(task.dueAt, { weekday: true, referenceTime }) : null,
               status: openTaskStatus(task.dueAt, referenceTime),
               recurring: task.recurrenceId !== null,
               href: `${buildAdminStudentDetailHref(task.studentId, "assignments")}#${assignmentTaskAnchorId(task.id)}`,
@@ -144,7 +144,7 @@ export default async function AdminAssignmentsPage({
                   >
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
-                    <span className="label-ko shrink-0 text-muted-foreground">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
+                    <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:-ml-1.5 @max-[680px]:before:mr-1.5 @max-[680px]:before:content-['·']">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
                   </Link>
                 </li>
               );

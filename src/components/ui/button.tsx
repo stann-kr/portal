@@ -44,7 +44,7 @@ export function buttonClassName({
   const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
     default: "h-8 px-3.5 text-ui",
     sm: "h-7 px-2.5 text-xs",
-    lg: "h-10 px-4 text-sm",
+    lg: "h-10 px-4 text-body",
     icon: "size-8 text-ui",
     // 모바일 주 버튼: 높이 48
     touch: "h-12 px-4 text-md",

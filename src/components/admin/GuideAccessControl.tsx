@@ -115,7 +115,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
       <AccountStatusRow label="열람">{describeGuideAccess(setting, pages.length, openCount)}</AccountStatusRow>
       {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고르면 바로 저장됩니다.</p> : null}
       <ChoiceGroup label="가이드 열람" labelHidden options={SETTING_OPTIONS} value={setting} onChange={changeSetting} variant="segment" />
-      {hint ? <p className="text-xs leading-[18px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-ui text-muted-foreground">{hint}</p> : null}
       {setting === "SELECTED" && pages.length > 0 ? (
         <fieldset className="flex min-w-0 flex-col">
           <legend className="pb-1 text-xs text-muted-foreground">열어 줄 페이지</legend>
@@ -149,7 +149,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
           </>
         ) : status === "saving" ? "저장 중…" : null}
       </p>
-      {error ? <p role="alert" className="text-xs leading-[18px] text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
     </div>
   );
 }

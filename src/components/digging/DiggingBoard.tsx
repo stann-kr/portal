@@ -114,7 +114,7 @@ function columnWidth(column: Column, isLabelColumn: boolean, readonly: boolean):
   switch (column.columnType) {
     case "text": return isLabelColumn ? 248 : 172;
     case "textarea": return undefined;
-    case "rating": return 104;
+    case "rating": return readonly ? 104 : 136;
     case "link": return readonly ? 64 : 56;
     default: return 88;
   }
@@ -343,7 +343,7 @@ function EditableCell({
               if (e.key === "Enter") { e.preventDefault(); save(e.currentTarget.value); closeEditor(true); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setValue(saved); closeEditor(true); }
             }}
-            className={cn(FIELD_SURFACE_CLASS, "absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md px-3 text-base shadow-floating md:text-sm")}
+            className={cn(FIELD_SURFACE_CLASS, "absolute right-0 top-1/2 h-9 w-64 -translate-y-1/2 rounded-md px-3 text-base shadow-floating md:text-body")}
             style={{ zIndex: "var(--z-dropdown)" }}
           />
         ) : null}
@@ -624,7 +624,7 @@ export function DiggingBoard({
       {/* 학생은 표의 최소 폭과 마우스 조건을 모두 만족할 때만 표로 고친다. 관리자 읽기 보기는 기존 배치다. */}
       <div className={cn("flex flex-col gap-3", readonly ? "md:hidden" : "@min-[860px]:fine-hover:hidden")}>
         {groupedTracks.length === 0 ? (
-          <div className="bg-panel px-4 py-12 text-center">{empty}</div>
+          <div className="bg-panel px-3.5 py-10 text-center">{empty}</div>
         ) : (
           groupedTracks.map(([date, dateRows]) => {
             const collapsed = collapsedDates.has(date);

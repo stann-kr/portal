@@ -13,6 +13,8 @@ import type { AdminMemoBoard as AdminMemoBoardData, AdminMemoBoardEntry } from "
 import { formatKstClock } from "@/lib/kst-format";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 
+const CHIP_GROUP_CLASS = "flex min-w-0 flex-wrap items-center gap-1.5 touch:gap-2";
+
 function EntryRow({
   entry,
   label,
@@ -59,7 +61,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
     <Link key={student.id} href={href({ studentId: student.id })} aria-current={student.id === selectedStudentId ? "true" : undefined} className={CHIP_CLASS}>
       {student.label}
       {student.lessonAt ? (
-        <span className="font-mono text-xs tabular-nums opacity-70">{formatKstClock(student.lessonAt)}</span>
+        <span className="font-mono text-xs tabular-nums">{formatKstClock(student.lessonAt)}</span>
       ) : null}
       {student.hasMemo ? <span aria-label="메모 있음" className="size-1.5 bg-current opacity-70" /> : null}
     </Link>
@@ -79,12 +81,10 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
             {students.length === 0 ? (
               <p className="text-body text-muted-foreground">수강 중인 학생이 없습니다.</p>
             ) : (
-              <div className="flex flex-wrap items-center gap-1.5 touch:gap-2">
-                {lessonStudents.map(chip)}
-                {lessonStudents.length > 0 && otherStudents.length > 0 ? (
-                  <span aria-hidden="true" className="w-2" />
-                ) : null}
-                {otherStudents.map(chip)}
+              // 레슨 있는 학생과 나머지를 묶음으로 나눈다. 줄이 바뀌어도 두 묶음이 한 줄에 섞이지 않는다.
+              <div className="flex flex-wrap gap-x-6 gap-y-4">
+                {lessonStudents.length > 0 ? <div role="group" aria-label="이 날 레슨 학생" className={CHIP_GROUP_CLASS}>{lessonStudents.map(chip)}</div> : null}
+                {otherStudents.length > 0 ? <div role="group" aria-label="이 날 레슨 없는 학생" className={CHIP_GROUP_CLASS}>{otherStudents.map(chip)}</div> : null}
               </div>
             )}
           </>

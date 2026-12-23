@@ -95,7 +95,7 @@ export function DatedInstructorMemos({
   const quickDates = [...new Set([today, ...lessonDates])].sort((left, right) => (left < right ? 1 : -1));
 
   return (
-    <section id={tab ? undefined : "dated-instructor-memos"} data-work-anchor="dated-instructor-memos" aria-labelledby={headingId} className="@container mt-8 flex max-w-[880px] flex-col gap-3">
+    <section id={tab ? undefined : "dated-instructor-memos"} data-work-anchor="dated-instructor-memos" aria-labelledby={headingId} className="@container mt-5 flex md:mt-7 max-w-[880px] flex-col gap-3">
       <h2 id={headingId} className="flex min-h-9 items-center gap-1.5 bg-muted px-3.5 text-ui font-semibold text-foreground">
         <Lock className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
         날짜별 메모

@@ -160,7 +160,7 @@ function DeviceSection({
         </div>
         <ol className="flex flex-col gap-2.5 text-ui">
           <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px]">1</span>
+            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">1</span>
             <span>
               Safari 아래의 공유 버튼{" "}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="공유" className="inline align-[-2px]">
@@ -171,11 +171,11 @@ function DeviceSection({
             </span>
           </li>
           <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px]">2</span>
+            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">2</span>
             <span>‘홈 화면에 추가’를 고릅니다.</span>
           </li>
           <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px]">3</span>
+            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">3</span>
             <span>홈 화면의 Portal을 열어 다시 로그인하고, 이 화면에서 알림을 켭니다.</span>
           </li>
         </ol>

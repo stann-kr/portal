@@ -51,7 +51,7 @@ const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
 
 const LABEL_CLASS = "text-ui font-medium text-foreground";
 const HINT_CLASS = "text-xs text-muted-foreground";
-const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base aria-invalid:border-destructive-border aria-invalid:bg-muted md:rounded-md md:py-2 md:text-sm");
+const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base aria-invalid:border-destructive-border aria-invalid:bg-muted md:rounded-md md:py-2 md:text-body");
 // 좁은 화면 44px 터치 대상, 넓은 화면 32px 아이콘 버튼.
 const ROW_ACTION_CLASS =
   "flex size-11 shrink-0 items-center justify-center rounded-touch text-secondary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 motion-reduce:transition-none md:size-8 md:rounded-md";
@@ -222,10 +222,10 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
         />
       ) : null}
 
-      {mutationError ? <p role="alert" className="text-ui text-destructive">{mutationError}</p> : null}
+      {mutationError ? <p role="alert" className="px-3.5 py-2 text-ui text-destructive">{mutationError}</p> : null}
 
       {playlists.length === 0 ? (
-        <p className="bg-panel px-4 py-8 text-center text-ui text-muted-foreground">
+        <p className="bg-panel px-3.5 py-8 text-ui text-muted-foreground">
           {viewer === "admin"
             ? "아직 등록한 플레이리스트가 없습니다. 학생과 함께 들을 Beatport·SoundCloud 플레이리스트 링크를 추가할 수 있습니다."
             : "아직 등록한 플레이리스트가 없습니다. Beatport·SoundCloud 플레이리스트 링크를 추가해 Stann과 함께 들어 보세요."}
@@ -467,7 +467,7 @@ function PlaylistCreateForm({
           requestClose(event.target instanceof HTMLElement ? event.target : null);
         }
       }}
-      className="flex flex-col gap-4 bg-panel px-4 py-4 md:px-5"
+      className="flex flex-col gap-4 bg-panel px-3.5 py-4"
     >
       {formError ? (
         <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{formError}</p>

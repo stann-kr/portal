@@ -46,7 +46,7 @@ export function GuideShell({ pages, canManage, children }: { pages: readonly Gui
 
 export function GuideColumns({ navigation, children, fallback }: { navigation: ReactNode; children: ReactNode; fallback?: ReactNode }) {
   return (
-    <div className="@container/guide px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
+    <div className="@container/guide px-5 pb-8 pt-5 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className="flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto">
         {navigation}
         <RouteContentSlot className="flex min-w-0 max-w-[760px] flex-1 flex-col" fallback={fallback}>

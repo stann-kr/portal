@@ -5,7 +5,6 @@
 import Link from "next/link";
 import { PendingNoteCards, PendingNoteRows } from "./NotePlaceholders";
 import { FileText } from "lucide-react";
-import { UnifiedItemStudentChip } from "@/components/ui/unified-item-type";
 import type { NotesDatabaseRow } from "@/lib/notes-database";
 import { buildPrivateNoteHref, GroupNoteBadge } from "./PrivateNoteList";
 import { formatListUpdatedLabel } from "./note-display";
@@ -72,12 +71,10 @@ export function AllNotesTable(props: { rows: AllNotesTableRow[]; returnTo: strin
                 <span className="truncate text-md font-medium">{row.title}</span>
                 {row.groupName ? <GroupNoteBadge groupName={row.groupName} /> : null}
               </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary-foreground">
-                <UnifiedItemStudentChip label={row.studentLabel} />
-                <span className="shrink-0">{row.kindLabel}</span>
-                <span className="text-muted-foreground">
-                  {formatListUpdatedLabel(row, data.now)} 수정 · {row.viewedLabel ? `${row.viewedLabel} 열람` : "안 봄"}
-                </span>
+              {/* 학생 이름만 줄고 종류·날짜는 남는다. */}
+              <span className="flex min-w-0 whitespace-pre text-xs text-muted-foreground">
+                <span className="truncate text-secondary-foreground">{row.studentLabel}</span>
+                <span className="shrink-0"> · {row.kindLabel} · {formatListUpdatedLabel(row, data.now)}{row.viewedLabel ? ` · ${row.viewedLabel} 열람` : " · 안 봄"}</span>
               </span>
             </Link>
           </li>

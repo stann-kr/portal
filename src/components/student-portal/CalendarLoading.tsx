@@ -82,7 +82,6 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
         </Button>
         {admin ? <Button type="button" variant="ghost" size="icon" aria-label="더 보기"><Ellipsis className="size-4" strokeWidth={1.6} /></Button> : null}
       </CalendarHeader>
-      {allStudents ? <CalendarScope>{ALL_STUDENTS_NOTICE}</CalendarScope> : null}
       {view === "all" ? (
         <AllItemsLayout initialType={resolveUnifiedItemType(search.get("type"))} showSpaceContext={admin} showStudentChip={allStudents} />
       ) : view === "daily" ? (
@@ -99,7 +98,7 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
         <div id={id} className="@container flex flex-1 flex-col md:gap-5">
           <CalendarPeriod view={grid} title={initialPeriodTitle(grid, date, today)} filters={filters} />
           <CalendarGridFrame view={grid} activeDate={date} today={today} pending />
-          <p className={`hidden text-xs text-muted-foreground ${calendarGridDisplay(grid)}`}><SkeletonText className="w-64" /></p>
+          <CalendarScope className={`hidden ${calendarGridDisplay(grid)}`}><SkeletonText className="w-64" />{allStudents ? ` ${ALL_STUDENTS_NOTICE}` : null}</CalendarScope>
           {grid === "timeGridWeek" ? null : (
             <div className="md:@min-[700px]:hidden">
               <MobileMonthView
@@ -117,6 +116,7 @@ function CalendarView({ role, search, narrow }: CalendarAddress & { narrow?: boo
           )}
         </div>
       )}
+      {allStudents && view !== "calendar" ? <CalendarScope className="mx-5 pb-8 md:mx-0 md:pb-0">{ALL_STUDENTS_NOTICE}</CalendarScope> : null}
     </CalendarTabs>
   );
 }

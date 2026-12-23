@@ -168,7 +168,7 @@ export function MobileMonthView({
       <div className="px-2 pb-2">
         <div className="grid h-6 grid-cols-7 items-center" aria-hidden="true">
           {WEEKDAYS.map((weekday) => (
-            <span key={weekday} className="label-ko text-center text-[11px] text-muted-foreground">{weekday}</span>
+            <span key={weekday} className="label-ko text-center text-muted-foreground">{weekday}</span>
           ))}
         </div>
         {weeks.map((week) => (

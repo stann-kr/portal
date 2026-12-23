@@ -139,7 +139,7 @@ export default function PrivacyPage() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-8 space-y-3 text-sm leading-relaxed [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
+    <section className="mt-8 space-y-3 text-body leading-relaxed [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
       <h2 className="band text-ui font-semibold tracking-[0.02em]">{title}</h2>
       {children}
     </section>

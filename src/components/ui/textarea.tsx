@@ -50,7 +50,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         }}
         className={cn(
           // Input과 같은 칸(FIELD_SURFACE_CLASS): 채운 바탕(키) + 아래 2px 선, 초점은 글자색 2px 링·2px 띄움, 틀린 칸은 호박색.
-          "flex w-full px-3 py-2 text-base leading-6 md:text-sm md:leading-5 touch:leading-6!",
+          "flex w-full px-3 py-2 text-base leading-6 md:text-body touch:leading-6!",
           FIELD_SURFACE_CLASS,
           autoResize ? "resize-none" : "resize-y",
           className,

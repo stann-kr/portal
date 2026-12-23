@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, NotebookPen } from "lucide-react";
-import { WORK_ACTION_CLASS, WORK_PRIMARY_ACTION_CLASS, WORK_ROW_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
+import { WORK_ACTION_CLASS, WORK_META_CLASS, WORK_NAME_CLASS, WORK_PRIMARY_ACTION_CLASS, WORK_ROW_CLASS, WORK_TEXT_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import { buildAdminMemoHref } from "@/components/app-shell/navigation";
 import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
@@ -130,6 +130,28 @@ function WorkTag({ children }: { children: ReactNode }) {
   return (
     // 종류는 색 대신 글자로 구분한다(캔버스 FamilyLook1217 ②): 한글 라벨(Jost 12px, 자간 0.04em), 보조 글자.
     <span className="label-ko inline-flex shrink-0 items-center text-muted-foreground md:w-13">{children}</span>
+  );
+}
+
+/** 처리할 일 한 줄의 글자: 종류는 넓은 화면에서 첫 열, 좁은 화면에서 둘째 줄 앞에 온다. */
+function WorkText({ kind, name, tail, children }: {
+  kind: string;
+  name: string;
+  /** 내용이 길어 잘려도 남는 값(질문이 기다린 시간). */
+  tail?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <span className="hidden md:inline-flex"><WorkTag>{kind}</WorkTag></span>
+      <span className={WORK_TEXT_CLASS}>
+        <span className={WORK_NAME_CLASS}>{name}</span>
+        <span className={cn(WORK_META_CLASS, "flex")}>
+          <span className="min-w-0 truncate"><span className="md:hidden">{kind} · </span>{children}</span>
+          {tail}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -394,12 +416,10 @@ export function AdminWorkQueueSection({
         const submitted = formatKstDot(assignment.submittedAt, { referenceTime });
         return (
           <li key={item.id} className={WORK_ROW_CLASS}>
-            <WorkTag>피드백</WorkTag>
-            <span className="shrink-0 font-medium">{name}</span>
-            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
+            <WorkText kind="피드백" name={name}>
               {title}{submitted ? ` · ${submitted} 제출` : ""}
-            </span>
-            <span className="ml-auto flex shrink-0 items-center gap-2">
+            </WorkText>
+            <span className="flex shrink-0 items-center gap-1 md:gap-2">
               <button
                 ref={(node) => setAckButton(item.id, node)}
                 type="button"
@@ -424,12 +444,10 @@ export function AdminWorkQueueSection({
         const waiting = formatWaiting(thread.updatedAt ?? thread.createdAt, referenceTime);
         return (
           <li key={item.id} className={WORK_ROW_CLASS}>
-            <WorkTag>질문</WorkTag>
-            <span className="shrink-0 font-medium">{name}</span>
-            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
-              “{thread.title}”{waiting ? <span className="text-warning"> · {waiting} 대기</span> : null}
-            </span>
-            <Link href={buildQnaQueueHref(thread.id, WORK_QUEUE_PATH)} aria-label={`${name} 질문 “${thread.title}” 답하기`} className={cn(WORK_ACTION_CLASS, "ml-auto")}>
+            <WorkText kind="질문" name={name} tail={waiting ? <span className="shrink-0 whitespace-pre text-warning"> · {waiting} 대기</span> : null}>
+              “{thread.title}”
+            </WorkText>
+            <Link href={buildQnaQueueHref(thread.id, WORK_QUEUE_PATH)} aria-label={`${name} 질문 “${thread.title}” 답하기`} className={WORK_ACTION_CLASS}>
               답하기
             </Link>
           </li>
@@ -446,10 +464,8 @@ export function AdminWorkQueueSection({
         const dayLabel = formatDugOn(day.dugOn, referenceTime);
         return (
           <li key={item.id} className={WORK_ROW_CLASS}>
-            <WorkTag>디깅</WorkTag>
-            <span className="shrink-0 font-medium">{name}</span>
-            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">{dayLabel} {parts}</span>
-            <span className="ml-auto flex shrink-0 items-center gap-2">
+            <WorkText kind="디깅" name={name}>{dayLabel} {parts}</WorkText>
+            <span className="flex shrink-0 items-center gap-1 md:gap-2">
               <button
                 ref={(node) => setAckButton(item.id, node)}
                 type="button"
@@ -475,16 +491,14 @@ export function AdminWorkQueueSection({
         const { mention } = item;
         return (
           <li key={item.id} className={WORK_ROW_CLASS}>
-            <WorkTag>멘션</WorkTag>
-            <span className="shrink-0 font-medium">{mention.authorName}</span>
-            <span className="min-w-0 basis-full truncate text-ui text-muted-foreground max-md:order-last md:flex-1 md:basis-auto">
+            <WorkText kind="멘션" name={mention.authorName}>
               ‘{mention.postTitle}’ {mention.commentId ? "댓글" : "글"}에서 불렀어요 · {formatRecent(mention.createdAt, referenceTime)}
-            </span>
+            </WorkText>
             <Link
               href={mentionHref(mention)}
               onClick={() => openMention(mention)}
               aria-label={`${mention.authorName} ‘${mention.postTitle}’ 멘션 열기`}
-              className={cn(WORK_ACTION_CLASS, "ml-auto")}
+              className={WORK_ACTION_CLASS}
             >
               열기
             </Link>
@@ -544,7 +558,7 @@ export function AdminWorkQueueSection({
           <>
             {kind === "digging" && filtered.length > 0 ? (
               // 디깅 칩을 골랐을 때만 한 번에 확인한다. 서버가 그 순간 기다리는 날을 모두 표시하고, 되돌리기로 한꺼번에 취소한다.
-              <div className="flex justify-end px-3.5 py-2">
+              <div className="flex justify-end px-3.5 pb-2">
                 <button
                   ref={(node) => setAckButton(DIGGING_ALL_KEY, node)}
                   type="button"
@@ -581,9 +595,10 @@ export function AdminWorkQueueSection({
                 {week.map((row) => (
                   <li key={row.id} className="flex min-w-[120px] flex-1 flex-col gap-1 bg-row px-3 py-2.5 text-ui">
                     <span className="label-ko text-muted-foreground">{formatKstDot(row.at, { weekday: true, referenceTime })}</span>
-                    <span className="truncate">
-                      {row.kind === "group" ? row.group.name : studentLabel(row.student)}{" "}
-                      <span className="font-mono">{formatClock(row.at)}</span>
+                    {/* 이름이 길어도 시각은 남긴다. */}
+                    <span className="flex min-w-0 gap-1.5">
+                      <span className="truncate">{row.kind === "group" ? row.group.name : studentLabel(row.student)}</span>{" "}
+                      <span className="shrink-0 font-mono">{formatClock(row.at)}</span>
                     </span>
                   </li>
                 ))}
@@ -625,18 +640,20 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
   const openClass = primary ? WORK_PRIMARY_ACTION_CLASS : WORK_ACTION_CLASS;
   return (
     <li className={WORK_ROW_CLASS}>
-      <span className="w-12 shrink-0 font-mono text-ui tabular-nums">{clock}</span>
+      <span className="w-10 shrink-0 font-mono text-ui tabular-nums md:w-12">{clock}</span>
       {/* 지금 할 레슨은 빨간 램프, 나머지는 빈 램프(빨강은 지금·오늘·현재 위치에만). */}
       <span
         aria-hidden="true"
         className={cn("size-2 shrink-0", primary ? "bg-highlight" : "shadow-[inset_0_0_0_1.5px_var(--color-muted-foreground)]")}
       />
       {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
-      <span className="shrink-0 font-medium">{name}</span>
-      <span className="min-w-0 flex-1 truncate text-ui text-muted-foreground">
-        {row.kind === "group" ? row.members.map(studentLabel).join(" · ") : "개인 레슨"}
+      <span className={WORK_TEXT_CLASS}>
+        <span className={WORK_NAME_CLASS}>{name}</span>
+        <span className={WORK_META_CLASS}>
+          {row.kind === "group" ? row.members.map(studentLabel).join(" · ") : "개인 레슨"}
+        </span>
       </span>
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="flex shrink-0 items-center gap-1 md:gap-2">
         <Link
           href={buildAdminMemoHref({ date: kstTodayKey(row.at), studentId: row.kind === "group" ? null : row.student.id })}
           aria-label={`${label} 메모`}
@@ -651,7 +668,7 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
             aria-label={`${label} 수업 열기`}
             className={openClass}
           >
-            수업 열기 <span aria-hidden="true">→</span>
+            수업 열기 <span aria-hidden="true" className="max-md:hidden">→</span>
           </Link>
         ) : (
           <DropdownMenu.Root>

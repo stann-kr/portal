@@ -229,7 +229,7 @@ export function StudentManagementSection({
           role="status"
           tabIndex={-1}
           className={notice
-            ? "mb-2 flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mb-0"
+            ? "flex min-h-9 items-center bg-panel px-3.5 py-2 text-ui text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             : "sr-only"}
         >
           {notice ?? ""}
@@ -249,7 +249,6 @@ export function StudentManagementSection({
     >
         {students.length === 0 ? (
           <EmptyState
-            className="mt-4 md:mt-0"
             icon={<UserPlus strokeWidth={1.6} aria-hidden="true" />}
             title="등록된 수강생이 없습니다"
             description="학생 계정을 만들면 가입 링크가 발급되고, 학생이 직접 비밀번호를 정해 로그인합니다."
@@ -289,8 +288,8 @@ export function StudentManagementSection({
                               href={buildAdminStudentDetailHref(student.id, "overview")}
                               className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             >
-                              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                <span className="min-w-0 flex-auto break-words text-md font-medium">{studentName(student)}</span>
+                              <span className="flex min-w-0 items-baseline gap-2">
+                                <span className="min-w-0 flex-1 truncate text-md font-medium">{studentName(student)}</span>
                                 <span className="shrink-0 text-xs text-muted-foreground">
                                   다음 레슨 <span className="font-mono tabular-nums text-foreground">{nextLessonLabel(student)}</span>
                                 </span>

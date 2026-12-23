@@ -186,7 +186,7 @@ export function GuidePageViewers({ pageTitle, initial }: { pageTitle: string; in
               </>
             ) : status === "saving" ? "저장 중…" : null}
           </p>
-          {error ? <p role="alert" className="text-xs leading-[18px] text-destructive">{error}</p> : null}
+          {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
         </div>
       </DialogContent>
     </Dialog>

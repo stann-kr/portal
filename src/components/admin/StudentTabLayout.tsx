@@ -14,31 +14,34 @@ import { cn } from "@/lib/utils";
 
 export function OverviewColumns({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-10">
+    <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-start md:gap-x-14 md:gap-y-7">
       {children}
     </div>
   );
 }
 
 export function LessonColumn({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-6 md:flex-[2_1_480px] md:gap-10">{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-5 md:flex-[2_1_480px] md:gap-7">{children}</div>;
 }
 
 export function AccountColumn({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-6 md:flex-[1_1_280px] md:gap-10">{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-5 md:flex-[1_1_280px] md:gap-7">{children}</div>;
 }
+
+/** 띠 오른쪽 링크: 띠(36px) 안에서 누르는 높이 28px을 갖고, 글자는 띠 안 여백 선에 맞는다. */
+export const HEADER_LINK_TARGET_CLASS = "hidden md:-mr-2 md:flex md:px-2 md:hover:bg-plate-key-hi md:fine-hover:h-7";
 
 export function LessonsHeader({ scheduleHref, id = "lessons-heading" }: { scheduleHref?: string; id?: string }) {
   return (
     <LedgerSectionHeader
       id={id}
       title="레슨 일정"
-      aside={<LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, "hidden md:flex")}>캘린더에서 보기</LayoutLink>}
+      aside={<LayoutLink href={scheduleHref} className={cn(LEDGER_HEADER_LINK_CLASS, HEADER_LINK_TARGET_CLASS)}>캘린더에서 보기</LayoutLink>}
     />
   );
 }
 
-export const LESSON_LINE = "flex h-12 items-center gap-3 md:h-11 md:gap-3.5";
+export const LESSON_LINE = "flex h-14 items-center gap-3 md:h-11 md:gap-3.5";
 
 export const LESSON_DATE = "min-w-35 shrink-0 font-mono text-ui md:min-w-40";
 
@@ -176,14 +179,14 @@ export function AssignmentTabLoading() {
 
 export function DiggingDays({ headingId, count, children }: { headingId: string; count?: number; children: ReactNode }) {
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex flex-col">
       <SectionHeader title="디깅한 날 · 피드백" titleId={headingId} count={count ?? <SkeletonText className="w-[1ch]" />} />
       {children}
     </section>
   );
 }
 
-export const DIGGING_TAB_BODY = "flex flex-col gap-8";
+export const DIGGING_TAB_BODY = "flex flex-col gap-5 md:gap-7";
 export const DIGGING_DAY_ROW = "flex scroll-mt-24 flex-col gap-3 px-3.5 py-3 even:bg-row";
 export const DIGGING_DAY_HEAD = "flex flex-wrap items-center gap-x-3 gap-y-1";
 export const DIGGING_DAY_ACTION =
@@ -198,7 +201,7 @@ export function PendingDiggingDay() {
             <h3 className="text-body"><SkeletonText className="w-32" /></h3>
             <span className="font-mono text-xs"><SkeletonText className="w-36" /></span>
             <span className="flex-1" />
-            <span className="flex items-center max-md:-ml-2">
+            <span className="flex items-center max-md:w-full max-md:justify-end">
               <span className={DIGGING_DAY_ACTION}><SkeletonText className="w-20" /></span>
             </span>
           </div>

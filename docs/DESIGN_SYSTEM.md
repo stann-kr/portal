@@ -82,6 +82,8 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 
 문서 본문의 문단 사이는 0이고(빈 줄로 띄운다), 제목 바로 다음 문단만 0.375em 띄운다. 편집 화면과 읽기 화면이 같다.
 
+글자 크기는 위 단계만 쓴다. 읽는 글자는 12px 이상이고 배지 숫자만 11px을 쓴다. Tailwind 기본 `text-sm`과 임의 크기는 `check:ui`가 거부한다(공개 소개 화면·노트 문서 제목 예외).
+
 모바일 본문은 15/24(`text-md leading-6`), 보조 13/20, 입력 글자는 16px(확대 방지)이다.
 
 ### Shape
@@ -92,6 +94,22 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 
 - 기본 면은 선 또는 여백으로 구분하고 그림자를 쓰지 않는다. 떠 있는 창만 그림자를 쓴다.
 - 메뉴·드롭다운 `shadow-floating`, 대화상자 `shadow-overlay`(0 12px 32px / 12%), 아래 시트 `shadow-sheet`, 메뉴 서랍 `shadow-drawer`, 세그먼트 선택 칸 `shadow-segment`.
+
+### 화면 틀과 간격
+
+화면 본문의 여백·폭·제목·돌아가기는 `ui/page-frame.tsx`의 `PageFrame`·`PageHeader`·`BackLink`만 정의한다. 화면이 여백 문자열을 다시 쓰면 `check:ui`가 거부한다(예외: 가이드 읽기 틀).
+
+| 항목 | 기준 |
+|---|---|
+| 본문 폭 | 표·업무 `wide` 1080, 읽는 목록 `list` 880, 문서·글쓰기 `doc` 760, 짧은 입력 `form` 560 |
+| 제목 위치(넓은 화면) | 위에서 56px, 돌아가기가 있으면 약 80px. 학생 상세는 40px, 캘린더는 표를 넓게 쓰는 도구 화면이라 32px·24/32 |
+| 좁은 화면 제목 | 위쪽 막대가 보인다. 본문 h1은 화면 읽기용으로 남기고, 막대와 다른 말(문서 제목·인사말·질문형 제목)일 때만 보인다 |
+| 돌아가기 | `‹ 갈 곳 이름`("과제", "커뮤니티"). 제목을 되풀이하는 위치 줄은 두지 않는다(노트 문서 위쪽 막대 제외) |
+| 구역 사이 | 넓은 화면 28px, 좁은 화면 20px. 구역 띠와 첫 줄 사이는 0 |
+| 띠 아래 글·라벨·빈 화면 | 왼쪽 14px(띠 글자와 같은 기준선) |
+| 고르기 줄 | 왼쪽에 무엇을 볼지(학생·날짜), 오른쪽에 숫자나 검색(`LIST_FILTER_BAR_CLASS`) |
+
+목록의 모든 줄은 내용 길이와 관계없이 같은 구조다. 이름이 길어도 주 행동은 오른쪽 같은 자리에 두고 글자를 줄인다. 날짜·대기 시간처럼 잘리면 안 되는 값은 제목과 나누어 `shrink-0`으로 둔다. 메타 구분은 " · " 하나만 쓴다.
 
 ### Shell
 
@@ -154,6 +172,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 | `ExternalCalendarConnection` | 주소로 제공자를 판별하는 공개 레슨 캘린더 연결·교체·해제, 거부된 주소 유지와 live status |
 | `PrivateNoteList` | 저장 HTML을 직접 렌더하지 않는 노트 메타데이터·평문 미리보기·열기 링크 목록 |
 | `NoteFullForm`·`NoteDocEditor`·`NoteDocumentChrome` | 노트 새로 쓰기·문서 편집 화면의 공통 틀(위치 줄·저장 상태·변경 이력·더 보기, 날짜·작성자·수정 속성 줄). 날짜는 글자로 보이고 누르면 native 날짜 선택(`NoteDateField`) |
+| `PageFrame`·`PageHeader`·`BackLink` | 화면 본문의 여백·폭, 제목·짧은 값·설명·조작, 돌아가기(저장 중 이동 막기 포함)의 단일 정의(`ui/page-frame.tsx`) |
 | `SectionHeader` | section 제목(13/20 글자 2)·Mono 개수(`count`)·설명·단일 보조 action |
 | `EmptyState` | 비어 있는 이유와 가능한 다음 행동(States 보드), 제목 단계 `titleAs` |
 | `FullEditor` | rich text·Markdown 작성, block command, inline 삽입, keyboard save 경계. `variant`(boxed·page·bare)와 `toolbar`(full·compact·none): 노트 문서는 고정 도구 줄 없이 선택 서식 메뉴와 `/` 메뉴, 좁은 화면 편집 중 아래 서식 줄. bare는 마크다운 전환·이미지 상태·⌘S 안내를 상위 화면의 도구 자리로 보낸다(Q&A·댓글 입력 막대) |

@@ -94,7 +94,7 @@ function LineFeedback({
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="label-caps text-secondary-foreground">Stann</span>
-          <p className="whitespace-pre-wrap break-words text-md leading-[22px] md:text-body">{feedback.content}</p>
+          <p className="whitespace-pre-wrap break-words text-md md:text-body">{feedback.content}</p>
         </div>
         {isAdmin ? (
           <Button
@@ -311,7 +311,7 @@ export function MixAnalysisEntries({
                   ) : (
                     <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-accent px-2 font-mono text-xs font-medium text-accent-foreground">{clock}</span>
                   )}
-                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-md leading-[22px] md:text-body">{entry.memo}</p>
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-md md:text-body">{entry.memo}</p>
                   {isAdmin && entry.at !== null && firstAtThisTime ? (
                     <button
                       type="button"

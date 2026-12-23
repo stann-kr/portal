@@ -97,7 +97,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
         ref={formRef}
         action={formAction}
         aria-busy={!loaded || isFormBusy}
-        className="flex flex-col gap-[18px] md:gap-5"
+        className="flex flex-col gap-5"
         onKeyDownCapture={handleSaveShortcut}
         onSubmit={(event) => {
           if (!loaded || isFormBusy || isEditorUploading || !operationId) {

@@ -135,7 +135,7 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
         submit();
       }}
     >
-      <div id={statusId} className="flex flex-col gap-2 bg-panel px-4 py-3 text-ui md:px-5 text-secondary-foreground">
+      <div id={statusId} className="flex flex-col gap-2 bg-panel px-3.5 py-3 text-ui md:px-4 text-secondary-foreground">
         {survey.description ? <p className="whitespace-pre-wrap text-body text-foreground">{survey.description}</p> : null}
         <p>
           {editable
@@ -217,7 +217,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
 
   if (question.kind === "TEXT") {
     return (
-      <li className="flex flex-col gap-3 bg-panel p-4 md:p-5">
+      <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
         <label htmlFor={fieldId}>{heading}</label>
         <Textarea
           id={fieldId}
@@ -237,7 +237,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   if (question.kind === "SCALE") {
     const selected = typeof value === "number" ? String(value) : "";
     return (
-      <li className="flex flex-col gap-3 bg-panel p-4 md:p-5">
+      <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
         <span id={fieldId} tabIndex={-1} className="focus-visible:outline-none">{heading}</span>
         {/* 양 끝 이름이 세그먼트 폭에 맞게 같은 상자에 둔다. */}
         <div className="flex w-fit max-w-full flex-col gap-1.5">
@@ -268,7 +268,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   const multi = question.kind === "MULTI";
   const chosen = new Set(Array.isArray(value) ? value : typeof value === "number" ? [value] : []);
   return (
-    <li className="bg-panel p-4 md:p-5">
+    <li className="bg-panel p-3.5 md:p-4">
       <fieldset
         className="flex flex-col gap-1"
         disabled={disabled}

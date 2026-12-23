@@ -270,7 +270,7 @@ function WaveformTrack({
               onKeyDown={(event) => { if (event.key === "Escape") setOpenMarker(null); }}
               style={{ left: `calc(${marker.leftPercent}% - 10px)` }}
               className={cn(
-                "waveform-marker absolute top-0 flex size-5 items-center justify-center rounded-full text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "waveform-marker absolute top-0 flex size-5 items-center justify-center rounded-full text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 marker.isStann ? "bg-primary text-primary-foreground" : "bg-selected text-secondary-foreground",
               )}
             >

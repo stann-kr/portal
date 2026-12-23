@@ -25,6 +25,7 @@ export default async function AdminNewNotePickerPage({ searchParams }: { searchP
 
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, NOTES_HREF);
+  const parent = resolveNoteParent(returnTo);
   const [students, groups] = await Promise.all([getStudentRosterStats(), getLessonGroups()]);
   const names = new Map(students.map((student) => [student.id, student.displayName?.trim() || student.email]));
   const groupTargets: CreateTarget[] = groups.flatMap((group) => {
@@ -42,7 +43,7 @@ export default async function AdminNewNotePickerPage({ searchParams }: { searchP
   const body = (
     <CreateTargetPicker
       kind="note"
-      back={{ href: returnTo, label: resolveNoteParent(returnTo).backLabel }}
+      back={{ href: returnTo, label: parent.backLabel, name: parent.label }}
       groups={groupTargets}
       students={buildCreateStudentTargets(students, getRequestNow(), (id) => buildAdminNoteComposeHref(id, { returnTo }))}
     />

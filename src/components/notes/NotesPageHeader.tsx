@@ -3,10 +3,10 @@ import { LayoutLink } from "@/components/ui/layout-link";
 import type { ReactNode } from "react";
 import { Clock3, Plus, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-frame";
 
 const MOBILE_LINK =
-  "flex h-11 items-center gap-2 rounded-touch text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-11 items-center gap-2 rounded-touch px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * 학생·관리자 노트 목록이 같은 머리말과 행동(시간으로 보기·휴지통·작성)을 쓴다(Notes·MobileNotes 보드).
@@ -27,33 +27,32 @@ export function NotesPageHeader({
   newNoteHref?: string;
 }) {
   return (
-    <>
-      {/* 좁은 화면은 위쪽 막대가 제목을 보이므로, 돌아가기 링크가 없으면 머리말을 화면 읽기용으로만 남긴다. */}
-      <header className={cn("flex flex-col gap-3", !backLink && "max-md:sr-only")}>
-        {backLink}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="sr-only min-w-0 text-display font-semibold tracking-display text-foreground md:not-sr-only">{title}</h1>
-          <div className="hidden items-center gap-2 md:flex">
-            <LayoutLink href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
-              <Clock3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
-            </LayoutLink>
-            <LayoutLink href={trashHref} className={buttonClassName({ variant: "ghost" })}>
-              <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />휴지통
-            </LayoutLink>
-            <LayoutLink href={newNoteHref} className={buttonClassName()}>
-              <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />노트 작성
-            </LayoutLink>
-          </div>
+    <PageHeader
+      title={title}
+      back={backLink}
+      // 좁은 화면은 위쪽 막대가 제목을 보이므로, 돌아가기 링크가 없으면 머리말을 화면 읽기용으로만 남긴다.
+      className={backLink ? undefined : "max-md:sr-only"}
+      actions={(
+        <div className="hidden items-center gap-2 md:flex">
+          <LayoutLink href={timelineHref} className={buttonClassName({ variant: "ghost" })}>
+            <Clock3 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
+          </LayoutLink>
+          <LayoutLink href={trashHref} className={buttonClassName({ variant: "ghost" })}>
+            <Trash2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />휴지통
+          </LayoutLink>
+          <LayoutLink href={newNoteHref} className={buttonClassName()}>
+            <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />노트 작성
+          </LayoutLink>
         </div>
-      </header>
-    </>
+      )}
+    />
   );
 }
 
 /** 좁은 화면에서 노트 목록 바로 뒤에 두는 시간으로 보기·휴지통 줄(MobileNotes 보드). */
 export function NotesMobileLinks({ timelineHref, trashHref }: { timelineHref: string; trashHref: string }) {
   return (
-    <nav aria-label="노트 바로 가기" className="-mt-5 flex flex-col md:hidden">
+    <nav aria-label="노트 바로 가기" className="-mt-3 flex flex-col md:hidden">
       <Link href={timelineHref} className={MOBILE_LINK}>
         <Clock3 className="size-4" strokeWidth={1.6} aria-hidden="true" />시간으로 보기
       </Link>

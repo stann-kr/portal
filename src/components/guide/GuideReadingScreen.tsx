@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpenText, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { GuideArticle } from "./GuideArticle";
 import { GuideDeleteButton } from "./GuideDeleteButton";
@@ -21,10 +22,9 @@ export type GuideReadingData = {
 
 export function GuideReadingScreen({ article, isAdmin }: { article?: GuideReadingData; isAdmin: boolean }) {
   if (!article) return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
-      <MobileTopBar title="가이드" />
-      <div className="flex max-w-[720px] flex-col gap-6 md:mx-auto">
-        <h1 className="text-mobile-title font-semibold md:text-display tracking-display">가이드</h1>
+    <PageFrame width="doc">
+        <MobileTopBar title="가이드" />
+        <PageHeader title="가이드" />
         <EmptyState
           icon={<BookOpenText strokeWidth={1.6} aria-hidden="true" />}
           title="아직 가이드 페이지가 없습니다"
@@ -39,8 +39,7 @@ export function GuideReadingScreen({ article, isAdmin }: { article?: GuideReadin
             </div>
           ) : undefined}
         />
-      </div>
-    </div>
+    </PageFrame>
   );
   const { reader, version, updated, viewers } = article;
   const { page } = reader;

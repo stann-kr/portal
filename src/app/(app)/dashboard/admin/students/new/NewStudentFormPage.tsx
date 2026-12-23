@@ -8,11 +8,11 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
-import { Check } from "lucide-react";
 import { InviteEmailStatusLine, inviteLinkNotice } from "@/components/admin/InviteEmailStatusLine";
 import { OneTimeSecret } from "@/components/admin/OneTimeSecret";
 import { Button, buttonClassName } from "@/components/ui/button";
-import { NewStudentFields, NewStudentLayout, PAGE_BUTTON_CLASS } from "./NewStudentLayout";
+import { BackLink, PageHeader } from "@/components/ui/page-frame";
+import { NewStudentFields, NewStudentLayout, PAGE_BUTTON_CLASS, STUDENTS_HREF } from "./NewStudentLayout";
 import { createStudent, type CreateStudentState } from "@/lib/actions/students";
 
 const initialState: CreateStudentState = {};
@@ -31,18 +31,13 @@ function CreatedStudent({
   const inviteUrl = typeof window !== "undefined" ? `${window.location.origin}${created.invitePath}` : created.invitePath;
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="created-student-heading">
-      <span aria-hidden="true" className="flex size-9 items-center justify-center bg-muted text-foreground">
-        <Check className="size-[18px]" strokeWidth={1.8} />
-      </span>
-      <h1
-        id="created-student-heading"
-        ref={headingRef}
-        tabIndex={-1}
-        className="break-words text-xl font-semibold tracking-display text-foreground focus:outline-none md:text-2xl"
-      >
-        {created.displayName} 학생 계정을 만들었습니다
-      </h1>
+    <section className="flex flex-col gap-4" aria-label="가입 링크">
+      <PageHeader
+        back={<BackLink href={STUDENTS_HREF}>학생</BackLink>}
+        title={`${created.displayName} 학생 계정을 만들었습니다`}
+        titleRef={headingRef}
+        titleOnMobile
+      />
       <InviteEmailStatusLine status={created.emailStatus} email={created.email} />
       <OneTimeSecret
         label="가입 링크"

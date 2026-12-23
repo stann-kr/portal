@@ -4,7 +4,7 @@
  * "새 노트"·"과제 내기"는 머리에 두지 않고 그 탭 안의 주 버튼 하나(노트 탭 "새 노트", 과제 탭 "과제 내기")로 연다.
  * 학생이 이미 정해져 있어 대상 고르기를 거치지 않는다. 넓은 화면(xl)은 왼쪽 학생 목록이 학생 바꾸기를 맡아 위치 줄을 숨긴다.
  */
-import { LayoutLink } from "@/components/ui/layout-link";
+import { BackLink, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { StudentDetailTabs } from "@/components/admin/StudentDetailTabs";
 import { StudentSwitcherMenu } from "@/components/admin/StudentSwitcher";
@@ -28,33 +28,28 @@ export function StudentDetailHead(props: { activeTab: StudentDetailTab } & (Stud
   const name = data?.name ?? <SkeletonText className="w-32" />;
   return (
     <>
-      <nav aria-label="위치" className="hidden items-center gap-1.5 text-ui md:flex xl:hidden">
-        <LayoutLink
-          href={data ? "/dashboard/admin?section=students" : undefined}
-          className="rounded-sm inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          학생
-        </LayoutLink>
-        <span aria-hidden="true" className="text-faint">/</span>
-        {data && data.switcherStudents.length > 1 ? (
-          <StudentSwitcherMenu studentId={data.studentId} name={data.name} tab={activeTab} students={data.switcherStudents} groups={data.switcherGroups} />
-        ) : (
-          <span aria-current="page" className="min-w-0 truncate text-foreground">{data ? name : <span className="inline-flex h-8 items-center touch:min-h-11">{name}</span>}</span>
-        )}
-      </nav>
-
-      <header className="flex items-center gap-3.5 pb-4 pt-5 md:gap-4 md:p-0">
-        <span
-          aria-hidden="true"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-selected text-lg font-semibold text-secondary-foreground"
-        >
-          {initial}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h1 className="break-words text-xl font-semibold tracking-title text-foreground md:text-2xl md:tracking-display">{name}</h1>
-          <p className="break-all text-ui text-muted-foreground">{data?.email ?? <SkeletonText className="w-44" />}</p>
+      <div className="flex flex-col gap-2">
+        <div className="hidden items-center gap-1 md:flex xl:hidden">
+          <BackLink href={data ? "/dashboard/admin?section=students" : undefined}>학생</BackLink>
+          {data && data.switcherStudents.length > 1 ? (
+            <StudentSwitcherMenu studentId={data.studentId} name={data.name} tab={activeTab} students={data.switcherStudents} groups={data.switcherGroups} />
+          ) : null}
         </div>
-      </header>
+        {/* 좁은 화면은 위쪽 막대가 이름을 보이므로 이메일만 남긴다. */}
+        <div className="flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="hidden size-12 shrink-0 items-center justify-center rounded-full bg-selected text-lg font-semibold text-secondary-foreground md:flex"
+          >
+            {initial}
+          </span>
+          <PageHeader
+            className="min-w-0 flex-1"
+            title={name}
+            description={<span className="break-all text-ui text-muted-foreground">{data?.email ?? <SkeletonText className="w-44" />}</span>}
+          />
+        </div>
+      </div>
 
       <StudentDetailTabs studentId={data?.studentId} activeTab={activeTab} counts={data?.counts} className="-mx-5 px-5 md:mx-0 md:px-0" />
     </>

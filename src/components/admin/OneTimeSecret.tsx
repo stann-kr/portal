@@ -84,12 +84,12 @@ export function AccountStatusRow({
   className?: string;
 }) {
   return (
-    <p className={cn("flex items-start py-[7px] text-body md:py-1.5 md:text-ui", className)}>
-      <span className="w-26 shrink-0 text-muted-foreground">{label}</span>
+    <p className={cn("flex items-start gap-3 py-1.5 text-body md:text-ui", className)}>
+      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
       <span className="min-w-0 break-words text-foreground">{children}</span>
     </p>
   );
 }
 
-/** 계정 조작 버튼: 줄 너비를 채우는 outline 버튼(넓은 화면 32px·r6, 좁은 화면 44px·r8·14px). */
-export const ACCOUNT_ACTION_BUTTON_CLASS = "h-11 w-full text-body md:h-8 md:text-ui";
+/** 계정 조작 버튼: 다른 화면의 보조 키와 같은 내용 폭(넓은 화면 32px, 좁은 화면 44px). */
+export const ACCOUNT_ACTION_BUTTON_CLASS = "h-11 self-start text-body md:h-8 md:text-ui";

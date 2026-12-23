@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { ErrorText } from "@/components/ui/error-text";
 
-const STUDENTS_HREF = "/dashboard/admin?section=students";
+export const STUDENTS_HREF = "/dashboard/admin?section=students";
 /** 이 화면의 버튼: 넓은 화면 36px, 좁은 화면 44px(모서리 0). */
 export const PAGE_BUTTON_CLASS = "h-11 text-body md:h-9 md:text-ui";
 const FIELD_LABEL_CLASS = "label-ko text-muted-foreground";
@@ -66,7 +66,7 @@ export function NewStudentFields({ form }: {
           aria-describedby={`${id}-email-help`}
           className="md:h-10"
         />
-        <p id={`${id}-email-help`} className="text-xs leading-[18px] text-muted-foreground">
+        <p id={`${id}-email-help`} className="text-xs text-muted-foreground">
           학생이 로그인할 때 쓰는 주소입니다. 계정을 만들면 이 주소로 가입 링크를 보내고, 학생이 그 링크에서 비밀번호를 정합니다.
         </p>
       </div>
@@ -90,26 +90,17 @@ export function NewStudentFields({ form }: {
 
 export function NewStudentLayout({ created, children }: { created?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="px-5 pb-8 pt-6 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
-      <div className="flex max-w-[560px] flex-col gap-7 md:mx-auto">
-        <LayoutLink
-          href={created || children ? STUDENTS_HREF : undefined}
-          className="-ml-1 hidden h-8 items-center gap-1.5 self-start touch:min-h-11 pl-1 pr-2 text-ui text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
-        >
-          <ChevronLeft className="size-4" strokeWidth={1.8} aria-hidden="true" />
-          학생 목록으로 돌아가기
-        </LayoutLink>
-
+    <PageFrame width="form" back>
         {created ?? (
           <>
-            <header className="flex flex-col gap-1.5">
-              <h1 className="text-mobile-title font-semibold tracking-display text-foreground md:text-display">수강생 추가</h1>
-              <p className="text-body text-secondary-foreground">새 수강생 계정을 만들고 가입 링크를 이메일로 보냅니다.</p>
-            </header>
+            <PageHeader
+              back={<BackLink href={children ? STUDENTS_HREF : undefined}>학생</BackLink>}
+              title="수강생 추가"
+              description="새 수강생 계정을 만들고 가입 링크를 이메일로 보냅니다."
+            />
             {children ?? <NewStudentFields />}
           </>
         )}
-      </div>
-    </div>
+    </PageFrame>
   );
 }

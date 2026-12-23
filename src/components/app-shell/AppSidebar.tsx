@@ -152,7 +152,7 @@ function SidebarNav({
         const size = isRail
           ? "size-11 justify-center p-0"
           : variant === "desktop"
-            ? "h-11 gap-2.5 px-2 text-sm fine-hover:h-8"
+            ? "h-11 gap-2.5 px-2 text-body fine-hover:h-8"
             : "h-11 gap-3 px-3 text-md";
         // 가이드의 열람 대상이 정해지기 전에는 이름·링크 없이 한 줄만 둔다.
         if (pending && guideHidden && itemId === "guide") {
@@ -195,7 +195,7 @@ function SidebarNav({
                   className={cn(
                     "inline-flex shrink-0 items-center justify-center rounded-full bg-foreground font-mono font-normal text-background",
                     isRail
-                      ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1 text-[10px] leading-none"
+                      ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1 text-[11px] leading-none"
                       : "h-5 min-w-5 px-1.5 text-[11px]",
                   )}
                 >
@@ -291,7 +291,7 @@ export function AccountLayout({ variant, role, initial, displayName, collapsed =
         {initial}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn("truncate font-medium", variant === "desktop" ? "text-ui" : "text-sm")}>{displayName ?? <SkeletonText className="w-16" />}</span>
+        <span className={cn("truncate font-medium", variant === "desktop" ? "text-ui" : "text-body")}>{displayName ?? <SkeletonText className="w-16" />}</span>
         {role === "admin" ? null : <span className="text-xs text-muted-foreground">학생</span>}
       </span>
       {children ?? <span className="inline-flex size-11 items-center justify-center fine-hover:size-8"><SkeletonBar className="h-2 w-4" /></span>}
@@ -323,7 +323,7 @@ function Brand({ size, role, collapsed = false, onNavigate, pending }: {
       )}
     >
       <PortalLogoMark size={size === "desktop" ? 24 : 28} className="shrink-0" />
-      <PortalWordmark className={isRail ? "sr-only" : size === "desktop" ? "text-sm" : "text-md"} />
+      <PortalWordmark className={isRail ? "sr-only" : size === "desktop" ? "text-body" : "text-md"} />
     </Link>
   );
 }

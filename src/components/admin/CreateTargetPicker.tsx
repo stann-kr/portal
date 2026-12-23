@@ -3,9 +3,8 @@
  * 링크만 두는 server component라 좁은 화면 위쪽 막대 +·넓은 화면 버튼이 같은 주소로 온다.
  */
 import Link from "next/link";
-import { LayoutLink } from "@/components/ui/layout-link";
+import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
-import { ChevronLeft } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { LEDGER_ROW_CLASS, LedgerEmptyRow, LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,7 @@ export function CreateTargetPicker({
   kind, back, groups = [], students,
 }: {
   kind: "note" | "assignment";
-  back?: { href: string; label: string };
+  back?: { href: string; label: string; name: string };
   groups?: readonly CreateTarget[];
   students?: readonly CreateTarget[];
 }) {
@@ -50,20 +49,15 @@ export function CreateTargetPicker({
   const heading = note ? "누구의 노트를 쓸까요?" : "누구에게 과제를 낼까요?";
   const hint = note ? null : "먼저 한 명을 고른 뒤 같은 과제를 받을 다른 학생을 추가할 수 있어요.";
   return (
-    <div className="px-5 pb-8 pt-4 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-10">
+    <PageFrame width="doc" back>
       {back ? <MobileTopBar title={pageTitle} back={back} /> : null}
-      <div className="flex max-w-[720px] flex-col gap-6 md:mx-auto">
-        <header className="flex flex-col gap-3">
-          <LayoutLink
-            href={back?.href}
-            className="hidden w-fit items-center gap-1 touch:min-h-11 rounded-sm text-ui text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
-          >
-            <ChevronLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            {back?.label ?? "이전 화면으로"}
-          </LayoutLink>
-          <h1 className="text-mobile-title text-foreground md:text-display md:font-semibold md:tracking-display">{heading}</h1>
-          {hint ? <p className="text-ui text-muted-foreground">{hint}</p> : null}
-        </header>
+        {/* 위쪽 막대는 화면 이름("과제 내기")이고 여기는 질문이라 좁은 화면에서도 보인다. */}
+        <PageHeader
+          back={<BackLink href={back?.href}>{back?.name ?? (note ? "노트" : "과제")}</BackLink>}
+          title={heading}
+          titleOnMobile
+          description={hint}
+        />
         {groups.length > 0 ? <TargetList id="create-target-groups" title="그룹" targets={groups} /> : null}
         {!students || students.length > 0 ? (
           <TargetList id="create-target-students" title="학생" targets={students} />
@@ -73,7 +67,6 @@ export function CreateTargetPicker({
             <LedgerEmptyRow>수강 중인 학생이 없습니다. 학생 목록에서 수강생을 추가해 주세요.</LedgerEmptyRow>
           </LedgerSection>
         )}
-      </div>
-    </div>
+    </PageFrame>
   );
 }

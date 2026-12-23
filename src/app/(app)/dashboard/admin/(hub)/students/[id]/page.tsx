@@ -136,7 +136,7 @@ async function AssignmentsTabContent({
   const freeSubmissions = summaries.filter((assignment) => assignment.taskTitle === null);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5 md:gap-7">
       <AdminAssignmentsPanel
         actorId={actorId}
         studentId={studentId}

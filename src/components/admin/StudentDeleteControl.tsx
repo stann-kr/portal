@@ -11,7 +11,7 @@ import { withObjectParticle } from "@/lib/korean-particle";
 import { isNavigationSignal } from "@/lib/navigation-signal";
 import { cn } from "@/lib/utils";
 
-const HINT_CLASS = "text-xs leading-[18px] text-muted-foreground";
+const HINT_CLASS = "text-ui text-muted-foreground";
 
 /**
  * 수강 종료 아래 '학생 삭제'(캔버스 StudentArchive 5번). 가입 전이면서 기록·그룹 자리가 없는 학생에게만 버튼을 보이고,

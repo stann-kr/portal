@@ -6,14 +6,15 @@
  */
 "use client";
 
-import { DiscussionHead, THREAD_BODY, ThreadStatusActions } from "@/components/community/DiscussionLayout";
+import { BackLink } from "@/components/ui/page-frame";
+import { DiscussionHead, DiscussionMeta, THREAD_BODY, ThreadStatusActions } from "@/components/community/DiscussionLayout";
 import { GuideAnchorNote, type QnaGuideAnchorView } from "@/components/qna/GuideAnchorNote";
 import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { hasCollabDraftToResume } from "@/lib/collab/client/local-store";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
-import { ArrowLeft, ArrowUp, Check, History, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowUp, Check, History, RotateCcw, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
@@ -331,36 +332,8 @@ function ThreadDetailContent({
     <div className={THREAD_BODY}>
       <MobileTopBar title="1:1 질문" back={{ href: returnTo, label: backLabel }} actions={mobileActions} />
 
-      <nav aria-label="위치" className="hidden min-w-0 items-center gap-1.5 text-ui md:flex">
-        <Link
-          href={returnTo}
-          aria-disabled={isReplyFormBusy}
-          tabIndex={isReplyFormBusy ? -1 : undefined}
-          className={cn(
-            "shrink-0 inline-flex items-center touch:min-h-11 touch:min-w-11 text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isReplyFormBusy && "pointer-events-none opacity-50",
-          )}
-          onClick={(event) => {
-            if (isReplyFormBusy) event.preventDefault();
-          }}
-        >
-          {backToWorkQueue ? (
-            <span className="inline-flex h-8 items-center gap-1.5">
-              <ArrowLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-              업무함으로
-            </span>
-          ) : "1:1 질문"}
-        </Link>
-        {backToWorkQueue ? null : (
-          <>
-            <span aria-hidden="true" className="text-faint">/</span>
-            <span aria-current="page" className="min-w-0 truncate text-foreground">{title}</span>
-          </>
-        )}
-      </nav>
-
       <DiscussionHead
-        question
+        back={<BackLink href={returnTo} busy={isReplyFormBusy}>{backToWorkQueue ? "업무함" : returnTo.startsWith("/dashboard/qna") ? "1:1 질문" : "이전 화면"}</BackLink>}
         titleRef={titleRef}
         title={title}
         actions={(
@@ -401,7 +374,8 @@ function ThreadDetailContent({
           </>
         )}
       >
-        <p className="flex flex-wrap items-center gap-1.5 text-ui text-muted-foreground">
+        <DiscussionMeta copy={isTrashed ? undefined : <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />}>
+        <p className="flex flex-wrap items-center gap-1.5">
           <QnaStatusLabel status={currentStatus} />
           <span aria-hidden="true">·</span>
           <span>
@@ -423,6 +397,7 @@ function ThreadDetailContent({
             ) : "작성일 미정"}
           </span>
         </p>
+        </DiscussionMeta>
         {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
       </DiscussionHead>
 
@@ -435,13 +410,8 @@ function ThreadDetailContent({
         </p>
       ) : null}
 
-      {/* 좁은 화면: 위쪽 막대에 없는 링크 복사와 닫기·다시 열기. 넓은 화면은 제목 옆 조작 줄에 모은다. */}
-      {!isTrashed ? (
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 md:hidden">
-          <CopyLinkButton path={`/dashboard/qna/${encodeURIComponent(threadId)}`} title={title} />
-          {studentStatusAction}
-        </div>
-      ) : null}
+      {/* 좁은 화면의 닫기·다시 열기. 넓은 화면은 제목 옆 조작 줄에 모은다. */}
+      {!isTrashed && studentStatusAction ? <div className="flex justify-end md:hidden">{studentStatusAction}</div> : null}
 
       {/* 관리자 상태 변경 */}
       {isAdmin && !isTrashed ? (
@@ -531,7 +501,7 @@ function ThreadDetailContent({
           {/* 안내·오류·충돌 선택은 입력란 위에 둔다(좁은 화면에서는 입력 막대 안에서 길어지면 스크롤). */}
           <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto empty:hidden md:max-h-none md:overflow-visible">
             {adminReopensOnReply ? (
-              <p role="note" className="px-1 text-xs leading-[18px] text-muted-foreground md:hidden">{reopenNote}</p>
+              <p role="note" className="px-1 text-xs text-muted-foreground md:hidden">{reopenNote}</p>
             ) : null}
             {composerLocked ? (
               <p role="status" className="bg-warning-muted px-3 py-2 text-ui text-foreground">
@@ -595,7 +565,7 @@ function ThreadDetailContent({
                   variant="bare"
                   toolbar="none"
                   toolsContainer={editorToolsElement}
-                  contentClassName={cn("px-3 py-2.5 text-base leading-[22px] md:px-4 md:py-3.5 md:text-md md:leading-6", hasReplyDraft && "max-md:pr-16")}
+                  contentClassName={cn("px-3 py-2.5 text-base md:px-4 md:py-3.5 md:text-md md:leading-6", hasReplyDraft && "max-md:pr-16")}
                   placeholder={isAdmin ? "답변을 입력하세요" : "추가 질문을 입력하세요"}
                   disabled={!loaded || composerLocked || isReplyFormBusy}
                   ariaLabel={isAdmin ? "답변 내용" : "추가 질문 내용"}
@@ -622,7 +592,7 @@ function ThreadDetailContent({
                 />
               </div>
               {adminReopensOnReply ? (
-                <p role="note" className="hidden min-w-0 flex-[1_1_12rem] text-xs leading-[18px] text-muted-foreground md:block">{reopenNote}</p>
+                <p role="note" className="hidden min-w-0 flex-[1_1_12rem] text-xs text-muted-foreground md:block">{reopenNote}</p>
               ) : null}
               <div className="contents md:flex md:shrink-0 md:items-center md:gap-3">
                 {/*

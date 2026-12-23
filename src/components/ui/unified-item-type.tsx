@@ -115,7 +115,7 @@ export function UnifiedItemStudentChip({ label, className }: { label: ReactNode;
       aria-hidden="true"
       data-student-chip=""
       className={cn(
-        "inline-flex h-[18px] min-w-0 max-w-[8rem] shrink-0 items-center bg-plate-key px-1 text-[11px] leading-none text-secondary-foreground",
+        "inline-flex h-[18px] min-w-0 max-w-[8rem] shrink-0 items-center bg-plate-key px-1 text-xs leading-none text-secondary-foreground",
         className,
       )}
     >
@@ -129,7 +129,7 @@ export function UnifiedItemSpaceBadge({ item }: { item: UnifiedItem }) {
   const external = item.source.kind !== "PORTAL";
   return (
     <span
-      className="inline-flex h-5 shrink-0 items-center rounded-sm bg-plate-key px-1.5 text-[11px] text-secondary-foreground"
+      className="inline-flex h-5 shrink-0 items-center rounded-sm bg-plate-key px-1.5 text-xs text-secondary-foreground"
       aria-label={`${item.space.label} 학생 스페이스, ${item.source.label} 출처`}
     >
       {item.space.label}

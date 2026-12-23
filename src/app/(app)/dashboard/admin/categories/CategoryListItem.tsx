@@ -123,8 +123,8 @@ export function CategoryListItem({ category }: { category: Category }) {
 
   return (
     <li className="flex flex-col gap-3 px-3.5 py-3 even:bg-row">
-      <div className="flex items-center gap-4">
-        <span className="label-caps w-6 shrink-0 text-muted-foreground">
+      <div className="flex items-center gap-2.5">
+        <span className="w-6 shrink-0 self-start font-mono text-ui/[22px] tabular-nums text-muted-foreground">
           <span className="sr-only">정렬 순서 </span>{category.sortOrder}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -142,19 +142,19 @@ export function CategoryListItem({ category }: { category: Category }) {
             size="sm"
             onClick={() => setEditing(true)}
             aria-label={`${category.name} 채널 수정`}
-            className="h-11 px-3 text-ui md:fine-hover:h-7 md:px-2.5 md:text-xs"
+            className="h-11 px-3 text-ui md:fine-hover:h-8"
           >
             수정
           </Button>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={(event) => deleteConfirm.request(event.currentTarget)}
             disabled={isDeleting}
             aria-expanded={deleteConfirm.isOpen}
             aria-label={`${category.name} 채널 삭제`}
-            className="h-11 px-3 text-ui text-destructive hover:bg-destructive-muted hover:text-destructive md:fine-hover:h-7 md:px-2.5 md:text-xs"
+            className="h-11 px-3 text-ui text-destructive md:fine-hover:h-8"
           >
             삭제
           </Button>
@@ -168,10 +168,10 @@ export function CategoryListItem({ category }: { category: Category }) {
           pendingLabel="삭제 중..."
           pending={isDeleting}
           onConfirm={removeCategory}
-          className="ml-10"
+          className="ml-8.5"
         />
       ) : null}
-      {deleteError ? <ErrorText role="alert" className="ml-10">{deleteError}</ErrorText> : null}
+      {deleteError ? <ErrorText role="alert" className="ml-8.5">{deleteError}</ErrorText> : null}
     </li>
   );
 }

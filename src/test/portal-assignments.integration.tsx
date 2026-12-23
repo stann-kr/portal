@@ -1150,7 +1150,7 @@ test("제출 폼 링크 칸의 Enter는 제출하지 않고 글 칸으로 넘어
     />
   ));
   const media = browser.document.querySelector('[class*="@min-[720px]:grid-cols-"]');
-  assert.ok(media?.parentElement?.classList.contains("@container"));
+  assert.ok(media?.parentElement?.parentElement?.classList.contains("@container"), "공통 본문 틀이 container다");
   assert.ok(media?.firstElementChild?.classList.contains("md:@min-[720px]:sticky"));
   assert.equal(media?.firstElementChild?.classList.contains("md:sticky"), false, "한 열에 독립적인 고정 규칙을 두지 않는다");
   assert.ok(media?.classList.contains("md:@min-[720px]:gap-7"));
