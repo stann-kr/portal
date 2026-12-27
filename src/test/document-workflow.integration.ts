@@ -4287,6 +4287,20 @@ test("공동 편집 시드·토큰의 lifecycle 표지 식은 실제 D1에서 �
   assert.equal(replay.replayed, true);
   assert.equal(replay.operationResultRevision, restoreRevision, "재전송도 처음 복원 revision");
   assert.notEqual(replay.currentRevision, restoreRevision, "head는 그 뒤 저장으로 앞서 있다");
+
+  // 방금 쓴 revision을 체크포인트로 두고, 그 전 기준으로 요청한 복원의 응답이 유실된 경우.
+  const retryId = crypto.randomUUID();
+  assert.ok(restoreRevision && replay.currentRevision);
+  const checkpointed = await restorePrivateNoteRevisionAtomically({ kind: "d1", db }, {
+    actor: { id: "student-1", isAdmin: false }, noteId, operationId: retryId,
+    baseRevision: restoreRevision, writeBaseRevision: replay.currentRevision, revisionNumber: 1, now: new Date(),
+  });
+  assert.equal(checkpointed.ok, true);
+  const retry = await privateNoteActions.restorePrivateNoteRevision(noteId, retryId, restoreRevision, 1);
+  assert.equal(retry.replayed, true);
+  assert.equal(retry.operationResultRevision, checkpointed.operationResultRevision);
+  const different = await privateNoteActions.restorePrivateNoteRevision(noteId, retryId, replay.currentRevision, 1);
+  assert.equal(different.conflictKind, "OPERATION_PAYLOAD_CONFLICT");
 });
 
 test("게시물 시드의 lifecycle 표지 식도 실제 D1에서 마지막 복원 revision을 읽는다", { concurrency: false }, async (context) => {
