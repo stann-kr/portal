@@ -5,6 +5,9 @@
  */
 "use server";
 
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { lessonGroupMembers, lessonGroups, profiles } from "@/db/schema";
+import { activeStudentProfileCondition } from "@/lib/student-status";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
@@ -24,6 +27,7 @@ import {
 } from "@/lib/lesson-groups";
 import {
   normalizeLessonGroupMemberIds,
+  normalizeLessonGroupName,
   type LessonGroupSummary,
   type StudentHomeLessonGroup,
   type StudentLessonGroup,
@@ -70,6 +74,28 @@ export async function saveLessonGroupAction(input: {
   memberIds: string[];
 }): Promise<LessonGroupWriteResult> {
   await requireAdmin();
+  const groupId = typeof input?.groupId === "string" && input.groupId ? input.groupId : null;
+  if (groupId && Array.isArray(input.memberIds) && input.memberIds.length === 1) {
+    // 수강 종료 뒤 한 명만 남았다면, 저장 순간에도 그 학생 한 명인 경우에만 이름을 바꾼다.
+    // 멤버와 그룹 캘린더 사본은 건드리지 않는다.
+    const name = normalizeLessonGroupName(input.name);
+    if (!name) return { ok: false, error: "그룹 이름을 1–60자로 적어 주세요." };
+    const [id] = input.memberIds;
+    if (typeof id !== "string" || !id || id.length > 200) return { ok: false, error: "학생을 2명 이상 골라 주세요." };
+    const db = createDb();
+    const unchanged = db.select({ id: lessonGroupMembers.groupId })
+      .from(lessonGroupMembers)
+      .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
+      .where(and(eq(lessonGroupMembers.groupId, groupId), activeStudentProfileCondition()))
+      .groupBy(lessonGroupMembers.groupId)
+      .having(sql`count(*) = 1 AND min(${lessonGroupMembers.studentId}) = ${id}`);
+    const [renamed] = await db.update(lessonGroups).set({ name, updatedAt: new Date() })
+      .where(and(isNull(lessonGroups.dissolvedAt), inArray(lessonGroups.id, unchanged)))
+      .returning({ id: lessonGroups.id });
+    if (!renamed) return { ok: false, error: "그 사이 그룹이 바뀌었습니다. 다시 시도해 주세요." };
+    revalidateGroups();
+    return { ok: true, id: renamed.id };
+  }
   const memberIds = normalizeLessonGroupMemberIds(input?.memberIds);
   if (!memberIds) return { ok: false, error: "학생을 2명 이상 골라 주세요." };
   const activeStudents = await listActiveStudentProfiles(createDb());
@@ -77,7 +103,6 @@ export async function saveLessonGroupAction(input: {
   if (memberIds.some((id) => !activeIds.has(id))) {
     return { ok: false, error: "고를 수 없는 학생이 있습니다. 목록을 새로 고쳐 주세요." };
   }
-  const groupId = typeof input.groupId === "string" && input.groupId ? input.groupId : null;
   const previousMemberIds = groupId ? await readLessonGroupMemberIds(createDbContext(), groupId) : [];
   const result = await saveLessonGroup(createDbContext(), {
     groupId,

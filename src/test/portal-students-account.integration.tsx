@@ -985,6 +985,12 @@ test("그룹 해제는 창 안 확인을 거치고, 쓰이는 그룹 노트가 �
   assert.equal(dialog(), null);
   assert.equal(notice()?.textContent, "화요일반을 해제했습니다.");
   assert.equal(browser.document.activeElement, notice());
+
+  group.memberIds = ["student-1"];
+  await press("그룹 다시 열기");
+  await fill("lesson-group-name", "화요 저녁반");
+  await press("저장");
+  assert.equal(notice()?.textContent, "화요 저녁반을 저장했습니다.");
 });
 
 test("수강 종료는 취소 우선 확인을 거치고, 성공하면 이동한 학생 목록에 결과 안내를 한 번 남긴다", async (context) => {

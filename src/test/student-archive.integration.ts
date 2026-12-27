@@ -254,10 +254,16 @@ test("수강 종료는 기록을 지우지 않고 로그인·목록·업무함·
   // 그룹: 자리는 남고 인원·그룹레슨 판정에서는 빠진다. 수강 종료한 학생은 새로 고를 수 없다.
   const [group] = await groupActions.getLessonGroups();
   assert.deepEqual(group?.memberIds, ["student-b"]);
+  const rename = (memberIds: string[]) => groupActions.saveLessonGroupAction({ groupId: "group-1", name: "화요 저녁반", memberIds });
+  assert.equal((await rename([])).ok, false);
+  assert.equal((await rename(["student-c"])).ok, false, "다른 한 명으로 바꾸는 요청은 거절한다");
+  assert.equal((await rename(["student-b"])).ok, true);
+  assert.deepEqual((await groupActions.getLessonGroups())[0], { id: "group-1", name: "화요 저녁반", memberIds: ["student-b"] });
   const rejected = await groupActions.saveLessonGroupAction({ groupId: "group-1", name: "화요일반", memberIds: ["student-a", "student-b"] });
   assert.equal(rejected.ok, false);
   const saved = await groupActions.saveLessonGroupAction({ groupId: "group-1", name: "화요일반", memberIds: ["student-b", "student-c"] });
   assert.equal(saved.ok, true);
+  assert.equal((await rename(["student-b"])).ok, false, "둘이 된 뒤 늦게 도착한 한 명의 이름 변경은 거절한다");
   const seats = await db.select({ studentId: lessonGroupMembers.studentId }).from(lessonGroupMembers).where(eq(lessonGroupMembers.groupId, "group-1"));
   assert.deepEqual(seats.map((seat) => seat.studentId).sort(), ["student-a", "student-b", "student-c"], "그룹을 고쳐도 수강 종료한 학생 자리는 남는다");
 
