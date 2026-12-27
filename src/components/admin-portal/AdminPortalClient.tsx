@@ -54,6 +54,7 @@ type Section = PortalSection<"admin">;
  */
 export type AdminLateRoster = {
   nextLessonDates: Readonly<Record<string, Date>>;
+  lessons?: TodayLessonEntry[];
 };
 
 /** 일정 구역의 달력 코드(FullCalendar)를 업무함이 뜬 뒤 한가할 때 미리 받는다. */
@@ -82,8 +83,8 @@ export interface AdminPortalClientProps {
   mentions?: MentionInboxItem[];
   pendingAssignments: PendingFeedbackAssignment[];
   referenceTime: Date;
-  /** 업무함 "오늘 레슨"(KST 하루) 포탈 레슨. */
-  todayLessons?: TodayLessonEntry[];
+  /** 업무함의 오늘·이번 주 포탈 레슨과 연결된 일정. */
+  queueLessons?: TodayLessonEntry[];
   /** 그날 개인·그룹 노트("수업 열기"가 열거나 고른다). */
   dayNotes?: DayLessonNote[];
   /** 피드백 전 디깅한 날과 전체 수(업무함 "디깅"). */
@@ -120,7 +121,7 @@ export function AdminPortalClient({
   mentions = [],
   pendingAssignments,
   referenceTime,
-  todayLessons = [],
+  queueLessons = [],
   dayNotes = [],
   diggingWaiting,
   mentionTotal = 0,
@@ -530,7 +531,7 @@ export function AdminPortalClient({
               mentions={mentions}
               pendingAssignments={pendingAssignments}
               referenceTime={referenceTime}
-              todayLessons={todayLessons}
+              queueLessons={late?.lessons ? [...queueLessons, ...late.lessons] : queueLessons}
               dayNotes={dayNotes}
               diggingDays={diggingWaiting?.days}
               diggingTotal={diggingWaiting?.total}

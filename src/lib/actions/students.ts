@@ -36,7 +36,9 @@ import {
   type StudentRosterStat,
   type StudentWorkCounts,
 } from "@/lib/student-roster";
-import { queryConnectedNextEvents, querySubscribedNextEvents } from "@/lib/connected-next-lesson";
+import { queryConnectedLessonSchedule, queryConnectedNextEvents, querySubscribedLessonSchedule } from "@/lib/connected-next-lesson";
+import { workLessonRange } from "@/lib/admin-work-inbox";
+import { getRequestNow } from "@/lib/request-time";
 import {
   activeStudentProfileCondition,
   ACTIVE_ACCOUNT_STATUS,
@@ -242,8 +244,7 @@ export async function getStudentById(studentId: string) {
 /**
  * 모든 학생 레코드와 함께 진행 상황 스탯을 병합하여 반환합니다.
  * 연결된 바깥 캘린더 중 DB에 있는 일정(양방향 동기화·그룹 사본·반복 사본)도 다음 레슨으로 센다.
- * 학생 공개 iCal 구독은 바깥 요청이다. 관리자 홈은 `{ subscribed: false }`로 기다리지 않고 `getSubscribedNextLessons`를
- * 뒤이어 받아 합친다. 대상 고르기 화면(다음 레슨 순 정렬)은 구독까지 함께 센다(구독 원문은 10분 보관돼 대개 바로 온다).
+ * 작업 탭은 공개 iCal 구독을 건너뛰고, 대상 고르기 화면(다음 레슨 순 정렬)은 구독까지 함께 센다.
  */
 export async function getStudentRosterStats(options: { subscribed?: boolean } = {}): Promise<StudentRosterStat[]> {
   await requireAdmin();
@@ -273,17 +274,33 @@ export async function getStudentHubRoster(): Promise<StudentHubEntry[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "ko-KR"));
 }
 
-/**
- * 학생 공개 iCal 구독의 가장 가까운 앞으로의 일정(학생 id → 시각). 관리자 홈이 첫 화면을 그린 뒤 합친다.
- * 읽지 못한 구독은 건너뛴다.
- */
-export async function getSubscribedNextLessons(): Promise<Record<string, Date>> {
+/** 업무함에 필요한 시작 시각도 학생별 다음 레슨과 함께 읽는다. 그룹의 반복 사본은 한 번만 펼친다. */
+export async function getAdminWorkRoster() {
   await requireAdmin();
-  const subscribed = await querySubscribedNextEvents(createDb(), new Date(), fetchExternalItemsForUser);
-  return Object.fromEntries(subscribed);
+  const db = createDb();
+  const now = new Date(getRequestNow());
+  const [stats, connected] = await Promise.all([
+    queryStudentRosterStats(db, now),
+    queryConnectedLessonSchedule(db, now, workLessonRange(now)),
+  ]);
+  const active = new Set(stats.map((student) => student.id));
+  return {
+    students: withConnectedNextLessons(stats, connected.next),
+    connectedLessons: connected.lessons.filter((lesson) => active.has(lesson.studentId)),
+  };
 }
 
-/** 기간 안 포탈 레슨(업무함 "오늘 레슨", 수강 중인 학생만). */
+/** 작업 탭을 쓰지 않는 관리자 홈에서만, 공개 구독을 뒤늦게 받아 학생 목록과 업무함에 합친다. */
+export async function getSubscribedNextLessons() {
+  await requireAdmin();
+  const now = new Date(getRequestNow());
+  const range = workLessonRange(now);
+  const { next, lessons } = await querySubscribedLessonSchedule(createDb(), now,
+    (id, query) => fetchExternalItemsForUser(id, query, { nearest: range.from }), range);
+  return { nextLessonDates: Object.fromEntries(next), lessons };
+}
+
+/** 기간 안 포탈 레슨(업무함의 오늘·이번 주 레슨, 수강 중인 학생만). */
 export async function getLessonsInRange(range: { from: Date; to: Date }): Promise<{ id: string; studentId: string; at: Date }[]> {
   await requireAdmin();
   return queryLessonsInRange(createDb(), range);

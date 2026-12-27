@@ -162,7 +162,7 @@ export function AdminWorkQueueSection({
   mentions = [],
   mentionTotal = 0,
   pendingAssignments,
-  todayLessons = [],
+  queueLessons = [],
   dayNotes = [],
   diggingDays = EMPTY_DIGGING_DAYS,
   diggingTotal = 0,
@@ -182,8 +182,8 @@ export function AdminWorkQueueSection({
   /** 읽지 않은 멘션 전체 수. */
   mentionTotal?: number;
   pendingAssignments: PendingFeedbackAssignment[];
-  /** 오늘(KST) 포탈 레슨. 학생 목록의 다음 레슨이 오늘이면(연결된 바깥 일정) 그것도 더한다. */
-  todayLessons?: TodayLessonEntry[];
+  /** 오늘(KST)부터 7일 안의 포탈 레슨과 연결된 일정. */
+  queueLessons?: TodayLessonEntry[];
   /** 그날 개인·그룹 노트("수업 열기"). */
   dayNotes?: DayLessonNote[];
   /** 피드백 전 디깅한 날(오래된 날 먼저)과 전체 수. */
@@ -379,15 +379,13 @@ export function AdminWorkQueueSection({
   const [showAll, setShowAll] = useState(false);
 
   const today = kstDayRange(referenceTime);
-  const lessonRows = useMemo(() => {
-    // 학생 목록의 다음 레슨(연결된 바깥 일정 포함)이 오늘이면 오늘 레슨에 더한다. 같은 학생·같은 시각은 한 번만 센다.
-    const fromRoster = students
-      .filter((student) => student.nextLessonDate
-        && student.nextLessonDate.getTime() >= today.from.getTime()
-        && student.nextLessonDate.getTime() < today.to.getTime())
-      .map((student) => ({ id: `next:${student.id}`, studentId: student.id, at: student.nextLessonDate! }));
-    return buildTodayLessons([...todayLessons, ...fromRoster], students, lessonGroups);
-  }, [students, todayLessons, lessonGroups, today.from, today.to]);
+  const rows = useMemo(() => {
+    const fromRoster = students.flatMap((student) => student.nextLessonDate
+      ? [{ id: `next:${student.id}`, studentId: student.id, at: student.nextLessonDate }] : []);
+    // 학생·시각 중복을 없애고 매 수업마다 그룹 멤버를 대조한 뒤, 오늘과 그 이후로 나눈다.
+    return buildTodayLessons([...queueLessons, ...fromRoster], students, lessonGroups);
+  }, [students, queueLessons, lessonGroups]);
+  const lessonRows = rows.filter((row) => row.at >= today.from && row.at < today.to);
   // 지금 할 수업: 90분 안에 시작했거나 시작할 첫 줄. 없으면 주 버튼을 두지 않는다.
   const currentLessonId = lessonRows.find((row) => Math.abs(row.at.getTime() - referenceTime.getTime()) <= CURRENT_LESSON_WINDOW_MS
     || (row.at.getTime() > referenceTime.getTime()))?.id;
@@ -414,8 +412,8 @@ export function AdminWorkQueueSection({
     }
   };
 
-  // 이번 주 레슨: 오늘이 지난 뒤 7일 안의 학생별 다음 레슨(그룹은 한 줄).
-  const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups).upcomingLessons
+  // 오늘 레슨과 두 번 보이지 않도록 내일부터 센다.
+  const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups, rows).upcomingLessons
     .filter((row) => row.at.getTime() >= today.to.getTime());
 
   const openMention = (mention: MentionInboxItem) => {

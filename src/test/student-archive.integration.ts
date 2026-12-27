@@ -11,6 +11,8 @@ import {
   accountDeletionJobs,
   assignments,
   calendarConnections,
+  calendarEvents,
+  calendarSyncLinks,
   calendarMappings,
   diggingFeedbacks,
   diggingPlaylists,
@@ -197,15 +199,28 @@ test("업무함 디깅·오늘 레슨: 피드백 전 디깅한 날을 오래된 
   ]);
   assert.deepEqual(await studentActions.getLessonsInRange({ from: kstDay.to, to: new Date("2026-12-02T15:00:00.000Z") }), []);
 
+  const start = Math.floor(Date.now() / 1000) * 1000;
+  const starts = [new Date(start + 3600000), new Date(start + 7200000)];
+  await db.insert(calendarEvents).values(starts.map((startTime, index) => ({
+    id: `linked-${index}`, userId: "student-a", title: "외부 레슨", startTime,
+  })));
+  await db.insert(calendarSyncLinks).values(starts.map((_, index) => ({
+    id: `link-${index}`, mappingId: "mapping-a", localKind: "EVENT" as const, localId: `linked-${index}`, localFingerprint: "fp",
+  })));
+  const queue = await studentActions.getAdminWorkRoster();
+  assert.deepEqual(queue.connectedLessons.map((row) => row.at.getTime()).sort(), starts.map(Number));
+
   activeSession = createSession("student-a", "student");
   await assert.rejects(digging.getAdminDiggingWaiting(), /Admin only/);
   await assert.rejects(studentActions.getLessonsInRange(kstDay), /Admin only/);
+  await assert.rejects(studentActions.getAdminWorkRoster(), /Admin only/);
 
   activeSession = createSession("admin-1", "admin");
   await expectRedirect(studentActions.archiveStudent("student-a"), "/dashboard/admin?section=students");
   assert.deepEqual((await digging.getAdminDiggingWaiting()).days.map((day) => day.studentId), ["student-c"]);
   assert.equal(await roster.queryAdminWorkCount(db), 2, "제출 1 + 디깅 1");
   assert.deepEqual(await studentActions.getLessonsInRange(kstDay), [], "수강 종료한 학생의 레슨은 빠진다");
+  assert.deepEqual((await studentActions.getAdminWorkRoster()).connectedLessons, []);
 });
 
 test("수강 종료는 기록을 지우지 않고 로그인·목록·업무함·알림·그룹 판정·캘린더 동기화에서만 뺀다", { concurrency: false }, async (context) => {

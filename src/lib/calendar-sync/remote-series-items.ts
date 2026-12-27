@@ -98,8 +98,8 @@ async function expandSeries(
 }
 
 /** 관리자 홈은 같은 그룹 사본을 한 번만 펼친다. 매핑 ID를 D1 bind 상한 안에서 나눈다. */
-export async function earliestSeriesByMapping(db: DrizzleDb, mappingIds: string[], window: SeriesWindow) {
-  const result = new Map<string, Date>();
+export async function seriesStartsByMapping(db: DrizzleDb, mappingIds: string[], window: SeriesWindow) {
+  const result = new Map<string, Date[]>();
   for (let index = 0; index < mappingIds.length; index += 90) {
     const rows = await readSeries(db, inArray(calendarRemoteSeries.mappingId, mappingIds.slice(index, index + 90)));
     const byMapping = new Map<string, SeriesRows>();
@@ -110,8 +110,7 @@ export async function earliestSeriesByMapping(db: DrizzleDb, mappingIds: string[
     }
     for (const [mappingId, group] of byMapping) {
       const items = await expandSeries(group, { studentId: "", spaceLabel: "", window });
-      const first = items.find((item) => item.date >= window.start && item.date < window.end);
-      if (first) result.set(mappingId, first.date);
+      result.set(mappingId, items.filter((item) => item.date >= window.start && item.date < window.end).map((item) => item.date));
     }
   }
   return result;

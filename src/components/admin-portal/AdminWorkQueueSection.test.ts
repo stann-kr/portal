@@ -80,7 +80,7 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      todayLessons: [{ id: "l-today", studentId: "s1", at: new Date("2026-11-09T05:00:00.000Z") }],
+      queueLessons: [{ id: "l-today", studentId: "s1", at: new Date("2026-11-09T05:00:00.000Z") }],
       dayNotes: [{ id: "note-1", title: "4회차", studentId: "s1", groupId: null }],
       setReviewed,
     }));
@@ -356,11 +356,15 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
     student("s-choi", "최학생", "2026-11-20T11:00:00.000Z"),
   ];
   const groups = [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }];
-  const todayLessons = [
+  const queueLessons = [
     { id: "l1", studentId: "s-park", at: new Date("2026-11-20T00:00:00.000Z") },
     { id: "l2", studentId: "s-kim", at: new Date("2026-11-20T10:00:00.000Z") },
     { id: "l3", studentId: "s-lee", at: new Date("2026-11-20T10:00:00.000Z") },
-    // 다른 날(어제)은 서버가 읽지 않지만, 들어와도 학생 목록에 없는 학생은 뺀다.
+    { id: "connected:earlier", studentId: "s-choi", at: new Date("2026-11-20T01:00:00.000Z") },
+    { id: "connected:next", studentId: "s-choi", at: new Date("2026-11-20T11:00:00.000Z") },
+    { id: "second", studentId: "s-park", at: new Date("2026-11-22T05:00:00.000Z") },
+    { id: "outside", studentId: "s-park", at: new Date("2026-11-28T05:00:00.000Z") },
+    // 학생 목록에 없는 학생은 뺀다.
     { id: "l4", studentId: "s-gone", at: new Date("2026-11-20T03:00:00.000Z") },
   ];
   const render = (dayNotes: { id: string; title: string; studentId: string | null; groupId: string | null }[]) => act(async () => {
@@ -371,16 +375,17 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      todayLessons,
+      queueLessons,
       dayNotes,
       lessonGroups: groups,
     }));
   });
   await render([]);
   const rows = () => [...container.querySelectorAll('section[aria-labelledby="today-lesson-heading"] ul > li')];
-  assert.deepEqual(rows().map((row) => row.querySelector(".font-mono")?.textContent), ["09:00", "19:00", "20:00"]);
-  assert.match(rows()[1]!.textContent ?? "", /화요일반김학생 · 이학생/u);
-  assert.equal(container.querySelector("#today-lesson-heading")?.parentElement?.textContent?.includes("3"), true);
+  assert.deepEqual(rows().map((row) => row.querySelector(".font-mono")?.textContent), ["09:00", "10:00", "19:00", "20:00"]);
+  assert.ok(container.querySelector('a[aria-label="최학생 10:00 수업 열기"]'));
+  assert.match(rows()[2]!.textContent ?? "", /화요일반김학생 · 이학생/u);
+  assert.equal(container.querySelector("#today-lesson-heading")?.parentElement?.textContent?.includes("4"), true);
   // 노트가 없으면 날짜를 채운 작성 화면을 연다(그룹은 저장 위치 그룹 노트).
   assert.equal(
     container.querySelector('a[aria-label="화요일반 19:00 수업 열기"]')?.getAttribute("href"),
@@ -398,9 +403,10 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
     container.querySelector('a[aria-label="박학생 09:00 메모"]')?.getAttribute("href"),
     "/dashboard/admin/memos?date=2026-11-20&student=s-park",
   );
-  // 이번 주 레슨: 오늘이 지난 학생별 다음 레슨.
+  // 이번 주 레슨: 오늘 수업이 있어도 모레 수업은 이번 주 줄에 보인다.
   const week = container.querySelector('section[aria-labelledby="week-lesson-heading"]')?.textContent ?? "";
   assert.match(week, /김학생 19:00/u);
+  assert.equal(week.match(/박학생 14:00/gu)?.length, 1, "7일 밖 레슨은 뺀다");
   assert.doesNotMatch(week, /최학생/u, "오늘 레슨은 이번 주 줄에서 뺀다");
 
   // 노트가 하나면 그 노트를, 여럿이면 개인·그룹과 제목을 보이고 고르게 한다.

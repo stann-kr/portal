@@ -4,11 +4,14 @@ import type { DrizzleDb } from "@/db/client";
 import { createSqliteTestDb, insertConnection, insertMapping, insertProfile } from "@/lib/calendar-sync/sqlite-test-db";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import {
+  queryConnectedLessonSchedule,
   queryConnectedLessonsForStudent,
   queryConnectedNextEvents,
+  querySubscribedLessonSchedule,
   querySubscribedLessonsForStudent,
   querySubscribedNextEvents,
 } from "./connected-next-lesson";
+import { workLessonRange } from "./admin-work-inbox";
 import { withConnectedNextLessons, type StudentRosterStat } from "./student-roster";
 
 const NOW = new Date("2026-11-03T03:00:00.000Z");
@@ -70,6 +73,20 @@ test("연결된 캘린더의 가장 가까운 앞으로의 일정을 학생별�
   assert.equal(result.get("series")?.toISOString(), "2026-11-04T10:00:00.000Z");
   assert.equal(result.get("subscribed")?.toISOString(), "2026-11-06T09:00:00.000Z");
   assert.equal(result.has("plain"), false);
+
+  // 업무함은 이미 시작한 오늘 수업과 같은 학생의 두 번째 수업도 가져온다. 학생 목록의 다음 레슨은 유지한다.
+  for (const [id, iso] of [["early", "2026-11-03T00:00:00Z"], ["second", "2026-11-05T11:00:00Z"]]) {
+    insertEvent(id, "synced", iso);
+    link(`l-${id}`, "map-synced", id);
+  }
+  const schedule = await queryConnectedLessonSchedule(db.ctx.db as unknown as DrizzleDb, NOW, workLessonRange(NOW));
+  assert.equal(schedule.next.get("synced")?.toISOString(), "2026-11-05T10:00:00.000Z");
+  assert.deepEqual(schedule.lessons.map(({ studentId, at }) => [studentId, at.toISOString()]).sort(), [
+    ["series", "2026-11-04T10:00:00.000Z"],
+    ["synced", "2026-11-03T00:00:00.000Z"],
+    ["synced", "2026-11-05T10:00:00.000Z"],
+    ["synced", "2026-11-05T11:00:00.000Z"],
+  ]);
 });
 
 test("동기화 일정도 90일보다 먼 것은 다음 레슨으로 보지 않는다", async (context) => {
@@ -185,6 +202,8 @@ test("첫 화면용 조회(fetch 없음)는 공개 iCal을 읽지 않고, 공개
   assert.deepEqual(requested, ["subscribed"], "구독한 학생만 읽는다");
   assert.equal(next.get("subscribed")?.toISOString(), "2026-11-06T09:00:00.000Z");
   assert.equal(next.has("other"), false);
+  const subscribed = await querySubscribedLessonSchedule(drizzle, NOW, fetchSubscribed, workLessonRange(NOW));
+  assert.deepEqual(subscribed.lessons.map(({ at }) => at.toISOString()).sort(), ["2026-11-06T09:00:00.000Z", "2026-11-08T10:00:00.000Z"]);
 
   const lessons = await querySubscribedLessonsForStudent(drizzle, "subscribed", NOW, fetchSubscribed);
   assert.deepEqual(lessons.map((lesson) => [lesson.id, lesson.scheduledAt.toISOString(), lesson.sourceLabel]), [

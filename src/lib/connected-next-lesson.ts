@@ -4,7 +4,7 @@
  * - 그룹 캘린더: 그룹 일정 원본에 연결된 멤버 사본(calendar_events.group_event_id)과 그룹 캘린더의 반복 일정 사본
  * - 학생 공개 iCal 구독: 저장하지 않으므로 그때 읽는다(실패하면 건너뛴다)
  */
-import { and, asc, eq, gte, isNotNull, lt, min, ne } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lt, min, ne, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import {
   calendarConnections,
@@ -18,8 +18,9 @@ import {
 } from "@/db/schema";
 import { DELETED_FINGERPRINT } from "@/lib/calendar-sync/engine";
 import { activeStudentProfileCondition } from "@/lib/student-status";
-import { earliestSeriesByMapping, loadRemoteSeriesItems } from "@/lib/calendar-sync/remote-series-items";
+import { seriesStartsByMapping, loadRemoteSeriesItems } from "@/lib/calendar-sync/remote-series-items";
 import type { UnifiedItemsQueryInput } from "@/lib/unified-items-query";
+import type { TodayLessonEntry } from "@/lib/admin-work-inbox";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 
 /** 이보다 먼 일정은 "다음 레슨"으로 보지 않는다. */
@@ -33,14 +34,23 @@ function keepEarliest(target: Map<string, Date>, studentId: string, date: Date |
   if (!current || date.getTime() < current.getTime()) target.set(studentId, date);
 }
 
-function earliestFrom(items: UnifiedItem[], referenceTime: Date): Date | null {
-  let earliest: Date | null = null;
-  for (const item of items) {
-    const date = new Date(item.date);
-    if (date.getTime() < referenceTime.getTime()) continue;
-    if (!earliest || date.getTime() < earliest.getTime()) earliest = date;
-  }
-  return earliest;
+type QueueRange = { from: Date; to: Date };
+
+/** 90일 안의 다음 수업과 업무함에 쓸 모든 시작 시각을 한 번에 모은다. */
+function lessonTimes(referenceTime: Date, range?: QueueRange) {
+  const start = range?.from ?? referenceTime;
+  const end = new Date(referenceTime.getTime() + CONNECTED_NEXT_LESSON_WINDOW_DAYS * 86_400_000);
+  const next = new Map<string, Date>();
+  const queue = new Map<string, TodayLessonEntry>();
+  const add = (studentId: string, at: Date) => {
+    if (!Number.isFinite(at.getTime()) || at < start || at >= end) return;
+    if (at >= referenceTime) keepEarliest(next, studentId, at);
+    if (range && at < range.to) {
+      const id = `connected:${studentId}:${at.getTime()}`;
+      queue.set(id, { id, studentId, at });
+    }
+  };
+  return { start, end, add, result: () => ({ next, lessons: [...queue.values()] }) };
 }
 
 /**
@@ -52,8 +62,19 @@ export async function queryConnectedNextEvents(
   referenceTime: Date,
   fetchSubscribedItems: FetchSubscribedItems | null,
 ): Promise<Map<string, Date>> {
-  const windowEnd = new Date(referenceTime.getTime() + CONNECTED_NEXT_LESSON_WINDOW_DAYS * 86_400_000);
-  const [syncedRows, groupCopyRows, seriesStudentRows, groupSeriesMemberRows, subscribed] = await Promise.all([
+  const [{ next }, subscribed] = await Promise.all([
+    queryConnectedLessonSchedule(db, referenceTime),
+    fetchSubscribedItems ? querySubscribedNextEvents(db, referenceTime, fetchSubscribedItems) : null,
+  ]);
+  subscribed?.forEach((date, id) => keepEarliest(next, id, date));
+  return next;
+}
+
+export async function queryConnectedLessonSchedule(db: DrizzleDb, referenceTime: Date, range?: QueueRange) {
+  const times = lessonTimes(referenceTime, range);
+  // 업무함 기간만 시작 시각별로 나누고, 그 뒤는 학생별 최소 시각 하나만 읽는다.
+  const slots = range ? [sql`CASE WHEN ${calendarEvents.startTime} < ${range.to.getTime() / 1000} THEN ${calendarEvents.startTime} END`] : [];
+  const [syncedRows, groupCopyRows, seriesStudentRows, groupSeriesMemberRows] = await Promise.all([
     db
       .select({ studentId: calendarMappings.studentId, startTime: min(calendarEvents.startTime) })
       .from(calendarSyncLinks)
@@ -65,10 +86,10 @@ export async function queryConnectedNextEvents(
       .where(and(
         eq(calendarSyncLinks.localKind, "EVENT"),
         ne(calendarSyncLinks.localFingerprint, DELETED_FINGERPRINT),
-        gte(calendarEvents.startTime, referenceTime),
-        lt(calendarEvents.startTime, windowEnd),
+        gte(calendarEvents.startTime, times.start),
+        lt(calendarEvents.startTime, times.end),
       ))
-      .groupBy(calendarMappings.studentId),
+      .groupBy(calendarMappings.studentId, ...slots),
     db
       .select({ studentId: calendarEvents.userId, startTime: min(calendarEvents.startTime) })
       .from(calendarEvents)
@@ -79,10 +100,10 @@ export async function queryConnectedNextEvents(
       .innerJoin(calendarMappings, and(eq(calendarMappings.id, calendarSyncLinks.mappingId), isNotNull(calendarMappings.groupId)))
       .where(and(
         ne(calendarSyncLinks.localFingerprint, DELETED_FINGERPRINT),
-        gte(calendarEvents.startTime, referenceTime),
-        lt(calendarEvents.startTime, windowEnd),
+        gte(calendarEvents.startTime, times.start),
+        lt(calendarEvents.startTime, times.end),
       ))
-      .groupBy(calendarEvents.userId),
+      .groupBy(calendarEvents.userId, ...slots),
     db
       .selectDistinct({ studentId: profiles.id, mappingId: calendarMappings.id })
       .from(calendarRemoteSeries)
@@ -96,21 +117,16 @@ export async function queryConnectedNextEvents(
       .innerJoin(lessonGroupMembers, eq(lessonGroupMembers.groupId, calendarMappings.groupId))
       .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
       .where(activeStudentProfileCondition()),
-    fetchSubscribedItems
-      ? querySubscribedNextEvents(db, referenceTime, fetchSubscribedItems)
-      : Promise.resolve(new Map<string, Date>()),
   ]);
-
-  const earliest = new Map<string, Date>();
   for (const row of [...syncedRows, ...groupCopyRows]) {
-    if (row.studentId) keepEarliest(earliest, row.studentId, row.startTime);
+    if (row.studentId && row.startTime) times.add(row.studentId, row.startTime);
   }
   const recipients = [...seriesStudentRows, ...groupSeriesMemberRows];
-  const dates = await earliestSeriesByMapping(db, [...new Set(recipients.map((row) => row.mappingId))],
-    { start: referenceTime, end: windowEnd });
-  for (const row of recipients) keepEarliest(earliest, row.studentId, dates.get(row.mappingId));
-  for (const [studentId, date] of subscribed) keepEarliest(earliest, studentId, date);
-  return earliest;
+  const dates = await seriesStartsByMapping(db, [...new Set(recipients.map((row) => row.mappingId))], times);
+  for (const row of recipients) {
+    for (const date of dates.get(row.mappingId) ?? []) times.add(row.studentId, date);
+  }
+  return times.result();
 }
 
 /** 학생 공개 iCal 구독에서만 가장 가까운 앞으로의 일정을 학생별로 찾는다(바깥 요청, 실패한 학생은 건너뛴다). */
@@ -119,16 +135,21 @@ export async function querySubscribedNextEvents(
   referenceTime: Date,
   fetchSubscribedItems: FetchSubscribedItems,
 ): Promise<Map<string, Date>> {
-  const windowEnd = new Date(referenceTime.getTime() + CONNECTED_NEXT_LESSON_WINDOW_DAYS * 86_400_000);
+  return (await querySubscribedLessonSchedule(db, referenceTime, fetchSubscribedItems)).next;
+}
+
+export async function querySubscribedLessonSchedule(
+  db: DrizzleDb, referenceTime: Date, fetchSubscribedItems: FetchSubscribedItems, range?: QueueRange,
+) {
+  const times = lessonTimes(referenceTime, range);
   const subscriptionRows = await db
     .selectDistinct({ studentId: externalCalendarSubscriptions.studentId })
     .from(externalCalendarSubscriptions);
-  const earliest = new Map<string, Date>();
   const results = await Promise.all(subscriptionRows.map(async ({ studentId }) => {
     try {
       const items = await fetchSubscribedItems(studentId, {
-        start: referenceTime.toISOString(),
-        end: windowEnd.toISOString(),
+        start: times.start.toISOString(),
+        end: times.end.toISOString(),
         types: ["EVENT"],
       });
       return { studentId, items };
@@ -137,9 +158,9 @@ export async function querySubscribedNextEvents(
     }
   }));
   for (const { studentId, items } of results) {
-    keepEarliest(earliest, studentId, earliestFrom(items, referenceTime));
+    for (const item of items) times.add(studentId, new Date(item.date));
   }
-  return earliest;
+  return times.result();
 }
 
 /** 학생 상세 레슨 일정에 함께 보이는 연결된 캘린더 일정(읽기 전용). */
