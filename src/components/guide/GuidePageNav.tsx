@@ -54,10 +54,11 @@ export function GuidePageNav({
     setError(null);
     startTransition(async () => {
       try {
-        const result = await reorderGuidePages(next.map((page) => page.id));
+        const result = await reorderGuidePages(previous.map((page) => page.id), next.map((page) => page.id));
         if (!result.ok) {
-          setOrder(previous);
+          setOrder(result.pages ?? previous);
           setError(result.error);
+          if (result.pages) router.refresh();
           return;
         }
         router.refresh();

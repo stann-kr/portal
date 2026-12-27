@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { parseHTML } from "linkedom";
-import { getSchema, type AnyExtension } from "@tiptap/core";
+import { getSchema } from "@tiptap/core";
 import { DOMParser as PmDOMParser, DOMSerializer, type Schema, type Node as PmNodeType } from "@tiptap/pm/model";
 import { updateYFragment, yXmlFragmentToProsemirror } from "@tiptap/y-tiptap";
 import { createFullEditorExtensions } from "@/components/editor/full-editor-extensions";
@@ -20,21 +20,20 @@ import { mergeCollabDocuments, type MergeFields, type PmDoc } from "./client/mer
 export const COLLAB_META_LIFECYCLE = "lifecycle";
 const INTERNAL_FIELDS = new Set([COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", COLLAB_META_LIFECYCLE]);
 
-let cachedExtensions: AnyExtension[] | null = null;
-let cachedSchema: Schema | null = null;
+let defaultSchema: Schema | undefined;
+let guideSchema: Schema | undefined;
 
-function serverSchema(): { extensions: AnyExtension[]; schema: Schema } {
-  cachedExtensions ??= createFullEditorExtensions();
-  cachedSchema ??= getSchema(cachedExtensions);
-  return { extensions: cachedExtensions, schema: cachedSchema };
+function serverSchema(preserveBlockIds = false): Schema {
+  if (preserveBlockIds) return guideSchema ??= getSchema(createFullEditorExtensions({ preserveBlockIds: true }));
+  return defaultSchema ??= getSchema(createFullEditorExtensions());
 }
 
-export function collabHtmlToPmNode(html: string, schema: Schema = serverSchema().schema): PmNodeType {
+export function collabHtmlToPmNode(html: string, schema: Schema = serverSchema()): PmNodeType {
   const { document } = parseHTML(`<!doctype html><html><head></head><body>${html.trim() ? html : "<p></p>"}</body></html>`);
   return PmDOMParser.fromSchema(schema).parse(document.body as unknown as Node);
 }
 
-export function collabPmNodeToHtml(node: PmNodeType, schema: Schema = serverSchema().schema): string {
+export function collabPmNodeToHtml(node: PmNodeType, schema: Schema = serverSchema()): string {
   const { document } = parseHTML("<!doctype html><html><head></head><body></body></html>");
   const fragment = DOMSerializer.fromSchema(schema).serializeFragment(node.content, { document: document as unknown as Document });
   const container = document.createElement("div");
@@ -58,8 +57,8 @@ function docFromState(state: Uint8Array): Y.Doc {
 }
 
 /** room 상태의 본문 HTML과 칸. checkpoint 저장·게시본 비교에 쓴다. 시드되지 않은 room은 null. */
-export function readCollabStateContent(state: Uint8Array): { html: string; fields: MergeFields; seeded: boolean } {
-  const { schema } = serverSchema();
+export function readCollabStateContent(state: Uint8Array, preserveBlockIds = false): { html: string; fields: MergeFields; seeded: boolean } {
+  const schema = serverSchema(preserveBlockIds);
   const doc = docFromState(state);
   try {
     const seeded = doc.getMap(COLLAB_META).has(COLLAB_META_SEEDED);
@@ -71,9 +70,20 @@ export function readCollabStateContent(state: Uint8Array): { html: string; field
 }
 
 /** 편집기 schema로 한 번 읽고 다시 쓴 HTML(서로 다른 저장 형식을 같은 기준으로 비교). */
-export function canonicalServerHtml(html: string): string {
-  const { schema } = serverSchema();
+export function canonicalServerHtml(html: string, preserveBlockIds = false): string {
+  const schema = serverSchema(preserveBlockIds);
   return collabPmNodeToHtml(collabHtmlToPmNode(html, schema), schema);
+}
+
+/** 복원 자체로 저장 표지가 어긋난 경우만 허용한다. 이후 들어온 입력의 표지는 건드리지 않는다. */
+export function matchesRestoredGuideHead(
+  lifecycle: number,
+  content: { html: string; fields: MergeFields },
+  head: { version: number; collabLifecycle: number; title: string; contentHtml: string },
+): boolean {
+  return lifecycle > 0 && lifecycle === head.collabLifecycle && lifecycle === head.version &&
+    Object.keys(content.fields).length === 1 && content.fields.title === head.title &&
+    content.html === canonicalServerHtml(head.contentHtml, true);
 }
 
 function randomClientId(taken: Set<number>): number {
@@ -86,6 +96,8 @@ function randomClientId(taken: Set<number>): number {
 }
 
 export type CollabRestoreInput = {
+  /** 가이드 질문 위치는 기준 문서와 동시 입력, 복원본 모두에서 같은 ID를 쓴다. */
+  preserveBlockIds?: boolean;
   /** 복원 준비 때 남긴 room 상태(S). 그 뒤의 변경은 동시 입력으로 보고 남긴다. 없으면 current. */
   base: Uint8Array | null;
   /** 지금 room 상태(C). update는 이 상태 위에 적용된다. */
@@ -103,7 +115,7 @@ export type CollabRestoreInput = {
  * 칸 충돌은 동시 입력을 남긴다. meta에는 칸과 `lifecycle`을 같은 transaction으로 쓴다.
  */
 export function buildCollabRestoreUpdate(input: CollabRestoreInput): Uint8Array {
-  const { schema } = serverSchema();
+  const schema = serverSchema(input.preserveBlockIds);
   const current = docFromState(input.current);
   const base = input.base ? docFromState(input.base) : null;
   try {

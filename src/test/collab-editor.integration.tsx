@@ -2446,6 +2446,35 @@ test("실제 노트와 게시물·답글 작성본은 승인된 단계의 스위
   }
 });
 
+test("가이드 입력 직후 작업 탭을 전환하면 숨긴 문서의 저장을 시작하고 실패한 저장은 닫기 전에 확인한다", async (context) => {
+  const env = setupBrowser(context);
+  context.mock.module("next/dynamic", { defaultExport: () => EditorStub });
+  const { GuideEditorForm } = await import("@/components/guide/GuideEditorForm");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const checks = new Set<import("@/components/app-shell/panes/pane-navigation").PaneLeaveCheck>();
+  const saved: FormDataEntryValue[] = [];
+  const page = { id: "guide-switch", title: "연습", contentHtml: "<p>본문</p>", version: 1 };
+  function screen(visible: boolean) {
+    return <PaneGuards.Provider value={{ side: "work-1", register: (check) => { checks.add(check); return () => checks.delete(check); } }}>
+      <TabLocationContext.Provider value={{ tabId: "work-1", href: "/dashboard/guide/guide-switch/edit", active: visible, visible,
+        isCurrent: () => visible, documentEditing: true, rename: () => {} }}>
+        <GuideEditorForm page={page} actorId="student-1" action={async (_, data) => {
+          saved.push(data.get("title")!);
+          return { error: "저장 실패" };
+        }} />
+      </TabLocationContext.Provider>
+    </PaneGuards.Provider>;
+  }
+  const device = await env.mount(screen(true));
+  await waitReady(device);
+  await waitUntil(() => formOf(device).dataset.collabSaver === "true", 4000, "가이드 저장 담당");
+  await act(async () => typeInto(env, titleOf(device), "바꾼 제목"));
+  await device.rerender(screen(false));
+  assert.equal(saved.at(-1), "바꾼 제목");
+  assert.equal([...checks][0]?.blocked(), true);
+});
+
 test("가이드 편집 제목은 장 제목을 따르고 업로드가 진행 중인 편집기는 대기로 보내지 않는다", async (context) => {
   const env = setupBrowser(context);
   tokenPolicy = { ...tokenPolicy, collab: false };

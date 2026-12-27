@@ -102,7 +102,6 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   });
   const { doc, provider } = collab;
   useLayoutEffect(() => { foregroundRef.current = foreground; }, [foreground]);
-  useEffect(() => { if (tab) provider?.setForeground(foreground); }, [foreground, provider, tab]);
   const readLifecycle = collab.readLifecycle;
   const [title, setTitle] = useCollabMetaField(doc, "title", page.title);
   const rename = tab?.rename;
@@ -146,6 +145,9 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
     [action, head],
   );
 
+  const locked = collab.status === "denied" || collab.status === "trashed";
+  const titleEditable = collab.ready && !locked && (collab.mode === "write" ||
+    (collab.mode === null && collab.status === "offline" && !provider?.everConnected));
   const writable = collab.mode === "write" && collab.ready && (collab.status === "connected" || collab.status === "solo");
   const autosave = useCollabAutosave({
     doc,
@@ -158,14 +160,22 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
     onSaved: (stateVector) => provider?.reportSaved(stateVector),
     onAccepted: (stateVector) => provider?.reportSavedUpto(stateVector),
   });
-  const blocked = () => autosave.hasPendingSave() || collab.hasUnsentChanges() || isEditorUploading || collab.rebasing;
+  const { flushPending } = autosave;
+  useEffect(() => {
+    if (!foreground) flushPending();
+    provider?.setForeground(foreground);
+  }, [flushPending, foreground, provider]);
+  const blocked = () => isEditorUploading || collab.rebasing || collab.hasUnsentChanges() ||
+    autosave.hasPendingSave() || autosave.hasFailedSave() ||
+    (collab.ready && (!normalizeTitle(title) || autosave.hasPendingSnapshot()));
   const saveBeforeLeave = async () => {
     if (!blocked()) return true;
-    if (!provider || isEditorUploading || collab.rebasing) return false;
-    provider.setForeground(true);
+    if (!provider || !collab.ready || isEditorUploading || collab.rebasing || locked) return false;
+    if (!foregroundRef.current) provider.setForeground(true);
+    else if (provider.isPaused) provider.reconnect();
     try {
       return await provider.awaitWritable() && await provider.awaitAcked() &&
-        await autosave.flushForLeave() && await provider.awaitAcked() && !blocked();
+        !provider.isStaging && provider.mode === "write" && await autosave.flushForLeave() && await provider.awaitAcked() && !blocked();
     } finally {
       provider.setForeground(foregroundRef.current);
     }
@@ -267,7 +277,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
           required
           maxLength={GUIDE_TITLE_MAX_LENGTH}
           placeholder="제목 없음"
-          disabled={!writable}
+          disabled={!titleEditable}
           className={NOTE_TITLE_FIELD_CLASS}
         />
         <GuideEditNotice />
@@ -278,7 +288,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
         {!isCollabEditorPending(collab) && collaboration ? (
           <FullEditor
             collaboration={collaboration}
-            disabled={collab.mode !== "write" || collab.status === "denied"}
+            disabled={collab.mode !== "write" || locked}
             onUploadingChange={setIsEditorUploading}
             imageUploader={GUIDE_IMAGE_UPLOADER}
             preserveBlockIds
