@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
-import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
+import { createAccountAssignmentDraftSyncStorageKey } from "@/lib/local-owner-keys";
+import { createDocumentDraftKey, createFormDraftDataSignature, serializeFormDraft } from "@/lib/form-draft";
 import { LiveAnnouncer } from "@/components/ui/live-announcer";
 import {
   browser, TimelineFeedback, AssignmentView, AssignmentDetailClient, reviewControls, AssignmentTaskForm,
@@ -714,6 +715,38 @@ test("다른 기기에서 쓴 계정 사본은 이 기기에 올리지 않은 �
   assert.match(status(), /임시 저장됨 · 다른 기기에서도 이어 쓸 수 있어요 ?· ?21:45/u);
 });
 
+test("다른 탭에서 저장한 과제 글을 예전 탭으로 돌아왔다는 이유로 덮어쓰지 않는다", async (context) => {
+  const owner = "student-focus";
+  const key = "task-submission:focus";
+  const previous = { getAccountDraft, saveAccountDraft };
+  context.after(() => {
+    ({ getAccountDraft, saveAccountDraft } = previous);
+    browser.localStorage.clear();
+  });
+  const writes: string[] = [];
+  let text = "먼저 쓴 글";
+  getAccountDraft = async (id) => ({ ok: true, draft: id === key ? {
+    payloadJson: JSON.stringify({ mediaUrl: "", text }), version: text === "먼저 쓴 글" ? 1 : 2, updatedAt: new Date(),
+  } : null });
+  saveAccountDraft = async (_, payload) => {
+    writes.push(payload);
+    return { status: "saved", version: 3, updatedAt: new Date() };
+  };
+  await render(context, <AssignmentView actorId={owner} initialAssignments={[]} initialTasks={[{
+    id: "focus", title: "일지", descriptionHtml: "", submissionFormat: "TEXT", dueAt: null, occurrenceDate: null,
+    recurrenceId: null, closedAt: null, version: 1, createdAt: new Date(), submission: null, draftSavedAt: new Date(),
+  }]} />);
+  await press("이어 쓰기");
+  await settle();
+  assert.equal(browser.document.querySelector<HTMLTextAreaElement>("#task-focus-text")?.value, text);
+  text = "다른 탭이 이어 쓴 글";
+  browser.localStorage.setItem(createAccountAssignmentDraftSyncStorageKey(owner, key), JSON.stringify({
+    version: 2, signature: createFormDraftDataSignature({ mediaUrl: "", text }), alternate: null,
+  }));
+  await act(async () => { browser.dispatchEvent(new browser.Event("focus")); });
+  assert.deepEqual(writes, []);
+});
+
 test("이 기기에도 올리지 않은 다른 입력이 있으면 고를 때까지 올리지 않고, 고르지 않은 쪽은 되살릴 수 있다", async (context) => {
   browser.localStorage.clear();
   context.after(() => browser.localStorage.clear());
@@ -751,6 +784,20 @@ test("이 기기에도 올리지 않은 다른 입력이 있으면 고를 때까
   assert.match(row.textContent ?? "", /“노트북에서 쓴 다른 글이 아주 길게 이어지는 경우에도 앞부분만 보입니다…”/u);
   assert.equal(row.querySelector(".font-mono")?.textContent, "21:40");
   assert.equal(saves.length, 0, "고를 때까지 올리지 않는다");
+  const storage = browser.localStorage;
+  const originalSet = storage.setItem;
+  try {
+    Object.defineProperty(storage, "setItem", { configurable: true, value(key: string, value: string) {
+      if (key.includes("assignmentDraftSync") && value.includes("폰에서 쓰던 글")) throw new Error("quota");
+      originalSet(key, value);
+    } });
+    await press("그 내용으로 이어 쓰기");
+    assert.equal(textOf("conflict-a"), "폰에서 쓰던 글");
+    assert.ok(conflictRow());
+    assert.match(row.textContent ?? "", /보관하지 못했습니다/u);
+  } finally {
+    Object.defineProperty(storage, "setItem", { configurable: true, value: originalSet });
+  }
   await press("그 내용으로 이어 쓰기");
   assert.equal(textOf("conflict-a"), JSON.parse(remote.payloadJson).text);
   assert.equal(conflictRow() === undefined, true, "고른 뒤에는 고르는 줄이 없다");

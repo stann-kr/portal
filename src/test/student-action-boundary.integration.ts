@@ -685,6 +685,22 @@ test("노트 열람은 볼 수 있는 학생이 열 때만 마지막 시각으�
   assert.deepEqual((await noteViewActions.getNoteViews(["note-group"]))["note-group"].map((view) => view.studentId), ["student-1"]);
 });
 
+test("이전 기기의 자유 제출은 다른 기기에서 이어 쓴 계정 사본을 지우지 않는다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  await seedProfile(db, "student-1");
+  const key = "free-submission:new";
+  const original = { text: "먼저 쓴 글", mediaUrl: "", operationId: crypto.randomUUID() };
+  const first = await assignmentDraftActions.saveMyAssignmentDraft(key, JSON.stringify(original), null);
+  assert.equal(first.status, "saved");
+  const newer = JSON.stringify({ ...original, text: "먼저 쓴 글과 새 문단", operationId: crypto.randomUUID() });
+  const second = await assignmentDraftActions.saveMyAssignmentDraft(key, newer, first.version);
+  assert.equal(second.status, "saved");
+  const form = taskForm({ ...original, draftVersion: String(first.version) });
+  assert.equal((await assignmentActions.submitAssignment({}, form)).success, true);
+  const remaining = await assignmentDraftActions.getMyAssignmentDraft(key);
+  assert.equal(remaining.ok && remaining.draft?.payloadJson, newer);
+});
+
 test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 덮어쓰기를 막으며, 제출하면 지워진다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("student-1", "student"));
   await seedProfile(db, "admin-1", "admin");
@@ -699,18 +715,18 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
   const key = "task-submission:draft-task";
   const rows = () => db.select().from(portalSchema.assignmentDrafts);
 
-  // 처음 저장 → version 1, 같은 기준으로 다시 저장하면 다른 기기가 먼저 쓴 사본을 돌려준다.
+  // 처음 저장 → 새 시작 version, 같은 기준으로 다시 저장하면 다른 기기가 먼저 쓴 사본을 돌려준다.
   const first = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 A"), null);
   assert.equal(first.status, "saved");
-  assert.equal(first.status === "saved" && first.version, 1);
-  const second = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 A 이어서"), 1);
-  assert.equal(second.status === "saved" && second.version, 2);
-  const stale = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 B 낡은 기준"), 1);
+  assert.ok(Number.isSafeInteger(first.version) && first.version > 1);
+  const second = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 A 이어서"), first.version);
+  assert.equal(second.status === "saved" && second.version, first.version + 1);
+  const stale = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 B 낡은 기준"), first.version);
   assert.equal(stale.status, "conflict");
-  assert.equal(stale.status === "conflict" && stale.draft?.version, 2);
+  assert.equal(stale.status === "conflict" && stale.draft?.version, first.version + 1);
   assert.equal(stale.status === "conflict" && stale.draft?.payloadJson, payload("기기 A 이어서"));
   const duplicateCreate = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("기기 B 새로"), null);
-  assert.equal(duplicateCreate.status === "conflict" && duplicateCreate.draft?.version, 2, "이미 있으면 새로 만들지 않는다");
+  assert.equal(duplicateCreate.status === "conflict" && duplicateCreate.draft?.version, first.version + 1, "이미 있으면 새로 만들지 않는다");
   const read = await assignmentDraftActions.getMyAssignmentDraft(key);
   assert.equal(read.ok && read.draft?.payloadJson, payload("기기 A 이어서"));
 
@@ -726,8 +742,11 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
   ] as const) {
     assert.equal((await assignmentDraftActions.saveMyAssignmentDraft(badKey, badPayload, null)).status, "denied", badKey);
   }
-  assert.equal((await assignmentDraftActions.saveMyAssignmentDraft("free-submission:draft-free", payload("고치는 중"), null)).status, "saved");
-  assert.equal((await assignmentDraftActions.saveMyAssignmentDraft("free-submission:new", payload("새 글"), null)).status, "saved");
+  const freeKey = "free-submission:draft-free";
+  const free = await assignmentDraftActions.saveMyAssignmentDraft(freeKey, payload("고치는 중"), null);
+  assert.equal(free.status, "saved");
+  const newDraft = await assignmentDraftActions.saveMyAssignmentDraft("free-submission:new", payload("새 글"), null);
+  assert.equal(newDraft.status, "saved");
 
   // 학생 목록에는 과제별 "작성 중" 시각이 붙는다.
   const [mineBefore] = await assignmentTaskActions.getMyAssignmentTasks();
@@ -737,17 +756,17 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
   activeSession = createSession("student-2", "student");
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft(key), { ok: true, draft: null });
   assert.equal((await assignmentDraftActions.saveMyAssignmentDraft(key, payload("남이 씀"), null)).status, "denied");
-  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(key, 2)).status, "discarded", "남의 행은 지워지지 않는다(자기 행이 없을 뿐)");
+  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(key, first.version + 1)).status, "discarded", "남의 행은 지워지지 않는다(자기 행이 없을 뿐)");
   assert.equal((await assignmentTaskActions.getMyAssignmentTasks())[0]?.draftSavedAt ?? null, null);
   // 관리자는 읽지도 쓰지도 못하고, 관리자 과제 목록에는 임시 저장 시각이 없다.
   activeSession = createSession("admin-1", "admin");
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft(key), { ok: false });
   assert.equal((await assignmentDraftActions.saveMyAssignmentDraft("free-submission:new", payload("관리자"), null)).status, "denied");
-  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(key, 2)).status, "denied");
+  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(key, first.version + 1)).status, "denied");
   const adminView = await assignmentTaskActions.getAssignmentTasksForStudent("student-1");
   assert.equal(adminView.tasks.find((task) => task.id === "draft-task")?.draftSavedAt, undefined);
   assert.equal((await rows()).length, 3, "남·관리자 호출로 바뀐 행이 없다");
-  assert.equal((await rows()).find((row) => row.draftKey === key)?.version, 2);
+  assert.equal((await rows()).find((row) => row.draftKey === key)?.version, first.version + 1);
 
   // 수강 종료한 학생은 세션 자체가 막힌다.
   await db.update(profiles).set({ accountStatus: "ARCHIVED", archivedAt: new Date() }).where(eq(profiles.id, "student-2"));
@@ -757,20 +776,27 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
   // 지울 때도 version이 맞아야 한다.
   activeSession = createSession("student-1", "student");
   assert.equal((await assignmentDraftActions.discardMyAssignmentDraft("free-submission:draft-free", 9)).status, "conflict");
-  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft("free-submission:draft-free", 1)).status, "discarded");
+  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(freeKey, free.version)).status, "discarded");
+  const fresh = await assignmentDraftActions.saveMyAssignmentDraft(freeKey, payload("새 초안"), null);
+  assert.equal(fresh.status, "saved");
+  assert.notEqual(fresh.version, free.version);
+  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(freeKey, free.version)).status, "conflict");
+  assert.equal((await assignmentDraftActions.saveMyAssignmentDraft(freeKey, payload("이전 탭"), free.version)).status, "conflict");
+  assert.equal((await assignmentDraftActions.discardMyAssignmentDraft(freeKey, fresh.version)).status, "discarded");
 
   // 제출하면 그 과제·새 자유 제출의 사본이 지워지고 목록의 "작성 중"도 사라진다.
-  const submitted = await assignmentTaskActions.submitAssignmentTask("draft-task", {}, taskForm({ text: "낸 글" }));
+  const submitted = await assignmentTaskActions.submitAssignmentTask("draft-task", {}, taskForm({ text: "낸 글", draftVersion: String(first.version + 1) }));
   assert.equal(submitted.success, true);
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft(key), { ok: true, draft: null });
   assert.equal((await assignmentTaskActions.getMyAssignmentTasks())[0]?.draftSavedAt, null);
   // 낸 뒤 고치는 중인 사본은 제출보다 새것이라 "고치는 중"으로 보이고, 제출 수정이 성공하면 다시 지워진다.
   await db.update(assignments).set({ submittedAt: new Date(Date.now() - 60_000), updatedAt: null }).where(eq(assignments.id, submitted.id!));
-  assert.equal((await assignmentDraftActions.saveMyAssignmentDraft(key, payload("고치는 중"), null)).status, "saved");
+  const editing = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("고치는 중"), null);
+  assert.equal(editing.status, "saved");
   assert.ok((await assignmentTaskActions.getMyAssignmentTasks())[0]?.draftSavedAt instanceof Date);
-  assert.equal((await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ text: "고친 글" }))).success, true);
+  assert.equal((await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ text: "고친 글", draftVersion: String(editing.version) }))).success, true);
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft(key), { ok: true, draft: null });
-  const freeForm = taskForm({ text: "자유 글", operationId: "4c1f0f3e-8d1a-4b6e-9a51-2f0c7f1d2e3a" });
+  const freeForm = taskForm({ text: "자유 글", draftVersion: String(newDraft.version), operationId: "4c1f0f3e-8d1a-4b6e-9a51-2f0c7f1d2e3a" });
   assert.equal((await assignmentActions.submitAssignment({}, freeForm)).success, true);
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft("free-submission:new"), { ok: true, draft: null });
   assert.equal((await rows()).length, 0);

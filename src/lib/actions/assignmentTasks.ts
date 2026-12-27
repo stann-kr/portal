@@ -56,7 +56,7 @@ import {
 import { ensureRecurringAssignmentTasks } from "@/lib/assignment-task-generation";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
-import { deleteAssignmentDraftByKey, deleteTaskAssignmentDrafts, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
+import { deleteSubmittedAssignmentDraft, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
 import { freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 import {
   DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
@@ -987,7 +987,7 @@ export async function submitAssignmentTask(
         && existing.textHtml === payload.textHtml
         && existing.analysisJson === payload.analysisJson
       ) {
-        await deleteTaskAssignmentDrafts(db, studentId, taskId);
+        await deleteSubmittedAssignmentDraft(db, studentId, `${payload.analysisJson ? "analysis" : "task-submission"}:${taskId}`, formData);
         return { success: true, id: existing.id };
       }
       return { error: "이 과제는 이미 제출했습니다. 내용을 바꾸려면 제출 수정을 눌러 주세요." };
@@ -998,7 +998,7 @@ export async function submitAssignmentTask(
       { excludeProfileId: studentId },
     );
     // 낸 글의 계정 임시 저장은 지운다(다른 기기가 제출 전 글을 다시 살리지 않게).
-    await deleteTaskAssignmentDrafts(db, studentId, taskId);
+    await deleteSubmittedAssignmentDraft(db, studentId, `${payload.analysisJson ? "analysis" : "task-submission"}:${taskId}`, formData);
     revalidateAssignmentViews(studentId);
     return { success: true, id: inserted[0]!.id };
   } catch {
@@ -1049,9 +1049,8 @@ export async function updateMyTaskSubmission(
   });
   if (!payload.ok) return { error: payload.error };
 
-  const deleteDrafts = () => task
-    ? deleteTaskAssignmentDrafts(db, studentId, task.id)
-    : deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
+  const deleteDrafts = () => deleteSubmittedAssignmentDraft(db, studentId,
+    task ? `${payload.analysisJson ? "analysis" : "task-submission"}:${task.id}` : freeSubmissionDraftKey(assignmentId), formData);
   const stale = isStaleBasis(formData.get(SUBMISSION_BASIS_FIELD), submissionBasis(row));
   if (stale && submissionBasis(row) === submissionBasis(payload)) {
     // 저장은 됐는데 응답을 받지 못해 같은 내용을 다시 보냈다.

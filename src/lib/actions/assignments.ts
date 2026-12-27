@@ -26,7 +26,7 @@ import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { fromStoredAssignmentFormat } from "@/lib/assignment-recurrence";
 import { CREATION_OPERATION_FIELD, deriveCreationResourceId, resolveCreationOperationId } from "@/lib/creation-operation";
-import { deleteAssignmentDraftByKey } from "@/lib/assignment-draft-store";
+import { deleteAssignmentDraftByKey, deleteSubmittedAssignmentDraft } from "@/lib/assignment-draft-store";
 import { NEW_FREE_SUBMISSION_DRAFT_KEY, freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 
 async function countFeedbacks(db: ReturnType<typeof createDb>, assignmentId: string): Promise<number> {
@@ -96,7 +96,7 @@ export async function submitAssignment(
     );
   }
   // 낸 글의 계정 임시 저장은 지운다(다른 기기가 제출 전 글을 다시 살리지 않게).
-  await deleteAssignmentDraftByKey(db, session.user.id, NEW_FREE_SUBMISSION_DRAFT_KEY);
+  await deleteSubmittedAssignmentDraft(db, session.user.id, NEW_FREE_SUBMISSION_DRAFT_KEY, formData);
 
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
@@ -148,7 +148,7 @@ export async function updateMyFreeSubmission(
   const stale = isStaleBasis(formData.get(SUBMISSION_BASIS_FIELD), submissionBasis(before));
   if (stale && before.mediaUrl === payload.mediaUrl && before.textHtml === payload.textHtml) {
     // 저장은 됐는데 응답을 받지 못해 같은 내용을 다시 보냈다.
-    await deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
+    await deleteSubmittedAssignmentDraft(db, studentId, freeSubmissionDraftKey(assignmentId), formData);
     return { success: true, id: assignmentId };
   }
   const updated = stale ? [] : await db
@@ -179,7 +179,7 @@ export async function updateMyFreeSubmission(
       { excludeProfileId: studentId },
     );
   }
-  await deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
+  await deleteSubmittedAssignmentDraft(db, studentId, freeSubmissionDraftKey(assignmentId), formData);
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");

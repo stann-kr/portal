@@ -105,6 +105,7 @@ export function FreeSubmissionForm({
   const changed = mediaUrl !== initial.mediaUrl || text !== initial.text;
   const account = useAccountDraftSync<StoredFreeSubmissionDraft>({
     ownerId: actorId,
+    savedValue: initial,
     draftKey,
     draft,
     value: changed ? (editing ? { mediaUrl, text } : { mediaUrl, text, operationId }) : null,
@@ -118,6 +119,7 @@ export function FreeSubmissionForm({
     if (seen.basis) data.set(SUBMISSION_BASIS_FIELD, seen.basis);
     let result: SubmitAssignmentState;
     try {
+      account.attachVersion(data);
       result = editing
         ? await updateMyFreeSubmission(submission.id, previous, data)
         : await submitAssignment(previous, data);

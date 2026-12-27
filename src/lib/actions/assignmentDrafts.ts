@@ -73,13 +73,17 @@ export async function saveMyAssignmentDraft(
   const taskId = target.kind === "task" ? target.taskId : null;
 
   if (baseVersion === null) {
+    // 기존 1부터 증가한 version과 구분하고, 재생성 시에도 52비트 무작위 시작점으로 이전 탭의 쓰기를 막는다.
+    // 이후 증가분도 JS 안전 정수 범위에 남도록 상위 공간을 비워 둔다.
+    const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+    const initialVersion = 2 ** 50 + (high & 0xfffff) * 2 ** 32 + low;
     const inserted = await db.all<{ version: number }>(sql`
       INSERT INTO assignment_drafts (owner_id, draft_key, task_id, payload_json, version, updated_at)
-      SELECT ${ownerId}, ${draftKey}, ${taskId}, ${payloadJson}, 1, ${nowSeconds}
+      SELECT ${ownerId}, ${draftKey}, ${taskId}, ${payloadJson}, ${initialVersion}, ${nowSeconds}
       WHERE ${ownedTargetCondition(target, ownerId)}
       ON CONFLICT (owner_id, draft_key) DO NOTHING
       RETURNING version`);
-    if (inserted.length > 0) return { status: "saved", version: 1, updatedAt: new Date(nowSeconds * 1000) };
+    if (inserted.length > 0) return { status: "saved", version: inserted[0].version, updatedAt: new Date(nowSeconds * 1000) };
     const current = await readCopy(db, ownerId, draftKey);
     return current ? { status: "conflict", draft: current } : { status: "denied" };
   }
