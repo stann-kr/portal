@@ -38,6 +38,7 @@ type Feedback = { tone: "status" | "error"; text: string } | null;
 const DEVICE_BOX_CLASS = "flex flex-col gap-3 bg-row p-4";
 const DEVICE_BUTTON_CLASS = "h-11 rounded-touch text-body md:h-8 md:rounded-md md:text-ui";
 
+type CategoryChanges = Partial<Record<PushCategory, boolean>>;
 type CategoryRow = { category: PushCategory; label: string; description: string };
 
 /** 역할별로 받을 수 있는 알림 종류(캔버스 NotificationSettings "받을 알림"). */
@@ -246,11 +247,13 @@ function DeviceSection({
 function CategorySection({
   rows,
   muted,
+  changes,
   onToggle,
   error,
 }: {
   rows: CategoryRow[];
   muted: PushCategory[];
+  changes: CategoryChanges;
   onToggle: (category: PushCategory, enabled: boolean) => void;
   error: string | null;
 }) {
@@ -269,7 +272,8 @@ function CategorySection({
               <span id={`${labelId}-desc`} className="text-xs text-muted-foreground">{row.description}</span>
             </div>
             <PushSwitch
-              checked={!muted.includes(row.category)}
+              checked={changes[row.category] ?? !muted.includes(row.category)}
+              disabled={changes[row.category] !== undefined}
               labelledBy={labelId}
               describedBy={`${labelId}-desc`}
               onChange={(enabled) => onToggle(row.category, enabled)}
@@ -298,6 +302,8 @@ export function NotificationSettingsControl({
   const [pending, setPending] = useState<"enable" | "disable" | "test" | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [muted, setMuted] = useState<PushCategory[] | null>(null);
+  const [categoryChanges, setCategoryChanges] = useState<CategoryChanges>({});
+  const categoryVersion = useRef(0);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const loadIdRef = useRef(0);
 
@@ -319,6 +325,7 @@ export function NotificationSettingsControl({
 
   const refresh = useCallback(async () => {
     const loadId = ++loadIdRef.current;
+    const version = categoryVersion.current;
     setState({ kind: "loading" });
     let next: LoadedState;
     try {
@@ -328,7 +335,8 @@ export function NotificationSettingsControl({
     }
     if (loadId !== loadIdRef.current) return;
     setState(next.device);
-    setMuted(next.muted);
+    // 창을 다시 여는 동안 완료된 종류별 저장을 이전 조회 결과로 덮지 않는다.
+    if (version === categoryVersion.current) setMuted(next.muted);
   }, [ownerId]);
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -398,24 +406,31 @@ export function NotificationSettingsControl({
       .finally(() => setPending(null));
   };
 
-  const toggleCategory = (category: PushCategory, enabled: boolean) => {
+  const toggleCategory = async (category: PushCategory, enabled: boolean) => {
+    if (categoryChanges[category] !== undefined) return;
     setCategoryError(null);
-    const apply = (on: boolean) =>
+    // 저장 중인 선택은 별도로 표시한다. 실패하면 마지막으로 확정된 값이 다시 보인다.
+    setCategoryChanges((current) => ({ ...current, [category]: enabled }));
+    try {
+      const result = await setPushCategory(category, enabled);
+      if (!result.ok) {
+        setCategoryError(result.error);
+        return;
+      }
+      categoryVersion.current += 1;
       setMuted((current) => {
         const rest = (current ?? []).filter((item) => item !== category);
-        return on ? rest : [...rest, category];
+        return enabled ? rest : [...rest, category];
       });
-    apply(enabled);
-    void setPushCategory(category, enabled)
-      .then((result) => {
-        if (result.ok) return;
-        apply(!enabled);
-        setCategoryError(result.error);
-      })
-      .catch(() => {
-        apply(!enabled);
-        setCategoryError("설정을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } catch {
+      setCategoryError("설정을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setCategoryChanges((current) => {
+        const next = { ...current };
+        delete next[category];
+        return next;
       });
+    }
   };
 
   return (
@@ -428,7 +443,7 @@ export function NotificationSettingsControl({
         <div className="flex flex-col gap-4">
           <DeviceSection state={state} pending={pending} feedback={feedback} onEnable={enable} onDisable={disable} onTest={test} />
           {muted ? (
-            <CategorySection rows={CATEGORY_ROWS[isAdmin ? "admin" : "student"]} muted={muted} onToggle={toggleCategory} error={categoryError} />
+            <CategorySection rows={CATEGORY_ROWS[isAdmin ? "admin" : "student"]} muted={muted} changes={categoryChanges} onToggle={toggleCategory} error={categoryError} />
           ) : null}
           <div className="flex flex-wrap gap-2 md:justify-end">
             <Button type="button" variant="outline" className="h-11 flex-auto rounded-touch text-body md:h-8 md:flex-none md:rounded-md md:text-ui" disabled={pending !== null} onClick={() => handleOpenChange(false)}>
