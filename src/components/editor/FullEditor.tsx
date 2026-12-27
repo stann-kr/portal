@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { BlockCommandMenu } from "./BlockCommandMenu";
 import { EditorMentionMenu } from "./EditorMentionMenu";
 import { useMentionCandidates } from "@/components/community/MentionCandidates";
-import { extractPastedDataImages, pastedDataImageFile } from "./pasted-data-images";
+import { extractPastedDataImages, pastedImageSource } from "./pasted-data-images";
 import type { EditorBlockCommandContext } from "./editor-block-commands";
 import {
   EditorInsertPanel,
@@ -104,6 +104,8 @@ interface FullEditorProps {
   paneHidden?: boolean;
   /** 본문 이미지를 올릴 곳. 없으면 학생 문서 이미지(media) 흐름을 쓴다. 공용 가이드는 가이드 이미지 저장소를 넘긴다. */
   imageUploader?: EditorImageUploader;
+  /** 노트 사이에 붙여넣은 관리 이미지를 이 노트 전용으로 복사한다. */
+  copyPastedMedia?: boolean;
   /** 가이드 편집: 블록의 data-block-id(질문 위치)를 보존한다. 노트·게시물은 쓰지 않는다. */
   preserveBlockIds?: boolean;
   /**
@@ -231,6 +233,7 @@ export function FullEditor({
   secondaryPane = false,
   paneHidden = false,
   imageUploader = DOCUMENT_IMAGE_UPLOADER,
+  copyPastedMedia = false,
   preserveBlockIds = false,
   collaboration,
   pendingInsertHtml = null,
@@ -367,7 +370,7 @@ export function FullEditor({
   const imageUpload = useEditorImageUpload<number>(handleUploadedImage, imageUploader);
   const uploadImagesForCurrentContent = imageUpload.uploadImages;
   const uploadImages = useCallback(
-    (files: readonly File[], source?: "picked" | "pasted") =>
+    (files: readonly (File | (() => Promise<File>))[], source?: "picked" | "pasted") =>
       uploadImagesForCurrentContent(files, contentGenerationRef.current, source),
     [uploadImagesForCurrentContent],
   );
@@ -417,9 +420,9 @@ export function FullEditor({
       transformPasted: (slice: Slice, view: { dragging: unknown }) => {
         // 편집기 안에서 끌어 옮기는 중이면 그대로 둔다. 원래 자리에서 지워진 뒤 업로드가 실패하면 이미지를 잃는다.
         if (view.dragging) return slice;
-        const extracted = extractPastedDataImages(slice);
+        const extracted = extractPastedDataImages(slice, copyPastedMedia ? editorInstanceRef.current?.state.doc : undefined);
         if (extracted.sources.length === 0) return slice;
-        uploadImages(extracted.sources.map(pastedDataImageFile), "pasted");
+        uploadImages(extracted.sources.map(pastedImageSource), "pasted");
         return extracted.slice;
       },
       handleDrop: (
@@ -440,7 +443,7 @@ export function FullEditor({
         return true;
       },
     }),
-    [ariaLabel, contentClassName, isBare, isPage, uploadImages],
+    [ariaLabel, contentClassName, copyPastedMedia, isBare, isPage, uploadImages],
   );
 
   const handleEditorUpdate = useCallback(

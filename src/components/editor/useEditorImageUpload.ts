@@ -151,13 +151,17 @@ export function useEditorImageUpload<Context>(
    * `source`가 "pasted"면 붙여넣은 글에서 골라낸 이미지다. 사용자가 고른 파일이 아니라 글과 함께 들어온 것이므로,
    * 넣지 못한 장수를 세어 "붙여넣은 이미지 N장…"으로 알린다.
    */
-  const uploadImages = useCallback((files: readonly File[], context: Context, source: "picked" | "pasted" = "picked") => {
-    const images = files.filter(isEditorImageFile);
-    const fileErrors = files.map(editorImageFileError).filter((error): error is string => error !== null);
+  const uploadImages = useCallback((files: readonly (File | (() => Promise<File>))[], context: Context, source: "picked" | "pasted" = "picked") => {
+    const fileErrors: string[] = [];
+    const valid = files.filter((file) => {
+      if (typeof file === "function") return true;
+      const error = editorImageFileError(file);
+      if (error) fileErrors.push(error);
+      return !error;
+    });
     const firstError = fileErrors.length === 0
       ? null
       : source === "pasted" ? pastedImagesRejectedMessage(fileErrors.length, fileErrors[0]) : fileErrors[0];
-    const valid = images.filter((file) => editorImageFileError(file) === null);
     setState((current) => ({
       pendingCount: current.pendingCount + valid.length,
       error: firstError,
@@ -169,9 +173,13 @@ export function useEditorImageUpload<Context>(
     // 끝난 순서가 아니라 고른 순서대로 본문에 들어가도록 차례로 올린다.
     void (async () => {
       let failures = 0;
-      for (const file of valid) {
+      const target = uploaderRef.current;
+      for (const entry of valid) {
         try {
-          const uploaded = await uploaderRef.current.upload(file, draftOperationId);
+          const file = typeof entry === "function" ? await entry() : entry;
+          const error = editorImageFileError(file);
+          if (error) throw new Error(error);
+          const uploaded = await target.upload(file, draftOperationId);
           onUploadedRef.current({ ...uploaded, file }, context);
           setState((current) => ({ ...current, pendingCount: current.pendingCount - 1 }));
         } catch (error) {
