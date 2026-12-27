@@ -102,6 +102,9 @@ test("가이드 장이 바뀌면 열람 인원과 삭제 확인은 새 장에서
   await press("위치 보기");
   await press("위치 보기");
   assert.equal(visits, 2);
+  await act(async () => root.render(view("guide-1", 2, false)));
+  await act(async () => root.render(view("guide-1", 2)));
+  assert.equal(visits, 2, "단순 탭 복귀에서는 스크롤을 유지한다");
   await press("삭제");
   assert.ok(browser.document.body.textContent?.includes("‘guide-1’ 페이지를 휴지통으로 옮길까요?"));
   await act(async () => root.render(view("guide-2", 1)));

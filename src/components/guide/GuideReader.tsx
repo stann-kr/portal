@@ -129,7 +129,7 @@ export function GuideReader({
 
   // 주소의 #블록식별자(Q&A에서 돌아온 경우)로 그 블록을 보이고 잠시 표시한다.
   useEffect(() => {
-    if (!active) { lastFocus.current = null; return; }
+    if (!active) return;
     const focusHash = () => {
       const content = contentRef.current;
       const raw = window.location.hash.slice(1);

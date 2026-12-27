@@ -40,13 +40,15 @@ function changesTabTarget(tab: WorkTab<WorkRoute>, url: URL) {
 
 function linkedHref(tab: WorkTab<WorkRoute>, url: URL) {
   const resource = tab.resource;
+  // 작성 중인 노트의 날짜·저장 위치와 인용은 별도 검사에서만 변경한다.
+  if (resource.startsWith("new-note:")) return undefined;
   const has = (...keys: string[]) => keys.some((key) => url.searchParams.has(key));
   const targeted = url.hash || has("focus", "guideQuote", "compose") ||
     (resource === "guide" && !sameWorkPath(url.pathname, GUIDE_ROOT)) ||
     (resource === "memo-board" && has("student", "date")) || resource.startsWith("day-memo:") ||
     (resource.startsWith("student:") && has("memoDate")) ||
     (resource === "admin:schedule" && has("student", "date", "item", "preset"));
-  return targeted ? url.pathname + url.search + url.hash : tab.href;
+  return targeted ? url.pathname + url.search + url.hash : undefined;
 }
 
 type NavigationIntent =
@@ -135,6 +137,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   const current = useRef({ state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing });
   const failedGuidePath = useRef<string | null>(null);
   const requested = useRef<string | null>(null);
+  const repeatedGuideAnchor = useRef<string | null>(null);
   const requestedSource = useRef<{ tabId: TabId; path: string } | null>(null);
   const historyNavigation = useRef<{ id: TabId; index: number; href: string } | null>(null);
   // One navigation owns one intent. Only a capacity retry of the same server
@@ -146,6 +149,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
   }, []);
   const endNavigation = useCallback(() => {
     beginNavigation(null);
+    repeatedGuideAnchor.current = null;
     requested.current = null;
     requestedSource.current = null;
     historyNavigation.current = null;
@@ -623,6 +627,12 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
     setLessonTab(id);
     if (previous) setNotice(`‘${previous.title}’의 타이머와 메모는 그 노트에 남습니다.`);
   }, [lessonTab]);
+  // 단순 탭 선택은 스크롤을 유지한다. 다른 작업에서 같은 문단을 다시 요청한 경우에만 강조를 반복한다.
+  useEffect(() => {
+    if (active?.href !== repeatedGuideAnchor.current) return;
+    repeatedGuideAnchor.current = null;
+    window.dispatchEvent(new Event("portal:work-anchor"));
+  }, [active]);
   const select = (id: string, href?: string, focus = false, sourceId?: TabId, historyIndex?: number) => {
     const tab = current.current.state.tabs.find((item) => item.id === id);
     if (!tab) return;
@@ -643,6 +653,7 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
         ? { kind: "restore", id: tab.id, resource: tab.resource, from: window.location.pathname + window.location.search }
         : null);
       requested.current = target;
+      if (tab.resource === "guide" && href === tab.href && href.includes("#")) repeatedGuideAnchor.current = href;
       if (sourceId) {
         const origin = { tabId: sourceId, path: new URL(target, window.location.origin).pathname };
         requestedSource.current = origin;
@@ -653,9 +664,9 @@ export function useWorkspace({ enabled, splitEnabled, documentsEnabled, memosEna
       replaceInApp(target);
     });
   };
-  const visitExisting = (tab: WorkTab<WorkRoute>, href: string, run: () => void) => {
+  const visitExisting = (tab: WorkTab<WorkRoute>, href: string | undefined, run: () => void) => {
     afterComposition(() => {
-      if (href !== tab.href && changesTabTarget(tab, new URL(href, window.location.origin)) &&
+      if (href && href !== tab.href && changesTabTarget(tab, new URL(href, window.location.origin)) &&
           deferPaneNavigation("tab", run, undefined, href, tab.id, undefined, ownsReference(tab))) return;
       run();
     });
