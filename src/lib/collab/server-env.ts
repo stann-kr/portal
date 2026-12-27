@@ -14,7 +14,7 @@ import {
 } from "./worker-route";
 import { COLLAB_EPOCH_FIELD } from "./protocol";
 import type { MergeFields } from "./client/merge";
-import { formatCollabDocKey } from "./doc-key";
+import { formatCollabDocKey, parseCollabDocKey } from "./doc-key";
 
 /**
  * 복원용 HTML↔Yjs 변환(yjs·linkedom·tiptap 전체 확장·코드 강조)은 실제로 복원할 때만 불러온다.
@@ -104,7 +104,8 @@ export async function beginCollabRestore(key: string, id: string): Promise<Colla
     if (!result) return { kind: "none" };
     if (!result.ok) return { kind: "busy" };
     const state = base64ToBytes(result.state);
-    const content = result.seeded ? (await loadServerRestore()).readCollabStateContent(state) : null;
+    const preserveBlockIds = parseCollabDocKey(key)?.kind === "guide";
+    const content = result.seeded ? (await loadServerRestore()).readCollabStateContent(state, preserveBlockIds) : null;
     return {
       kind: "ready",
       clean: result.clean,
@@ -157,6 +158,7 @@ export async function applyCollabRestore(
       const current = base64ToBytes(held.state);
       const { buildCollabRestoreUpdate } = await loadServerRestore();
       const update = buildCollabRestoreUpdate({
+        preserveBlockIds: parseCollabDocKey(key)?.kind === "guide",
         base: held.base ? base64ToBytes(held.base) : null,
         current,
         html: revision.html,

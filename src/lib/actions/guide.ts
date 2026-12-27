@@ -12,6 +12,7 @@ import {
   applyCollabRestore,
   beginCollabRestore,
   closeCollabRoomAfterMutation,
+  loadServerRestore,
   parseCollabSaveEpoch,
   STALE_COLLAB_SAVE_MESSAGE,
 } from "@/lib/collab/server-env";
@@ -364,13 +365,20 @@ export async function restoreGuidePageRevision(
       error: prepared.kind === "busy" ? "다른 화면에서 이미 되돌리는 중입니다. 잠시 뒤 다시 시도해 주세요." : "열린 편집 화면을 확인하지 못해 되돌리지 않았습니다. 잠시 뒤 다시 시도해 주세요.",
     };
   }
-  if (prepared.kind === "ready" && !prepared.clean) {
-    await abortCollabRestore(roomKey, operationId);
-    return { ok: false, error: "편집 화면에 아직 저장되지 않은 입력이 있어 되돌리지 않았습니다. 저장된 뒤 다시 시도해 주세요." };
-  }
   let result: Awaited<ReturnType<typeof restoreGuidePageRevisionRecord>>;
   try {
-    result = await restoreGuidePageRevisionRecord(createDbContext(), {
+    const context = createDbContext();
+    if (prepared.kind === "ready" && !prepared.clean) {
+      // 직전 복원으로 room 세대가 바뀌면 편집기가 없어도 저장 표지는 이전 세대에 남는다.
+      // 준비 시점의 문서가 그 복원판과 정확히 같은지 확인하고, 이후의 변경은 기존 병합에 맡긴다.
+      const head = prepared.seeded && prepared.content ? await findGuidePage(context, id) : null;
+      if (!head || !prepared.content ||
+          !(await loadServerRestore()).matchesRestoredGuideHead(prepared.lifecycle, prepared.content, head)) {
+        await abortCollabRestore(roomKey, operationId);
+        return { ok: false, error: "편집 화면에 아직 저장되지 않은 입력이 있어 되돌리지 않았습니다. 저장된 뒤 다시 시도해 주세요." };
+      }
+    }
+    result = await restoreGuidePageRevisionRecord(context, {
       actorId: session.user.id,
       pageId: id,
       revisionId,
