@@ -675,7 +675,8 @@ test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않�
   await pasteIntoEditor(`<p>다른 노트에서</p><img src="${source}">`);
   await settleEditor();
   assert.equal(releases.length, 2);
-  await act(async () => releases[1](undefined as never));
+  const copy = "30000000-0000-4000-8000-000000000002";
+  await act(async () => releases[1]({ success: true, mediaObjectId: copy, deliveryUrl: `/api/media/${copy}` }));
   await settleEditor();
   assert.match(editor.getHTML(), /30000000-0000-4000-8000-000000000002/u);
   assert.ok(!editor.getHTML().includes(source), "앞 문서를 영구 삭제해도 새 문서에는 사본만 남는다");

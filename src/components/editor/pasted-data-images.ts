@@ -21,8 +21,13 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
 function managedImagePath(raw: string): string | null {
   const direct = parseMediaDeliveryPath(raw);
   if (direct) return mediaDeliveryPath(direct);
-  if (typeof window === "undefined" || !URL.canParse(raw)) return null;
-  const url = new URL(raw);
+  if (typeof window === "undefined") return null;
+  let url: URL;
+  try {
+    url = new URL(raw, window.location.origin);
+  } catch {
+    return null;
+  }
   if (url.origin !== window.location.origin) return null;
   const id = parseMediaDeliveryPath(url.pathname);
   return id ? mediaDeliveryPath(id) : null;
