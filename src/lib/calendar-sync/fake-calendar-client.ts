@@ -149,7 +149,13 @@ export class FakeCalendar implements CalendarProviderClient {
     if (!current) throw new CalendarNotFoundError("missing", { status: 404 });
     if (ifMatchEtag !== "*" && current.etag !== ifMatchEtag) throw new CalendarConflictError("conflict", { status: 412 });
     const etag = this.newEtag();
-    this.events.set(remoteId, this.toEvent(remoteId, etag, input));
+    const next = this.toEvent(remoteId, etag, input);
+    if (input.changed) {
+      for (const key of ["title", "description"] as const) if (!input.changed[key]) next[key] = current[key];
+      for (const key of ["start", "end"] as const) if (!input.changed[key]) next[key] = current[key];
+      if (!input.changed.start) next.allDay = current.allDay;
+    }
+    this.events.set(remoteId, next);
     this.touch(remoteId);
     return { remoteId, etag };
   }
