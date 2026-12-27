@@ -9,7 +9,8 @@ const INITIAL_LOGIN_STATE: LoginState = {};
 
 /**
  * 실패해도 이메일과 로그인 뒤 이동할 주소를 유지하고, 다시 입력할 비밀번호로 초점을 옮긴다.
- * React form action은 uncontrolled 입력을 비우므로 이메일만 제어한다.
+ * React form action은 uncontrolled 입력을 기본값으로 되돌리므로 이메일은 제어하고, '로그인 유지'는 서버가 돌려준
+ * 방금 선택을 기본값으로 쓴다(JS 없이 다시 그린 화면도 같다).
  */
 export function LoginForm({
   callbackUrl,
@@ -78,7 +79,7 @@ export function LoginForm({
           type="checkbox"
           name="remember"
           value="on"
-          defaultChecked
+          defaultChecked={state.remember ?? true}
           className="size-4 rounded-sm border-faint accent-primary"
           aria-describedby="login-remember-hint"
         />

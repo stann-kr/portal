@@ -20,6 +20,7 @@ import {
   type ChangePasswordField,
   type ChangePasswordState,
 } from "@/lib/actions/password";
+import { readCurrentSubscription, readPushSupport } from "@/components/push/push-client";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 const EMPTY_FIELDS: Record<ChangePasswordField, string> = {
@@ -46,6 +47,13 @@ export type PasswordChangeVariant = "change" | "required";
 // 대화상자 하단 버튼: 좁은 화면(아래 시트)은 줄을 채우는 44px, 넓은 화면은 오른쪽 정렬 32px(캔버스 AccountDialogs).
 const DIALOG_FOOTER_CLASS = "flex flex-wrap gap-2 md:justify-end";
 const DIALOG_BUTTON_CLASS = "h-11 flex-auto rounded-touch text-body md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui";
+
+/** 이 기기의 푸시 구독 주소. 알림을 켜지 않았거나 읽지 못하면 null이고, 그때는 다음에 화면을 열 때 다시 등록된다. */
+async function readThisDevicePushEndpoint(): Promise<string | null> {
+  if (readPushSupport() !== "supported") return null;
+  const subscription = await readCurrentSubscription().catch(() => null);
+  return subscription?.endpoint ?? null;
+}
 
 /** 입력에 연결할 설명 id를 오류 먼저, 도움말 다음 순서로 잇는다. */
 function describedBy(...ids: (string | null)[]): string | undefined {
@@ -82,6 +90,9 @@ export function PasswordChangeForm({
   const [state, action, pending] = useActionState<ChangePasswordState, FormData>(
     async (previous, data) => {
       try {
+        // 이 기기의 알림은 남기고 다른 기기의 알림만 끊도록 이 기기의 구독 주소를 함께 보낸다.
+        const pushEndpoint = await readThisDevicePushEndpoint();
+        if (pushEndpoint) data.set("pushEndpoint", pushEndpoint);
         const result = await changeOwnPassword(previous, data);
         if (result.success) setFields(EMPTY_FIELDS);
         return result;
@@ -125,7 +136,7 @@ export function PasswordChangeForm({
             ? "비밀번호를 변경했습니다. 이 기기에서도 새 비밀번호로 다시 로그인해 주세요."
             : required
               ? "새 비밀번호를 저장했습니다. 포탈로 이동합니다."
-              : "비밀번호를 변경했습니다. 다른 기기의 기존 로그인은 다음 요청부터 만료됩니다."}
+              : "비밀번호를 변경했습니다. 다른 기기의 기존 로그인은 다음 요청부터 만료되고 알림도 끊깁니다."}
         </p>
         {state.signInRequired ? (
           required ? (

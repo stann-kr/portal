@@ -1,13 +1,15 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import * as bcrypt from "bcryptjs";
 import { signIn } from "@/auth";
-import { createDb } from "@/db/client";
+import { createDb, createDbContext } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { requireSignedInSession } from "@/lib/auth-guard";
+import { DOCUMENT_CONDITIONAL_WRITE_SENTINEL, executeDocumentStatementsAtomically } from "@/lib/document-lifecycle-atomic";
 import { newPasswordPolicyError } from "@/lib/password-policy";
 import { verifyStoredPassword } from "@/lib/password-storage";
+import { disconnectOtherPushDevicesStatement } from "@/lib/push/store";
 import { headers } from "next/headers";
 import { isPasswordAttemptAllowed, PASSWORD_ATTEMPT_LIMITED_MESSAGE } from "@/lib/password-attempt-limit";
 import { applySessionPersistence, isRememberedSession } from "@/lib/session-persistence-server";
@@ -27,7 +29,8 @@ export type ChangePasswordState = {
  * 관리자가 발급한 임시 비밀번호로 로그인한 session도 이 action으로만 새 비밀번호를 정한다.
  * 저장은 읽은 hash가 그대로일 때만 수행해 동시 변경을 덮지 않는다. 성공하면 새 비밀번호로
  * 현재 기기의 session을 다시 발급하고, 이전 비밀번호 지문에 묶인 다른 기기의 session은
- * 다음 요청에서 거부된다.
+ * 다음 요청에서 거부된다. 다른 기기의 푸시 구독도 같은 저장에서 지우고, 화면이 보낸 이 기기
+ * 구독(pushEndpoint)만 남긴다.
  */
 export async function changeOwnPassword(
   _previous: ChangePasswordState,
@@ -66,13 +69,21 @@ export async function changeOwnPassword(
   }
 
   const nextPasswordHash = await bcrypt.hash(newPassword, 10);
-  const updated = await db
-    .update(profiles)
-    .set({ passwordHash: nextPasswordHash })
-    .where(and(eq(profiles.id, session.user.id), eq(profiles.passwordHash, account.passwordHash)))
-    .returning({ id: profiles.id });
-  if (updated.length === 0) {
-    return { error: "다른 곳에서 비밀번호가 먼저 바뀌었습니다. 새 비밀번호로 다시 로그인한 뒤 시도해 주세요." };
+  const pushEndpoint = formData.get("pushEndpoint");
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), [
+      {
+        query: "UPDATE profiles SET password_hash = ? WHERE id = ? AND password_hash = ?",
+        params: [nextPasswordHash, session.user.id, account.passwordHash],
+      },
+      DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+      disconnectOtherPushDevicesStatement(session.user.id, typeof pushEndpoint === "string" && pushEndpoint ? pushEndpoint : null),
+    ]);
+  } catch (error) {
+    if (String((error as Error)?.message ?? error).includes("DOCUMENT_BATCH_ABORT")) {
+      return { error: "다른 곳에서 비밀번호가 먼저 바뀌었습니다. 새 비밀번호로 다시 로그인한 뒤 시도해 주세요." };
+    }
+    throw error;
   }
 
   try {

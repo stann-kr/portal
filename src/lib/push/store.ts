@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { profiles, pushMutedCategories, pushSubscriptions } from "@/db/schema";
+import type { DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 import type { PushCategory } from "./messages";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import type { PushSendOutcome, PushTarget } from "./send";
@@ -49,6 +50,18 @@ export async function deletePushSubscription(db: DrizzleDb, profileId: string, e
   await db
     .delete(pushSubscriptions)
     .where(and(eq(pushSubscriptions.profileId, profileId), eq(pushSubscriptions.endpoint, endpoint)));
+}
+
+/**
+ * 비밀번호를 바꾸거나 초기화할 때 그 계정의 다른 기기 구독을 지우는 문장(비밀번호 UPDATE와 같은 batch에서 실행한다).
+ * 이전 로그인은 거부되는데 알림만 계속 가는 일을 막는다. keepEndpoint(지금 비밀번호를 바꾼 기기)만 남기고, null이면 모두 지운다.
+ * 남기지 못한 기기는 새 비밀번호로 로그인해 화면을 열 때 다시 등록된다(NotificationSettingsControl의 syncSubscriptionInBackground).
+ */
+export function disconnectOtherPushDevicesStatement(profileId: string, keepEndpoint: string | null): DocumentAtomicStatement {
+  return {
+    query: "DELETE FROM push_subscriptions WHERE profile_id = ? AND endpoint IS NOT ?",
+    params: [profileId, keepEndpoint],
+  };
 }
 
 export async function readPushSubscriptionState(

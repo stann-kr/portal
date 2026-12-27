@@ -114,7 +114,7 @@ export async function createLesson(
   if (formData.get(LESSON_WITH_GROUP_FIELD) === "1") {
     const groupId = await readStudentLessonGroupId(createDbContext(), studentId);
     if (!groupId) return { error: GROUP_CHANGED_ERROR };
-    const created = await insertGroupLessons(session.user.id, groupId, parsed.value);
+    const created = await insertGroupLessons(session.user.id, groupId, parsed.value, studentId);
     if ("error" in created) return { error: created.error };
     const own = created.lessons.find((lesson) => lesson.studentId === studentId);
     if (!own) return { error: GROUP_CHANGED_ERROR };
@@ -172,9 +172,12 @@ async function insertGroupLessons(
   actorId: string | undefined,
   groupId: string,
   scheduledAtValue: Date,
+  /** 한 학생 화면에서 "그룹 전체"로 만들 때의 그 학생. 그 사이 그룹에서 빠졌으면 나머지 멤버의 레슨도 만들지 않는다. */
+  requiredStudentId?: string,
 ): Promise<{ lessons: (ScheduledLesson & { studentId: string })[] } | { error: string }> {
   const memberIds = await readLessonGroupMemberIds(createDbContext(), groupId);
   if (memberIds.length === 0) return { error: GROUP_NOT_FOUND_ERROR };
+  if (requiredStudentId && !memberIds.includes(requiredStudentId)) return { error: GROUP_CHANGED_ERROR };
 
   const scheduledAt = documentEpochSeconds(scheduledAtValue);
   const created = memberIds.map((studentId) => ({ id: crypto.randomUUID(), studentId }));

@@ -13,6 +13,9 @@ import { activeStudentSql } from "@/lib/student-status";
 /** 업무함이 한 번에 읽는 최대 줄 수(오래 기다린 날부터). 개수는 따로 전부 센다. */
 export const DIGGING_WAITING_LIMIT = 200;
 
+/** "모두 확인" 한 번에 표시하고, 그 되돌리기가 한 번에 취소하는 최대 날 수. 두 쪽이 같아야 방금 한 확인을 전부 되돌린다. */
+export const DIGGING_ACK_BATCH_LIMIT = 5_000;
+
 /**
  * 그날 디깅의 마지막 활동 시각(초). 트랙은 넣은 시각, 플레이리스트는 넣은·고친 시각 중 늦은 것이다
  * (플레이리스트의 날짜를 이 날로 옮겨도 updated_at이 바뀐다).
@@ -69,12 +72,13 @@ export async function countDiggingDaysAwaitingFeedback(db: DrizzleDb): Promise<n
 /**
  * 지금 피드백·확인을 기다리는 날을 모두 확인함으로 표시하고 표시한 날을 돌려준다(업무함 디깅 "모두 확인").
  * 오래된 확인(그 뒤 새 활동이 있는 날)은 acked_at을 지금으로 바꾼다.
+ * 되돌리기가 한 번에 취소할 수 있는 만큼(DIGGING_ACK_BATCH_LIMIT)만 오래된 날부터 표시한다. 남은 날은 목록에 그대로 보인다.
  */
 export async function ackAllWaitingDiggingDays(db: DrizzleDb, ackedAtSeconds: number): Promise<{ studentId: string; dugOn: string }[]> {
   const at = Math.floor(ackedAtSeconds);
   const rows = await db.all<{ student_id: string; dug_on: string }>(sql.raw(`
     INSERT INTO digging_day_acks (student_id, dug_on, acked_at)
-    SELECT w.student_id, w.dug_on, ${at} FROM (${WAITING_DAYS_SQL}) AS w WHERE true
+    SELECT w.student_id, w.dug_on, ${at} FROM (${WAITING_DAYS_SQL} ORDER BY g.dug_on, g.student_id LIMIT ${DIGGING_ACK_BATCH_LIMIT}) AS w WHERE true
     ON CONFLICT (student_id, dug_on) DO UPDATE SET acked_at = excluded.acked_at
     RETURNING student_id, dug_on`));
   return rows.map((row) => ({ studentId: row.student_id, dugOn: row.dug_on }));

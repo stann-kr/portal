@@ -125,6 +125,11 @@ test("알림 보내기: 관리자만, 수강 중이고 가입한 학생에게, �
   // 두 번 눌러도(같은 operationId) 알림은 하나, 발송도 한 번.
   const replay = await noticeActions.sendPushNotice({ body, studentIds: null, operationId });
   assert.deepEqual(replay, { success: true, noticeId: result.noticeId, recipientCount: 3 });
+  // 응답을 못 받은 사이 내용이나 받는 사람을 고쳤으면 앞 알림의 성공으로 처리하지 않는다.
+  for (const changed of [{ body: "고친 알림", studentIds: null }, { body, studentIds: ["student-1"] }]) {
+    const retried = await noticeActions.sendPushNotice({ ...changed, operationId });
+    assert.equal(!retried.success && retried.alreadySent, true);
+  }
   assert.equal(sent.length, 1);
   assert.equal((await db.select().from(pushNotices)).length, 1);
 

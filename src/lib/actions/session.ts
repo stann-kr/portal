@@ -32,10 +32,11 @@ async function loginRedirectTarget(email: string, callbackUrl: unknown): Promise
   return loginCallbackUrl(callbackUrl);
 }
 
-export type LoginState = { error?: string; email?: string };
+/** remember: 실패한 요청의 '로그인 유지' 선택. 다시 그린 form이 같은 선택으로 채운다. */
+export type LoginState = { error?: string; email?: string; remember?: boolean };
 
 /**
- * 로그인 실패를 redirect 대신 form 상태로 돌려 입력한 이메일과 원래 이동할 주소를 유지한다.
+ * 로그인 실패를 redirect 대신 form 상태로 돌려 입력한 이메일·'로그인 유지' 선택과 원래 이동할 주소를 유지한다.
  * 성공하면 '로그인 유지' 선택을 session cookie에 반영한 뒤 Auth.js가 확인한 주소로 이동한다.
  */
 export async function loginWithCredentials(
@@ -44,7 +45,8 @@ export async function loginWithCredentials(
 ): Promise<LoginState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  if (!email || !password) return { error: "이메일과 비밀번호를 입력해 주세요.", email };
+  const remember = formData.get("remember") === "on";
+  if (!email || !password) return { error: "이메일과 비밀번호를 입력해 주세요.", email, remember };
 
   let destination: string;
   try {
@@ -56,14 +58,14 @@ export async function loginWithCredentials(
     });
   } catch (error) {
     if (isLoginAttemptLimited(error)) {
-      return { error: PASSWORD_ATTEMPT_LIMITED_MESSAGE, email };
+      return { error: PASSWORD_ATTEMPT_LIMITED_MESSAGE, email, remember };
     }
     if (error instanceof AuthError) {
-      return { error: loginErrorMessage(error.type) ?? undefined, email };
+      return { error: loginErrorMessage(error.type) ?? undefined, email, remember };
     }
     throw error;
   }
-  await applySessionPersistence(formData.get("remember") === "on");
+  await applySessionPersistence(remember);
   redirect(destination);
 }
 
