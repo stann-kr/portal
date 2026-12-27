@@ -522,6 +522,7 @@ export function DiggingBoard({
     startTransition(async () => {
       try {
         const restored = await restoreDiggingTrack(entry.snapshot);
+        if (restored.omitted) setMutationError(`트랙을 되돌렸지만 ${restored.omitted}개 칸은 복원하지 못했습니다.`);
         setTracks((previous) => {
           if (previous.some((item) => item.id === restored.id)) return previous;
           const next = [...previous];

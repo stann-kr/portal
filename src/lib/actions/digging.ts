@@ -4,6 +4,7 @@
  */
 "use server";
 
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { diggingColumns, diggingTracks } from "@/db/schema";
@@ -13,6 +14,7 @@ import { requireAuth, requireStudentOwnerOrAdmin } from "@/lib/auth-guard";
 import { executeDocumentStatementsAtomically } from "@/lib/document-lifecycle-atomic";
 import {
   DIGGING_COLUMNS_MAX_COUNT,
+  DIGGING_COLUMN_OPTION_MAX_LENGTH,
   DIGGING_TEXT_MAX_LENGTH,
   DIGGING_TRACK_VALUES_MAX_BYTES,
   parseDiggingColumnInput,
@@ -487,7 +489,19 @@ export type DeletedDiggingTrack = {
   linkUrl: string | null;
   values: Record<string, unknown>;
   createdAt: Date | null;
+  undo: { raw: string; expires: number; signature: string };
 };
+
+// 현재 선택지 검사를 예외로 할 수 있는 것은 서버가 이 학생에게 돌려준 삭제 원본뿐이다.
+function undoSigner() {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("트랙 되돌리기를 준비하지 못했습니다.");
+  return createHmac("sha256", secret).update("digging-track-undo:");
+}
+
+function undoPayload(userId: string, track: Pick<DeletedDiggingTrack, "id" | "linkUrl" | "createdAt">, raw: string, expires: number) {
+  return JSON.stringify([userId, track.id, track.linkUrl, track.createdAt, raw, expires]);
+}
 
 /**
  * 트랙을 지우고 지운 행을 돌려준다(화면이 잠깐 "되돌리기"를 보여 주고 `restoreDiggingTrack`에 다시 넘긴다).
@@ -498,6 +512,7 @@ export async function deleteDiggingTrack(trackId: string): Promise<DeletedDiggin
   assertStudentSession(session.user.role);
   const db = createDb();
 
+  const signer = undoSigner();
   const [deleted] = await db
     .delete(diggingTracks)
     .where(
@@ -516,14 +531,17 @@ export async function deleteDiggingTrack(trackId: string): Promise<DeletedDiggin
   revalidatePath("/dashboard/student/digging");
   revalidatePath("/dashboard/student");
   if (!deleted) return null;
-  return { id: deleted.id, linkUrl: deleted.linkUrl, values: parseStoredTrackValues(deleted.values), createdAt: deleted.createdAt };
+  const expires = Date.now() + 30 * 60_000;
+  const raw = deleted.values;
+  const signature = signer.update(undoPayload(session.user.id!, deleted, raw, expires)).digest("hex");
+  return { ...deleted, values: parseStoredTrackValues(raw), undo: { raw, expires, signature } };
 }
 
 const TRACK_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 /**
  * 방금 지운 트랙을 같은 id·만든 시각으로 되돌린다(학생 본인만, 트랙 보드는 학생 본인만이라는 규칙 그대로).
- * 값은 새로 넣을 때와 같은 검사를 거친다. 그 사이 지운 컬럼의 값과 지금 컬럼 규칙에 맞지 않는 값은 뺀다.
+ * 서명된 원본의 옛 선택값은 살리고, 사라진 칸이나 복원하지 못한 값은 개수를 알린다.
  * 이미 같은 id가 있으면(두 번 누름) 새로 넣지 않고 성공으로 본다.
  */
 export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promise<{
@@ -531,11 +549,19 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
   createdAt: Date;
   linkUrl: string | null;
   values: Record<string, unknown>;
+  omitted: number;
 }> {
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   if (!snapshot || typeof snapshot.id !== "string" || !TRACK_ID_PATTERN.test(snapshot.id)) {
     throw new Error("되돌릴 트랙을 찾지 못했습니다.");
+  }
+  const { raw, expires, signature } = snapshot.undo ?? {};
+  const userId = session.user.id!;
+  if (typeof raw !== "string" || !Number.isSafeInteger(expires) || expires < Date.now() ||
+      typeof signature !== "string" || !/^[0-9a-f]{64}$/u.test(signature) ||
+      !timingSafeEqual(Buffer.from(signature, "hex"), undoSigner().update(undoPayload(userId, snapshot, raw, expires)).digest())) {
+    throw new Error("되돌릴 트랙을 확인하지 못했습니다.");
   }
   const db = createDb();
   const columns = await db
@@ -547,12 +573,16 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
     })
     .from(diggingColumns)
     .where(eq(diggingColumns.userId, session.user.id!));
-  const rawValues = snapshot.values && typeof snapshot.values === "object" && !Array.isArray(snapshot.values) ? snapshot.values : {};
+  const rawValues = parseStoredTrackValues(raw);
   const values: Record<string, unknown> = {};
   for (const column of columns) {
-    if (!(column.id in rawValues)) continue;
-    const parsed = parseDiggingTrackInput({ values: { [column.id]: rawValues[column.id] } }, columns);
-    if (parsed.ok) Object.assign(values, parsed.value.values);
+    if (!Object.hasOwn(rawValues, column.id)) continue;
+    const original = rawValues[column.id];
+    if (column.columnType === "select" && typeof original === "string" && original.length <= DIGGING_COLUMN_OPTION_MAX_LENGTH) {
+      column.options = JSON.stringify([original]);
+    }
+    const parsed = parseDiggingColumnValue(column, original);
+    if (parsed.ok) values[column.id] = parsed.value;
   }
   const parsed = parseDiggingTrackInput({ linkUrl: snapshot.linkUrl, values }, columns);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -563,16 +593,12 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
   const createdAt = original && Number.isFinite(original.getTime()) && original.getTime() <= now.getTime()
     ? new Date(Math.floor(original.getTime() / 1000) * 1000)
     : new Date(Math.floor(now.getTime() / 1000) * 1000);
-  await db
-    .insert(diggingTracks)
-    .values({
-      id: snapshot.id,
-      userId: session.user.id!,
-      linkUrl: parsed.value.linkUrl,
-      values: JSON.stringify(parsed.value.values),
-      createdAt,
-    })
-    .onConflictDoNothing({ target: diggingTracks.id });
+  // 복원 직전 삭제된 칸도 되살리지 않는다. 검증 후에는 문자열과 숫자만 남는다.
+  await db.run(sql`INSERT INTO digging_tracks (id, user_id, link_url, "values", created_at)
+    SELECT ${snapshot.id}, ${userId}, ${parsed.value.linkUrl}, json_group_object(entry.key, entry.value), ${createdAt.getTime() / 1000}
+    FROM json_each(${JSON.stringify(parsed.value.values)}) entry
+    JOIN digging_columns c ON c.id = entry.key AND c.user_id = ${userId}
+    WHERE true ON CONFLICT(id) DO NOTHING`);
   const [row] = await db
     .select({ id: diggingTracks.id, userId: diggingTracks.userId, linkUrl: diggingTracks.linkUrl, values: diggingTracks.values, createdAt: diggingTracks.createdAt })
     .from(diggingTracks)
@@ -583,7 +609,9 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
 
   revalidatePath("/dashboard/student/digging");
   revalidatePath("/dashboard/student");
-  return { id: row.id, createdAt: row.createdAt ?? createdAt, linkUrl: row.linkUrl, values: parseStoredTrackValues(row.values) };
+  const restored = parseStoredTrackValues(row.values);
+  const omitted = Object.keys(rawValues).filter((key) => !Object.hasOwn(restored, key)).length;
+  return { id: row.id, createdAt: row.createdAt ?? createdAt, linkUrl: row.linkUrl, values: restored, omitted };
 }
 
 function parseStoredTrackValues(raw: string | null): Record<string, unknown> {
