@@ -14,10 +14,11 @@ export function AccountDraftNotice({
   sync,
   disabled = false,
 }: {
-  sync: Pick<UseAccountDraftSyncResult, "conflict" | "chooseAccountCopy" | "chooseDeviceCopy" | "alternate" | "restoreAlternate" | "dismissAlternate">;
+  sync: Pick<UseAccountDraftSyncResult, "conflict" | "chooseAccountCopy" | "chooseDeviceCopy" | "alternate" | "archiveFailed" | "restoreAlternate" | "dismissAlternate">;
   disabled?: boolean;
 }) {
   const { conflict, alternate } = sync;
+  const error = sync.archiveFailed ? <p role="alert">이 기기에 보관하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.</p> : null;
   if (conflict) {
     return (
       <div role="status" className="flex flex-col gap-2.5 bg-panel p-3 text-ui">
@@ -27,6 +28,7 @@ export function AccountDraftNotice({
         {conflict.preview ? (
           <p className="break-words bg-row px-2.5 py-1.5 text-secondary-foreground">“{conflict.preview}”</p>
         ) : null}
+        {error}
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" className="max-md:h-11" onClick={sync.chooseAccountCopy} disabled={disabled}>
             그 내용으로 이어 쓰기
@@ -49,6 +51,7 @@ export function AccountDraftNotice({
           {alternate.preview ? ` · “${alternate.preview}”` : ""}
         </span>
       </p>
+      {error}
       <span className="flex gap-2">
         <Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={sync.restoreAlternate} disabled={disabled}>
           되살리기

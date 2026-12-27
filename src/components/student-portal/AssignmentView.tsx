@@ -167,6 +167,7 @@ function TaskSubmitForm({
   const changed = mediaUrl !== initial.mediaUrl || text !== initial.text;
   const account = useAccountDraftSync<TaskSubmissionDraft>({
     ownerId: actorId,
+    savedValue: initial,
     draftKey,
     draft,
     value: changed ? { mediaUrl, text } : null,
@@ -178,6 +179,7 @@ function TaskSubmitForm({
   const [state, action, isPending] = useActionState<AssignmentTaskActionState, FormData>(async (previous, data) => {
     let result: AssignmentTaskActionState;
     try {
+      account.attachVersion(data);
       result = editing
         ? await updateMyTaskSubmission(submission.id, previous, data)
         : await submitAssignmentTask(task.id, previous, data);

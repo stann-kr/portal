@@ -160,6 +160,7 @@ export function MixAnalysisWriteForm({
   const currentDraft = toDraft(form);
   const account = useAccountDraftSync<WriteDraft>({
     ownerId: actorId,
+    savedValue: initial,
     draftKey,
     draft,
     value: JSON.stringify(currentDraft) === JSON.stringify(initial) ? null : currentDraft,
@@ -175,6 +176,7 @@ export function MixAnalysisWriteForm({
   const [state, action, isPending] = useActionState<AssignmentTaskActionState, FormData>(async (previous, data) => {
     let result: AssignmentTaskActionState;
     try {
+      account.attachVersion(data);
       result = editing
         ? await updateMyTaskSubmission(submission.id, previous, data)
         : await submitAssignmentTask(task.id, previous, data);
