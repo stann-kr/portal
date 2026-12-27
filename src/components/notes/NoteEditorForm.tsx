@@ -789,6 +789,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     // 수업 도구(관리자)가 시점·트랙 줄을 넣을 곳으로 찾는다.
     <div data-lesson-target={secondary ? undefined : "note"}>
       <FullEditor
+        copyPastedMedia
         collaboration={collaboration}
         disabled={locked}
         onUploadingChange={onUploadingChange}

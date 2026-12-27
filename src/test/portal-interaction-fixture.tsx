@@ -309,10 +309,9 @@ type RecordedDailyListProps = {
 mock.module("@/components/student-portal/DailyListView", { namedExports: {
   DailyListView: (props: RecordedDailyListProps) => { portalMocks.lastDailyListProps = props; return null; },
 } });
-// 상세 패널은 노트 상세 코드를 한가할 때 미리 받는다(`preloadUnifiedNoteDetail`). 편집기를 불러오지 않게 빈 loader로 둔다.
-mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
-  UnifiedItemDetail: () => null,
-  preloadUnifiedNoteDetail: async () => undefined,
+// 일정 상세의 실제 편집·선택 갱신은 실행하고 미리 읽는 노트 편집기만 제외한다.
+mock.module("@/components/student-portal/UnifiedNoteDetail", { namedExports: {
+  UnifiedNoteDetail: () => null,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
 type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void; weekAside?: React.ReactNode };

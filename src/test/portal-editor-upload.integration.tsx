@@ -392,6 +392,23 @@ test("FileUploader는 목적 변경 시 PUT을 중단하고 늦은 진행·오�
   await act(async () => xhrs[1].onload?.());
   assert.deepEqual(uploaded, ["2"]);
   assert.equal(button("파일 선택").disabled, false);
+
+  let complete!: (value: Awaited<ReturnType<typeof completeUpload>>) => void;
+  completeUpload = () => new Promise((resolve) => { complete = resolve; });
+  const busy: boolean[] = [];
+  await act(async () => root.render(<FileUploader convertAudio purpose="COMMUNITY_POST_AUDIO" draftOperationId="same-draft"
+    onUploadComplete={(upload) => uploaded.push(upload.mediaObjectId)} onUploadingChange={(value) => busy.push(value)} />));
+  await chooseUploadFile();
+  await act(async () => xhrs[2].onload?.());
+  await press("업로드 취소");
+  assert.equal(busy.at(-1), false);
+  assert.equal(button("파일 선택").disabled, false);
+  await chooseUploadFile();
+  await act(async () => complete({ success: true, mediaObjectId: "3", deliveryUrl: "/api/media/3" }));
+  assert.deepEqual(abandoned, ["1", "3"]);
+  assert.deepEqual(uploaded, ["2"]);
+  assert.equal(busy.at(-1), true);
+  await press("업로드 취소");
 });
 
 test("FileUploader는 아직 반영되지 않은 전환 렌더 때문에 현재 업로드를 잃지 않는다", { concurrency: false }, async (context) => {
@@ -639,7 +656,7 @@ async function pasteIntoEditor(html: string) {
 test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않고 파일로 올려 넣는다", { concurrency: false }, async (context) => {
   const { releases } = mockEditorImageUpload(context);
   const changes: string[] = [];
-  await render(context, <FullEditor initialContent="<p>본문</p>" ariaLabel="본문" onChange={(html) => changes.push(html)} />);
+  await render(context, <FullEditor copyPastedMedia initialContent="<p>본문</p>" ariaLabel="본문" onChange={(html) => changes.push(html)} />);
   await settleEditor();
   await pasteIntoEditor(`<p>붙여넣은 글</p><img src="${PASTED_PNG}" alt="그림">`);
   await settleEditor();
@@ -664,6 +681,21 @@ test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않�
   const continued = changes.at(-1) ?? "";
   assert.match(continued, /<img[^>]+src="\/api\/media\/30000000-0000-4000-8000-000000000001"/u, "이어 써도 이미지는 남는다");
   assert.ok(continued.indexOf("붙여넣은 글") < continued.indexOf("<img") && continued.indexOf("<img") < continued.indexOf("이어 쓴 글"), "붙여넣은 글, 이미지, 이어 쓴 글 순서다");
+  const source = "/api/media/30000000-0000-4000-8000-000000000055";
+  const transport = globalThis.fetch;
+  globalThis.fetch = async (input, init) => input === source
+    ? new Response("png", { headers: { "content-type": "image/png", "content-length": "3" } })
+    : transport(input, init);
+  await pasteIntoEditor(`<p>다른 노트에서</p><img src="${source}">`);
+  await settleEditor();
+  assert.equal(releases.length, 2);
+  const copy = "30000000-0000-4000-8000-000000000002";
+  await act(async () => releases[1]({ success: true, mediaObjectId: copy, deliveryUrl: `/api/media/${copy}` }));
+  await settleEditor();
+  assert.match(editor.getHTML(), /30000000-0000-4000-8000-000000000002/u);
+  assert.ok(!editor.getHTML().includes(source), "앞 문서를 영구 삭제해도 새 문서에는 사본만 남는다");
+  await pasteIntoEditor('<p>이 노트에서</p><img src="/api/media/30000000-0000-4000-8000-000000000002">');
+  assert.equal(releases.length, 2, "이미 본문에 있는 이미지는 다시 올리지 않는다");
 });
 
 test("FullEditor는 고른 이미지를 넣은 뒤 커서를 이미지 뒤에 둬, 이어서 친 글자가 이미지를 지우지 않는다", { concurrency: false }, async (context) => {

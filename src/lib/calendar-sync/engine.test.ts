@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { DbContext } from "@/db/client";
 import * as schema from "@/db/schema";
-import { executeDocumentStatementsAtomically } from "@/lib/document-lifecycle-atomic";
+import { asDocumentReadDb, executeDocumentStatementsAtomically } from "@/lib/document-lifecycle-atomic";
 import {
   CALENDAR_SYNC_MESSAGES,
   DELETED_FINGERPRINT,
@@ -473,6 +473,7 @@ test("412 충돌에서 로컬이 바뀌었으면 remoteId로 현재 etag를 다�
   await harness.sync();
   const remoteId = links(harness)[0].remote_id!;
   harness.remote.remoteEdit(remoteId, { title: "원격에서 바꾼 제목" });
+  harness.remote.beforeNextUpdate = () => harness.remote.remoteEdit(remoteId, { title: "읽은 뒤 바뀐 제목" });
   harness.sqlite.prepare("UPDATE calendar_events SET title = '포탈에서 바꾼 제목' WHERE id = 'event-1'").run();
 
   harness.remote.calls = [];
@@ -759,6 +760,7 @@ test("가져온 일정의 412 충돌은 같은 remoteId를 최신 etag로 덮고
   const imported = harness.remote.remoteAdd({ title: "합주", start: at("2026-11-02T10:00:00Z"), end: at("2026-11-02T12:00:00Z") });
   await harness.sync();
   harness.remote.remoteEdit(imported.remoteId, { title: "원격에서 고침" });
+  harness.remote.beforeNextUpdate = () => harness.remote.remoteEdit(imported.remoteId, { title: "읽은 뒤 다시 고침" });
   harness.sqlite.prepare("UPDATE calendar_events SET title = '웹에서 고침'").run();
 
   harness.remote.calls = [];
@@ -1092,7 +1094,16 @@ test("반복 전환 뒤 삭제를 재시도해도 원격 시리즈를 보존한�
   insertEvent(h, "single", { title: "합주", start: BASE_NOW });
   await h.sync();
   const id = links(h)[0].remote_id!;
-  h.remote.remoteEdit(id, { recurring: true });
+  h.remote.remoteEdit(id, {
+    recurring: true, seriesKey: "weekly",
+    seriesIcs: [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:weekly",
+      "DTSTART:20261027T030000Z", "DTEND:20261027T040000Z", "RRULE:FREQ=WEEKLY;COUNT=2",
+      "END:VEVENT", "END:VCALENDAR",
+    ].join("\r\n"),
+  });
+  await h.sync();
+  assert.equal(h.rows("SELECT remote_id FROM calendar_remote_series").length, 0, "단일 일정과 반복 사본을 겹쳐 표시하지 않는다");
   await executeDocumentStatementsAtomically(h.ctx, [
     markLinksDeletedStatement("EVENT", "single", STUDENT),
     { query: "DELETE FROM calendar_events WHERE id = 'single'", params: [] },
@@ -1100,6 +1111,12 @@ test("반복 전환 뒤 삭제를 재시도해도 원격 시리즈를 보존한�
   await h.sync({ mode: "push" });
   assert.equal(h.remote.events.get(id)?.recurring, true);
   assert.equal(h.remote.calls.filter((call) => call === "remove").length, 1);
+  assert.deepEqual(links(h), []);
+  assert.deepEqual(h.rows("SELECT remote_id FROM calendar_remote_series"), [{ remote_id: id }]);
+  const remaining = await loadRemoteSeriesItems(asDocumentReadDb(h.ctx), {
+    studentId: STUDENT, spaceLabel: "학생", window: { start: BASE_NOW, end: at("2026-11-10T00:00:00Z") },
+  });
+  assert.equal(remaining.length, 2);
 });
 
 test("전송 실패한 일정은 매핑 해제 예고와 실제 삭제에서 제외한다", async (context) => {
@@ -1118,13 +1135,14 @@ test("전송 실패한 일정은 매핑 해제 예고와 실제 삭제에서 제
 test("가져온 일정을 이동하면 잘린 제목과 메모 대신 원격 원문을 유지한다", async (context) => {
   const h = setup(context);
   const original = h.remote.remoteAdd({
-    title: "합주 ".repeat(50), description: "메모 ".repeat(3000), start: BASE_NOW, end: new Date(+BASE_NOW + 3600000),
+    title: "합주 ".repeat(50), description: "메모 ".repeat(3000), start: BASE_NOW, end: new Date(+BASE_NOW + 35 * 86_400_000),
   });
   await h.sync();
   h.sqlite.exec("UPDATE calendar_events SET start_time = start_time + 3600, end_time = end_time + 3600");
   await h.sync({ mode: "push" });
   const moved = h.remote.events.get(original.remoteId)!;
   assert.equal(+moved.start, +BASE_NOW + 3600000);
+  assert.equal(+moved.end, +original.end + 3600000);
   assert.equal(moved.title, original.title);
   assert.equal(moved.description, original.description);
 });
@@ -1142,4 +1160,11 @@ test("수강 종료 중 늦은 원격 응답은 삭제 표시를 보존해 다�
   assert.equal(links(h)[0].local_fingerprint, DELETED_FINGERPRINT);
   await h.sync({ mode: "pruneDeleted" });
   assert.equal(h.remote.events.size, 0);
+
+  const before = setup(context);
+  insertLesson(before, "gone", BASE_NOW);
+  before.beforeNextAtomicWrite(() => before.sqlite.exec("DELETE FROM lessons WHERE id = 'gone'"));
+  await before.sync({ mode: "push" });
+  assert.deepEqual(links(before), []);
+  assert.equal(before.remote.writeCount(), 0, "임시 연결 직전에 지워진 레슨은 원격에 만들지 않는다");
 });

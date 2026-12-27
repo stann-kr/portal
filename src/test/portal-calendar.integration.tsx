@@ -613,10 +613,13 @@ test("주간 겹침 목록은 현재 학생·시각·유형·제목을 읽고 �
 });
 
 test("calendar detail returns focus to the month chip that opened it", async (context) => {
-  await render(context, <UnifiedCalendar returnTo="/dashboard/student" showSpaceContext={false} items={[{
+  const item: UnifiedItem = {
     id: "practice", type: "EVENT", subType: "PRACTICE", title: "리듬 연습", date: new Date(), metadata: {},
     space: { studentId: "student", label: "학생" }, source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
-  }]} />);
+  };
+  const calendar = (items: UnifiedItem[]) => <UnifiedCalendar returnTo="/dashboard/student" showSpaceContext={false} items={items}
+    canManageEvents onItemUpdated={() => {}} onItemRemoved={() => {}} />;
+  const root = await render(context, calendar([item]));
   const chip = browser.document.querySelector(".fc-daygrid-event");
   assert.ok(chip instanceof browser.HTMLElement);
   assert.match(chip.textContent ?? "", /리듬 연습/u);
@@ -628,6 +631,17 @@ test("calendar detail returns focus to the month chip that opened it", async (co
   await escape();
   assert.equal(browser.document.querySelector('[role="dialog"]'), null);
   assert.equal(browser.document.activeElement, chip);
+  await act(async () => { chip.click(); });
+  await act(async () => root.render(calendar([{ ...item, title: "수정된 연습", date: new Date(+item.date + 60000) }])));
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /수정된 연습/u);
+  await press("일정 수정");
+  await fill("event-edit-practice-title", "입력한 제목");
+  await act(async () => root.render(calendar([])));
+  assert.equal(inputValue("title"), "입력한 제목");
+  assert.match(browser.document.querySelector('[role="dialog"] [role="alert"]')?.textContent ?? "", /목록에서/u);
+  await press("취소");
+  await settle();
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
 });
 
 test("wide calendar opens item detail beside the grid, switches items in place and returns focus to the chip", async (context) => {
@@ -772,7 +786,7 @@ test("own calendar event edit keeps input on failure and delete confirms before 
   assert.deepEqual(removals.map((removed) => removed.id), ["event-1"]);
 });
 
-test("admin sees only delete on a student's calendar event and deletes it for that student", async (context) => {
+test("admin can change only the time on a student's calendar event and deletes it for that student", async (context) => {
   const item: UnifiedItem = {
     id: "event-9", type: "EVENT", subType: "NOTE", title: "합주", date: new Date("2026-11-18T05:00:00.000Z"), metadata: {},
     space: { studentId: "student-7", label: "김학생" }, source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
@@ -783,6 +797,10 @@ test("admin sees only delete on a student's calendar event and deletes it for th
   context.after(() => { removeEvent = async () => {}; });
   await render(context, <CalendarEventActions item={item} onUpdated={() => undefined} onDeleted={(removed) => removals.push(removed)} studentOwner={{ id: "student-7", name: "김학생" }} />);
   assert.equal([...browser.document.querySelectorAll("button")].some((node) => node.textContent === "일정 수정"), false, "admin cannot edit a student's event");
+  await press("일정 시간 변경");
+  assert.equal(inputValue("startTime"), "2026-11-18T14:00");
+  assert.equal(browser.document.querySelector('[name="title"], [name="description"], [name="eventType"]'), null);
+  await press("취소");
   await press("일정 삭제");
   assert.equal(
     browser.document.querySelector('[role="group"] p')?.textContent?.trim(),

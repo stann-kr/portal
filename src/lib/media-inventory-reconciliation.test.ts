@@ -41,7 +41,7 @@ function setupDatabase(context: TestContext): {
   return { sqlite, dbContext: { kind: "local", db: drizzle(sqlite, { schema }) } };
 }
 
-function inventoryBucket(initialKeys: string[]) {
+function inventoryBucket(initialKeys: string[], uploaded = new Map<string, Date>()) {
   const values = new Map(initialKeys.map((key) => [key, "object"]));
   const bucket: RuntimeR2InventoryBucket = {
     async list({ prefix, limit, startAfter }) {
@@ -49,7 +49,7 @@ function inventoryBucket(initialKeys: string[]) {
         .filter((key) => key.startsWith(prefix) && (!startAfter || key > startAfter))
         .sort();
       return {
-        objects: keys.slice(0, limit).map((key) => ({ key })),
+        objects: keys.slice(0, limit).map((key) => ({ key, uploaded: uploaded.get(key) })),
         truncated: keys.length > limit,
       };
     },
@@ -129,6 +129,15 @@ test("inventory cursor는 active를 보존하고 orphan을 bounded page로 수�
   assert.equal(values.has(orphanTwo), false);
   assert.equal(values.has(invalid), true);
   assert.equal(sawCycleCompletion, true);
+
+  const guide = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const [registered, orphan, recent, unknown] = guide.map((id) => `guide/${id}`);
+  dbContext.db.$client.prepare("INSERT INTO guide_assets (id, object_key, content_type, size_bytes) VALUES (?, ?, 'image/png', 10)")
+    .run(guide[0], registered);
+  const assets = inventoryBucket([registered, orphan, recent, unknown],
+    new Map([[registered, new Date(0)], [orphan, new Date(0)], [recent, new Date()]]));
+  for (let i = 0; i < 4; i++) await reconcileManagedFinalMediaObjects(dbContext, assets.bucket, { limit: 5 });
+  assert.deepEqual([registered, orphan, recent, unknown].map((key) => assets.values.has(key)), [true, false, true, true]);
 });
 
 test("PENDING_DELETE final은 completed outbox 뒤 부활해도 inventory가 재삭제한다", async (context) => {

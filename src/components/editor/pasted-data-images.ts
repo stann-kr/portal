@@ -1,3 +1,4 @@
+import { DOCUMENT_IMAGE_MAX_BYTES, mediaDeliveryPath, parseMediaDeliveryPath } from "@/lib/media-lifecycle";
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 
 /**
@@ -16,23 +17,38 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
   "image/webp": "webp",
 };
 
-function isDataImageNode(node: ProseMirrorNode): boolean {
-  return node.type.name === "image" && typeof node.attrs.src === "string" && DATA_URL_PREFIX.test(node.attrs.src);
+/** 다른 노트의 수명이 끝나도 이 노트에서 읽을 수 있도록 관리 이미지도 새 파일로 올린다. */
+function managedImagePath(raw: string): string | null {
+  const direct = parseMediaDeliveryPath(raw);
+  if (direct) return mediaDeliveryPath(direct);
+  if (typeof window === "undefined") return null;
+  let url: URL;
+  try {
+    url = new URL(raw, window.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  const id = parseMediaDeliveryPath(url.pathname);
+  return id ? mediaDeliveryPath(id) : null;
 }
 
-function withoutDataImages(fragment: Fragment, found: string[]): Fragment {
+function withoutDataImages(fragment: Fragment, found: string[], extract: (src: string) => string | null): Fragment {
   const kept: ProseMirrorNode[] = [];
   fragment.forEach((child) => {
-    if (isDataImageNode(child)) {
-      found.push(String(child.attrs.src));
-      return;
+    if (child.type.name === "image" && typeof child.attrs.src === "string") {
+      const src = extract(child.attrs.src);
+      if (src) {
+        found.push(src);
+        return;
+      }
     }
     if (child.isLeaf || child.content.size === 0) {
       kept.push(child);
       return;
     }
     const before = found.length;
-    const content = withoutDataImages(child.content, found);
+    const content = withoutDataImages(child.content, found, extract);
     if (found.length === before) {
       kept.push(child);
       return;
@@ -59,10 +75,26 @@ function openableDepth(fragment: Fragment, fromStart: boolean): number {
   return depth;
 }
 
-/** 붙여넣을 조각에서 data URL 이미지를 빼고, 뺀 이미지의 주소를 문서 순서대로 돌려준다. */
-export function extractPastedDataImages(slice: Slice): { slice: Slice; sources: string[] } {
+/** 노트 본문이 주어지면 그 안에 없는 관리 이미지도 data URL과 함께 업로드 대상으로 모은다. */
+export function extractPastedDataImages(slice: Slice, note?: ProseMirrorNode): { slice: Slice; sources: string[] } {
   const sources: string[] = [];
-  const content = withoutDataImages(slice.content, sources);
+  const existing = new Set<string>();
+  let scanned = false;
+  const content = withoutDataImages(slice.content, sources, (raw) => {
+    if (DATA_URL_PREFIX.test(raw)) return raw;
+    if (!note) return null;
+    const path = managedImagePath(raw);
+    if (!path) return null;
+    if (!scanned) {
+      note.descendants((node) => {
+        if (node.type.name !== "image" || typeof node.attrs.src !== "string") return;
+        const local = managedImagePath(node.attrs.src);
+        if (local) existing.add(local);
+      });
+      scanned = true;
+    }
+    return existing.has(path) ? null : path;
+  });
   if (sources.length === 0) return { slice, sources };
   if (content.size === 0) return { slice: Slice.empty, sources };
   return {
@@ -102,4 +134,23 @@ export function pastedImagesRejectedMessage(count: number, reason: string): stri
 /** 올리다 실패해 본문에서 뺀 붙여넣은 이미지 안내. */
 export function pastedImagesUploadFailedMessage(count: number): string {
   return `붙여넣은 이미지 ${count}장을 올리지 못해 뺐습니다. 이미지 버튼으로 다시 넣어 주세요.`;
+}
+
+/** 권한을 확인하는 기존 전달 경로만 사용한다. 실제 읽기는 업로드 잠금을 잡은 다음 차례대로 한다. */
+export function pastedImageSource(source: string): File | (() => Promise<File>) {
+  const id = parseMediaDeliveryPath(source);
+  if (!id) return pastedDataImageFile(source);
+  return async () => {
+    const response = await fetch(mediaDeliveryPath(id), { credentials: "same-origin", redirect: "error" });
+    const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+    const size = Number(response.headers.get("content-length"));
+    if (!response.ok || !Object.hasOwn(EXTENSION_BY_MIME_TYPE, type) ||
+        !Number.isSafeInteger(size) || size < 1 || size > DOCUMENT_IMAGE_MAX_BYTES) {
+      await response.body?.cancel();
+      throw new Error("붙여넣은 이미지를 읽지 못했습니다.");
+    }
+    const blob = await response.blob();
+    if (blob.size !== size) throw new Error("붙여넣은 이미지를 모두 읽지 못했습니다.");
+    return new File([blob], `붙여넣은 이미지.${EXTENSION_BY_MIME_TYPE[type]}`, { type });
+  };
 }

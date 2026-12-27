@@ -31,7 +31,8 @@ export type UnifiedItemChangeHandlers = {
  * 노트 상세가 채우고, 전체 화면 열기를 닫기 옆에 둔다(캔버스 Calendar 보드 노트 패널).
  */
 export function UnifiedItemDetailPanel({
-  item,
+  item: selected,
+  items,
   open,
   onOpenChange,
   onItemChange,
@@ -44,6 +45,7 @@ export function UnifiedItemDetailPanel({
   viewer,
 }: {
   item: UnifiedItem | null;
+  items: readonly UnifiedItem[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** 수정된 항목을 패널이 계속 보여 주도록 선택 상태를 갱신한다. */
@@ -54,6 +56,20 @@ export function UnifiedItemDetailPanel({
 } & UnifiedItemChangeHandlers) {
   useIdlePreload(preloadUnifiedNoteDetail);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // 저장·편집 중에는 창과 입력을 유지한다. 노트는 자체 실시간 편집·복구 경로가 담당한다.
+  const key = selected?.type === "EVENT" ? getUnifiedItemKey(selected) : null;
+  const latest = key ? items.find((candidate) => getUnifiedItemKey(candidate) === key) : selected;
+  const missing = Boolean(key && !latest);
+  const [beforeEdit, setBeforeEdit] = useState(latest);
+  if (!editing && latest !== beforeEdit) setBeforeEdit(latest);
+  const item = latest ?? (editing ? beforeEdit : null) ?? selected;
+  const changed = editing && beforeEdit && latest && (+beforeEdit.date !== +latest.date ||
+    beforeEdit.endDate?.getTime() !== latest.endDate?.getTime() || beforeEdit.title !== latest.title ||
+    beforeEdit.description !== latest.description || beforeEdit.subType !== latest.subType);
+  useEffect(() => {
+    if (missing && open && !busy && !editing) onOpenChange(false);
+  }, [missing, open, busy, editing, onOpenChange]);
   // 저장이 끝났을 때 사용자가 그사이 고른 항목(최신 item)을 덮어쓰지 않도록 마지막 요청을 기억한다.
   const requestedKey = item ? getUnifiedItemKey(item) : null;
   const requestedKeyRef = useRef<string | null>(requestedKey);
@@ -97,6 +113,12 @@ export function UnifiedItemDetailPanel({
           ) : null}
         </div>
       ) : null}
+      {editing && (missing || changed) ? (
+        <p role="alert" className="mb-3 text-ui text-destructive">
+          {missing ? "목록에서 이 일정을 찾을 수 없습니다. 취소하기 전에 입력한 내용을 확인해 주세요."
+            : "다른 곳에서 일정이 바뀌었습니다. 저장하기 전에 시간을 확인해 주세요."}
+        </p>
+      ) : null}
       {current ? (
         <UnifiedItemDetail
           // 항목마다 편집·삭제 확인 상태를 새로 시작한다. 다른 칩으로 바꿨을 때 이전 항목의 편집값이 남아
@@ -109,6 +131,7 @@ export function UnifiedItemDetailPanel({
           canManageLessons={canManageLessons}
           viewer={viewer}
           onBusyChange={setBusy}
+          onEditingChange={setEditing}
           onItemUpdated={(updated) => {
             const requestedKey = requestedKeyRef.current;
             if (requestedKey === null || requestedKey === getUnifiedItemKey(updated)) onItemChange(updated);

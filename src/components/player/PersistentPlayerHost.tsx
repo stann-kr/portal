@@ -15,6 +15,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp, Pause, Play, X } from "lucide-react";
 import { formatTimeMarker } from "@/lib/community-mixset-media";
 import { VideoPlayer, type PlaybackController, type PlaybackPositionReader } from "./VideoPlayer";
+import { PlaybackError } from "./OriginalLink";
 import { SoundCloudPlayer } from "./SoundCloudPlayer";
 import { isMiniPlayerVisible, type PlayerState, type PlayerTrack } from "./player-state";
 import {
@@ -137,6 +138,11 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
     dispatchPlayer({ type: "progress", key: track.key, playing: next });
   }, [track.key]);
 
+  const handleLinkError = useCallback(() => {
+    dispatchPlayer({ type: "error", key: track.key });
+  }, [track.key]);
+  const retryLink = () => dispatchPlayer({ type: "start", track, at: position });
+
   // 공용 상태가 멈춤이 되면(목록 줄 재생·로그아웃 등 어디서 바뀌었든) iframe도 멈춘다.
   useEffect(() => {
     if (isLink && !playing) controllerRef.current?.pause();
@@ -158,6 +164,7 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
   }, [isLink, playing, track.key]);
 
   const toggle = () => {
+    if (isLink && state.error) return retryLink();
     if (isLink) {
       if (playing) controllerRef.current?.pause();
       else controllerRef.current?.play();
@@ -209,11 +216,12 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
             <ChevronDown className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
-      ) : track.kind === "soundcloud" ? (
-        <div className="mini-offscreen" aria-hidden="true">
+      ) : track.kind === "soundcloud" && !state.error ? (
+        <div className="mini-offscreen" aria-hidden="true" inert>
           <SoundCloudPlayer
             url={track.url}
             title={`${track.title} SoundCloud 플레이어`}
+            onPlaybackError={handleLinkError}
             seekRequest={resumeRequest}
             onPositionReaderChange={handleReader}
             onPlayingChange={handlePlaying}
@@ -228,7 +236,9 @@ function MiniPlayer({ state, track }: { state: PlayerState; track: PlayerTrack }
           <span className="block h-0.5 bg-foreground" style={{ width: `${fraction * 100}%` }} />
         </span>
         {track.kind === "youtube" ? <YouTubeLeaveNotice /> : null}
-        {state.error ? (
+        {state.error && track.kind === "soundcloud" ? (
+          <PlaybackError url={track.url} onRetry={retryLink} />
+        ) : state.error ? (
           <p role="alert" className="px-3 pt-1.5 text-xs text-destructive md:px-4">오디오를 재생하지 못했습니다</p>
         ) : null}
         <div className="flex h-14 items-center gap-2.5 px-3 md:h-16 md:gap-4 md:px-4">
