@@ -275,6 +275,8 @@ mock.module("next/navigation", {
 });
 mock.module("@/lib/actions/posts", {
   namedExports: {
+    getTrashedPosts: async () => [{ id: "trashed-post", title: "보관된 글", version: 1, authorId: "student-1",
+      deletedAt: new Date(), purgeEligibleAt: new Date(Date.now() + 86400000), restoreLocked: false }],
     restorePostRevision: (...args: Parameters<typeof restorePost>) => restorePost(...args),
     restorePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
     purgePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
@@ -792,6 +794,14 @@ test("Q&A 휴지통은 전달받은 검색·상태 문맥을 상세 왕복과 �
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), parent);
   await harness.rerender(await page("https://outside.example"));
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), "/dashboard/qna");
+  const { default: CommunityTrashPage } = await import("@/app/(app)/community/trash/page");
+  const channel = "/community?boardType=GENERAL&category=practice";
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: channel }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), channel);
+  const post = new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/community/trashed-post"]')!.href, "https://portal.test");
+  assert.equal(new URL(post.searchParams.get("returnTo")!, "https://portal.test").searchParams.get("returnTo"), channel);
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: "//outside.example" }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), "/community");
 });
 
 test("학생 Q&A 휴지통은 Stann이 지운 질문에 표시를 붙이고 복원 버튼을 빼 둔다", { concurrency: false }, async (context) => {
@@ -2152,6 +2162,44 @@ test("같은 메모는 편집기 하나를 유지하고 beforeunload와 소유�
   await type("<p>편집기 인계 직전 입력</p>");
   await harness.rerender(view(false));
   assert.equal(second!.querySelector("textarea")?.value, "<p>편집기 인계 직전 입력</p>");
+});
+
+test("메모 충돌에서 다른 기기를 택해도 이 기기의 글을 다시 열어 복원할 수 있다", async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const previous = saveMemo;
+  context.after(() => { saveMemo = previous; });
+  const conflict = { ...emptyMemo, contentHtml: "<p>다른 기기</p>", version: 1 };
+  saveMemo = async () => ({ ok: false, error: "충돌", conflict });
+  const controlRef = React.createRef<import("@/components/lesson/InstructorMemoEditor").MemoEditorControl>();
+  const view = (initial: typeof conflict) => <InstructorMemoEditor scope={{ kind: "student", studentId: "student" }}
+    initial={initial} actorId="memo-recovery" label="메모" placeholder="" controlRef={controlRef} />;
+  const harness = await renderForm(context, view(emptyMemo));
+  const field = () => harness.container.querySelector("textarea")!;
+  await act(async () => typeInto(harness, field(), "<p>이 기기 원문</p>"));
+  await act(async () => { await controlRef.current!.save(); });
+  const storage = harness.browserWindow.localStorage;
+  const put = storage.setItem;
+  Object.defineProperty(storage, "setItem", { configurable: true, value: () => { throw new Error("quota"); } });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, "<p>이 기기 원문</p>", "기기 보관이 실패하면 화면을 교체하지 않는다");
+  Object.defineProperty(storage, "setItem", { configurable: true, value: put });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, conflict.contentHtml);
+  await harness.rerender(<></>);
+  await harness.rerender(view(conflict));
+  assert.match(harness.container.textContent ?? "", /이 기기 원문/u);
+  await confirmAction(harness, "복원");
+  await confirmAction(harness, "이 기기 메모로 바꾸기");
+  assert.equal(field().value, "<p>이 기기 원문</p>");
+  await act(async () => { await controlRef.current!.save(); });
+  await confirmAction(harness, "지금 화면 내용 남기기");
+  const writes: Parameters<typeof saveMemo>[1][] = [];
+  saveMemo = async (_scope, input) => {
+    writes.push(input);
+    return { ok: true, memo: { ...conflict, version: 2, contentHtml: input.contentHtml } };
+  };
+  await act(async () => { await controlRef.current!.save(); });
+  assert.deepEqual(writes, [{ contentHtml: "<p>이 기기 원문</p>", baseVersion: 1, forceNewRevision: true }]);
 });
 
 test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조합과 Esc를 가로채지 않는다", { concurrency: false }, async (context) => {

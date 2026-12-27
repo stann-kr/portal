@@ -1,3 +1,4 @@
+import { diggingTrackLink, findDiggingImportColumns, type DiggingImportColumn } from "./digging-import";
 import type { CalendarEventType, QnaStatus } from "@/db/schema";
 import { ASSIGNMENT_TASK_SUBTYPE, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { getSearchableDocumentText } from "@/lib/document-search";
@@ -54,10 +55,7 @@ type DiggingTrackRow = {
   createdAt: Date | null;
 };
 
-type DiggingColumnRow = {
-  id: string;
-  name: string;
-};
+type DiggingColumnRow = DiggingImportColumn;
 
 export type CreatedCalendarEventInput = CalendarEventRow;
 
@@ -227,8 +225,10 @@ export function createDiggingTrackUnifiedItem(
   const values = typeof track.values === "string"
     ? parseDiggingValues(track.values)
     : track.values ?? {};
-  const trackNameColumnId = findNamedColumnId(columns, ["track name", "트랙명"]);
-  const artistColumnId = findNamedColumnId(columns, ["artist", "아티스트"]);
+  const ids = findDiggingImportColumns(columns);
+  const linkUrl = diggingTrackLink({ values, linkUrl: track.linkUrl }, ids.linkId);
+  const trackNameColumnId = ids.titleId ?? findNamedColumnId(columns, ["track name", "트랙명"]);
+  const artistColumnId = ids.artistId ?? findNamedColumnId(columns, ["artist", "아티스트"]);
   const trackName = trackNameColumnId && typeof values[trackNameColumnId] === "string"
     ? values[trackNameColumnId] as string
     : undefined;
@@ -237,7 +237,7 @@ export function createDiggingTrackUnifiedItem(
     : undefined;
   const title = trackName && artistName
     ? `${trackName} — ${artistName}`
-    : trackName ?? track.linkUrl ?? "디깅 트랙";
+    : trackName ?? linkUrl ?? "디깅 트랙";
 
   return {
     id: track.id,
@@ -246,7 +246,7 @@ export function createDiggingTrackUnifiedItem(
     date: new Date(track.createdAt ?? Date.now()),
     metadata: {
       values,
-      linkUrl: track.linkUrl,
+      linkUrl,
       columnIds: { trackName: trackNameColumnId, artist: artistColumnId },
     },
     space: createSpace(profile),

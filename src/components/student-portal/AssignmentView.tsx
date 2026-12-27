@@ -587,7 +587,7 @@ export function AssignmentView({
 
   const freeAssignments = assignments.filter((assignment) => assignment.taskId === null);
   const waitingCount = freeAssignments.filter((assignment) => !isSubmissionSettled(assignment)).length;
-  const unsubmittedTaskCount = tasks.filter((task) => task.submission === null).length;
+  const unsubmittedTaskCount = tasks.filter((task) => task.submission === null && task.closedAt === null).length;
   const summary = [
     tasks.length > 0 ? `받은 과제 ${tasks.length}개 · 미제출 ${unsubmittedTaskCount}개` : null,
     freeAssignments.length > 0 ? `자유 제출 ${freeAssignments.length}개 · ${getPortalStatus("feedbackWaiting").label} ${waitingCount}개` : null,

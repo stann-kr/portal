@@ -37,10 +37,12 @@ function readDraftMentions(value: unknown): PickedMention[] {
     typeof item === "object" && item !== null && typeof item.id === "string" && typeof item.name === "string");
 }
 
+export type CommentMoveResult = boolean | "tooLong";
+
 /** 게시물 댓글 입력(원 댓글)에 바깥에서 글을 넣는 손잡이. 지워진 원 댓글에 쓰던 답글을 새 댓글로 옮길 때 쓴다. */
 export type CommentFormHandle = {
-  /** 입력 끝에 글을 붙이고(쓰던 글이 있으면 한 칸 띄워) 초안에 남긴 뒤 입력으로 초점을 옮긴다. 붙이지 못하면 false. 글 안의 멘션(고른 사람)도 함께 옮긴다. */
-  appendText: (text: string, mentions?: readonly PickedMention[]) => boolean;
+  /** 입력 끝에 글을 붙이고(쓰던 글이 있으면 한 칸 띄워) 초안에 남긴 뒤 입력으로 초점을 옮긴다. 한도를 넘으면 "tooLong", 그 밖에 붙이지 못하면 false. 글 안의 멘션(고른 사람)도 함께 옮긴다. */
+  appendText: (text: string, mentions?: readonly PickedMention[]) => CommentMoveResult;
 };
 
 const ORPHAN_REPLY_MESSAGE = "원 댓글이 삭제되어 답글을 달 수 없습니다. 쓴 글은 새 댓글로 남길 수 있습니다.";
@@ -101,7 +103,7 @@ export function CommentForm({
   /** 원 댓글이 지워진 답글을 버렸다(초안은 이미 지움). */
   onDiscardOrphan?: () => void;
   /** 원 댓글이 지워진 답글을 새 댓글 입력으로 옮긴다(글 안의 멘션 함께). 옮겼으면 true를 돌려주고 답글 초안을 지운다. */
-  onMoveToComment?: (text: string, mentions: readonly PickedMention[]) => boolean;
+  onMoveToComment?: (text: string, mentions: readonly PickedMention[]) => CommentMoveResult;
   /** 원 댓글 입력에 바깥에서 글을 넣는 손잡이. */
   ref?: Ref<CommentFormHandle>;
 }) {
@@ -125,6 +127,7 @@ export function CommentForm({
   const [mentions, setMentions] = useState<PickedMention[]>([]);
   // 제출할 때 초안에 남긴 값. 저장되면 그 초안을 지운다.
   const submittedDraftRef = useRef<CommentDraft | null>(null);
+  const [moveTooLong, setMoveTooLong] = useState(false);
   // 한도를 넘겨 붙여넣어 뒷부분이 잘렸는지. 한 글자씩 더 치다 멈춘 것과 안내 문구가 다르다.
   const [pasteCut, setPasteCut] = useState(false);
   const [timeMarker, setTimeMarker] = useState("");
@@ -222,6 +225,7 @@ export function CommentForm({
   const changeContent = (event: ChangeEvent<HTMLInputElement>) => {
     const limited = limitCommentContent(event.target.value);
     setContent(limited.value);
+    setMoveTooLong(false);
     setPasteCut(limited.cut > 1);
     saveDraft({ content: limited.value, timeMarker });
     mentionInput.sync(limited.value);
@@ -254,10 +258,11 @@ export function CommentForm({
       if (!draft.loaded || !draft.canSubmit || pending || !input || !text.trim()) return false;
       const current = input.value;
       const limited = limitCommentContent(current.trim() ? `${current.trimEnd()} ${text.trimEnd()}` : text.trimEnd());
+      if (limited.cut) return "tooLong";
       const nextMentions = [...mentions, ...movedMentions.filter((moved) => !mentions.some((mention) => mention.id === moved.id))];
       setContent(limited.value);
       setMentions(nextMentions);
-      setPasteCut(limited.cut > 0);
+      setPasteCut(false);
       saveDraft({ content: limited.value, timeMarker, mentions: nextMentions });
       input.focus({ preventScroll: true });
       input.scrollIntoView?.({ block: "nearest" });
@@ -443,7 +448,9 @@ export function CommentForm({
             aria-describedby={[orphanAlertId, contentDescribedBy].filter(Boolean).join(" ") || undefined}
             className="min-w-0"
           />
-          <p id={orphanAlertId} role="alert" className="text-xs leading-[18px] text-destructive">{ORPHAN_REPLY_MESSAGE}</p>
+          <p id={orphanAlertId} role="alert" className="text-xs leading-[18px] text-destructive">{moveTooLong
+            ? `새 댓글과 합치면 ${COMMENT_MAX_LABEL}자를 넘습니다. 글을 줄인 뒤 다시 옮겨 주세요.`
+            : ORPHAN_REPLY_MESSAGE}</p>
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -463,7 +470,9 @@ export function CommentForm({
               <Button
                 type="button"
                 onClick={() => {
-                  if (!onMoveToComment(content, prunePickedMentions(content, mentions))) return;
+                  const result = onMoveToComment(content, prunePickedMentions(content, mentions));
+                  setMoveTooLong(result === "tooLong");
+                  if (result !== true) return;
                   draft.clear({ reason: "discard" });
                   setContent("");
                   setMentions([]);

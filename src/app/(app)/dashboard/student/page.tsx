@@ -83,7 +83,7 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
       getMyUnreadPushNotices(),
       getMyUnreadMentions(),
       // 홈 "오늘 할 것": 실제로 도착한 피드백(과제·디깅)·답변. 읽지 못하면 낼 과제만 보인다.
-      getMyHomeArrivals(referenceTime).catch(() => []),
+      getMyHomeArrivals(referenceTime).catch(() => null),
     ]);
 
   // 과제 피드백 카운트 병합

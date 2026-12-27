@@ -1,7 +1,6 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { createDb } from "@/db/client";
 import { qnaReplies, qnaThreads } from "@/db/schema";
-import { readQnaReplyEditHeads } from "@/lib/qna-reply-edit";
 import {
   getDocumentSearchExcerpt,
   getDocumentSearchWords,
@@ -33,19 +32,21 @@ export async function searchQnaThreads<T extends { id: string; title: string }>(
     const replies = await db.select({
       id: qnaReplies.id,
       threadId: qnaReplies.threadId,
-      contentHtml: qnaReplies.contentHtml,
+      // (reply_id, edit_number) 인덱스로 한 답글의 마지막 수정본만 함께 읽는다.
+      contentHtml: sql<string>`coalesce((
+        SELECT edit.content_html FROM qna_reply_revisions AS edit
+        WHERE edit.reply_id = qna_replies.id ORDER BY edit.edit_number DESC LIMIT 1
+      ), ${qnaReplies.contentHtml})`,
     }).from(qnaReplies).innerJoin(qnaThreads, eq(qnaReplies.threadId, qnaThreads.id))
       .where(and(
         isNull(qnaThreads.deletedAt),
         studentId === null ? undefined : eq(qnaThreads.studentId, studentId),
         cursor === undefined ? undefined : gt(qnaReplies.id, cursor),
       )).orderBy(asc(qnaReplies.id)).limit(batchSize);
-    // 고친 답글은 지금 본문으로 찾는다(감사 보완 #7).
-    const edits = await readQnaReplyEditHeads(db, replies.map((reply) => reply.id));
     for (const reply of replies) {
       const match = matches.get(reply.threadId);
       if (!match) continue;
-      const body = getSearchableDocumentText(edits.get(reply.id)?.contentHtml ?? reply.contentHtml);
+      const body = getSearchableDocumentText(reply.contentHtml);
       const folded = body.toLowerCase();
       for (const word of match.missing) {
         if (folded.includes(word)) match.missing.delete(word);

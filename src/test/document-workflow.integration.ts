@@ -428,6 +428,10 @@ test("Q&A 전체 대화 검색은 여러 답변·읽기 배치·학생 경계를
   const lateMatch = (await qnaActions.getQnaThreadList(lastMarker.word)).threads;
   assert.deepEqual(lateMatch.map((thread) => thread.id), ["search-own"]);
   assert.ok(lateMatch[0].searchPreview?.includes(lastMarker.word), "64개 읽기 경계 이후 원문도 검색한다");
+  const [original] = await db.select().from(qnaReplies).where(eq(qnaReplies.id, lastMarker.id));
+  assert.ok((await qnaActions.editQnaReply(lastMarker.id, { expectedHtml: original.contentHtml, contentHtml: "<p>수정본만 검색</p>" })).ok);
+  assert.equal((await qnaActions.getQnaThreadList(lastMarker.word)).threads.length, 0);
+  assert.match((await qnaActions.getQnaThreadList("수정본만")).threads[0]?.searchPreview ?? "", /수정본만/u);
   const matches = (await qnaActions.getQnaThreadList("2020 비트매칭 게인")).threads;
   assert.deepEqual(matches.map((thread) => thread.id), ["search-own"]);
   assert.match(matches[0].searchPreview ?? "", /비트매칭 & EQ|게인 조절/u);

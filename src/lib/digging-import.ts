@@ -82,28 +82,67 @@ export function readSoundCloudImportCandidates(sounds: readonly unknown[]): {
 }
 
 /** 붙여 넣은 곡 목록. 한 줄에 한 곡, 첫 구분자 앞이 아티스트다. 나눌 수 없는 줄은 제목만 둔다. */
-export function parsePastedTrackList(text: string): DiggingImportCandidate[] {
+export function readPastedTrackList(text: string) {
   const candidates: DiggingImportCandidate[] = [];
-  for (const rawLine of text.split(/\r?\n/u)) {
-    if (candidates.length >= DIGGING_IMPORT_PASTE_MAX_LINES) break;
+  let overflow = 0;
+  let firstExtraLine = 0;
+  for (const [index, rawLine] of text.split(/\r?\n/u).entries()) {
     const line = cleanText(rawLine);
     if (!line) continue;
+    if (candidates.length >= DIGGING_IMPORT_PASTE_MAX_LINES) {
+      if (!overflow) firstExtraLine = index + 1;
+      overflow++;
+      continue;
+    }
     const split = splitArtistTitle(line);
     candidates.push(split ? { ...split, linkUrl: null } : { title: line, artist: "", linkUrl: null });
   }
-  return candidates;
+  return { candidates, overflow, firstExtraLine };
 }
 
-/** 기본 컬럼 이름으로 트랙명·아티스트(글자 칸)와 링크 칸을 찾는다. 학생이 지웠으면 null. */
-export function findDiggingImportColumns(
-  columns: readonly { id: string; name: string; columnType: string }[],
-): DiggingImportColumnIds {
-  const textColumn = (name: string) => columns.find((column) => column.name === name && column.columnType === "text")?.id ?? null;
-  return {
-    titleId: textColumn("트랙명"),
-    artistId: textColumn("아티스트"),
-    linkId: columns.find((column) => column.columnType === "link")?.id ?? null,
-  };
+export function parsePastedTrackList(text: string): DiggingImportCandidate[] {
+  return readPastedTrackList(text).candidates;
+}
+
+export type DiggingImportColumn = {
+  id: string;
+  name: string;
+  columnType?: string;
+  isDefault?: boolean | null;
+  options?: string | null;
+  sortOrder?: number | null;
+};
+
+// 기본 글자 칸을 개명할 때만 기존 options에 역할을 기록한다. 선택형의 배열과 구분한다.
+export const TITLE_ROLE = '{"role":"title"}';
+export const ARTIST_ROLE = '{"role":"artist"}';
+
+export function primaryLinkId(columns: readonly Omit<DiggingImportColumn, "name">[]): string | null {
+  const links = columns.filter((column) => column.columnType === "link");
+  return links.find((column) => column.isDefault)?.id
+    ?? links.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0]?.id ?? null;
+}
+
+export function diggingTrackLink(track: { linkUrl?: string | null; values: Record<string, unknown> }, linkId: string | null) {
+  if (!linkId || !Object.hasOwn(track.values, linkId)) return track.linkUrl || null;
+  const value = track.values[linkId];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function findDiggingImportColumns(columns: readonly DiggingImportColumn[]): DiggingImportColumnIds {
+  const text = columns.filter((column) => !column.columnType || column.columnType === "text");
+  const defaults = text.filter((column) => column.isDefault);
+  const candidates = defaults.length ? defaults : text;
+  const find = (role: string, name: string) => candidates.find((col) => col.options === role)
+    ?? candidates.find((col) => !col.options && col.name === name);
+  let title = find(TITLE_ROLE, "트랙명");
+  let artist = find(ARTIST_ROLE, "아티스트");
+  // 역할을 기록하기 전 한 칸만 개명한 보드. 둘 다 불명확하면 순서로 추측하지 않는다.
+  if (defaults.length === 2) {
+    if (title && !artist) artist = defaults.find((column) => column !== title);
+    if (artist && !title) title = defaults.find((column) => column !== artist);
+  }
+  return { titleId: title?.id ?? null, artistId: artist?.id ?? null, linkId: primaryLinkId(columns) };
 }
 
 function textKey(value: unknown): string {
@@ -123,7 +162,7 @@ export function diggingBoardImportKeys(
 ): Set<string> {
   const keys = new Set<string>();
   for (const track of tracks) {
-    const link = normalizeDiggingImportLink(track.linkUrl);
+    const link = normalizeDiggingImportLink(diggingTrackLink(track, ids.linkId));
     if (link) keys.add(`link:${link}`);
     const title = ids.titleId ? track.values[ids.titleId] : "";
     const artist = ids.artistId ? track.values[ids.artistId] : "";

@@ -92,6 +92,10 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
     if (error?.questionId === questionId) setError(null);
   };
 
+  useEffect(() => {
+    if (error?.questionId) document.getElementById(`${formId}-${error.questionId}`)?.focus();
+  }, [error, formId]);
+
   const submit = () => {
     if (!editable || pending || !draft.loaded || !draft.canSubmit) return;
     // 필수 질문을 비웠으면 보내기 전에 그 질문으로 초점을 옮긴다.
@@ -99,7 +103,6 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
     if (missing >= 0) {
       const question = survey.questions[missing]!;
       setError({ text: `${missing + 1}번 질문은 꼭 답해야 합니다.`, questionId: question.id });
-      document.getElementById(`${formId}-${question.id}`)?.focus();
       return;
     }
     draft.flush();
@@ -238,11 +241,15 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
     const selected = typeof value === "number" ? String(value) : "";
     return (
       <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
-        <span id={fieldId} tabIndex={-1} className="focus-visible:outline-none">{heading}</span>
+        {heading}
         {/* 양 끝 이름이 세그먼트 폭에 맞게 같은 상자에 둔다. */}
         <div className="flex w-fit max-w-full flex-col gap-1.5">
         <ChoiceGroup
-          label={`${number}번 질문 척도${question.scaleMinLabel ? `, 1 ${question.scaleMinLabel}` : ""}${question.scaleMaxLabel ? `, 5 ${question.scaleMaxLabel}` : ""}`}
+          firstOptionId={fieldId}
+          labelledBy={promptId}
+          required={question.required}
+          errorId={errorText ? errorId : undefined}
+          label={`척도${question.scaleMinLabel ? `, 1 ${question.scaleMinLabel}` : ""}${question.scaleMaxLabel ? `, 5 ${question.scaleMaxLabel}` : ""}`}
           labelHidden
           variant="segment"
           options={SCALE_VALUES.map((scale) => ({ value: String(scale), label: String(scale) }))}

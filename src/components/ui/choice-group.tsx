@@ -18,6 +18,10 @@ export function ChoiceGroup<T extends string>({
   variant,
   disabled = false,
   labelHidden = false,
+  labelledBy,
+  required,
+  errorId,
+  firstOptionId,
 }: {
   label: string;
   options: readonly ChoiceOption<T>[];
@@ -28,6 +32,10 @@ export function ChoiceGroup<T extends string>({
   disabled?: boolean;
   /** 이름이 바로 옆 줄에 이미 보일 때: 이름을 화면에서 숨기고 보조 기술에만 알린다. */
   labelHidden?: boolean;
+  labelledBy?: string;
+  required?: boolean;
+  errorId?: string;
+  firstOptionId?: string;
 }) {
   const labelId = useId();
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,7 +65,10 @@ export function ChoiceGroup<T extends string>({
       <span id={labelId} className={labelHidden ? "sr-only" : "text-body font-medium text-secondary-foreground md:text-ui"}>{label}</span>
       <div
         role="radiogroup"
-        aria-labelledby={labelId}
+        aria-labelledby={labelledBy ? `${labelledBy} ${labelId}` : labelId}
+        aria-required={required}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
         className={cn(
           variant === "segment"
             ? cn(
@@ -72,6 +83,7 @@ export function ChoiceGroup<T extends string>({
           return (
             <button
               key={option.value}
+              id={index === 0 ? firstOptionId : undefined}
               ref={(element) => {
                 buttonsRef.current[index] = element;
               }}

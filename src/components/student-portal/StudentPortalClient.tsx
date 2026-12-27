@@ -78,7 +78,7 @@ export interface StudentPortalClientProps {
   /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(홈 맨 위 카드). */
   mentions?: MentionInboxItem[];
   /** 최근 도착한 피드백(과제·디깅)·답변. 홈 "오늘 할 것"에 섞는다. */
-  homeArrivals?: StudentHomeArrival[];
+  homeArrivals?: StudentHomeArrival[] | null;
   referenceTime: Date;
 }
 

@@ -124,7 +124,7 @@ export function CreateMenu({
     columnsRequest.current ??= getOrSeedColumns(ownerId)
       .then((rows) => setColumns({
         status: "ready",
-        value: rows.map((row) => ({ id: row.id, name: row.name, columnType: row.columnType as DiggingColumnType, options: row.options })),
+        value: rows.map((row) => ({ id: row.id, name: row.name, columnType: row.columnType as DiggingColumnType, options: row.options, isDefault: row.isDefault })),
       }))
       .catch(() => setColumns({ status: "failed" }))
       .finally(() => { columnsRequest.current = null; });

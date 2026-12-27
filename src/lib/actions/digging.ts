@@ -4,15 +4,17 @@
  */
 "use server";
 
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { diggingColumns, diggingTracks } from "@/db/schema";
 import type { DiggingColumnType } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { requireAuth, requireStudentOwnerOrAdmin } from "@/lib/auth-guard";
-import { executeDocumentStatementsAtomically } from "@/lib/document-lifecycle-atomic";
+import { executeDocumentStatementsAtomically, type DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 import {
   DIGGING_COLUMNS_MAX_COUNT,
+  DIGGING_COLUMN_OPTION_MAX_LENGTH,
   DIGGING_TEXT_MAX_LENGTH,
   DIGGING_TRACK_VALUES_MAX_BYTES,
   parseDiggingColumnInput,
@@ -21,6 +23,10 @@ import {
 } from "@/lib/digging-contract";
 import {
   DIGGING_IMPORT_MAX_TRACKS,
+  TITLE_ROLE,
+  ARTIST_ROLE,
+  diggingTrackLink,
+  primaryLinkId,
   diggingBoardImportKeys,
   diggingImportKey,
   findDiggingImportColumns,
@@ -124,18 +130,21 @@ export async function updateDiggingColumn(columnId: string, data: { name: string
   if (typeof columnId !== "string" || !columnId) throw new Error("컬럼을 찾을 수 없습니다.");
   const db = createDb();
   const [current] = await db
-    .select({ columnType: diggingColumns.columnType })
+    .select({ columnType: diggingColumns.columnType, name: diggingColumns.name, isDefault: diggingColumns.isDefault, options: diggingColumns.options })
     .from(diggingColumns)
     .where(and(eq(diggingColumns.id, columnId), eq(diggingColumns.userId, userId)))
     .limit(1);
   if (!current) throw new Error("컬럼을 찾을 수 없습니다.");
   const parsed = parseDiggingColumnInput({ name: data?.name, columnType: current.columnType, options: data?.options });
   if (!parsed.ok) throw new Error(parsed.error);
+  const role = current.isDefault && current.columnType === "text"
+    ? current.options ?? (current.name === "트랙명" ? TITLE_ROLE : current.name === "아티스트" ? ARTIST_ROLE : null)
+    : null;
   await db
     .update(diggingColumns)
     .set({
       name: parsed.value.name,
-      options: parsed.value.options ? JSON.stringify(parsed.value.options) : null,
+      options: parsed.value.options ? JSON.stringify(parsed.value.options) : role,
     })
     .where(and(eq(diggingColumns.id, columnId), eq(diggingColumns.userId, userId), eq(diggingColumns.columnType, current.columnType)));
   revalidatePath("/dashboard/student/digging");
@@ -253,6 +262,8 @@ export async function createDiggingTrack(data: {
       userId: diggingColumns.userId,
       columnType: diggingColumns.columnType,
       options: diggingColumns.options,
+      isDefault: diggingColumns.isDefault,
+      sortOrder: diggingColumns.sortOrder,
     })
     .from(diggingColumns)
     .where(eq(diggingColumns.userId, session.user.id!));
@@ -261,11 +272,12 @@ export async function createDiggingTrack(data: {
 
   const id = crypto.randomUUID();
   const createdAt = new Date();
+  const linkUrl = diggingTrackLink(parsed.value, primaryLinkId(columns));
 
   await db.insert(diggingTracks).values({
     id,
     userId: session.user.id!,
-    linkUrl: parsed.value.linkUrl,
+    linkUrl,
     values: JSON.stringify(parsed.value.values),
   });
 
@@ -275,7 +287,7 @@ export async function createDiggingTrack(data: {
   return {
     id,
     createdAt,
-    linkUrl: parsed.value.linkUrl,
+    linkUrl,
     values: parsed.value.values,
   };
 }
@@ -314,16 +326,18 @@ export async function importDiggingTracks(items: DiggingImportCandidate[]): Prom
       name: diggingColumns.name,
       columnType: diggingColumns.columnType,
       options: diggingColumns.options,
+      isDefault: diggingColumns.isDefault,
+      sortOrder: diggingColumns.sortOrder,
     })
     .from(diggingColumns)
     .where(eq(diggingColumns.userId, userId));
   const ids = findDiggingImportColumns(columns);
   if (!ids.titleId && !ids.artistId) {
-    return { ok: false, error: "트랙명·아티스트 칸이 없어 가져올 수 없습니다. 칸 관리에서 글자 칸을 더해 주세요." };
+    return { ok: false, error: "트랙명과 아티스트 칸을 찾지 못했습니다. 칸 관리에서 기본 글자 칸 이름을 트랙명과 아티스트로 바꿔 주세요." };
   }
 
   const existing = await db
-    .select({ linkUrl: diggingTracks.linkUrl, values: diggingTracks.values })
+    .select({ id: diggingTracks.id, linkUrl: diggingTracks.linkUrl, values: diggingTracks.values })
     .from(diggingTracks)
     .where(eq(diggingTracks.userId, userId));
   const seen = diggingBoardImportKeys(
@@ -346,6 +360,9 @@ export async function importDiggingTracks(items: DiggingImportCandidate[]): Prom
     const linkUrl = rawLink === null || rawLink === undefined || rawLink === "" ? null : normalizeDiggingImportLink(rawLink);
     if (rawLink && !linkUrl) return { ok: false, error: "지원하는 HTTPS 음악 링크를 입력해 주세요." };
     if (!title && !artist && !linkUrl) continue;
+    if ((title && !ids.titleId) || (artist && !ids.artistId)) {
+      return { ok: false, error: "트랙명이나 아티스트를 넣을 칸이 없습니다. 칸 관리에서 이름을 확인해 주세요." };
+    }
 
     const values: Record<string, unknown> = {};
     if (ids.titleId && title) values[ids.titleId] = title;
@@ -367,7 +384,27 @@ export async function importDiggingTracks(items: DiggingImportCandidate[]): Prom
   if (rows.length === 0 && skipped === 0) return { ok: false, error: "가져올 곡을 골라 주세요." };
 
   if (rows.length > 0) {
-    const statements = [];
+    // URL·한글 공백 정규화는 화면과 같은 JS 규칙을 쓴다. 그 기준이 된 행을 같은 쓰기 배치에서 다시 확인한다.
+    const abort = "INSERT INTO document_batch_abort_guard (reason) SELECT 'CONDITIONAL_WRITE' WHERE ";
+    const statements: DocumentAtomicStatement[] = [{
+      query: abort + "(SELECT count(*) FROM digging_tracks WHERE user_id = ?) <> ?",
+      params: [userId, existing.length],
+    }];
+    // 원문 하나는 최대 32KiB다. 한 bind에 보드 전체를 싣지 않는다.
+    for (let start = 0; start < existing.length; start += IMPORT_ROWS_PER_STATEMENT) {
+      const chunk = existing.slice(start, start + IMPORT_ROWS_PER_STATEMENT);
+      statements.push({
+        query: abort + `EXISTS (
+          SELECT 1 FROM json_each(?) prior
+          WHERE NOT EXISTS (
+            SELECT 1 FROM digging_tracks t WHERE t.id = json_extract(prior.value, '$.id')
+            AND t.user_id = ? AND t.link_url IS json_extract(prior.value, '$.linkUrl')
+            AND t."values" = json_extract(prior.value, '$.values')
+          )
+        )`,
+        params: [JSON.stringify(chunk), userId],
+      });
+    }
     for (let start = 0; start < rows.length; start += IMPORT_ROWS_PER_STATEMENT) {
       const chunk = rows.slice(start, start + IMPORT_ROWS_PER_STATEMENT);
       statements.push({
@@ -375,7 +412,14 @@ export async function importDiggingTracks(items: DiggingImportCandidate[]): Prom
         params: chunk.flatMap((row) => [row.id, userId, row.linkUrl, JSON.stringify(row.values)]),
       });
     }
-    await executeDocumentStatementsAtomically(createDbContext(), statements);
+    try {
+      await executeDocumentStatementsAtomically(createDbContext(), statements);
+    } catch (error) {
+      if (error instanceof Error && (error.message + String(error.cause)).includes("DOCUMENT_BATCH_ABORT")) {
+        return { ok: false, error: "그 사이 보드가 바뀌었습니다. 목록을 확인하고 다시 추가해 주세요." };
+      }
+      throw error;
+    }
     revalidatePath("/dashboard/student/digging");
     revalidatePath("/dashboard/student");
   }
@@ -441,6 +485,12 @@ export async function updateDiggingTrackValue(
   const parsedValue = parseDiggingColumnValue(column, value);
   if (!parsedValue.ok) throw new Error(parsedValue.error);
 
+  const primary = column.columnType === "link" && (await db.select({ id: diggingColumns.id })
+    .from(diggingColumns)
+    .where(and(eq(diggingColumns.userId, session.user.id!), eq(diggingColumns.columnType, "link")))
+    .orderBy(sql`${diggingColumns.isDefault} DESC`, diggingColumns.sortOrder)
+    .limit(1))[0]?.id === columnId;
+
   // 칸 값은 트랙의 JSON 한 덩어리에 들어 있다. 읽은 값이 그대로일 때만 쓰고, 그 사이 다른 탭·기기가
   // 같은 트랙의 다른 칸을 고쳤으면 다시 읽어 그 위에 이 칸만 바꾼다(통째로 덮어써 남의 칸을 지우지 않는다).
   let track: { values: string } | undefined = firstRead;
@@ -459,7 +509,7 @@ export async function updateDiggingTrackValue(
 
     const written = await db
       .update(diggingTracks)
-      .set({ values: serialized })
+      .set({ values: serialized, ...(primary ? { linkUrl: String(parsedValue.value) || null } : {}) })
       .where(
         and(
           eq(diggingTracks.id, trackId),
@@ -487,7 +537,19 @@ export type DeletedDiggingTrack = {
   linkUrl: string | null;
   values: Record<string, unknown>;
   createdAt: Date | null;
+  undo: { raw: string; expires: number; signature: string };
 };
+
+// 현재 선택지 검사를 예외로 할 수 있는 것은 서버가 이 학생에게 돌려준 삭제 원본뿐이다.
+function undoSigner() {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("트랙 되돌리기를 준비하지 못했습니다.");
+  return createHmac("sha256", secret).update("digging-track-undo:");
+}
+
+function undoPayload(userId: string, track: Pick<DeletedDiggingTrack, "id" | "linkUrl" | "createdAt">, raw: string, expires: number) {
+  return JSON.stringify([userId, track.id, track.linkUrl, track.createdAt, raw, expires]);
+}
 
 /**
  * 트랙을 지우고 지운 행을 돌려준다(화면이 잠깐 "되돌리기"를 보여 주고 `restoreDiggingTrack`에 다시 넘긴다).
@@ -498,6 +560,7 @@ export async function deleteDiggingTrack(trackId: string): Promise<DeletedDiggin
   assertStudentSession(session.user.role);
   const db = createDb();
 
+  const signer = undoSigner();
   const [deleted] = await db
     .delete(diggingTracks)
     .where(
@@ -516,14 +579,17 @@ export async function deleteDiggingTrack(trackId: string): Promise<DeletedDiggin
   revalidatePath("/dashboard/student/digging");
   revalidatePath("/dashboard/student");
   if (!deleted) return null;
-  return { id: deleted.id, linkUrl: deleted.linkUrl, values: parseStoredTrackValues(deleted.values), createdAt: deleted.createdAt };
+  const expires = Date.now() + 30 * 60_000;
+  const raw = deleted.values;
+  const signature = signer.update(undoPayload(session.user.id!, deleted, raw, expires)).digest("hex");
+  return { ...deleted, values: parseStoredTrackValues(raw), undo: { raw, expires, signature } };
 }
 
 const TRACK_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 /**
  * 방금 지운 트랙을 같은 id·만든 시각으로 되돌린다(학생 본인만, 트랙 보드는 학생 본인만이라는 규칙 그대로).
- * 값은 새로 넣을 때와 같은 검사를 거친다. 그 사이 지운 컬럼의 값과 지금 컬럼 규칙에 맞지 않는 값은 뺀다.
+ * 서명된 원본의 옛 선택값은 살리고, 사라진 칸이나 복원하지 못한 값은 개수를 알린다.
  * 이미 같은 id가 있으면(두 번 누름) 새로 넣지 않고 성공으로 본다.
  */
 export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promise<{
@@ -531,11 +597,19 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
   createdAt: Date;
   linkUrl: string | null;
   values: Record<string, unknown>;
+  omitted: number;
 }> {
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   if (!snapshot || typeof snapshot.id !== "string" || !TRACK_ID_PATTERN.test(snapshot.id)) {
     throw new Error("되돌릴 트랙을 찾지 못했습니다.");
+  }
+  const { raw, expires, signature } = snapshot.undo ?? {};
+  const userId = session.user.id!;
+  if (typeof raw !== "string" || !Number.isSafeInteger(expires) || expires < Date.now() ||
+      typeof signature !== "string" || !/^[0-9a-f]{64}$/u.test(signature) ||
+      !timingSafeEqual(Buffer.from(signature, "hex"), undoSigner().update(undoPayload(userId, snapshot, raw, expires)).digest())) {
+    throw new Error("되돌릴 트랙을 확인하지 못했습니다.");
   }
   const db = createDb();
   const columns = await db
@@ -544,15 +618,21 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
       userId: diggingColumns.userId,
       columnType: diggingColumns.columnType,
       options: diggingColumns.options,
+      isDefault: diggingColumns.isDefault,
+      sortOrder: diggingColumns.sortOrder,
     })
     .from(diggingColumns)
     .where(eq(diggingColumns.userId, session.user.id!));
-  const rawValues = snapshot.values && typeof snapshot.values === "object" && !Array.isArray(snapshot.values) ? snapshot.values : {};
+  const rawValues = parseStoredTrackValues(raw);
   const values: Record<string, unknown> = {};
   for (const column of columns) {
-    if (!(column.id in rawValues)) continue;
-    const parsed = parseDiggingTrackInput({ values: { [column.id]: rawValues[column.id] } }, columns);
-    if (parsed.ok) Object.assign(values, parsed.value.values);
+    if (!Object.hasOwn(rawValues, column.id)) continue;
+    const original = rawValues[column.id];
+    if (column.columnType === "select" && typeof original === "string" && original.length <= DIGGING_COLUMN_OPTION_MAX_LENGTH) {
+      column.options = JSON.stringify([original]);
+    }
+    const parsed = parseDiggingColumnValue(column, original);
+    if (parsed.ok) values[column.id] = parsed.value;
   }
   const parsed = parseDiggingTrackInput({ linkUrl: snapshot.linkUrl, values }, columns);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -563,16 +643,12 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
   const createdAt = original && Number.isFinite(original.getTime()) && original.getTime() <= now.getTime()
     ? new Date(Math.floor(original.getTime() / 1000) * 1000)
     : new Date(Math.floor(now.getTime() / 1000) * 1000);
-  await db
-    .insert(diggingTracks)
-    .values({
-      id: snapshot.id,
-      userId: session.user.id!,
-      linkUrl: parsed.value.linkUrl,
-      values: JSON.stringify(parsed.value.values),
-      createdAt,
-    })
-    .onConflictDoNothing({ target: diggingTracks.id });
+  // 복원 직전 삭제된 칸도 되살리지 않는다. 검증 후에는 문자열과 숫자만 남는다.
+  await db.run(sql`INSERT INTO digging_tracks (id, user_id, link_url, "values", created_at)
+    SELECT ${snapshot.id}, ${userId}, ${diggingTrackLink(parsed.value, primaryLinkId(columns))}, json_group_object(entry.key, entry.value), ${createdAt.getTime() / 1000}
+    FROM json_each(${JSON.stringify(parsed.value.values)}) entry
+    JOIN digging_columns c ON c.id = entry.key AND c.user_id = ${userId}
+    WHERE true ON CONFLICT(id) DO NOTHING`);
   const [row] = await db
     .select({ id: diggingTracks.id, userId: diggingTracks.userId, linkUrl: diggingTracks.linkUrl, values: diggingTracks.values, createdAt: diggingTracks.createdAt })
     .from(diggingTracks)
@@ -583,7 +659,9 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
 
   revalidatePath("/dashboard/student/digging");
   revalidatePath("/dashboard/student");
-  return { id: row.id, createdAt: row.createdAt ?? createdAt, linkUrl: row.linkUrl, values: parseStoredTrackValues(row.values) };
+  const restored = parseStoredTrackValues(row.values);
+  const omitted = Object.keys(rawValues).filter((key) => !Object.hasOwn(restored, key)).length;
+  return { id: row.id, createdAt: row.createdAt ?? createdAt, linkUrl: row.linkUrl, values: restored, omitted };
 }
 
 function parseStoredTrackValues(raw: string | null): Record<string, unknown> {

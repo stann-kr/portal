@@ -1,7 +1,7 @@
 /**
  * 학생 홈 "오늘 할 것"의 도착한 것(캔버스 Simplify1216 ④): 과제 피드백, 디깅 피드백, 질문 답변.
  * 실제로 도착한 시각(피드백·답글이 생긴 시각)을 함께 읽어 홈이 그 순서로 섞는다. 학생 본인 것만 읽는다.
- * 학생이 줄을 열거나 "확인"을 누르면 student_home_arrival_reads(0047)에 확인 시각을 남기고, 그 뒤에 새로 도착한 것만 다시 보인다.
+ * 학생이 줄을 열거나 "확인"을 누르면 student_home_arrival_reads(0047)에 화면에 보인 도착 시각을 남기고, 그 뒤에 새로 도착한 것만 다시 보인다.
  */
 import { and, desc, eq, gt, gte, isNull, max, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
@@ -123,7 +123,7 @@ export async function queryStudentHomeArrivals(
 
 /**
  * 학생이 도착한 것 하나를 확인했다(줄을 열었거나 "확인"을 눌렀다). 학생 본인의 항목일 때만 남기고, 아니면 false.
- * 다시 확인하면 시각만 지금으로 바뀐다. 과제 제출·질문은 그 학생의 것인지, 디깅은 그 학생이 받은 그날 피드백이 있는지 본다.
+ * 학생 소유와 화면에 보인 도착 시각을 함께 확인한다. 늦은 요청은 더 최근의 확인을 되돌리지 않는다.
  */
 export async function recordStudentHomeArrivalSeen(
   db: DrizzleDb,
@@ -135,19 +135,22 @@ export async function recordStudentHomeArrivalSeen(
   if (!itemId || itemId.length > 200) return false;
   const owned = kind === "assignmentFeedback"
     ? await db.select({ id: assignments.id }).from(assignments)
-      .where(and(eq(assignments.id, itemId), eq(assignments.studentId, studentId))).limit(1)
+      .innerJoin(feedbacks, eq(feedbacks.assignmentId, assignments.id))
+      .where(and(eq(assignments.id, itemId), eq(assignments.studentId, studentId), eq(feedbacks.createdAt, seenAt))).limit(1)
     : kind === "diggingFeedback"
       ? await db.select({ id: diggingFeedbacks.dugOn }).from(diggingFeedbacks)
-        .where(and(eq(diggingFeedbacks.studentId, studentId), eq(diggingFeedbacks.dugOn, itemId))).limit(1)
+        .where(and(eq(diggingFeedbacks.studentId, studentId), eq(diggingFeedbacks.dugOn, itemId), eq(diggingFeedbacks.createdAt, seenAt))).limit(1)
       : await db.select({ id: qnaThreads.id }).from(qnaThreads)
-        .where(and(eq(qnaThreads.id, itemId), eq(qnaThreads.studentId, studentId), isNull(qnaThreads.deletedAt))).limit(1);
+        .innerJoin(qnaReplies, eq(qnaReplies.threadId, qnaThreads.id))
+        .where(and(eq(qnaThreads.id, itemId), eq(qnaThreads.studentId, studentId), isNull(qnaThreads.deletedAt),
+          eq(qnaThreads.status, "ANSWERED"), ne(qnaReplies.authorId, studentId), eq(qnaReplies.createdAt, seenAt))).limit(1);
   if (owned.length === 0) return false;
   await db
     .insert(studentHomeArrivalReads)
     .values({ studentId, kind, itemId, seenAt })
     .onConflictDoUpdate({
       target: [studentHomeArrivalReads.studentId, studentHomeArrivalReads.kind, studentHomeArrivalReads.itemId],
-      set: { seenAt: sql`excluded.seen_at` },
+      set: { seenAt: sql`max(${studentHomeArrivalReads.seenAt}, excluded.seen_at)` },
     });
   return true;
 }
@@ -161,12 +164,14 @@ export async function clearStudentHomeArrivalSeen(
   studentId: string,
   kind: StudentHomeArrivalKind,
   itemId: string,
+  seenAt: Date,
 ): Promise<boolean> {
   if (!itemId || itemId.length > 200) return false;
-  await db.delete(studentHomeArrivalReads).where(and(
+  const removed = await db.delete(studentHomeArrivalReads).where(and(
     eq(studentHomeArrivalReads.studentId, studentId),
     eq(studentHomeArrivalReads.kind, kind),
     eq(studentHomeArrivalReads.itemId, itemId),
-  ));
-  return true;
+    eq(studentHomeArrivalReads.seenAt, seenAt),
+  )).returning({ id: studentHomeArrivalReads.itemId });
+  return removed.length > 0;
 }

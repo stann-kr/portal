@@ -157,6 +157,7 @@ mock.module("@/lib/actions/assignment-review", { namedExports: {
   setAssignmentReviewed: (...args: Parameters<typeof portalMocks.markReviewed>) => portalMocks.markReviewed(...args),
 } });
 mock.module("@/lib/actions/comments", { namedExports: {
+  updateComment: (...args: Parameters<typeof portalMocks.editComment>) => portalMocks.editComment(...args),
   createComment: (...args: Parameters<typeof portalMocks.saveComment>) => portalMocks.saveComment(...args),
   deleteComment: (...args: Parameters<typeof portalMocks.removeComment>) => portalMocks.removeComment(...args),
   getCommentsByPost: async () => [],
@@ -328,6 +329,7 @@ for (const [folder, name] of [
 // it already owns, keeping its original test bodies and reset callbacks intact.
 export const portalMocks: {
   saveComment: typeof import("@/lib/actions/comments").createComment;
+  editComment: typeof import("@/lib/actions/comments").updateComment;
   removeComment: typeof import("@/lib/actions/comments").deleteComment;
   trashPost: typeof import("@/lib/actions/posts").deletePost;
   requestUpload: typeof import("@/lib/actions/upload").requestMediaUpload;
@@ -390,6 +392,7 @@ export const portalMocks: {
   lastWorkQueueProps: RecordedWorkQueueProps | null;
 } = {
   saveComment: async () => ({}),
+  editComment: async () => ({ success: true, contentHtml: "" }),
   removeComment: async () => ({ success: true }),
   trashPost: async () => ({ success: true }),
   requestUpload: async () => ({ success: false, error: "업로드 테스트 미설정" }),

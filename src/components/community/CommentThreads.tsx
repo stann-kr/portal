@@ -5,7 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { RichTextContent } from "@/components/editor/RichTextContent";
-import { CommentForm } from "@/components/community/CommentForm";
+import { CommentForm, type CommentMoveResult } from "@/components/community/CommentForm";
 import { CommentEditForm } from "@/components/community/CommentEditForm";
 import { communityAuthorName } from "@/components/community/CommunityPostRow";
 import { initialOf } from "@/components/qna/qna-display";
@@ -76,7 +76,7 @@ export function CommentThreads({
   onSeek?: (seconds: number) => void;
   onSaved: () => void;
   /** 원 댓글이 지워진 답글을 새 댓글 입력으로 옮긴다. 옮겼으면 true. */
-  onMoveToNewComment?: (text: string, mentions: readonly PickedMention[]) => boolean;
+  onMoveToNewComment?: (text: string, mentions: readonly PickedMention[]) => CommentMoveResult;
 }) {
   const commentsTitleId = useId();
   const groupedThreads = useMemo(() => groupCommentThreads(comments), [comments]);
@@ -186,6 +186,7 @@ export function CommentThreads({
       comment={comment}
       label={label}
       onCancel={closeEdit}
+      onChanged={onSaved}
       onSaved={() => {
         closeEdit();
         onSaved();
@@ -335,7 +336,8 @@ export function CommentThreads({
         onRootMissing={onSaved}
         onDiscardOrphan={closeReply}
         onMoveToComment={onMoveToNewComment ? (text, mentions) => {
-          if (!onMoveToNewComment(text, mentions)) return false;
+          const result = onMoveToNewComment(text, mentions);
+          if (result !== true) return result;
           // 초점은 새 댓글 입력으로 갔으니 연 버튼으로 돌리지 않는다.
           openReplyRoot.current = null;
           setReplyTarget(null);

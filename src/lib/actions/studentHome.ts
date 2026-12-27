@@ -25,17 +25,19 @@ export async function getMyHomeArrivals(referenceTime: Date = new Date()): Promi
  * 도착한 것 하나를 확인했다(줄을 열었거나 "확인"을 눌렀다). 학생 본인 항목만 남기고, 관리자·남의 항목·모르는 종류는 아무것도 하지 않는다.
  * 홈은 누르는 즉시 줄을 걷고 결과를 기다리지 않는다(열기 이동을 막지 않는다).
  */
-export async function markMyHomeArrivalSeen(kind: string, itemId: string): Promise<boolean> {
+export async function markMyHomeArrivalSeen(kind: string, itemId: string, arrivedAt: Date): Promise<boolean> {
   const session = await requireAuth();
   if (session.user.role !== "student" || !session.user.id) return false;
-  if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string") return false;
-  return recordStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId, new Date());
+  if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string" ||
+      !(arrivedAt instanceof Date) || !Number.isFinite(arrivedAt.getTime())) return false;
+  return recordStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId, arrivedAt);
 }
 
 /** 홈 "확인"을 되돌린다. 학생 본인의 확인 기록만 지우고, 관리자·모르는 종류는 아무것도 하지 않는다. */
-export async function unmarkMyHomeArrivalSeen(kind: string, itemId: string): Promise<boolean> {
+export async function unmarkMyHomeArrivalSeen(kind: string, itemId: string, arrivedAt: Date): Promise<boolean> {
   const session = await requireAuth();
   if (session.user.role !== "student" || !session.user.id) return false;
-  if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string") return false;
-  return clearStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId);
+  if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string" ||
+      !(arrivedAt instanceof Date) || !Number.isFinite(arrivedAt.getTime())) return false;
+  return clearStudentHomeArrivalSeen(createDb(), session.user.id, kind, itemId, arrivedAt);
 }

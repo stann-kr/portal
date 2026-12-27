@@ -396,6 +396,13 @@ test("학생 홈: 오늘 할 것이 먼저이고 늦은·곧 마감 과제 → �
     assert.ok(!links.some((text) => text.trim() === removed), `${removed} 링크는 없다(사이드바·+ 만들기와 중복)`);
   }
   assert.equal(container.querySelector('nav[aria-label="빠른 기록"]'), null);
+  const failed = await render(context, <TodaySection announcements={[]} unifiedItems={[]} displayName="민지"
+    referenceTime={referenceTime} pushOwnerId="student-1" arrivals={null} />);
+  assert.match(failed.textContent ?? "", /피드백과 답변을 불러오지 못했습니다/u);
+  assert.doesNotMatch(failed.textContent ?? "", /새로 도착한 피드백·답변이 없습니다/u);
+  const before = refreshes;
+  await act(async () => { [...failed.querySelectorAll("button")].find((button) => button.textContent === "다시 불러오기")!.click(); });
+  assert.equal(refreshes, before + 1);
 });
 
 test("화면 안 중복 만들기 버튼: 일정 더 보기에 새 노트가 없다", () => {

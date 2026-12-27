@@ -11,20 +11,26 @@ import {
   TrashRecordItem,
 } from "@/components/notes/DocumentRecordFrame";
 import { formatTrashDeadline, formatTrashTime } from "@/components/notes/note-display";
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { getRequestNow } from "@/lib/request-time";
 import { ADMIN_TRASHED_BADGE, adminTrashedState } from "@/lib/trash-restore";
 
 export const metadata = { title: "게시물 휴지통" };
 
 /** 게시물 휴지통. 노트 휴지통(NotesTrash 보드)과 같은 틀이다. */
-export default async function CommunityTrashPage() {
+export default async function CommunityTrashPage({ searchParams }: {
+  searchParams: Promise<{ returnTo?: string }>;
+}) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
   const posts = await getTrashedPosts();
+  const query = await searchParams;
+  const returnTo = safeReturnPath(query.returnTo, "/community");
+  const trashHref = `/community/trash?returnTo=${encodeURIComponent(returnTo)}`;
   const now = getRequestNow();
 
   const body = (
-    <RecordPageFrame kind="post-trash" backHref={"/community"}>
+    <RecordPageFrame kind="post-trash" backHref={returnTo}>
       {posts.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
       ) : (
@@ -39,7 +45,7 @@ export default async function CommunityTrashPage() {
               <TrashRecordItem
                 key={post.id}
                 title={post.title}
-                href={`/community/${post.id}?returnTo=${encodeURIComponent("/community/trash")}`}
+                href={`/community/${post.id}?returnTo=${encodeURIComponent(trashHref)}`}
                 meta={`${post.authorName ?? "작성자 미상"} · 삭제 ${formatTrashTime(post.deletedAt, now)}`}
                 badge={locked ? ADMIN_TRASHED_BADGE : undefined}
                 expired={expired}
@@ -55,7 +61,7 @@ export default async function CommunityTrashPage() {
                     deletedAt={post.deletedAt!.toISOString()}
                     canRestore={!expired && !locked && (session.user.role === "admin" || session.user.id === post.authorId)}
                     canPurge={session.user.role === "admin" && expired}
-                    returnTo="/community/trash"
+                    returnTo={trashHref}
                   />
                 }
               />
@@ -68,7 +74,7 @@ export default async function CommunityTrashPage() {
 
   return (
     <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={"/community/trash"}
-      title="게시물 휴지통" skeleton="post-trash" readAt={now}>
+      title="게시물 휴지통" skeleton="post-trash" readAt={now} params={query}>
       {body}
     </WorkPage>
   );

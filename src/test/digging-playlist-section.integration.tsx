@@ -369,6 +369,12 @@ test("바뀐 내용이 있는 폼은 Esc·취소에 버림 확인을 거치고, 
   assert.ok(container.querySelector('form[aria-label="‘Warmup’ 수정"]'));
   await press("저장하지 않고 닫기");
   assert.equal(container.querySelector('form[aria-label="‘Warmup’ 수정"]'), null);
+  await press("‘Warmup’ 수정");
+  await fill("메모", "옮기기 전");
+  await press("‘Beatport 플레이리스트’ 수정");
+  assert.equal(field("메모").value, "옮기기 전");
+  await press("저장하지 않고 닫기");
+  assert.ok(container.querySelector('form[aria-label="‘Beatport 플레이리스트’ 수정"]'));
   assert.equal(updateCalls.length, 0);
 });
 
@@ -468,6 +474,11 @@ test("SoundCloud를 읽지 못하면 붙여넣기로 안내하고, Beatport는 �
   assert.match(container.textContent ?? "", /Beatport 곡 목록은 자동으로 읽을 수 없습니다/u);
   const add = findButton("고른 0곡 디깅 보드에 추가");
   assert.ok(add?.disabled, "고른 곡이 없으면 추가를 막는다");
+  const excess = "중복 곡\n".repeat(201);
+  await fill("곡 목록 붙여넣기", excess);
+  assert.equal(field("곡 목록 붙여넣기").value, excess);
+  assert.match(container.textContent ?? "", /201번째 줄부터 1곡/u);
+  assert.ok(findButton("고른 1곡 디깅 보드에 추가")?.disabled);
   await fill("곡 목록 붙여넣기", "Rival Consoles - Glass Floor\nModerat - Cold Water\nFloorplan - Never Grow Old");
   assert.deepEqual(importRows(container).map((row) => row.text), [
     "Glass Floor · Rival Consoles",
