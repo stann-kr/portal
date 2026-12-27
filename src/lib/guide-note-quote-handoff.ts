@@ -35,8 +35,16 @@ export function stashGuideQuote(html: string, now = Date.now()): string | null {
   }
 }
 
-/** token의 인용을 꺼내고 바로 지운다. 없거나 오래됐거나 손상됐으면 null. */
+/** 편집기에 넣기 전까지 보관해 둔다. */
+export function peekGuideQuote(token: unknown, now = Date.now()): string | null {
+  return readGuideQuote(token, now, false);
+}
+
 export function takeGuideQuote(token: unknown, now = Date.now()): string | null {
+  return readGuideQuote(token, now, true);
+}
+
+function readGuideQuote(token: unknown, now: number, consume: boolean): string | null {
   if (typeof token !== "string" || !TOKEN_PATTERN.test(token)) return null;
   const store = storage();
   if (!store) return null;
@@ -44,7 +52,7 @@ export function takeGuideQuote(token: unknown, now = Date.now()): string | null 
   let raw: string | null = null;
   try {
     raw = store.getItem(key);
-    store.removeItem(key);
+    if (consume) store.removeItem(key);
   } catch {
     return null;
   }

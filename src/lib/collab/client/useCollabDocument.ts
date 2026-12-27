@@ -110,7 +110,7 @@ export type CollabDocumentState = {
   undoRestoreChoice: () => void;
   hasUnsentChanges: () => boolean;
   /** 기기 보관에 현재 입력을 기록하고 IndexedDB가 완료한 뒤에만 성공한다. */
-  preserveLocalDocument: () => Promise<boolean>;
+  preserveLocalDocument: (options?: { archive: boolean }) => Promise<boolean>;
   /** 저장 스냅샷에 실을 lifecycle(Y meta, 없으면 room 세대). 본문·칸과 같은 동기 구간에서 읽는다. */
   readLifecycle: () => number | null;
 };
@@ -316,7 +316,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   });
   const providerRef = useRef<CollabProvider | null>(null);
   const docRef = useRef<Y.Doc | null>(null);
-  const preserveLocalRef = useRef<() => Promise<boolean>>(async () => false);
+  const preserveLocalRef = useRef<CollabDocumentState["preserveLocalDocument"]>(async () => false);
   const userRef = useRef<CollabUser & { userId?: string }>(options.user);
   /** 다시 적용할 작업들. 순서대로 적용한다. */
   const jobRef = useRef<RebaseJob[]>([]);
@@ -382,7 +382,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     const canPreserveLocalDocument = () => owner && !ownerCleared && !isCollabOwnerLocked(owner) &&
       !disposed && !persistenceClosed && persistenceLoaded && !seeding && !applyingJob &&
       !restoreCapture && pendingJobs().length === 0;
-    preserveLocalRef.current = async () => {
+    preserveLocalRef.current = async (options) => {
       const db = persistence?.db;
       if (!db || !canPreserveLocalDocument()) return false;
       let changed = false;
@@ -397,7 +397,9 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           transaction.addEventListener("abort", () => resolve(false), { once: true });
           transaction.objectStore("updates").add(update);
         });
-        return committed && !changed && Boolean(canPreserveLocalDocument());
+        if (!committed || changed || !canPreserveLocalDocument()) return false;
+        // 첫 저장 전에는 sessionStorage의 생성 키가 사라져도 다음 창의 이전 초안 보관함에서 찾을 수 있어야 한다.
+        return !options?.archive || Boolean(saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null));
       } catch {
         return false;
       } finally {
@@ -932,7 +934,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   }, [requestKey, storageKey, ownerId, lockEpoch]);
 
   const hasUnsentChanges = useCallback(() => providerRef.current?.hasUnsentChanges() ?? false, []);
-  const preserveLocalDocument = useCallback(() => preserveLocalRef.current(), []);
+  const preserveLocalDocument = useCallback<CollabDocumentState["preserveLocalDocument"]>((options) => preserveLocalRef.current(options), []);
   const retrySeed = useCallback(() => retrySeedRef.current(), []);
   const dismissRebaseNotice = useCallback(() => setState((previous) => ({ ...previous, rebaseNotice: null })), []);
   const keepRestoreInput = useCallback(() => choiceActionsRef.current.keep(), []);

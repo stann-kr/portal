@@ -289,7 +289,7 @@ export async function getPrivateNoteIncludingTrash(noteId: string) {
  * room 세대와 맞는 head로만 시드하게 한다. 휴지통·없음·권한 없음은 상태로 돌려준다(재시도하지 않음).
  */
 export type PrivateNoteCollabSeed =
-  | { status: "ok"; title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle: number }
+  | { status: "ok"; groupId: string | null; title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle: number }
   | { status: "trashed" | "missing" };
 
 export async function getPrivateNoteCollabSeed(noteId: string): Promise<PrivateNoteCollabSeed> {
@@ -319,6 +319,7 @@ export async function getPrivateNoteCollabSeed(noteId: string): Promise<PrivateN
   if (row.deletedAt) return { status: "trashed" };
   return {
     status: "ok",
+    groupId: row.groupId,
     title: row.title,
     contentHtml: row.contentHtml,
     noteDate: row.noteDate,
@@ -692,7 +693,7 @@ export async function createPrivateNote(
     currentRevision,
     note: {
       id,
-      groupId: currentNote?.groupId ?? groupId,
+      groupId: currentNote ? currentNote.groupId : groupId,
       title: currentNote?.title ?? payload.title,
       contentHtml: currentNote?.contentHtml ?? payload.contentHtml,
       noteDate: currentNote?.noteDate ?? payload.noteDate,

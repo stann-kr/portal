@@ -1614,12 +1614,19 @@ test("혼자 모드 새 노트는 제목·본문이 갖춰지면 생성 action�
     return { success: true, note: { id: noteId, title: String(data.title), contentHtml: String(data.contentHtml), noteDate: null, version: 2 } };
   };
 
-  const device = await env.mount(
-    <NoteEditorForm
-      actorId="student-1"
-      create={{ studentId: "student-1", action: createAction, updateAction, returnTo: "/dashboard/student/notes" }}
-    />,
+  const { NoteMountBudget, NoteMountBudgetContext } = await import("@/components/app-shell/tabs/note-mount-budget");
+  const budget = new NoteMountBudget();
+  const screen = (background: boolean) => (
+    <NoteMountBudgetContext.Provider value={budget}>
+      <NoteEditorForm
+        actorId="student-1"
+        create={{ studentId: "student-1", action: createAction, updateAction, returnTo: "/dashboard/student/notes" }}
+        panel={{ background, statusSlot: null }}
+        document={{ renderBars: ({ noteId, version, status }) => <div data-saved-note={noteId} data-version={version}>{status}</div> }}
+      />
+    </NoteMountBudgetContext.Provider>
   );
+  const device = await env.mount(screen(false));
   await waitReady(device);
   assert.equal(formOf(device).dataset.collabStatus, "solo");
   assert.equal(formOf(device).dataset.collabSaver, "true", "혼자 모드는 이 탭이 저장한다");
@@ -1665,6 +1672,22 @@ test("혼자 모드 새 노트는 제목·본문이 갖춰지면 생성 action�
   assert.equal(editorMounts, mountsBefore);
   assertNoChooser(device, "생성 뒤");
   assert.deepEqual(tokenRequests.length, 1, "생성 전후 같은 room을 쓰므로 토큰은 다시 받지 않는다");
+
+  await device.rerender(screen(true));
+  const release = budget.register("next");
+  await act(async () => {
+    budget.foreground("next", true);
+    budget.register("third");
+    budget.foreground("third", true);
+  });
+  await waitUntil(() => !bodyOf(device), 3000, "숨긴 작성 화면의 편집기만 내린다");
+  await act(async () => release());
+  await device.rerender(screen(false));
+  await waitReady(device);
+  assert.equal(device.container.querySelector("[data-saved-note]")?.getAttribute("data-saved-note"), createdId);
+  assert.equal(device.container.querySelector("[data-saved-note]")?.getAttribute("data-version"), "2");
+  assert.equal(bodyOf(device)?.value, "첫 문장 이어 쓴 문장");
+  assert.equal(created.length, 1);
 });
 
 test("새 노트 저장을 기다리는 중에 앱 안 이동으로 화면이 사라지면 노트는 만들되, 옮겨 간 화면의 주소는 바꾸지 않는다", { concurrency: false }, async (context) => {

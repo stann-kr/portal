@@ -1431,13 +1431,15 @@ test("캘린더 패널에서 Stann이 만든 내 노트도 학생이 바로 고�
 test("노트 저장 실패가 폼 밖으로 옮긴 포커스를 가로채지 않는다", { concurrency: false }, async (context) => {
   let rejectSave!: (reason: Error) => void;
   const action = () => new Promise<never>((_resolve, reject) => { rejectSave = reject; });
-  const harness = await renderForm(context, <NoteFullForm action={action} actorId="note-focus" studentId="note-focus" returnTo="/dashboard/student/notes" />);
+  const harness = await renderForm(context, <NoteFullForm action={action} group={{ id: "class", name: "수업", members: [] }} defaultLocation="group" actorId="note-focus" studentId="note-focus" returnTo="/dashboard/student/notes" />);
   await writeCollabBody(harness, "보존할 본문");
   const title = harness.container.querySelector<HTMLTextAreaElement>('textarea[name="title"]')!;
   await act(async () => typeInto(harness, title, "원문"));
   const submit = submitControl(harness.container);
   await act(async () => { submit.focus(); submit.click(); });
   await waitForCondition(() => typeof rejectSave === "function", "자동 저장이 시작돼야 합니다.");
+  const location = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="personal"]');
+  assert.ok(location?.disabled, "첫 생성 응답 전에는 저장 위치를 바꿀 수 없다");
   const elsewhere = harness.browserWindow.document.createElement("button");
   elsewhere.textContent = "다른 작업";
   harness.browserWindow.document.body.append(elsewhere);

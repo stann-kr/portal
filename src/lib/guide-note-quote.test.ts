@@ -8,7 +8,7 @@ import {
   planGuideQuoteOpen,
 } from "./guide-note-quote";
 import { collectGuideQuoteSelection } from "./guide-note-quote-selection";
-import { guideQuoteNoteHref, stashGuideQuote, takeGuideQuote } from "./guide-note-quote-handoff";
+import { guideQuoteNoteHref, peekGuideQuote, stashGuideQuote, takeGuideQuote } from "./guide-note-quote-handoff";
 import { sanitizeHtml } from "./sanitize-html";
 
 test("인용 HTML: 문단·제목·항목·행을 blockquote에 넣고 마지막 줄에 가이드 링크, 아래 빈 문단", () => {
@@ -165,6 +165,7 @@ test("인용 넘기기: token으로 한 번만 꺼내고, 오래된 보관·잘�
     const now = 1_000_000_000;
     const token = stashGuideQuote("<blockquote><p>a</p></blockquote><p></p>", now);
     assert.ok(token);
+    assert.equal(peekGuideQuote(token, now + 500), "<blockquote><p>a</p></blockquote><p></p>");
     assert.equal(takeGuideQuote(token, now + 1000), "<blockquote><p>a</p></blockquote><p></p>");
     assert.equal(takeGuideQuote(token, now + 2000), null, "두 번째는 비어 있다");
     const old = stashGuideQuote("<p>old</p>", now)!;
