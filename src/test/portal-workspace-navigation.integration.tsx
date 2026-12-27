@@ -19,7 +19,7 @@ async function linkedWork(context: import("node:test").TestContext) {
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   preserveWorkspaceLocation(context);
   const actorId = "linked-work-admin";
-  return (href: string, body: React.ReactNode = null) => {
+  return function screen(href: string, body: React.ReactNode = null) {
     browser.history.replaceState(null, "", href);
     const { pathname, search } = browser.location;
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled

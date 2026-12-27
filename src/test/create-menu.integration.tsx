@@ -233,9 +233,11 @@ test("학생 + 만들기: 주소 항목은 앱 안 이동으로 작성 화면을
     return <CreateMenu role="student" ownerId="student-1" displayName="민지" variant="topbar" />;
   }
   await render(context, <Form />);
+  const beforeRefresh = refreshes;
   await openMenu();
   await choose("note");
   assert.equal(pushed.length, 0, "업로드가 끝나기 전에 만들기로 이동하지 않는다");
+  assert.equal(refreshes, beforeRefresh, "업로드 중인 화면을 다시 읽지 않는다");
   await act(async () => setBusy(false));
   assert.equal(trigger().getAttribute("aria-label"), "만들기");
   await openMenu();
