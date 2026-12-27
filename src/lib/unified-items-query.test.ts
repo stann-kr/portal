@@ -30,6 +30,12 @@ test("기본 일정 조회는 2년 window와 bounded 결과 budget을 만든다"
   assert.equal(query.end.toISOString(), "2027-08-13T23:59:59.999Z");
   assert.equal(query.limit, UNIFIED_ITEMS_DEFAULT_LIMIT);
   assert.ok(query.perSourceLimit < query.limit);
+  const today = new Date("2026-08-13T12:34:56.000Z");
+  const daily = Array.from({ length: 366 }, (_, i) => item(String(i), "EVENT", new Date(+today + i * 86_400_000).toISOString()));
+  assert.ok(selectUnifiedItemsWithinQuery(daily, query, { nearest: today }).some((event) => event.id === "0"));
+  const rest = selectUnifiedItemsWithinQuery(daily, query, { offset: query.limit });
+  assert.equal(rest.length, 66);
+  assert.equal(rest.at(-1)?.id, "0");
 });
 
 test("명시 기간·type·limit을 검증하고 date-only end를 날짜 끝으로 해석한다", () => {

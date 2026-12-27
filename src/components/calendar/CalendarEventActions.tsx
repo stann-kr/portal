@@ -113,11 +113,12 @@ export function CalendarEventActions({
     return () => onEditingChange?.(false);
   }, [mode, onEditingChange]);
 
+  const firstInputId = `${titleInputId}-${studentOwner ? "start" : "title"}`;
   // 삭제 확인은 되돌릴 수 없는 행동이므로 취소에 먼저 초점을 둔다.
   useEffect(() => {
     if (mode === "confirm-delete") cancelDeleteRef.current?.focus();
-    if (mode === "edit") document.getElementById(`${titleInputId}-${studentOwner ? "start" : "title"}`)?.focus();
-  }, [mode, titleInputId, studentOwner?.id]);
+    if (mode === "edit") document.getElementById(firstInputId)?.focus();
+  }, [mode, firstInputId]);
 
   const startEdit = () => {
     const opened = fieldsFromItem(item);

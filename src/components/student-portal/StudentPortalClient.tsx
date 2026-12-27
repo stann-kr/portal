@@ -125,14 +125,17 @@ export function StudentPortalClient({
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const serverItemKeys = useMemo(() => new Set(initialUnifiedItems.map(getUnifiedItemKey)), [initialUnifiedItems]);
   const [externalLimited, setExternalLimited] = useState(false);
   const [externalFailed, setExternalFailed] = useState(false);
   const [visible, setVisible] = useState<UnifiedItemsWindow | null>(null);
   const [result, setResult] = useState<{
     range: UnifiedItemsWindow; items: UnifiedItem[]; internal: boolean; external: boolean; failed: boolean;
   } | null>(null);
-  const [retry, setRetry] = useState(0);
+  // 기본 범위 밖에서 저장한 항목도 서버가 확인한 뒤에는 다음 갱신의 이동·삭제를 따라야 한다.
+  const confirmedPage = result?.internal ? result.items : null;
+  const serverItemKeys = useMemo(() => new Set([...initialUnifiedItems, ...(confirmedPage ?? [])].map(getUnifiedItemKey)),
+    [initialUnifiedItems, confirmedPage]);
+  const [rangeRevision, setRangeRevision] = useState(0);
   const showRange = useCallback((start: Date, end: Date) => {
     setVisible((prev) => prev && +prev.start === +start && +prev.end === +end ? prev : { start, end });
   }, []);
@@ -167,14 +170,22 @@ export function StudentPortalClient({
           break;
         }
       }
-      setResult({ range: requested, items: merged, internal: readInternal, external: readExternal && !failed, failed });
+      setResult((prev) => {
+        const remaining = failed && prev?.range === requested
+          ? prev.items.filter((item) => item.source.kind !== "PORTAL" || moreInternal)
+          : [];
+        return {
+          range: requested, items: upsertUnifiedItems(remaining, merged),
+          internal: readInternal && !moreInternal, external: readExternal && !failed, failed,
+        };
+      });
     };
     void read().catch(() => {
       if (!cancelled) setResult((prev) => prev?.range === requested ? { ...prev, failed: true }
         : { range: requested, items: [], internal: false, external: false, failed: true });
     });
     return () => { cancelled = true; };
-  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, retry]);
+  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision]);
 
   const items = useMemo(() => {
     let list = upsertUnifiedItems(initialUnifiedItems, externalItems);
@@ -205,12 +216,14 @@ export function StudentPortalClient({
 
   const addItem = useCallback((item: UnifiedItem) => {
     setCreatedItems((prev) => upsertUnifiedItem(prev, item));
+    setRangeRevision((value) => value + 1);
   }, []);
 
   const removeItem = useCallback((item: UnifiedItem) => {
     const key = getUnifiedItemKey(item);
     setCreatedItems((prev) => prev.filter((candidate) => getUnifiedItemKey(candidate) !== key));
     setRemovedKeys((prev) => new Set(prev).add(key));
+    setRangeRevision((value) => value + 1);
   }, []);
 
   // 내부 일정은 RSC에서 먼저 표시하고 외부 provider는 hydration 뒤 fail-soft로 병합한다.
@@ -218,7 +231,12 @@ export function StudentPortalClient({
   const [externalConnected, setExternalConnected] = useState(externalCalendarConnection.connected);
   if (externalConnected !== externalCalendarConnection.connected) {
     setExternalConnected(externalCalendarConnection.connected);
-    if (!externalCalendarConnection.connected) setExternalItems([]);
+    if (!externalCalendarConnection.connected) {
+      setExternalItems([]);
+      setExternalFailed(false);
+      setExternalLimited(false);
+      setResult(null);
+    }
   }
 
   // iCal 구독이 없어도 관리자가 Google·iCloud 캘린더를 매핑했을 수 있으므로 항상 부른다(설정이 없으면 바로 끝난다).
@@ -320,7 +338,7 @@ export function StudentPortalClient({
               scopeNotice={requested && result?.range !== requested ? (
                 <span role="status">이 기간의 일정을 읽고 있습니다.</span>
               ) : requested && result?.failed ? (
-                <span role="alert">일부 일정을 읽지 못했습니다. <Button type="button" variant="outline" onClick={() => setRetry((value) => value + 1)}>다시 시도</Button></span>
+                <span role="alert">일부 일정을 읽지 못했습니다. <Button type="button" variant="outline" onClick={() => setRangeRevision((value) => value + 1)}>다시 시도</Button></span>
               ) : null}
               onAddItem={addItem}
               onRemoveItem={removeItem}

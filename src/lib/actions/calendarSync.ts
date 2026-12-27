@@ -658,7 +658,7 @@ export async function syncAndGetExternalItems(input: {
     } catch {
       // 원격 동기화 실패에도 이미 저장한 반복 사본은 보여 준다.
     }
-    await scheduleEnsureStudentGoogleChannels(targetId, ctx).catch(() => undefined);
+    await scheduleEnsureStudentGoogleChannels(targetId, ctx);
   }
   const options = { offset: page * query.limit, nearest: input?.query?.start ? undefined : new Date() };
   let failed = false;
