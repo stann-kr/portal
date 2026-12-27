@@ -599,7 +599,7 @@ test("a task submission Stann acknowledged shows 'Stann 확인함' and stays edi
     dueAt: new Date(Date.now() + 86_400_000), occurrenceDate: null, recurrenceId: null, closedAt: null, version: 1, createdAt: new Date(),
   };
   const submission = (id: string, reviewedAt: Date | null) => ({ id, mediaUrl: null, textHtml: "<p>기록</p>", analysisJson: null, submittedAt: new Date(), updatedAt: null, reviewedAt, feedbackCount: 0 });
-  await render(context, <AssignmentView actorId="student-ack" initialAssignments={[
+  const root = await render(context, <AssignmentView actorId="student-ack" initialAssignments={[
     { id: "free-ack", taskId: null, taskTitle: null, mediaUrl: "https://youtu.be/aqz-KE-bpKQ", hasText: false, submittedAt: new Date(), reviewedAt: new Date(), feedbackCount: 0 },
   ]} initialTasks={[
     { ...base, id: "task-ack", submission: submission("sub-ack", new Date()) },
@@ -615,6 +615,21 @@ test("a task submission Stann acknowledged shows 'Stann 확인함' and stays edi
   assert.match(openRow, /피드백 대기/u);
   assert.match(openRow, /제출 수정/u);
   assert.match(rowText("YouTube 링크"), /Stann 확인함/u, "자유 제출 목록도 확인함을 보인다");
+
+  await press("제출 수정");
+  await fill("task-task-ack-text", "쓰던 글");
+  await act(async () => root.render(<AssignmentView actorId="student-ack" initialAssignments={[]} initialTasks={[
+    { ...base, id: "task-new", title: "새 연습", submission: null },
+    { ...base, id: "task-ack", submission: { ...submission("sub-ack", null), feedbackCount: 1 } },
+  ]} />));
+  assert.match(rowText("새 연습"), /제출하기/u);
+  assert.match(rowText("연습 일지"), /피드백 보기/u);
+  assert.equal(rowText("YouTube 링크"), "");
+  const field = browser.document.getElementById("task-task-ack-text");
+  assert.ok(field instanceof browser.HTMLTextAreaElement);
+  assert.equal(field.value, "쓰던 글");
+  assert.equal(button("수정 저장").disabled, true);
+  assert.match(rowText("연습 일지"), /피드백이 달려/u);
 });
 
 test("a received text task submits only the text field, keeps the draft on failure, and refreshes the task list", async (context) => {
