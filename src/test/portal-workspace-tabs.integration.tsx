@@ -762,15 +762,30 @@ test("학생 상세에서 열린 일정 탭으로 돌아오면 옮긴 레슨과 
   await act(async () => root.render(screen(href, 3)));
   await settle();
   assert.deepEqual(lessons(), [["new", 31], ["old", 30]]);
+  const cached = screen(href, 3);
+  await act(async () => root.render(screen("/dashboard/admin/students/one", 4)));
+  items = [...items, lesson("late", 30)];
+  browser.history.replaceState(null, "", href);
+  await act(async () => root.render(cached));
+  await settle();
+  assert.deepEqual(lessons(), [["late", 30], ["new", 31], ["old", 30]], "캐시한 화면으로 돌아와도 새 레슨을 읽는다");
 
   const { adminCalendarItemHref } = await import("@/lib/portal-location");
-  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-30", "PORTAL:LESSON:old"), 4)));
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-30", "PORTAL:LESSON:old"), 5)));
   await settle();
   const panel = () => browser.document.querySelector('[data-slide-panel="docked"]')?.getAttribute("aria-label") ?? browser.document.querySelector('[role="dialog"] h2')?.textContent;
   assert.equal(panel(), "old", "전체 학생에서 알림의 학생으로 바뀌어도 상세를 연다");
-  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-31", "PORTAL:LESSON:new"), 5)));
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-31", "PORTAL:LESSON:new"), 6)));
   await settle();
   assert.equal(panel(), "new", "같은 학생의 다음 알림으로 상세를 바꾼다");
+  const close = browser.document.querySelector('[data-slide-panel="docked"] button[aria-label="닫기"], [role="dialog"] button[aria-label="닫기"]');
+  assert.ok(close instanceof browser.HTMLButtonElement);
+  await act(async () => close.click());
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-31", "PORTAL:LESSON:new"), 7)));
+  assert.equal(panel() == null, true, "목록만 다시 읽을 때는 닫은 패널을 열지 않는다");
+  items = [{ ...lesson("new", 29), title: "다시 옮긴 레슨" }];
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-29", "PORTAL:LESSON:new"), 8)));
+  assert.equal(panel(), "다시 옮긴 레슨");
 });
 
 test("보이는 비활성 일정 칸은 초점을 옮기기 전에도 새 기간을 읽고 숨은 칸의 기간 요청은 미룬다", async (context) => {

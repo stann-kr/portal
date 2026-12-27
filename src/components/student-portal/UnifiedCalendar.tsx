@@ -372,9 +372,11 @@ export function UnifiedCalendar({
   const linked = initialItemKey ? items.find((item) => getUnifiedItemKey(item) === initialItemKey) : null;
   const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(linked ?? null);
   const [panelOpen, setPanelOpen] = useState(Boolean(linked));
-  const [openedLink, setOpenedLink] = useState(linked ? initialItemKey : null);
-  if (openedLink !== initialItemKey && (linked || !initialItemKey)) {
-    setOpenedLink(initialItemKey);
+  // 같은 레슨을 다시 옮기면 키가 같아도 알림의 날짜는 바뀐다.
+  const link = initialItemKey && retainPreview && editContext?.role === "admin" ? `${initialItemKey}@${selectedDate}` : initialItemKey;
+  const [openedLink, setOpenedLink] = useState(linked ? link : null);
+  if (openedLink !== link && (linked || !link)) {
+    setOpenedLink(link);
     if (linked) {
       setSelectedItem(linked);
       setPanelOpen(true);
@@ -946,7 +948,7 @@ export function UnifiedCalendar({
 
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
-        item={selectedItem}
+        item={selectedKey === initialItemKey && linked?.source.entity === "LESSON" ? linked : selectedItem}
         open={panelOpen && (isActive || retainPreview)}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}

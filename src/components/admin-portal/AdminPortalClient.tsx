@@ -138,11 +138,13 @@ export function AdminPortalClient({
   const tabCurrent = tab?.isCurrent;
   const workHref = tab?.href;
   const updateHref = tab?.updateHref;
-  const scheduleParams = new URLSearchParams(workHref?.split("#", 1)[0]?.split("?")[1]);
-  const { date: linkedDate, itemId: linkedId } = resolvePortalDeepLink({
-    date: scheduleParams.get("date") ?? undefined,
-    item: scheduleParams.get("item") ?? undefined,
-  });
+  const { date: linkedDate, itemId: linkedId, student: linkedStudent } = useMemo(() => {
+    const params = new URLSearchParams(workHref?.split("#", 1)[0]?.split("?")[1]);
+    return {
+      ...resolvePortalDeepLink({ date: params.get("date") ?? undefined, item: params.get("item") ?? undefined }),
+      student: params.get("student"),
+    };
+  }, [workHref]);
   // 바깥 iCal 구독의 다음 레슨은 첫 화면 뒤에 도착한다. 새 props(다시 받기)가 와도 앞 값은 새 값이 올 때까지 둔다.
   const [late, setLate] = useState<AdminLateRoster | null>(null);
   useEffect(() => {
@@ -460,7 +462,7 @@ export function AdminPortalClient({
     () => mergeGroupLessonItems(calendarItems, lessonGroups),
     [calendarItems, lessonGroups],
   );
-  const linkedItem = linkedId && calendarLoadedStudentId === resolveAdminScheduleStudent(scheduleParams.get("student"), studentIds)
+  const linkedItem = linkedId && calendarLoadedStudentId === resolveAdminScheduleStudent(linkedStudent, studentIds)
     ? findDeepLinkedItem(displayedCalendarItems, linkedId, getUnifiedItemKey) : null;
   const isAllStudents = selectedStudentId === ALL_STUDENTS_SCOPE;
   const selectedStudent = students.find((student) => student.id === selectedStudentId);
