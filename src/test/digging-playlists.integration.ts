@@ -611,6 +611,15 @@ test("트랙 삭제 되돌리기는 선택지에서 빠진 옛 선택값도 원�
   await diggingActions.restoreDiggingTrack(deleted);
   const [row] = await db.select().from(diggingTracks);
   assert.deepEqual(JSON.parse(row.values), track.values);
+  await diggingActions.addDiggingColumn({ name: "임시", columnType: "text" });
+  const extra = (await diggingActions.getOrSeedColumns("student-1")).find((item) => item.name === "임시")!;
+  await diggingActions.updateDiggingTrackValue(track.id, extra.id, "삭제될 칸");
+  const again = await diggingActions.deleteDiggingTrack(track.id);
+  assert.ok(again);
+  await diggingActions.deleteDiggingColumn(extra.id);
+  const restored = await diggingActions.restoreDiggingTrack(again);
+  assert.equal(restored.omitted, 1);
+  assert.deepEqual(restored.values, track.values);
 });
 
 test("트랙 삭제 되돌리기는 학생 본인만, 같은 id·만든 시각으로 넣고 남의 행·관리자는 막는다", { concurrency: false }, async (context) => {

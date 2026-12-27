@@ -278,6 +278,7 @@ function EditableCell({
           className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 disabled:cursor-default"
         >
           <option value="">선택 안 함</option>
+          {text && !parsedOptions.includes(text) ? <option value={text} disabled>{text}</option> : null}
           {parsedOptions.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       </span>,

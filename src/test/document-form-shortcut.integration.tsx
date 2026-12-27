@@ -2114,6 +2114,12 @@ test("메모 충돌에서 다른 기기를 택해도 이 기기의 글을 다시
   const field = () => harness.container.querySelector("textarea")!;
   await act(async () => typeInto(harness, field(), "<p>이 기기 원문</p>"));
   await act(async () => { await controlRef.current!.save(); });
+  const storage = harness.browserWindow.localStorage;
+  const put = storage.setItem;
+  Object.defineProperty(storage, "setItem", { configurable: true, value: () => { throw new Error("quota"); } });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, "<p>이 기기 원문</p>", "기기 보관이 실패하면 화면을 교체하지 않는다");
+  Object.defineProperty(storage, "setItem", { configurable: true, value: put });
   await confirmAction(harness, "다른 기기 내용 불러오기");
   assert.equal(field().value, conflict.contentHtml);
   await harness.rerender(<></>);
@@ -2122,6 +2128,15 @@ test("메모 충돌에서 다른 기기를 택해도 이 기기의 글을 다시
   await confirmAction(harness, "복원");
   await confirmAction(harness, "이 기기 메모로 바꾸기");
   assert.equal(field().value, "<p>이 기기 원문</p>");
+  await act(async () => { await controlRef.current!.save(); });
+  await confirmAction(harness, "지금 화면 내용 남기기");
+  const writes: Parameters<typeof saveMemo>[1][] = [];
+  saveMemo = async (_scope, input) => {
+    writes.push(input);
+    return { ok: true, memo: { ...conflict, version: 2, contentHtml: input.contentHtml } };
+  };
+  await act(async () => { await controlRef.current!.save(); });
+  assert.deepEqual(writes, [{ contentHtml: "<p>이 기기 원문</p>", baseVersion: 1, forceNewRevision: true }]);
 });
 
 test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조합과 Esc를 가로채지 않는다", { concurrency: false }, async (context) => {

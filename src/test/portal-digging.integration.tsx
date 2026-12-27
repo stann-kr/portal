@@ -21,12 +21,14 @@ test("track metadata cannot overwrite newer typing and track save locks custom c
   const metadata = Promise.withResolvers<Awaited<ReturnType<typeof fetchMetadata>>>();
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof saveTrack>>>();
   fetchMetadata = async () => metadata.promise;
-  saveTrack = async () => pending.promise;
+  const submitted: Parameters<typeof saveTrack>[0][] = [];
+  saveTrack = async (input) => { submitted.push(input); return pending.promise; };
   context.after(() => { metadata.resolve({}); pending.resolve({ id: "cleanup", createdAt: new Date(), linkUrl: null, values: {} }); fetchMetadata = async () => ({}); });
   function TrackHarness() {
     const [open, setOpen] = useState(true);
     return <AddTrackDialog open={open} onOpenChange={setOpen} onSuccess={() => {}} columns={[
       { id: "link", name: "링크", columnType: "link", options: null },
+      { id: "shop", name: "구매처", columnType: "link", options: null },
       { id: "title", name: "트랙명", columnType: "text", options: null },
       { id: "rating", name: "평가", columnType: "rating", options: null },
       { id: "key", name: "키", columnType: "camelot_key", options: null },
@@ -34,10 +36,12 @@ test("track metadata cannot overwrite newer typing and track save locks custom c
   }
   await render(context, <TrackHarness />);
   await fill("digging-link", "https://example.test/track");
+  await fill("digging-column-shop", "https://bandcamp.com/shop");
   await fill("digging-column-title", "직접 입력한 트랙명");
   await act(async () => metadata.resolve({ title: "늦게 도착한 제목" }));
   assert.equal((browser.document.getElementById("digging-column-title") as unknown as HTMLInputElement).value, "직접 입력한 트랙명");
   await press("추가");
+  assert.deepEqual(submitted[0].values, { link: "https://example.test/track", shop: "https://bandcamp.com/shop", title: "직접 입력한 트랙명" });
   assert.equal(button("5점").disabled, true);
   assert.equal(button("키").disabled, true);
   assert.equal(button("닫기").disabled, true);
@@ -244,6 +248,7 @@ test("digging board saves only changed cells, clears numbers and ratings without
   assert.ok(browser.document.activeElement === cardStars[0]);
   await act(async () => { cardStars[0].dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
   await settle();
+  const saveSuccessfully = saveTrackValue;
   saveTrackValue = async () => { throw new Error("저장 거부"); };
   await act(async () => (cardStars[0] as unknown as HTMLButtonElement).click());
   await settle();
@@ -259,7 +264,8 @@ test("digging board saves only changed cells, clears numbers and ratings without
     review.dispatchEvent(new browser.FocusEvent("focusout", { bubbles: true }));
   });
   assert.equal(review.value, "다시 저장할 감상평");
-  saveTrackValue = async (trackId, columnId, value) => { saves.push([trackId, columnId, value]); };
+  assert.match(browser.document.body.textContent ?? "", /감상평을 저장하지 못했습니다/u);
+  saveTrackValue = saveSuccessfully;
   await act(async () => { review.dispatchEvent(new browser.FocusEvent("focusout", { bubbles: true })); });
   assert.deepEqual(saves.at(-1), ["track-1", "review", "다시 저장할 감상평"]);
 });
