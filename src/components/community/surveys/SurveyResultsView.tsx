@@ -1,7 +1,7 @@
 /**
  * @file src/components/community/surveys/SurveyResultsView.tsx
  * @description 관리자 설문 결과와 상태 조작(열기·닫기·다시 열기·고치기·지우기).
- * 결과는 서버가 집계한 값만 받는다: 응답 수/대상 수, 선택지별 수·비율 막대, 척도 분포·평균, 주관식 원문(응답 시각과 무관한 순서).
+ * 결과는 서버가 집계한 값만 받는다: 누적 응답 수·지금 수강생 수, 선택지별 수·비율 막대, 척도 분포·평균, 주관식 원문(응답 시각과 무관한 순서).
  * 응답한 학생·응답하지 않은 학생의 이름은 보이지 않는다("화면에서만 숨김", 2026-12-22 사용자 결정).
  */
 "use client";
@@ -112,7 +112,8 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
 
       <dl className="grid grid-cols-2 gap-px bg-background md:grid-cols-4">
         <Stat label="상태" value={statusLabel} />
-        <Stat label="응답" value={<><span className="font-mono">{results.responseCount}</span><span className="text-muted-foreground"> / {results.targetCount}명</span></>} />
+        {/* 응답에는 수강 종료한 학생 것도 남아 있어 지금 수강생 수와 비율처럼 붙이지 않는다. */}
+        <Stat label="누적 응답" value={<><span className="font-mono">{results.responseCount}</span><span className="text-muted-foreground"> · 지금 수강생 {results.targetCount}명</span></>} />
         <Stat label="마감" value={results.closesAt ? <span className="font-mono text-ui">{formatKstMonthDayTime(results.closesAt)}</span> : "직접 닫을 때까지"} />
         <Stat label="익명" value="이름 숨김" />
       </dl>

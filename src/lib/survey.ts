@@ -4,6 +4,9 @@
  * 관리자에게 가는 결과에는 학생을 알 수 있는 값(id·이름·응답 시각)을 넣지 않는다.
  */
 
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
+
 export const SURVEY_QUESTION_KINDS = ["SINGLE", "MULTI", "TEXT", "SCALE"] as const;
 export type SurveyQuestionKind = (typeof SURVEY_QUESTION_KINDS)[number];
 export type SurveyStatus = "DRAFT" | "OPEN" | "CLOSED";
@@ -122,6 +125,9 @@ export function surveyStatusLabel(status: SurveyStatus, closesAt: Date | null, n
 /** 화면의 답 값: 하나 고르기는 선택지 순번, 여러 개는 순번 목록, 척도는 1~5, 주관식은 글. 비었으면 답하지 않은 것이다. */
 export type SurveyAnswerValue = number | number[] | string | null;
 
+export const SURVEY_QUESTIONS_CHANGED_ERROR =
+  "설문의 질문이 그 사이 바뀌었습니다. 쓴 답은 이 화면에 남아 있으니 필요한 글을 복사해 두고, 화면을 새로 고친 뒤 다시 답해 주세요.";
+
 /** 답 묶음을 검사해 저장할 값(질문 id → 저장 문자열)으로 바꾼다. 모르는 질문 id·범위 밖 값은 거부한다. */
 export function normalizeSurveyAnswers(
   questions: readonly SurveyQuestion[],
@@ -130,7 +136,7 @@ export function normalizeSurveyAnswers(
   const answers = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const known = new Set(questions.map((question) => question.id));
   if (Object.keys(answers).some((id) => !known.has(id))) {
-    return { ok: false, error: "설문이 그 사이 바뀌었습니다. 화면을 새로 고친 뒤 다시 답해 주세요." };
+    return { ok: false, error: SURVEY_QUESTIONS_CHANGED_ERROR };
   }
   const stored = new Map<string, string>();
   for (const [index, question] of questions.entries()) {
@@ -191,7 +197,8 @@ export type SurveyQuestionResult =
   | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] };
 
 /**
- * 질문별 집계. 들어오는 답에는 응답 id만 있고(학생 id 없음), 주관식 원문은 응답 시각이 아니라 응답 id(무작위 UUID) 순서로 둔다.
+ * 질문별 집계. 들어오는 답에는 응답 id만 있고(학생 id 없음), 주관식 원문은 응답 시각과 무관하게 질문마다 다른 순서로 섞는다
+ * (질문 id와 응답 id를 함께 hash한 순서). 줄 위치로 한 사람의 답을 질문 사이에 이어 볼 수 없고, 새로 고쳐도 순서는 같다.
  * 응답 id는 결과에 넣지 않는다.
  */
 export function summarizeSurvey(
@@ -205,10 +212,15 @@ export function summarizeSurvey(
     byQuestion.set(answer.questionId, list);
   }
   return questions.map((question) => {
-    const rows = [...(byQuestion.get(question.id) ?? [])].sort((first, second) =>
-      first.responseId < second.responseId ? -1 : first.responseId > second.responseId ? 1 : 0);
+    const rows = byQuestion.get(question.id) ?? [];
     const base = { id: question.id, prompt: question.prompt, required: question.required, answered: rows.length };
-    if (question.kind === "TEXT") return { ...base, kind: "TEXT", texts: rows.map((row) => row.value) };
+    if (question.kind === "TEXT") {
+      const texts = rows
+        .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))
+        .sort((first, second) => (first.order < second.order ? -1 : first.order > second.order ? 1 : 0))
+        .map((row) => row.value);
+      return { ...base, kind: "TEXT", texts };
+    }
     if (question.kind === "SCALE") {
       const counts = SCALE_VALUES.map(() => 0);
       let sum = 0;
