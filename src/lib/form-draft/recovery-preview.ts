@@ -101,6 +101,8 @@ function createFormDraftEmbedPreview(contentHtml: string | null): string | null 
 export function createFormDraftRecoveryPreview(
   data: unknown,
 ): FormDraftRecoveryPreview {
+  const memoVersion = typeof data === "object" && data !== null && "html" in data &&
+    "baseVersion" in data && typeof data.baseVersion === "number" ? data.baseVersion : null;
   const titleSource = readFormDraftPreviewField(
     data,
     ["title"],
@@ -111,6 +113,7 @@ export function createFormDraftRecoveryPreview(
     "content",
     "body",
     "text",
+    ...(memoVersion !== null ? ["html"] : []),
   ], FORM_DRAFT_BODY_PREVIEW_SCAN_LENGTH);
   const hasAttachment = Boolean(
     readFormDraftPreviewField(
@@ -121,7 +124,7 @@ export function createFormDraftRecoveryPreview(
   );
 
   return {
-    title: createPlainTextFormDraftPreview(
+    title: memoVersion !== null ? `메모 · 기준 버전 ${memoVersion}` : createPlainTextFormDraftPreview(
       titleSource,
       FORM_DRAFT_TITLE_PREVIEW_LENGTH,
     ),

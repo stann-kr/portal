@@ -321,6 +321,13 @@ test("날짜별 메모는 노트 없이 학생·날짜마다 하나이고, 학�
   assert.equal(!stale.ok && stale.conflict?.version, 1, "날짜 메모도 낡은 기준으로는 덮어쓰지 않는다");
   assert.equal((await memoActions.getInstructorMemoRevisions(day("2026-11-27"))).length, 1);
 
+  const resolved = await memoActions.saveInstructorMemoAction(day("2026-11-20"), {
+    contentHtml: "<p>내가 남긴 내용</p>", baseVersion: 1, forceNewRevision: true,
+  });
+  assert.ok(resolved.ok);
+  assert.deepEqual((await memoActions.getInstructorMemoRevisions(day("2026-11-20"))).map((item) => item.contentHtml),
+    ["<p>내가 남긴 내용</p>", "<p>EQ 기초</p>"]);
+
   // 날짜가 아니면 붙이지 않고, 학생이 아닌 대상은 거절한다.
   assert.equal(await memoActions.getInstructorMemo(day("2026-02-30")), null);
   assert.equal((await memoActions.saveInstructorMemoAction(day("어제"), { contentHtml: "<p>x</p>", baseVersion: 0 })).ok, false);

@@ -2101,6 +2101,29 @@ test("같은 메모는 편집기 하나를 유지하고 beforeunload와 소유�
   assert.equal(second!.querySelector("textarea")?.value, "<p>편집기 인계 직전 입력</p>");
 });
 
+test("메모 충돌에서 다른 기기를 택해도 이 기기의 글을 다시 열어 복원할 수 있다", async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const previous = saveMemo;
+  context.after(() => { saveMemo = previous; });
+  const conflict = { ...emptyMemo, contentHtml: "<p>다른 기기</p>", version: 1 };
+  saveMemo = async () => ({ ok: false, error: "충돌", conflict });
+  const controlRef = React.createRef<import("@/components/lesson/InstructorMemoEditor").MemoEditorControl>();
+  const view = (initial: typeof conflict) => <InstructorMemoEditor scope={{ kind: "student", studentId: "student" }}
+    initial={initial} actorId="memo-recovery" label="메모" placeholder="" controlRef={controlRef} />;
+  const harness = await renderForm(context, view(emptyMemo));
+  const field = () => harness.container.querySelector("textarea")!;
+  await act(async () => typeInto(harness, field(), "<p>이 기기 원문</p>"));
+  await act(async () => { await controlRef.current!.save(); });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, conflict.contentHtml);
+  await harness.rerender(<></>);
+  await harness.rerender(view(conflict));
+  assert.match(harness.container.textContent ?? "", /이 기기 원문/u);
+  await confirmAction(harness, "복원");
+  await confirmAction(harness, "이 기기 메모로 바꾸기");
+  assert.equal(field().value, "<p>이 기기 원문</p>");
+});
+
 test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조합과 Esc를 가로채지 않는다", { concurrency: false }, async (context) => {
   const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
   const previousSave = saveMemo;
