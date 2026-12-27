@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { deleteStudent } from "@/lib/actions/students";
 import type { StudentDeletionState } from "@/lib/student-deletion";
-import { clearFlashNotice, setFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
+import { setFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { isNavigationSignal } from "@/lib/navigation-signal";
 import { cn } from "@/lib/utils";
@@ -52,19 +52,19 @@ export function StudentDeleteControl({
 
   const remove = () => {
     setError(null);
-    // 이동한 목록이 처음 그릴 때 읽는다. 실패하면 바로 지운다.
-    setFlashNotice(STUDENT_LIST_NOTICE_KEY, `${withObjectParticle(studentName)} 삭제했습니다.`);
+    const notice = `${withObjectParticle(studentName)} 삭제했습니다.`;
     startTransition(async () => {
       try {
         const result = await deleteStudent(studentId);
         if (result && !result.ok) {
-          clearFlashNotice(STUDENT_LIST_NOTICE_KEY);
           setError(result.error);
         }
       } catch (failure) {
         // 성공하면 서버 redirect가 이동 신호로 온다. 그 밖의 예외만 실패로 알린다.
-        if (isNavigationSignal(failure)) return;
-        clearFlashNotice(STUDENT_LIST_NOTICE_KEY);
+        if (isNavigationSignal(failure)) {
+          setFlashNotice(STUDENT_LIST_NOTICE_KEY, notice);
+          return;
+        }
         setError("학생을 삭제하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.");
       }
     });

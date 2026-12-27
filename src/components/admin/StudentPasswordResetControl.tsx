@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
-import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret } from "@/components/admin/OneTimeSecret";
+import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret, useIssueStatus } from "@/components/admin/OneTimeSecret";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { resetStudentPassword } from "@/lib/actions/students";
@@ -15,18 +15,22 @@ import { cn } from "@/lib/utils";
  */
 export function StudentPasswordResetControl({
   studentId,
+  referenceTime,
   changePending = false,
   statusClassName,
   actionsClassName,
 }: {
   studentId: string;
+  referenceTime?: Date;
   /** 이전에 발급한 임시 비밀번호를 학생이 아직 바꾸지 않았는지. */
   changePending?: boolean;
   statusClassName?: string;
   actionsClassName?: string;
 }) {
   const [temporaryPassword, setTemporaryPassword] = useTabTransientState<string>();
-  const [isChangePending, setIsChangePending] = useState(changePending);
+  const [isChangePending, setIsChangePending] = useIssueStatus(
+    `${studentId}:${referenceTime?.getTime()}:${changePending}`, changePending, changePending, setTemporaryPassword,
+  );
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const resetConfirm = useConfirmAction();
@@ -78,7 +82,7 @@ export function StudentPasswordResetControl({
         ) : null}
 
         <div aria-live="polite" aria-atomic="true" className="[&:not(:empty)]:mt-3">
-          {temporaryPassword ? (
+          {isChangePending && temporaryPassword ? (
             <OneTimeSecret
               key={temporaryPassword}
               label="임시 비밀번호"

@@ -144,6 +144,12 @@ for (const file of [...tsxFiles, ...await collectFiles(sourceRoot, ".ts")]) {
     const path = repoPath(file);
     if (/\.test\.tsx$|^src\/test\//u.test(path) || literalIdFiles.has(path) || literalIdPending.has(path)) continue;
     const text = await readFile(file, "utf8");
+    // idPrefix를 삼항식의 한 갈래에서만 고정해도 같은 종류의 폼끼리 충돌한다.
+    for (const match of text.matchAll(/\b(?:const|let)\s+idPrefix\s*=\s*([^;]+);/gu)) {
+      if (/(?:^|[?:])\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*(?:$|:)/u.test(match[1])) {
+        failures.push(`${path}:${findLine(text, match.index ?? 0)} literal DOM idPrefix (use useId())`);
+      }
+    }
     for (const match of text.matchAll(literalIdPattern)) {
       const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
       if (value.split(/\s+/u).every((id) => allowedLiteralIds.has(id))) continue;

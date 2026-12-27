@@ -88,6 +88,7 @@ const DEFAULT_DIGGING_ACK: DiggingAckActions = {
 };
 
 /** "모두 확인" 버튼과 그 확인의 key. */
+const EMPTY_DIGGING_DAYS: DiggingWaitingDay[] = [];
 const DIGGING_ALL_KEY = "digging:all";
 const feedbackKey = (assignmentId: string) => `feedback:${assignmentId}`;
 const diggingKey = (day: Pick<DiggingWaitingDay, "studentId" | "dugOn">) => `digging:${day.studentId}:${day.dugOn}`;
@@ -161,9 +162,9 @@ export function AdminWorkQueueSection({
   mentions = [],
   mentionTotal = 0,
   pendingAssignments,
-  todayLessons = [],
+  queueLessons = [],
   dayNotes = [],
-  diggingDays = [],
+  diggingDays = EMPTY_DIGGING_DAYS,
   diggingTotal = 0,
   referenceTime,
   onOpenSchedule,
@@ -181,8 +182,8 @@ export function AdminWorkQueueSection({
   /** 읽지 않은 멘션 전체 수. */
   mentionTotal?: number;
   pendingAssignments: PendingFeedbackAssignment[];
-  /** 오늘(KST) 포탈 레슨. 학생 목록의 다음 레슨이 오늘이면(연결된 바깥 일정) 그것도 더한다. */
-  todayLessons?: TodayLessonEntry[];
+  /** 오늘(KST)부터 7일 안의 포탈 레슨과 연결된 일정. */
+  queueLessons?: TodayLessonEntry[];
   /** 그날 개인·그룹 노트("수업 열기"). */
   dayNotes?: DayLessonNote[];
   /** 피드백 전 디깅한 날(오래된 날 먼저)과 전체 수. */
@@ -205,6 +206,16 @@ export function AdminWorkQueueSection({
   // 확인함으로 표시한 제출·디깅한 날은 서버 응답을 기다리지 않고 목록에서 뺀다(되돌리면 다시 보인다). 줄 key(WorkItem id)로 둔다.
   // "모두 확인"은 DIGGING_ALL_KEY 하나로 디깅 줄 전체를 뺀다.
   const [acknowledgedKeys, setAcknowledgedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // 확인 직후 숨김은 그때 읽은 목록에서만 유효하다. 새 서버 목록에는 같은 제출의 수정이나
+  // 같은 날의 새 디깅이 바로 들어올 수도 있다. 되돌리기와 요청 순서는 목록과 분리해 유지한다.
+  const [ackLists, setAckLists] = useState({ pendingAssignments, diggingDays });
+  if (ackLists.pendingAssignments !== pendingAssignments || ackLists.diggingDays !== diggingDays) {
+    setAckLists({ pendingAssignments, diggingDays });
+    if (acknowledgedKeys.size) {
+      setAcknowledgedKeys(new Set([...acknowledgedKeys].filter((key) => key.startsWith("feedback:")
+        ? ackLists.pendingAssignments === pendingAssignments : ackLists.diggingDays === diggingDays)));
+    }
+  }
   const [ackToast, setAckToast] = useState<AckToast | null>(null);
   const ackToastRef = useRef<AckToast | null>(null);
   // 다른 행의 되돌리기 안내가 떠 있는 동안 도착한 오류(행마다 하나, 도착 순서). 그 안내가 닫히거나 되돌리기를 누르면
@@ -312,7 +323,12 @@ export function AdminWorkQueueSection({
     const { request, isLatest } = runAck(rowKey, entry.unack);
     const fail = (message: string) => {
       if (!isLatest()) return;
-      setAcknowledged(rowKey, true);
+      if (rowKey === DIGGING_ALL_KEY) {
+        const restored = ackAllDays.current.map(diggingKey);
+        setAcknowledgedKeys((current) => new Set([...current, ...restored]));
+      } else {
+        setAcknowledged(rowKey, true);
+      }
       showError("undo-error", rowKey, message);
     };
     void request.then(
@@ -363,15 +379,13 @@ export function AdminWorkQueueSection({
   const [showAll, setShowAll] = useState(false);
 
   const today = kstDayRange(referenceTime);
-  const lessonRows = useMemo(() => {
-    // 학생 목록의 다음 레슨(연결된 바깥 일정 포함)이 오늘이면 오늘 레슨에 더한다. 같은 학생·같은 시각은 한 번만 센다.
-    const fromRoster = students
-      .filter((student) => student.nextLessonDate
-        && student.nextLessonDate.getTime() >= today.from.getTime()
-        && student.nextLessonDate.getTime() < today.to.getTime())
-      .map((student) => ({ id: `next:${student.id}`, studentId: student.id, at: student.nextLessonDate! }));
-    return buildTodayLessons([...todayLessons, ...fromRoster], students, lessonGroups);
-  }, [students, todayLessons, lessonGroups, today.from, today.to]);
+  const rows = useMemo(() => {
+    const fromRoster = students.flatMap((student) => student.nextLessonDate
+      ? [{ id: `next:${student.id}`, studentId: student.id, at: student.nextLessonDate }] : []);
+    // 학생·시각 중복을 없애고 매 수업마다 그룹 멤버를 대조한 뒤, 오늘과 그 이후로 나눈다.
+    return buildTodayLessons([...queueLessons, ...fromRoster], students, lessonGroups);
+  }, [students, queueLessons, lessonGroups]);
+  const lessonRows = rows.filter((row) => row.at >= today.from && row.at < today.to);
   // 지금 할 수업: 90분 안에 시작했거나 시작할 첫 줄. 없으면 주 버튼을 두지 않는다.
   const currentLessonId = lessonRows.find((row) => Math.abs(row.at.getTime() - referenceTime.getTime()) <= CURRENT_LESSON_WINDOW_MS
     || (row.at.getTime() > referenceTime.getTime()))?.id;
@@ -398,8 +412,8 @@ export function AdminWorkQueueSection({
     }
   };
 
-  // 이번 주 레슨: 오늘이 지난 뒤 7일 안의 학생별 다음 레슨(그룹은 한 줄).
-  const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups).upcomingLessons
+  // 오늘 레슨과 두 번 보이지 않도록 내일부터 센다.
+  const week = getAdminWorkQueue(students, [], [], referenceTime, lessonGroups, rows).upcomingLessons
     .filter((row) => row.at.getTime() >= today.to.getTime());
 
   const openMention = (mention: MentionInboxItem) => {

@@ -72,15 +72,15 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
     id: "s1", email: "kim@example.test", displayName: "김학생", createdAt: null, currentModule: null,
     nextLessonDate: new Date("2026-11-12T10:00:00.000Z"), pendingFeedbackCount: 1, openQnaCount: 0,
   }];
-  const render = () => act(async () => {
+  const render = (rows = pending) => act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
       students,
       threads: [],
-      pendingAssignments: pending,
+      pendingAssignments: rows,
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      todayLessons: [{ id: "l-today", studentId: "s1", at: new Date("2026-11-09T05:00:00.000Z") }],
+      queueLessons: [{ id: "l-today", studentId: "s1", at: new Date("2026-11-09T05:00:00.000Z") }],
       dayNotes: [{ id: "note-1", title: "4회차", studentId: "s1", groupId: null }],
       setReviewed,
     }));
@@ -157,6 +157,11 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
   assert.deepEqual(calls.at(-1), ["a2", false]);
   assert.ok(ackButton("하우스 롱셋"), "마지막 행이 돌아온다");
   assert.equal(ackButton("테크노 셋 #2"), null, "앞 행은 확인함으로 남는다");
+
+  await render(pending.slice(1));
+  await render(pending);
+  assert.ok(ackButton("테크노 셋 #2"), "학생이 고쳐 다시 낸 같은 제출은 새 대기 목록에 보인다");
+  assert.equal(chips[1]?.textContent, "피드백2");
 });
 
 test("업무함 확인: 앞 행 저장이 늦게 실패해도 다른 행의 되돌리기를 가리지 않고, 같은 행의 늦은 결과는 최신 요청을 뒤집지 않는다", async (context) => {
@@ -351,11 +356,15 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
     student("s-choi", "최학생", "2026-11-20T11:00:00.000Z"),
   ];
   const groups = [{ id: "g-tue", name: "화요일반", memberIds: ["s-kim", "s-lee"] }];
-  const todayLessons = [
+  const queueLessons = [
     { id: "l1", studentId: "s-park", at: new Date("2026-11-20T00:00:00.000Z") },
     { id: "l2", studentId: "s-kim", at: new Date("2026-11-20T10:00:00.000Z") },
     { id: "l3", studentId: "s-lee", at: new Date("2026-11-20T10:00:00.000Z") },
-    // 다른 날(어제)은 서버가 읽지 않지만, 들어와도 학생 목록에 없는 학생은 뺀다.
+    { id: "connected:earlier", studentId: "s-choi", at: new Date("2026-11-20T01:00:00.000Z") },
+    { id: "connected:next", studentId: "s-choi", at: new Date("2026-11-20T11:00:00.000Z") },
+    { id: "second", studentId: "s-park", at: new Date("2026-11-22T05:00:00.000Z") },
+    { id: "outside", studentId: "s-park", at: new Date("2026-11-28T05:00:00.000Z") },
+    // 학생 목록에 없는 학생은 뺀다.
     { id: "l4", studentId: "s-gone", at: new Date("2026-11-20T03:00:00.000Z") },
   ];
   const render = (dayNotes: { id: string; title: string; studentId: string | null; groupId: string | null }[]) => act(async () => {
@@ -366,16 +375,17 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
-      todayLessons,
+      queueLessons,
       dayNotes,
       lessonGroups: groups,
     }));
   });
   await render([]);
   const rows = () => [...container.querySelectorAll('section[aria-labelledby="today-lesson-heading"] ul > li')];
-  assert.deepEqual(rows().map((row) => row.querySelector(".font-mono")?.textContent), ["09:00", "19:00", "20:00"]);
-  assert.match(rows()[1]!.textContent ?? "", /화요일반김학생 · 이학생/u);
-  assert.equal(container.querySelector("#today-lesson-heading")?.parentElement?.textContent?.includes("3"), true);
+  assert.deepEqual(rows().map((row) => row.querySelector(".font-mono")?.textContent), ["09:00", "10:00", "19:00", "20:00"]);
+  assert.ok(container.querySelector('a[aria-label="최학생 10:00 수업 열기"]'));
+  assert.match(rows()[2]!.textContent ?? "", /화요일반김학생 · 이학생/u);
+  assert.equal(container.querySelector("#today-lesson-heading")?.parentElement?.textContent?.includes("4"), true);
   // 노트가 없으면 날짜를 채운 작성 화면을 연다(그룹은 저장 위치 그룹 노트).
   assert.equal(
     container.querySelector('a[aria-label="화요일반 19:00 수업 열기"]')?.getAttribute("href"),
@@ -393,9 +403,10 @@ test("업무함 오늘 레슨: KST 하루 전체를 보고 그룹은 한 줄로 
     container.querySelector('a[aria-label="박학생 09:00 메모"]')?.getAttribute("href"),
     "/dashboard/admin/memos?date=2026-11-20&student=s-park",
   );
-  // 이번 주 레슨: 오늘이 지난 학생별 다음 레슨.
+  // 이번 주 레슨: 오늘 수업이 있어도 모레 수업은 이번 주 줄에 보인다.
   const week = container.querySelector('section[aria-labelledby="week-lesson-heading"]')?.textContent ?? "";
   assert.match(week, /김학생 19:00/u);
+  assert.equal(week.match(/박학생 14:00/gu)?.length, 1, "7일 밖 레슨은 뺀다");
   assert.doesNotMatch(week, /최학생/u, "오늘 레슨은 이번 주 줄에서 뺀다");
 
   // 노트가 하나면 그 노트를, 여럿이면 개인·그룹과 제목을 보이고 고르게 한다.
@@ -598,19 +609,20 @@ test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며,
     id, email: `${id}@example.test`, displayName: name, createdAt: null, currentModule: null,
     nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0,
   });
-  await act(async () => {
+  const renderDays = (rows = days) => act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
       students: [student("s1", "김학생"), student("s2", "이학생")],
       threads: [],
       pendingAssignments: [],
-      diggingDays: days,
-      diggingTotal: 2,
+      diggingDays: rows,
+      diggingTotal: rows.length,
       referenceTime: new Date("2026-11-20T06:00:00.000Z"),
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
       diggingAck,
     }));
   });
+  await renderDays();
   const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   const chips = () => [...container.querySelectorAll('[role="group"][aria-label="처리할 일 종류"] button')];
   const ackButtons = () => [...container.querySelectorAll('button[aria-label$="디깅 확인함으로 표시"]')] as unknown as HTMLButtonElement[];
@@ -661,5 +673,10 @@ test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며,
   await flush();
   assert.equal(calls.at(-1), "unackMany 2026-11-14,2026-11-15");
   assert.equal(ackButtons().length, 2, "되돌리면 모든 디깅 줄이 돌아온다");
+  assert.equal(chips()[3]?.textContent, "디깅2");
+
+  await act(async () => { allButton()?.click(); });
+  await renderDays([{ ...days[0]!, trackCount: 6 }, { ...days[1]!, dugOn: "2026-11-16" }]);
+  assert.equal(ackButtons().length, 2, "모두 확인한 뒤 같은 날에 새로 넣은 트랙과 새 날짜가 모두 보인다");
   assert.equal(chips()[3]?.textContent, "디깅2");
 });

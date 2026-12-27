@@ -98,23 +98,15 @@ export function getAdminWorkQueue(
   pendingAssignments: PendingFeedbackAssignment[],
   referenceTime: Date,
   lessonGroups: readonly LessonGroupSummary[] = [],
+  lessonRows?: readonly UpcomingLessonRow[],
 ): AdminWorkQueue {
   const weekEnd = new Date(referenceTime.getTime() + 7 * 24 * 60 * 60 * 1000);
   const openThreads = sortOpenThreads(threads.filter((thread) => thread.status === "OPEN"));
   const sortedPendingAssignments = sortPendingAssignments(pendingAssignments);
-  const upcomingStudents = students
-    .filter(
-      (student) =>
-        student.nextLessonDate !== null &&
-        student.nextLessonDate.getTime() >= referenceTime.getTime() &&
-        student.nextLessonDate.getTime() <= weekEnd.getTime(),
-    )
-    .sort(
-      (a, b) =>
-        (a.nextLessonDate?.getTime() ?? Number.MAX_SAFE_INTEGER) -
-        (b.nextLessonDate?.getTime() ?? Number.MAX_SAFE_INTEGER),
-    );
-  const upcomingLessons = mergeUpcomingGroupLessons(upcomingStudents, lessonGroups);
+  // 업무함은 회차별로 묶은 기간 전체를 준다. 학생 목록만 있으면 학생별 다음 레슨을 쓴다.
+  const rows = lessonRows ?? mergeUpcomingGroupLessons(students.filter((student) => student.nextLessonDate !== null), lessonGroups);
+  const upcomingLessons = rows.filter((row) => row.at >= referenceTime && row.at <= weekEnd)
+    .sort((left, right) => left.at.getTime() - right.at.getTime());
 
   return {
     openThreads: openThreads.slice(0, 5),

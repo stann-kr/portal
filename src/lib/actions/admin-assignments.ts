@@ -8,7 +8,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { createDbContext, type DbContext, type DrizzleDb } from "@/db/client";
-import { assignmentRecurrences, assignments, assignmentTasks } from "@/db/schema";
+import { assignmentRecurrences, assignments, assignmentTasks, feedbacks } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth-guard";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
 import { assignmentAwaitingReview } from "@/lib/assignment-review-query";
@@ -96,6 +96,15 @@ export async function getAdminAssignmentsOverview(
   // 학생 id 목록을 bind한다. 수강 중 학생은 D1 bind 제한(100)보다 훨씬 적지만, 넘치면 앞 90명만 읽어 오류 대신 일부를 보인다.
   const owners = ids.slice(0, 90);
   const recentFrom = new Date(now.getTime() - ADMIN_RECENT_REVIEWED_DAYS * 24 * 60 * 60 * 1000);
+  // 시각은 DB의 초 단위로 비교한다. 확인만 한 경우와 피드백 작성·수정이 더 최근인 경우를 함께 다룬다.
+  const lastReview = sql<number>`(
+    SELECT MAX(activity_at) FROM (
+      SELECT ${assignments.reviewedAt} AS activity_at
+      UNION ALL
+      SELECT COALESCE(${feedbacks.updatedAt}, ${feedbacks.createdAt})
+      FROM ${feedbacks} WHERE ${feedbacks.assignmentId} = ${assignments.id}
+    )
+  )`;
   const submissionColumns = {
     id: assignments.id,
     studentId: assignments.studentId,
@@ -135,10 +144,9 @@ export async function getAdminAssignmentsOverview(
       .where(and(
         inArray(assignments.studentId, owners),
         isNotNull(assignments.submittedAt),
-        gte(assignments.submittedAt, recentFrom),
-        sql`NOT (${assignmentAwaitingReview(db)})`,
+        gte(lastReview, Math.floor(recentFrom.getTime() / 1000)),
       ))
-      .orderBy(desc(assignments.submittedAt))
+      .orderBy(desc(lastReview), desc(assignments.submittedAt), asc(assignments.id))
       .limit(RECENT_REVIEWED_LIMIT),
     db
       .select({ id: assignmentRecurrences.id })

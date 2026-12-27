@@ -175,4 +175,23 @@ test("roster 행은 요약 열과 더 보기 메뉴의 canonical 학생 링크�
   assert.ok(container.querySelector('button[aria-label="화요일반 그룹 관리"]'), "그룹 줄에 관리 버튼");
   assert.ok(container.querySelector('button[aria-label="그룹 만들기"]'), "머리에 그룹 만들기");
   assert.match(container.textContent ?? "", /수강생 3명 · 그룹 1개/u);
+
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { setFlashNotice, peekFlashNotice, STUDENT_LIST_NOTICE_KEY } = await import("@/lib/flash-notice");
+  const list = (active: boolean) => act(async () => {
+    root.render(React.createElement(TabLocationContext.Provider, {
+      value: { tabId: "work-1", href: "/dashboard/admin?section=students", active, isCurrent: () => active, rename: () => {} },
+    }, React.createElement(StudentManagementSection, { students: renderedStudents })));
+  });
+  await list(true);
+  await list(false);
+  const message = "수강을 종료했습니다. 예정 레슨 2개를 지웠습니다.";
+  setFlashNotice(STUDENT_LIST_NOTICE_KEY, message);
+  assert.equal(peekFlashNotice(STUDENT_LIST_NOTICE_KEY), message);
+  await list(true);
+  assert.ok(container.textContent.includes(message));
+  assert.equal(peekFlashNotice(STUDENT_LIST_NOTICE_KEY), null);
+  await list(false);
+  await list(true);
+  assert.ok(!container.textContent.includes(message));
 });

@@ -723,6 +723,71 @@ test("나란한 비활성 학생 칸에서 발급한 일회성 구독 주소는 
   assert.equal(exists(), false, "숨었다 돌아온 뒤 도착한 원문은 복원하지 않는다");
 });
 
+test("학생 상세에서 열린 일정 탭으로 돌아오면 옮긴 레슨과 새 레슨을 함께 반영한다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  preserveWorkspaceLocation(context);
+  const href = "/dashboard/admin?section=schedule&student=all&view=daily";
+  const lesson = (id: string, day: number): import("@/lib/utils/unifiedItemUtils").UnifiedItem => ({
+    id, type: "EVENT", subType: "LESSON", title: id, date: new Date(Date.UTC(2026, 11, day, 1)), metadata: {},
+    space: { studentId: "one", label: "학생" }, source: { kind: "PORTAL", entity: "LESSON", label: "포탈" },
+  });
+  let items = [lesson("old", 29)];
+  const range = { start: "2026-10-31T15:00:00.000Z", end: "2027-02-28T14:59:59.999Z", truncated: false };
+  const original = loadAllStudentsCalendar;
+  const originalStudent = portalMocks.loadStudentCalendarWindow;
+  loadAllStudentsCalendar = async () => ({ items, ...range });
+  portalMocks.loadStudentCalendarWindow = async (id) => ({ items: items.filter((item) => item.space.studentId === id), ...range });
+  context.after(() => { loadAllStudentsCalendar = original; portalMocks.loadStudentCalendarWindow = originalStudent; });
+  const screen = (url: string, readAt: number) => {
+    browser.history.replaceState(null, "", url);
+    const { pathname, search } = browser.location;
+    const query = new URLSearchParams(search);
+    query.sort();
+    const params = Object.fromEntries(query);
+    const body = params.section === "schedule" ? <AdminPortalClient initialLocation={resolvePortalLocation("admin", params)}
+      referenceTime={new Date(Date.UTC(2026, 11, 28, readAt))} initialUnifiedItems={items} initialStudentId={params.student} initialAllStudentsWindow={range}
+      adminId="admin" qnaThreads={[]} pendingAssignments={[]}
+      students={[{ id: "one", email: "one@example.test", displayName: "학생", createdAt: null, currentModule: null, nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0 }]} /> : <h1>학생 상세</h1>;
+    return <PaneHost enabled className="app-content" actorId="admin" pathname={pathname} search={query.toString()}
+      workTabsEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled>
+      <RouteEntry route={{ kind: "page", pathname, search: query.toString(), actorId: "admin", readAt, title: "일정", skeleton: "students", body }} />
+    </PaneHost>;
+  };
+  const lessons = () => portalMocks.lastDailyListProps?.items?.map((item) => [item.id, item.date.getUTCDate()]).sort();
+  const root = await render(context, screen(href, 1));
+  assert.deepEqual(lessons(), [["old", 29]]);
+  await act(async () => root.render(screen("/dashboard/admin/students/one", 2)));
+  items = [lesson("old", 30), lesson("new", 31)];
+  await act(async () => root.render(screen(href, 3)));
+  await settle();
+  assert.deepEqual(lessons(), [["new", 31], ["old", 30]]);
+  const cached = screen(href, 3);
+  await act(async () => root.render(screen("/dashboard/admin/students/one", 4)));
+  items = [...items, lesson("late", 30)];
+  browser.history.replaceState(null, "", href);
+  await act(async () => root.render(cached));
+  await settle();
+  assert.deepEqual(lessons(), [["late", 30], ["new", 31], ["old", 30]], "캐시한 화면으로 돌아와도 새 레슨을 읽는다");
+
+  const { adminCalendarItemHref } = await import("@/lib/portal-location");
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-30", "PORTAL:LESSON:old"), 5)));
+  await settle();
+  const panel = () => browser.document.querySelector('[data-slide-panel="docked"]')?.getAttribute("aria-label") ?? browser.document.querySelector('[role="dialog"] h2')?.textContent;
+  assert.equal(panel(), "old", "전체 학생에서 알림의 학생으로 바뀌어도 상세를 연다");
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-31", "PORTAL:LESSON:new"), 6)));
+  await settle();
+  assert.equal(panel(), "new", "같은 학생의 다음 알림으로 상세를 바꾼다");
+  const close = browser.document.querySelector('[data-slide-panel="docked"] button[aria-label="닫기"], [role="dialog"] button[aria-label="닫기"]');
+  assert.ok(close instanceof browser.HTMLButtonElement);
+  await act(async () => close.click());
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-31", "PORTAL:LESSON:new"), 7)));
+  assert.equal(panel() == null, true, "목록만 다시 읽을 때는 닫은 패널을 열지 않는다");
+  items = [{ ...lesson("new", 29), title: "다시 옮긴 레슨" }];
+  await act(async () => root.render(screen(adminCalendarItemHref("one", "2026-12-29", "PORTAL:LESSON:new"), 8)));
+  assert.equal(panel(), "다시 옮긴 레슨");
+});
+
 test("보이는 비활성 일정 칸은 초점을 옮기기 전에도 새 기간을 읽고 숨은 칸의 기간 요청은 미룬다", async (context) => {
   const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
   const original = loadAllStudentsCalendar;

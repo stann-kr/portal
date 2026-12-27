@@ -269,6 +269,7 @@ mock.module("@/lib/actions/calendarSync", { namedExports: {
 } });
 mock.module("@/lib/actions/unifiedItems", { namedExports: {
   getMyCalendarPage: (...args: Parameters<typeof portalMocks.myCalendarPage>) => portalMocks.myCalendarPage(...args),
+  getWorkScheduleForStudent: (id: string) => portalMocks.loadStudentCalendarWindow(id),
   getUnifiedItemsForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendar>) => portalMocks.loadStudentCalendar(...args),
   getUnifiedItemsForAllStudents: (...args: Parameters<typeof portalMocks.loadAllStudentsCalendar>) => portalMocks.loadAllStudentsCalendar(...args),
   getUnifiedItemsWindowForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendarWindow>) => portalMocks.loadStudentCalendarWindow(...args),

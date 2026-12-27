@@ -368,11 +368,20 @@ export function UnifiedCalendar({
   }, [view, activeDate]);
 
   // 상세 패널 상태
-  // 딥링크 항목은 첫 렌더부터 열어 둔다(효과에서 setState하지 않는다).
-  const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(() =>
-    initialItemKey ? (items.find((item) => getUnifiedItemKey(item) === initialItemKey) ?? null) : null,
-  );
-  const [panelOpen, setPanelOpen] = useState(() => selectedItem !== null);
+  // 탭을 재사용하면 알림 주소가 항목보다 먼저 올 수 있다. 실제로 열었을 때만 소비한다.
+  const linked = initialItemKey ? items.find((item) => getUnifiedItemKey(item) === initialItemKey) : null;
+  const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(linked ?? null);
+  const [panelOpen, setPanelOpen] = useState(Boolean(linked));
+  // 같은 레슨을 다시 옮기면 키가 같아도 알림의 날짜는 바뀐다.
+  const link = initialItemKey && retainPreview && editContext?.role === "admin" ? `${initialItemKey}@${selectedDate}` : initialItemKey;
+  const [openedLink, setOpenedLink] = useState(linked ? link : null);
+  if (openedLink !== link && (linked || !link)) {
+    setOpenedLink(link);
+    if (linked) {
+      setSelectedItem(linked);
+      setPanelOpen(true);
+    }
+  }
 
   // 저장을 기다리는 이동은 요청만 들고 있다가 최신 항목에 겹쳐 보여 주고, 실패하면 지워 원래 자리로 돌린다.
   // 저장된 이동(saved)은 서버에서 다시 받은 목록이 그 자리를 반영할 때까지 유지해 원위치로 깜빡이지 않게 한다.
@@ -939,7 +948,7 @@ export function UnifiedCalendar({
 
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
-        item={selectedItem}
+        item={selectedKey === initialItemKey && linked?.source.entity === "LESSON" ? linked : selectedItem}
         items={displayedItems}
         open={panelOpen && (isActive || retainPreview)}
         onOpenChange={setPanelOpen}

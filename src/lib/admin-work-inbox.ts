@@ -17,6 +17,12 @@ export function kstDayRange(reference: Date): { from: Date; to: Date } {
   return { from: new Date(dayStart), to: new Date(dayStart + DAY_MS) };
 }
 
+/** 업무함은 오늘 자정부터 기존 ‘앞으로 7일 이내’의 마지막 초까지 같은 목록을 나눠 쓴다. */
+export function workLessonRange(reference: Date) {
+  const { from } = kstDayRange(reference);
+  return { from, to: new Date(Math.floor(reference.getTime() / 1000) * 1000 + 7 * DAY_MS + 1000) };
+}
+
 /** 오늘 레슨 한 건(포탈 레슨 또는 연결된 바깥 일정). 같은 학생의 같은 시각은 한 번만 센다. */
 export type TodayLessonEntry = { id: string; studentId: string; at: Date };
 
