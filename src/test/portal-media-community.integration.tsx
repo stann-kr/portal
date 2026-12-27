@@ -36,6 +36,19 @@ test("media source and queued or repeated feedback seeks use the HTML media cont
   await act(async () => { video.dispatchEvent(new browser.Event("error")); });
   assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /원본 링크/);
   assert.equal(browser.document.querySelector('a[target="_blank"]')?.getAttribute("href"), url);
+  const { RecordingDock } = await import("@/components/lesson/RecordingDock");
+  const content = browser.document.createElement("div");
+  content.innerHTML = `<a href="${url}&t=15">녹음</a><span data-lesson-seconds="65">[01:05]</span>`;
+  await act(async () => root.render(<RecordingDock rootRef={{ current: content as unknown as HTMLElement }} />));
+  const expand = browser.document.querySelector('section[aria-label="수업 녹음"] button');
+  assert.ok(expand instanceof browser.HTMLButtonElement);
+  await act(async () => expand.click());
+  const seek = button("01:05부터 재생");
+  const recording = browser.document.querySelector("video")!;
+  await act(async () => { recording.dispatchEvent(new browser.Event("loadedmetadata")); });
+  await act(async () => { seek.focus(); seek.click(); });
+  assert.ok(browser.document.activeElement === seek);
+  assert.equal(recording.currentTime, 80);
 });
 
 test("media players expose the playback position only while ready and release the reader", async (context) => {
