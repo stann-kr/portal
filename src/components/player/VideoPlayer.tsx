@@ -46,7 +46,8 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
   const readyRef = useRef(false);
   const pendingSeekRef = useRef<number | null>(null);
   const pendingPlayRef = useRef(true);
-  const [playing, setPlaying] = useState(false);
+  // null은 새 iframe에서 재생 상태가 아직 오지 않은 때다. 인계받은 재생 의도를 초기 정지로 덮지 않는다.
+  const [playing, setPlaying] = useState<boolean | null>(null);
   const [error, setError] = useState(false);
 
   const applySeek = useCallback(() => {
@@ -82,12 +83,14 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
 
   const onPlayingChangeRef = useRef(onPlayingChange);
   useEffect(() => { onPlayingChangeRef.current = onPlayingChange; }, [onPlayingChange]);
-  useEffect(() => { onPlayingChangeRef.current?.(playing); }, [playing]);
+  useEffect(() => {
+    if (playing !== null) onPlayingChangeRef.current?.(playing);
+  }, [playing]);
 
   useEffect(() => {
     if (!onControllerChange) return;
     onControllerChange({
-      play: () => setPlaying(true),
+      play: () => { pendingPlayRef.current = true; setPlaying(true); },
       // 준비 전에 예약된 "옮긴 뒤 재생"도 함께 취소한다. 남겨 두면 metadata가 온 순간 다시 재생된다.
       pause: () => { pendingPlayRef.current = false; setPlaying(false); },
       seek: (seconds, options) => {
@@ -106,7 +109,7 @@ function MediaPlayer({ url, seekRequest, onPositionReaderChange, onPlaybackError
       <ReactPlayer
         ref={playerRef}
         src={url}
-        playing={playing}
+        playing={playing ?? false}
         onLoadedMetadata={handleReady}
         onCanPlay={handleReady}
         onPlay={() => setPlaying(true)}

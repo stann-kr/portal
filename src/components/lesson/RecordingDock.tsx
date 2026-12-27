@@ -22,8 +22,14 @@ export function RecordingDock({
 }) {
   const [recording, setRecording] = useState<LessonRecording | null>(null);
   const [open, setOpen] = useState(false);
-  const [seekRequest, setSeekRequest] = useState<MediaSeekRequest | undefined>(undefined);
-  const [lastSeek, setLastSeek] = useState<{ start: number; end: number | null } | null>(null);
+  const [seek, setSeek] = useState<{
+    recording: LessonRecording;
+    request: MediaSeekRequest;
+    start: number;
+    end: number | null;
+  } | null>(null);
+  // 같은 URL·오프셋이면 scan은 객체도 유지한다. 링크를 지웠다 다시 붙인 경우에는 새 녹음이다.
+  const lastSeek = seek?.recording === recording ? seek : null;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -60,8 +66,8 @@ export function RecordingDock({
       if (!Number.isFinite(seconds)) return;
       setOpen(true);
       const end = marker.dataset.lessonEndSeconds === undefined ? null : Number(marker.dataset.lessonEndSeconds);
-      setLastSeek({ start: seconds, end: end !== null && Number.isFinite(end) && end > seconds ? end : null });
-      setSeekRequest({ seconds: recording.offsetSeconds + seconds });
+      setSeek({ recording, request: { seconds: recording.offsetSeconds + seconds },
+        start: seconds, end: end !== null && Number.isFinite(end) && end > seconds ? end : null });
     };
     root.addEventListener("click", handleClick);
     return () => {
@@ -108,7 +114,7 @@ export function RecordingDock({
         </button>
         {/* 접어도 플레이어를 유지해 재생이 끊기지 않는다. */}
         <div hidden={!open} className="mx-auto w-full max-w-[calc(40dvh*16/9)]">
-          <VideoPlayer url={recording.url} seekRequest={seekRequest} />
+          <VideoPlayer key={`${recording.url}:${recording.offsetSeconds}`} url={recording.url} seekRequest={lastSeek?.request} />
         </div>
       </section>
     </div>

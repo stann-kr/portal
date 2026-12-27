@@ -378,6 +378,23 @@ test("FileUploader는 목적 변경 시 PUT을 중단하고 늦은 진행·오�
   await act(async () => xhrs[1].onload?.());
   assert.deepEqual(uploaded, ["2"]);
   assert.equal(button("파일 선택").disabled, false);
+
+  let complete!: (value: Awaited<ReturnType<typeof completeUpload>>) => void;
+  completeUpload = () => new Promise((resolve) => { complete = resolve; });
+  const busy: boolean[] = [];
+  await act(async () => root.render(<FileUploader convertAudio purpose="COMMUNITY_POST_AUDIO" draftOperationId="same-draft"
+    onUploadComplete={(upload) => uploaded.push(upload.mediaObjectId)} onUploadingChange={(value) => busy.push(value)} />));
+  await chooseUploadFile();
+  await act(async () => xhrs[2].onload?.());
+  await press("업로드 취소");
+  assert.equal(busy.at(-1), false);
+  assert.equal(button("파일 선택").disabled, false);
+  await chooseUploadFile();
+  await act(async () => complete({ success: true, mediaObjectId: "3", deliveryUrl: "/api/media/3" }));
+  assert.deepEqual(abandoned, ["1", "3"]);
+  assert.deepEqual(uploaded, ["2"]);
+  assert.equal(busy.at(-1), true);
+  await press("업로드 취소");
 });
 
 test("FileUploader는 아직 반영되지 않은 전환 렌더 때문에 현재 업로드를 잃지 않는다", { concurrency: false }, async (context) => {
