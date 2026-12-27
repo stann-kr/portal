@@ -72,11 +72,11 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
     id: "s1", email: "kim@example.test", displayName: "김학생", createdAt: null, currentModule: null,
     nextLessonDate: new Date("2026-11-12T10:00:00.000Z"), pendingFeedbackCount: 1, openQnaCount: 0,
   }];
-  const render = () => act(async () => {
+  const render = (rows = pending) => act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
       students,
       threads: [],
-      pendingAssignments: pending,
+      pendingAssignments: rows,
       referenceTime,
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
@@ -157,6 +157,11 @@ test("업무함 피드백 대기 행의 확인: 행이 바로 빠지고 되돌�
   assert.deepEqual(calls.at(-1), ["a2", false]);
   assert.ok(ackButton("하우스 롱셋"), "마지막 행이 돌아온다");
   assert.equal(ackButton("테크노 셋 #2"), null, "앞 행은 확인함으로 남는다");
+
+  await render(pending.slice(1));
+  await render(pending);
+  assert.ok(ackButton("테크노 셋 #2"), "학생이 고쳐 다시 낸 같은 제출은 새 대기 목록에 보인다");
+  assert.equal(chips[1]?.textContent, "피드백2");
 });
 
 test("업무함 확인: 앞 행 저장이 늦게 실패해도 다른 행의 되돌리기를 가리지 않고, 같은 행의 늦은 결과는 최신 요청을 뒤집지 않는다", async (context) => {
@@ -598,19 +603,20 @@ test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며,
     id, email: `${id}@example.test`, displayName: name, createdAt: null, currentModule: null,
     nextLessonDate: null, pendingFeedbackCount: 0, openQnaCount: 0,
   });
-  await act(async () => {
+  const renderDays = (rows = days) => act(async () => {
     root.render(React.createElement(AdminWorkQueueSection, {
       students: [student("s1", "김학생"), student("s2", "이학생")],
       threads: [],
       pendingAssignments: [],
-      diggingDays: days,
-      diggingTotal: 2,
+      diggingDays: rows,
+      diggingTotal: rows.length,
       referenceTime: new Date("2026-11-20T06:00:00.000Z"),
       onOpenSchedule: () => undefined,
       pushOwnerId: "admin-1",
       diggingAck,
     }));
   });
+  await renderDays();
   const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   const chips = () => [...container.querySelectorAll('[role="group"][aria-label="처리할 일 종류"] button')];
   const ackButtons = () => [...container.querySelectorAll('button[aria-label$="디깅 확인함으로 표시"]')] as unknown as HTMLButtonElement[];
@@ -661,5 +667,10 @@ test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며,
   await flush();
   assert.equal(calls.at(-1), "unackMany 2026-11-14,2026-11-15");
   assert.equal(ackButtons().length, 2, "되돌리면 모든 디깅 줄이 돌아온다");
+  assert.equal(chips()[3]?.textContent, "디깅2");
+
+  await act(async () => { allButton()?.click(); });
+  await renderDays([{ ...days[0]!, trackCount: 6 }, { ...days[1]!, dugOn: "2026-11-16" }]);
+  assert.equal(ackButtons().length, 2, "모두 확인한 뒤 같은 날에 새로 넣은 트랙과 새 날짜가 모두 보인다");
   assert.equal(chips()[3]?.textContent, "디깅2");
 });

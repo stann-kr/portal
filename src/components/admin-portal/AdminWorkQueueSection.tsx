@@ -88,6 +88,7 @@ const DEFAULT_DIGGING_ACK: DiggingAckActions = {
 };
 
 /** "모두 확인" 버튼과 그 확인의 key. */
+const EMPTY_DIGGING_DAYS: DiggingWaitingDay[] = [];
 const DIGGING_ALL_KEY = "digging:all";
 const feedbackKey = (assignmentId: string) => `feedback:${assignmentId}`;
 const diggingKey = (day: Pick<DiggingWaitingDay, "studentId" | "dugOn">) => `digging:${day.studentId}:${day.dugOn}`;
@@ -163,7 +164,7 @@ export function AdminWorkQueueSection({
   pendingAssignments,
   todayLessons = [],
   dayNotes = [],
-  diggingDays = [],
+  diggingDays = EMPTY_DIGGING_DAYS,
   diggingTotal = 0,
   referenceTime,
   onOpenSchedule,
@@ -205,6 +206,16 @@ export function AdminWorkQueueSection({
   // 확인함으로 표시한 제출·디깅한 날은 서버 응답을 기다리지 않고 목록에서 뺀다(되돌리면 다시 보인다). 줄 key(WorkItem id)로 둔다.
   // "모두 확인"은 DIGGING_ALL_KEY 하나로 디깅 줄 전체를 뺀다.
   const [acknowledgedKeys, setAcknowledgedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // 확인 직후 숨김은 그때 읽은 목록에서만 유효하다. 새 서버 목록에는 같은 제출의 수정이나
+  // 같은 날의 새 디깅이 바로 들어올 수도 있다. 되돌리기와 요청 순서는 목록과 분리해 유지한다.
+  const [ackLists, setAckLists] = useState({ pendingAssignments, diggingDays });
+  if (ackLists.pendingAssignments !== pendingAssignments || ackLists.diggingDays !== diggingDays) {
+    setAckLists({ pendingAssignments, diggingDays });
+    if (acknowledgedKeys.size) {
+      setAcknowledgedKeys(new Set([...acknowledgedKeys].filter((key) => key.startsWith("feedback:")
+        ? ackLists.pendingAssignments === pendingAssignments : ackLists.diggingDays === diggingDays)));
+    }
+  }
   const [ackToast, setAckToast] = useState<AckToast | null>(null);
   const ackToastRef = useRef<AckToast | null>(null);
   // 다른 행의 되돌리기 안내가 떠 있는 동안 도착한 오류(행마다 하나, 도착 순서). 그 안내가 닫히거나 되돌리기를 누르면
@@ -312,7 +323,12 @@ export function AdminWorkQueueSection({
     const { request, isLatest } = runAck(rowKey, entry.unack);
     const fail = (message: string) => {
       if (!isLatest()) return;
-      setAcknowledged(rowKey, true);
+      if (rowKey === DIGGING_ALL_KEY) {
+        const restored = ackAllDays.current.map(diggingKey);
+        setAcknowledgedKeys((current) => new Set([...current, ...restored]));
+      } else {
+        setAcknowledged(rowKey, true);
+      }
       showError("undo-error", rowKey, message);
     };
     void request.then(
