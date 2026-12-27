@@ -165,6 +165,28 @@ test("feedback draft survives leaving the assignment before submitting", async (
   assert.equal(inputValue("timeMarker"), "");
 });
 
+function taskInput(name: string, value?: string) {
+  const field = browser.document.querySelector(`input[name="${name}"]${value ? `[value="${value}"]` : ""}`);
+  assert.ok(field instanceof browser.HTMLInputElement);
+  return field;
+}
+
+test("두 학생 탭의 과제 폼에서 받는 학생 이름을 누르면 보이는 폼만 바뀐다", async (context) => {
+  const options = ["가", "나", "다"].map((name) => ({ id: name, name }));
+  await render(context, <>{["가", "나"].map((studentId) =>
+    <section key={studentId} hidden={studentId === "가"}>
+      <AssignmentTaskForm actorId="admin-tabs" studentId={studentId} studentOptions={options} onDone={() => {}} onCancel={() => {}} />
+    </section>)}</>);
+  const boxes = [...browser.document.querySelectorAll('input[name="alsoStudentId"][value="다"]')];
+  const [hidden, visible] = boxes;
+  assert.ok(hidden instanceof browser.HTMLInputElement && visible instanceof browser.HTMLInputElement);
+  const label = visible.closest("label");
+  assert.ok(label);
+  assert.equal(browser.document.getElementById(label.htmlFor) === visible, true);
+  await act(async () => label.click());
+  assert.deepEqual([hidden.checked, visible.checked], [false, true]);
+});
+
 test("여러 학생 과제 내기는 고른 학생·작성 정보를 이 기기에 보관해, 일부 실패 뒤 새로고침해 다시 내도 같은 학생·operationId로 보낸다", async (context) => {
   browser.localStorage.clear();
   const sent: { operationId: string; alsoStudentIds: string[]; title: string }[] = [];
@@ -178,9 +200,9 @@ test("여러 학생 과제 내기는 고른 학생·작성 정보를 이 기기�
   const form = () => <AssignmentTaskForm actorId="admin-multi" studentId="s-1" studentOptions={options as never} onDone={() => {}} onCancel={() => {}} />;
   const root = await render(context, form());
   await settle();
-  await fill("task-new-title", "킥 정리");
-  await fill("task-new-due-date", "2026-12-01");
-  await act(async () => { (browser.document.getElementById("task-new-also-s-2") as unknown as HTMLInputElement).click(); });
+  await fill("title", "킥 정리");
+  await fill("dueDate", "2026-12-01");
+  await act(async () => { taskInput("alsoStudentId", "s-2").click(); });
   await settle();
   await press("2명에게 과제 내기");
   await settle();
@@ -194,8 +216,8 @@ test("여러 학생 과제 내기는 고른 학생·작성 정보를 이 기기�
   await act(async () => root.render(form()));
   await settle();
   assert.equal(inputValue("title"), "킥 정리");
-  assert.equal((browser.document.getElementById("task-new-also-s-2") as unknown as HTMLInputElement).checked, true, "고른 학생이 남는다");
-  assert.equal((browser.document.getElementById("task-new-also-s-3") as unknown as HTMLInputElement).checked, false);
+  assert.equal(taskInput("alsoStudentId", "s-2").checked, true, "고른 학생이 남는다");
+  assert.equal(taskInput("alsoStudentId", "s-3").checked, false);
   reply = { success: true };
   await press("2명에게 과제 내기");
   await settle();
@@ -210,8 +232,8 @@ test("보관해 둔 \"다른 학생에게도 내기\"에서 그 뒤 고를 수 �
   const form = (options: { id: string; name: string }[]) => <AssignmentTaskForm actorId="admin-archived" studentId="s-1" studentOptions={options as never} onDone={() => {}} onCancel={() => {}} />;
   const root = await render(context, form([{ id: "s-1", name: "학생 1" }, { id: "s-2", name: "학생 2" }, { id: "s-3", name: "학생 3" }]));
   await settle();
-  await fill("task-new-title", "킥 정리");
-  await act(async () => { (browser.document.getElementById("task-new-also-s-2") as unknown as HTMLInputElement).click(); });
+  await fill("title", "킥 정리");
+  await act(async () => { taskInput("alsoStudentId", "s-2").click(); });
   await settle();
   assert.ok(button("2명에게 과제 내기"));
 
@@ -241,12 +263,12 @@ test("그룹 멤버 학생의 과제 내기는 \"받는 학생\"으로 그룹 �
   await act(async () => { radio("화요일반 전체 (2명)").click(); });
   await settle();
   assert.equal(radio("화요일반 전체 (2명)").getAttribute("aria-checked"), "true");
-  assert.equal((browser.document.getElementById("task-new-also-s-2") as unknown as HTMLInputElement).checked, true);
-  assert.equal((browser.document.getElementById("task-new-also-s-3") as unknown as HTMLInputElement).checked, false);
+  assert.equal(taskInput("alsoStudentId", "s-2").checked, true);
+  assert.equal(taskInput("alsoStudentId", "s-3").checked, false);
   assert.match(browser.document.body.textContent ?? "", /김학생 · 이학생에게 각각 들어갑니다/u);
   assert.ok(browser.document.body.textContent?.includes("받는 학생 · 화요일반 (2명)"));
-  await fill("task-new-title", "8마디 전환");
-  await fill("task-new-due-date", "2026-12-01");
+  await fill("title", "8마디 전환");
+  await fill("dueDate", "2026-12-01");
   await press("2명에게 과제 내기");
   await settle();
   assert.deepEqual(sent, [["s-2"]]);
@@ -266,14 +288,14 @@ test("과제 내기는 마감 날짜를 정하거나 \"마감 없음\"을 골라
   context.after(() => { createTask = async () => ({}); });
   await render(context, <AssignmentTaskForm actorId="admin-nodue" studentId="s-1" onDone={() => {}} onCancel={() => {}} />);
   await settle();
-  await fill("task-new-title", "자유 연습");
-  const dueDate = () => browser.document.getElementById("task-new-due-date") as unknown as HTMLInputElement;
+  await fill("title", "자유 연습");
+  const dueDate = () => taskInput("dueDate");
   assert.equal(dueDate().required, true, "마감 없음을 고르지 않으면 날짜가 필요하다");
-  await act(async () => { (browser.document.getElementById("task-new-no-due") as unknown as HTMLInputElement).click(); });
+  await act(async () => { taskInput("noDue").click(); });
   await settle();
   assert.equal(dueDate().disabled, true);
   assert.equal(dueDate().required, false);
-  assert.equal((browser.document.getElementById("task-new-due-time") as unknown as HTMLInputElement).disabled, true);
+  assert.equal(taskInput("dueTime").disabled, true);
   await press("과제 내기");
   await settle();
   assert.deepEqual(sent, [{ noDue: "1", dueDate: null, dueTime: null }]);
@@ -294,11 +316,11 @@ test("정기 과제의 \"마감 없음\"은 마감 시각 칸을 비우고 비�
   const weekdays = [...browser.document.querySelectorAll('input[name="weekdays"]')];
   assert.deepEqual(weekdays.map((day) => day.getAttribute("value")), ["1", "2", "3", "4", "5", "6", "0"]);
   assert.ok(weekdays[0]?.parentElement?.parentElement?.classList.contains("@min-[344px]:flex"));
-  await fill("recurrence-new-title", "매일 기록");
+  await fill("title", "매일 기록");
   await act(async () => { (browser.document.querySelector('input[name="weekdays"][value="1"]') as unknown as HTMLInputElement).click(); });
-  await act(async () => { (browser.document.getElementById("recurrence-new-no-due") as unknown as HTMLInputElement).click(); });
+  await act(async () => { taskInput("noDue").click(); });
   await settle();
-  const dueTime = browser.document.getElementById("recurrence-new-due-time") as unknown as HTMLInputElement;
+  const dueTime = taskInput("dueTime");
   assert.equal(dueTime.disabled, true);
   assert.equal(dueTime.value, "");
   assert.match(browser.document.body.textContent ?? "", /마감 없이 열려 있습니다/u);
@@ -329,7 +351,7 @@ test("과제 고치기는 고치던 내용을 이 기기에 보관해 다시 열
   );
   const root = await render(context, form(3, "킥 정리"));
   await settle();
-  await fill("task-edit-t-1-title", "킥 정리 고침");
+  await fill("title", "킥 정리 고침");
   await settle();
 
   // 저장하지 않고 화면을 떠났다가 다시 연다(새로고침·앱 안 이동).
@@ -345,10 +367,10 @@ test("과제 고치기는 고치던 내용을 이 기기에 보관해 다시 열
     "되살린 뒤 '복원했습니다' 안내가 남는다",
   );
   // 되살린 뒤 고치면 다시 보관한다.
-  await fill("task-edit-t-1-title", "킥 정리 고침 2");
+  await fill("title", "킥 정리 고침 2");
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 700)); });
   assert.match(browser.localStorage.getItem(createDocumentDraftKey("assignment-feedback", "admin-edit", "assignment-task-edit:t-1")) ?? "", /킥 정리 고침 2/u, "되살린 뒤 고친 내용도 보관된다");
-  await fill("task-edit-t-1-title", "킥 정리 고침");
+  await fill("title", "킥 정리 고침");
   await settle();
   await press("저장");
   assert.deepEqual(sent, [{ version: "3", title: "킥 정리 고침" }]);
@@ -363,7 +385,7 @@ test("과제 고치기는 고치던 내용을 이 기기에 보관해 다시 열
   assert.equal(recoveryNotice(), null, "닫혔다 다시 연 뒤 저장해도 앞 단계 내용이 복구본으로 남지 않는다");
 
   // 고치던 중 다른 곳에서 과제가 바뀌면(version 4 → 5) 고치던 내용은 되살리되 저장은 막는다.
-  await fill("task-edit-t-1-title", "이 기기에서 고치던 제목");
+  await fill("title", "이 기기에서 고치던 제목");
   await settle();
   await act(async () => root.render(<></>));
   await settle();
@@ -419,7 +441,7 @@ test("정기 과제 고치기도 고치던 내용을 이 기기에 보관해 되
   );
   const root = await render(context, form(2, "주간 믹스"));
   await settle();
-  await fill("recurrence-edit-r-1-title", "주간 믹스 고침");
+  await fill("title", "주간 믹스 고침");
   await settle();
   await act(async () => root.render(<></>));
   await settle();

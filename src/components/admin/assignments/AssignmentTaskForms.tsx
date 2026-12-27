@@ -12,7 +12,7 @@
  */
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { FIELD_SURFACE_CLASS, Input } from "@/components/ui/input";
@@ -451,7 +451,7 @@ export function AssignmentTaskForm({
       onDone();
     },
   );
-  const idPrefix = task ? `task-edit-${task.id}` : "task-new";
+  const idPrefix = useId();
   const cancel = () => {
     draft.clear({ reason: "discard" });
     onCancel();
@@ -623,7 +623,7 @@ export function AssignmentRecurrenceForm({
     draft.clear({ reason: "discard" });
     onCancel();
   };
-  const idPrefix = recurrence ? `recurrence-edit-${recurrence.id}` : "recurrence-new";
+  const idPrefix = useId();
   // React는 controlled input·textarea의 기본값만 value에 맞추고 select option의 selected 속성(defaultSelected)은
   // 맞추지 않아, form action 뒤 form.reset()이 반복 주기를 첫 option으로 되돌린다. 고른 값을 기본 선택으로 맞춰 둔다.
   useEffect(() => {
