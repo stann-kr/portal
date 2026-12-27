@@ -4,7 +4,7 @@ import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as encoding from "lib0/encoding";
-import { COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "../protocol";
+import { COLLAB_CLOSE_TOO_LARGE, COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "../protocol";
 import { CollabProvider } from "./provider";
 
 /** 메시지 순서를 테스트가 직접 정하는 가짜 소켓. */
@@ -289,6 +289,19 @@ test("화면을 닫으면 묶어 둔 마지막 입력을 보내고, 큰 입력�
   provider.destroy();
   destroyed = true;
   assert.equal(syncMessages(socket).length, 1, "닫기 전에 보낸다");
+
+  const retry = makeProvider(0);
+  t.after(() => retry.provider.destroy());
+  const first = await connected(retry.provider, 0);
+  retry.doc.getText("t").insert(0, "큰 오프라인 입력");
+  retry.provider.flushOutgoing();
+  first.onclose?.({ code: COLLAB_CLOSE_TOO_LARGE });
+  retry.provider.reconnect();
+  const next = await connected(retry.provider, 0);
+  next.deliver(sync("step2", remoteUpdate("서버 내용")));
+  next.onclose?.({ code: COLLAB_CLOSE_TOO_LARGE });
+  assert.equal(retry.provider.status, "too-large", "서버 내용만 받고 내 입력의 승인은 못 받은 경우 재연결을 멈춘다");
+  assert.equal(retry.provider.hasUnsentChanges(), true);
 });
 
 test("관리자가 편집을 다시 열어 refresh가 오면 새 토큰(쓰기)으로 다시 붙는다", async (t) => {

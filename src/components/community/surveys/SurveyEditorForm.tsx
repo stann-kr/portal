@@ -136,6 +136,9 @@ export function SurveyEditorForm({ actorId, survey }: {
   const snapshot = { ...values, ...(survey ? { baseVersion } : { operationId }) };
   const signature = JSON.stringify({ ...snapshot, questions: values.questions.map(withoutKey) });
   const initialSignature = useRef(JSON.stringify({ ...initial, ...(survey ? { baseVersion: survey.version } : {}), questions: initial.questions.map(withoutKey) }));
+  // 만들기: 작성 정보(operationId)를 뺀 내용이 처음 빈 양식 그대로인지 비교한다(선택지·필수·종류만 바꿔도 쓴 것으로 본다).
+  const content = JSON.stringify({ ...values, questions: values.questions.map(withoutKey) });
+  const initialContent = useRef(content);
   const lastSignature = useRef(signature);
   const snapshotRef = useRef(snapshot);
   useEffect(() => { snapshotRef.current = snapshot; });
@@ -150,10 +153,10 @@ export function SurveyEditorForm({ actorId, survey }: {
     lastSignature.current = signature;
     const untouched = survey
       ? signature === initialSignature.current
-      : !values.title && !values.description && !values.closesAt && values.questions.length === 1 && !values.questions[0]!.prompt;
+      : content === initialContent.current;
     if (untouched) clear({ reason: "empty" });
     else save(snapshotRef.current);
-  }, [clear, loaded, restoreCount, save, signature, survey, values]);
+  }, [clear, content, loaded, restoreCount, save, signature, survey]);
 
   const update = (next: Partial<Values>) => setValues((current) => ({ ...current, ...next }));
   const updateQuestion = (key: string, next: Partial<DraftQuestion>) =>

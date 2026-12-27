@@ -157,6 +157,7 @@ mock.module("@/lib/actions/assignment-review", { namedExports: {
   setAssignmentReviewed: (...args: Parameters<typeof portalMocks.markReviewed>) => portalMocks.markReviewed(...args),
 } });
 mock.module("@/lib/actions/comments", { namedExports: {
+  updateComment: (...args: Parameters<typeof portalMocks.editComment>) => portalMocks.editComment(...args),
   createComment: (...args: Parameters<typeof portalMocks.saveComment>) => portalMocks.saveComment(...args),
   deleteComment: (...args: Parameters<typeof portalMocks.removeComment>) => portalMocks.removeComment(...args),
   getCommentsByPost: async () => [],
@@ -198,6 +199,7 @@ mock.module("@/lib/actions/calendarEvents", { namedExports: {
 mock.module("@/lib/actions/lessons", { namedExports: {
   createLesson: (...args: Parameters<typeof portalMocks.saveLesson>) => portalMocks.saveLesson(...args),
   rescheduleLesson: (...args: Parameters<typeof portalMocks.moveLesson>) => portalMocks.moveLesson(...args),
+  getLessonDeletion: (...args: Parameters<typeof portalMocks.lessonDeletion>) => portalMocks.lessonDeletion(...args),
   deleteLesson: (...args: Parameters<typeof portalMocks.removeLesson>) => portalMocks.removeLesson(...args),
   moveLesson: async () => ({ error: "테스트에서는 옮기지 않습니다." }),
 } });
@@ -266,6 +268,8 @@ mock.module("@/lib/actions/calendarSync", { namedExports: {
   syncCalendarMappingNow: async () => ({ success: "동기화를 마쳤습니다." }),
 } });
 mock.module("@/lib/actions/unifiedItems", { namedExports: {
+  getMyCalendarPage: (...args: Parameters<typeof portalMocks.myCalendarPage>) => portalMocks.myCalendarPage(...args),
+  getWorkScheduleForStudent: (id: string) => portalMocks.loadStudentCalendarWindow(id),
   getUnifiedItemsForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendar>) => portalMocks.loadStudentCalendar(...args),
   getUnifiedItemsForAllStudents: (...args: Parameters<typeof portalMocks.loadAllStudentsCalendar>) => portalMocks.loadAllStudentsCalendar(...args),
   getUnifiedItemsWindowForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendarWindow>) => portalMocks.loadStudentCalendarWindow(...args),
@@ -307,10 +311,9 @@ type RecordedDailyListProps = {
 mock.module("@/components/student-portal/DailyListView", { namedExports: {
   DailyListView: (props: RecordedDailyListProps) => { portalMocks.lastDailyListProps = props; return null; },
 } });
-// 상세 패널은 노트 상세 코드를 한가할 때 미리 받는다(`preloadUnifiedNoteDetail`). 편집기를 불러오지 않게 빈 loader로 둔다.
-mock.module("@/components/student-portal/UnifiedItemDetail", { namedExports: {
-  UnifiedItemDetail: () => null,
-  preloadUnifiedNoteDetail: async () => undefined,
+// 일정 상세의 실제 편집·선택 갱신은 실행하고 미리 읽는 노트 편집기만 제외한다.
+mock.module("@/components/student-portal/UnifiedNoteDetail", { namedExports: {
+  UnifiedNoteDetail: () => null,
 } });
 // 업무함은 받은 props만 기록한다(늦게 온 다음 레슨·수업 노트 링크를 합치는지 확인용).
 type RecordedWorkQueueProps = { students?: { id: string; nextLessonDate: Date | null }[]; onOpenSchedule?: () => void; weekAside?: React.ReactNode };
@@ -327,6 +330,7 @@ for (const [folder, name] of [
 // it already owns, keeping its original test bodies and reset callbacks intact.
 export const portalMocks: {
   saveComment: typeof import("@/lib/actions/comments").createComment;
+  editComment: typeof import("@/lib/actions/comments").updateComment;
   removeComment: typeof import("@/lib/actions/comments").deleteComment;
   trashPost: typeof import("@/lib/actions/posts").deletePost;
   requestUpload: typeof import("@/lib/actions/upload").requestMediaUpload;
@@ -350,6 +354,7 @@ export const portalMocks: {
   removeEvent: typeof import("@/lib/actions/calendarEvents").deleteCalendarEvent;
   saveLesson: typeof import("@/lib/actions/lessons").createLesson;
   moveLesson: typeof import("@/lib/actions/lessons").rescheduleLesson;
+  lessonDeletion: typeof import("@/lib/actions/lessons").getLessonDeletion;
   removeLesson: typeof import("@/lib/actions/lessons").deleteLesson;
   saveTrack: typeof import("@/lib/actions/digging").createDiggingTrack;
   fetchMetadata: typeof import("@/lib/actions/digging").fetchLinkMeta;
@@ -373,6 +378,7 @@ export const portalMocks: {
   guideAccessActions: typeof guideAccessDefaults;
   connectCalendar: typeof import("@/lib/actions/externalCalendars").connectExternalCalendar;
   saveInstructorMemoMock: SaveInstructorMemoAction;
+  myCalendarPage: typeof import("@/lib/actions/unifiedItems").getMyCalendarPage;
   loadStudentCalendar: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsForStudent;
   loadStudentCalendarWindow: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsWindowForStudent;
   loadAllStudentsCalendar: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsForAllStudents;
@@ -387,6 +393,7 @@ export const portalMocks: {
   lastWorkQueueProps: RecordedWorkQueueProps | null;
 } = {
   saveComment: async () => ({}),
+  editComment: async () => ({ success: true, contentHtml: "" }),
   removeComment: async () => ({ success: true }),
   trashPost: async () => ({ success: true }),
   requestUpload: async () => ({ success: false, error: "업로드 테스트 미설정" }),
@@ -410,6 +417,7 @@ export const portalMocks: {
   removeEvent: async () => {},
   saveLesson: async () => ({}),
   moveLesson: async () => ({}),
+  lessonDeletion: async (lessonId, studentId, scheduledAt) => ({ scheduledAt, targets: [{ lessonId, studentId }], names: ["민지"] }),
   removeLesson: async () => {},
   saveTrack: async (input) => ({ id: "track", createdAt: new Date(), linkUrl: input.linkUrl ?? null, values: input.values }),
   fetchMetadata: async () => ({}),
@@ -436,6 +444,7 @@ export const portalMocks: {
     ok: true,
     memo: { memoId: "memo-1", contentHtml: input.contentHtml, version: input.baseVersion + 1, updatedAt: new Date() },
   }),
+  myCalendarPage: async () => ({ items: [], truncated: false }),
   loadStudentCalendar: async () => [],
   loadStudentCalendarWindow: async () => ({
     items: [], start: "2025-11-14T00:00:00.000Z", end: "2027-11-14T23:59:59.999Z", truncated: true,

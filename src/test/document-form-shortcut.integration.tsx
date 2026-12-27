@@ -59,10 +59,12 @@ function setCollabFragmentText(doc: Y.Doc, text: string): void {
   });
 }
 
+let activeEditDoc: Y.Doc | undefined;
 function MockCollabEditor({ collaboration, ariaLabel = "문서 내용", disabled = false, footer }: MockEditorProps & { collaboration: { doc: Y.Doc } }) {
   const { doc } = collaboration;
   const [value, setValue] = React.useState(() => collabFragmentText(doc));
   React.useEffect(() => {
+    activeEditDoc = doc;
     const sync = () => setValue(collabFragmentText(doc));
     doc.on("update", sync);
     return () => doc.off("update", sync);
@@ -164,6 +166,7 @@ let readNoteRecord: typeof import("@/lib/actions/privateNotes").getPrivateNoteIn
 let savePanelNote: typeof import("@/lib/actions/privateNotes").updatePrivateNote = async () => ({});
 let restorePost: typeof import("@/lib/actions/posts").restorePostRevision = async () => ({ success: true });
 let changePostLifecycle: typeof import("@/lib/actions/posts").restorePost = async () => ({ success: true, purged: false });
+let editReply: typeof import("@/lib/actions/qna").editQnaReply = async () => ({ ok: false, error: "미설정" });
 let saveQnaReply: typeof import("@/lib/actions/qna").createQnaReply = async () => ({});
 let saveQnaThread: typeof import("@/lib/actions/qna").createQnaThread = async () => ({});
 let saveQnaInline: typeof import("@/lib/actions/qna").createQnaThreadInline = async () => ({});
@@ -272,6 +275,8 @@ mock.module("next/navigation", {
 });
 mock.module("@/lib/actions/posts", {
   namedExports: {
+    getTrashedPosts: async () => [{ id: "trashed-post", title: "보관된 글", version: 1, authorId: "student-1",
+      deletedAt: new Date(), purgeEligibleAt: new Date(Date.now() + 86400000), restoreLocked: false }],
     restorePostRevision: (...args: Parameters<typeof restorePost>) => restorePost(...args),
     restorePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
     purgePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
@@ -298,6 +303,7 @@ mock.module("@/lib/actions/qna", {
       };
     },
     getTrashedQnaThreads: async () => qnaTrashPageData,
+    editQnaReply: (...args: Parameters<typeof editReply>) => editReply(...args),
     createQnaReply: async (...args: Parameters<typeof saveQnaReply>) => {
       actionCalls.qnaReply += 1;
       return saveQnaReply(...args);
@@ -788,6 +794,14 @@ test("Q&A 휴지통은 전달받은 검색·상태 문맥을 상세 왕복과 �
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), parent);
   await harness.rerender(await page("https://outside.example"));
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), "/dashboard/qna");
+  const { default: CommunityTrashPage } = await import("@/app/(app)/community/trash/page");
+  const channel = "/community?boardType=GENERAL&category=practice";
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: channel }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), channel);
+  const post = new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/community/trashed-post"]')!.href, "https://portal.test");
+  assert.equal(new URL(post.searchParams.get("returnTo")!, "https://portal.test").searchParams.get("returnTo"), channel);
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: "//outside.example" }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), "/community");
 });
 
 test("학생 Q&A 휴지통은 Stann이 지운 질문에 표시를 붙이고 복원 버튼을 빼 둔다", { concurrency: false }, async (context) => {
@@ -1023,6 +1037,8 @@ test("게시물 휴지통 화면을 연 채 보관 기간이 지나면 영구 �
   assert.deepEqual(labels(), ["게시물 복원"]);
   await harness.rerender(screen(true));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+  // 타이머가 기한보다 조금 일찍 깨면 남은 시간만큼 다시 기다린다. 그 갱신은 앞 act가 끝난 뒤에 예약된다.
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
   assert.deepEqual(labels(), ["영구 삭제"]);
 });
 
@@ -1431,13 +1447,15 @@ test("캘린더 패널에서 Stann이 만든 내 노트도 학생이 바로 고�
 test("노트 저장 실패가 폼 밖으로 옮긴 포커스를 가로채지 않는다", { concurrency: false }, async (context) => {
   let rejectSave!: (reason: Error) => void;
   const action = () => new Promise<never>((_resolve, reject) => { rejectSave = reject; });
-  const harness = await renderForm(context, <NoteFullForm action={action} actorId="note-focus" studentId="note-focus" returnTo="/dashboard/student/notes" />);
+  const harness = await renderForm(context, <NoteFullForm action={action} group={{ id: "class", name: "수업", members: [] }} defaultLocation="group" actorId="note-focus" studentId="note-focus" returnTo="/dashboard/student/notes" />);
   await writeCollabBody(harness, "보존할 본문");
   const title = harness.container.querySelector<HTMLTextAreaElement>('textarea[name="title"]')!;
   await act(async () => typeInto(harness, title, "원문"));
   const submit = submitControl(harness.container);
   await act(async () => { submit.focus(); submit.click(); });
   await waitForCondition(() => typeof rejectSave === "function", "자동 저장이 시작돼야 합니다.");
+  const location = harness.container.querySelector<HTMLInputElement>('input[name="note-location"][value="personal"]');
+  assert.ok(location?.disabled, "첫 생성 응답 전에는 저장 위치를 바꿀 수 없다");
   const elsewhere = harness.browserWindow.document.createElement("button");
   elsewhere.textContent = "다른 작업";
   harness.browserWindow.document.body.append(elsewhere);
@@ -1987,7 +2005,40 @@ test("링크 게시물 수정에서 제목을 비우고 링크 칸에서 Enter�
   assert.equal(enterWithTitle.defaultPrevented, false);
 });
 
-test("링크 게시물 저장이 충돌하면 선택창 없이 최신 version 기준으로 내 링크를 한 번 더 저장한다", { concurrency: false }, async (context) => {
+test("답글 고치기 성공 응답은 그사이 다른 기기에서 더 쓴 본문을 보존한다", { concurrency: false }, async (context) => {
+  const { QnaReplyEditForm } = await import("@/components/qna/QnaReplyEditForm");
+  const previous = editReply;
+  context.after(() => { editReply = previous; });
+  editReply = async (_, { contentHtml }) => {
+    setCollabFragmentText(activeEditDoc!, "첫 문장과 둘째 문장");
+    return { ok: true, contentHtml, editedAt: new Date() };
+  };
+  const harness = await renderForm(context, <QnaReplyEditForm actorId="edit-author" label="내 질문"
+    reply={{ id: "edit-reply", contentHtml: "<p>처음</p>" }} onClose={() => undefined} />);
+  await writeCollabBody(harness, "첫 문장");
+  await act(async () => submitControl(harness.container).click());
+  assert.equal(collabFragmentText(activeEditDoc!), "첫 문장과 둘째 문장");
+  assert.match(String(activeEditDoc!.getMap("meta").get("baseHtml")), /첫 문장/u);
+});
+
+test("다른 기기가 먼저 게시한 새 문장을 오래된 제출본으로 자동 덮어쓰지 않는다", { concurrency: false }, async (context) => {
+  const post = { id: "post-race", title: "제목", contentHtml: "<p>기준</p>", version: 1 };
+  const requests: string[] = [];
+  savePostEdit = async (_, __, data) => {
+    requests.push(String(data.get("contentHtml")));
+    setCollabFragmentText(activeEditDoc!, "두 문장");
+    return { conflictKind: "VERSION_CONFLICT", conflictPost: { ...post, contentHtml: "<p>두 문장</p>", version: 2 } };
+  };
+  context.after(() => { savePostEdit = async () => ({}); });
+  const harness = await renderForm(context, <PostEditForm actorId="post-race-actor" post={post}
+    onCancel={() => undefined} onSaved={() => assert.fail("충돌")} />);
+  await writeCollabBody(harness, "한 문장");
+  await act(async () => submitControl(harness.container).click());
+  assert.equal(requests.length, 1);
+  assert.equal(collabFragmentText(activeEditDoc!), "두 문장");
+});
+
+test("링크 게시물의 게시본이 바뀌면 확인한 뒤 선택창 없이 최신 version 기준으로 내 링크를 한 번 더 저장한다", { concurrency: false }, async (context) => {
   const post = { id: "post-mixset-link-conflict", title: "기준 제목", contentHtml: "<p>기준 본문</p>", version: 1 };
   const latest = { ...post, title: "다른 화면 제목", contentHtml: "<p>다른 화면 본문</p>", version: 2, mediaUrl: "https://soundcloud.com/stann/latest-set" };
   const requests: Record<string, FormDataEntryValue>[] = [];
@@ -2008,12 +2059,26 @@ test("링크 게시물 저장이 충돌하면 선택창 없이 최신 version �
   await typeIntoInput(harness, container.querySelector<HTMLInputElement>(MIXSET_LINK_SELECTOR)!, "https://soundcloud.com/stann/my-set");
   await waitForCondition(() => !submitControl(container).disabled, "저장 버튼이 켜져야 합니다.");
   await act(async () => submitControl(container).click());
+  assert.equal(requests.length, 1, "작업본을 확인할 때까지 충돌한 요청을 자동으로 다시 보내지 않는다.");
+  assert.match(container.textContent ?? "", /작업본을 확인/u);
+  await act(async () => submitControl(container).click());
   await waitForCondition(() => saved === 1, "충돌 뒤 한 번 더 저장해 끝낸다.");
   assert.equal(requests.length, 2);
   assert.equal(requests[0]!.baseRevision, "1");
   assert.equal(requests[1]!.baseRevision, "2", "서버 최신 version을 기준으로 다시 저장한다.");
   assert.equal(requests[1]!.mixsetLinkUrl, "https://soundcloud.com/stann/my-set", "내 링크를 그대로 보낸다.");
   assert.doesNotMatch(container.textContent ?? "", /서버 최신본 사용|현재 초안으로 계속|더 최신 서버|계정 초안/u);
+
+  // 편집 대상이 그대로인 변경은 기존 자동 재시도를 유지한다.
+  savePostEdit = async (_id, _previous, data) => {
+    requests.push(Object.fromEntries(data));
+    return requests.length === 3
+      ? { conflictKind: "VERSION_CONFLICT", conflictPost: { ...latest, version: 4, mediaUrl: "https://soundcloud.com/stann/my-set" } }
+      : { success: true, post: { ...latest, version: 5 } };
+  };
+  await act(async () => submitControl(container).click());
+  await waitForCondition(() => saved === 2, "게시 대상이 같을 때는 자동으로 한 번 더 저장한다.");
+  assert.deepEqual(requests.slice(2).map((data) => data.baseRevision), ["3", "4"]);
 });
 
 test("비공개 메모의 Alt+N/F/M은 포커스를 지키고 접힌 메모의 시점은 공유 노트에 넣지 않는다", { concurrency: false }, async (context) => {
@@ -2099,6 +2164,44 @@ test("같은 메모는 편집기 하나를 유지하고 beforeunload와 소유�
   await type("<p>편집기 인계 직전 입력</p>");
   await harness.rerender(view(false));
   assert.equal(second!.querySelector("textarea")?.value, "<p>편집기 인계 직전 입력</p>");
+});
+
+test("메모 충돌에서 다른 기기를 택해도 이 기기의 글을 다시 열어 복원할 수 있다", async (context) => {
+  const { InstructorMemoEditor } = await import("@/components/lesson/InstructorMemoEditor");
+  const previous = saveMemo;
+  context.after(() => { saveMemo = previous; });
+  const conflict = { ...emptyMemo, contentHtml: "<p>다른 기기</p>", version: 1 };
+  saveMemo = async () => ({ ok: false, error: "충돌", conflict });
+  const controlRef = React.createRef<import("@/components/lesson/InstructorMemoEditor").MemoEditorControl>();
+  const view = (initial: typeof conflict) => <InstructorMemoEditor scope={{ kind: "student", studentId: "student" }}
+    initial={initial} actorId="memo-recovery" label="메모" placeholder="" controlRef={controlRef} />;
+  const harness = await renderForm(context, view(emptyMemo));
+  const field = () => harness.container.querySelector("textarea")!;
+  await act(async () => typeInto(harness, field(), "<p>이 기기 원문</p>"));
+  await act(async () => { await controlRef.current!.save(); });
+  const storage = harness.browserWindow.localStorage;
+  const put = storage.setItem;
+  Object.defineProperty(storage, "setItem", { configurable: true, value: () => { throw new Error("quota"); } });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, "<p>이 기기 원문</p>", "기기 보관이 실패하면 화면을 교체하지 않는다");
+  Object.defineProperty(storage, "setItem", { configurable: true, value: put });
+  await confirmAction(harness, "다른 기기 내용 불러오기");
+  assert.equal(field().value, conflict.contentHtml);
+  await harness.rerender(<></>);
+  await harness.rerender(view(conflict));
+  assert.match(harness.container.textContent ?? "", /이 기기 원문/u);
+  await confirmAction(harness, "복원");
+  await confirmAction(harness, "이 기기 메모로 바꾸기");
+  assert.equal(field().value, "<p>이 기기 원문</p>");
+  await act(async () => { await controlRef.current!.save(); });
+  await confirmAction(harness, "지금 화면 내용 남기기");
+  const writes: Parameters<typeof saveMemo>[1][] = [];
+  saveMemo = async (_scope, input) => {
+    writes.push(input);
+    return { ok: true, memo: { ...conflict, version: 2, contentHtml: input.contentHtml } };
+  };
+  await act(async () => { await controlRef.current!.save(); });
+  assert.deepEqual(writes, [{ contentHtml: "<p>이 기기 원문</p>", baseVersion: 1, forceNewRevision: true }]);
 });
 
 test("날짜 메모 저장 키는 해당 편집기에서만 처리하고 IME 조합과 Esc를 가로채지 않는다", { concurrency: false }, async (context) => {

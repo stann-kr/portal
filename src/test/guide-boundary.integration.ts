@@ -115,7 +115,7 @@ test("가이드 쓰기는 관리자만, 읽기는 로그인한 사용자만 할 
   assert.equal((await guideActions.getGuidePage("guide-1"))?.title, "장비 소개");
   await assert.rejects(guideActions.createGuidePage({}, form({ operationId: operationId(), title: "학생 페이지", contentHtml: "<p>x</p>" })), /Admin only/);
   await assert.rejects(guideActions.updateGuidePage("guide-1", {}, form({ baseRevision: 1, title: "변조", contentHtml: "<p>x</p>" })), /Admin only/);
-  await assert.rejects(guideActions.reorderGuidePages(["guide-2", "guide-1"]), /Admin only/);
+  await assert.rejects(guideActions.reorderGuidePages(["guide-1", "guide-2"], ["guide-2", "guide-1"]), /Admin only/);
   await assert.rejects(guideActions.deleteGuidePage("guide-1", 1), /Admin only/);
   const pages = await db.select().from(guidePages);
   assert.deepEqual(pages.map((page) => [page.id, page.title, page.version, page.sortOrder]).sort(), [
@@ -131,9 +131,15 @@ test("가이드 쓰기는 관리자만, 읽기는 로그인한 사용자만 할 
   assert.doesNotMatch(createdPage?.contentHtml ?? "", /onclick|script/u);
   assert.equal(guideContent.listGuideBlockIds(createdPage?.contentHtml ?? "").length, 1);
 
-  assert.deepEqual(await guideActions.reorderGuidePages(["guide-2", created.pageId!, "guide-1"]), { ok: true });
+  const base = ["guide-1", "guide-2", created.pageId!];
+  const sorted = ["guide-2", created.pageId!, "guide-1"];
+  assert.deepEqual(await guideActions.reorderGuidePages(base, sorted), { ok: true });
   assert.deepEqual((await guideActions.getGuidePages()).map((page) => page.id), ["guide-2", created.pageId!, "guide-1"]);
-  const stale = await guideActions.reorderGuidePages(["guide-1", "guide-2"]);
+  const conflict = await guideActions.reorderGuidePages(base, ["guide-1", created.pageId!, "guide-2"]);
+  assert.equal(conflict.ok, false);
+  assert.deepEqual(conflict.pages?.map((page) => page.id), sorted);
+  assert.deepEqual((await guideActions.getGuidePages()).map((page) => page.id), sorted);
+  const stale = await guideActions.reorderGuidePages(["guide-1", "guide-2"], ["guide-1", "guide-2"]);
   assert.equal(stale.ok, false);
 });
 

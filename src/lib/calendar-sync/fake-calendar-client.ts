@@ -29,6 +29,8 @@ export class FakeCalendar implements CalendarProviderClient {
   failAll: Error | null = null;
   /** 테스트용: create가 원격 상태를 바꾸기 직전에 기다릴 promise(동시 실행 재현). */
   beforeCreate: (() => Promise<void>) | null = null;
+  /** 읽은 직후 다른 사용자가 원격을 변경하는 경합. */
+  beforeNextUpdate: (() => void) | null = null;
 
   private touch(id: string): void {
     this.seq += 1;
@@ -145,11 +147,20 @@ export class FakeCalendar implements CalendarProviderClient {
 
   async update(calendarId: string, remoteId: string, input: RemoteEventInput, ifMatchEtag: string): Promise<WriteResult> {
     this.guard("update");
+    const beforeUpdate = this.beforeNextUpdate;
+    this.beforeNextUpdate = null;
+    beforeUpdate?.();
     const current = this.events.get(remoteId);
     if (!current) throw new CalendarNotFoundError("missing", { status: 404 });
     if (ifMatchEtag !== "*" && current.etag !== ifMatchEtag) throw new CalendarConflictError("conflict", { status: 412 });
     const etag = this.newEtag();
-    this.events.set(remoteId, this.toEvent(remoteId, etag, input));
+    const next = this.toEvent(remoteId, etag, input);
+    if (input.changed) {
+      for (const key of ["title", "description"] as const) if (!input.changed[key]) next[key] = current[key];
+      for (const key of ["start", "end"] as const) if (!input.changed[key]) next[key] = current[key];
+      if (!input.changed.start) next.allDay = current.allDay;
+    }
+    this.events.set(remoteId, next);
     this.touch(remoteId);
     return { remoteId, etag };
   }

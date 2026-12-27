@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { markMyHomeArrivalSeen, unmarkMyHomeArrivalSeen } from "@/lib/actions/studentHome";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { KEY_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
@@ -54,7 +55,7 @@ const ARRIVAL_SEEN_KEY_CLASS = cn(
 /**
  * 오늘 할 것: 유형 점 · 제목 · 상태와 날짜. 낼 과제는 과제 화면, 도착한 것은 그 피드백·답변 자리로 연결한다.
  * 도착한 것은 열거나 "확인"을 누르면 확인으로 남기고(student_home_arrival_reads) 목록에서 바로 걷는다. 저장은 기다리지 않아
- * 열기 이동을 막지 않고, 실패하면 다음 방문 때 다시 보인다. 확인 뒤 새 피드백·답변이 오면 다시 올라온다.
+ * 열기 이동을 막지 않고, 실패하면 해당 줄을 복구하고 다시 읽는다. 확인 뒤 새 피드백·답변이 오면 다시 올라온다.
  * "확인" 키로 걷으면 디깅 트랙 삭제처럼 6초 "되돌리기" 안내를 띄우고 초점을 그 버튼에 둔다. 되돌리면 줄과 그 줄의 "확인" 키로 돌아온다.
  * 마지막 줄을 걷어도 안내가 남도록 빈 목록 문구(empty)도 이 컴포넌트가 그린다.
  */
@@ -73,27 +74,36 @@ export function TodoList({
   onArrivalSeen?: (arrival: StudentHomeArrival) => void;
   onArrivalRestored?: (arrival: StudentHomeArrival) => void;
 }) {
+  const router = useProgressRouter();
   const [toast, setToast] = useState<UndoToastMessage | null>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
-  const acknowledged = useRef(new Map<string, { arrival: StudentHomeArrival; saved: Promise<boolean> }>());
-  const markSeen = (arrival: StudentHomeArrival) => {
+  const acknowledged = useRef<{ key: string; arrival: StudentHomeArrival; saved: Promise<boolean> } | null>(null);
+  const markSeen = async (arrival: StudentHomeArrival, toastKey?: string) => {
     onArrivalSeen?.(arrival);
-    return markMyHomeArrivalSeen(arrival.kind, arrival.id).catch(() => false);
+    const saved = await markMyHomeArrivalSeen(arrival.kind, arrival.id, arrival.arrivedAt).catch(() => false);
+    if (!saved) {
+      onArrivalRestored?.(arrival);
+      setToast((current) => current && current.key !== toastKey ? current : {
+        key: `error-${homeArrivalKey(arrival)}`, message: "확인을 저장하지 못했습니다. 다시 확인해 주세요.", tone: "error",
+      });
+      router.refresh();
+    }
+    return saved;
   };
   const acknowledge = (arrival: StudentHomeArrival) => {
-    const saved = markSeen(arrival);
     const key = `${homeArrivalKey(arrival)}-${Date.now()}`;
-    acknowledged.current.set(key, { arrival, saved });
+    const saved = markSeen(arrival, key);
+    acknowledged.current = { key, arrival, saved };
     setToast({ key, message: `확인했습니다 · ${arrival.title}`, undoLabel: "되돌리기" });
     // 걷은 줄의 키가 사라져 초점이 body로 떨어지지 않게 되돌리기 버튼으로 옮긴다(디깅 삭제와 같다).
     requestAnimationFrame(() => undoRef.current?.focus());
   };
   const undo = () => {
     const current = toast;
-    const entry = current ? acknowledged.current.get(current.key) : undefined;
+    const entry = acknowledged.current;
     setToast(null);
-    if (!current || !entry) return;
-    acknowledged.current.delete(current.key);
+    if (!current || !entry || entry.key !== current.key) return;
+    acknowledged.current = null;
     const { arrival } = entry;
     onArrivalRestored?.(arrival);
     requestAnimationFrame(() => {
@@ -101,12 +111,15 @@ export function TodoList({
     });
     // 확인 저장이 끝난 뒤 지워야 늦게 도착한 저장이 되돌리기를 덮지 않는다.
     void entry.saved
-      .then(() => unmarkMyHomeArrivalSeen(arrival.kind, arrival.id))
-      .then((cleared) => {
+      .then(async (saved) => {
+        if (!saved) return;
+        const cleared = await unmarkMyHomeArrivalSeen(arrival.kind, arrival.id, arrival.arrivedAt);
         if (!cleared) throw new Error("unmark");
+        router.refresh();
       })
       .catch(() => {
         onArrivalSeen?.(arrival);
+        router.refresh();
         setToast({ key: `${current.key}-error`, message: "확인을 되돌리지 못했습니다. 과제·디깅·질문 화면에서 다시 열 수 있습니다.", tone: "error" });
       });
   };
@@ -134,7 +147,7 @@ export function TodoList({
             const { arrival } = entry;
             return (
               // 줄 톤·누름 톤은 li가 진다(판): 그래야 링크 옆 "확인" 키가 줄무늬·hover 줄 위에서 그 판의 키 톤으로 구별된다.
-              <li key={`${arrival.kind}-${arrival.id}`} className={ARRIVAL_ITEM_CLASS}>
+              <li key={homeArrivalKey(arrival)} className={ARRIVAL_ITEM_CLASS}>
                 <Link
                   href={buildHomeArrivalHref(arrival, returnTo)}
                   className={ARRIVAL_LINK_CLASS}

@@ -88,12 +88,18 @@ async function setupDatabase(context: TestContext): Promise<PortalTestDb> {
     { id: "a-ack", studentId: "student-2", taskId: "t-ack", mediaUrl: "https://youtu.be/d", submittedAt: at("2026-11-18T00:00:00.000Z"), reviewedAt: at("2026-11-18T05:00:00.000Z") },
     { id: "a-stale", studentId: "student-1", taskId: "t-stale", mediaUrl: "https://youtu.be/e", submittedAt: at("2026-09-01T00:00:00.000Z"), reviewedAt: at("2026-09-02T00:00:00.000Z") },
   ]);
-  await db.insert(feedbacks).values([{ id: "fb-1", assignmentId: "a-fb", content: "좋아요" }]);
+  await db.insert(feedbacks).values([{ id: "fb-1", assignmentId: "a-fb", content: "좋아요", createdAt: at("2026-11-16T00:00:00Z") }]);
   return db;
 }
 
 test("전체 과제는 수강 중인 학생의 피드백 대기·아직 안 낸 과제·최근 확인한 제출을 순서대로 돌려준다", { concurrency: false }, async (context) => {
-  await setupDatabase(context);
+  const db = await setupDatabase(context);
+  const submittedAt = at("2026-09-15T00:00:00Z");
+  await db.insert(assignments).values([
+    { id: "old-ack", studentId: "student-1", textHtml: "연습", submittedAt, reviewedAt: NOW },
+    { id: "old-fb", studentId: "student-1", textHtml: "기록", submittedAt },
+  ]);
+  await db.insert(feedbacks).values({ id: "fb-old", assignmentId: "old-fb", content: "고쳤어요", createdAt: submittedAt, updatedAt: at("2026-11-19T00:00:00Z") });
   const overview = await actions.getAdminAssignmentsOverview({}, NOW);
 
   assert.deepEqual(overview.students.map((student) => student.id), ["student-1", "student-2"]);
@@ -107,7 +113,7 @@ test("전체 과제는 수강 중인 학생의 피드백 대기·아직 안 낸 
   // 마감 지난 것 → 가까운 마감 → 마감 없음. 제출한 과제와 수강 종료한 학생 과제는 없다.
   assert.deepEqual(overview.open.map((row) => row.id), ["t-overdue", "t-soon", "t-nodue"]);
   // 피드백이 있거나 확인한 제출 중 최근 30일, 최신순.
-  assert.deepEqual(overview.reviewed.map((row) => row.id), ["a-ack", "a-fb"]);
+  assert.deepEqual(overview.reviewed.map((row) => row.id), ["old-ack", "old-fb", "a-ack", "a-fb"]);
 });
 
 test("전체 과제의 학생 필터는 수강 중인 학생만 받고 모르는 값은 전체로 돌아간다", { concurrency: false }, async (context) => {

@@ -30,6 +30,12 @@ test("기본 일정 조회는 2년 window와 bounded 결과 budget을 만든다"
   assert.equal(query.end.toISOString(), "2027-08-13T23:59:59.999Z");
   assert.equal(query.limit, UNIFIED_ITEMS_DEFAULT_LIMIT);
   assert.ok(query.perSourceLimit < query.limit);
+  const today = new Date("2026-08-13T12:34:56.000Z");
+  const daily = Array.from({ length: 366 }, (_, i) => item(String(i), "EVENT", new Date(+today + i * 86_400_000).toISOString()));
+  assert.ok(selectUnifiedItemsWithinQuery(daily, query, { nearest: today }).some((event) => event.id === "0"));
+  const rest = selectUnifiedItemsWithinQuery(daily, query, { offset: query.limit });
+  assert.equal(rest.length, 66);
+  assert.equal(rest.at(-1)?.id, "0");
 });
 
 test("명시 기간·type·limit을 검증하고 date-only end를 날짜 끝으로 해석한다", () => {
@@ -69,6 +75,11 @@ test("최종 결과도 기간·type·개수 계약을 다시 적용한다", () =
     item("latest", "EVENT", "2026-08-11T00:00:00.000Z"),
   ], query);
   assert.deepEqual(selected.map((entry) => entry.id), ["latest"]);
+  const overnight = item("overnight", "EVENT", "2026-07-31T23:00:00Z");
+  assert.deepEqual(selectUnifiedItemsWithinQuery([
+    { ...overnight, id: "ends", endDate: query.start },
+    { ...overnight, endDate: new Date(+query.start + 1000) },
+  ], query).map((entry) => entry.id), ["overnight"]);
 });
 
 test("전체 학생 일정은 보이는 달 앞뒤(KST 앞 달 1일 ~ 두 달 뒤 말일)만 읽고 기간을 124일로 묶는다", () => {

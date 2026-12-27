@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act } from "react";
+import { act, createRef } from "react";
 import { defaultCommunityBoardType } from "@/components/community/default-board";
 import {
   browser, VideoPlayer, type PlaybackController, PostDetailClient, PushNoticeCards, playerStore,
@@ -36,6 +36,38 @@ test("media source and queued or repeated feedback seeks use the HTML media cont
   await act(async () => { video.dispatchEvent(new browser.Event("error")); });
   assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /원본 링크/);
   assert.equal(browser.document.querySelector('a[target="_blank"]')?.getAttribute("href"), url);
+
+  const { RecordingDock } = await import("@/components/lesson/RecordingDock");
+  const note = createRef<HTMLDivElement>();
+  const dock = (offset: number) => <><div ref={note}>
+    <a href={`${url}&t=${offset}`}>수업 링크</a><button data-lesson-seconds="90">시점</button>
+  </div><RecordingDock rootRef={note} /></>;
+  await act(async () => root.render(dock(15)));
+  await press("시점");
+  const first = browser.document.querySelector("video");
+  assert.ok(first);
+  await act(async () => { first.dispatchEvent(new browser.Event("loadedmetadata")); });
+  assert.equal(first.currentTime, 105);
+  await act(async () => root.render(dock(30)));
+  await settle();
+  const replacement = browser.document.querySelector("video");
+  assert.ok(replacement);
+  await act(async () => { replacement.dispatchEvent(new browser.Event("loadedmetadata")); });
+  assert.equal(replacement.currentTime, 0, "시작 위치가 다른 녹음에 이전 요청을 넘기지 않는다");
+  assert.doesNotMatch(browser.document.querySelector('[aria-label="수업 녹음"]')?.textContent ?? "", /부터/u);
+
+  const content = browser.document.createElement("div");
+  content.innerHTML = `<a href="${url}&t=15">녹음</a><span data-lesson-seconds="65">[01:05]</span>`;
+  await act(async () => root.render(<RecordingDock rootRef={{ current: content as unknown as HTMLElement }} />));
+  const expand = browser.document.querySelector('section[aria-label="수업 녹음"] button');
+  assert.ok(expand instanceof browser.HTMLButtonElement);
+  await act(async () => expand.click());
+  const seek = button("01:05부터 재생");
+  const recording = browser.document.querySelector("video")!;
+  await act(async () => { recording.dispatchEvent(new browser.Event("loadedmetadata")); });
+  await act(async () => { seek.focus(); seek.click(); });
+  assert.ok(browser.document.activeElement === seek);
+  assert.equal(recording.currentTime, 80);
 });
 
 test("media players expose the playback position only while ready and release the reader", async (context) => {
@@ -90,6 +122,21 @@ test("SoundCloud queues seconds as widget milliseconds and releases its listener
   assert.equal(pauses, 1);
   await act(async () => ready());
   assert.equal(seeks.length, 2);
+
+  playerStore.resetPlayerForTests();
+  context.after(() => playerStore.resetPlayerForTests());
+  await act(async () => root.render(<PersistentPlayerHost />));
+  await act(async () => playerStore.startTrack({
+    key: "link", kind: "soundcloud", url, title: "합주", subtitle: "학생", href: "/community/link", mediaObjectId: null,
+  }, 42));
+  assert.ok(browser.document.querySelector(".mini-offscreen[inert] iframe"));
+  await act(async () => listeners.get("error")!());
+  assert.equal(playerStore.getPlayerState().playing, false);
+  assert.equal(browser.document.querySelector(".mini-player [role=alert] a")?.getAttribute("href"), url);
+  await press("플레이어 다시 불러오기");
+  await act(async () => listeners.get("ready")!());
+  assert.equal(seeks.at(-1), 42000);
+  assert.equal(browser.document.querySelector(".mini-player [role=alert]"), null);
 });
 
 test("과제의 재생 실패는 지원되는 원본 시점만 열고 재시도 후 실제 READY에서만 내장 재생을 되살린다", async (context) => {
@@ -336,6 +383,28 @@ test("게시물 삭제는 응답 유실 재시도와 복원 후 새 삭제 의�
   assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /먼저 변경되었습니다/u);
 });
 
+test("멘션을 남긴 댓글을 연속 수정하면 두 번째 저장은 직전 저장본을 기준으로 한다", async (context) => {
+  const { CommentEditForm } = await import("@/components/community/CommentEditForm");
+  const previous = portalMocks.editComment;
+  context.after(() => { portalMocks.editComment = previous; });
+  const bases: string[] = [];
+  portalMocks.editComment = async (_id, _post, input) => {
+    bases.push(input.expectedHtml);
+    assert.deepEqual(input.mentionIds, ["other"]);
+    return { success: true, contentHtml: input.content };
+  };
+  const html = (text: string) => `<p><span data-mention-id="other">@학생</span> ${text}</p>`;
+  const form = (text: string) => <CommentEditForm key={text} actorId="author" postId="post"
+    comment={{ id: "edited", contentHtml: html(text) }} label="댓글" onCancel={() => {}} onSaved={() => {}} />;
+  const root = await render(context, form("원문"));
+  for (const text of ["첫 수정", "둘째 수정"]) {
+    await fill(browser.document.querySelector("textarea")!.id, `@학생 ${text}`);
+    await press("저장");
+    await act(async () => root.render(form(text)));
+  }
+  assert.deepEqual(bases, [html("원문"), html("첫 수정")]);
+});
+
 test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에 남기고, 쓴 글을 새 댓글 입력으로 옮기거나 버린다", async (context) => {
   browser.localStorage.clear();
   saveComment = async () => ({ error: "원 댓글이 삭제되어 답글을 달 수 없습니다. 댓글 목록을 새로 확인해 주세요.", replyRootMissing: true });
@@ -386,6 +455,13 @@ test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에
   assert.equal(replyInput()!.value, "저도 갈게요", "쓴 글은 그대로다");
   assert.equal(browser.document.querySelector(`label[for="${replyInput()!.id}"]`)?.textContent, "삭제된 댓글에 쓰던 답글");
 
+  const full = "가".repeat(5000);
+  await fill(mainInput().id, full);
+  await press("새 댓글로 남기기");
+  assert.equal(mainInput().value, full);
+  assert.equal(replyInput()!.value, "저도 갈게요");
+  assert.match(alertText(), /5,000자를 넘습니다/u);
+  await fill(mainInput().id, "");
   await press("새 댓글로 남기기");
   assert.equal(replyInput(), null, "답글 입력은 닫힌다");
   assert.equal(mainInput().value, "저도 갈게요", "쓴 글이 아래 댓글 입력으로 옮겨진다");
@@ -908,6 +984,7 @@ test("믹스셋 링크 줄과 하단 미니 플레이어(YouTube)는 실제 재�
   await settle();
   // metadata가 오면 넘겨받은 위치(resume)로 옮겨 재생한다.
   await fire(miniVideo(), "loadedmetadata");
+  assert.equal(miniVideo()?.getAttribute("data-playing"), "true", "재생 이벤트를 받기 전에 재생을 요청한다");
   await fire(miniVideo(), "play");
   assert.equal(miniVideo()?.getAttribute("data-playing"), "true");
   assert.ok(button("일시정지"));

@@ -19,6 +19,10 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { resolveMobileTopBar } from "@/components/app-shell/navigation";
 import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
+import { Button } from "@/components/ui/button";
+import { getMyCalendarPage } from "@/lib/actions/unifiedItems";
+import { overlapsItemsWindow, resolveUnifiedItemsQuery, type UnifiedItemsWindow } from "@/lib/unified-items-query";
+import { tagStudentGroupLessons } from "@/lib/group-lesson-items";
 import { PortalShell } from "@/components/ui/portal-shell";
 
 // ── 섹션 컴포넌트
@@ -56,6 +60,7 @@ export interface StudentPortalClientProps {
   deepLink?: StudentDeepLink;
   announcements: Post[];
   unifiedItems: UnifiedItem[];
+  calendarTruncated?: boolean;
   curriculumModules: CurriculumModule[];
   assignments: StudentAssignmentSummary[];
   /** 관리자가 낸 받은 과제(정기 과제 회차 포함) */
@@ -73,7 +78,7 @@ export interface StudentPortalClientProps {
   /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(홈 맨 위 카드). */
   mentions?: MentionInboxItem[];
   /** 최근 도착한 피드백(과제·디깅)·답변. 홈 "오늘 할 것"에 섞는다. */
-  homeArrivals?: StudentHomeArrival[];
+  homeArrivals?: StudentHomeArrival[] | null;
   referenceTime: Date;
 }
 
@@ -102,6 +107,7 @@ export function StudentPortalClient({
   deepLink,
   announcements,
   unifiedItems: initialUnifiedItems,
+  calendarTruncated = false,
   curriculumModules,
   assignments,
   assignmentTasks = [],
@@ -119,11 +125,77 @@ export function StudentPortalClient({
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const serverItemKeys = useMemo(() => new Set(initialUnifiedItems.map(getUnifiedItemKey)), [initialUnifiedItems]);
-  const items = useMemo(() => upsertUnifiedItems(
-    upsertUnifiedItems(initialUnifiedItems, createdItems.filter((item) => !serverItemKeys.has(getUnifiedItemKey(item)))),
-    externalItems,
-  ).filter((item) => !removedKeys.has(getUnifiedItemKey(item))), [createdItems, externalItems, initialUnifiedItems, removedKeys, serverItemKeys]);
+  const [externalLimited, setExternalLimited] = useState(false);
+  const [externalFailed, setExternalFailed] = useState(false);
+  const [visible, setVisible] = useState<UnifiedItemsWindow | null>(null);
+  const [result, setResult] = useState<{
+    range: UnifiedItemsWindow; items: UnifiedItem[]; internal: boolean; external: boolean; failed: boolean;
+  } | null>(null);
+  // 기본 범위 밖에서 저장한 항목도 서버가 확인한 뒤에는 다음 갱신의 이동·삭제를 따라야 한다.
+  const confirmedPage = result?.internal ? result.items : null;
+  const serverItemKeys = useMemo(() => new Set([...initialUnifiedItems, ...(confirmedPage ?? [])].map(getUnifiedItemKey)),
+    [initialUnifiedItems, confirmedPage]);
+  const [rangeRevision, setRangeRevision] = useState(0);
+  const showRange = useCallback((start: Date, end: Date) => {
+    setVisible((prev) => prev && +prev.start === +start && +prev.end === +end ? prev : { start, end });
+  }, []);
+  const base = useMemo(() => resolveUnifiedItemsQuery(undefined, referenceTime), [referenceTime]);
+  const outside = visible !== null && (visible.start < base.start || visible.end > base.end);
+  const readInternal = outside || calendarTruncated;
+  const readExternal = outside || externalLimited || externalFailed;
+  const requested = readInternal || readExternal ? visible : null;
+
+  useEffect(() => {
+    if (!requested) return;
+    let cancelled = false;
+    const query = { start: requested.start.toISOString(), end: requested.end.toISOString() };
+    const read = async () => {
+      let moreInternal = readInternal;
+      let moreExternal = readExternal;
+      let merged: UnifiedItem[] = [];
+      let failed = false;
+      for (let page = 0; moreInternal || moreExternal; page++) {
+        const [internal, external] = await Promise.all([
+          moreInternal ? getMyCalendarPage(query.start, query.end, page) : null,
+          moreExternal ? syncAndGetExternalItems({ query, page }) : null,
+        ]);
+        if (cancelled) return;
+        if (internal) merged = upsertUnifiedItems(merged, internal.items);
+        if (external) merged = upsertUnifiedItems(merged, external.items);
+        moreInternal = Boolean(internal?.truncated);
+        moreExternal = Boolean(external?.truncated);
+        failed ||= Boolean(external?.failed);
+        if (page >= 100 && (moreExternal || moreInternal)) {
+          failed = true;
+          break;
+        }
+      }
+      setResult((prev) => {
+        const remaining = failed && prev?.range === requested
+          ? prev.items.filter((item) => item.source.kind !== "PORTAL" || moreInternal)
+          : [];
+        return {
+          range: requested, items: upsertUnifiedItems(remaining, merged),
+          internal: readInternal && !moreInternal, external: readExternal && !failed, failed,
+        };
+      });
+    };
+    void read().catch(() => {
+      if (!cancelled) setResult((prev) => prev?.range === requested ? { ...prev, failed: true }
+        : { range: requested, items: [], internal: false, external: false, failed: true });
+    });
+    return () => { cancelled = true; };
+  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision]);
+
+  const items = useMemo(() => {
+    let list = upsertUnifiedItems(initialUnifiedItems, externalItems);
+    if (result && result.range === requested) {
+      list = list.filter((item) => !(item.source.kind === "PORTAL" ? result.internal : result.external)
+        || !overlapsItemsWindow(item, result.range));
+      list = upsertUnifiedItems(list, tagStudentGroupLessons(result.items, lessonGroup));
+    }
+    return upsertUnifiedItems(list, createdItems).filter((item) => !removedKeys.has(getUnifiedItemKey(item)));
+  }, [createdItems, externalItems, initialUnifiedItems, removedKeys, requested, result, lessonGroup]);
 
   // Retire confirmed additions so a later server deletion cannot resurrect them.
   // 서버 목록이 바뀐 렌더에서 바로 정리한다(이전 서버 목록과 비교).
@@ -144,12 +216,14 @@ export function StudentPortalClient({
 
   const addItem = useCallback((item: UnifiedItem) => {
     setCreatedItems((prev) => upsertUnifiedItem(prev, item));
+    setRangeRevision((value) => value + 1);
   }, []);
 
   const removeItem = useCallback((item: UnifiedItem) => {
     const key = getUnifiedItemKey(item);
     setCreatedItems((prev) => prev.filter((candidate) => getUnifiedItemKey(candidate) !== key));
     setRemovedKeys((prev) => new Set(prev).add(key));
+    setRangeRevision((value) => value + 1);
   }, []);
 
   // 내부 일정은 RSC에서 먼저 표시하고 외부 provider는 hydration 뒤 fail-soft로 병합한다.
@@ -157,7 +231,12 @@ export function StudentPortalClient({
   const [externalConnected, setExternalConnected] = useState(externalCalendarConnection.connected);
   if (externalConnected !== externalCalendarConnection.connected) {
     setExternalConnected(externalCalendarConnection.connected);
-    if (!externalCalendarConnection.connected) setExternalItems([]);
+    if (!externalCalendarConnection.connected) {
+      setExternalItems([]);
+      setExternalFailed(false);
+      setExternalLimited(false);
+      setResult(null);
+    }
   }
 
   // iCal 구독이 없어도 관리자가 Google·iCloud 캘린더를 매핑했을 수 있으므로 항상 부른다(설정이 없으면 바로 끝난다).
@@ -178,9 +257,11 @@ export function StudentPortalClient({
       lastStartedAt = Date.now();
       void syncAndGetExternalItems({}).then((result) => {
         if (cancelled) return;
-        setExternalItems(result.items);
+        setExternalFailed(Boolean(result.failed));
+        setExternalLimited(Boolean(result.truncated));
+        setExternalItems((prev) => result.failed ? upsertUnifiedItems(prev, result.items) : result.items);
         if (result.localChanged) routerRef.current.refresh();
-      }).catch(() => undefined).finally(() => {
+      }).catch(() => { if (!cancelled) setExternalFailed(true); }).finally(() => {
         inFlight = false;
       });
     };
@@ -221,6 +302,7 @@ export function StudentPortalClient({
           {activeSection === "today" && (
             <TodaySection
               announcements={announcements}
+              limited={calendarTruncated || externalLimited || externalFailed}
               unifiedItems={items}
               displayName={displayName}
               referenceTime={referenceTime}
@@ -252,6 +334,12 @@ export function StudentPortalClient({
               workspaceRole="student"
               externalCalendarConnection={externalCalendarConnection}
               isActive={activeSection === "workspace"}
+              onVisibleRangeChange={showRange}
+              scopeNotice={requested && result?.range !== requested ? (
+                <span role="status">이 기간의 일정을 읽고 있습니다.</span>
+              ) : requested && result?.failed ? (
+                <span role="alert">일부 일정을 읽지 못했습니다. <Button type="button" variant="outline" onClick={() => setRangeRevision((value) => value + 1)}>다시 시도</Button></span>
+              ) : null}
               onAddItem={addItem}
               onRemoveItem={removeItem}
             />

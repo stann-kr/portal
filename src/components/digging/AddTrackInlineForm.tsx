@@ -13,6 +13,7 @@ import { StarRating } from "./StarRating";
 import { fillEmptyFromLinkMeta, hasTrackInput, needsLinkMeta } from "./inline-add-values";
 import { CamelotPicker } from "./CamelotPicker";
 import type { DiggingColumnType } from "@/db/schema";
+import { primaryLinkId } from "@/lib/digging-import";
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,8 @@ export function AddTrackInlineForm({
   onBusyChange,
 }: AddTrackInlineFormProps) {
   const [values, setValues] = useState<Record<string, unknown>>({});
-  const [linkUrl, setLinkUrl] = useState("");
+  const linkColId = primaryLinkId(columns);
+  const linkUrl = linkColId ? String(values[linkColId] ?? "") : "";
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -56,8 +58,6 @@ export function AddTrackInlineForm({
 
   const setValue = (colId: string, val: unknown) =>
     setValues((prev) => ({ ...prev, [colId]: val }));
-
-  const linkColId = columns.find((c) => c.columnType === "link")?.id;
 
   const handleLinkBlur = async (url: string) => {
     if (!url || !/^https?:\/\//i.test(url) || isPending) return;
@@ -94,13 +94,11 @@ export function AddTrackInlineForm({
             finalValues = fillEmptyFromLinkMeta(finalValues, columns, await fetchLinkMeta(linkUrl));
           } catch { /* 읽지 못하면 링크만 저장한다 */ }
         }
-        if (linkColId && linkUrl) finalValues[linkColId] = linkUrl;
         const created = await createDiggingTrack({
           linkUrl: linkUrl || undefined,
           values: finalValues,
         });
         setValues({});
-        setLinkUrl("");
         onSuccess(created);
       } catch {
         setSubmitError("트랙을 저장하지 못했습니다. 입력을 확인하고 다시 시도해주세요.");
@@ -118,7 +116,7 @@ export function AddTrackInlineForm({
       {/* 링크 (최상단 — 자동 추출 트리거) */}
       {linkColId && (
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="digging-link" className={LABEL_CLASS}>링크</label>
+          <label htmlFor="digging-link" className={LABEL_CLASS}>{columns.find((column) => column.id === linkColId)?.name}</label>
           <div className="flex gap-2">
             <Input
               id="digging-link"
@@ -127,7 +125,7 @@ export function AddTrackInlineForm({
               value={linkUrl}
               onChange={(e) => {
                 metadataRequest.current += 1;
-                setLinkUrl(e.target.value);
+                setValue(linkColId, e.target.value);
                 setIsFetching(false);
                 setFetchError("");
               }}
@@ -147,9 +145,9 @@ export function AddTrackInlineForm({
         </div>
       )}
 
-      {/* 나머지 컬럼 (링크 제외) */}
+      {/* 나머지 컬럼 (대표 링크 제외) */}
       {columns
-        .filter((col) => col.columnType !== "link")
+        .filter((col) => col.id !== linkColId)
         .map((col) => {
           const val = values[col.id];
           const options = parseStoredDiggingOptions(col.options ?? null) ?? [];
@@ -158,8 +156,9 @@ export function AddTrackInlineForm({
             <div key={col.id} className="flex flex-col gap-1.5">
               <label htmlFor={`digging-column-${col.id}`} className={LABEL_CLASS}>{col.name}</label>
 
-              {col.columnType === "text" && (
+              {(col.columnType === "text" || col.columnType === "link") && (
                 <Input
+                  type={col.columnType === "link" ? "url" : "text"}
                   id={`digging-column-${col.id}`}
                   value={(val as string) ?? ""}
                   onChange={(e) => setValue(col.id, e.target.value)}

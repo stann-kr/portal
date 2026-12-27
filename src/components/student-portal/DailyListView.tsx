@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { getItemDateKey } from "@/components/calendar/calendar-dates";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 import { createDaySelection } from "@/lib/unified-item-views";
 import type { CalendarQuickCreateSelection } from "@/lib/calendar-quick-create";
@@ -38,8 +37,8 @@ export function DailyListView({
     returnFocus: HTMLElement | null;
   } | null>(null);
 
-  const openItem = (item: UnifiedItem) => {
-    setSelectedDay(getItemDateKey(item));
+  const openItem = (item: UnifiedItem, dateKey: string) => {
+    setSelectedDay(dateKey);
     setSelectedItem(item);
     setPanelOpen(true);
   };
@@ -75,6 +74,7 @@ export function DailyListView({
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
         item={selectedItem}
+        items={list.items}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
-import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret } from "@/components/admin/OneTimeSecret";
+import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret, useIssueStatus } from "@/components/admin/OneTimeSecret";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { InviteEmailStatusLine, inviteLinkNotice } from "@/components/admin/InviteEmailStatusLine";
@@ -20,12 +20,14 @@ const EXPIRES_FORMAT: Intl.DateTimeFormatOptions = { month: "long", day: "numeri
  */
 export function StudentInviteControl({
   studentId,
+  referenceTime,
   expiresAt,
   expired,
   statusClassName,
   actionsClassName,
 }: {
   studentId: string;
+  referenceTime?: Date;
   expiresAt: Date;
   /** 서버가 판단한 현재 링크의 만료 여부. */
   expired: boolean;
@@ -33,8 +35,10 @@ export function StudentInviteControl({
   actionsClassName?: string;
 }) {
   const [issued, setIssued] = useTabTransientState<ReissuedInvite>();
-  const [linkExpiresAt, setLinkExpiresAt] = useState(expiresAt);
-  const [hasLiveLink, setHasLiveLink] = useState(!expired);
+  const [{ linkExpiresAt, hasLiveLink }, setStatus] = useIssueStatus(
+    `${studentId}:${referenceTime?.getTime()}:${expiresAt.getTime()}:${expired}`,
+    { linkExpiresAt: expiresAt, hasLiveLink: !expired }, !expired, setIssued,
+  );
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const reissueConfirm = useConfirmAction();
@@ -44,8 +48,7 @@ export function StudentInviteControl({
     startTransition(async () => {
       try {
         setIssued(await reissueStudentInvite(studentId));
-        setLinkExpiresAt(new Date(Date.now() + INVITE_LIFETIME_MS));
-        setHasLiveLink(true);
+        setStatus({ linkExpiresAt: new Date(Date.now() + INVITE_LIFETIME_MS), hasLiveLink: true });
       } catch {
         setError("가입 링크를 발급하지 못했습니다. 학생이 이미 가입했다면 새로고침해 주세요.");
       }
@@ -91,7 +94,7 @@ export function StudentInviteControl({
         ) : null}
 
         <div aria-live="polite" aria-atomic="true" className="[&:not(:empty)]:mt-3">
-          {inviteUrl && issued ? (
+          {hasLiveLink && inviteUrl && issued ? (
             <div key={inviteUrl} className="flex flex-col gap-3">
               <InviteEmailStatusLine status={issued.emailStatus} email={issued.email} />
               <OneTimeSecret label="가입 링크" value={inviteUrl} notice={inviteLinkNotice(issued.emailStatus, "")} />

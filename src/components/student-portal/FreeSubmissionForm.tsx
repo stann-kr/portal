@@ -28,6 +28,8 @@ import { useAccountDraftSync } from "@/lib/hooks/useAccountDraftSync";
 import { freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 import { AccountDraftNotice, draftPreviewText } from "@/components/student-portal/AccountDraftNotice";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD } from "@/lib/submission-basis";
 import { useStaleDraftDrop } from "@/lib/hooks/useStaleDraftDrop";
 import { cn } from "@/lib/utils";
 import { keepEnterFromSubmitting } from "@/components/community/empty-title-enter";
@@ -44,8 +46,9 @@ interface FreeSubmissionFormProps {
   /**
    * 고칠 제출. 없으면 새 제출을 만든다.
    * `savedAt`(마지막 저장 시각)을 주면 그보다 오래된 이 기기 초안은 열 때 지운다.
+   * `basis`(서버가 읽은 제출 기준값)를 주면 그 사이 다른 곳에서 바뀐 제출을 덮지 않는다.
    */
-  submission?: { id: string; mediaUrl: string | null; textHtml: string | null; savedAt?: Date | null } | null;
+  submission?: { id: string; mediaUrl: string | null; textHtml: string | null; savedAt?: Date | null; basis?: string } | null;
   /** 입력 id 접두어(라벨·도움말 연결용). */
   idPrefix: string;
   /** 새 제출 폼의 링크 칸(빈 상태에서 이 칸으로 이동한다). */
@@ -102,6 +105,7 @@ export function FreeSubmissionForm({
   const changed = mediaUrl !== initial.mediaUrl || text !== initial.text;
   const account = useAccountDraftSync<StoredFreeSubmissionDraft>({
     ownerId: actorId,
+    savedValue: initial,
     draftKey,
     draft,
     value: changed ? (editing ? { mediaUrl, text } : { mediaUrl, text, operationId }) : null,
@@ -110,9 +114,12 @@ export function FreeSubmissionForm({
     savedAt: submission?.savedAt ?? null,
     preview: (data) => draftPreviewText(data.text, data.mediaUrl),
   });
+  const seen = useSeenBasis(submission?.basis, changed);
   const [state, action, isPending] = useActionState<SubmitAssignmentState, FormData>(async (previous, data) => {
+    if (seen.basis) data.set(SUBMISSION_BASIS_FIELD, seen.basis);
     let result: SubmitAssignmentState;
     try {
+      account.attachVersion(data);
       result = editing
         ? await updateMyFreeSubmission(submission.id, previous, data)
         : await submitAssignment(previous, data);
@@ -137,6 +144,7 @@ export function FreeSubmissionForm({
       }
       await onDone();
     }
+    if (result.changed) seen.followLatest();
     // 제출이 안 됐으면 다시 계정에 맞춘다.
     if (!result.success) account.pause(false);
     return result;

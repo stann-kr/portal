@@ -9,6 +9,7 @@ interface StarRatingProps {
   onChange?: (value: number) => void;
   readonly?: boolean;
   disabled?: boolean;
+  saving?: boolean;
   "aria-label"?: string;
   /** sm: 디깅 표 칸(별 14px, 누르는 폭 24px), md: 대화상자(별 16px, 높이 44, 터치 시트에서는 누르는 곳 44×44), touch: 좁은 화면 카드(별 18px, 누르는 곳 44×44) */
   size?: "sm" | "md" | "touch";
@@ -23,6 +24,7 @@ export function StarRating({
   onChange,
   readonly = false,
   disabled = false,
+  saving = false,
   "aria-label": ariaLabel = "별점 평가",
   size = "md",
 }: StarRatingProps) {
@@ -56,12 +58,26 @@ export function StarRating({
           <button
             key={star}
             type="button"
+            tabIndex={star === (value || 1) ? 0 : -1}
             disabled={disabled}
-            onClick={() => onChange?.(star === value ? 0 : star)}
+            aria-disabled={saving || undefined}
+            onClick={() => { if (!disabled && !saving) onChange?.(star === value ? 0 : star); }}
+            onKeyDown={(event) => {
+              const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1
+                : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
+              if (!step) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (disabled || saving) return;
+              const next = (star - 1 + step + 5) % 5;
+              setHovered(0);
+              event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+              onChange?.(next + 1);
+            }}
             onMouseEnter={() => !disabled && setHovered(star)}
             onMouseLeave={() => setHovered(0)}
             className={cn(
-              "flex h-11 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50",
+              "flex h-11 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50",
               size === "sm" ? "w-6" : size === "touch" ? "w-11" : "w-11 md:fine-hover:w-7",
             )}
             aria-label={star === value && onChange ? `${star}점 (다시 누르면 지우기)` : `${star}점`}

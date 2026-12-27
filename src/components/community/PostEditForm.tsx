@@ -120,9 +120,9 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   });
   const { title, mixsetLinkUrl: linkUrl } = draft.fields;
   const { contentHtml } = draft;
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   // 읽기·권한 없음·휴지통이면 같은 편집기를 그 자리에서 잠근다(연결 중·오프라인은 잠그지 않는다).
-  const locked = !loaded || draft.collab.status === "denied" || draft.collab.status === "trashed";
+  const locked = !draft.canEdit;
   const [isPending, setIsPending] = useState(false);
   const [isReverting, setIsReverting] = useState(false);
   const revertConfirm = useConfirmAction();
@@ -142,7 +142,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   }, [isEditorUploading, isPending, isReverting, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
-  const isSubmitBlocked = !loaded || isPending || isReverting || isEditorUploading;
+  const isSubmitBlocked = !canSubmit || isPending || isReverting || isEditorUploading;
   const isSubmitDisabled = isSubmitBlocked || !title.trim() || isRichTextEmpty(contentHtml);
 
   const submit = useCallback(async () => {
@@ -179,6 +179,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
     try {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const head = headRef.current;
+        const headLink = headLinkRef.current;
         const formData = new FormData();
         formData.set("title", title);
         formData.set("contentHtml", latestContentHtml);
@@ -222,12 +223,18 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
           setError("다른 화면에서 이 게시물을 이전 버전으로 되돌렸습니다. 되돌린 내용이 반영되면 다시 저장해 주세요. 수정 내용은 작업본에 남아 있습니다.");
           return;
         }
-        // 작업본은 이미 합쳐진 결과다. 선택창 없이 최신 게시본을 기준으로 한 번 더 저장한다.
-        if (!state.collabStale && state.conflictKind === "VERSION_CONFLICT" && state.conflictPost && attempt === 0) {
-          applyHead(
-            { version: state.conflictPost.version, title: state.conflictPost.title, contentHtml: state.conflictPost.contentHtml },
-            headLinkRef.current,
-          );
+        // 고정 등 편집 대상 밖의 변경만 자동 재시도한다. 다른 기기가 더 쓴 글을 옛 요청으로 덮지 않는다.
+        if (state.conflictKind === "VERSION_CONFLICT" && state.conflictPost && attempt === 0) {
+          const latest = state.conflictPost;
+          const link = hasLinkField ? latest.mediaUrl ?? "" : "";
+          if (latest.version >= headRef.current.version) {
+            applyHead({ version: latest.version, title: latest.title, contentHtml: latest.contentHtml }, link);
+          }
+          if (latest.version !== headRef.current.version || latest.title !== head.title ||
+              latest.contentHtml !== head.contentHtml || (hasLinkField && link !== headLink)) {
+            setError("다른 화면에서 먼저 저장했습니다. 작업본을 확인한 뒤 다시 저장해 주세요.");
+            return;
+          }
           continue;
         }
         setError(state.error ?? "저장하지 못했습니다. 수정 내용은 작업본에 남아 있습니다.");
@@ -245,7 +252,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
     () => canonicalCollabHtml(headView.contentHtml, getExtensions()),
     [getExtensions, headView.contentHtml],
   );
-  const hasUnpublishedEdits = loaded && (
+  const hasUnpublishedEdits = canSubmit && (
     title !== headView.title ||
     (hasLinkField && linkUrl !== headView.link) ||
     // 작업본 HTML을 아직 한 번도 읽지 않은 첫 순간("")은 고친 것으로 보지 않는다(버튼이 깜박이지 않게).
@@ -260,7 +267,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
    */
   const revertToPublished = async () => {
     const doc = draft.collab.doc;
-    if (!doc || doc.isDestroyed || !loaded || isPending || isReverting) return;
+    if (!doc || doc.isDestroyed || !canSubmit || isPending || isReverting) return;
     setIsReverting(true);
     setError(null);
     try {
@@ -308,7 +315,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   if (draft.budgetBlocked) return <Button type="button" variant="outline" onClick={draft.retryBudget}>작성본 다시 열기</Button>;
   return (
     <form
-      aria-busy={!loaded || isPending}
+      aria-busy={!draft.canEdit || isPending}
       noValidate={hasLinkField || undefined}
       className="flex flex-col gap-5"
       onKeyDownCapture={handleSaveShortcut}
@@ -392,6 +399,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
       {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
         <FullEditor
           collaboration={draft.collaboration}
+          allowImageUpload={canSubmit}
           onUploadingChange={setIsEditorUploading}
           minHeight="min(60dvh, 42rem)"
           placeholder="게시물 내용을 이어서 작성하세요…"

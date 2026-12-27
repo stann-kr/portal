@@ -43,6 +43,7 @@ export function useTrackCell(
   trackId: string,
   columnId: string,
   initialValue: unknown,
+  keepInputOnFailure: boolean,
   onSaved: (trackId: string, columnId: string, value: unknown) => void,
 ) {
   const key = JSON.stringify([trackId, columnId]);
@@ -73,7 +74,7 @@ export function useTrackCell(
     } catch {
       const latest = edits.read(key);
       if (latest?.pending !== pending) return;
-      edits.write(key, { ...latest, value: latest.saved, requested: latest.saved, pending: null, status: "error" });
+      edits.write(key, { ...latest, value: keepInputOnFailure ? latest.value : latest.saved, requested: latest.saved, pending: null, status: "error" });
     }
   };
 

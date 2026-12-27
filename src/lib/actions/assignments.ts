@@ -19,13 +19,14 @@ import {
   requireStudentTarget,
 } from "@/lib/auth-guard";
 import { FEEDBACK_LOCKED_EDIT_ERROR, settledSubmissionError, validateFreeSubmissionPayload } from "@/lib/assignment-submission";
-import { assignmentAwaitingReview, assignmentHasNoFeedback } from "@/lib/assignment-review-query";
+import { assignmentAwaitingReview, assignmentContentIs, assignmentHasNoFeedback } from "@/lib/assignment-review-query";
+import { isStaleBasis, SUBMISSION_BASIS_FIELD, SUBMISSION_EDIT_CONFLICT_ERROR, submissionBasis } from "@/lib/submission-basis";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { fromStoredAssignmentFormat } from "@/lib/assignment-recurrence";
 import { CREATION_OPERATION_FIELD, deriveCreationResourceId, resolveCreationOperationId } from "@/lib/creation-operation";
-import { deleteAssignmentDraftByKey } from "@/lib/assignment-draft-store";
+import { deleteAssignmentDraftByKey, deleteSubmittedAssignmentDraft } from "@/lib/assignment-draft-store";
 import { NEW_FREE_SUBMISSION_DRAFT_KEY, freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 
 async function countFeedbacks(db: ReturnType<typeof createDb>, assignmentId: string): Promise<number> {
@@ -41,6 +42,8 @@ export type SubmitAssignmentState = {
   error?: string;
   success?: boolean;
   id?: string;
+  /** 화면을 연 뒤 다른 곳에서 제출이 바뀌어 저장하지 않았다. */
+  changed?: true;
 };
 
 /**
@@ -93,7 +96,7 @@ export async function submitAssignment(
     );
   }
   // 낸 글의 계정 임시 저장은 지운다(다른 기기가 제출 전 글을 다시 살리지 않게).
-  await deleteAssignmentDraftByKey(db, session.user.id, NEW_FREE_SUBMISSION_DRAFT_KEY);
+  await deleteSubmittedAssignmentDraft(db, session.user.id, NEW_FREE_SUBMISSION_DRAFT_KEY, formData);
 
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
@@ -104,7 +107,8 @@ export async function submitAssignment(
  * 학생 본인의 자유 제출(task_id IS NULL)을 피드백이 달리기 전에만 고친다.
  * 소유·자유 제출·피드백 없음 확인과 수정을 한 UPDATE 문으로 처리해 그 사이 등록된 피드백이 있으면 고치지 않는다.
  * Stann이 확인함으로 표시한 제출도 고칠 수 있고, 고치면 확인함을 풀어 다시 피드백 대기로 돌린다.
- * 관리자 과제에 대한 제출은 assignmentTasks.ts의 updateMyTaskSubmission이 맡는다.
+ * 화면을 연 뒤 다른 기기에서 먼저 고친 제출은 덮지 않는다(submissionBasis 비교).
+ * 관리자 과제에 대한 제출과, 과제가 지워져 자유 제출로 남은 분석은 assignmentTasks.ts의 updateMyTaskSubmission이 맡는다.
  */
 export async function updateMyFreeSubmission(
   assignmentId: string,
@@ -125,21 +129,35 @@ export async function updateMyFreeSubmission(
     eq(assignments.id, assignmentId),
     eq(assignments.studentId, studentId),
     isNull(assignments.taskId),
+    // 분석 본문이 있는 제출은 링크·글만 바꾸면 분석이 다른 곡에 붙는다.
+    isNull(assignments.analysisJson),
   );
   const db = createDb();
   // 확인함이 풀리는 수정이면 Stann에게 다시 알린다(알림 판단용 읽기라 UPDATE와 원자적일 필요는 없다).
   const [before] = await db
-    .select({ reviewedAt: assignments.reviewedAt })
+    .select({
+      reviewedAt: assignments.reviewedAt,
+      mediaUrl: assignments.mediaUrl,
+      textHtml: assignments.textHtml,
+      analysisJson: assignments.analysisJson,
+    })
     .from(assignments)
     .where(ownFreeSubmission)
     .limit(1);
   if (!before) return { error: "고칠 제출을 찾을 수 없습니다. 목록을 새로고침해 주세요." };
-  const updated = await db
+  const stale = isStaleBasis(formData.get(SUBMISSION_BASIS_FIELD), submissionBasis(before));
+  if (stale && before.mediaUrl === payload.mediaUrl && before.textHtml === payload.textHtml) {
+    // 저장은 됐는데 응답을 받지 못해 같은 내용을 다시 보냈다.
+    await deleteSubmittedAssignmentDraft(db, studentId, freeSubmissionDraftKey(assignmentId), formData);
+    return { success: true, id: assignmentId };
+  }
+  const updated = stale ? [] : await db
     .update(assignments)
     .set({ mediaUrl: payload.mediaUrl, textHtml: payload.textHtml, reviewedAt: null, updatedAt: new Date() })
     .where(and(
       ownFreeSubmission,
       assignmentHasNoFeedback(db),
+      assignmentContentIs(before),
     ))
     .returning({ id: assignments.id });
 
@@ -149,9 +167,9 @@ export async function updateMyFreeSubmission(
       .from(assignments)
       .where(ownFreeSubmission)
       .limit(1);
-    return {
-      error: remaining ? FEEDBACK_LOCKED_EDIT_ERROR : "고칠 제출을 찾을 수 없습니다. 목록을 새로고침해 주세요.",
-    };
+    if (!remaining) return { error: "고칠 제출을 찾을 수 없습니다. 목록을 새로고침해 주세요." };
+    if ((await countFeedbacks(db, assignmentId)) > 0) return { error: FEEDBACK_LOCKED_EDIT_ERROR };
+    return { error: SUBMISSION_EDIT_CONFLICT_ERROR, changed: true };
   }
 
   if (before.reviewedAt) {
@@ -161,7 +179,7 @@ export async function updateMyFreeSubmission(
       { excludeProfileId: studentId },
     );
   }
-  await deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
+  await deleteSubmittedAssignmentDraft(db, studentId, freeSubmissionDraftKey(assignmentId), formData);
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
   revalidatePath("/dashboard/student");
   revalidatePath("/dashboard/admin");
@@ -316,10 +334,12 @@ export async function getPendingFeedbackAssignments() {
   await requireAdmin();
   const db = createDb();
 
-  return db
+  const rows = await db
     .select({
       id: assignments.id,
       mediaUrl: assignments.mediaUrl,
+      textHtml: assignments.textHtml,
+      analysisJson: assignments.analysisJson,
       taskTitle: assignmentTasks.title,
       submittedAt: assignments.submittedAt,
       studentId: assignments.studentId,
@@ -332,4 +352,9 @@ export async function getPendingFeedbackAssignments() {
     // 업무함: 수강 종료한 학생의 제출은 기록으로 남기고 대기 목록에서만 뺀다.
     .where(and(assignmentAwaitingReview(db), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)))
     .orderBy(asc(assignments.submittedAt));
+  // 본문은 화면에 보내지 않고, "확인"을 누를 때 대조할 기준값만 붙인다.
+  return rows.map(({ textHtml, analysisJson, ...row }) => ({
+    ...row,
+    submissionBasis: submissionBasis({ mediaUrl: row.mediaUrl, textHtml, analysisJson }),
+  }));
 }

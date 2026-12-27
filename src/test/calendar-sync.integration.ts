@@ -286,7 +286,7 @@ test("레슨·일정 쓰기는 매핑이 있으면 원격에 push하고 provider
   assert.ok(moved.success);
   assert.equal(remote.events.get(pushed.remoteId)!.start.getTime(), movedTo.getTime());
 
-  await lessonActions.deleteLesson(lessonId, "student-1");
+  await lessonActions.deleteLesson(lessonId, "student-1", (await lessonActions.getLessonDeletion(lessonId, "student-1", +movedTo))!);
   assert.equal(remote.events.has(pushed.remoteId), false, "레슨 삭제가 원격 사본을 지운다");
   assert.equal((await db.select().from(calendarSyncLinks).where(eq(calendarSyncLinks.localId, lessonId))).length, 0);
 
@@ -311,7 +311,7 @@ test("레슨·일정 쓰기는 매핑이 있으면 원격에 push하고 provider
   const [mapping] = await db.select().from(calendarMappings).where(eq(calendarMappings.id, mappingId));
   assert.ok(mapping.lastError);
   assert.doesNotMatch(mapping.lastError ?? "", /secret-body/u);
-  await lessonActions.deleteLesson(createdWhileDown.lesson!.id, "student-1");
+  await lessonActions.deleteLesson(createdWhileDown.lesson!.id, "student-1", (await lessonActions.getLessonDeletion(createdWhileDown.lesson!.id, "student-1", Date.parse(createdWhileDown.lesson!.scheduledAt)))!);
   assert.equal((await db.select().from(lessons).where(eq(lessons.id, createdWhileDown.lesson!.id))).length, 0, "원격 실패와 무관하게 로컬 삭제는 끝난다");
   const tombstones = await db.select().from(calendarSyncLinks).where(eq(calendarSyncLinks.localId, createdWhileDown.lesson!.id));
   assert.ok(tombstones.every((link) => link.localFingerprint === "DELETED"));
@@ -374,7 +374,7 @@ test("매핑이 없는 학생의 쓰기 action은 원격 client를 만들지 않
   });
   const created = await lessonActions.createLesson("student-2", {}, form({ scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }));
   assert.ok(created.success);
-  await lessonActions.deleteLesson(created.lesson!.id, "student-2");
+  await lessonActions.deleteLesson(created.lesson!.id, "student-2", (await lessonActions.getLessonDeletion(created.lesson!.id, "student-2", Date.parse(created.lesson!.scheduledAt)))!);
   assert.equal(factoryCalls, 0);
 });
 
@@ -977,7 +977,7 @@ test("그룹 캘린더: 그룹레슨 삭제·멤버 계정 삭제는 원격 사�
   assert.ok((await db.select().from(calendarPushChannels)).some((row) => row.mappingId === groupMapping.id), "그룹 캘린더도 알림 channel을 등록한다");
 
   // 관리자가 그룹레슨(기준 레슨 포함)을 지우면 그룹 캘린더 사본도 지워지고, 다시 동기화해도 가져오지 않는다.
-  await lessonActions.deleteLesson("lesson-a1", "student-1");
+  await lessonActions.deleteLesson("lesson-a1", "student-1", (await lessonActions.getLessonDeletion("lesson-a1", "student-1", +first))!);
   assert.deepEqual([...group.events.values()].map((event) => event.start.getTime()), [second.getTime()]);
   assert.equal((await db.select().from(calendarSyncLinks).where(eq(calendarSyncLinks.localId, "lesson-a1"))).length, 0);
   const resync = await syncActions.syncCalendarMappingNow(groupMapping.id);

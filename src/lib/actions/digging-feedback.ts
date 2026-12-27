@@ -26,6 +26,7 @@ import type { DiggingWaitingDay } from "@/lib/admin-work-inbox";
 import {
   ackAllWaitingDiggingDays,
   countDiggingDaysAwaitingFeedback,
+  DIGGING_ACK_BATCH_LIMIT,
   DIGGING_ACK_CURRENT_SQL,
   queryDiggingDaysAwaitingFeedback,
 } from "@/lib/digging-waiting-query";
@@ -252,8 +253,6 @@ export type DiggingDayRef = { studentId: string; dugOn: string };
 export type AckAllDiggingDaysResult = { success: true; days: DiggingDayRef[] } | { success: false; error: string };
 
 const ACK_STUDENT_NOT_FOUND = "학생을 찾을 수 없습니다. 목록을 새로고침해 주세요.";
-/** 되돌리기 한 번에 취소하는 최대 날 수(모두 확인의 되돌리기). */
-const UNACK_BATCH_LIMIT = 500;
 
 /** 확인·취소 대상: 활성 학생과 올바른 날짜만 받는다. */
 async function resolveAckTarget(studentId: unknown, dugOn: unknown): Promise<{ ok: true; studentId: string; dugOn: string } | { ok: false; error: string }> {
@@ -305,7 +304,7 @@ export async function ackAllDiggingDays(): Promise<AckAllDiggingDaysResult> {
 /** "모두 확인"의 되돌리기: 돌려받은 날들의 확인을 한 번에 취소한다. 올바르지 않은 항목은 건너뛴다. */
 export async function unackDiggingDays(days: DiggingDayRef[]): Promise<DiggingDayAckResult> {
   await requireAdmin();
-  if (!Array.isArray(days) || days.length > UNACK_BATCH_LIMIT) return { success: false, error: "확인 취소할 날이 너무 많습니다. 디깅 화면에서 하나씩 취소해 주세요." };
+  if (!Array.isArray(days) || days.length > DIGGING_ACK_BATCH_LIMIT) return { success: false, error: "확인 취소할 날이 너무 많습니다. 디깅 화면에서 하나씩 취소해 주세요." };
   const today = toKstDateInputValue();
   const valid = days.filter((day): day is DiggingDayRef => typeof day?.studentId === "string" && !!day.studentId && parseDiggingDate(day.dugOn, today).ok);
   if (valid.length === 0) return { success: true };

@@ -13,6 +13,15 @@ export const BUSY_NAVIGATION_MESSAGE = "업로드나 저장이 끝난 뒤 이동
 type TraverseEvent = Event & { navigationType?: string; cancelable: boolean; hashChange?: boolean };
 type BrowserNavigation = EventTarget;
 
+// 한 화면 안의 첨부 파일·본문 이미지는 각자 잠금을 잡고 푼다.
+let pageLocks = 0;
+
+export function blockBusyNavigation(): boolean {
+  if (!pageLocks) return false;
+  announceBlockedNavigation();
+  return true;
+}
+
 let liveRegion: HTMLElement | null = null;
 let announceTimer: number | undefined;
 
@@ -70,12 +79,14 @@ export function useBusyNavigationGuard(locked: boolean, scoped = false): void {
     };
 
     if (!scoped) {
+      pageLocks += 1;
       document.addEventListener("click", preventLinkNavigation, true);
       navigation?.addEventListener("navigate", preventTraverse);
       window.addEventListener("popstate", revertPop, true);
     }
     window.addEventListener("beforeunload", preventUnload);
     return () => {
+      if (!scoped) pageLocks -= 1;
       document.removeEventListener("click", preventLinkNavigation, true);
       navigation?.removeEventListener("navigate", preventTraverse);
       window.removeEventListener("popstate", revertPop, true);

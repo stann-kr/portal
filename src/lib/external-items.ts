@@ -23,6 +23,7 @@ import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 export async function fetchExternalItemsForUser(
   userId: string,
   input?: UnifiedItemsQueryInput,
+  options: { refresh?: boolean; strict?: boolean; offset?: number; nearest?: Date } = {},
 ): Promise<UnifiedItem[]> {
   const query = resolveUnifiedItemsQuery(input);
   if (!query.types.includes("EVENT")) return [];
@@ -58,7 +59,7 @@ export async function fetchExternalItemsForUser(
     });
     // 같은 구독을 짧은 간격으로 여러 화면이 읽어도 바깥 요청은 한 번만 한다(src/lib/external-calendar-cache.ts).
     const cacheKey = await externalIcsCacheKey(subscription.id, subscription.encryptedUrl);
-    const ics = await readExternalIcsCached(cacheKey, () => fetchExternalCalendarIcs(url));
+    const ics = await readExternalIcsCached(cacheKey, () => fetchExternalCalendarIcs(url), Date.now, options.refresh);
     const externalItems = await parseExternalCalendarItems({
       ics,
       subscriptionId: subscription.id,
@@ -67,8 +68,9 @@ export async function fetchExternalItemsForUser(
       spaceLabel: getUnifiedItemSpaceLabel(profile),
       window: { start: query.start, end: query.end },
     });
-    return selectUnifiedItemsWithinQuery(externalItems, query);
+    return selectUnifiedItemsWithinQuery(externalItems, query, options);
   } catch {
+    if (options.refresh || options.strict) throw new Error("레슨 캘린더를 읽지 못했습니다.");
     return [];
   }
 }

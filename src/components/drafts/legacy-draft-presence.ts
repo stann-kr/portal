@@ -4,12 +4,12 @@
  * 계정 메뉴 "초안" 대화상자가 보관함 링크를 숨길지 정할 때 쓰며, 저장소에는 아무것도 쓰지 않는다.
  */
 import { COLLAB_RECOVERED_PREFIX } from "@/lib/collab/client/local-store";
-import { isLegacyArchiveDraftKind } from "@/lib/legacy-draft-content";
+import { isLegacyArchiveDraft } from "@/lib/legacy-draft-content";
 import type { LocalDocumentDraftSummary } from "@/lib/local-document-drafts";
 
 /** 저장소를 읽지 못하면 null(보관함에서 오류를 확인할 수 있게 링크를 보인다). */
 export function hasLocalLegacyDrafts(actorId: string, drafts: readonly LocalDocumentDraftSummary[]): boolean | null {
-  if (drafts.some((draft) => isLegacyArchiveDraftKind(draft.kind))) return true;
+  if (drafts.some((draft) => isLegacyArchiveDraft(draft))) return true;
   try {
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const storageKey = window.localStorage.key(index);

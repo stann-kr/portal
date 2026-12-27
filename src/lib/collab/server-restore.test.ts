@@ -11,6 +11,7 @@ import {
   collabPmNodeToHtml,
   COLLAB_META_LIFECYCLE,
   readCollabStateContent,
+  matchesRestoredGuideHead,
 } from "./server-restore";
 
 const schema = getSchema(createFullEditorExtensions());
@@ -68,6 +69,22 @@ test("복원 update: 같은 live 문서에 적용되어 바뀌지 않은 블록�
   assert.equal(room.getXmlFragment("default").toArray().includes(keptBlock), true, "바뀌지 않은 블록은 같은 Yjs 노드(다른 기기 커서 유지)");
   assert.equal(room.getMap("meta").get("title"), "옛 제목");
   assert.equal(room.getMap("meta").get(COLLAB_META_LIFECYCLE), 9);
+
+  const state = Y.encodeStateAsUpdate(room);
+  const head = { version: 10, collabLifecycle: 10, title: "복원", contentHtml: '<p data-block-id="original">질문 문단</p>' };
+  Y.applyUpdate(room, buildCollabRestoreUpdate({ base: state, current: state, html: head.contentHtml,
+    fields: { title: head.title }, lifecycle: 10, preserveBlockIds: true }));
+  const restored = readCollabStateContent(Y.encodeStateAsUpdate(room), true);
+  assert.equal(restored.html, head.contentHtml);
+  assert.equal(matchesRestoredGuideHead(10, restored, head), true);
+  assert.equal(matchesRestoredGuideHead(9, restored, head), false);
+  assert.equal(matchesRestoredGuideHead(10, restored, { ...head, title: "다른 제목" }), false);
+  const paragraph = room.getXmlFragment("default").get(0);
+  assert.ok(paragraph instanceof Y.XmlElement);
+  const line = paragraph.get(0);
+  assert.ok(line instanceof Y.XmlText);
+  line.delete(0, 1);
+  assert.equal(matchesRestoredGuideHead(10, readCollabStateContent(Y.encodeStateAsUpdate(room), true), head), false);
 });
 
 test("복원 update: 칸을 준비 뒤 다른 기기가 바꿨으면 그 입력을 남긴다", () => {

@@ -23,6 +23,7 @@ import { LessonScheduleDialog } from "@/components/calendar/LessonScheduleDialog
 import type { QuickCreateGroupChoice, QuickCreateStudentChoice } from "@/components/calendar/CalendarQuickCreate";
 import type { DiggingColumnType } from "@/db/schema";
 import { getOrSeedColumns } from "@/lib/actions/digging";
+import { blockBusyNavigation } from "@/lib/hooks/useBusyNavigationGuard";
 import { requestFreeSubmissionFocus } from "@/lib/free-submission-focus";
 import { getCreateMenuTargets } from "@/lib/actions/createMenu";
 import type { CreateMenuTargets } from "@/lib/admin-create-targets";
@@ -119,22 +120,24 @@ export function CreateMenu({
   }, [role]);
 
   const loadColumns = useCallback(() => {
-    if (role !== "student" || columns.status === "ready") return Promise.resolve();
+    if (role !== "student") return Promise.resolve();
     columnsRequest.current ??= getOrSeedColumns(ownerId)
       .then((rows) => setColumns({
         status: "ready",
-        value: rows.map((row) => ({ id: row.id, name: row.name, columnType: row.columnType as DiggingColumnType, options: row.options })),
+        value: rows.map((row) => ({ id: row.id, name: row.name, columnType: row.columnType as DiggingColumnType, options: row.options, isDefault: row.isDefault })),
       }))
       .catch(() => setColumns({ status: "failed" }))
       .finally(() => { columnsRequest.current = null; });
     setColumns({ status: "loading" });
     return columnsRequest.current;
-  }, [columns.status, ownerId, role]);
+  }, [ownerId, role]);
 
   const changeMenuOpen = (open: boolean) => {
     setMenuOpen(open);
     // 메뉴를 열면 고를 때 필요한 것을 미리 읽어 둔다(Stann: 대상, 학생: 디깅 컬럼).
-    if (open) void (role === "admin" ? loadTargets() : loadColumns());
+    if (!open) return;
+    if (role === "admin") void loadTargets();
+    else if (columns.status !== "ready") void loadColumns();
   };
 
   const openDialog = (next: Exclude<OpenDialog, null>) => {
@@ -153,6 +156,7 @@ export function CreateMenu({
     const returnTo = createMenuReturnTo(window.location.pathname, window.location.search);
     const href = createItemHref(role, id, returnTo);
     if (href) {
+      if (blockBusyNavigation()) return;
       if (id === "free") requestFreeSubmissionFocus();
       navigate(href);
       return;
@@ -387,6 +391,7 @@ function TargetDialog({ item, targets, onRetry, onOpenChange, hrefOf, onChoose }
       <li key={key}>
         <Link
           href={href}
+          data-progress-skip=""
           aria-label={aria}
           className={TARGET_ROW_CLASS}
           onClick={(event) => {

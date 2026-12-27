@@ -11,7 +11,7 @@ import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { type MarkdownStorage } from "tiptap-markdown";
 import type { Editor } from "@tiptap/core";
-import type { Slice } from "@tiptap/pm/model";
+import type { Fragment, Slice } from "@tiptap/pm/model";
 import { moveCursorAfterInsertedNode } from "./cursor-after-inserted-node";
 import {
   createFullEditorExtensions,
@@ -34,12 +34,12 @@ import { cn } from "@/lib/utils";
 import { BlockCommandMenu } from "./BlockCommandMenu";
 import { EditorMentionMenu } from "./EditorMentionMenu";
 import { useMentionCandidates } from "@/components/community/MentionCandidates";
-import { extractPastedDataImages, pastedDataImageFile } from "./pasted-data-images";
+import { extractPastedDataImages, pastedImageSource } from "./pasted-data-images";
 import type { EditorBlockCommandContext } from "./editor-block-commands";
 import {
   EditorInsertPanel,
   type EditorInsertKind,
-  type EditorSelection,
+  trackInsertSelection,
 } from "./EditorInsertPanel";
 import { createDeferredDocumentSerializer } from "@/lib/deferred-document-serializer";
 import {
@@ -104,6 +104,9 @@ interface FullEditorProps {
   paneHidden?: boolean;
   /** 본문 이미지를 올릴 곳. 없으면 학생 문서 이미지(media) 흐름을 쓴다. 공용 가이드는 가이드 이미지 저장소를 넘긴다. */
   imageUploader?: EditorImageUploader;
+  allowImageUpload?: boolean;
+  /** 노트 사이에 붙여넣은 관리 이미지를 이 노트 전용으로 복사한다. */
+  copyPastedMedia?: boolean;
   /** 가이드 편집: 블록의 data-block-id(질문 위치)를 보존한다. 노트·게시물은 쓰지 않는다. */
   preserveBlockIds?: boolean;
   /**
@@ -115,8 +118,8 @@ interface FullEditorProps {
    * 노트 편집기만: 가이드 화면에서 "넣고 노트 열기"로 넘어온 인용 HTML. 편집기가 준비되면 문서 끝에 한 번 넣고
    * 커서를 인용 아래 빈 줄에 둔 뒤 `onPendingInsertDone`을 부른다.
    */
-  pendingInsertHtml?: string | null;
-  onPendingInsertDone?: () => void;
+  pendingInsert?: { token: string; html: string } | null;
+  onPendingInsertDone?: (token: string) => void;
   /** 노트 편집기만: `/` 메뉴의 "가이드 인용"이 불러올 페이지의 기준(노트 또는 아직 만들기 전 공간). 없으면 명령이 숨는다. */
   guideQuoteTarget?: GuideQuotePickerTarget | null;
 }
@@ -231,9 +234,11 @@ export function FullEditor({
   secondaryPane = false,
   paneHidden = false,
   imageUploader = DOCUMENT_IMAGE_UPLOADER,
+  allowImageUpload = true,
+  copyPastedMedia = false,
   preserveBlockIds = false,
   collaboration,
-  pendingInsertHtml = null,
+  pendingInsert = null,
   onPendingInsertDone,
   guideQuoteTarget = null,
 }: FullEditorProps) {
@@ -249,7 +254,7 @@ export function FullEditor({
   const [markdownText, setMarkdownText] = useState("");
   const [insertPanel, setInsertPanel] = useState<{
     kind: EditorInsertKind;
-    selection: EditorSelection;
+    selection: ReturnType<typeof trackInsertSelection>;
   } | null>(null);
   const lastLocalHtmlRef = useRef(initialContent);
   const lastNotifiedHtmlRef = useRef(initialContent);
@@ -366,10 +371,13 @@ export function FullEditor({
   );
   const imageUpload = useEditorImageUpload<number>(handleUploadedImage, imageUploader);
   const uploadImagesForCurrentContent = imageUpload.uploadImages;
+  const [uploadBlocked, setUploadBlocked] = useState(false);
   const uploadImages = useCallback(
-    (files: readonly File[], source?: "picked" | "pasted") =>
-      uploadImagesForCurrentContent(files, contentGenerationRef.current, source),
-    [uploadImagesForCurrentContent],
+    (files: readonly (File | (() => Promise<File>))[], source?: "picked" | "pasted") => {
+      setUploadBlocked(!allowImageUpload);
+      if (allowImageUpload) uploadImagesForCurrentContent(files, contentGenerationRef.current, source);
+    },
+    [allowImageUpload, uploadImagesForCurrentContent],
   );
   const imageUploadBusy = imageUpload.pendingCount > 0 || deferredImageCount > 0;
   useBusyNavigationGuard(imageUploadBusy && !(secondaryPane && disabled), secondaryPane);
@@ -385,6 +393,8 @@ export function FullEditor({
     () => createFullEditorExtensions({ placeholder, preserveBlockIds, collaboration }),
     [placeholder, preserveBlockIds, collaboration],
   );
+  // 잘라내면 붙여넣는 순간 본문에 없다. 같은 노트 안의 이동을 다른 노트의 이미지로 보지 않는다.
+  const cutPartsRef = useRef<Fragment[]>([]);
   const editorProps = useMemo(
     () => ({
       // 화면 아래 떠 있는 공동 편집 안내(CollabNotices)가 있으면 그 높이만큼 위에서 커서를 보이게 자동 스크롤한다.
@@ -403,6 +413,12 @@ export function FullEditor({
         // 편집기 안 Tab은 들여쓰기라, 키보드로 나가는 방법을 화면 낭독기에 알린다.
         "aria-description": "편집 영역에서 나가려면 Esc를 누른 뒤 Tab을 누르세요.",
       },
+      handleDOMEvents: {
+        cut: (view: { state: { selection: { content: () => Slice } } }) => {
+          if (copyPastedMedia) cutPartsRef.current.push(view.state.selection.content().content);
+          return false;
+        },
+      },
       // 붙여넣거나 끌어 놓은 이미지 파일은 data URL 대신 업로드한 주소로 넣는다.
       handlePaste: (_view: unknown, event: ClipboardEvent) => {
         // 표·문서에서 복사하면 글과 함께 미리보기 그림이 들어온다. 이때는 글을 붙인다.
@@ -417,9 +433,10 @@ export function FullEditor({
       transformPasted: (slice: Slice, view: { dragging: unknown }) => {
         // 편집기 안에서 끌어 옮기는 중이면 그대로 둔다. 원래 자리에서 지워진 뒤 업로드가 실패하면 이미지를 잃는다.
         if (view.dragging) return slice;
-        const extracted = extractPastedDataImages(slice);
+        const note = copyPastedMedia ? editorInstanceRef.current?.state.doc : undefined;
+        const extracted = extractPastedDataImages(slice, note && [note, ...cutPartsRef.current]);
         if (extracted.sources.length === 0) return slice;
-        uploadImages(extracted.sources.map(pastedDataImageFile), "pasted");
+        uploadImages(extracted.sources.map(pastedImageSource), "pasted");
         return extracted.slice;
       },
       handleDrop: (
@@ -440,7 +457,7 @@ export function FullEditor({
         return true;
       },
     }),
-    [ariaLabel, contentClassName, isBare, isPage, uploadImages],
+    [ariaLabel, contentClassName, copyPastedMedia, isBare, isPage, uploadImages],
   );
 
   const handleEditorUpdate = useCallback(
@@ -632,11 +649,12 @@ export function FullEditor({
     markContentDirty();
   };
 
+  const [selectionLost, setSelectionLost] = useState(false);
   const openInsertPanel = useCallback(
     (kind: EditorInsertKind) => {
       if (!editor || disabled) return;
-      const { from, to } = editor.state.selection;
-      setInsertPanel({ kind, selection: { from, to } });
+      setSelectionLost(false);
+      setInsertPanel({ kind, selection: trackInsertSelection(editor) });
     },
     [disabled, editor],
   );
@@ -654,19 +672,28 @@ export function FullEditor({
   }, [disabled]);
   // 고정 도구 줄이 없는 문서 페이지는 이미지·동영상·링크를 `/` 메뉴에서 연다.
   // 노트의 "가이드 인용" 패널. 연 순간의 커서 자리에 넣는다.
-  const [guidePicker, setGuidePicker] = useState<EditorSelection | null>(null);
+  const [guidePicker, setGuidePicker] = useState<ReturnType<typeof trackInsertSelection> | null>(null);
+  const tracked = guidePicker ?? insertPanel?.selection;
+  useEffect(() => {
+    if (!editor || !tracked) return;
+    editor.on("transaction", tracked.map);
+    return () => { editor.off("transaction", tracked.map); };
+  }, [editor, tracked]);
   const openGuideQuote = useCallback(() => {
     if (!editor || disabled) return;
-    const { from, to } = editor.state.selection;
-    setGuidePicker({ from, to });
+    setSelectionLost(false);
+    setGuidePicker(trackInsertSelection(editor));
   }, [disabled, editor]);
   const insertGuideQuote = useCallback(
     (html: string) => {
       const target = guidePicker;
       setGuidePicker(null);
       if (!editor || disabled || !target) return;
-      const size = editor.state.doc.content.size;
-      const range = { from: Math.min(target.from, size), to: Math.min(target.to, size) };
+      const range = target.resolve();
+      if (!range) {
+        setSelectionLost(true);
+        return;
+      }
       editor.chain().focus().insertContentAt(range, html).run();
     },
     [disabled, editor, guidePicker],
@@ -678,22 +705,19 @@ export function FullEditor({
   );
 
   // 가이드에서 넘어온 인용: 편집기가 준비되면 문서 끝에 한 번 넣는다(빈 문서는 통째로 바꾼다).
-  const pendingInsertedRef = useRef(false);
-  const onPendingInsertDoneRef = useRef(onPendingInsertDone);
+  const pendingInsertedRef = useRef<string | null>(null);
   useEffect(() => {
-    onPendingInsertDoneRef.current = onPendingInsertDone;
-  }, [onPendingInsertDone]);
-  useEffect(() => {
-    if (!editor || disabled || !pendingInsertHtml || pendingInsertedRef.current) return;
-    pendingInsertedRef.current = true;
+    if (!editor || disabled || !pendingInsert || pendingInsertedRef.current === pendingInsert.token) return;
     const end = editor.state.doc.content.size;
-    editor
+    const inserted = editor
       .chain()
-      .insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, pendingInsertHtml)
+      .insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, pendingInsert.html)
       .focus("end", { scrollIntoView: true })
       .run();
-    onPendingInsertDoneRef.current?.();
-  }, [disabled, editor, pendingInsertHtml]);
+    if (!inserted) return;
+    pendingInsertedRef.current = pendingInsert.token;
+    onPendingInsertDone?.(pendingInsert.token);
+  }, [disabled, editor, onPendingInsertDone, pendingInsert]);
   // 좁은 화면 문서 편집 서식 줄을 키보드 바로 위에 붙인다(B 묶음 ⑦).
   const editorRootRef = useRef<HTMLDivElement>(null);
   // 편집기는 첫 렌더에 없을 수 있다(immediatelyRender: false → 아래 pendingView). 루트 div가 생기는 렌더에서 다시 붙도록 editor도 조건에 둔다.
@@ -718,6 +742,8 @@ export function FullEditor({
         <span className="text-muted-foreground" data-deferred-images={deferredImageCount}>
           올린 이미지 {deferredImageCount}장을 아직 넣지 못했습니다. 편집할 수 있게 되면 넣습니다.
         </span>
+      ) : uploadBlocked && !allowImageUpload ? (
+        <span className="text-destructive">연결되면 이미지를 다시 올려 주세요.</span>
       ) : imageUpload.error ? (
         <span className="inline-flex items-center gap-1.5 text-destructive">
           {imageUpload.error}
@@ -1061,6 +1087,7 @@ export function FullEditor({
         }}
       />
 
+      {selectionLost ? <p role="alert" className="text-ui text-destructive">인용을 넣을 위치가 바뀌었습니다. 본문에서 다시 선택해 주세요.</p> : null}
       {guidePicker && guideQuoteTarget ? (
         <GuideQuotePicker target={guideQuoteTarget} onInsert={insertGuideQuote} onClose={() => setGuidePicker(null)} />
       ) : null}

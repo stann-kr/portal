@@ -15,8 +15,16 @@ export type LegacyDraftContent = {
  */
 const LEGACY_ARCHIVE_DRAFT_KINDS: ReadonlySet<string> = new Set(["note", "community-post", "qna-thread", "qna-reply", "guide-page"]);
 
-export function isLegacyArchiveDraftKind(kind: string): boolean {
-  return LEGACY_ARCHIVE_DRAFT_KINDS.has(kind);
+/** 지금 쓰는 설문 form이 커뮤니티 글 종류로 두는 초안의 이름. 설문 만들기·고치기는 "editor", 학생 응답은 "response". */
+export function surveyDraftForm(draft: { kind: string; contextId: string }): "editor" | "response" | null {
+  if (draft.kind !== "community-post") return null;
+  if (draft.contextId.startsWith("survey-response:")) return "response";
+  return draft.contextId.startsWith("survey:") ? "editor" : null;
+}
+
+/** 이전 초안 보관함에 보일 기기 초안인지. 설문 form의 초안은 지금도 쓰는 글이라 넣지 않는다. */
+export function isLegacyArchiveDraft(draft: { kind: string; contextId: string }): boolean {
+  return LEGACY_ARCHIVE_DRAFT_KINDS.has(draft.kind) && surveyDraftForm(draft) === null;
 }
 
 // 편집기가 예전에 본문을 담던 필드 이름(recovery-preview와 같은 우선순위).

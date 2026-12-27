@@ -16,7 +16,8 @@ import {
   diggingBoardImportKeys,
   diggingImportKey,
   findDiggingImportColumns,
-  parsePastedTrackList,
+  readPastedTrackList,
+  DIGGING_IMPORT_PASTE_MAX_LINES,
   readSoundCloudImportCandidates,
   type DiggingImportCandidate,
 } from "@/lib/digging-import";
@@ -90,7 +91,7 @@ export function PlaylistTrackImport({
 
   const ids = useMemo(() => findDiggingImportColumns(board.columns), [board.columns]);
   const boardKeys = useMemo(() => diggingBoardImportKeys(board.tracks, ids), [board.tracks, ids]);
-  const pasted = useMemo(() => parsePastedTrackList(pasteText), [pasteText]);
+  const { candidates: pasted, overflow, firstExtraLine } = useMemo(() => readPastedTrackList(pasteText), [pasteText]);
   const rows = useMemo(() => {
     const listed = new Set<string>();
     const result: { candidate: DiggingImportCandidate; key: string; onBoard: boolean }[] = [];
@@ -117,7 +118,7 @@ export function PlaylistTrackImport({
   };
 
   const submit = () => {
-    if (selected.length === 0 || pending) return;
+    if (selected.length === 0 || pending || overflow > 0) return;
     const items = selected.map((row) => row.candidate);
     setError("");
     setNotice("");
@@ -161,6 +162,8 @@ export function PlaylistTrackImport({
           id={pasteId}
           rows={soundCloud ? 2 : 3}
           value={pasteText}
+          aria-invalid={overflow > 0 || undefined}
+          aria-describedby={overflow ? `${pasteId}-overflow` : undefined}
           onChange={(event) => { updatePasteText(event.target.value); setNotice(""); }}
           placeholder="한 줄에 한 곡: 아티스트 - 제목"
           disabled={pending}
@@ -170,6 +173,11 @@ export function PlaylistTrackImport({
 
       {!soundCloud && rows.length > 0 ? <ImportList rows={rows} unchecked={unchecked} disabled={pending} onToggle={toggleRow} /> : null}
 
+      {overflow > 0 ? (
+        <p id={`${pasteId}-overflow`} role="alert" className="text-ui text-destructive">
+          한 번에 {DIGGING_IMPORT_PASTE_MAX_LINES}곡까지 붙여 넣을 수 있습니다. {firstExtraLine}번째 줄부터 {overflow}곡은 나눠서 추가해 주세요.
+        </p>
+      ) : null}
       {pasted.length > 0 ? (
         <p className="text-xs text-muted-foreground">붙여 넣은 곡에는 링크가 없습니다. 보드에서 링크 칸으로 더할 수 있습니다.</p>
       ) : null}
@@ -185,7 +193,7 @@ export function PlaylistTrackImport({
           size="touch"
           className={ACTION_CLASS}
           onClick={submit}
-          disabled={selected.length === 0 || pending}
+          disabled={selected.length === 0 || pending || overflow > 0}
           aria-busy={pending || undefined}
         >
           {pending ? "추가 중..." : `고른 ${selected.length}곡 디깅 보드에 추가`}

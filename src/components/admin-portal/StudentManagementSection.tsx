@@ -19,7 +19,8 @@ import { buildAdminStudentDetailHref, type StudentDetailTab } from "@/lib/studen
 import { cn } from "@/lib/utils";
 import { formatKstDot } from "@/lib/kst-format";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
-import { clearFlashNotice, peekFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
+import { useTabLocation, useTabTransientState } from "@/components/app-shell/tabs/tab-location";
+import { receiveFlashNotice, STUDENT_LIST_NOTICE_KEY } from "@/lib/flash-notice";
 import type { LessonGroupSummary } from "@/lib/lesson-group-rules";
 import { LessonGroupDialog } from "./LessonGroupDialog";
 
@@ -199,13 +200,13 @@ export function StudentManagementSection({
   /** 현재 진도(커리큘럼) 열을 그릴지. 기본값은 숨김 스위치를 따른다. */
   showCurriculum?: boolean;
 }) {
-  // 학생 상세에서 수강을 종료하고 돌아왔을 때만 있는 안내. 처음 그릴 때 읽고, 다음 방문에는 보이지 않게 지운다.
-  // 그룹 저장·해제 결과도 같은 줄에 알린다.
-  const [notice, setNotice] = useState(() => peekFlashNotice(STUDENT_LIST_NOTICE_KEY));
+  // 숨은 탭은 안내를 소비하지 않는다. 그룹 저장·해제 결과도 같은 줄에 알린다.
+  const active = useTabLocation()?.active ?? true;
+  const [notice, setNotice] = useTabTransientState<string>();
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    clearFlashNotice(STUDENT_LIST_NOTICE_KEY);
-  }, []);
+    if (active) return receiveFlashNotice(STUDENT_LIST_NOTICE_KEY, setNotice);
+  }, [active, setNotice]);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
   const visibleStudents = students.filter((student) => matchesQuery(student, deferredQuery));

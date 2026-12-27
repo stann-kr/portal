@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DOCUMENT_DRAFT_KINDS } from "./form-draft/contract";
 import {
-  isLegacyArchiveDraftKind,
+  isLegacyArchiveDraft,
   legacyDraftCopyText,
   legacyDraftHtmlToPlainText,
   parseLegacyServerDraftPayload,
@@ -24,11 +24,15 @@ test("깨진 JSON·객체가 아닌 payload는 던지지 않고 빈 내용이다
 });
 
 test("보관함은 실시간 편집으로 옮겨 간 문서 종류의 기기 초안만 이전 초안으로 본다", () => {
-  const legacy = DOCUMENT_DRAFT_KINDS.filter((kind) => isLegacyArchiveDraftKind(kind));
+  const legacy = DOCUMENT_DRAFT_KINDS.filter((kind) => isLegacyArchiveDraft({ kind, contextId: "new" }));
   assert.deepEqual([...legacy].sort(), ["community-post", "guide-page", "note", "qna-reply", "qna-thread"]);
   // 지금도 폼이 쓰고 되살리는 초안은 보관함에 옛 초안으로 보이지 않는다.
   for (const kind of ["community-comment", "assignment-feedback", "instructor-memo"]) {
-    assert.equal(isLegacyArchiveDraftKind(kind), false, kind);
+    assert.equal(isLegacyArchiveDraft({ kind, contextId: "new" }), false, kind);
+  }
+  // 설문 form은 커뮤니티 글 종류로 지금도 초안을 둔다.
+  for (const contextId of ["survey:new", "survey:id", "survey-response:id"]) {
+    assert.equal(isLegacyArchiveDraft({ kind: "community-post", contextId }), false, contextId);
   }
 });
 

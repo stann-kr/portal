@@ -133,6 +133,8 @@ type LifecyclePrivateNoteWrite = {
 };
 
 type RestorePrivateNoteRevisionWrite = LifecyclePrivateNoteWrite & {
+  /** 체크포인트 뒤 SQL 조건에만 쓴다. 영수증은 최초 요청의 baseRevision으로 비교한다. */
+  writeBaseRevision?: number;
   revisionNumber: number;
 };
 
@@ -1385,6 +1387,28 @@ export async function restoreTrashedPrivateNoteAtomically(
   }
 }
 
+type RestoreRequest = Omit<RestorePrivateNoteRevisionWrite, "now" | "writeBaseRevision">;
+
+function restoreRequest(write: RestoreRequest, subjectId: string): PrivateNoteCanonicalRequest {
+  return {
+    operationType: "RESTORE_REVISION",
+    resourceId: write.noteId,
+    subjectId,
+    baseRevision: write.baseRevision,
+    restoredFromRevision: write.revisionNumber,
+  };
+}
+
+/** 같은 복원이 이미 끝났다면 room 준비나 추가 체크포인트를 만들지 않는다. */
+export function readPrivateNoteRestoreReceipt(context: DbContext, write: RestoreRequest, subjectId: string) {
+  return resolveReceiptReplay(context, {
+    actor: write.actor,
+    operationId: write.operationId,
+    operationType: "RESTORE_REVISION",
+    request: restoreRequest(write, subjectId),
+  });
+}
+
 export async function restorePrivateNoteRevisionAtomically(
   context: DbContext,
   write: RestorePrivateNoteRevisionWrite,
@@ -1392,13 +1416,8 @@ export async function restorePrivateNoteRevisionAtomically(
   const existing = await findNote(context, write.noteId);
   const tombstone = existing ? null : await findTombstone(context, write.noteId);
   const subjectId = existing?.studentId ?? tombstone?.subjectId ?? "unknown";
-  const request: PrivateNoteCanonicalRequest = {
-    operationType: "RESTORE_REVISION",
-    resourceId: write.noteId,
-    subjectId,
-    baseRevision: write.baseRevision,
-    restoredFromRevision: write.revisionNumber,
-  };
+  const request = restoreRequest(write, subjectId);
+  const writeBase = write.writeBaseRevision ?? write.baseRevision;
   const requestHash = createPrivateNoteRequestHash(request);
   const replay = await resolveReceiptReplay(context, {
     actor: write.actor,
@@ -1408,7 +1427,7 @@ export async function restorePrivateNoteRevisionAtomically(
   });
   if (replay) return replay;
   if (!existing) {
-    return classifyMissingMutation(context, write.actor, write.noteId, write.baseRevision);
+    return classifyMissingMutation(context, write.actor, write.noteId, writeBase);
   }
   if (!(await canMutateNote(context, write.actor, existing))) {
     return { ok: false, reason: "NOT_FOUND_OR_FORBIDDEN" };
@@ -1416,7 +1435,7 @@ export async function restorePrivateNoteRevisionAtomically(
   if (existing.deletedAt) {
     return { ok: false, reason: "TRASHED", noteId: write.noteId, currentRevision: existing.version };
   }
-  if (existing.version !== write.baseRevision) {
+  if (existing.version !== writeBase) {
     return { ok: false, reason: "VERSION_CONFLICT", noteId: write.noteId, currentRevision: existing.version };
   }
 
@@ -1525,7 +1544,7 @@ export async function restorePrivateNoteRevisionAtomically(
           epochSeconds(sourceRevision.noteDate),
           epochSeconds(write.now),
           write.noteId,
-          write.baseRevision,
+          writeBase,
           ...writeAccess.params,
           write.revisionNumber,
           sourceRevision.title,
@@ -1571,7 +1590,7 @@ export async function restorePrivateNoteRevisionAtomically(
       current &&
       (await canMutateNote(context, write.actor, current)) &&
       !current.deletedAt &&
-      current.version === write.baseRevision
+      current.version === writeBase
     ) {
       const usage = await getStorageUsageBytes(context, current.studentId);
       const currentBytes = getPrivateNoteSnapshotBytes(current);
@@ -1582,7 +1601,7 @@ export async function restorePrivateNoteRevisionAtomically(
         return { ok: false, reason: "STORAGE_QUOTA_EXCEEDED" };
       }
     }
-    return classifyMissingMutation(context, write.actor, write.noteId, write.baseRevision);
+    return classifyMissingMutation(context, write.actor, write.noteId, writeBase);
   }
 }
 

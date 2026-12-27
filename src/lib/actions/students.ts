@@ -36,7 +36,9 @@ import {
   type StudentRosterStat,
   type StudentWorkCounts,
 } from "@/lib/student-roster";
-import { queryConnectedNextEvents, querySubscribedNextEvents } from "@/lib/connected-next-lesson";
+import { queryConnectedLessonSchedule, queryConnectedNextEvents, querySubscribedLessonSchedule } from "@/lib/connected-next-lesson";
+import { workLessonRange } from "@/lib/admin-work-inbox";
+import { getRequestNow } from "@/lib/request-time";
 import {
   activeStudentProfileCondition,
   ACTIVE_ACCOUNT_STATUS,
@@ -53,6 +55,7 @@ import {
   executeDocumentStatementsAtomically,
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
+import { disconnectOtherPushDevicesStatement } from "@/lib/push/store";
 import { fetchExternalItemsForUser } from "@/lib/external-items";
 import type { StudentHubEntry } from "@/lib/student-hub";
 import { deletePristineStudentAtomically } from "@/lib/account-privacy-atomic";
@@ -187,18 +190,26 @@ export async function reissueStudentInvite(studentId: string): Promise<ReissuedI
  * hash만 저장한다. 저장 hash가 바뀌어 학생의 기존 로그인은 모두 만료되고, 임시 비밀번호로
  * 로그인한 session은 학생이 새 비밀번호를 정하기 전까지 포탈 기능을 쓸 수 없다.
  * 관리자가 학생 계정으로 조용히 활동하지 못하게 하는 경계다.
+ * 기존 로그인과 함께 모든 기기의 푸시 구독도 끊는다(학생이 다시 로그인하면 그 기기가 다시 등록된다).
  */
 export async function resetStudentPassword(studentId: string): Promise<string> {
   const student = await requireStudentTarget(studentId);
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = temporaryPasswordHash(await bcrypt.hash(temporaryPassword, 10));
 
-  const updated = await createDb()
-    .update(profiles)
-    .set({ passwordHash })
-    .where(and(eq(profiles.id, student.id), eq(profiles.role, "student")))
-    .returning({ id: profiles.id });
-  if (updated.length === 0) throw new Error("Student not found");
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), [
+      {
+        query: "UPDATE profiles SET password_hash = ? WHERE id = ? AND role = 'student'",
+        params: [passwordHash, student.id],
+      },
+      DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+      disconnectOtherPushDevicesStatement(student.id, null),
+    ]);
+  } catch (error) {
+    if (String((error as Error)?.message ?? error).includes("DOCUMENT_BATCH_ABORT")) throw new Error("Student not found");
+    throw error;
+  }
   return temporaryPassword;
 }
 
@@ -233,8 +244,7 @@ export async function getStudentById(studentId: string) {
 /**
  * 모든 학생 레코드와 함께 진행 상황 스탯을 병합하여 반환합니다.
  * 연결된 바깥 캘린더 중 DB에 있는 일정(양방향 동기화·그룹 사본·반복 사본)도 다음 레슨으로 센다.
- * 학생 공개 iCal 구독은 바깥 요청이다. 관리자 홈은 `{ subscribed: false }`로 기다리지 않고 `getSubscribedNextLessons`를
- * 뒤이어 받아 합친다. 대상 고르기 화면(다음 레슨 순 정렬)은 구독까지 함께 센다(구독 원문은 10분 보관돼 대개 바로 온다).
+ * 작업 탭은 공개 iCal 구독을 건너뛰고, 대상 고르기 화면(다음 레슨 순 정렬)은 구독까지 함께 센다.
  */
 export async function getStudentRosterStats(options: { subscribed?: boolean } = {}): Promise<StudentRosterStat[]> {
   await requireAdmin();
@@ -264,17 +274,33 @@ export async function getStudentHubRoster(): Promise<StudentHubEntry[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "ko-KR"));
 }
 
-/**
- * 학생 공개 iCal 구독의 가장 가까운 앞으로의 일정(학생 id → 시각). 관리자 홈이 첫 화면을 그린 뒤 합친다.
- * 읽지 못한 구독은 건너뛴다.
- */
-export async function getSubscribedNextLessons(): Promise<Record<string, Date>> {
+/** 업무함에 필요한 시작 시각도 학생별 다음 레슨과 함께 읽는다. 그룹의 반복 사본은 한 번만 펼친다. */
+export async function getAdminWorkRoster() {
   await requireAdmin();
-  const subscribed = await querySubscribedNextEvents(createDb(), new Date(), fetchExternalItemsForUser);
-  return Object.fromEntries(subscribed);
+  const db = createDb();
+  const now = new Date(getRequestNow());
+  const [stats, connected] = await Promise.all([
+    queryStudentRosterStats(db, now),
+    queryConnectedLessonSchedule(db, now, workLessonRange(now)),
+  ]);
+  const active = new Set(stats.map((student) => student.id));
+  return {
+    students: withConnectedNextLessons(stats, connected.next),
+    connectedLessons: connected.lessons.filter((lesson) => active.has(lesson.studentId)),
+  };
 }
 
-/** 기간 안 포탈 레슨(업무함 "오늘 레슨", 수강 중인 학생만). */
+/** 작업 탭을 쓰지 않는 관리자 홈에서만, 공개 구독을 뒤늦게 받아 학생 목록과 업무함에 합친다. */
+export async function getSubscribedNextLessons() {
+  await requireAdmin();
+  const now = new Date(getRequestNow());
+  const range = workLessonRange(now);
+  const { next, lessons } = await querySubscribedLessonSchedule(createDb(), now,
+    (id, query) => fetchExternalItemsForUser(id, query, { nearest: range.from }), range);
+  return { nextLessonDates: Object.fromEntries(next), lessons };
+}
+
+/** 기간 안 포탈 레슨(업무함의 오늘·이번 주 레슨, 수강 중인 학생만). */
 export async function getLessonsInRange(range: { from: Date; to: Date }): Promise<{ id: string; studentId: string; at: Date }[]> {
   await requireAdmin();
   return queryLessonsInRange(createDb(), range);

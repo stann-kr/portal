@@ -7,6 +7,8 @@ import { updateYFragment, yDocToProsemirrorJSON } from "@tiptap/y-tiptap";
 import { CollabProvider, requestCollabToken, type CollabConnectionStatus, type CollabTokenRequest } from "./provider";
 import { COLLAB_FRAGMENT, COLLAB_META, COLLAB_META_SEEDED, isCollabDocSeeded, seedCollabDoc, buildCollabSeedUpdate, type CollabSeedInput } from "./seed";
 import { collabDocHtml } from "./doc-html";
+import { createFormDraftDataSignature } from "@/lib/form-draft/codec";
+import { isRichTextEmpty } from "@/lib/rich-text";
 import { hasLocalChanges, mergeCollabDocuments, type MergeFields, type PmDoc } from "./merge";
 import {
   collabConfirmedDbName,
@@ -110,15 +112,41 @@ export type CollabDocumentState = {
   undoRestoreChoice: () => void;
   hasUnsentChanges: () => boolean;
   /** 기기 보관에 현재 입력을 기록하고 IndexedDB가 완료한 뒤에만 성공한다. */
-  preserveLocalDocument: () => Promise<boolean>;
+  preserveLocalDocument: (options?: { archive: boolean }) => Promise<boolean>;
   /** 저장 스냅샷에 실을 lifecycle(Y meta, 없으면 room 세대). 본문·칸과 같은 동기 구간에서 읽는다. */
   readLifecycle: () => number | null;
 };
 
 const OFFLINE_SEED_WAIT_MS = 4000;
 const SEED_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
+/** 작성본을 비울 때만 함께 바뀐다. 기기별 보관함이 복구할 수 있는 제목·본문을 비교한다. */
+export const SUBMITTED_DRAFT = "submittedDraft";
+export function submittedDraftMarker(doc: Y.Doc, html: string): string {
+  const meta = doc.getMap(COLLAB_META);
+  return createFormDraftDataSignature([meta.get("operationId"), meta.get("title"), html]);
+}
+
+/** 등록한 기기가 비우기 직전에 갖고 있던 문서 상태(clientID별 clock). 이 안에 든 입력은 등록할 때 함께 다뤄졌다. */
+export const SUBMITTED_STATE = "submittedState";
+export function submittedDraftState(doc: Y.Doc): string {
+  return JSON.stringify([...Y.decodeStateVector(Y.encodeStateVector(doc))]);
+}
+
+/** 이 기기가 쓴 것이 모두 등록한 기기에 닿아 있었는지. 표지가 없거나 읽지 못하면 닿지 않은 것으로 본다. */
+function submittedStateCovers(state: unknown, doc: Y.Doc): boolean {
+  if (typeof state !== "string") return false;
+  try {
+    const submitted = new Map(JSON.parse(state) as [number, number][]);
+    return [...Y.decodeStateVector(Y.encodeStateVector(doc))].every(([client, clock]) => clock <= (submitted.get(client) ?? 0));
+  } catch {
+    return false;
+  }
+}
+
 /** 재적용·saved 비교에서 내용이 아닌 표시용 칸. */
-const INTERNAL_META_FIELDS = new Set([COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", COLLAB_META_LIFECYCLE]);
+const INTERNAL_META_FIELDS = new Set([
+  COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", SUBMITTED_DRAFT, SUBMITTED_STATE, "reuploadObjectId", COLLAB_META_LIFECYCLE,
+]);
 /** 복원과 겹친 내 입력 선택(제거·되돌리기) transaction. 전용 UndoManager만 이 origin을 기록한다. */
 const COLLAB_CHOICE_ORIGIN = "collab-restore-choice";
 /** 기기 보관 이름의 세대 칸. 복원은 같은 문서의 편집이라 이름을 바꾸지 않는다(이름이 바뀌면 오프라인 입력을 못 읽는다). */
@@ -316,7 +344,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   });
   const providerRef = useRef<CollabProvider | null>(null);
   const docRef = useRef<Y.Doc | null>(null);
-  const preserveLocalRef = useRef<() => Promise<boolean>>(async () => false);
+  const preserveLocalRef = useRef<CollabDocumentState["preserveLocalDocument"]>(async () => false);
   const userRef = useRef<CollabUser & { userId?: string }>(options.user);
   /** 다시 적용할 작업들. 순서대로 적용한다. */
   const jobRef = useRef<RebaseJob[]>([]);
@@ -351,6 +379,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     /** 로그아웃·계정 전환 정리가 이 문서를 지나갔다(화면만 닫힌 것과 구분한다). */
     let ownerCleared = false;
     let provider: CollabProvider | null = null;
+    let offlineWaitElapsed = false;
     let offlineTimer: ReturnType<typeof setTimeout> | null = null;
     let seedRetryTimer: ReturnType<typeof setTimeout> | null = null;
     let rebaseRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -381,7 +410,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     const canPreserveLocalDocument = () => owner && !ownerCleared && !isCollabOwnerLocked(owner) &&
       !disposed && !persistenceClosed && persistenceLoaded && !seeding && !applyingJob &&
       !restoreCapture && pendingJobs().length === 0;
-    preserveLocalRef.current = async () => {
+    preserveLocalRef.current = async (options) => {
       const db = persistence?.db;
       if (!db || !canPreserveLocalDocument()) return false;
       let changed = false;
@@ -396,7 +425,9 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           transaction.addEventListener("abort", () => resolve(false), { once: true });
           transaction.objectStore("updates").add(update);
         });
-        return committed && !changed && Boolean(canPreserveLocalDocument());
+        if (!committed || changed || !canPreserveLocalDocument()) return false;
+        // 첫 저장 전에는 sessionStorage의 생성 키가 사라져도 다음 창의 이전 초안 보관함에서 찾을 수 있어야 한다.
+        return !options?.archive || Boolean(saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null));
       } catch {
         return false;
       } finally {
@@ -681,11 +712,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       seedAttempts += 1;
       seedRetryTimer = setTimeout(() => {
         seedRetryTimer = null;
-        void trySeed(false);
+        void trySeed();
       }, delay);
     };
 
-    const trySeed = async (force: boolean) => {
+    const trySeed = async () => {
       const assumedWrite =
         provider?.mode === null && optionsRef.current.offlineWritable === true && provider.status === "offline" && !provider.everConnected;
       if (disposed || seeding || !provider || (provider.mode !== "write" && !assumedWrite)) {
@@ -698,7 +729,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         return;
       }
       // 서버와 연결된 적이 없이 오프라인인 경우에만 기기 안에서 먼저 시드한다(느린 연결에서 다른 head로 시드해 본문이 겹치지 않게).
-      const offlineFirst = force && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
+      const offlineFirst = offlineWaitElapsed && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
       const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || offlineFirst;
       if (!canSeedNow) return;
       seeding = true;
@@ -739,7 +770,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       if (seedRetryTimer) clearTimeout(seedRetryTimer);
       seedRetryTimer = null;
       seedAttempts = 0;
-      void trySeed(false);
+      void trySeed();
     };
 
     const meta = doc.getMap(COLLAB_META);
@@ -802,6 +833,20 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         foreground: optionsRef.current.foreground,
         // 서버와 한 번도 맞춘 적 없는 기기 상태(오프라인 첫 열기 선시드)는 room에 바로 합치지 않는다.
         shouldHold: () => !syncedRecorded && isCollabDocSeeded(doc),
+        // 등록 성공으로 문단 자체가 삭제되면 Yjs가 그 아래의 동시 입력도 숨긴다.
+        // 삭제를 합치기 전에 등록본과 다른 원문만 기존 계정별 보관함에 남긴다.
+        allowRemoteMerge: storageKey.startsWith("draft:") ? () => {
+          const incoming = confirmed.getMap(COLLAB_META);
+          const submitted = incoming.get(SUBMITTED_DRAFT);
+          if (!submitted || submitted === meta.get(SUBMITTED_DRAFT) || !meta.has("operationId")) return true;
+          // 쉬는 동안 다른 기기가 이어 써서 등록했으면 여기 글은 그 앞부분이다. room에만 닿고 등록한 기기에는 닿지 않은 글은 남긴다.
+          if (submittedStateCovers(incoming.get(SUBMITTED_STATE), doc)) return true;
+          const html = collabDocHtml(doc, optionsRef.current.extensions());
+          if (submitted === submittedDraftMarker(doc, html) || (!meta.get("title") && isRichTextEmpty(html))) return true;
+          const kept = !ownerCleared && saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null);
+          update({ rebaseNotice: kept ? "kept" : "lost" });
+          return Boolean(kept);
+        } : undefined,
       });
       providerRef.current = provider;
       update({ doc, provider, status: provider.status, mode: provider.mode });
@@ -816,7 +861,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           if (status === "denied" || status === "too-large") abandonJobs();
           update({ status, mode: provider?.mode ?? null, epoch: provider?.epoch ?? null });
           publishAwareness();
-          void trySeed(false);
+          void trySeed();
           void applyJob();
         }),
         provider.on("mode", (mode) => {
@@ -834,7 +879,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           }
           update({ mode });
           publishAwareness();
-          void trySeed(false);
+          void trySeed();
         }),
         provider.on("syncing", (syncing) => update({ syncing })),
         provider.on("hold", (roomState) => handleHold(roomState)),
@@ -899,9 +944,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       unsubscribers.push(() => provider?.awareness.off("change", handleAwareness));
       publishAwareness();
       refreshReady();
-      void trySeed(false);
+      void trySeed();
       // 연결이 안 되는 채로 처음 연 문서는 잠시 기다린 뒤 기기 안에서 같은 결정적 시드로 시작한다.
-      offlineTimer = setTimeout(() => void trySeed(true), OFFLINE_SEED_WAIT_MS);
+      offlineTimer = setTimeout(() => {
+        offlineWaitElapsed = true;
+        void trySeed();
+      }, OFFLINE_SEED_WAIT_MS);
     })();
 
     return () => {
@@ -928,7 +976,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
   }, [requestKey, storageKey, ownerId, lockEpoch]);
 
   const hasUnsentChanges = useCallback(() => providerRef.current?.hasUnsentChanges() ?? false, []);
-  const preserveLocalDocument = useCallback(() => preserveLocalRef.current(), []);
+  const preserveLocalDocument = useCallback<CollabDocumentState["preserveLocalDocument"]>((options) => preserveLocalRef.current(options), []);
   const retrySeed = useCallback(() => retrySeedRef.current(), []);
   const dismissRebaseNotice = useCallback(() => setState((previous) => ({ ...previous, rebaseNotice: null })), []);
   const keepRestoreInput = useCallback(() => choiceActionsRef.current.keep(), []);

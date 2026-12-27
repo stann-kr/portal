@@ -107,6 +107,7 @@ interface UnifiedItemDetailProps {
   onItemUpdated?: (item: UnifiedItem) => void;
   onItemRemoved?: (item: UnifiedItem) => void;
   onBusyChange?: (busy: boolean) => void;
+  onEditingChange?: (editing: boolean) => void;
   viewer?: NoteDetailViewer;
 }
 
@@ -118,6 +119,7 @@ export function UnifiedItemDetail({
   onItemUpdated,
   onItemRemoved,
   onBusyChange,
+  onEditingChange,
   viewer,
 }: UnifiedItemDetailProps) {
   if (item.type === "NOTE") {
@@ -230,11 +232,9 @@ export function UnifiedItemDetail({
 
       {item.type === "EVENT" ? (
         <>
-          {canManageEvents && item.source.entity === "LESSON" ? (
+          {canManageEvents && item.source.entity === "LESSON" && studentGroupLesson ? (
             <p className="text-xs/[18px] text-muted-foreground">
-              {studentGroupLesson
-                ? `그룹레슨 · ${studentGroupLesson.groupName}${studentGroupLesson.partnerNames.length > 0 ? ` · ${studentGroupLesson.partnerNames.join(", ")}님과 함께` : ""}. 캘린더에서 옮기면 내 레슨만 옮겨집니다.`
-                : "레슨 일정은 Stann이 관리합니다."}
+              {`그룹레슨 · ${studentGroupLesson.groupName}${studentGroupLesson.partnerNames.length > 0 ? ` · ${studentGroupLesson.partnerNames.join(", ")}님과 함께` : ""}. 시간을 바꾸면 내 레슨만 옮겨집니다.`}
             </p>
           ) : canManageEvents && item.source.kind !== "PORTAL" ? (
             <p className="text-xs/[18px] text-muted-foreground">연결한 외부 캘린더의 일정은 읽기 전용입니다.</p>
@@ -245,23 +245,27 @@ export function UnifiedItemDetail({
               onUpdated={onItemUpdated}
               onDeleted={onItemRemoved}
               onBusyChange={onBusyChange}
+              onEditingChange={onEditingChange}
             />
           ) : !canManageEvents && canManageLessons && isEditableCalendarEventItem(item) && onItemUpdated && onItemRemoved ? (
-            // 관리자 화면: 학생 일정은 삭제만(2026-11-17 사용자 결정). 내용 수정은 학생 본인만 한다.
+            // 관리자 화면: 학생 일정은 시간 변경·삭제만. 내용 수정은 학생 본인만 한다.
             <CalendarEventActions
               item={item}
               onUpdated={onItemUpdated}
               onDeleted={onItemRemoved}
               onBusyChange={onBusyChange}
+              onEditingChange={onEditingChange}
               studentOwner={{ id: item.space.studentId, name: item.space.label }}
             />
           ) : null}
-          {canManageLessons && isManagedLessonItem(item) && onItemUpdated && onItemRemoved ? (
+          {(canManageLessons || canManageEvents) && isManagedLessonItem(item) && onItemUpdated && onItemRemoved ? (
             <LessonActions
+              student={!canManageLessons}
               item={item}
               onUpdated={onItemUpdated}
               onDeleted={onItemRemoved}
               onBusyChange={onBusyChange}
+              onEditingChange={onEditingChange}
             />
           ) : null}
         </>

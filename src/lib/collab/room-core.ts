@@ -185,8 +185,8 @@ export const ROOM_COMPACT_BYTES = 1024 * 1024;
 const PRESENCE_MAX_CHARS = 600;
 
 /**
- * 받아들인 awareness를 attachment에 남길 모양으로 바꾼다. 커서 위치는 빼서(자주 바뀌고 다시 보내면 된다) 이름·색·저장
- * 담당이 바뀔 때만 새 객체를 돌려준다(그대로면 같은 객체: attachment를 다시 쓰지 않는다).
+ * 받아들인 awareness를 attachment에 남길 모양으로 바꾼다. 커서는 빼되 clock은 남겨 휴면 뒤 첫 퇴장도
+ * 이미 받은 마지막 커서보다 새 통지로 처리되게 한다.
  */
 function keptPresence(
   previous: RoomSocketAttachment["presence"],
@@ -201,7 +201,7 @@ function keptPresence(
         const parsed = JSON.parse(state) as Record<string, unknown>;
         delete parsed.cursor;
         const text = JSON.stringify(parsed);
-        kept = text.length <= PRESENCE_MAX_CHARS ? text : null;
+        kept = text.length <= PRESENCE_MAX_CHARS ? text : "null";
       } catch {
         kept = null;
       }
@@ -213,7 +213,7 @@ function keptPresence(
       delete next[key];
       continue;
     }
-    if (current?.s === kept) continue;
+    if (current?.s === kept && current.c === clock) continue;
     next = { ...(next ?? {}), [key]: { c: clock, s: kept } };
   }
   return next;
@@ -596,8 +596,8 @@ export class RoomCore {
     return this.hold !== null;
   }
 
-  private restoreAwarenessOwnership(): void {
-    for (const socket of this.sockets()) {
+  private restoreAwarenessOwnership(sockets = this.sockets()): void {
+    for (const socket of sockets) {
       const attachment = socket.getAttachment();
       for (const clientId of attachment?.awarenessClientIds ?? []) {
         if (this.awareness.has(clientId)) continue;
@@ -825,6 +825,13 @@ export class RoomCore {
       safeClose(socket, COLLAB_CLOSE_STALE, "stale");
       return;
     }
+    // 정상 복원 중에는 같은 doc으로 반영을 기다린다. 적용 없이 준비 시간이 지났다면
+    // 새 연결의 토큰 발급에서 D1 기준으로 room을 복구한다.
+    if (typeof claims.e === "number" && claims.e > this.currentEpoch &&
+        !this.hold && (!this.intent || this.now() - this.intent.at >= ROOM_RESTORE_INTENT_MS)) {
+      safeClose(socket, COLLAB_CLOSE_STALE, "stale");
+      return;
+    }
     const renewed: RoomSocketAttachment = { ...attachment, validUntil: claims.l * 1000, leaseIat: claims.i };
     socket.setAttachment(renewed);
     const renewedMode = claims.m === "write" && this.issuedBeforeDowngrade(attachment.userId, claims.i) ? "read" : claims.m;
@@ -955,6 +962,8 @@ export class RoomCore {
 
   /** 소켓이 닫히면 그 소켓의 커서를 다른 사람 화면에서 지운다. 마지막 연결이면 메모리 상태를 내려놓는다. */
   disconnect(socket: RoomSocket): void {
+    // 휴면 복귀 후 첫 이벤트가 close/error이면 닫힌 소켓은 목록에서 이미 제외됐을 수 있다.
+    if (!this.doc) this.restoreAwarenessOwnership([socket]);
     const removed: AwarenessDecoded[] = [];
     for (const [clientId, entry] of this.awareness) {
       if (entry.socket !== socket) continue;

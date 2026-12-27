@@ -48,6 +48,7 @@ export function AllItemsView({
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
         item={selectedItem}
+        items={items}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}

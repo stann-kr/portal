@@ -64,9 +64,9 @@ export function assignmentTaskHref(taskId: string, options: { analysis?: boolean
   return `${STUDENT_LEGACY_REDIRECTS.assignments}&task=${encodeURIComponent(taskId)}`;
 }
 
-/** 홈 "오늘 할 것"에서 도착 항목 하나를 가리키는 화면 키(종류·항목). 연 것·확인한 것을 걷을 때 쓴다. */
-export function homeArrivalKey(arrival: { kind: string; id: string }): string {
-  return `${arrival.kind}:${arrival.id}`;
+/** 홈 "오늘 할 것"에서 도착 항목 하나를 가리키는 화면 키(종류·항목·도착 시각). 연 것·확인한 것을 걷을 때 쓴다. */
+export function homeArrivalKey(arrival: { kind: string; id: string; arrivedAt: Date }): string {
+  return `${arrival.kind}:${arrival.id}:${arrival.arrivedAt.getTime()}`;
 }
 
 /**

@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { categories, posts } from "@/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
 
 export async function getCategories() {
@@ -110,7 +110,8 @@ export async function deleteCategory(id: string): Promise<CategoryState> {
     const [linkedPost] = await db
       .select({ id: posts.id })
       .from(posts)
-      .where(eq(posts.category, category.slug))
+      // 믹스셋·공지도 category 열에 게시판 이름을 쓰므로 자유 게시판 글만 이 채널의 글로 센다(휴지통 글 포함).
+      .where(and(eq(posts.boardType, "GENERAL"), eq(posts.category, category.slug)))
       .limit(1);
     if (linkedPost) {
       return { error: "게시물이 있는 채널은 삭제할 수 없습니다. 게시물을 다른 채널로 옮기거나 휴지통에서 영구 삭제한 뒤 삭제해 주세요." };

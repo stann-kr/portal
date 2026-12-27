@@ -1614,12 +1614,19 @@ test("혼자 모드 새 노트는 제목·본문이 갖춰지면 생성 action�
     return { success: true, note: { id: noteId, title: String(data.title), contentHtml: String(data.contentHtml), noteDate: null, version: 2 } };
   };
 
-  const device = await env.mount(
-    <NoteEditorForm
-      actorId="student-1"
-      create={{ studentId: "student-1", action: createAction, updateAction, returnTo: "/dashboard/student/notes" }}
-    />,
+  const { NoteMountBudget, NoteMountBudgetContext } = await import("@/components/app-shell/tabs/note-mount-budget");
+  const budget = new NoteMountBudget();
+  const screen = (background: boolean) => (
+    <NoteMountBudgetContext.Provider value={budget}>
+      <NoteEditorForm
+        actorId="student-1"
+        create={{ studentId: "student-1", action: createAction, updateAction, returnTo: "/dashboard/student/notes" }}
+        panel={{ background, statusSlot: null }}
+        document={{ renderBars: ({ noteId, version, status }) => <div data-saved-note={noteId} data-version={version}>{status}</div> }}
+      />
+    </NoteMountBudgetContext.Provider>
   );
+  const device = await env.mount(screen(false));
   await waitReady(device);
   assert.equal(formOf(device).dataset.collabStatus, "solo");
   assert.equal(formOf(device).dataset.collabSaver, "true", "혼자 모드는 이 탭이 저장한다");
@@ -1665,6 +1672,22 @@ test("혼자 모드 새 노트는 제목·본문이 갖춰지면 생성 action�
   assert.equal(editorMounts, mountsBefore);
   assertNoChooser(device, "생성 뒤");
   assert.deepEqual(tokenRequests.length, 1, "생성 전후 같은 room을 쓰므로 토큰은 다시 받지 않는다");
+
+  await device.rerender(screen(true));
+  const release = budget.register("next");
+  await act(async () => {
+    budget.foreground("next", true);
+    budget.register("third");
+    budget.foreground("third", true);
+  });
+  await waitUntil(() => !bodyOf(device), 3000, "숨긴 작성 화면의 편집기만 내린다");
+  await act(async () => release());
+  await device.rerender(screen(false));
+  await waitReady(device);
+  assert.equal(device.container.querySelector("[data-saved-note]")?.getAttribute("data-saved-note"), createdId);
+  assert.equal(device.container.querySelector("[data-saved-note]")?.getAttribute("data-version"), "2");
+  assert.equal(bodyOf(device)?.value, "첫 문장 이어 쓴 문장");
+  assert.equal(created.length, 1);
 });
 
 test("새 노트 저장을 기다리는 중에 앱 안 이동으로 화면이 사라지면 노트는 만들되, 옮겨 간 화면의 주소는 바꾸지 않는다", { concurrency: false }, async (context) => {
@@ -2277,6 +2300,79 @@ test("저장 담당이 아닌 기기의 날짜 변경은 계속 필기해도 저
   assert.equal(calls[0]?.data.noteDate, "2026-12-18");
 });
 
+test("등록 후 오프라인 기기가 같은 문단에 더 쓴 글은 삭제를 합치기 전에 보관한다", async (context) => {
+  const env = setupBrowser(context);
+  const { useCollabFormDraft } = await import("@/lib/collab/client/useCollabFormDraft");
+  const devices = new Map<string, ReturnType<typeof useCollabFormDraft<{ title: string }>>>();
+  function Writer({ id }: { id: string }) {
+    const draft = useCollabFormDraft({
+      ownerId: "student-1", room: { draftKind: "post", scope: "new", ownerId: "student-1" },
+      fields: { title: "" }, extensions: createFullEditorExtensions,
+    });
+    React.useEffect(() => { devices.set(id, draft); });
+    return null;
+  }
+  const writer = (id: string) => devices.get(id)!;
+  await env.mount(<Writer id="A" />);
+  await waitUntil(() => Boolean(devices.get("A")?.operationId), 3000, "작성본 준비");
+  await act(async () => setFragmentText(writer("A").collab.doc!, "등록할 글"));
+  await waitUntil(() => !writer("A").collab.hasUnsentChanges(), 3000, "첫 문단 동기화");
+  await env.mount(<Writer id="B" />);
+  await waitUntil(() => devices.get("B")?.operationId === writer("A").operationId, 3000, "두 기기의 작업 id가 같다");
+  const local = writer("B").collab.doc!;
+  const paragraph = local.getXmlFragment("default").get(0);
+  assert.ok(paragraph instanceof Y.XmlElement);
+  const run = paragraph.get(0);
+  assert.ok(run instanceof Y.XmlText);
+  writer("A").markSubmitted();
+  tokenOffline = true;
+  await act(async () => { [...openSockets].at(-1)!.closeFromServer(1006, "offline"); });
+  await waitUntil(() => writer("B").collab.status === "offline", 3000, "B만 연결 종료");
+  await act(async () => {
+    run.insert(run.length, " 오프라인 추가");
+    writer("A").clearSubmitted();
+  });
+  await waitUntil(() => !writer("A").collab.hasUnsentChanges(), 3000, "A가 게시한 작성본을 비움");
+  assert.equal(fragmentText(local), "등록할 글 오프라인 추가");
+  tokenOffline = false;
+  const storage = env.browserWindow.localStorage;
+  const originalSet = storage.setItem;
+  try {
+    Object.defineProperty(storage, "setItem", { configurable: true, value(key: string, value: string) {
+      if (key.startsWith("portal-collab-recovered:")) throw new Error("quota");
+      originalSet(key, value);
+    } });
+    await act(async () => { env.browserWindow.dispatchEvent(new env.browserWindow.Event("online")); });
+    await waitUntil(() => writer("B").collab.rebaseNotice === "lost", 4000, "보관 실패를 알린다");
+    assert.equal(fragmentText(local), "등록할 글 오프라인 추가", "보관에 실패하면 삭제를 적용하지 않는다");
+    assert.equal(writer("B").collab.hasUnsentChanges(), true);
+  } finally {
+    Object.defineProperty(storage, "setItem", { configurable: true, value: originalSet });
+  }
+  await act(async () => { env.browserWindow.dispatchEvent(new env.browserWindow.Event("online")); });
+  await waitUntil(() => writer("B").collab.status === "connected", 4000, "다시 연결");
+  assert.equal(fragmentText(local), "", "다음 작성본은 비워 둔다");
+  assert.equal(recoveredKeys(env).length, 1);
+  assert.match(env.browserWindow.localStorage.getItem(recoveredKeys(env)[0]!)!, /등록할 글 오프라인 추가/u);
+
+  // 새 입력 없이 끊겨 있던 기기: 다른 기기가 그 글을 이어 써서 등록했으면 복구본 없이 비운다.
+  await act(async () => setFragmentText(writer("B").collab.doc!, "앞부분"));
+  await waitUntil(() => fragmentText(writer("A").collab.doc!) === "앞부분" && !writer("B").collab.hasUnsentChanges(), 3000, "앞부분 동기화");
+  tokenOffline = true;
+  await act(async () => { [...openSockets].at(-1)!.closeFromServer(1006, "offline"); });
+  await waitUntil(() => writer("B").collab.status === "offline", 3000, "B만 다시 끊김");
+  const shared = writer("A").collab.doc!.getXmlFragment("default").get(0);
+  assert.ok(shared instanceof Y.XmlElement && shared.get(0) instanceof Y.XmlText);
+  await act(async () => { (shared.get(0) as Y.XmlText).insert(3, "에 이어 쓴 글"); });
+  await act(async () => { writer("A").markSubmitted(); writer("A").clearSubmitted(); });
+  await waitUntil(() => !writer("A").collab.hasUnsentChanges(), 3000, "이어 쓴 글을 등록하고 비움");
+  assert.equal(fragmentText(writer("B").collab.doc!), "앞부분");
+  tokenOffline = false;
+  await act(async () => { env.browserWindow.dispatchEvent(new env.browserWindow.Event("online")); });
+  await waitUntil(() => writer("B").collab.status === "connected" && fragmentText(writer("B").collab.doc!) === "", 4000, "등록된 앞부분은 조용히 비운다");
+  assert.equal(recoveredKeys(env).length, 1, "이미 등록된 글은 복구본으로 남기지 않는다");
+});
+
 test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그아웃 전에 확인한다", async (context) => {
   const { browserWindow, mount } = setupBrowser(context);
   const indexedDb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
@@ -2292,7 +2388,7 @@ test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그�
   const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
   const { useCollabFormDraft } = await import("@/lib/collab/client/useCollabFormDraft");
   const { default: StarterKit } = await import("@tiptap/starter-kit");
-  type Draft = ReturnType<typeof useCollabFormDraft<{ attachment: string }>>;
+  type Draft = ReturnType<typeof useCollabFormDraft<{ attachment: string; attachmentUrl: string; attachmentObjectId: string }>>;
   const forms = new Map<string, Draft>();
   const actorId = "student-1";
   const text = "테스트 오프라인 답변";
@@ -2303,7 +2399,7 @@ test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그�
     const draft = useCollabFormDraft({
       room: { draftKind: "qna-reply", ownerId: actorId, scope: id },
       ownerId: actorId,
-      fields: { attachment: "" },
+      fields: { attachment: "", attachmentUrl: "", attachmentObjectId: "" },
       extensions: () => [StarterKit],
     });
     React.useEffect(() => { forms.set(id, draft); });
@@ -2323,6 +2419,19 @@ test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그�
   const device = await navigate(first);
   await waitUntil(() => Boolean(forms.get(first)?.ready), 5000, "Q&A 작성본 연결");
   const before = forms.get(first)!.collab.doc!;
+  await waitUntil(() => Boolean(forms.get(first)?.operationId), 3000, "답글 등록 요청 준비");
+  const draft = forms.get(first)!;
+  await act(async () => {
+    draft.setField("attachmentObjectId", "used");
+    draft.setField("attachmentUrl", "/used");
+    draft.markSubmitted("used");
+    setFragmentText(before, "다른 기기에서 더 쓴 글");
+    draft.clearSubmitted();
+  });
+  assert.equal(fragmentText(before), "다른 기기에서 더 쓴 글");
+  assert.equal(forms.get(first)?.fields.attachmentObjectId, "");
+  assert.equal(forms.get(first)?.fields.attachmentUrl, "");
+  assert.notEqual(forms.get(first)?.operationId, draft.operationId);
   const firstProvider = forms.get(first)!.collab.provider!;
   context.mock.method(firstProvider, "awaitWritable", async () => false);
   tokenOffline = true;
@@ -2444,6 +2553,35 @@ test("실제 노트와 게시물·답글 작성본은 승인된 단계의 스위
       await device.unmount();
     }
   }
+});
+
+test("가이드 입력 직후 작업 탭을 전환하면 숨긴 문서의 저장을 시작하고 실패한 저장은 닫기 전에 확인한다", async (context) => {
+  const env = setupBrowser(context);
+  context.mock.module("next/dynamic", { defaultExport: () => EditorStub });
+  const { GuideEditorForm } = await import("@/components/guide/GuideEditorForm");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { PaneGuards } = await import("@/components/app-shell/panes/pane-guards");
+  const checks = new Set<import("@/components/app-shell/panes/pane-navigation").PaneLeaveCheck>();
+  const saved: FormDataEntryValue[] = [];
+  const page = { id: "guide-switch", title: "연습", contentHtml: "<p>본문</p>", version: 1 };
+  function screen(visible: boolean) {
+    return <PaneGuards.Provider value={{ side: "work-1", register: (check) => { checks.add(check); return () => checks.delete(check); } }}>
+      <TabLocationContext.Provider value={{ tabId: "work-1", href: "/dashboard/guide/guide-switch/edit", active: visible, visible,
+        isCurrent: () => visible, documentEditing: true, rename: () => {} }}>
+        <GuideEditorForm page={page} actorId="student-1" action={async (_, data) => {
+          saved.push(data.get("title")!);
+          return { error: "저장 실패" };
+        }} />
+      </TabLocationContext.Provider>
+    </PaneGuards.Provider>;
+  }
+  const device = await env.mount(screen(true));
+  await waitReady(device);
+  await waitUntil(() => formOf(device).dataset.collabSaver === "true", 4000, "가이드 저장 담당");
+  await act(async () => typeInto(env, titleOf(device), "바꾼 제목"));
+  await device.rerender(screen(false));
+  assert.equal(saved.at(-1), "바꾼 제목");
+  assert.equal([...checks][0]?.blocked(), true);
 });
 
 test("가이드 편집 제목은 장 제목을 따르고 업로드가 진행 중인 편집기는 대기로 보내지 않는다", async (context) => {

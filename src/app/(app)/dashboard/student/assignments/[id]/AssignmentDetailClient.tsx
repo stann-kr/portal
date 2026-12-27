@@ -44,7 +44,9 @@ interface AssignmentDetailClientProps {
   textHtml: string | null;
   /** 제출을 마지막으로 저장한 시각. 자유 제출 수정 form이 이보다 오래된 이 기기 초안을 지운다. */
   savedAt?: Date | null;
-  /** 믹스셋 분석 과제의 분석. 다른 형식이면 null. */
+  /** 서버가 읽은 제출 내용의 기준값. 수정·피드백·확인함이 함께 보내 그 사이 바뀐 제출에 붙지 않게 한다. */
+  submissionBasis?: string;
+  /** 믹스셋 분석 제출의 분석(과제가 지워져 자유 제출로 남은 분석 포함). 다른 형식이면 null. */
   analysis: MixAnalysis | null;
   /** 관리자가 낸 과제에 대한 제출이면 과제 정보 */
   task: {
@@ -151,6 +153,7 @@ export function AssignmentDetailClient({
   mediaUrl,
   textHtml,
   savedAt = null,
+  submissionBasis,
   analysis,
   task,
   feedbackList,
@@ -203,8 +206,8 @@ export function AssignmentDetailClient({
   // 피드백이 달리기 전에는 고칠 수 있다. Stann이 확인함으로만 표시했으면 고치는 순간 다시 피드백 대기가 된다.
   const canEdit = isOwner && !isSubmissionEditLocked({ feedbackCount: feedbackList.length });
   const reopensReview = canEdit && Boolean(reviewedAt);
-  // 본인 자유 제출(관리자 과제가 아닌 제출)은 이 화면에서 바로 고친다.
-  const canEditFree = canEdit && !task;
+  // 본인 자유 제출(관리자 과제가 아닌 제출)은 이 화면에서 바로 고친다. 과제가 지워진 분석은 분석 쓰기 화면에서 고친다.
+  const canEditFree = canEdit && !task && !analysis;
   const [editingFree, setEditingFree] = useState(false);
   const editTriggerRef = useRef<HTMLButtonElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -300,12 +303,13 @@ export function AssignmentDetailClient({
   ) : null;
   // 확인함이면 위 확인 카드가 "고치면 다시 피드백 대기로 돌아갑니다"를 이미 말한다.
   const editNote = reopensReview ? null : "피드백이 달리기 전에는 고칠 수 있습니다.";
-  const editHint = canEdit && task ? (
-    // 관리자 과제 제출: 분석은 분석 쓰기 화면, 나머지는 과제 목록에서 그 과제의 제출 폼을 펼쳐 연다.
+  const editHref = analysis ? analysisWriteHref(task?.id ?? assignmentId) : task ? assignmentTaskHref(task.id) : null;
+  const editHint = canEdit && editHref ? (
+    // 관리자 과제 제출과 분석: 분석은 분석 쓰기 화면, 나머지는 과제 목록에서 그 과제의 제출 폼을 펼쳐 연다.
     <div className="flex flex-col items-start gap-1">
       {editNote ? <p className="text-xs text-muted-foreground">{editNote}</p> : null}
       <Link
-        href={analysis ? analysisWriteHref(task.id) : assignmentTaskHref(task.id)}
+        href={editHref}
         className={buttonClassName({ variant: "outline", className: "max-md:h-11" })}
       >
         {analysis ? "분석 고치기" : "제출 수정"}
@@ -315,7 +319,7 @@ export function AssignmentDetailClient({
     editingFree ? (
       <FreeSubmissionForm
         actorId={actorId}
-        submission={{ id: assignmentId, mediaUrl, textHtml, savedAt }}
+        submission={{ id: assignmentId, mediaUrl, textHtml, savedAt, basis: submissionBasis }}
         idPrefix={`free-submission-${assignmentId}`}
         inputRef={editInputRef}
         className="bg-panel pb-3.5"
@@ -346,7 +350,7 @@ export function AssignmentDetailClient({
       breadcrumb={breadcrumb}
       title={title}
       meta={meta}
-      review={isAdmin ? <AssignmentReviewStatusRow assignmentId={assignmentId} feedbackCount={feedbackList.length} reviewedAt={reviewedAt} /> : undefined}
+      review={isAdmin ? <AssignmentReviewStatusRow assignmentId={assignmentId} submissionBasis={submissionBasis} feedbackCount={feedbackList.length} reviewedAt={reviewedAt} /> : undefined}
       player={mediaUrl ? (
         <div className="flex min-w-0 flex-col gap-3 md:@min-[720px]:sticky md:@min-[720px]:top-6">
           <VideoPlayer
@@ -369,6 +373,7 @@ export function AssignmentDetailClient({
           <MixAnalysisRating analysis={analysis} />
           <MixAnalysisEntries
             assignmentId={assignmentId}
+            submissionBasis={submissionBasis}
             actorId={actorId}
             analysis={analysis}
             feedbackList={feedbackList}
@@ -380,6 +385,7 @@ export function AssignmentDetailClient({
           {editHint}
           <TimelineFeedback
             assignmentId={assignmentId}
+            submissionBasis={submissionBasis}
             actorId={actorId}
             feedbackList={analysisFeedback.rest}
             isAdmin={isAdmin}
@@ -396,6 +402,7 @@ export function AssignmentDetailClient({
           {editHint}
           <TimelineFeedback
             assignmentId={assignmentId}
+            submissionBasis={submissionBasis}
             actorId={actorId}
             feedbackList={feedbackList}
             isAdmin={isAdmin}

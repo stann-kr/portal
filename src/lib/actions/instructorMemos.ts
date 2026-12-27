@@ -160,7 +160,7 @@ export async function getRecentPaneMemoDates(scope: Extract<InstructorMemoScope,
 
 export async function saveInstructorMemoAction(
   scope: InstructorMemoScope,
-  input: { contentHtml: string; baseVersion: number },
+  input: { contentHtml: string; baseVersion: number; forceNewRevision?: boolean },
 ): Promise<SaveInstructorMemoState> {
   const session = await requireAdmin();
   if (scope.kind === "note") {
@@ -187,6 +187,7 @@ export async function saveInstructorMemoAction(
     ...target,
     contentHtml,
     baseVersion: input.baseVersion,
+    forceNewRevision: input.forceNewRevision === true,
     actorId: session.user.id!,
     now: new Date(),
   });

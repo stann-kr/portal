@@ -158,6 +158,12 @@ test("기본 한국어 digging 컬럼으로 생성 직후 제목을 만든다", 
   ], profile);
   assert.equal(item.title, "Track — Artist");
   assert.equal(item.source.entity, "DIGGING_TRACK");
+  for (const link of ["https://soundcloud.com/user/other", ""]) {
+    const changed = createDiggingTrackUnifiedItem({
+      id: "track-1", linkUrl: "https://soundcloud.com/user/old", values: { link }, createdAt: null,
+    }, [{ id: "link", name: "링크", columnType: "link" }], profile);
+    assert.equal(changed.metadata.linkUrl, link || null);
+  }
 });
 
 test("받은 과제 항목은 저장 형식 MIX + analysisForm을 분석(ANALYSIS)으로 알려 바로 열기 주소가 분석 쓰기 화면으로 간다", () => {

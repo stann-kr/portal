@@ -24,6 +24,11 @@ import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
 
 type EditDraft = { content: string; expectedHtml: string; mentions?: PickedMention[] };
 
+function editDraft(content: string, expectedHtml: string, mentions: readonly PickedMention[]): EditDraft {
+  const picked = prunePickedMentions(content, mentions);
+  return { content, expectedHtml, ...(picked.length > 0 ? { mentions: picked } : {}) };
+}
+
 function readDraftMentions(value: unknown): PickedMention[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is PickedMention =>
@@ -36,6 +41,7 @@ export function CommentEditForm({
   comment,
   label,
   onSaved,
+  onChanged,
   onCancel,
   className,
 }: {
@@ -45,6 +51,7 @@ export function CommentEditForm({
   /** 화면 읽기용 이름(예: "Stann 댓글"). */
   label: string;
   onSaved: () => void;
+  onChanged?: () => void;
   onCancel: () => void;
   className?: string;
 }) {
@@ -69,6 +76,7 @@ export function CommentEditForm({
       if (typeof saved.expectedHtml === "string") setExpectedHtml(saved.expectedHtml);
     },
   );
+  const changed = expectedHtml !== comment.contentHtml;
   const dirty = content !== initialText;
   useBusyNavigationGuard(isPending);
   useUnsavedUnloadGuard(dirty && !isPending);
@@ -85,9 +93,8 @@ export function CommentEditForm({
   const change = (next: string, nextMentions: readonly PickedMention[] = mentions) => {
     setContent(next);
     setError(null);
-    const picked = prunePickedMentions(next, nextMentions);
     if (next === initialText) draft.clear({ reason: "empty" });
-    else draft.save({ content: next, expectedHtml, ...(picked.length > 0 ? { mentions: picked } : {}) });
+    else draft.save(editDraft(next, expectedHtml, nextMentions));
   };
   const mentionInput = useCommentMentionInput({
     fieldRef: textareaRef,
@@ -128,7 +135,8 @@ export function CommentEditForm({
       }}
       onSubmit={(event) => {
         event.preventDefault();
-        if (isPending || !draft.loaded || !draft.canSubmit || !content.trim() || tooLong) return;
+        if (isPending || !draft.loaded || !draft.canSubmit || changed || !content.trim() || tooLong) return;
+        const submittedDraft = editDraft(content, expectedHtml, mentions);
         const submitted = { content, expectedHtml, mentionIds: activeMentionIds(content, mentions) };
         setError(null);
         startTransition(async () => {
@@ -136,9 +144,13 @@ export function CommentEditForm({
             const result = await updateComment(comment.id, postId, submitted);
             if ("error" in result) {
               setError(result.error);
+              if (result.changed) {
+                draft.flush();
+                onChanged?.();
+              }
               return;
             }
-            draft.clear({ reason: "submitted", submittedData: { content, expectedHtml } });
+            draft.clear({ reason: "submitted", submittedData: submittedDraft });
             onSaved();
           } catch {
             setError("댓글을 고치지 못했습니다. 다시 시도해 주세요.");
@@ -166,7 +178,19 @@ export function CommentEditForm({
         className={cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body")}
       />
       </div>
-      {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
+      {changed ? (
+        <div role="alert" className="flex flex-col items-start gap-2 bg-warning-muted p-3 text-ui">
+          <p>댓글이 바뀌었습니다. 지금 올라온 내용을 확인한 뒤 이어서 고쳐 주세요.</p>
+          <p className="whitespace-pre-wrap break-words">{initialText}</p>
+          <Button type="button" variant="outline" size="sm" disabled={isPending || !draft.canSubmit} onClick={() => {
+            setExpectedHtml(comment.contentHtml);
+            draft.save(editDraft(content, comment.contentHtml, mentions));
+            draft.flush();
+            setError(null);
+            textareaRef.current?.focus();
+          }}>지금 쓴 글로 이어서 고치기</Button>
+        </div>
+      ) : error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
       {tooLong ? (
         <p role="alert" className="text-ui text-destructive">
           댓글은 {new Intl.NumberFormat("ko-KR").format(COMMENT_MAX_LENGTH)}자까지 쓸 수 있습니다.
@@ -174,7 +198,7 @@ export function CommentEditForm({
       ) : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={cancel} disabled={isPending} className="max-md:h-11">취소</Button>
-        <Button type="submit" size="sm" pending={isPending} disabled={!draft.loaded || !draft.canSubmit || !content.trim() || tooLong} className="max-md:h-11">
+        <Button type="submit" size="sm" pending={isPending} disabled={!draft.loaded || !draft.canSubmit || changed || !content.trim() || tooLong} className="max-md:h-11">
           저장
         </Button>
       </div>

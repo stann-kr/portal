@@ -208,7 +208,9 @@ test("그룹레슨: 관리자 예약·이동·삭제는 멤버 모두, 학생 �
 
   // 다시 같은 시각으로 맞춘 뒤 관리자가 지우면 둘 다 지워진다. 다른 학생 레슨은 남는다.
   assert.equal((await lessonActions.moveLesson(lessonB, "student-b", "2099-11-19T20:00")).success, true);
-  await lessonActions.deleteLesson(lessonA, "student-a");
+  const confirmed = await lessonActions.getLessonDeletion(lessonA, "student-a", Date.parse("2099-11-19T11:00:00Z"));
+  assert.deepEqual(confirmed?.names, ["김학생", "이학생"]);
+  await lessonActions.deleteLesson(lessonA, "student-a", confirmed!);
   assert.deepEqual(await lessonTimes(), [["student-c", "2099-11-20T10:00:00.000Z"]]);
 });
 
@@ -371,4 +373,22 @@ test("업무함·학생 상세 그룹레슨 줄의 그룹 노트 id는 관리자
   });
   activeSession = createSession("student-a", "student");
   await assert.rejects(notes.getLessonNoteIdsForStudent("student-a"), /Admin only/);
+});
+
+test("확인한 그룹레슨의 대상이나 시각이 바뀌면 삭제를 모두 취소한다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context);
+  activeSession = createSession("admin-1", "admin");
+  await actions.saveLessonGroupAction({ groupId: null, name: "화요일반", memberIds: ["student-a", "student-b"] });
+  const scheduledAt = new Date("2099-11-18T10:00:00Z");
+  const targets = ["a", "b"].map((id) => ({ studentId: "student-" + id, lessonId: "lesson-" + id }));
+  await db.insert(lessons).values(targets.map(({ studentId, lessonId }) => ({ id: lessonId, studentId, scheduledAt })));
+  const confirmed = { scheduledAt: +scheduledAt, targets };
+  await db.$client.prepare("CREATE TRIGGER move_partner BEFORE DELETE ON lessons WHEN OLD.id = 'lesson-a' BEGIN UPDATE lessons SET scheduled_at = scheduled_at + 60 WHERE id = 'lesson-b'; END").run();
+  const result = await lessonActions.deleteLesson("lesson-a", "student-a", confirmed);
+  assert.equal((await db.select().from(lessons)).length, 2);
+  assert.ok(result?.error);
+  await db.$client.prepare("DROP TRIGGER move_partner").run();
+  await db.$client.prepare("UPDATE lessons SET scheduled_at = scheduled_at + 60 WHERE id = 'lesson-b'").run();
+  assert.ok((await lessonActions.deleteLesson("lesson-a", "student-a", confirmed))?.error);
+  assert.equal((await db.select().from(lessons)).length, 2);
 });

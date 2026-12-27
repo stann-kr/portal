@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
+import { d1DrizzleFor } from "@/db/d1-drizzle";
 import { profiles, surveyAnswers, surveyResponses } from "@/db/schema";
 import type { PushMessage } from "@/lib/push/messages";
 import type { PushAudience } from "@/lib/push/notify";
@@ -152,4 +153,42 @@ test("한 학생 한 응답: 다시 내면 답을 바꾸고, 결과에는 학생
   const renamed = await actions.updateSurvey({ surveyId, version: edit!.version, closesAt: "", survey: { title: "12월 레슨 설문(수정)", questions: same } });
   assert.equal(renamed.success, true);
   assert.equal((await actions.getSurveyForEdit(surveyId))?.questions[0]?.id, single!.id, "질문은 그대로");
+});
+
+test("첫 응답을 쓰기 직전 문항이 교체되면 응답과 답을 모두 취소한다", async (context) => {
+  const { db, surveyId, questions } = await setup(context);
+  // 검증을 마친 학생 요청과 실제 쓰기 사이에 관리자 저장을 먼저 끝낸다.
+  activeDb = d1DrizzleFor(new Proxy(db.$client, {
+    get(target, property) {
+      if (property === "batch") return async (queries: Parameters<typeof target.batch>[0]) => {
+        activeDb = db;
+        as("admin-1", "admin");
+        const changed = await actions.updateSurvey({
+          surveyId, version: 2, closesAt: "",
+          survey: { title: "수정", questions: [{ kind: "TEXT", prompt: "새 질문", required: true }] },
+        });
+        assert.equal(changed.success, true);
+        return target.batch(queries);
+      };
+      const value = Reflect.get(target, property);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }));
+  as("student-1");
+  const result = await actions.submitSurveyResponse({ surveyId, answers: { [questions[0]!.id]: 0, [questions[2]!.id]: 5 } });
+  as("admin-1", "admin");
+  assert.equal((await actions.getSurveyForEdit(surveyId))?.questions[0]?.prompt, "새 질문");
+  assert.deepEqual([result.success, await db.select().from(surveyResponses), await db.select().from(surveyAnswers)], [false, [], []]);
+});
+
+test("저장된 설문과 내용이 다른 같은 요청은 새 초안을 성공 처리하지 않는다", async (context) => {
+  await setup(context);
+  const input = { survey: { title: "새 설문", questions: QUESTIONS }, closesAt: "", operationId: crypto.randomUUID() };
+  const created = await actions.createSurvey(input);
+  assert.ok(created.success);
+  assert.deepEqual(await actions.createSurvey({ ...input, survey: { ...input.survey, title: "  새  설문 " } }), created);
+  const changed = { ...input.survey, questions: [{ kind: "TEXT", prompt: "바꾼 질문" }] };
+  assert.equal((await actions.createSurvey({ ...input, survey: changed })).success, false);
+  assert.equal((await actions.createSurvey({ ...input, closesAt: "2099-12-01T12:00" })).success, false);
+  assert.equal((await actions.getSurveyForEdit(created.surveyId))?.questions[0]?.prompt, QUESTIONS[0]!.prompt);
 });

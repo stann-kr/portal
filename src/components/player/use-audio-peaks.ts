@@ -39,15 +39,16 @@ function shouldSkipCompute(mediaObjectId: string | null): boolean {
   return mediaObjectId ? hasRecentPeaksFailure(mediaObjectId) : false;
 }
 
-type DecodeOutcome = { peaks: AudioPeaks | null; complete: boolean; aborted: boolean };
+type DecodeOutcome = { peaks: AudioPeaks | null; complete: boolean; aborted: boolean; retry?: boolean };
 
 const jobs = createSharedPeaksJobs<AudioPeaks | null>({
   async run(url, signal) {
     const mediaObjectId = mediaIds.get(url) ?? null;
-    const { peaks, complete, aborted } = await enqueueDecode(url, mediaObjectId, signal);
+    const { peaks, complete, aborted, retry } = await enqueueDecode(url, mediaObjectId, signal);
     // 멈춘 작업은 결과를 남기지 않는다(다음에 다시 만든다).
     if (aborted) return null;
-    known.set(url, peaks);
+    // 일시적인 네트워크 실패는 지금 기다리는 화면에만 알린다. 다시 열면 서버부터 조회한다.
+    if (!retry) known.set(url, peaks);
     if (peaks && complete && mediaObjectId && !saveForbidden.has(mediaObjectId)) {
       const result = await saveAudioPeaksResult(mediaObjectId, peaks);
       if (result === "forbidden") saveForbidden.set(mediaObjectId, true);
@@ -70,7 +71,7 @@ async function enqueueDecode(url: string, mediaObjectId: string | null, signal: 
   if (!result.ok ? !result.retry : !result.complete) {
     if (mediaObjectId) rememberPeaksFailure(mediaObjectId);
   }
-  return result.ok ? { peaks: result.peaks, complete: result.complete, aborted: false } : { peaks: null, complete: false, aborted: false };
+  return result.ok ? { peaks: result.peaks, complete: result.complete, aborted: false } : { peaks: null, complete: false, aborted: false, retry: result.retry };
 }
 
 type Outcome = { url: string; peaks: AudioPeaks | null };

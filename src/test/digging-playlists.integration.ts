@@ -53,7 +53,9 @@ mock.module("@/lib/digging-link-metadata", {
 });
 
 const realFetch = globalThis.fetch;
+const previousSecret = process.env.AUTH_SECRET;
 before(async () => {
+  process.env.AUTH_SECRET = crypto.randomUUID();
   // 혹시라도 실제 외부 요청이 나가면 테스트를 실패시킨다.
   globalThis.fetch = (async (input: unknown) => {
     throw new Error(`테스트 중 외부 요청 금지: ${String(input)}`);
@@ -63,6 +65,8 @@ before(async () => {
 });
 
 after(() => {
+  if (previousSecret === undefined) delete process.env.AUTH_SECRET;
+  else process.env.AUTH_SECRET = previousSecret;
   globalThis.fetch = realFetch;
   mock.restoreAll();
 });
@@ -555,6 +559,18 @@ test("학생은 플레이리스트 곡을 한 번에 보드에 넣고, 보드에
   const again = await diggingActions.importDiggingTracks(fresh.slice(0, 2));
   assert.ok(again.ok);
   assert.deepEqual([again.created.length, again.skipped], [0, 2], "같은 목록을 다시 가져오면 아무것도 늘지 않는다");
+  await diggingActions.updateDiggingColumn(id("트랙명"), { name: "제목" });
+  await diggingActions.updateDiggingColumn(id("아티스트"), { name: "가수" });
+  const item = { title: "곡명", artist: "가수명", linkUrl: null };
+  const racing = await Promise.all([diggingActions.importDiggingTracks([item]), diggingActions.importDiggingTracks([item])]);
+  assert.equal(racing.flatMap((result) => result.ok ? result.created : []).length, 1);
+  const added = (await diggingActions.getDiggingTracks("student-1")).filter((row) => row.values[id("트랙명")] === "곡명");
+  assert.deepEqual(added.map((row) => row.values), [{ [id("트랙명")]: "곡명", [id("아티스트")]: "가수명" }]);
+  for (const link of ["https://soundcloud.com/lane8/other", ""]) {
+    await diggingActions.updateDiggingTrackValue(midnight.id, id("링크"), link);
+    const [updated] = await db.select().from(diggingTracks).where(eq(diggingTracks.id, midnight.id));
+    assert.equal(updated.linkUrl, link || null);
+  }
 });
 
 test("트랙 가져오기는 학생 본인만, 허용한 링크·상한 안에서만 쓰고 거절하면 DB가 그대로다", { concurrency: false }, async (context) => {
@@ -579,6 +595,31 @@ test("트랙 가져오기는 학생 본인만, 허용한 링크·상한 안에�
   const noColumns = await diggingActions.importDiggingTracks([{ title: "A", artist: "B", linkUrl: null }]);
   assert.equal(noColumns.ok, false);
   assert.equal((await db.select().from(diggingTracks)).length, 0);
+});
+
+test("트랙 삭제 되돌리기는 선택지에서 빠진 옛 선택값도 원래 칸에 복원한다", async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  const column = (await diggingActions.getOrSeedColumns("student-1")).find((item) => item.columnType === "select")!;
+  const track = await diggingActions.createDiggingTrack({ values: { [column.id]: "좋음" } });
+  await diggingActions.updateDiggingColumn(column.id, { name: column.name, options: ["보통"] });
+  const deleted = await diggingActions.deleteDiggingTrack(track.id);
+  assert.ok(deleted);
+  await assert.rejects(diggingActions.restoreDiggingTrack({ ...deleted, undo: { ...deleted.undo, raw: "{}" } }));
+  activeSession = createSession("student-2", "student");
+  await assert.rejects(diggingActions.restoreDiggingTrack(deleted));
+  activeSession = createSession("student-1", "student");
+  await diggingActions.restoreDiggingTrack(deleted);
+  const [row] = await db.select().from(diggingTracks);
+  assert.deepEqual(JSON.parse(row.values), track.values);
+  await diggingActions.addDiggingColumn({ name: "임시", columnType: "text" });
+  const extra = (await diggingActions.getOrSeedColumns("student-1")).find((item) => item.name === "임시")!;
+  await diggingActions.updateDiggingTrackValue(track.id, extra.id, "삭제될 칸");
+  const again = await diggingActions.deleteDiggingTrack(track.id);
+  assert.ok(again);
+  await diggingActions.deleteDiggingColumn(extra.id);
+  const restored = await diggingActions.restoreDiggingTrack(again);
+  assert.equal(restored.omitted, 1);
+  assert.deepEqual(restored.values, track.values);
 });
 
 test("트랙 삭제 되돌리기는 학생 본인만, 같은 id·만든 시각으로 넣고 남의 행·관리자는 막는다", { concurrency: false }, async (context) => {

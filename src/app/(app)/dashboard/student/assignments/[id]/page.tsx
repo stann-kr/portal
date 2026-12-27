@@ -28,6 +28,7 @@ import type { QueueNext } from "@/components/admin/assignments/AssignmentReviewC
 import { ASSIGNMENT_FORMAT_LABELS } from "@/lib/assignment-recurrence";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 import { parseStoredMixAnalysis } from "@/lib/mix-analysis";
+import { submissionBasis } from "@/lib/submission-basis";
 
 export type AssignmentFeedback = Awaited<
   ReturnType<typeof getFeedbacksByAssignment>
@@ -127,7 +128,9 @@ export default async function AssignmentDetailPage({
       mediaUrl={assignment.mediaUrl}
       textHtml={assignment.textHtml ? sanitizeHtml(assignment.textHtml) : null}
       savedAt={assignment.updatedAt ?? assignment.submittedAt}
-      analysis={task?.submissionFormat === "ANALYSIS" ? parseStoredMixAnalysis(assignment.analysisJson) : null}
+      submissionBasis={submissionBasis(assignment)}
+      // 과제가 지워져 자유 제출로 남은 분석도 제출에 저장된 분석을 그대로 보인다.
+      analysis={!task || task.submissionFormat === "ANALYSIS" ? parseStoredMixAnalysis(assignment.analysisJson) : null}
       task={task ? {
         id: task.id,
         title: task.title,

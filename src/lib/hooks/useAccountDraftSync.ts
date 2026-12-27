@@ -8,7 +8,7 @@
  *   내용이 다르면 고를 때까지 올리지 않는다(conflict). 고르지 않은 쪽은 이 기기에 보관해 되살릴 수 있다.
  * - 바뀐 값은 1.5초 뒤(페이지를 떠나거나 칸을 벗어나면 바로) version compare-and-set으로 올린다. 닿지 않으면 연결·초점이
  *   돌아올 때 다시 올린다.
- * - 제출보다 오래된 계정 사본은 이미 낸 글이라 쓰지 않는다. 한 번 올린 글이 계정에서 사라졌으면(다른 기기에서 제출·비움)
+ * - 제출보다 오래되고 낸 글과 같은 계정 사본은 쓰지 않는다. 한 번 올린 글이 계정에서 사라졌으면(다른 기기에서 제출·비움)
  *   이 기기에 남은 같은 글도 지운다.
  */
 "use client";
@@ -60,15 +60,16 @@ function readMarker<T>(storageKey: string): SyncMarker<T> {
   }
 }
 
-function writeMarker<T>(storageKey: string, marker: SyncMarker<T>): void {
+function writeMarker<T>(storageKey: string, marker: SyncMarker<T>): boolean {
   try {
     if (marker.signature === null && marker.version === null && marker.alternate === null) {
       window.localStorage.removeItem(storageKey);
     } else {
       window.localStorage.setItem(storageKey, JSON.stringify(marker));
     }
+    return true;
   } catch {
-    // 저장소를 못 쓰면 다음에 열 때 올리지 않은 입력으로 보고 다시 판단한다(내용은 잃지 않는다).
+    return false;
   }
 }
 
@@ -97,7 +98,8 @@ export interface UseAccountDraftSyncOptions<T> {
   apply: (data: T) => void;
   /** 화면을 처음 상태로 되돌린다. */
   reset: () => void;
-  /** 저장된 제출의 마지막 저장 시각. 이보다 오래된 계정 사본은 쓰지 않는다. */
+  /** 저장된 제출의 시각과 내용. 이보다 오래돼도 내용이 다르면 다른 기기에서 더 쓴 글일 수 있다. */
+  savedValue: T;
   savedAt: Date | null | undefined;
   /** 충돌 안내·보관본에 보일 앞부분(약 40자). */
   preview: (data: T) => string;
@@ -113,6 +115,8 @@ export interface UseAccountDraftSyncResult {
   chooseDeviceCopy: () => void;
   /** 고르지 않은 쪽 보관본. */
   alternate: AccountDraftAlternate | null;
+  archiveFailed: boolean;
+  attachVersion: (data: FormData) => void;
   restoreAlternate: () => void;
   dismissAlternate: () => void;
   /** 계정에 올렸던 글이 다른 기기에서 제출·비워져 이 기기의 같은 글을 지웠다. */
@@ -122,7 +126,7 @@ export interface UseAccountDraftSyncResult {
   /** 제출을 보내는 동안 올리지 않는다. 제출이 실패하면 false로 다시 이어 간다. */
   pause: (paused: boolean) => void;
   /**
-   * 제출에 성공했다. 서버가 계정 사본을 지웠으므로 이 화면에서는 더 올리지 않는다.
+   * 제출에 성공했다. 제출한 사본은 이 화면에서 더 올리지 않는다.
    * `keepSyncing`: 제출 뒤 빈 칸으로 돌아가 새 글을 받는 form(새 자유 제출)은 계속 맞춘다.
    */
   markSubmitted: (options?: { keepSyncing?: boolean }) => void;
@@ -136,6 +140,7 @@ export function useAccountDraftSync<T>({
   apply,
   reset,
   savedAt,
+  savedValue,
   preview,
 }: UseAccountDraftSyncOptions<T>): UseAccountDraftSyncResult {
   const storageKey = createAccountAssignmentDraftSyncStorageKey(ownerId, draftKey);
@@ -143,29 +148,38 @@ export function useAccountDraftSync<T>({
   const [stateAt, setStateAt] = useState<Date | null>(null);
   const [conflict, setConflict] = useState<{ at: Date; preview: string } | null>(null);
   const [alternate, setAlternate] = useState<AccountDraftAlternate | null>(null);
+  const [archiveFailed, setArchiveFailed] = useState(false);
   const [remoteCleared, setRemoteCleared] = useState(false);
 
   const phaseRef = useRef<Phase>("waiting");
   const conflictCopyRef = useRef<{ data: T; version: number; updatedAt: Date } | null>(null);
-  const inflightRef = useRef(false);
+  // 공유 marker는 열 때만 기준으로 읽는다. 다른 탭이 쓴 version은 이 화면이 채택한 적이 없다.
+  const baseRef = useRef<Pick<SyncMarker<T>, "signature" | "version">>(EMPTY_MARKER);
+  const generation = useRef(0);
+  const inflightRef = useRef<number | null>(null);
   const rerunRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const valueRef = useRef(value);
   const pausedRef = useRef(false);
-  const latest = useRef({ draft, apply, reset, savedAt, preview });
+  const latest = useRef({ draft, apply, reset, savedAt, savedValue, preview });
   useInsertionEffect(() => {
     valueRef.current = value;
-    latest.current = { draft, apply, reset, savedAt, preview };
+    latest.current = { draft, apply, reset, savedAt, savedValue, preview };
   });
 
   const updateMarker = useCallback((patch: Partial<SyncMarker<T>>) => {
     const next = { ...readMarker<T>(storageKey), ...patch };
-    writeMarker(storageKey, next);
+    const written = writeMarker(storageKey, next);
     if ("alternate" in patch) {
+      setArchiveFailed(!written);
+      if (!written) return false;
       const stored = next.alternate;
       setAlternate(stored ? { from: stored.from, at: new Date(stored.at), preview: latest.current.preview(stored.data) } : null);
     }
-    return next;
+    if ("signature" in patch || "version" in patch) {
+      baseRef.current = { ...baseRef.current, ...patch };
+    }
+    return true;
   }, [storageKey]);
 
   const show = useCallback((next: AccountDraftState, at: Date | null = null) => {
@@ -181,16 +195,21 @@ export function useAccountDraftSync<T>({
     updateMarker({ signature: signatureOf(data), version });
   }, [updateMarker]);
 
-  const syncRef = useRef<() => Promise<void>>(async () => undefined);
+  const syncRef = useRef<(retry?: boolean) => Promise<void>>(async () => undefined);
 
   /** 계정 사본과 이 기기 값을 맞춰 본다(열 때, 저장 충돌 때). */
-  const decide = useCallback((copy: AccountDraftCopy | null) => {
+  const decide = useCallback((copy: AccountDraftCopy | null, canRetry = true) => {
+    const upload = () => {
+      phaseRef.current = "ready";
+      if (canRetry) void syncRef.current();
+      else show("offline");
+    };
     const { savedAt: submittedAt } = latest.current;
-    // 제출(수정)보다 먼저 쓴 사본은 이미 낸 글이다.
-    const remote = copy && !(submittedAt && copy.updatedAt.getTime() <= submittedAt.getTime()) ? copy : null;
+    const predatesSubmission = copy && submittedAt && copy.updatedAt.getTime() <= submittedAt.getTime();
+    const remote = predatesSubmission && signatureOf(parsePayload(copy)) === signatureOf(latest.current.savedValue) ? null : copy;
     const local = valueRef.current;
     const localSignature = signatureOf(local);
-    const marker = readMarker<T>(storageKey);
+    const marker = baseRef.current;
 
     if (!remote) {
       if (local !== null && marker.version !== null && localSignature === marker.signature) {
@@ -198,24 +217,27 @@ export function useAccountDraftSync<T>({
         latest.current.draft.clear({ reason: "discard" });
         latest.current.reset();
         valueRef.current = null;
-        updateMarker({ signature: null, version: null });
+        updateMarker({ signature: null, version: copy?.version ?? null });
         setRemoteCleared(true);
         phaseRef.current = "ready";
         show("idle");
         return;
       }
-      updateMarker({ version: null });
-      phaseRef.current = "ready";
-      void syncRef.current();
+      // 제출 전 사본은 내용 대신 남은 행의 version으로만 조건부 교체한다.
+      updateMarker({ signature: null, version: copy?.version ?? null });
+      if (local !== null) upload();
+      else {
+        phaseRef.current = "ready";
+        show("idle");
+      }
       return;
     }
 
     const data = parsePayload(remote) as T | null;
     if (data === null || typeof data !== "object") {
       // 읽을 수 없는 사본은 이 기기 값으로 덮는다.
-      updateMarker({ version: remote.version });
-      phaseRef.current = "ready";
-      void syncRef.current();
+      updateMarker({ signature: null, version: remote.version });
+      upload();
       return;
     }
     const remoteSignature = signatureOf(data);
@@ -225,38 +247,37 @@ export function useAccountDraftSync<T>({
       show("saved", remote.updatedAt);
       return;
     }
-    if (local === null || localSignature === marker.signature) {
+    if (!predatesSubmission && (local === null || localSignature === marker.signature)) {
       // 이 기기에 올리지 않은 입력이 없다: 계정 사본을 조용히 불러온다.
       adopt(data, remote.version);
       phaseRef.current = "ready";
       show("loaded", remote.updatedAt);
       return;
     }
-    if (marker.version === remote.version) {
+    if (!predatesSubmission && marker.version === remote.version) {
       // 마지막으로 맞춘 뒤 계정 사본은 그대로이고 이 기기만 더 썼다.
-      phaseRef.current = "ready";
-      void syncRef.current();
+      upload();
       return;
     }
     conflictCopyRef.current = { data, version: remote.version, updatedAt: remote.updatedAt };
     phaseRef.current = "conflict";
     setConflict({ at: remote.updatedAt, preview: latest.current.preview(data) });
     show("idle");
-  }, [adopt, show, storageKey, updateMarker]);
+  }, [adopt, show, updateMarker]);
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (retry = false) => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
     if (phaseRef.current !== "ready" || pausedRef.current) return;
-    if (inflightRef.current) {
+    if (inflightRef.current === generation.current) {
       rerunRef.current = true;
       return;
     }
     const current = valueRef.current;
     const signature = signatureOf(current);
-    const marker = readMarker<T>(storageKey);
+    const marker = baseRef.current;
     if (signature === marker.signature && (current === null || marker.version !== null)) {
       // 쓰다가 원래 글로 되돌렸다: 올릴 것이 없다.
       setState((previous) => (previous === "saving" ? (marker.version === null ? "idle" : "saved") : previous));
@@ -268,43 +289,44 @@ export function useAccountDraftSync<T>({
       return;
     }
 
-    inflightRef.current = true;
+    const attempt = generation.current;
+    inflightRef.current = attempt;
     show("saving");
     try {
       if (current === null) {
         const result = await discardMyAssignmentDraft(draftKey, marker.version!);
-        if ((phaseRef.current as Phase) === "done") return;
+        if (generation.current !== attempt) return;
         if (result.status === "discarded" || result.status === "denied") {
           updateMarker({ signature: null, version: null });
           show("idle");
         } else {
-          decide(result.draft);
+          decide(result.draft, !retry);
         }
         return;
       }
       const result = await saveMyAssignmentDraft(draftKey, JSON.stringify(current), marker.version);
-      // 보내는 사이 제출했다: 결과를 반영하지 않는다(서버가 사본을 지웠다).
-      if ((phaseRef.current as Phase) === "done") return;
+      // 보내는 사이 제출했거나 화면을 닫았으면 결과를 반영하지 않는다.
+      if (generation.current !== attempt) return;
       if (result.status === "saved") {
         updateMarker({ signature, version: result.version });
         show("saved", result.updatedAt);
       } else if (result.status === "conflict") {
-        decide(result.draft);
+        decide(result.draft, !retry);
       } else {
         // 과제가 지워졌거나 받을 수 없는 글: 이 기기 초안만 남긴다.
         phaseRef.current = "done";
         show("offline");
       }
     } catch {
-      show("offline");
+      if (generation.current === attempt) show("offline");
     } finally {
-      inflightRef.current = false;
-      if (rerunRef.current) {
+      if (inflightRef.current === attempt) inflightRef.current = null;
+      if (generation.current === attempt && rerunRef.current) {
         rerunRef.current = false;
-        void syncRef.current();
+        void syncRef.current(true);
       }
     }
-  }, [decide, draftKey, show, storageKey, updateMarker]);
+  }, [decide, draftKey, show, updateMarker]);
   useInsertionEffect(() => {
     syncRef.current = sync;
   }, [sync]);
@@ -312,16 +334,17 @@ export function useAccountDraftSync<T>({
   const start = useCallback(async () => {
     if (phaseRef.current !== "waiting") return;
     phaseRef.current = "starting";
+    const attempt = generation.current;
     try {
       const result = await getMyAssignmentDraft(draftKey);
-      if (phaseRef.current !== "starting") return;
+      if (generation.current !== attempt || phaseRef.current !== "starting") return;
       if (!result.ok) {
         phaseRef.current = "done";
         return;
       }
       decide(result.draft);
     } catch {
-      if (phaseRef.current !== "starting") return;
+      if (generation.current !== attempt || phaseRef.current !== "starting") return;
       phaseRef.current = "waiting";
       show("offline");
     }
@@ -331,7 +354,9 @@ export function useAccountDraftSync<T>({
   const { loaded } = draft;
   useEffect(() => {
     if (!loaded) return;
-    const stored = readMarker<T>(storageKey).alternate;
+    const marker = readMarker<T>(storageKey);
+    baseRef.current = { signature: marker.signature, version: marker.version };
+    const stored = marker.alternate;
     setAlternate(stored ? { from: stored.from, at: new Date(stored.at), preview: latest.current.preview(stored.data) } : null);
     void start();
   }, [loaded, start, storageKey]);
@@ -340,7 +365,7 @@ export function useAccountDraftSync<T>({
   const valueJson = value === null ? null : JSON.stringify(value);
   const schedule = useCallback(() => {
     if (phaseRef.current !== "ready" || pausedRef.current) return;
-    const marker = readMarker<T>(storageKey);
+    const marker = baseRef.current;
     const signature = signatureOf(valueRef.current);
     if (signature === marker.signature && (valueRef.current === null || marker.version !== null)) return;
     // 다시 쓰기 시작하면 "지웠습니다" 안내를 거두고, 바로 "저장 중"을 보여 이전 저장 시각이 남아 보이지 않게 한다.
@@ -349,7 +374,7 @@ export function useAccountDraftSync<T>({
     setState((previous) => (previous === "offline" ? previous : "saving"));
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => void syncRef.current(), ACCOUNT_DRAFT_UPLOAD_DELAY_MS);
-  }, [storageKey]);
+  }, []);
   useEffect(() => {
     schedule();
   }, [schedule, valueJson]);
@@ -379,15 +404,19 @@ export function useAccountDraftSync<T>({
     };
   }, [loaded, start]);
 
-  useEffect(() => () => {
+  useInsertionEffect(() => () => {
+    generation.current++;
     if (timerRef.current) clearTimeout(timerRef.current);
-  }, []);
+    timerRef.current = null;
+    phaseRef.current = "waiting";
+    rerunRef.current = false;
+  }, [storageKey]);
 
   const chooseAccountCopy = useCallback(() => {
     const copy = conflictCopyRef.current;
     if (!copy || phaseRef.current !== "conflict") return;
     const local = valueRef.current;
-    if (local !== null) updateMarker({ alternate: { data: local, at: Date.now(), from: "device" } });
+    if (local !== null && !updateMarker({ alternate: { data: local, at: Date.now(), from: "device" } })) return;
     conflictCopyRef.current = null;
     adopt(copy.data, copy.version);
     phaseRef.current = "ready";
@@ -399,7 +428,8 @@ export function useAccountDraftSync<T>({
     const copy = conflictCopyRef.current;
     if (!copy || phaseRef.current !== "conflict") return;
     // 다른 기기 사본을 기준 version으로 삼아 이 기기 글로 덮는다. 덮인 사본은 이 기기에 보관한다.
-    updateMarker({ version: copy.version, alternate: { data: copy.data, at: copy.updatedAt.getTime(), from: "account" } });
+    if (!updateMarker({ signature: signatureOf(copy.data), version: copy.version,
+      alternate: { data: copy.data, at: copy.updatedAt.getTime(), from: "account" } })) return;
     conflictCopyRef.current = null;
     phaseRef.current = "ready";
     setConflict(null);
@@ -411,7 +441,7 @@ export function useAccountDraftSync<T>({
     if (!stored || phaseRef.current === "conflict") return;
     const local = valueRef.current;
     // 바꾼 쪽을 다시 보관해 언제든 되돌릴 수 있게 한다.
-    updateMarker({ alternate: local === null ? null : { data: local, at: Date.now(), from: "device" } });
+    if (!updateMarker({ alternate: local === null ? null : { data: local, at: Date.now(), from: "device" } })) return;
     latest.current.apply(stored.data);
     latest.current.draft.save(stored.data);
   }, [storageKey, updateMarker]);
@@ -440,7 +470,15 @@ export function useAccountDraftSync<T>({
     if (options?.keepSyncing) valueRef.current = null;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
-    writeMarker(storageKey, EMPTY_MARKER);
+    generation.current++;
+    rerunRef.current = false;
+    // 다른 탭이 그사이 올린 사본의 기준과 보관본을 지우지 않는다.
+    const shared = readMarker<T>(storageKey);
+    if (shared.version === baseRef.current.version && shared.signature === baseRef.current.signature) {
+      writeMarker(storageKey, EMPTY_MARKER);
+    }
+    baseRef.current = EMPTY_MARKER;
+    setArchiveFailed(false);
     setAlternate(null);
     setConflict(null);
     show("idle");
@@ -453,6 +491,11 @@ export function useAccountDraftSync<T>({
     chooseAccountCopy,
     chooseDeviceCopy,
     alternate,
+    archiveFailed,
+    attachVersion(data) {
+      const { version, signature } = baseRef.current;
+      if (phaseRef.current === "ready" && version !== null && signature !== null) data.set("draftVersion", String(version));
+    },
     restoreAlternate,
     dismissAlternate,
     remoteCleared,

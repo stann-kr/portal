@@ -473,7 +473,7 @@ export function CalendarSection({
                   returnTo={workspaceReturnTo}
                   showSpaceContext={showSpaceContext}
                   showStudentChip={allStudents}
-                  onVisibleRangeChange={onVisibleRangeChange}
+                  onVisibleRangeChange={isStudentWorkspace && activeTab !== "calendar" ? undefined : onVisibleRangeChange}
                   scopeNotice={scopeNotice}
                   canManageEvents={isStudentWorkspace}
                   canManageLessons={canManageLessons}
@@ -505,6 +505,9 @@ export function CalendarSection({
               </TabsContent>
 
               <TabsContent value="all" className="m-0">
+                {isStudentWorkspace ? (
+                  <CalendarScope className="mx-5 pb-2 md:mx-0">처음 읽은 앞뒤 1년과 지금 연 기간의 항목만 검색합니다. 빠진 항목은 월·주·일별 보기에서 날짜를 열어 확인하세요.</CalendarScope>
+                ) : null}
                 <AllItemsView
                   items={unifiedItems}
                   viewer={viewer}

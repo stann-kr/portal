@@ -16,7 +16,8 @@ function concurrencyLimit(concurrency) {
 }
 
 function run(label, files, { integration = true, namePattern, extraArgs = [], concurrency = 1 } = {}) {
-  const flags = integration ? ["--experimental-test-module-mocks", "--test", "--test-isolation=process"] : ["--test"];
+  // 파일별 프로세스 격리는 기본값이다. Node 22는 --test-isolation 옵션 이름을 받지 않는다.
+  const flags = integration ? ["--experimental-test-module-mocks", "--test"] : ["--test"];
   const forwarded = [];
   for (let index = 0; index < extraArgs.length; index++) {
     const arg = extraArgs[index];

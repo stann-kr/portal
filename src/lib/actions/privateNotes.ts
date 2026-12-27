@@ -49,6 +49,7 @@ import {
   createPrivateNoteAtomically,
   purgePrivateNoteAtomically,
   restorePrivateNoteRevisionAtomically,
+  readPrivateNoteRestoreReceipt,
   prunePrivateNoteRevisions,
   readPrivateNoteLifecycleMarker,
   privateNoteLifecycleSql,
@@ -288,7 +289,7 @@ export async function getPrivateNoteIncludingTrash(noteId: string) {
  * room 세대와 맞는 head로만 시드하게 한다. 휴지통·없음·권한 없음은 상태로 돌려준다(재시도하지 않음).
  */
 export type PrivateNoteCollabSeed =
-  | { status: "ok"; title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle: number }
+  | { status: "ok"; groupId: string | null; title: string; contentHtml: string; noteDate: Date | null; version: number; lifecycle: number }
   | { status: "trashed" | "missing" };
 
 export async function getPrivateNoteCollabSeed(noteId: string): Promise<PrivateNoteCollabSeed> {
@@ -318,6 +319,7 @@ export async function getPrivateNoteCollabSeed(noteId: string): Promise<PrivateN
   if (row.deletedAt) return { status: "trashed" };
   return {
     status: "ok",
+    groupId: row.groupId,
     title: row.title,
     contentHtml: row.contentHtml,
     noteDate: row.noteDate,
@@ -691,7 +693,7 @@ export async function createPrivateNote(
     currentRevision,
     note: {
       id,
-      groupId: currentNote?.groupId ?? groupId,
+      groupId: currentNote ? currentNote.groupId : groupId,
       title: currentNote?.title ?? payload.title,
       contentHtml: currentNote?.contentHtml ?? payload.contentHtml,
       noteDate: currentNote?.noteDate ?? payload.noteDate,
@@ -1078,9 +1080,13 @@ export async function restorePrivateNoteRevision(
   // (다른 기기의 입력이 이력에서 사라지지 않게). 편집은 멈추지 않는다: 준비 뒤 입력은 복원 뒤에도 문서에 남는다.
   // 쓸 수 있는 사람의 요청만 준비한다(권한 없는 요청이 다른 복원을 막지 못하게).
   const mayRestore = Boolean(noteBefore && !noteBefore.deletedAt && noteBefore.access === "write");
+  const request = { actor, noteId, operationId, baseRevision, revisionNumber };
+  const replay = mayRestore && noteBefore
+    ? await readPrivateNoteRestoreReceipt(createDbContext(), request, noteBefore.studentId)
+    : null;
   let checkpointBase = baseRevision;
   let checkpointRevision: number | undefined;
-  if (mayRestore && noteBefore) {
+  if (!replay && mayRestore && noteBefore) {
     const prepared = await beginCollabRestore(roomKey, operationId);
     if (prepared.kind === "busy" || prepared.kind === "failed") {
       await abortCollabRestore(roomKey, operationId);
@@ -1111,12 +1117,9 @@ export async function restorePrivateNoteRevision(
   }
   let result: Awaited<ReturnType<typeof restorePrivateNoteRevisionAtomically>>;
   try {
-    result = await restorePrivateNoteRevisionAtomically(createDbContext(), {
-      actor,
-      noteId,
-      operationId,
-      baseRevision: checkpointBase,
-      revisionNumber,
+    result = replay ?? await restorePrivateNoteRevisionAtomically(createDbContext(), {
+      ...request,
+      writeBaseRevision: checkpointBase,
       now: new Date(),
     });
   } catch (error) {
@@ -1125,7 +1128,7 @@ export async function restorePrivateNoteRevision(
     throw error;
   }
   if (!result.ok) {
-    if (mayRestore) await abortCollabRestore(roomKey, operationId);
+    if (!replay && mayRestore) await abortCollabRestore(roomKey, operationId);
     return {
       error:
         typeof checkpointRevision === "number"
@@ -1144,9 +1147,10 @@ export async function restorePrivateNoteRevision(
   // 이 복원 작업의 revision이 lifecycle 표지다(재전송이면 그 뒤 일반 저장으로 head가 앞서 있을 수 있어 head가 아니라 작업 결과를 쓴다).
   // 열린 편집기에는 복원본을 같은 live 문서의 한 편집으로 적용한다(다시 시작하지 않는다).
   const restoredRevision = result.operationResultRevision ?? result.currentRevision;
-  const target = typeof restoredRevision === "number" ? await readNoteRestoreTarget(noteId) : null;
+  const stillCurrent = !result.replayed || await readPrivateNoteLifecycleMarker(createDbContext(), noteId) === restoredRevision;
+  const target = stillCurrent && typeof restoredRevision === "number" ? await readNoteRestoreTarget(noteId) : null;
   if (typeof restoredRevision === "number" && target) await applyCollabRestore(roomKey, operationId, restoredRevision, target);
-  else if (mayRestore) await abortCollabRestore(roomKey, operationId);
+  else if (!replay && mayRestore) await abortCollabRestore(roomKey, operationId);
   if (noteBefore) await announceNoteChange(noteBefore, { noteId, revalidate: true });
   return {
     success: true,

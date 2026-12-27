@@ -9,7 +9,7 @@ import { getAnnouncementSummaries } from "@/lib/actions/posts";
 import { getMyUnreadPushNotices } from "@/lib/actions/pushNotices";
 import { getMyUnreadMentions } from "@/lib/actions/mentions";
 import { getMyHomeArrivals } from "@/lib/actions/studentHome";
-import { getUnifiedItems } from "@/lib/actions/unifiedItems";
+import { getMyInitialCalendar } from "@/lib/actions/unifiedItems";
 import { getMyCurriculum } from "@/lib/actions/curriculum";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { getMyAssignments } from "@/lib/actions/assignments";
@@ -62,13 +62,14 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
   // 정기 과제 회차를 먼저 만들어 오늘·캘린더(통합 항목)가 같은 회차를 보게 한다.
   // 통합 항목만 회차 생성 뒤에 읽고, 나머지 조회는 회차 생성과 함께 병렬로 시작한다.
   const assignmentTasksPromise = getMyAssignmentTasks();
-  const unifiedItemsPromise = assignmentTasksPromise.then(() => getUnifiedItems());
+  const requested = resolvePortalDeepLink(params);
+  const unifiedItemsPromise = assignmentTasksPromise.then(() => getMyInitialCalendar(requested.date));
   // 회차 생성이 실패하면 아래 Promise.all이 같은 오류로 끝난다. 통합 항목 promise의 같은 실패는 따로 알리지 않는다.
   unifiedItemsPromise.catch(() => undefined);
 
   // 병렬 데이터 패치. 게시물은 본문 없이 화면에 필요한 개수만 읽는다.
   const referenceTime = new Date();
-  const [assignmentTasks, announcements, unifiedItems, curriculumModules, rawAssignments, feedbacksMap, externalCalendarConnection, lessonGroup, pushNotices, mentions, homeArrivals] =
+  const [assignmentTasks, announcements, initialCalendar, curriculumModules, rawAssignments, feedbacksMap, externalCalendarConnection, lessonGroup, pushNotices, mentions, homeArrivals] =
     await Promise.all([
       assignmentTasksPromise,
       getAnnouncementSummaries(3),
@@ -82,15 +83,15 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
       getMyUnreadPushNotices(),
       getMyUnreadMentions(),
       // 홈 "오늘 할 것": 실제로 도착한 피드백(과제·디깅)·답변. 읽지 못하면 낼 과제만 보인다.
-      getMyHomeArrivals(referenceTime).catch(() => []),
+      getMyHomeArrivals(referenceTime).catch(() => null),
     ]);
 
   // 과제 피드백 카운트 병합
   const assignmentList = toStudentAssignmentSummaries(rawAssignments, feedbacksMap);
   // 딥링크(?task=, ?date=&item=)는 이 학생의 과제·항목 목록에 있을 때만 쓴다.
-  const deepLink = resolveStudentDeepLink(resolvePortalDeepLink(params), {
+  const deepLink = resolveStudentDeepLink(requested, {
     taskIds: assignmentTasks.map((task) => task.id),
-    items: unifiedItems,
+    items: initialCalendar.items,
     keyOf: getUnifiedItemKey,
   });
 
@@ -108,7 +109,8 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
         mentions={mentions}
         homeArrivals={homeArrivals}
         openedNoticeId={firstSearchValue(params.notice)}
-        unifiedItems={tagStudentGroupLessons(unifiedItems, lessonGroup)}
+        unifiedItems={tagStudentGroupLessons(initialCalendar.items, lessonGroup)}
+        calendarTruncated={initialCalendar.truncated}
         curriculumModules={curriculumModules.map((module) => ({
           ...module,
           description: null,

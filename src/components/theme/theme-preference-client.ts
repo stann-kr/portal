@@ -1,8 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   parseThemeCookie,
+  readThemeCookie,
   serializeThemeCookie,
   WEB_APP_BACKGROUND,
   type ThemePreference,
@@ -84,4 +85,25 @@ function subscribe(listener: () => void) {
 
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, readPreference, () => "system");
+}
+
+/** 메뉴를 열기 전부터 다른 창의 선택을 받고, 잠들어 있던 동안 놓친 변경은 쿠키에서 읽는다. */
+export function ThemePreferenceSync() {
+  useEffect(() => {
+    const sync = () => {
+      const preference = readThemeCookie(document.cookie) ?? "system";
+      if (preference !== readPreference()) applyToDocument(preference);
+    };
+    getChannel();
+    sync();
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+  return null;
 }

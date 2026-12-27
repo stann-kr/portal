@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import dynamic from "next/dynamic";
 import { History } from "lucide-react";
+import { DraftStatus } from "@/components/editor/DraftStatus";
 import { AutosaveStatus, type AutosaveStatusKind } from "@/components/editor/AutosaveStatus";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import type { EditorImageUploader } from "@/components/editor/useEditorImageUpload";
@@ -15,7 +16,7 @@ import {
   type InstructorMemoScope,
   type InstructorMemoSnapshot,
 } from "@/lib/actions/instructorMemos";
-import { createDocumentDraftKey } from "@/lib/form-draft";
+import { assertFormDraftSourceOwnerMayPersist, createDocumentDraftKey, createImmutableFormDraftRecoveryKey, serializeFormDraft } from "@/lib/form-draft";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useDocumentAutosave } from "@/lib/hooks/useDocumentAutosave";
@@ -47,7 +48,7 @@ const REVISION_TIME: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-type MemoDraft = { html: string; baseVersion: number };
+type MemoDraft = { html: string; baseVersion: number; forceNewRevision?: true };
 
 function sameContent(left: string, right: string): boolean {
   return left === right || (isRichTextEmpty(left) && isRichTextEmpty(right));
@@ -146,6 +147,10 @@ function OwnedMemoEditor({
   const pendingSave = useRef<Promise<boolean> | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const serverRef = useRef(server);
+  const separateRevision = useRef(false);
+  const memoDraft = useCallback((html: string): MemoDraft => ({
+    html, baseVersion: serverRef.current.version, ...(separateRevision.current ? { forceNewRevision: true } : {}),
+  }), []);
 
   const replaceContent = useCallback((next: string) => {
     setHtml(next);
@@ -161,7 +166,11 @@ function OwnedMemoEditor({
     (saved) => {
       if (typeof saved.html !== "string" || typeof saved.baseVersion !== "number") return;
       const current = serverRef.current;
-      if (sameContent(saved.html, current.contentHtml)) return;
+      separateRevision.current = saved.forceNewRevision === true;
+      if (sameContent(saved.html, current.contentHtml)) {
+        replaceContent(current.contentHtml);
+        return;
+      }
       // 이 기기에서 저장하지 못한 입력이 서버의 같은 판 위에 있으면 이어서 쓴다.
       if (saved.baseVersion === current.version) replaceContent(saved.html);
       else setStaleDraft(saved);
@@ -176,8 +185,8 @@ function OwnedMemoEditor({
     htmlRef.current = next;
     setError(null);
     if (sameContent(next, acceptedHtmlRef.current)) draft.clear({ reason: "empty" });
-    else draft.save({ html: next, baseVersion: serverRef.current.version });
-  }, [draft]);
+    else draft.save(memoDraft(next));
+  }, [draft, memoDraft]);
 
   const captureLatest = useCallback(() => {
     const latest = readLatest.current?.() ?? htmlRef.current;
@@ -205,19 +214,23 @@ function OwnedMemoEditor({
     if (paused || conflict || staleDraft || !draft.canSubmit) return Promise.resolve(false);
     flush();
     const sent = htmlRef.current;
-    const base = serverRef.current;
+    const submitted = memoDraft(sent);
     if (sameContent(sent, acceptedHtmlRef.current)) return Promise.resolve(true);
     setSaving(true);
     setError(null);
     const operation = (async () => {
       try {
-        const result = await saveInstructorMemoAction(scope, { contentHtml: sent, baseVersion: base.version });
+        const result = await saveInstructorMemoAction(scope, {
+          contentHtml: sent, baseVersion: submitted.baseVersion,
+          ...(submitted.forceNewRevision ? { forceNewRevision: true } : {}),
+        });
         if (!result.ok) {
           if (result.conflict) setConflict(result.conflict);
           else setError(result.error);
           return false;
         }
         const latest = readLatest.current?.() ?? htmlRef.current;
+        separateRevision.current = false;
         acceptContent(sent);
         serverRef.current = result.memo;
         setServer(result.memo);
@@ -229,7 +242,7 @@ function OwnedMemoEditor({
             htmlRef.current = latest;
             setHtml(latest);
           }
-          draft.clear({ reason: "submitted", submittedData: { html: sent, baseVersion: base.version } });
+          draft.clear({ reason: "submitted", submittedData: submitted });
         } else {
           htmlRef.current = latest;
           setHtml(latest);
@@ -248,7 +261,7 @@ function OwnedMemoEditor({
     })();
     pendingSave.current = operation;
     return operation;
-  }, [acceptContent, draft, flush, onSaved, ownerKey, scope, paused, conflict, staleDraft]);
+  }, [acceptContent, draft, flush, memoDraft, onSaved, ownerKey, scope, paused, conflict, staleDraft]);
 
   const scopeKey = memoScopeKey(scope);
   const apply = useCallback((next: InstructorMemoSnapshot, notifyPeers = false) => {
@@ -355,22 +368,47 @@ function OwnedMemoEditor({
   });
   useBusyNavigationGuard(saving, scoped);
 
+  const restoreAsNewRevision = (next: string) => {
+    separateRevision.current = true;
+    if (next !== htmlRef.current) replaceContent(next);
+    draft.save(memoDraft(next));
+    draft.flush();
+    setStaleDraft(null);
+    setError(null);
+  };
   const keepMine = () => {
     if (!conflict) return;
-    // 다른 기기 내용은 이력에 남아 있으므로, 내 입력을 그 위에 저장한다.
+    const mine = captureLatest();
     setServer(conflict);
     serverRef.current = conflict;
     acceptContent(conflict.contentHtml);
-    draft.save({ html: readLatest.current?.() ?? htmlRef.current, baseVersion: conflict.version });
-    draft.flush();
+    setRevisions(null);
+    setRevisionsOpen(false);
+    restoreAsNewRevision(mine);
     setConflict(null);
   };
   const takeTheirs = () => {
     if (!conflict) return;
+    // discard는 활성 사본도 지운다. 별도 키에 마지막 입력을 보관한 뒤에만 전환한다.
+    try {
+      const raw = serializeFormDraft(memoDraft(captureLatest()));
+      const backup = createImmutableFormDraftRecoveryKey(draftKey, crypto.randomUUID(), raw);
+      assertFormDraftSourceOwnerMayPersist(window.localStorage, draftKey);
+      window.localStorage.setItem(backup, raw);
+    } catch {
+      setError("이 기기에 메모를 보관하지 못했습니다. 저장 공간을 확인해 주세요.");
+      return;
+    }
+    separateRevision.current = false;
+    setError(null);
     setServer(conflict);
     serverRef.current = conflict;
     acceptContent(conflict.contentHtml);
+    setRevisions(null);
+    setRevisionsOpen(false);
     replaceContent(conflict.contentHtml);
+    publishMemoEditorState(ownerKey, { saved: conflict });
+    onSaved?.(conflict);
     draft.clear({ reason: "discard" });
     setConflict(null);
   };
@@ -407,7 +445,7 @@ function OwnedMemoEditor({
         <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
           <p>이 기기에 저장하지 못한 메모가 있습니다. 그 사이 다른 기기에서 메모가 바뀌었습니다.</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => { replaceContent(staleDraft.html); draft.save({ html: staleDraft.html, baseVersion: serverRef.current.version }); setStaleDraft(null); }}>
+            <Button type="button" size="sm" variant="outline" onClick={() => restoreAsNewRevision(staleDraft.html)}>
               이 기기 메모로 바꾸기
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { draft.clear({ reason: "discard" }); setStaleDraft(null); }}>
@@ -418,7 +456,8 @@ function OwnedMemoEditor({
       ) : null}
       {conflict ? (
         <div role="alert" className="flex flex-col gap-2 bg-warning-muted p-3 text-ui">
-          <p>다른 기기에서 먼저 저장한 메모가 있습니다. 어느 쪽을 남길까요? 남기지 않은 쪽도 이력에서 다시 볼 수 있습니다.</p>
+          <p>다른 기기에서 먼저 저장한 메모가 있습니다. 지금 내용을 남기면 다른 기기 메모가 이력에 남습니다. 다른 기기 내용을 불러오면 지금 메모를 이 기기에 보관합니다.</p>
+          {error ? <p>{error}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" onClick={keepMine}>지금 화면 내용 남기기</Button>
             <Button type="button" size="sm" variant="ghost" onClick={takeTheirs}>다른 기기 내용 불러오기</Button>
@@ -450,13 +489,18 @@ function OwnedMemoEditor({
           status={status}
           label={statusLabel}
           message={conflict ? "다른 기기 저장과 겹침" : error ?? undefined}
-          onRetry={error && !paused ? () => { void save(); } : undefined}
+          onRetry={error && !paused && !conflict ? () => { void save(); } : undefined}
         />
         <Button type="button" size="sm" variant="ghost" onClick={openRevisions} aria-expanded={revisionsOpen}>
           <History className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
           이력
         </Button>
       </div>
+      {draft.recoveries.length || draft.status === "error" || !draft.canSubmit ? (
+        <DraftStatus {...draft} quiet disabled={paused || saving || Boolean(staleDraft || conflict) || !draft.canSubmit}
+          onRestoreRecovery={(key) => { captureLatest(); draft.restoreRecovery(key); }}
+          onDiscardRecovery={draft.discardRecovery} />
+      ) : null}
       {revisionsOpen ? (
         <div className="flex flex-col gap-2 bg-panel p-3">
           {revisions === null ? (
@@ -487,9 +531,9 @@ function OwnedMemoEditor({
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={paused || saving || Boolean(staleDraft || conflict) || !draft.canSubmit}
                   onClick={() => {
-                    replaceContent(preview.contentHtml);
-                    draft.save({ html: preview.contentHtml, baseVersion: serverRef.current.version });
+                    restoreAsNewRevision(preview.contentHtml);
                     setPreview(null);
                     setRevisionsOpen(false);
                   }}

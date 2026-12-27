@@ -421,10 +421,10 @@ function eventBody(rawInput: RemoteEventInput, forPatch: boolean): Record<string
     }
   }
   return {
-    summary: input.title,
-    description: input.description ?? "",
-    start,
-    end,
+    ...(!forPatch || rawInput.changed?.title !== false ? { summary: input.title } : {}),
+    ...(!forPatch || rawInput.changed?.description !== false ? { description: input.description ?? "" } : {}),
+    ...(!forPatch || rawInput.changed?.start !== false ? { start } : {}),
+    ...(!forPatch || rawInput.changed?.end !== false ? { end } : {}),
     extendedProperties: { private: { portalRef: input.portalRef } },
   };
 }
@@ -699,6 +699,9 @@ export function createGoogleCalendarClient(options: {
       const existing = await send("GET", eventUrl(calendarId, id).toString());
       const existingBody = parseJson(existing.text);
       if (existing.status !== 200) throw apiError(existing, existingBody);
+      if (Array.isArray(existingBody?.recurrence) || existingBody?.recurringEventId) {
+        throw new CalendarProviderError("Recurring events are read-only");
+      }
       const etag = str(existingBody?.etag);
       if (!etag) throw new CalendarProviderError("Google Calendar event response is invalid");
       const patchUrl = eventUrl(calendarId, id);

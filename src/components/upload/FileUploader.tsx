@@ -123,7 +123,7 @@ export function FileUploader({
     const request: UploadRequest = { scope, xhr: null, abort: new AbortController() };
     requestRef.current = request;
     const isOwner = () => mountedRef.current && requestRef.current === request && scopeRef.current === request.scope;
-    // 사용자가 취소한 요청은 계속 진행하지 않는다(정리는 아래 finally가 isOwner로 한다).
+    // 취소하면 화면 소유권은 즉시 넘기고, 늦은 완료 응답은 기존 객체 정리만 맡는다.
     const isCurrent = () => isOwner() && !request.abort.signal.aborted;
 
     onUploadingChangeRef.current?.(true);
@@ -216,7 +216,7 @@ export function FileUploader({
       const message = err instanceof Error ? err.message : "업로드 중 오류 발생";
       // 사용자가 취소했으면 오류를 알리지 않는다.
       if (request.abort.signal.aborted) {
-        // 취소: 아래 finally가 상태를 정리한다.
+        // 취소 시점에 입력과 잠금은 이미 해제했다.
       } else if (err instanceof PrepareAudioError && err.code !== "too-large") {
         if (isCurrent()) setFailure({ scope: request.scope, message: err.message });
       } else if (isOwner()) {
@@ -240,8 +240,13 @@ export function FileUploader({
   const cancelCurrent = () => {
     const request = requestRef.current;
     if (!request) return;
+    requestRef.current = null;
     request.abort.abort();
     request.xhr?.abort();
+    setConversion((current) => current?.request === request ? null : current);
+    setUpload((current) => current?.request === request ? null : current);
+    if (inputRef.current) inputRef.current.value = "";
+    onUploadingChangeRef.current?.(false);
   };
   const buttonText = isUploading ? "업로드 중..." : label;
   const fileInput = (

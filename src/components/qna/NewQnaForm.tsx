@@ -6,6 +6,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useId } from "react";
+import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, QUESTION_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, missingFieldsHint } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -49,7 +50,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
   // 아무것도 쓰지 않은 작성본 옆의 "보관됨"은 무엇을 보관했는지 헷갈리게 하므로 눈에서만 숨긴다(B-11).
   const draftEmpty = !title.trim() && isRichTextEmpty(draft.contentHtml) && !attachmentUrl && !attachmentObjectId;
   const { contentHtml, operationId } = draft;
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   const [isUploading, setIsUploading] = useState(false);
   // 본문 이미지가 올라가는 동안에는 제출하지 않는다. 편집기는 계속 쓸 수 있다.
   const [isEditorUploading, setIsEditorUploading] = useState(false);
@@ -73,7 +74,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
   // 등록에 성공한 뒤에는 이탈 막기를 풀어, 하드 이동(배포 버전 차이 등)에서 나가기 확인이 뜨거나 링크가 막히지 않게 한다.
   useBusyNavigationGuard(isPending || isUploading);
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
-  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !loaded, onSave: () => undefined });
+  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !canSubmit, onSave: () => undefined });
 
   useEffect(() => {
     if (!state.thread?.id || handledThreadIdRef.current === state.thread.id) return;
@@ -96,11 +97,11 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
       <form
         ref={formRef}
         action={formAction}
-        aria-busy={!loaded || isFormBusy}
+        aria-busy={!draft.canEdit || isFormBusy}
         className="flex flex-col gap-5"
         onKeyDownCapture={handleSaveShortcut}
         onSubmit={(event) => {
-          if (!loaded || isFormBusy || isEditorUploading || !operationId) {
+          if (!canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId) {
             event.preventDefault();
             return;
           }
@@ -110,9 +111,10 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
             return;
           }
           if (contentInputRef.current) contentInputRef.current.value = latestContentHtml;
-          draft.markSubmitted();
+          draft.markSubmitted(attachmentObjectId);
         }}
       >
+        <CollabNotices collab={draft.collab} />
         <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
         <input ref={contentInputRef} type="hidden" name="contentHtml" value={contentHtml} />
 
@@ -150,7 +152,7 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
             onChange={(event) => draft.setField("title", event.target.value)}
             placeholder="질문 제목을 입력하세요"
             required
-            disabled={!loaded || isFormBusy}
+            disabled={!draft.canEdit || isFormBusy}
             className={TITLE_FIELD_CLASS}
           />
         </label>
@@ -159,9 +161,10 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
           {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
             <FullEditor
               collaboration={draft.collaboration}
+              allowImageUpload={canSubmit}
               onUploadingChange={setIsEditorUploading}
               placeholder="질문 내용을 자세히 작성하세요. 믹스 녹음, 스크린샷, 트랙 링크를 함께 올릴 수 있습니다."
-              disabled={!loaded || isFormBusy}
+              disabled={!draft.canEdit || isFormBusy}
               minHeight={QUESTION_HEIGHT}
               pendingView={<ComposerPendingEditor question />}
               ariaLabel="질문 내용"
@@ -177,12 +180,13 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
           <AttachmentField
             value={attachmentUrl}
             mediaObjectId={attachmentObjectId}
+            needsReupload={draft.needsReupload}
             draftOperationId={operationId}
             onChange={(upload) => {
               draft.setField("attachmentUrl", upload?.deliveryUrl ?? "");
               draft.setField("attachmentObjectId", upload?.mediaObjectId ?? "");
             }}
-            disabled={!loaded || isFormBusy}
+            disabled={!canSubmit || isFormBusy}
             onUploadingChange={setIsUploading}
             trigger="inline"
           />
@@ -192,9 +196,9 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
         <ComposerActions
           returnTo={returnTo}
           isFormBusy={isFormBusy}
-          disabled={!loaded || isFormBusy || isEditorUploading || !operationId || !title.trim() || isRichTextEmpty(contentHtml)}
+          disabled={!canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId || !title.trim() || isRichTextEmpty(contentHtml)}
           pending={isPending || isRedirecting}
-          hint={!loaded || isFormBusy || isEditorUploading || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록")}
+          hint={!canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록")}
         >
           {isUploading || isEditorUploading ? "업로드 완료 대기…" : isPending || isRedirecting ? "등록 중…" : "질문 등록"}
         </ComposerActions>

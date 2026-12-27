@@ -39,6 +39,14 @@ export type StudentPushNotice = { id: string; body: string; createdAt: Date };
 
 type ActionResult<T> = ({ success: true } & T) | { success: false; error: string };
 
+export type SendPushNoticeResult =
+  | { success: true; noticeId: string; recipientCount: number }
+  /** alreadySent: 같은 요청이 고치기 전 내용·받는 사람으로 이미 저장됐다. 지금 내용은 새 요청으로만 보낸다. */
+  | { success: false; error: string; alreadySent?: true };
+
+const ALREADY_SENT_ERROR =
+  "고치기 전 내용으로 보낸 알림이 이미 있습니다. 쓴 내용은 남아 있습니다. 보낸 알림을 확인하고, 지금 내용도 보내려면 다시 눌러 주세요.";
+
 /** 120자 안의 한 덩어리 글. 앞뒤 공백을 지우고 줄바꿈 셋 이상은 둘로 줄인다. */
 function normalizeBody(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -48,6 +56,13 @@ function normalizeBody(value: unknown): string | null {
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** 지금 알림을 받을 수 있는 학생 id. studentIds가 있으면 그 안에서만 고른다. */
+async function eligibleStudentIds(studentIds: readonly string[] | null): Promise<Set<string>> {
+  const rows = await createDb().select({ id: profiles.id }).from(profiles).where(activeSignedUpStudent);
+  const picked = studentIds && new Set(studentIds);
+  return new Set(rows.map((row) => row.id).filter((id) => !picked || picked.has(id)));
+}
 
 /** 받는 학생을 고정해 넣는다. studentIds가 없으면 세는 학생 전체. 다시 불러도 같은 학생은 한 줄이다. */
 async function insertRecipients(noticeId: string, studentIds: readonly string[] | null): Promise<void> {
@@ -81,12 +96,15 @@ async function recipientIds(noticeId: string, onlyUnread: boolean): Promise<stri
   return rows.map((row) => row.id);
 }
 
-/** 관리자: 알림을 보낸다. 같은 operationId(두 번 누름·재시도)는 알림 하나만 만든다. */
+/**
+ * 관리자: 알림을 보낸다. 같은 operationId(두 번 누름·재시도)는 알림 하나만 만든다.
+ * 응답을 받지 못한 사이 내용이나 받는 사람을 고쳐 다시 보냈으면 저장된 알림과 비교해 성공으로 처리하지 않는다.
+ */
 export async function sendPushNotice(input: {
   body: string;
   studentIds: string[] | null;
   operationId: string;
-}): Promise<ActionResult<{ noticeId: string; recipientCount: number }>> {
+}): Promise<SendPushNoticeResult> {
   const session = await requireAdmin();
   const body = normalizeBody(input?.body);
   if (!body) return { success: false, error: `알림 내용을 1~${PUSH_NOTICE_MAX_LENGTH}자로 적어 주세요.` };
@@ -107,9 +125,17 @@ export async function sendPushNotice(input: {
     .limit(1);
   if (!notice) return { success: false, error: "알림을 저장하지 못했습니다. 다시 시도해 주세요." };
 
+  if (notice.body !== body) return { success: false, error: ALREADY_SENT_ERROR, alreadySent: true };
+
   // 앞 요청이 받는 학생을 넣기 전에 끝났으면 이어서 넣고 보낸다. 이미 넣었으면 다시 보내지 않는다.
   const existing = await recipientIds(notice.id, false);
-  if (existing.length > 0) return { success: true, noticeId: notice.id, recipientCount: existing.length };
+  if (existing.length > 0) {
+    const wanted = await eligibleStudentIds(studentIds);
+    if (wanted.size !== existing.length || existing.some((id) => !wanted.has(id))) {
+      return { success: false, error: ALREADY_SENT_ERROR, alreadySent: true };
+    }
+    return { success: true, noticeId: notice.id, recipientCount: existing.length };
+  }
   await insertRecipients(notice.id, studentIds);
   const recipients = await recipientIds(notice.id, false);
   if (recipients.length === 0) {

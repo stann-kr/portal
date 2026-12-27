@@ -7,7 +7,7 @@ import type { CollabDraftKind } from "../doc-key";
 import { formatCollabDocKey } from "../doc-key";
 import { collabDocHtml } from "./doc-html";
 import { COLLAB_FRAGMENT, COLLAB_META } from "./seed";
-import { useCollabDocument, type CollabDocumentState } from "./useCollabDocument";
+import { SUBMITTED_DRAFT, SUBMITTED_STATE, submittedDraftMarker, submittedDraftState, useCollabDocument, type CollabDocumentState } from "./useCollabDocument";
 import { useCollabLeaveGuard } from "./useCollabLeaveGuard";
 import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
 import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
@@ -41,6 +41,10 @@ export type CollabFormDraft<F extends CollabFormFields> = {
   collab: CollabDocumentState;
   key: string | null;
   ready: boolean;
+  /** 오프라인 기기 사본에 텍스트를 입력할 수 있다. 전송·업로드에는 canSubmit을 쓴다. */
+  canEdit: boolean;
+  canSubmit: boolean;
+  needsReupload: boolean;
   budgetBlocked: boolean;
   retryBudget: () => void;
   setParkingBlocked: (busy: boolean) => void;
@@ -55,14 +59,15 @@ export type CollabFormDraft<F extends CollabFormFields> = {
   /** 등록 성공 뒤 모든 기기에서 작성본을 비운다. */
   clear: () => void;
   /** 등록 직전 내용 표시. `clearSubmitted`가 그 뒤 바뀐 입력을 지키는 기준이다. */
-  markSubmitted: () => void;
-  /** 등록 성공: 제출 뒤 다른 기기·이 기기에서 바뀐 내용이 없으면 비우고, 있으면 남긴 채 요청 id만 새로 만든다. */
+  markSubmitted: (uploadId?: string) => void;
+  /** 바뀐 입력은 남기고, 직전 등록에서 사용한 첨부만 해제한 뒤 새 작업으로 넘긴다. */
   clearSubmitted: () => void;
   /** 편집기에 넘길 공동 편집 설정. */
   collaboration: { doc: NonNullable<CollabDocumentState["doc"]>; awareness: CollabDocumentState["provider"] extends infer P ? P extends { awareness: infer A } ? A | null : null : null; user: CollabDocumentState["user"] } | undefined;
 };
 
 const META_OPERATION = "operationId";
+const META_REUPLOAD = "reuploadObjectId";
 
 export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFormDraftOptions<F>): CollabFormDraft<F> {
   const { room } = options;
@@ -157,7 +162,7 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     subscribeMeta,
     () => {
       const defaults = optionsRef.current.fields;
-      if (!doc || doc.isDestroyed) return JSON.stringify([defaults, ""]);
+      if (!doc || doc.isDestroyed) return JSON.stringify([defaults, "", false]);
       const meta = doc.getMap(COLLAB_META);
       const values: Record<string, string> = {};
       for (const name of Object.keys(defaults)) {
@@ -165,11 +170,12 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
         values[name] = typeof value === "string" ? value : defaults[name];
       }
       const operation = meta.get(META_OPERATION);
-      return JSON.stringify([values, typeof operation === "string" ? operation : ""]);
+      const upload = values.attachmentObjectId || values.mediaObjectId;
+      return JSON.stringify([values, typeof operation === "string" ? operation : "", Boolean(upload && meta.get(META_REUPLOAD) === upload)]);
     },
-    () => JSON.stringify([optionsRef.current.fields, ""]),
+    () => JSON.stringify([optionsRef.current.fields, "", false]),
   );
-  const [fields, operationId] = useMemo(() => JSON.parse(metaSnapshot) as [F, string], [metaSnapshot]);
+  const [fields, operationId, needsReupload] = useMemo(() => JSON.parse(metaSnapshot) as [F, string, boolean], [metaSnapshot]);
   void fieldNames;
 
   // 등록 요청 id가 없으면 하나 만든다. 여러 기기가 동시에 만들어도 room에서 하나로 수렴한다.
@@ -220,29 +226,51 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
       if (fragment.length > 0) fragment.delete(0, fragment.length);
       const meta = doc.getMap(COLLAB_META);
       for (const [name, value] of Object.entries(optionsRef.current.fields)) meta.set(name, value);
+      meta.delete(META_REUPLOAD);
       meta.set(META_OPERATION, createCreationOperationId());
     });
   }, [doc]);
 
-  const submittedRef = useRef<string | null>(null);
+  const submittedRef = useRef<{ key: string; operationId: string; uploadId?: string } | null>(null);
   const snapshotKey = useCallback(() => {
     if (!doc || doc.isDestroyed) return "";
     const meta = doc.getMap(COLLAB_META);
     const values = Object.keys(optionsRef.current.fields).map((name) => meta.get(name));
     return JSON.stringify([values, readHtml()]);
   }, [doc, readHtml]);
-  const markSubmitted = useCallback(() => {
-    submittedRef.current = snapshotKey();
-  }, [snapshotKey]);
+  const markSubmitted = useCallback((uploadId?: string) => {
+    submittedRef.current = { key: snapshotKey(), operationId, uploadId };
+  }, [operationId, snapshotKey]);
   const clearSubmitted = useCallback(() => {
     const submitted = submittedRef.current;
     submittedRef.current = null;
-    if (submitted !== null && submitted !== snapshotKey()) {
-      rotateOperation();
+    if (!doc || doc.isDestroyed || !submitted) return;
+    const meta = doc.getMap(COLLAB_META);
+    // 다른 기기가 앞서 성공 처리한 다음 작성본은 건드리지 않는다.
+    if (meta.get(META_OPERATION) !== submitted.operationId) return;
+    if (submitted.key === snapshotKey()) {
+      doc.transact(() => {
+        const state = submittedDraftState(doc);
+        meta.set(SUBMITTED_DRAFT, submittedDraftMarker(doc, readHtml()));
+        meta.set(SUBMITTED_STATE, state);
+        clear();
+      });
       return;
     }
-    clear();
-  }, [clear, rotateOperation, snapshotKey]);
+    doc.transact(() => {
+      const isQna = "attachmentObjectId" in optionsRef.current.fields;
+      const idField = isQna ? "attachmentObjectId" : "mediaObjectId";
+      const id = meta.get(idField);
+      if (id && id === submitted.uploadId) {
+        meta.set(idField, "");
+        meta.set(isQna ? "attachmentUrl" : "mediaUrl", "");
+      } else if (id) {
+        // 그 사이 올린 별도 파일은 이전 작업에 묶여 있어 다음 글에는 다시 올려야 한다.
+        meta.set(META_REUPLOAD, id);
+      }
+      rotateOperation();
+    });
+  }, [clear, doc, readHtml, rotateOperation, snapshotKey]);
 
   useCollabLeaveGuard(() => !tab && collab.hasUnsentChanges());
 
@@ -256,6 +284,10 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     collab,
     key,
     ready: collab.ready,
+    canEdit: collab.ready && collab.status !== "denied" && collab.status !== "trashed" &&
+      (collab.mode === "write" || (collab.mode === null && collab.status === "offline")),
+    canSubmit: collab.ready && collab.mode === "write" && (collab.status === "connected" || solo),
+    needsReupload,
     budgetBlocked: budget.admission === "blocked",
     retryBudget: budget.retry,
     setParkingBlocked,

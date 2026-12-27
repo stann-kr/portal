@@ -3,9 +3,10 @@ import { test, type TestContext } from "node:test";
 import React, { act, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import * as Y from "yjs";
+import { trackInsertSelection } from "@/components/editor/EditorInsertPanel";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import {
-  browser, SlidePanel, LegacyDraftArchive, TiptapEditor, StarterKit, BlockCommandMenu, FileUploader,
+  browser, routerPushes, SlidePanel, LegacyDraftArchive, TiptapEditor, StarterKit, BlockCommandMenu, FileUploader,
   FullEditor, pastedEditorImageFiles, settle, render, button, press, escape, bindPortalMocks,
   portalMocks,
 } from "./portal-interaction-fixture";
@@ -227,6 +228,17 @@ test("공동 편집 FullEditor: 업로드 도중 다른 기기의 복원이 같�
   await settleEditor();
   const editorElement = browser.document.querySelector(".ProseMirror");
   assert.ok(editorElement);
+  const editor = (editorElement as unknown as { editor: Editor }).editor;
+  editor.commands.setTextSelection({ from: 4, to: 5 });
+  const selected = trackInsertSelection(editor);
+  editor.on("transaction", selected.map);
+  const paragraph = remote.getXmlFragment("default").get(0);
+  assert.ok(paragraph instanceof Y.XmlElement);
+  const run = paragraph.get(0);
+  assert.ok(run instanceof Y.XmlText);
+  run.insert(0, "앞쪽");
+  await act(async () => { Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote, Y.encodeStateVector(doc)), "room"); });
+  assert.deepEqual(selected.resolve(), { from: 6, to: 7 }, "앞에 글이 들어와도 선택한 글자를 추적한다");
   await chooseEditorImage();
   assert.equal(uploading.at(-1), true);
   // 업로드 중 복원: 같은 문서에 한 편집으로 들어온다(문단 내용이 바뀜).
@@ -240,6 +252,8 @@ test("공동 편집 FullEditor: 업로드 도중 다른 기기의 복원이 같�
   });
   await act(async () => { Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote, before), "room"); });
   await settleEditor();
+  assert.equal(selected.resolve(), null, "선택한 문단이 사라지면 다른 글자에 적용하지 않는다");
+  editor.off("transaction", selected.map);
   assert.equal(browser.document.querySelector(".ProseMirror"), editorElement, "편집기를 다시 만들지 않는다");
   await act(async () => { releases[0]?.(undefined as never); await new Promise((resolve) => setTimeout(resolve, 10)); });
   await settleEditor();
@@ -378,6 +392,23 @@ test("FileUploader는 목적 변경 시 PUT을 중단하고 늦은 진행·오�
   await act(async () => xhrs[1].onload?.());
   assert.deepEqual(uploaded, ["2"]);
   assert.equal(button("파일 선택").disabled, false);
+
+  let complete!: (value: Awaited<ReturnType<typeof completeUpload>>) => void;
+  completeUpload = () => new Promise((resolve) => { complete = resolve; });
+  const busy: boolean[] = [];
+  await act(async () => root.render(<FileUploader convertAudio purpose="COMMUNITY_POST_AUDIO" draftOperationId="same-draft"
+    onUploadComplete={(upload) => uploaded.push(upload.mediaObjectId)} onUploadingChange={(value) => busy.push(value)} />));
+  await chooseUploadFile();
+  await act(async () => xhrs[2].onload?.());
+  await press("업로드 취소");
+  assert.equal(busy.at(-1), false);
+  assert.equal(button("파일 선택").disabled, false);
+  await chooseUploadFile();
+  await act(async () => complete({ success: true, mediaObjectId: "3", deliveryUrl: "/api/media/3" }));
+  assert.deepEqual(abandoned, ["1", "3"]);
+  assert.deepEqual(uploaded, ["2"]);
+  assert.equal(busy.at(-1), true);
+  await press("업로드 취소");
 });
 
 test("FileUploader는 아직 반영되지 않은 전환 렌더 때문에 현재 업로드를 잃지 않는다", { concurrency: false }, async (context) => {
@@ -625,7 +656,7 @@ async function pasteIntoEditor(html: string) {
 test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않고 파일로 올려 넣는다", { concurrency: false }, async (context) => {
   const { releases } = mockEditorImageUpload(context);
   const changes: string[] = [];
-  await render(context, <FullEditor initialContent="<p>본문</p>" ariaLabel="본문" onChange={(html) => changes.push(html)} />);
+  await render(context, <FullEditor copyPastedMedia initialContent="<p>본문</p>" ariaLabel="본문" onChange={(html) => changes.push(html)} />);
   await settleEditor();
   await pasteIntoEditor(`<p>붙여넣은 글</p><img src="${PASTED_PNG}" alt="그림">`);
   await settleEditor();
@@ -650,6 +681,29 @@ test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않�
   const continued = changes.at(-1) ?? "";
   assert.match(continued, /<img[^>]+src="\/api\/media\/30000000-0000-4000-8000-000000000001"/u, "이어 써도 이미지는 남는다");
   assert.ok(continued.indexOf("붙여넣은 글") < continued.indexOf("<img") && continued.indexOf("<img") < continued.indexOf("이어 쓴 글"), "붙여넣은 글, 이미지, 이어 쓴 글 순서다");
+  const source = "/api/media/30000000-0000-4000-8000-000000000055";
+  const transport = globalThis.fetch;
+  globalThis.fetch = async (input, init) => input === source
+    ? new Response("png", { headers: { "content-type": "image/png", "content-length": "3" } })
+    : transport(input, init);
+  await pasteIntoEditor(`<p>다른 노트에서</p><img src="${source}">`);
+  await settleEditor();
+  assert.equal(releases.length, 2);
+  const copy = "30000000-0000-4000-8000-000000000002";
+  await act(async () => releases[1]({ success: true, mediaObjectId: copy, deliveryUrl: `/api/media/${copy}` }));
+  await settleEditor();
+  assert.match(editor.getHTML(), /30000000-0000-4000-8000-000000000002/u);
+  assert.ok(!editor.getHTML().includes(source), "앞 문서를 영구 삭제해도 새 문서에는 사본만 남는다");
+  await pasteIntoEditor('<p>이 노트에서</p><img src="/api/media/30000000-0000-4000-8000-000000000002">');
+  assert.equal(releases.length, 2, "이미 본문에 있는 이미지는 다시 올리지 않는다");
+  await act(async () => {
+    editor.commands.selectAll();
+    editor.view.dom.dispatchEvent(new browser.Event("cut", { bubbles: true, cancelable: true }) as unknown as Event);
+    editor.commands.clearContent();
+  });
+  await pasteIntoEditor('<p>옮긴 글</p><img src="/api/media/30000000-0000-4000-8000-000000000002">');
+  assert.equal(releases.length, 2, "이 노트에서 잘라낸 이미지는 다시 올리지 않고 그대로 옮긴다");
+  assert.match(editor.getHTML(), /옮긴 글[\s\S]*30000000-0000-4000-8000-000000000002/u);
 });
 
 test("FullEditor는 고른 이미지를 넣은 뒤 커서를 이미지 뒤에 둬, 이어서 친 글자가 이미지를 지우지 않는다", { concurrency: false }, async (context) => {
@@ -760,9 +814,18 @@ test("FullEditor는 붙여넣은 data 이미지를 넣지 못하면 몇 장을 �
 
 test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기를 되돌리고 이동할 수 없다고 알린다", { concurrency: false }, async (context) => {
   const { useBusyNavigationGuard, BUSY_NAVIGATION_MESSAGE } = await import("@/lib/hooks/useBusyNavigationGuard");
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { ServiceWorkerNavigation } = await import("@/components/push/ServiceWorkerNavigation");
+  const worker = new browser.EventTarget();
+  const prior = Object.getOwnPropertyDescriptor(browser.navigator, "serviceWorker");
+  Object.defineProperty(browser.navigator, "serviceWorker", { configurable: true, value: worker });
+  context.after(() => {
+    if (prior) Object.defineProperty(browser.navigator, "serviceWorker", prior);
+    else Reflect.deleteProperty(browser.navigator, "serviceWorker");
+  });
   function LockedForm({ locked }: { locked: boolean }) {
     useBusyNavigationGuard(locked);
-    return null;
+    return <PaneHost enabled={false} className="app-content"><ServiceWorkerNavigation /></PaneHost>;
   }
   browser.history.replaceState({ page: "list" }, "", "/dashboard/student/qna");
   browser.history.pushState({ page: "form" }, "", "/dashboard/student/qna/new");
@@ -792,8 +855,19 @@ test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기�
   await act(async () => { link.dispatchEvent(click); await new Promise((resolve) => setTimeout(resolve, 80)); });
   assert.equal(click.defaultPrevented, true);
   assert.equal(status?.textContent, BUSY_NAVIGATION_MESSAGE);
+  const notification = new browser.MessageEvent("message", { data: { type: "portal:navigate", url: "/community/notice" } });
+  let acknowledgement: unknown;
+  Object.defineProperty(notification, "ports", { value: [{ postMessage: (value: unknown) => { acknowledgement = value; } }] });
+  const before = routerPushes.length;
+  await act(async () => worker.dispatchEvent(notification));
+  assert.equal(acknowledgement, "navigated");
+  await press("알림 화면 열기");
+  assert.equal(routerPushes.length, before);
   // 잠금이 풀리면 뒤로 가기는 그대로 라우터에 간다.
   await act(async () => root.render(<LockedForm locked={false} />));
   await act(async () => { browser.dispatchEvent(new browser.PopStateEvent("popstate", { state: null })); });
   assert.equal(routerSaw, 1);
+  assert.equal(routerPushes.length, before);
+  await press("알림 화면 열기");
+  assert.equal(routerPushes.at(-1), "/community/notice");
 });

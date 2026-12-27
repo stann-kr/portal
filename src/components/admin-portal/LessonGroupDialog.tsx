@@ -106,7 +106,8 @@ export function LessonGroupDialog({
 
   const save = () => {
     if (!name.trim()) return setError("그룹 이름을 적어 주세요.");
-    if (memberIds.length < LESSON_GROUP_MIN_MEMBERS) return setError(`학생을 ${LESSON_GROUP_MIN_MEMBERS}명 이상 골라 주세요.`);
+    const renameOnly = group?.memberIds.length === 1 && memberIds.length === 1 && memberIds[0] === group.memberIds[0];
+    if (!renameOnly && memberIds.length < LESSON_GROUP_MIN_MEMBERS) return setError(`학생을 ${LESSON_GROUP_MIN_MEMBERS}명 이상 골라 주세요.`);
     run(
       () => saveLessonGroupAction({ groupId: group?.id ?? null, name, memberIds }),
       `${withObjectParticle(name.trim())} ${group ? "저장했습니다." : "만들었습니다."}`,
@@ -154,7 +155,10 @@ export function LessonGroupDialog({
             />
           </label>
           <fieldset className="m-0 flex flex-col border-0 p-0" disabled={isPending}>
-            <legend className="label-ko pb-1.5 text-muted-foreground">멤버 · <span className="tabular-nums">{LESSON_GROUP_MIN_MEMBERS}</span>명 이상</legend>
+            <legend className="label-ko pb-1.5 text-muted-foreground">
+              {group?.memberIds.length === 1 ? "멤버를 바꾸려면 " : "멤버 · "}
+              <span className="tabular-nums">{LESSON_GROUP_MIN_MEMBERS}</span>명 이상
+            </legend>
             {students.map((student) => {
               const otherGroup = otherGroupOf.get(student.id);
               return (

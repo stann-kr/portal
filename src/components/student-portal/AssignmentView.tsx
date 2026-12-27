@@ -2,7 +2,7 @@
  * @file src/components/student-portal/AssignmentView.tsx
  * @description 과제 뷰(Assignments·MobileAssignments 보드).
  * 위: 관리자가 낸 받은 과제(상태·마감과 형식별 제출·수정 폼). 아래: 자유 제출 폼(링크·글·둘 다)과 자유 제출 목록.
- * 목록 행은 과제 상세(피드백) 화면으로 이동한다. RSC에서 받은 초기 목록을 클라이언트 상태로 관리한다.
+ * 목록 행은 과제 상세(피드백) 화면으로 이동한다. 새 서버 목록이 오기 전까지만 제출 직후 다시 읽은 목록을 쓴다.
  */
 "use client";
 
@@ -10,7 +10,7 @@ import { AssignmentLayout, ReceivedTasks, TaskBriefToggle, TaskItem } from "./As
 
 import { useState, useActionState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { ChevronUp, FileText, FilePlay, Play } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
@@ -51,6 +51,8 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useAccountDraftSync } from "@/lib/hooks/useAccountDraftSync";
 import { AccountDraftNotice, draftPreviewText } from "@/components/student-portal/AccountDraftNotice";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD, submissionBasis, TASK_BASIS_FIELD, taskBasis } from "@/lib/submission-basis";
 import { useStaleDraftDrop } from "@/lib/hooks/useStaleDraftDrop";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useHasPassed } from "@/lib/hooks/useHasPassed";
@@ -81,6 +83,7 @@ interface AssignmentViewProps {
 }
 
 const HIGHLIGHT_MS = 1500;
+const EMPTY_TASKS: AssignmentTaskItem[] = [];
 
 // ── 헬퍼 ─────────────────────────────────────────
 
@@ -124,12 +127,14 @@ function TaskSubmitForm({
   task,
   actorId,
   duePassed,
+  conflict,
   onDone,
   onCancel,
 }: {
   task: AssignmentTaskItem;
   actorId: string;
   duePassed: boolean;
+  conflict: string | null;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -167,6 +172,7 @@ function TaskSubmitForm({
   const changed = mediaUrl !== initial.mediaUrl || text !== initial.text;
   const account = useAccountDraftSync<TaskSubmissionDraft>({
     ownerId: actorId,
+    savedValue: initial,
     draftKey,
     draft,
     value: changed ? { mediaUrl, text } : null,
@@ -175,9 +181,12 @@ function TaskSubmitForm({
     savedAt,
     preview: (data) => draftPreviewText(data.text, data.mediaUrl),
   });
+  const seen = useSeenBasis(submission ? submissionBasis(submission) : taskBasis(task), changed);
   const [state, action, isPending] = useActionState<AssignmentTaskActionState, FormData>(async (previous, data) => {
+    if (seen.basis) data.set(editing ? SUBMISSION_BASIS_FIELD : TASK_BASIS_FIELD, seen.basis);
     let result: AssignmentTaskActionState;
     try {
+      account.attachVersion(data);
       result = editing
         ? await updateMyTaskSubmission(submission.id, previous, data)
         : await submitAssignmentTask(task.id, previous, data);
@@ -192,6 +201,7 @@ function TaskSubmitForm({
       announce(editing ? "수정을 저장했습니다." : "제출했습니다. 피드백을 기다리는 중입니다.");
       await onDone();
     }
+    if (result.changed) seen.followLatest();
     // 제출이 안 됐으면 다시 계정에 맞춘다.
     if (!result.success) account.pause(false);
     return result;
@@ -220,7 +230,7 @@ function TaskSubmitForm({
       // 링크 칸의 Enter는 제출하지 않고 글 칸(있으면)으로 넘어간다.
       onKeyDown={keepEnterFromSubmitting}
       onSubmit={(event) => {
-        if (!draft.loaded || !draft.canSubmit || isPending) {
+        if (conflict || !draft.loaded || !draft.canSubmit || isPending) {
           event.preventDefault();
           return;
         }
@@ -238,6 +248,7 @@ function TaskSubmitForm({
         setShowResult(true);
       }}
     >
+      {conflict ? <p role="alert" className="text-ui text-destructive">{conflict} 쓰던 내용은 이 화면에 남아 있습니다. 닫기 전에 필요한 내용을 복사해 주세요.</p> : null}
       <AccountDraftNotice sync={account} disabled={isPending} />
       {needsLink ? (
         <div className="flex flex-col gap-1.5">
@@ -294,7 +305,7 @@ function TaskSubmitForm({
         <p className="text-xs text-muted-foreground">마감이 지났지만 제출할 수 있습니다. 늦은 제출로 표시됩니다.</p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={disabled || !draft.canSubmit} pending={isPending} className="max-md:h-11">
+        <Button type="submit" disabled={Boolean(conflict) || disabled || !draft.canSubmit} pending={isPending} className="max-md:h-11">
           {isPending ? (editing ? "저장 중..." : "제출 중...") : editing ? "수정 저장" : "제출"}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending} className="max-md:h-11">
@@ -316,20 +327,38 @@ function TaskSubmitForm({
 
 // ── 받은 과제 행 ─────────────────────────────────
 
+function canSubmitTask(task: AssignmentTaskItem) {
+  return task.submission ? !isSubmissionEditLocked(task.submission) : task.closedAt === null;
+}
+
+/** 열린 폼의 기준값·입력 칸은 고정하고, 행과 제출 가능 여부는 새 목록에서 읽는다. */
+function editConflict(opened: AssignmentTaskItem, latest: AssignmentTaskItem, removed: boolean) {
+  if (removed) return "목록에서 이 과제가 사라졌습니다.";
+  if (!canSubmitTask(latest)) return latest.submission ? "피드백이 달려 제출을 고칠 수 없습니다." : "완료된 과제는 제출할 수 없습니다.";
+  if (taskBasis(opened) !== taskBasis(latest)) return "과제가 바뀌었습니다. 닫았다가 다시 열어 주세요.";
+  if (opened.submission?.id !== latest.submission?.id
+    || (opened.submission && latest.submission && submissionBasis(opened.submission) !== submissionBasis(latest.submission))) {
+    return "다른 곳에서 제출이 바뀌었습니다. 닫았다가 다시 열어 주세요.";
+  }
+  return null;
+}
+
 function TaskRow({
   task,
   actorId,
-  open,
+  opened,
+  removed,
   highlighted,
   onToggle,
   onDone,
 }: {
   task: AssignmentTaskItem;
   actorId: string;
-  open: boolean;
+  opened: AssignmentTaskItem | null;
+  removed: boolean;
   /** 딥링크로 연 과제: 2px 먹색 테두리(움직임 줄이기에서는 전환 없이). */
   highlighted: boolean;
-  onToggle: (taskId: string | null) => void;
+  onToggle: (task: AssignmentTaskItem | null) => void;
   onDone: () => Promise<void>;
 }) {
   const submission = task.submission;
@@ -341,7 +370,9 @@ function TaskRow({
   const late = submission ? isLateSubmission(task.dueAt, submission.submittedAt) : false;
   // Stann이 완료로 처리한 과제는 더 낼 수 없다(설명은 펼쳐 볼 수 있다).
   // 피드백이 달린 제출만 잠긴다(확인함은 고치면 다시 피드백 대기).
-  const canEdit = submission ? !isSubmissionEditLocked(submission) : !closed;
+  const canEdit = !removed && canSubmitTask(task);
+  const open = opened !== null;
+  const formTask = opened && canSubmitTask(opened) && opened.submissionFormat !== "ANALYSIS" ? opened : null;
   // 과제 설명은 제출 폼을 열지 않았거나 피드백으로 잠겨도 펼쳐 볼 수 있다. 제출 폼을 열고 닫으면 함께 펼치고 접는다.
   const [brief, setBrief] = useState({ formOpen: open, open });
   if (brief.formOpen !== open) setBrief({ formOpen: open, open });
@@ -425,7 +456,7 @@ function TaskRow({
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           data-task-next=""
-          onClick={() => onToggle(open ? null : task.id)}
+          onClick={() => onToggle(open ? null : task)}
         >
           {open ? (
             <>
@@ -441,13 +472,14 @@ function TaskRow({
           <RichTextContent html={task.descriptionHtml} className="max-w-[72ch] text-body text-secondary-foreground" />
         </div>
       ) : null}
-      {open && canEdit && task.submissionFormat !== "ANALYSIS" ? (
+      {formTask ? (
         <div id={panelId} className="flex flex-col gap-3">
           <div className="flex justify-end">
             <CopyLinkButton path={assignmentTaskHref(task.id)} title={task.title} />
           </div>
           <TaskSubmitForm
-            task={task}
+            task={formTask}
+            conflict={editConflict(formTask, task, removed)}
             actorId={actorId}
             duePassed={duePassed}
             onDone={async () => {
@@ -513,15 +545,26 @@ function AssignmentRow({ assignment }: { assignment: StudentAssignmentSummary })
 export function AssignmentView({
   actorId,
   initialAssignments,
-  initialTasks = [],
+  initialTasks = EMPTY_TASKS,
   pageHeader = false,
   initialOpenTaskId = null,
 }: AssignmentViewProps) {
-  const router = useRouter();
+  const refreshTab = useTabRefresh();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [assignments, setAssignments] = useState<StudentAssignmentSummary[]>(initialAssignments);
-  const [tasks, setTasks] = useState<AssignmentTaskItem[]>(initialTasks);
-  const [openTaskId, setOpenTaskId] = useState<string | null>(initialOpenTaskId);
+  // 늦게 도착한 제출 후 조회가 그 사이 받은 새 서버 목록을 덮지 않도록 조회를 시작한 목록과 연결한다.
+  const [refreshed, setRefreshed] = useState<{
+    initialAssignments: StudentAssignmentSummary[];
+    initialTasks: AssignmentTaskItem[];
+    assignments: StudentAssignmentSummary[];
+    tasks: AssignmentTaskItem[];
+  } | null>(null);
+  const current = refreshed?.initialAssignments === initialAssignments && refreshed.initialTasks === initialTasks ? refreshed : null;
+  const assignments = current?.assignments ?? initialAssignments;
+  const tasks = current?.tasks ?? initialTasks;
+  const [opened, setOpened] = useState(() => initialTasks.find((task) => task.id === initialOpenTaskId) ?? null);
+  // 삭제된 과제도 사용자가 작성 중인 폼을 닫을 때까지 같은 key로 둔다. 요약 수에는 넣지 않는다.
+  const missing = opened && canSubmitTask(opened) && opened.submissionFormat !== "ANALYSIS" && !tasks.some((task) => task.id === opened.id) ? opened : null;
+  const rows = missing ? [...tasks, missing] : tasks;
   const [highlightTaskId, setHighlightTaskId] = useState<string | null>(initialOpenTaskId);
 
   // 딥링크 과제: 처음 한 번 그 행으로 스크롤하고 1.5초 뒤 테두리를 지운다.
@@ -567,20 +610,19 @@ export function AssignmentView({
     setIsRefreshing(true);
     try {
       const [data, fbMap, nextTasks] = await Promise.all([getMyAssignments(), getMyFeedbacksMap(), getMyAssignmentTasks()]);
-      setAssignments(toStudentAssignmentSummaries(data, fbMap));
-      setTasks(nextTasks);
+      setRefreshed({ initialAssignments, initialTasks, assignments: toStudentAssignmentSummaries(data, fbMap), tasks: nextTasks });
       setRefreshError(false);
-      router.refresh();
+      refreshTab();
     } catch {
       setRefreshError(true);
     } finally {
       setIsRefreshing(false);
     }
-  }, [router]);
+  }, [initialAssignments, initialTasks, refreshTab]);
 
   const freeAssignments = assignments.filter((assignment) => assignment.taskId === null);
   const waitingCount = freeAssignments.filter((assignment) => !isSubmissionSettled(assignment)).length;
-  const unsubmittedTaskCount = tasks.filter((task) => task.submission === null).length;
+  const unsubmittedTaskCount = tasks.filter((task) => task.submission === null && task.closedAt === null).length;
   const summary = [
     tasks.length > 0 ? `받은 과제 ${tasks.length}개 · 미제출 ${unsubmittedTaskCount}개` : null,
     freeAssignments.length > 0 ? `자유 제출 ${freeAssignments.length}개 · ${getPortalStatus("feedbackWaiting").label} ${waitingCount}개` : null,
@@ -593,16 +635,17 @@ export function AssignmentView({
         <Button type="button" variant="outline" onClick={refresh} pending={isRefreshing}>목록 다시 불러오기</Button>
       </div>}
 
-      {tasks.length > 0 ? (
+      {rows.length > 0 ? (
         <ReceivedTasks>
-          {tasks.map((task) => (
+          {rows.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}
                 actorId={actorId}
-                open={openTaskId === task.id}
+                opened={opened?.id === task.id ? opened : null}
+                removed={task === missing}
                 highlighted={highlightTaskId === task.id}
-                onToggle={setOpenTaskId}
+                onToggle={setOpened}
                 onDone={refresh}
               />
             ))}

@@ -35,7 +35,7 @@ const DISMISS_DISTANCE = 100;
 
 type Gesture =
   | { kind: "idle" }
-  | { kind: "pending"; startX: number; startY: number; at: number; pointerType: string }
+  | { kind: "pending"; startX: number; startY: number; onImage: boolean; pointerType: string }
   | { kind: "pan"; startX: number; startY: number; origin: ViewerTransform; moved: boolean }
   | { kind: "swipe"; startX: number }
   | { kind: "dismiss"; startY: number }
@@ -225,7 +225,7 @@ function ImageStage({
     if (pointers.current.size > 2) return;
     gesture.current = transform.scale > 1.01
       ? { kind: "pan", startX: event.clientX, startY: event.clientY, origin: transform, moved: false }
-      : { kind: "pending", startX: event.clientX, startY: event.clientY, at: Date.now(), pointerType: event.pointerType };
+      : { kind: "pending", startX: event.clientX, startY: event.clientY, onImage: event.target === imageRef.current, pointerType: event.pointerType };
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -298,10 +298,9 @@ function ImageStage({
     // 넘기기·닫기로 이어지지 않은 끌기는 누르기로 치지 않는다.
     if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > TAP_SLOP) return;
 
-    const onImage = event.target === imageRef.current;
     if (state.pointerType === "mouse") {
       // 이미지 바깥(어두운 바탕)을 누르면 닫는다.
-      if (!onImage) { onClose(); return; }
+      if (!state.onImage) { onClose(); return; }
       const size = measure();
       toggleZoom(event.clientX, event.clientY, size ? naturalScale(size.natural, size.fit) : 1);
       return;
@@ -368,7 +367,7 @@ function StageButton({ label, onClick, children }: { label: string; onClick: () 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:flex"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none max-md:absolute max-md:bottom-1 max-md:first:left-3 max-md:last:right-3"
     >
       {children}
     </button>

@@ -6,6 +6,8 @@
 
 // ─── 타입 정의 ────────────────────────────────────
 
+import { overlapsItemsWindow } from "@/lib/unified-items-query";
+
 export type UnifiedItemType = "EVENT" | "NOTE" | "DIGGING" | "QNA" | "ASSIGNMENT";
 
 export type UnifiedItemSourceEntity =
@@ -77,7 +79,7 @@ export function upsertUnifiedItems(
 
 /**
  * 한 기간을 다시 읽은 결과로 그 기간의 포탈 항목을 교체한다.
- * 기존 항목 중 `date`(서버가 기간을 거르는 배치 시각)가 [start, end] 안이고 응답에 없는 포탈 항목은 지운다(삭제·기간 밖 이동).
+ * 기존 항목 중 [start, end]에 걸치고 응답에 없는 포탈 항목은 지운다(삭제·기간 밖 이동).
  * 기간 밖 항목과 외부 캘린더 항목은 그대로 두고, 응답 항목은 기간 밖이더라도 그대로 병합한다.
  * 응답이 상한에 걸려 잘렸으면(`complete: false`) 빠진 항목이 지워진 것인지 알 수 없으므로 병합만 한다.
  */
@@ -93,8 +95,7 @@ export function replaceUnifiedItemsInRange(
   const incomingKeys = new Set(incoming.map(getUnifiedItemKey));
   const kept = items.filter((item) => {
     if (item.source.kind !== "PORTAL" || incomingKeys.has(getUnifiedItemKey(item))) return true;
-    const time = item.date.getTime();
-    return !(time >= start && time <= end);
+    return !overlapsItemsWindow(item, range);
   });
   return upsertUnifiedItems(kept, incoming);
 }
