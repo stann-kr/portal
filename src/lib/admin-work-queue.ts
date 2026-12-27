@@ -22,6 +22,8 @@ export type PendingFeedbackAssignment = {
   studentId: string;
   studentName: string | null;
   studentEmail: string;
+  /** 목록을 읽을 때의 제출 내용 기준값. "확인"이 그 사이 바뀐 제출을 확인함으로 두지 않게 함께 보낸다. */
+  submissionBasis?: string;
 };
 
 /**

@@ -32,8 +32,11 @@ export function AssignmentReviewStatusRow({
   assignmentId,
   feedbackCount,
   reviewedAt,
+  submissionBasis,
 }: {
   assignmentId: string;
+  /** 지금 화면에 보이는 제출의 기준값. 그 사이 학생이 고친 제출을 확인함으로 두지 않게 함께 보낸다. */
+  submissionBasis?: string;
   feedbackCount: number;
   reviewedAt: Date | string | null;
 }) {
@@ -46,7 +49,7 @@ export function AssignmentReviewStatusRow({
     setError(null);
     startTransition(async () => {
       try {
-        const result = await setAssignmentReviewed(assignmentId, reviewed);
+        const result = await setAssignmentReviewed(assignmentId, reviewed, submissionBasis);
         if (!result.success) {
           setError(result.error);
           return;

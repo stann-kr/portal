@@ -11,7 +11,8 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { assignments, assignmentTasks, feedbacks } from "@/db/schema";
 import { findStudentTarget, requireAdmin } from "@/lib/auth-guard";
-import { assignmentAwaitingReview } from "@/lib/assignment-review-query";
+import { assignmentAwaitingReview, assignmentContentIs } from "@/lib/assignment-review-query";
+import { isStaleBasis, submissionBasis } from "@/lib/submission-basis";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 
@@ -25,10 +26,12 @@ const NOT_FOUND_ERROR = "제출을 찾을 수 없습니다. 목록을 새로고�
  * 관리자(Stann)가 제출을 확인함으로 표시(reviewed=true)하거나 취소(reviewed=false)한다.
  * 같은 값을 다시 보내면 바꾸지 않고 성공으로 돌려준다. 피드백이 이미 달린 제출은 확인함으로 표시하지 않는다.
  * 표시는 피드백 없음·미확인 조건을 UPDATE WHERE에 함께 걸어, 그 사이 달린 피드백이나 중복 요청과 겹쳐도 한 번만 바뀌고 알림도 한 번만 간다.
+ * @param expectedBasis 관리자 화면이 보던 제출의 기준값(submissionBasis). 그 사이 학생이 고쳤으면 읽지 않은 새 제출을 확인함으로 두지 않는다.
  */
 export async function setAssignmentReviewed(
   assignmentId: string,
   reviewed: boolean,
+  expectedBasis?: string,
 ): Promise<SetAssignmentReviewedResult> {
   const session = await requireAdmin();
   if (typeof assignmentId !== "string" || !assignmentId) return { success: false, error: NOT_FOUND_ERROR };
@@ -38,7 +41,9 @@ export async function setAssignmentReviewed(
     .select({
       id: assignments.id,
       studentId: assignments.studentId,
-      reviewedAt: assignments.reviewedAt,
+      mediaUrl: assignments.mediaUrl,
+      textHtml: assignments.textHtml,
+      analysisJson: assignments.analysisJson,
       title: assignmentTasks.title,
     })
     .from(assignments)
@@ -51,10 +56,10 @@ export async function setAssignmentReviewed(
 
   if (reviewed) {
     const reviewedAt = new Date();
-    const updated = await db
+    const updated = isStaleBasis(expectedBasis, submissionBasis(assignment)) ? [] : await db
       .update(assignments)
       .set({ reviewedAt })
-      .where(and(eq(assignments.id, assignmentId), assignmentAwaitingReview(db)))
+      .where(and(eq(assignments.id, assignmentId), assignmentAwaitingReview(db), assignmentContentIs(assignment)))
       .returning({ reviewedAt: assignments.reviewedAt });
     if (updated.length === 0) {
       const [current] = await db
@@ -68,12 +73,9 @@ export async function setAssignmentReviewed(
         .select({ value: count(feedbacks.id) })
         .from(feedbacks)
         .where(eq(feedbacks.assignmentId, assignmentId));
-      return {
-        success: false,
-        error: Number(feedback?.value ?? 0) > 0
-          ? "피드백이 달린 제출은 확인함으로 표시하지 않습니다."
-          : "확인함으로 표시하지 못했습니다. 목록을 새로고침해 주세요.",
-      };
+      if (Number(feedback?.value ?? 0) > 0) return { success: false, error: "피드백이 달린 제출은 확인함으로 표시하지 않습니다." };
+      revalidateReviewViews(assignmentId, assignment.studentId);
+      return { success: false, error: "그 사이 학생이 제출을 고쳤습니다. 바뀐 제출을 확인한 뒤 다시 표시해 주세요." };
     }
     await notifyPush(
       { kind: "profiles", profileIds: [assignment.studentId] },

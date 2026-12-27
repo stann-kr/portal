@@ -12,7 +12,7 @@
  *   마감이 지났거나 제출됐거나 완료한 회차는 그대로 둔다. 규칙을 지우면 남은 회차는 한 번 과제처럼 남는다.
  * - 정기 과제 회차도 하나씩 지울 수 있다. 지운 날짜는 assignment_occurrence_skips에 남겨 다시 만들지 않는다.
  * - 완료(closed_at)는 제출이 없는 과제에만 둔다. 완료한 과제는 학생이 제출할 수 없고 다시 열면 원래대로 돌아간다.
- * - 과제를 지워도 제출은 자유 제출로 남는다(task_id ON DELETE SET NULL).
+ * - 과제를 지워도 제출은 자유 제출로 남는다(task_id ON DELETE SET NULL). 분석이면 분석 본문도 그대로 보이고 고칠 수 있다.
  * - 학생 제출 수정은 피드백이 달리기 전까지만 허용하고, 확인과 수정을 한 UPDATE로 처리한다.
  */
 "use server";
@@ -44,11 +44,20 @@ import {
   parseSubmissionFormat,
   validateSubmissionPayload,
 } from "@/lib/assignment-submission";
-import { assignmentHasNoFeedback } from "@/lib/assignment-review-query";
+import { assignmentContentIs, assignmentHasNoFeedback } from "@/lib/assignment-review-query";
+import {
+  isStaleBasis,
+  SUBMISSION_BASIS_FIELD,
+  SUBMISSION_EDIT_CONFLICT_ERROR,
+  submissionBasis,
+  TASK_BASIS_FIELD,
+  taskBasis,
+} from "@/lib/submission-basis";
 import { ensureRecurringAssignmentTasks } from "@/lib/assignment-task-generation";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
-import { deleteTaskAssignmentDrafts, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
+import { deleteAssignmentDraftByKey, deleteTaskAssignmentDrafts, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
+import { freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 import {
   DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
   executeDocumentStatementsAtomically,
@@ -113,6 +122,8 @@ export type AssignmentTaskActionState = {
   id?: string;
   /** 같은 과제를 함께 받은 다른 학생 수(지금 학생 제외). */
   alsoCount?: number;
+  /** 화면을 연 뒤 과제나 제출이 다른 곳에서 바뀌어 저장하지 않았다. */
+  changed?: true;
 };
 export type AssignmentTaskMutationResult = { success: true } | { success: false; error: string };
 
@@ -133,7 +144,8 @@ function sameSecond(a: Date | null, b: Date | null): boolean {
 }
 
 const CLOSED_TASK_MESSAGE = "Stann이 이 과제를 완료로 처리해 더 제출할 수 없습니다. 다시 내야 하면 Stann에게 말해 주세요.";
-const TASK_CHANGED_MESSAGE = "과제가 바뀌었습니다. 목록을 새로고침해 바뀐 제출 형식을 확인한 뒤 다시 제출해 주세요.";
+const TASK_CHANGED_MESSAGE =
+  "과제가 바뀌었습니다. 쓴 내용은 이 화면에 남아 있습니다. 필요한 글을 복사해 두고, 화면을 새로고침해 바뀐 과제와 제출 형식을 확인한 뒤 다시 제출해 주세요.";
 
 function revalidateAssignmentViews(studentId: string) {
   revalidatePath("/dashboard/student");
@@ -434,6 +446,50 @@ export async function getMyAssignmentTask(taskId: string): Promise<AssignmentTas
   const session = await requireStudentSession();
   const tasks = await loadTasksWithSubmissions(readDb(createDbContext()), session.user.id, taskId);
   return tasks[0] ?? null;
+}
+
+/**
+ * 과제가 지워져 자유 제출로 남은 본인 분석 하나를 분석 쓰기 화면이 쓰는 모양으로 돌려준다. 과제 정보는 없으므로 제목만 붙이고
+ * id에는 제출 id를 둔다. 남의 제출·과제에 연결된 제출·분석이 아닌 제출은 모두 null이다.
+ */
+export async function getMyUnlinkedAnalysis(assignmentId: string): Promise<AssignmentTaskItem | null> {
+  const session = await requireStudentSession();
+  const [row] = await readDb(createDbContext())
+    .select({ submission: assignments, feedbackCount: count(feedbacks.id) })
+    .from(assignments)
+    .leftJoin(feedbacks, eq(feedbacks.assignmentId, assignments.id))
+    .where(and(
+      eq(assignments.id, assignmentId),
+      eq(assignments.studentId, session.user.id),
+      isNull(assignments.taskId),
+      isNotNull(assignments.analysisJson),
+    ))
+    .groupBy(assignments.id)
+    .limit(1);
+  if (!row) return null;
+  const { submission } = row;
+  return {
+    id: submission.id,
+    title: "믹스셋 분석",
+    descriptionHtml: "",
+    submissionFormat: "ANALYSIS",
+    dueAt: null,
+    occurrenceDate: null,
+    recurrenceId: null,
+    closedAt: null,
+    version: 1,
+    createdAt: submission.submittedAt ?? new Date(0),
+    submission: {
+      id: submission.id,
+      mediaUrl: submission.mediaUrl,
+      textHtml: submission.textHtml,
+      analysisJson: submission.analysisJson,
+      submittedAt: submission.submittedAt,
+      updatedAt: submission.updatedAt,
+      reviewedAt: submission.reviewedAt,
+      feedbackCount: Number(row.feedbackCount),
+    },
+  };
 }
 
 /** 분석 쓰기 주소를 관리자가 열면 같은 학생·회차에 속한 실제 제출만 찾는다. */
@@ -851,7 +907,10 @@ export async function deleteAssignmentRecurrence(
 // 학생: 과제 제출·수정
 // ───────────────────────────────────────────────
 
-/** 받은 과제에 형식에 맞게 제출한다. 과제마다 제출은 하나이며, 같은 내용 재전송은 성공으로 본다. */
+/**
+ * 받은 과제에 형식에 맞게 제출한다. 과제마다 제출은 하나이며, 같은 내용 재전송은 성공으로 본다.
+ * 화면을 연 뒤 과제(형식·내용)가 바뀌었으면 받지 않는다. 바뀐 형식에 없는 칸은 저장되지 않아 쓴 글이 사라지기 때문이다.
+ */
 export async function submitAssignmentTask(
   taskId: string,
   _prev: AssignmentTaskActionState,
@@ -869,13 +928,20 @@ export async function submitAssignmentTask(
       analysisForm: assignmentTasks.analysisForm,
       dueAt: assignmentTasks.dueAt,
       closedAt: assignmentTasks.closedAt,
+      version: assignmentTasks.version,
     })
     .from(assignmentTasks)
     .where(and(eq(assignmentTasks.id, taskId), eq(assignmentTasks.studentId, studentId)))
     .limit(1);
   if (!task) return { error: "과제를 찾을 수 없습니다. 목록을 새로고침해 주세요." };
   if (task.closedAt) return { error: CLOSED_TASK_MESSAGE };
-  const payload = validateSubmissionPayload(fromStoredAssignmentFormat(task), {
+  const format = fromStoredAssignmentFormat(task);
+  if (isStaleBasis(formData.get(TASK_BASIS_FIELD), taskBasis({ version: task.version, submissionFormat: format }))) {
+    // 이미 낸 과제면 아래에서 같은 내용의 재전송인지 가린다(제출 뒤에는 형식이 바뀌지 않는다).
+    const [submitted] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.taskId, taskId)).limit(1);
+    if (!submitted) return { error: TASK_CHANGED_MESSAGE, changed: true };
+  }
+  const payload = validateSubmissionPayload(format, {
     mediaUrl: formData.get("mediaUrl"),
     text: formData.get("text"),
     analysis: formData.get("analysis"),
@@ -883,14 +949,14 @@ export async function submitAssignmentTask(
   if (!payload.ok) return { error: payload.error };
 
   try {
-    // 읽은 뒤 관리자가 형식을 바꾸거나 과제를 지웠을 수 있으므로, INSERT 자체가 과제 소유와 읽은 형식을 다시 확인한다.
+    // 읽은 뒤 관리자가 과제를 고치거나 지웠을 수 있으므로, INSERT 자체가 과제 소유와 읽은 version·형식을 다시 확인한다.
     const inserted = await db.all<{ id: string }>(sql`
       INSERT INTO assignments (id, student_id, task_id, media_url, text_html, analysis_json)
       SELECT ${crypto.randomUUID()}, ${studentId}, ${taskId}, ${payload.mediaUrl}, ${payload.textHtml}, ${payload.analysisJson}
       WHERE EXISTS (
         SELECT 1 FROM assignment_tasks
         WHERE id = ${taskId} AND student_id = ${studentId} AND submission_format = ${task.submissionFormat}
-          AND analysis_form = ${task.analysisForm ? 1 : 0} AND closed_at IS NULL
+          AND analysis_form = ${task.analysisForm ? 1 : 0} AND version = ${task.version} AND closed_at IS NULL
       )
       ON CONFLICT (task_id) DO NOTHING
       RETURNING id`);
@@ -913,7 +979,7 @@ export async function submitAssignmentTask(
           .from(assignmentTasks)
           .where(and(eq(assignmentTasks.id, taskId), eq(assignmentTasks.studentId, studentId)))
           .limit(1);
-        return { error: latest?.closedAt ? CLOSED_TASK_MESSAGE : TASK_CHANGED_MESSAGE };
+        return latest?.closedAt ? { error: CLOSED_TASK_MESSAGE } : { error: TASK_CHANGED_MESSAGE, changed: true };
       }
       if (
         existing.studentId === studentId
@@ -943,6 +1009,8 @@ export async function submitAssignmentTask(
 /**
  * 피드백이 달리기 전까지 본인 과제 제출을 고친다. 피드백 확인과 수정을 한 UPDATE로 처리한다.
  * Stann이 확인함으로 표시한 제출도 고칠 수 있고, 고치면 확인함을 풀어 다시 피드백 대기로 돌린다.
+ * 화면을 연 뒤 다른 기기에서 먼저 고친 제출은 덮지 않는다(submissionBasis 비교).
+ * 과제가 지워져 자유 제출로 남은 분석도 분석 형식 그대로 고친다.
  */
 export async function updateMyTaskSubmission(
   assignmentId: string,
@@ -958,24 +1026,39 @@ export async function updateMyTaskSubmission(
     .select({
       id: assignments.id,
       reviewedAt: assignments.reviewedAt,
-      taskId: assignmentTasks.id,
-      title: assignmentTasks.title,
-      submissionFormat: assignmentTasks.submissionFormat,
-      analysisForm: assignmentTasks.analysisForm,
+      mediaUrl: assignments.mediaUrl,
+      textHtml: assignments.textHtml,
+      analysisJson: assignments.analysisJson,
+      task: {
+        id: assignmentTasks.id,
+        title: assignmentTasks.title,
+        submissionFormat: assignmentTasks.submissionFormat,
+        analysisForm: assignmentTasks.analysisForm,
+      },
     })
     .from(assignments)
-    .innerJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
-    .where(and(own, eq(assignmentTasks.studentId, studentId)))
+    .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, studentId)))
+    .where(own)
     .limit(1);
-  if (!row) return { error: "고칠 제출을 찾을 수 없습니다. 목록을 새로고침해 주세요." };
-  const payload = validateSubmissionPayload(fromStoredAssignmentFormat(row), {
+  const task = row?.task ?? null;
+  if (!row || (!task && row.analysisJson === null)) return { error: "고칠 제출을 찾을 수 없습니다. 목록을 새로고침해 주세요." };
+  const payload = validateSubmissionPayload(task ? fromStoredAssignmentFormat(task) : "ANALYSIS", {
     mediaUrl: formData.get("mediaUrl"),
     text: formData.get("text"),
     analysis: formData.get("analysis"),
   });
   if (!payload.ok) return { error: payload.error };
 
-  const updated = await db
+  const deleteDrafts = () => task
+    ? deleteTaskAssignmentDrafts(db, studentId, task.id)
+    : deleteAssignmentDraftByKey(db, studentId, freeSubmissionDraftKey(assignmentId));
+  const stale = isStaleBasis(formData.get(SUBMISSION_BASIS_FIELD), submissionBasis(row));
+  if (stale && submissionBasis(row) === submissionBasis(payload)) {
+    // 저장은 됐는데 응답을 받지 못해 같은 내용을 다시 보냈다.
+    await deleteDrafts();
+    return { success: true, id: assignmentId };
+  }
+  const updated = stale ? [] : await db
     .update(assignments)
     .set({
       mediaUrl: payload.mediaUrl,
@@ -987,12 +1070,13 @@ export async function updateMyTaskSubmission(
     .where(and(
       own,
       assignmentHasNoFeedback(db),
-      // 검증한 형식이 그대로일 때만 고친다(그 사이 관리자가 형식을 바꿨으면 0행).
-      exists(db.select({ id: assignmentTasks.id }).from(assignmentTasks).where(and(
+      assignmentContentIs(row),
+      // 검증한 형식이 그대로일 때만 고친다(그 사이 관리자가 형식을 바꾸거나 과제를 지웠으면 0행).
+      !task ? isNull(assignments.taskId) : exists(db.select({ id: assignmentTasks.id }).from(assignmentTasks).where(and(
         eq(assignmentTasks.id, assignments.taskId),
         eq(assignmentTasks.studentId, studentId),
-        eq(assignmentTasks.submissionFormat, row.submissionFormat),
-        eq(assignmentTasks.analysisForm, row.analysisForm),
+        eq(assignmentTasks.submissionFormat, task.submissionFormat),
+        eq(assignmentTasks.analysisForm, task.analysisForm),
       ))),
     ))
     .returning({ id: assignments.id });
@@ -1002,16 +1086,23 @@ export async function updateMyTaskSubmission(
       .from(feedbacks)
       .where(eq(feedbacks.assignmentId, assignmentId))
       .limit(1);
-    return { error: feedback ? FEEDBACK_LOCKED_EDIT_ERROR : TASK_CHANGED_MESSAGE };
+    if (feedback) return { error: FEEDBACK_LOCKED_EDIT_ERROR };
+    const [latest] = await db
+      .select({ mediaUrl: assignments.mediaUrl, textHtml: assignments.textHtml, analysisJson: assignments.analysisJson })
+      .from(assignments)
+      .where(own)
+      .limit(1);
+    const edited = stale || (latest && submissionBasis(latest) !== submissionBasis(row));
+    return { error: edited ? SUBMISSION_EDIT_CONFLICT_ERROR : TASK_CHANGED_MESSAGE, changed: true };
   }
   if (row.reviewedAt) {
     await notifyPush(
       { kind: "role", role: "admin" },
-      pushMessages.assignmentRevised({ assignmentId, studentName: session.user.name ?? null, title: row.title }),
+      pushMessages.assignmentRevised({ assignmentId, studentName: session.user.name ?? null, title: task?.title ?? null }),
       { excludeProfileId: studentId },
     );
   }
-  await deleteTaskAssignmentDrafts(db, studentId, row.taskId);
+  await deleteDrafts();
   revalidateAssignmentViews(studentId);
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
   return { success: true, id: assignmentId };

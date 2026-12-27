@@ -9,13 +9,15 @@
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { feedbacks, assignments, assignmentTasks } from "@/db/schema";
-import { and, eq, asc, count, isNull } from "drizzle-orm";
+import { and, eq, asc, count, isNull, sql } from "drizzle-orm";
 import { CREATION_OPERATION_FIELD, deriveCreationResourceId, resolveCreationOperationId } from "@/lib/creation-operation";
 import {
   assertOwnerOrAdmin,
   requireAdmin,
   requireAuth,
 } from "@/lib/auth-guard";
+import { assignmentContentIs } from "@/lib/assignment-review-query";
+import { isStaleBasis, SUBMISSION_BASIS_FIELD, submissionBasis } from "@/lib/submission-basis";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { FEEDBACK_CONTENT_TOO_LONG_ERROR, isFeedbackContentTooLong } from "@/lib/feedback-content";
@@ -78,13 +80,17 @@ function parseFeedbackTimeRange(value: string): FeedbackTimeRange | { error: str
   return { timeMarker, timeMarkerEnd };
 }
 
-export type CreateFeedbackState = { error?: string; success?: boolean };
+/** changed: 관리자가 보던 제출을 학생이 그 사이 고쳐 받지 않았다. 화면은 쓴 내용을 두고 바뀐 제출을 다시 보인다. */
+export type CreateFeedbackState = { error?: string; success?: boolean; changed?: true };
+
+const SUBMISSION_CHANGED_ERROR =
+  "쓰는 동안 학생이 제출을 고쳤습니다. 쓴 피드백은 남아 있습니다. 바뀐 제출을 확인한 뒤 다시 추가해 주세요.";
 
 /**
  * 타임스탬프 피드백 작성 (Admin 전용).
  * @param assignmentId - 대상 과제 ID
  * @param _prev - useActionState 이전 상태
- * @param formData - { timeMarker(분:초·정수 초, 구간은 `01:30~02:10`, 비우면 전체 피드백), content, operationId (UUID v4) }
+ * @param formData - { timeMarker(분:초·정수 초, 구간은 `01:30~02:10`, 비우면 전체 피드백), content, operationId (UUID v4), submissionBasis(화면이 보던 제출) }
  */
 export async function createFeedback(
   assignmentId: string,
@@ -113,6 +119,8 @@ export async function createFeedback(
     const [assignment] = await db.select({
       id: assignments.id,
       mediaUrl: assignments.mediaUrl,
+      textHtml: assignments.textHtml,
+      analysisJson: assignments.analysisJson,
       studentId: assignments.studentId,
       title: assignmentTasks.title,
     })
@@ -120,19 +128,24 @@ export async function createFeedback(
       .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
       .where(eq(assignments.id, assignmentId)).limit(1);
     if (!assignment) return { error: "과제를 찾을 수 없습니다. 목록에서 다시 확인해 주세요." };
-    if (timeMarker !== null && !assignment.mediaUrl) {
+    const stale = isStaleBasis(formData.get(SUBMISSION_BASIS_FIELD), submissionBasis(assignment));
+    if (!stale && timeMarker !== null && !assignment.mediaUrl) {
       return { error: "글 제출에는 재생 시점 없이 전체 피드백으로 남겨 주세요." };
     }
-    const inserted = await db.insert(feedbacks).values({
-      id: feedbackId,
-      assignmentId,
-      timeMarker,
-      timeMarkerEnd,
-      content,
-    }).onConflictDoNothing({ target: feedbacks.id }).returning({ id: feedbacks.id });
+    // 피드백이 달리면 학생이 더 고칠 수 없으므로, 관리자가 본 내용 그대로일 때만 넣는다.
+    const inserted = stale ? [] : await db.all<{ id: string }>(sql`
+      INSERT INTO feedbacks (id, assignment_id, time_marker, time_marker_end, content)
+      SELECT ${feedbackId}, ${assignmentId}, ${timeMarker}, ${timeMarkerEnd}, ${content}
+      WHERE EXISTS (SELECT 1 FROM ${assignments} WHERE ${assignments.id} = ${assignmentId} AND ${assignmentContentIs(assignment)})
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id`);
     if (inserted.length === 0) {
       const [existing] = await db.select().from(feedbacks).where(eq(feedbacks.id, feedbackId)).limit(1);
-      if (!existing || existing.assignmentId !== assignmentId || existing.timeMarker !== timeMarker || existing.timeMarkerEnd !== timeMarkerEnd || existing.content !== content) {
+      if (!existing) {
+        revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
+        return { error: SUBMISSION_CHANGED_ERROR, changed: true };
+      }
+      if (existing.assignmentId !== assignmentId || existing.timeMarker !== timeMarker || existing.timeMarkerEnd !== timeMarkerEnd || existing.content !== content) {
         return { error: "이 피드백은 수정 전 내용으로 이미 저장되었거나 상태가 바뀌었습니다. 목록을 확인한 뒤 내용을 편집해 새 피드백으로 등록해 주세요." };
       }
     } else {

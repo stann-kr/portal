@@ -51,6 +51,8 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useAccountDraftSync } from "@/lib/hooks/useAccountDraftSync";
 import { AccountDraftNotice, draftPreviewText } from "@/components/student-portal/AccountDraftNotice";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD, submissionBasis, TASK_BASIS_FIELD, taskBasis } from "@/lib/submission-basis";
 import { useStaleDraftDrop } from "@/lib/hooks/useStaleDraftDrop";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useHasPassed } from "@/lib/hooks/useHasPassed";
@@ -175,7 +177,9 @@ function TaskSubmitForm({
     savedAt,
     preview: (data) => draftPreviewText(data.text, data.mediaUrl),
   });
+  const seen = useSeenBasis(submission ? submissionBasis(submission) : taskBasis(task), changed);
   const [state, action, isPending] = useActionState<AssignmentTaskActionState, FormData>(async (previous, data) => {
+    if (seen.basis) data.set(editing ? SUBMISSION_BASIS_FIELD : TASK_BASIS_FIELD, seen.basis);
     let result: AssignmentTaskActionState;
     try {
       result = editing
@@ -192,6 +196,7 @@ function TaskSubmitForm({
       announce(editing ? "수정을 저장했습니다." : "제출했습니다. 피드백을 기다리는 중입니다.");
       await onDone();
     }
+    if (result.changed) seen.followLatest();
     // 제출이 안 됐으면 다시 계정에 맞춘다.
     if (!result.success) account.pause(false);
     return result;

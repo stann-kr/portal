@@ -325,7 +325,7 @@ export function AdminWorkQueueSection({
   const acknowledgeAssignment = (assignment: PendingFeedbackAssignment, title: string, ackableKeys: readonly string[]) => acknowledge({
     rowKey: feedbackKey(assignment.id),
     message: `'${title}'를 확인함으로 표시했습니다`,
-    ack: () => setReviewed(assignment.id, true),
+    ack: () => setReviewed(assignment.id, true, assignment.submissionBasis),
     unack: () => setReviewed(assignment.id, false),
     undoErrorMessage: "확인 취소를 저장하지 못했습니다. 과제 화면에서 다시 시도해 주세요.",
   }, ackableKeys);

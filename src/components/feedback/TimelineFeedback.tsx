@@ -26,6 +26,8 @@ import {
 } from "@/lib/actions/feedbacks";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { createDocumentDraftKey } from "@/lib/form-draft";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD } from "@/lib/submission-basis";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useTabLocation, useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
@@ -49,6 +51,8 @@ export interface FeedbackItem {
 
 interface TimelineFeedbackProps {
   assignmentId: string;
+  /** 지금 화면에 보이는 제출의 기준값. 쓰는 사이 학생이 제출을 고치면 피드백이 새 제출에 붙지 않게 함께 보낸다. */
+  submissionBasis?: string;
   actorId: string;
   feedbackList: FeedbackItem[];
   isAdmin: boolean;
@@ -112,6 +116,7 @@ function useSubmitShortcutLabel(): string {
 
 function FeedbackForm({
   assignmentId,
+  submissionBasis,
   actorId,
   onSuccess,
   onSeek,
@@ -120,6 +125,7 @@ function FeedbackForm({
   overall,
 }: {
   assignmentId: string;
+  submissionBasis?: string;
   actorId: string;
   onSuccess: () => Promise<void>;
   onSeek?: (seconds: number) => void;
@@ -149,6 +155,11 @@ function FeedbackForm({
   const [positionError, setPositionError] = useState<string | null>(null);
   const [readingPosition, setReadingPosition] = useState(false);
   const [content, setContent] = useState("");
+  // 재생 위치를 기다리는(await) 동안 쓴 글자를 옛 값으로 덮어 보관하지 않도록 마지막 값을 따로 본다.
+  const latestRef = useRef({ timeMarker, content });
+  useEffect(() => {
+    latestRef.current = { timeMarker, content };
+  });
   const [operationId, setOperationId] = useState("");
   const [showResult, setShowResult] = useState(false);
   const marks = useFeedbackMarks(actorId, assignmentId);
@@ -163,10 +174,12 @@ function FeedbackForm({
     },
     { onReset: () => { setTimeMarker(""); setContent(""); setOperationId(createCreationOperationId()); setShowResult(false); } },
   );
+  const seen = useSeenBasis(submissionBasis, timeMarker !== "" || content !== "");
   const [state, action, isPending] = useActionState<
     CreateFeedbackState,
     FormData
   >(async (previous, data) => {
+    if (seen.basis) data.set(SUBMISSION_BASIS_FIELD, seen.basis);
     let result: CreateFeedbackState;
     try {
       result = await createFeedback(assignmentId, previous, data);
@@ -188,6 +201,7 @@ function FeedbackForm({
       announce("피드백을 추가했습니다.");
       await onSuccess();
     }
+    if (result.changed) seen.followLatest();
     return result;
   }, {});
   useBusyNavigationGuard(isPending);
@@ -227,9 +241,11 @@ function FeedbackForm({
         setPositionError("재생 위치를 읽지 못했습니다. 플레이어를 재생한 뒤 다시 시도해 주세요.");
         return;
       }
+      // 기다리는 사이 시점을 직접 고쳤으면 그 값을 둔다.
+      if (latestRef.current.timeMarker !== timeMarker) return;
       const marker = formatTimestamp(Math.floor(seconds));
       setTimeMarker(marker);
-      saveDraft({ timeMarker: marker, content });
+      saveDraft({ timeMarker: marker, content: latestRef.current.content });
       focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 시점을 직접 입력해 주세요.");
@@ -253,6 +269,7 @@ function FeedbackForm({
         setPositionError("재생 위치를 읽지 못했습니다. 플레이어를 재생한 뒤 다시 시도해 주세요.");
         return;
       }
+      if (latestRef.current.timeMarker !== timeMarker) return;
       const end = Math.floor(seconds);
       if (end <= rangeStart) {
         setPositionError("끝 위치는 시작보다 뒤여야 합니다. 조금 더 들은 뒤 눌러 주세요.");
@@ -260,7 +277,7 @@ function FeedbackForm({
       }
       const marker = `${formatTimestamp(rangeStart)}${TIME_RANGE_SEPARATOR}${formatTimestamp(end)}`;
       setTimeMarker(marker);
-      saveDraft({ timeMarker: marker, content });
+      saveDraft({ timeMarker: marker, content: latestRef.current.content });
       focusFeedback(trigger);
     } catch {
       setPositionError("재생 위치를 읽지 못했습니다. 끝 시점을 직접 입력해 주세요.");
@@ -477,6 +494,7 @@ function FeedbackForm({
 
 export function TimelineFeedback({
   assignmentId,
+  submissionBasis,
   actorId,
   feedbackList,
   isAdmin,
@@ -648,6 +666,7 @@ export function TimelineFeedback({
           <FeedbackForm
             key={`${actorId}:${assignmentId}`}
             assignmentId={assignmentId}
+            submissionBasis={submissionBasis}
             actorId={actorId}
             onSuccess={refreshAfterChange}
             onSeek={originalSource ? undefined : onSeek}

@@ -17,6 +17,8 @@ import { createFeedback, deleteFeedback, type CreateFeedbackState } from "@/lib/
 import { CREATION_OPERATION_FIELD, createCreationOperationId, parseCreationOperationId } from "@/lib/creation-operation";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD } from "@/lib/submission-basis";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatAnalysisClock, splitFeedbackByEntry, type MixAnalysis } from "@/lib/mix-analysis";
 import { formatTimestamp } from "@/lib/utils/format";
@@ -152,12 +154,14 @@ function LineFeedback({
 /** 줄 하나에 시점 피드백을 쓰는 폼. 쓰는 중인 내용은 줄마다 이 기기에 남는다. */
 function LineFeedbackForm({
   assignmentId,
+  submissionBasis,
   actorId,
   seconds,
   onDone,
   onCancel,
 }: {
   assignmentId: string;
+  submissionBasis?: string;
   actorId: string;
   seconds: number;
   onDone: () => void;
@@ -174,7 +178,9 @@ function LineFeedbackForm({
     },
     { onReset: () => { setContent(""); setOperationId(createCreationOperationId()); } },
   );
+  const seen = useSeenBasis(submissionBasis, content !== "");
   const [state, action, isPending] = useActionState<CreateFeedbackState, FormData>(async (previous, data) => {
+    if (seen.basis) data.set(SUBMISSION_BASIS_FIELD, seen.basis);
     let result: CreateFeedbackState;
     try {
       result = await createFeedback(assignmentId, previous, data);
@@ -188,6 +194,7 @@ function LineFeedbackForm({
       setOperationId(createCreationOperationId());
       onDone();
     }
+    if (result.changed) seen.followLatest();
     return result;
   }, {});
   useBusyNavigationGuard(isPending);
@@ -252,6 +259,7 @@ function LineFeedbackForm({
  */
 export function MixAnalysisEntries({
   assignmentId,
+  submissionBasis,
   actorId,
   analysis,
   feedbackList,
@@ -261,6 +269,8 @@ export function MixAnalysisEntries({
   onChanged,
 }: {
   assignmentId: string;
+  /** 지금 화면에 보이는 제출의 기준값(TimelineFeedback과 같다). */
+  submissionBasis?: string;
   actorId: string;
   analysis: MixAnalysis;
   feedbackList: FeedbackItem[];
@@ -331,6 +341,7 @@ export function MixAnalysisEntries({
                   <LineFeedbackForm
                     key={`${actorId}:${assignmentId}:${entry.at}`}
                     assignmentId={assignmentId}
+                    submissionBasis={submissionBasis}
                     actorId={actorId}
                     seconds={entry.at}
                     onDone={() => {

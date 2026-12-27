@@ -3,9 +3,10 @@
  * 순수 판단(isSubmissionSettled)과 같은 규칙이며, 검토 대기열·대기 수와 학생 삭제 잠금(DELETE WHERE)이 함께 쓴다. 학생 수정 잠금은 피드백만 보는 assignmentHasNoFeedback이다.
  * 대상 제출을 바깥 쿼리의 `assignments` 행과 상관(correlated)시키므로 assignments를 FROM/UPDATE/DELETE 대상으로 둔 쿼리에서만 쓴다.
  */
-import { and, eq, isNull, notExists, type SQL } from "drizzle-orm";
+import { and, eq, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { assignments, feedbacks } from "@/db/schema";
+import type { SubmissionContent } from "@/lib/submission-basis";
 
 export function assignmentAwaitingReview(db: DrizzleDb): SQL {
   return and(
@@ -30,4 +31,9 @@ export function assignmentHasNoFeedback(db: DrizzleDb): SQL {
       .from(feedbacks)
       .where(eq(feedbacks.assignmentId, assignments.id)),
   );
+}
+
+/** 제출 내용이 방금 읽은 그대로인지(빈 칸은 NULL끼리 같다). 읽고 쓰는 사이 학생이나 다른 기기가 고쳤으면 0행이 된다. */
+export function assignmentContentIs(content: SubmissionContent): SQL {
+  return sql`${assignments.mediaUrl} IS ${content.mediaUrl} AND ${assignments.textHtml} IS ${content.textHtml} AND ${assignments.analysisJson} IS ${content.analysisJson}`;
 }

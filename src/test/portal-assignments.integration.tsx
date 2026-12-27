@@ -63,8 +63,9 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
 });
 
 test("feedback time can be filled from the current playback position", async (context) => {
-  let position: number | null = null;
-  await render(context, <TimelineFeedback assignmentId="position" actorId="admin-1" feedbackList={[]} isAdmin readPlaybackPosition={async () => position} />);
+  let position: number | null | Promise<number> = null;
+  const screen = <TimelineFeedback assignmentId="position" actorId="admin-1" feedbackList={[]} isAdmin readPlaybackPosition={async () => position} />;
+  const root = await render(context, screen);
   await press("현재 위치");
   assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /재생 위치를 읽지 못했습니다/u);
   assert.equal(inputValue("timeMarker"), "");
@@ -73,6 +74,19 @@ test("feedback time can be filled from the current playback position", async (co
   assert.equal(inputValue("timeMarker"), "45:15", "초 단위 내림으로 MM:SS를 채운다");
   assert.equal(browser.document.activeElement, feedbackField("content"), "이어서 피드백 내용을 입력한다");
   assert.equal(browser.document.querySelector('[role="alert"]'), null);
+
+  // 위치를 기다리는 동안 쓴 본문은 늦은 응답이 옛 값으로 덮어 보관하지 않는다.
+  let answer: (seconds: number) => void = () => undefined;
+  position = new Promise((resolve) => { answer = resolve; });
+  await press("현재 위치");
+  await fill(feedbackField("content").id, "기다리며 쓴 본문");
+  await act(async () => answer(60));
+  await settle();
+  assert.equal(inputValue("timeMarker"), "01:00");
+  await act(async () => root.render(<div />));
+  await act(async () => root.render(screen));
+  await settle();
+  assert.deepEqual([inputValue("timeMarker"), inputValue("content")], ["01:00", "기다리며 쓴 본문"]);
 });
 
 test("과제 믹스를 들으며 시점만 찍어 두고, 나중에 고른 시점으로 피드백을 쓰면 그 시점이 목록에서 빠진다", async (context) => {
