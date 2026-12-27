@@ -351,6 +351,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     /** 로그아웃·계정 전환 정리가 이 문서를 지나갔다(화면만 닫힌 것과 구분한다). */
     let ownerCleared = false;
     let provider: CollabProvider | null = null;
+    let offlineWaitElapsed = false;
     let offlineTimer: ReturnType<typeof setTimeout> | null = null;
     let seedRetryTimer: ReturnType<typeof setTimeout> | null = null;
     let rebaseRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -681,11 +682,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       seedAttempts += 1;
       seedRetryTimer = setTimeout(() => {
         seedRetryTimer = null;
-        void trySeed(false);
+        void trySeed();
       }, delay);
     };
 
-    const trySeed = async (force: boolean) => {
+    const trySeed = async () => {
       const assumedWrite =
         provider?.mode === null && optionsRef.current.offlineWritable === true && provider.status === "offline" && !provider.everConnected;
       if (disposed || seeding || !provider || (provider.mode !== "write" && !assumedWrite)) {
@@ -698,7 +699,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         return;
       }
       // 서버와 연결된 적이 없이 오프라인인 경우에만 기기 안에서 먼저 시드한다(느린 연결에서 다른 head로 시드해 본문이 겹치지 않게).
-      const offlineFirst = force && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
+      const offlineFirst = offlineWaitElapsed && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
       const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || offlineFirst;
       if (!canSeedNow) return;
       seeding = true;
@@ -739,7 +740,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       if (seedRetryTimer) clearTimeout(seedRetryTimer);
       seedRetryTimer = null;
       seedAttempts = 0;
-      void trySeed(false);
+      void trySeed();
     };
 
     const meta = doc.getMap(COLLAB_META);
@@ -816,7 +817,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           if (status === "denied" || status === "too-large") abandonJobs();
           update({ status, mode: provider?.mode ?? null, epoch: provider?.epoch ?? null });
           publishAwareness();
-          void trySeed(false);
+          void trySeed();
           void applyJob();
         }),
         provider.on("mode", (mode) => {
@@ -834,7 +835,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           }
           update({ mode });
           publishAwareness();
-          void trySeed(false);
+          void trySeed();
         }),
         provider.on("syncing", (syncing) => update({ syncing })),
         provider.on("hold", (roomState) => handleHold(roomState)),
@@ -899,9 +900,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       unsubscribers.push(() => provider?.awareness.off("change", handleAwareness));
       publishAwareness();
       refreshReady();
-      void trySeed(false);
+      void trySeed();
       // 연결이 안 되는 채로 처음 연 문서는 잠시 기다린 뒤 기기 안에서 같은 결정적 시드로 시작한다.
-      offlineTimer = setTimeout(() => void trySeed(true), OFFLINE_SEED_WAIT_MS);
+      offlineTimer = setTimeout(() => {
+        offlineWaitElapsed = true;
+        void trySeed();
+      }, OFFLINE_SEED_WAIT_MS);
     })();
 
     return () => {
