@@ -59,10 +59,12 @@ function setCollabFragmentText(doc: Y.Doc, text: string): void {
   });
 }
 
+let activeEditDoc: Y.Doc | undefined;
 function MockCollabEditor({ collaboration, ariaLabel = "문서 내용", disabled = false, footer }: MockEditorProps & { collaboration: { doc: Y.Doc } }) {
   const { doc } = collaboration;
   const [value, setValue] = React.useState(() => collabFragmentText(doc));
   React.useEffect(() => {
+    activeEditDoc = doc;
     const sync = () => setValue(collabFragmentText(doc));
     doc.on("update", sync);
     return () => doc.off("update", sync);
@@ -164,6 +166,7 @@ let readNoteRecord: typeof import("@/lib/actions/privateNotes").getPrivateNoteIn
 let savePanelNote: typeof import("@/lib/actions/privateNotes").updatePrivateNote = async () => ({});
 let restorePost: typeof import("@/lib/actions/posts").restorePostRevision = async () => ({ success: true });
 let changePostLifecycle: typeof import("@/lib/actions/posts").restorePost = async () => ({ success: true, purged: false });
+let editReply: typeof import("@/lib/actions/qna").editQnaReply = async () => ({ ok: false, error: "미설정" });
 let saveQnaReply: typeof import("@/lib/actions/qna").createQnaReply = async () => ({});
 let saveQnaThread: typeof import("@/lib/actions/qna").createQnaThread = async () => ({});
 let saveQnaInline: typeof import("@/lib/actions/qna").createQnaThreadInline = async () => ({});
@@ -298,6 +301,7 @@ mock.module("@/lib/actions/qna", {
       };
     },
     getTrashedQnaThreads: async () => qnaTrashPageData,
+    editQnaReply: (...args: Parameters<typeof editReply>) => editReply(...args),
     createQnaReply: async (...args: Parameters<typeof saveQnaReply>) => {
       actionCalls.qnaReply += 1;
       return saveQnaReply(...args);
@@ -1989,7 +1993,40 @@ test("링크 게시물 수정에서 제목을 비우고 링크 칸에서 Enter�
   assert.equal(enterWithTitle.defaultPrevented, false);
 });
 
-test("링크 게시물 저장이 충돌하면 선택창 없이 최신 version 기준으로 내 링크를 한 번 더 저장한다", { concurrency: false }, async (context) => {
+test("답글 고치기 성공 응답은 그사이 다른 기기에서 더 쓴 본문을 보존한다", { concurrency: false }, async (context) => {
+  const { QnaReplyEditForm } = await import("@/components/qna/QnaReplyEditForm");
+  const previous = editReply;
+  context.after(() => { editReply = previous; });
+  editReply = async (_, { contentHtml }) => {
+    setCollabFragmentText(activeEditDoc!, "첫 문장과 둘째 문장");
+    return { ok: true, contentHtml, editedAt: new Date() };
+  };
+  const harness = await renderForm(context, <QnaReplyEditForm actorId="edit-author" label="내 질문"
+    reply={{ id: "edit-reply", contentHtml: "<p>처음</p>" }} onClose={() => undefined} />);
+  await writeCollabBody(harness, "첫 문장");
+  await act(async () => submitControl(harness.container).click());
+  assert.equal(collabFragmentText(activeEditDoc!), "첫 문장과 둘째 문장");
+  assert.match(String(activeEditDoc!.getMap("meta").get("baseHtml")), /첫 문장/u);
+});
+
+test("다른 기기가 먼저 게시한 새 문장을 오래된 제출본으로 자동 덮어쓰지 않는다", { concurrency: false }, async (context) => {
+  const post = { id: "post-race", title: "제목", contentHtml: "<p>기준</p>", version: 1 };
+  const requests: string[] = [];
+  savePostEdit = async (_, __, data) => {
+    requests.push(String(data.get("contentHtml")));
+    setCollabFragmentText(activeEditDoc!, "두 문장");
+    return { conflictKind: "VERSION_CONFLICT", conflictPost: { ...post, contentHtml: "<p>두 문장</p>", version: 2 } };
+  };
+  context.after(() => { savePostEdit = async () => ({}); });
+  const harness = await renderForm(context, <PostEditForm actorId="post-race-actor" post={post}
+    onCancel={() => undefined} onSaved={() => assert.fail("충돌")} />);
+  await writeCollabBody(harness, "한 문장");
+  await act(async () => submitControl(harness.container).click());
+  assert.equal(requests.length, 1);
+  assert.equal(collabFragmentText(activeEditDoc!), "두 문장");
+});
+
+test("링크 게시물의 게시본이 바뀌면 확인한 뒤 선택창 없이 최신 version 기준으로 내 링크를 한 번 더 저장한다", { concurrency: false }, async (context) => {
   const post = { id: "post-mixset-link-conflict", title: "기준 제목", contentHtml: "<p>기준 본문</p>", version: 1 };
   const latest = { ...post, title: "다른 화면 제목", contentHtml: "<p>다른 화면 본문</p>", version: 2, mediaUrl: "https://soundcloud.com/stann/latest-set" };
   const requests: Record<string, FormDataEntryValue>[] = [];
@@ -2010,12 +2047,26 @@ test("링크 게시물 저장이 충돌하면 선택창 없이 최신 version �
   await typeIntoInput(harness, container.querySelector<HTMLInputElement>(MIXSET_LINK_SELECTOR)!, "https://soundcloud.com/stann/my-set");
   await waitForCondition(() => !submitControl(container).disabled, "저장 버튼이 켜져야 합니다.");
   await act(async () => submitControl(container).click());
+  assert.equal(requests.length, 1, "작업본을 확인할 때까지 충돌한 요청을 자동으로 다시 보내지 않는다.");
+  assert.match(container.textContent ?? "", /작업본을 확인/u);
+  await act(async () => submitControl(container).click());
   await waitForCondition(() => saved === 1, "충돌 뒤 한 번 더 저장해 끝낸다.");
   assert.equal(requests.length, 2);
   assert.equal(requests[0]!.baseRevision, "1");
   assert.equal(requests[1]!.baseRevision, "2", "서버 최신 version을 기준으로 다시 저장한다.");
   assert.equal(requests[1]!.mixsetLinkUrl, "https://soundcloud.com/stann/my-set", "내 링크를 그대로 보낸다.");
   assert.doesNotMatch(container.textContent ?? "", /서버 최신본 사용|현재 초안으로 계속|더 최신 서버|계정 초안/u);
+
+  // 편집 대상이 그대로인 변경은 기존 자동 재시도를 유지한다.
+  savePostEdit = async (_id, _previous, data) => {
+    requests.push(Object.fromEntries(data));
+    return requests.length === 3
+      ? { conflictKind: "VERSION_CONFLICT", conflictPost: { ...latest, version: 4, mediaUrl: "https://soundcloud.com/stann/my-set" } }
+      : { success: true, post: { ...latest, version: 5 } };
+  };
+  await act(async () => submitControl(container).click());
+  await waitForCondition(() => saved === 2, "게시 대상이 같을 때는 자동으로 한 번 더 저장한다.");
+  assert.deepEqual(requests.slice(2).map((data) => data.baseRevision), ["3", "4"]);
 });
 
 test("비공개 메모의 Alt+N/F/M은 포커스를 지키고 접힌 메모의 시점은 공유 노트에 넣지 않는다", { concurrency: false }, async (context) => {

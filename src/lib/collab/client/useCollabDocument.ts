@@ -7,6 +7,8 @@ import { updateYFragment, yDocToProsemirrorJSON } from "@tiptap/y-tiptap";
 import { CollabProvider, requestCollabToken, type CollabConnectionStatus, type CollabTokenRequest } from "./provider";
 import { COLLAB_FRAGMENT, COLLAB_META, COLLAB_META_SEEDED, isCollabDocSeeded, seedCollabDoc, buildCollabSeedUpdate, type CollabSeedInput } from "./seed";
 import { collabDocHtml } from "./doc-html";
+import { createFormDraftDataSignature } from "@/lib/form-draft/codec";
+import { isRichTextEmpty } from "@/lib/rich-text";
 import { hasLocalChanges, mergeCollabDocuments, type MergeFields, type PmDoc } from "./merge";
 import {
   collabConfirmedDbName,
@@ -117,8 +119,17 @@ export type CollabDocumentState = {
 
 const OFFLINE_SEED_WAIT_MS = 4000;
 const SEED_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
+/** 작성본을 비울 때만 함께 바뀐다. 기기별 보관함이 복구할 수 있는 제목·본문을 비교한다. */
+export const SUBMITTED_DRAFT = "submittedDraft";
+export function submittedDraftMarker(doc: Y.Doc, html: string): string {
+  const meta = doc.getMap(COLLAB_META);
+  return createFormDraftDataSignature([meta.get("operationId"), meta.get("title"), html]);
+}
+
 /** 재적용·saved 비교에서 내용이 아닌 표시용 칸. */
-const INTERNAL_META_FIELDS = new Set([COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", COLLAB_META_LIFECYCLE]);
+const INTERNAL_META_FIELDS = new Set([
+  COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", SUBMITTED_DRAFT, "reuploadObjectId", COLLAB_META_LIFECYCLE,
+]);
 /** 복원과 겹친 내 입력 선택(제거·되돌리기) transaction. 전용 UndoManager만 이 origin을 기록한다. */
 const COLLAB_CHOICE_ORIGIN = "collab-restore-choice";
 /** 기기 보관 이름의 세대 칸. 복원은 같은 문서의 편집이라 이름을 바꾸지 않는다(이름이 바뀌면 오프라인 입력을 못 읽는다). */
@@ -805,6 +816,17 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         foreground: optionsRef.current.foreground,
         // 서버와 한 번도 맞춘 적 없는 기기 상태(오프라인 첫 열기 선시드)는 room에 바로 합치지 않는다.
         shouldHold: () => !syncedRecorded && isCollabDocSeeded(doc),
+        // 등록 성공으로 문단 자체가 삭제되면 Yjs가 그 아래의 동시 입력도 숨긴다.
+        // 삭제를 합치기 전에 등록본과 다른 원문만 기존 계정별 보관함에 남긴다.
+        allowRemoteMerge: storageKey.startsWith("draft:") ? () => {
+          const submitted = confirmed.getMap(COLLAB_META).get(SUBMITTED_DRAFT);
+          if (!submitted || submitted === meta.get(SUBMITTED_DRAFT) || !meta.has("operationId")) return true;
+          const html = collabDocHtml(doc, optionsRef.current.extensions());
+          if (submitted === submittedDraftMarker(doc, html) || (!meta.get("title") && isRichTextEmpty(html))) return true;
+          const kept = !ownerCleared && saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null);
+          update({ rebaseNotice: kept ? "kept" : "lost" });
+          return Boolean(kept);
+        } : undefined,
       });
       providerRef.current = provider;
       update({ doc, provider, status: provider.status, mode: provider.mode });

@@ -65,6 +65,8 @@ export type CollabProviderOptions = {
   confirmed?: Y.Doc | null;
   /** hello 때 이 기기 상태를 보내지 말아야 하는지(true면 `hold`를 알리고 동기화하지 않는다). */
   shouldHold?: () => boolean;
+  /** 확인분에는 도착했지만 아직 이 기기에 합치지 않은 변경. 보관에 실패하면 원문을 유지한다. */
+  allowRemoteMerge?: () => boolean;
   fetchImpl?: typeof fetch;
   WebSocketImpl?: typeof WebSocket;
   location?: { protocol: string; host: string };
@@ -708,7 +710,17 @@ export class CollabProvider {
       const restoring =
         pending && (pending.kind === "restored" ? carriesState : peekType === syncProtocol.messageYjsSyncStep2) ? pending : null;
       if (restoring !== null) this.emit("restoring", restoring.lifecycle, restoring.kind);
-      if (carriesState && confirmed && !confirmed.isDestroyed) Y.applyUpdate(confirmed, decoding.readVarUint8Array(peek), this);
+      if (carriesState && confirmed && !confirmed.isDestroyed) {
+        Y.applyUpdate(confirmed, decoding.readVarUint8Array(peek), this);
+        if (this.options.allowRemoteMerge?.() === false) {
+          // 자동으로 지우거나 실패한 보관을 반복하지 않는다. 다시 연결할 때 같은 작성본으로 재확인한다.
+          this.hasPendingLocalChanges = true;
+          this.handleClose(socket, 1000, true);
+          this.setStatus("offline");
+          socket.close(1000, "local storage unavailable");
+          return;
+        }
+      }
       const encoder = encoding.createEncoder();
       encoding.writeVarUint(encoder, COLLAB_MESSAGE_SYNC);
       const messageType = syncProtocol.readSyncMessage(decoder, encoder, this.doc, this);
