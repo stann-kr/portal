@@ -596,9 +596,9 @@ test("a received text task submits only the text field, keeps the draft on failu
     return [{ ...task, submission: { id: "submission-1", mediaUrl: null, textHtml: "<p>BPM 맞추기</p>", analysisJson: null, submittedAt: new Date(), updatedAt: null, reviewedAt: null, feedbackCount: 0 } }];
   };
   context.after(() => { saveTaskSubmission = async () => ({}); loadTasks = async () => []; });
-  await render(context, <><LiveAnnouncer /><AssignmentView actorId="student-task" initialAssignments={[]} initialTasks={[task]} /></>);
+  await render(context, <><LiveAnnouncer /><AssignmentView actorId="student-task" initialAssignments={[]} initialTasks={[task, { ...task, id: "closed", title: "끝난 과제", closedAt: new Date() }]} /></>);
   assert.match(browser.document.body.textContent ?? "", /받은 과제/);
-  assert.match(browser.document.body.textContent ?? "", /미제출/);
+  assert.match(browser.document.body.textContent ?? "", /받은 과제 2개 · 미제출 1개/);
   await press("제출하기");
   assert.equal(browser.document.querySelector('input[name="mediaUrl"][type="url"]:not(#assignment-media-url)'), null, "글 과제는 링크 칸이 없다");
   const textarea = browser.document.getElementById("task-task-text-text");

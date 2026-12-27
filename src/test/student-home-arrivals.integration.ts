@@ -174,36 +174,47 @@ test("연 것·확인한 도착 항목은 빠지고, 확인 뒤 새로 도착하
   };
   assert.deepEqual(await ids("student-1"), ["assignmentFeedback:a-1", "diggingFeedback:2026-12-14", `qnaAnswer:${answered}`].sort());
 
+  const shown = await homeActions.getMyHomeArrivals();
+  const arrived = (id: string) => shown.find((row) => row.id === id)!.arrivedAt;
   // 남의 항목·모르는 종류·관리자는 아무것도 남기지 않는다.
   activeSession = createSession("student-1", "student");
-  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-other"), false);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", otherThread), false);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-15"), false);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("post", "a-1"), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-other", arrived("a-1")), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", otherThread, arrived(answered)), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-15", arrived("2026-12-14")), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("post", "a-1", arrived("a-1")), false);
   activeSession = createSession("admin-1", "admin");
-  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), false);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1")), false);
   assert.deepEqual(await ids("student-2"), ["assignmentFeedback:a-other", `qnaAnswer:${otherThread}`].sort(), "남의 확인 시도는 그 학생 목록을 바꾸지 않는다");
 
   // 본인 것은 세 종류 모두 확인하면 빠진다. 같은 항목을 다시 확인해도 한 줄이다.
   activeSession = createSession("student-1", "student");
-  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), true);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1"), true);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-14"), true);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1")), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1")), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("diggingFeedback", "2026-12-14", arrived("2026-12-14")), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered, arrived(answered)), true);
   assert.deepEqual(await ids("student-1"), []);
   assert.equal((await db.select().from(studentHomeArrivalReads).where(eq(studentHomeArrivalReads.studentId, "student-1"))).length, 3);
 
   // "확인" 되돌리기는 본인 기록만 지운다. 다른 학생·관리자의 되돌리기는 student-1 목록을 바꾸지 않는다.
   activeSession = createSession("student-2", "student");
-  await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered);
+  await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered, arrived(answered));
   activeSession = createSession("admin-1", "admin");
-  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered), false);
+  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered, arrived(answered)), false);
   assert.deepEqual(await ids("student-1"), []);
-  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered), true);
+  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("qnaAnswer", answered, arrived(answered)), true);
   assert.deepEqual(await ids("student-1"), [`qnaAnswer:${answered}`]);
-  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered), true);
+  assert.equal(await homeActions.markMyHomeArrivalSeen("qnaAnswer", answered, arrived(answered)), true);
 
   // 확인한 뒤 새 피드백이 오면 그 제출은 다시 보인다(디깅·답변은 그대로 빠진 채).
   await db.insert(feedbacks).values({ id: "f-2", assignmentId: "a-1", content: "추가 피드백", createdAt: new Date(now + 30_000) });
   assert.deepEqual(await ids("student-1"), ["assignmentFeedback:a-1"]);
+  await db.insert(feedbacks).values({ id: "f-between", assignmentId: "a-1", content: "확인 직전", createdAt: ago(1) });
+  await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1"));
+  const [seen] = await db.select().from(studentHomeArrivalReads).where(eq(studentHomeArrivalReads.itemId, "a-1"));
+  assert.equal(seen.seenAt.getTime(), arrived("a-1").getTime(), "보지 못한 피드백은 확인하지 않는다");
+  const [latest] = await homeActions.getMyHomeArrivals();
+  assert.ok(await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", latest.arrivedAt));
+  await homeActions.markMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1"));
+  assert.equal(await homeActions.unmarkMyHomeArrivalSeen("assignmentFeedback", "a-1", arrived("a-1")), false);
+  assert.deepEqual(await ids("student-1"), []);
 });

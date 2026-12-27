@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import Link from "next/link";
 import { formatKst } from "@/lib/kst-format";
@@ -71,8 +72,9 @@ export function TodaySection({
   /** 아직 확인하지 않은, 나를 부른 커뮤니티 멘션(최신 위). 짧은 알림 카드와 같은 자리에 보인다. */
   mentions?: MentionInboxItem[];
   /** 최근 도착한 과제·디깅 피드백과 질문 답변(실제 도착 시각). "오늘 할 것"에 낼 과제와 섞는다. */
-  arrivals?: StudentHomeArrival[];
+  arrivals?: StudentHomeArrival[] | null;
 }) {
+  const router = useProgressRouter();
   const todayKey = toKstDayKey(referenceTime);
   const summary = getStudentTodaySummary(unifiedItems, referenceTime);
   const agenda = getStudentTodayAgenda(unifiedItems, referenceTime);
@@ -80,7 +82,7 @@ export function TodaySection({
   const recentNotes = getStudentRecentNotes(unifiedItems, referenceTime, 5);
   // 연 것·"확인"한 도착 항목은 바로 걷는다(서버에도 남겨 다음 방문에도 빠진다). 개수·빈 줄도 함께 맞춘다.
   const [seenArrivals, setSeenArrivals] = useState<ReadonlySet<string>>(() => new Set());
-  const visibleArrivals = arrivals.filter((arrival) => !seenArrivals.has(homeArrivalKey(arrival)));
+  const visibleArrivals = (arrivals ?? []).filter((arrival) => !seenArrivals.has(homeArrivalKey(arrival)));
   const todoEntries = getStudentTodoEntries(summary, visibleArrivals, referenceTime);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => {
@@ -178,11 +180,18 @@ export function TodaySection({
         todo: (
           <>
             {/* 마지막 줄을 "확인"으로 걷어도 되돌리기 안내가 남도록 빈 문구도 TodoList가 그린다. */}
+            {arrivals === null ? (
+              <LedgerEmptyRow actions={
+                <button type="button" className={LEDGER_INLINE_LINK_CLASS} onClick={() => router.refresh()}>다시 불러오기</button>
+              }>
+                <span role="alert">새로 도착한 피드백과 답변을 불러오지 못했습니다.</span>
+              </LedgerEmptyRow>
+            ) : null}
             <TodoList
               entries={todoEntries}
               referenceTime={referenceTime}
               returnTo={TODAY_PATH}
-              empty={<LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>}
+              empty={arrivals !== null && <LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>}
               onArrivalSeen={(arrival) => setSeenArrivals((current) => new Set(current).add(homeArrivalKey(arrival)))}
               onArrivalRestored={(arrival) => setSeenArrivals((current) => {
                 const next = new Set(current);
