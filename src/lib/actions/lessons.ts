@@ -356,9 +356,10 @@ export async function deleteLesson(lessonId: string, studentId: string, confirme
             AND m.student_id <> ? AND p.account_status = 'ACTIVE'
         ), actual AS (SELECT lesson_id FROM partners WHERE NOT EXISTS (SELECT 1 FROM partners WHERE lesson_id IS NULL))
         INSERT INTO document_batch_abort_guard (reason)
-        SELECT 'CONDITIONAL_WRITE' WHERE (SELECT COUNT(*) FROM actual) <> ?
+        SELECT 'CONDITIONAL_WRITE' WHERE NOT EXISTS (SELECT 1 FROM profiles p WHERE p.id = ? AND ${activeStudentSql("p")})
+          OR (SELECT COUNT(*) FROM actual) <> ?
           OR EXISTS (SELECT lesson_id FROM actual EXCEPT SELECT value FROM json_each(?))`,
-        params: [at, studentId, studentId, targets.length - 1, JSON.stringify(targets.slice(1).map((target) => target.lessonId))],
+        params: [at, studentId, studentId, studentId, targets.length - 1, JSON.stringify(targets.slice(1).map((target) => target.lessonId))],
       },
       ...targets.flatMap((target) => [
         markLinksDeletedStatement("LESSON", target.lessonId, target.studentId),

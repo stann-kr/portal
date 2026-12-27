@@ -807,8 +807,8 @@ async function applyPull(state: RunState, result: PullResult, full: boolean, win
     seen.add(remote.remoteId);
     const linked = byRemote.get(remote.remoteId);
     if (remote.recurring) {
-      // 단일에서 반복으로 바뀐 경우에도 시리즈를 보존하고 기존 link의 쓰기용 etag는 갱신하지 않는다.
-      await upsertSeries(state, remote);
+      // 이미 연결된 단일 항목은 같은 일정이 두 번 보이지 않게 둔다. 삭제 시 removeRemote가 시리즈를 보존한다.
+      if (!linked) await upsertSeries(state, remote);
       continue;
     }
     if (remote.status === "cancelled") {
@@ -1026,11 +1026,17 @@ function eventPatch(input: RemoteEventInput, current: RemoteEvent): RemoteEventI
   const start = +input.start !== +baseline.start;
   const end = +input.end !== +(baseline.end ?? new Date(+baseline.start + OPEN_EVENT_REMOTE_MINUTES * 60_000));
   // 자정~자정인 시간 일정도 있다. 시간 변경 없이 종일로 전환하지 않는다.
+  const shift = +input.start - +baseline.start;
+  // 31일로 잘려 보이는 장기 일정을 길이 변경 없이 끌면 원본의 전체 길이를 유지한다.
+  const movedTogether = start && end && baseline.end && +input.end - +baseline.end === shift;
+  const actualEnd = !end ? current.end
+    : movedTogether && +current.end - +current.start > CALENDAR_EVENT_MAX_DURATION_MS
+      ? new Date(+current.end + shift) : input.end;
   const allDay = start || end ? Boolean(input.allDay) : current.allDay;
   const convert = allDay !== current.allDay;
   return {
     ...input, allDay,
-    end: end ? input.end : current.end,
+    end: actualEnd,
     changed: {
       title: input.title !== baseline.title,
       description: (input.description ?? "") !== (baseline.description ?? ""),
@@ -1042,9 +1048,9 @@ function eventPatch(input: RemoteEventInput, current: RemoteEvent): RemoteEventI
 
 /** 충돌 때도 새 원문에 대해 필드별 비교를 다시 한다. 레슨은 기존 고정 제목·길이 규칙을 따른다. */
 async function writeLocalToRemote(state: RunState, link: LinkRow, input: RemoteEventInput): Promise<WriteResult> {
-  const write = (current: RemoteEvent, etag = current.etag) => {
+  const write = (current: RemoteEvent) => {
     const patch = link.localKind === "EVENT" ? eventPatch(input, current) : input;
-    return remoteCall(state, () => state.client.update(state.calendarId, current.remoteId, patch, etag));
+    return remoteCall(state, () => state.client.update(state.calendarId, current.remoteId, patch, current.etag));
   };
   if (!link.remoteId) {
     const found = await findLive(state, input.portalRef);
@@ -1055,7 +1061,7 @@ async function writeLocalToRemote(state: RunState, link: LinkRow, input: RemoteE
     if (link.localKind === "EVENT" || !link.etag) {
       const current = await getLinkedRemote(state, remoteId);
       if (!current) return createRemote(state, input);
-      return await write(current, link.etag ?? current.etag);
+      return await write(current);
     }
     const etag = link.etag;
     return await remoteCall(state, () => state.client.update(state.calendarId, remoteId, input, etag));
