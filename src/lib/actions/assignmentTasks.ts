@@ -48,7 +48,7 @@ import { assignmentHasNoFeedback } from "@/lib/assignment-review-query";
 import { ensureRecurringAssignmentTasks } from "@/lib/assignment-task-generation";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
-import { deleteTaskAssignmentDrafts, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
+import { deleteSubmittedAssignmentDraft, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
 import {
   DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
   executeDocumentStatementsAtomically,
@@ -921,7 +921,7 @@ export async function submitAssignmentTask(
         && existing.textHtml === payload.textHtml
         && existing.analysisJson === payload.analysisJson
       ) {
-        await deleteTaskAssignmentDrafts(db, studentId, taskId);
+        await deleteSubmittedAssignmentDraft(db, studentId, `${payload.analysisJson ? "analysis" : "task-submission"}:${taskId}`, formData);
         return { success: true, id: existing.id };
       }
       return { error: "이 과제는 이미 제출했습니다. 내용을 바꾸려면 제출 수정을 눌러 주세요." };
@@ -932,7 +932,7 @@ export async function submitAssignmentTask(
       { excludeProfileId: studentId },
     );
     // 낸 글의 계정 임시 저장은 지운다(다른 기기가 제출 전 글을 다시 살리지 않게).
-    await deleteTaskAssignmentDrafts(db, studentId, taskId);
+    await deleteSubmittedAssignmentDraft(db, studentId, `${payload.analysisJson ? "analysis" : "task-submission"}:${taskId}`, formData);
     revalidateAssignmentViews(studentId);
     return { success: true, id: inserted[0]!.id };
   } catch {
@@ -1011,7 +1011,7 @@ export async function updateMyTaskSubmission(
       { excludeProfileId: studentId },
     );
   }
-  await deleteTaskAssignmentDrafts(db, studentId, row.taskId);
+  await deleteSubmittedAssignmentDraft(db, studentId, `${payload.analysisJson ? "analysis" : "task-submission"}:${row.taskId}`, formData);
   revalidateAssignmentViews(studentId);
   revalidatePath(`/dashboard/student/assignments/${assignmentId}`);
   return { success: true, id: assignmentId };
