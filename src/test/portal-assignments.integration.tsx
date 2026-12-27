@@ -738,7 +738,9 @@ test("다른 탭에서 저장한 과제 글을 예전 탭으로 돌아왔다는 
   }]} />);
   await press("이어 쓰기");
   await settle();
-  assert.equal(browser.document.querySelector<HTMLTextAreaElement>("#task-focus-text")?.value, text);
+  const field = browser.document.getElementById("task-focus-text");
+  assert.ok(field instanceof browser.HTMLTextAreaElement);
+  assert.equal(field.value, text);
   text = "다른 탭이 이어 쓴 글";
   browser.localStorage.setItem(createAccountAssignmentDraftSyncStorageKey(owner, key), JSON.stringify({
     version: 2, signature: createFormDraftDataSignature({ mediaUrl: "", text }), alternate: null,
