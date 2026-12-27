@@ -269,29 +269,42 @@ export async function updateGuidePageRecord(
 /** 전체 순서를 한 번에 다시 쓴다. 화면이 본 목록과 서버 목록이 다르면 아무것도 바꾸지 않는다. */
 export async function reorderGuidePageRecords(
   context: DbContext,
+  baseIds: readonly string[],
   orderedIds: readonly string[],
 ): Promise<{ ok: true } | { ok: false; reason: "STALE_ORDER" | "INTERNAL" }> {
-  const current = await listGuidePageSummaries(context);
-  const currentIds = new Set(current.map((page) => page.id));
-  if (
-    orderedIds.length !== current.length ||
-    new Set(orderedIds).size !== orderedIds.length ||
-    orderedIds.some((id) => !currentIds.has(id))
-  ) {
-    return { ok: false, reason: "STALE_ORDER" };
+  const expected = new Set(baseIds);
+  if (expected.size !== baseIds.length || orderedIds.length !== baseIds.length) return { ok: false, reason: "STALE_ORDER" };
+  for (const id of orderedIds) {
+    if (!expected.delete(id)) return { ok: false, reason: "STALE_ORDER" };
   }
-  if (orderedIds.every((id, index) => current[index]?.id === id)) return { ok: true };
   try {
-    await executeDocumentStatementsAtomically(
-      context,
-      orderedIds.flatMap((id, index) => [
-        { query: "UPDATE guide_pages SET sort_order = ? WHERE id = ?", params: [index, id] },
-        DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
-      ]),
-    );
+    // 목록과 같은 정렬 기준이다. 확인과 쓰기 사이에 다른 창의 순서가 끼어들지 않게 한 배치에서 비교한다.
+    await executeDocumentStatementsAtomically(context, [
+      {
+        query: `
+          INSERT INTO document_batch_abort_guard (reason)
+          SELECT 'STALE_GUIDE_ORDER' WHERE (
+            SELECT json_group_array(id) FROM (
+              SELECT id FROM guide_pages WHERE deleted_at IS NULL ORDER BY sort_order, created_at, id
+            )
+          ) <> ?
+        `,
+        params: [JSON.stringify(baseIds)],
+      },
+      {
+        query: `
+          UPDATE guide_pages SET sort_order = proposed.key
+          FROM json_each(?) AS proposed
+          WHERE guide_pages.id = proposed.value AND guide_pages.deleted_at IS NULL
+            AND guide_pages.sort_order <> proposed.key
+        `,
+        params: [JSON.stringify(orderedIds)],
+      },
+    ]);
     return { ok: true };
-  } catch {
-    return { ok: false, reason: "STALE_ORDER" };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message + String(error.cause) : String(error);
+    return { ok: false, reason: detail.includes("DOCUMENT_BATCH_ABORT") ? "STALE_ORDER" : "INTERNAL" };
   }
 }
 

@@ -256,15 +256,22 @@ export async function updateGuidePage(
 
 export type GuideMutationState = { ok: true } | { ok: false; error: string };
 
-export async function reorderGuidePages(orderedIds: string[]): Promise<GuideMutationState> {
+export async function reorderGuidePages(baseIds: string[], orderedIds: string[]): Promise<
+  { ok: true } | { ok: false; error: string; pages?: { id: string; title: string }[] }
+> {
   await requireAdmin();
-  if (!Array.isArray(orderedIds) || orderedIds.length > 500) {
+  if (![baseIds, orderedIds].every((ids) => Array.isArray(ids) && ids.length <= 500 &&
+      ids.every((id) => parseGuidePageId(id) !== null))) {
     return { ok: false, error: failureMessage("STALE_ORDER") };
   }
-  const ids = orderedIds.map(parseGuidePageId);
-  if (ids.some((value) => value === null)) return { ok: false, error: failureMessage("STALE_ORDER") };
-  const result = await reorderGuidePageRecords(createDbContext(), ids as string[]);
-  if (!result.ok) return { ok: false, error: failureMessage(result.reason) };
+  const context = createDbContext();
+  const result = await reorderGuidePageRecords(context, baseIds, orderedIds);
+  if (!result.ok) {
+    if (result.reason === "INTERNAL") return { ok: false, error: failureMessage(result.reason) };
+    const pages = await listGuidePageSummaries(context);
+    return { ok: false, error: "다른 화면에서 목차가 바뀌었습니다. 새 순서를 확인하고 다시 정렬해 주세요.",
+      pages: pages.map(({ id, title }) => ({ id, title })) };
+  }
   revalidateGuide();
   return { ok: true };
 }
