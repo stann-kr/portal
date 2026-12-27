@@ -198,6 +198,7 @@ mock.module("@/lib/actions/calendarEvents", { namedExports: {
 mock.module("@/lib/actions/lessons", { namedExports: {
   createLesson: (...args: Parameters<typeof portalMocks.saveLesson>) => portalMocks.saveLesson(...args),
   rescheduleLesson: (...args: Parameters<typeof portalMocks.moveLesson>) => portalMocks.moveLesson(...args),
+  getLessonDeletion: (...args: Parameters<typeof portalMocks.lessonDeletion>) => portalMocks.lessonDeletion(...args),
   deleteLesson: (...args: Parameters<typeof portalMocks.removeLesson>) => portalMocks.removeLesson(...args),
   moveLesson: async () => ({ error: "테스트에서는 옮기지 않습니다." }),
 } });
@@ -350,6 +351,7 @@ export const portalMocks: {
   removeEvent: typeof import("@/lib/actions/calendarEvents").deleteCalendarEvent;
   saveLesson: typeof import("@/lib/actions/lessons").createLesson;
   moveLesson: typeof import("@/lib/actions/lessons").rescheduleLesson;
+  lessonDeletion: typeof import("@/lib/actions/lessons").getLessonDeletion;
   removeLesson: typeof import("@/lib/actions/lessons").deleteLesson;
   saveTrack: typeof import("@/lib/actions/digging").createDiggingTrack;
   fetchMetadata: typeof import("@/lib/actions/digging").fetchLinkMeta;
@@ -410,6 +412,7 @@ export const portalMocks: {
   removeEvent: async () => {},
   saveLesson: async () => ({}),
   moveLesson: async () => ({}),
+  lessonDeletion: async (lessonId, studentId, scheduledAt) => ({ scheduledAt, targets: [{ lessonId, studentId }], names: ["민지"] }),
   removeLesson: async () => {},
   saveTrack: async (input) => ({ id: "track", createdAt: new Date(), linkUrl: input.linkUrl ?? null, values: input.values }),
   fetchMetadata: async () => ({}),

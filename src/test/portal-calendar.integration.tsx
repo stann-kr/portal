@@ -107,6 +107,12 @@ test("학생 한 명 화면의 그룹레슨: 상세와 개요는 멤버 모두�
   };
   context.after(() => { moveLesson = async () => ({}); saveLesson = async () => ({}); });
 
+  const previousDeletion = portalMocks.lessonDeletion;
+  portalMocks.lessonDeletion = async (lessonId, studentId, scheduledAt) => ({
+    targets: [{ lessonId, studentId }, { lessonId: "partner", studentId: "student-2" }], scheduledAt, names: ["김학생", "이학생"],
+  });
+  context.after(() => { portalMocks.lessonDeletion = previousDeletion; });
+
   // 일정 상세: 그룹 안내와 삭제 확인이 멤버 모두를 말하고, 시간을 바꿔도 그룹 표시가 남는다.
   const detail = await render(context, <LessonActions item={lesson} onUpdated={(next) => updates.push(next)} onDeleted={() => {}} />);
   assert.match(browser.document.body.textContent ?? "", /그룹레슨 · 화요일반: 김학생 · 이학생 모두의 일정과 구독 캘린더에 함께 반영됩니다\./u);

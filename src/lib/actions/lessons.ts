@@ -9,7 +9,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
-import { lessons } from "@/db/schema";
+import { lessons, profiles } from "@/db/schema";
 import {
   markLinksDeletedStatement,
   schedulePushStudentCalendarChanges,
@@ -21,8 +21,8 @@ import {
 } from "@/lib/document-lifecycle-atomic";
 import { readGroupLessonTargets, readLessonGroupMemberIds, readStudentLessonGroupId } from "@/lib/lesson-groups";
 import { activeStudentSql } from "@/lib/student-status";
-import { LESSON_WITH_GROUP_FIELD } from "@/lib/lesson-group-rules";
-import { and, eq, desc } from "drizzle-orm";
+import { LESSON_WITH_GROUP_FIELD, studentDisplayName } from "@/lib/lesson-group-rules";
+import { and, eq, desc, inArray } from "drizzle-orm";
 import {
   requireAdmin,
   requireAuth,
@@ -315,19 +315,60 @@ export async function moveLesson(
 // Admin: 레슨 삭제
 // ───────────────────────────────────────────────
 
-/**
- * 레슨 일정 삭제 (Admin 전용).
- */
-export async function deleteLesson(lessonId: string, studentId: string) {
+export type LessonDeletion = {
+  scheduledAt: number;
+  targets: { lessonId: string; studentId: string }[];
+  names: string[];
+};
+
+/** 작업 탭의 한 학생 목록에는 다른 학생 정보가 없다. 삭제 확인을 열 때 서버가 실제 대상을 확정한다. */
+export async function getLessonDeletion(lessonId: string, studentId: string, scheduledAt: number): Promise<LessonDeletion | null> {
   await requireStudentTarget(studentId);
-  // 그룹레슨이면 멤버 모두의 같은 시각 레슨을 함께 지운다(관리자 전용 경로).
   const group = await readGroupLessonTargets(createDbContext(), studentId, lessonId);
-  const targets = group?.targets ?? [{ lessonId, studentId }];
-  // 원격 사본을 지울 수 있게 link를 DELETED로 남기는 것과 레슨 삭제를 함께 commit한다.
-  await executeDocumentStatementsAtomically(createDbContext(), targets.flatMap((target) => [
-    markLinksDeletedStatement("LESSON", target.lessonId, target.studentId),
-    { query: "DELETE FROM lessons WHERE id = ? AND student_id = ?", params: [target.lessonId, target.studentId] },
-  ]));
+  if (!group || documentEpochSeconds(group.scheduledAt) !== Math.floor(scheduledAt / 1000)) return null;
+  const students = await createDb().select({ id: profiles.id, name: profiles.displayName }).from(profiles)
+    .where(inArray(profiles.id, group.targets.map((target) => target.studentId)));
+  if (students.length !== group.targets.length) return null;
+  const names = new Map(students.map((student) => [student.id, studentDisplayName(student.name)]));
+  return { scheduledAt: +group.scheduledAt, targets: group.targets, names: group.targets.map((target) => names.get(target.studentId)!) };
+}
+
+/** 확인 이후 멤버·레슨·시각 중 하나라도 바뀌면 link 표시까지 전체 취소한다. */
+export async function deleteLesson(lessonId: string, studentId: string, confirmed: Pick<LessonDeletion, "scheduledAt" | "targets">): Promise<void | { error: string }> {
+  await requireStudentTarget(studentId);
+  const changed = { error: "레슨 시간이나 학생이 바뀌었습니다. 일정을 다시 확인해 주세요." };
+  const context = createDbContext();
+  const group = await readGroupLessonTargets(context, studentId, lessonId);
+  if (!group || +group.scheduledAt !== confirmed?.scheduledAt || !Array.isArray(confirmed.targets) ||
+    group.targets.length !== confirmed.targets.length || group.targets.some((target) =>
+      !confirmed.targets.some((prior) => prior.lessonId === target.lessonId && prior.studentId === target.studentId))) return changed;
+  const { targets } = group;
+  const at = documentEpochSeconds(group.scheduledAt);
+  try {
+    await executeDocumentStatementsAtomically(context, [
+      // 다시 읽은 뒤 batch 직전의 가입·탈퇴, 같은 시각 레슨 추가도 감지한다. readGroupLessonTargets와 같은 규칙이다.
+      {
+        query: `WITH partners AS (
+          SELECT m.student_id, (SELECT MIN(id) FROM lessons WHERE student_id = m.student_id AND scheduled_at = ?) AS lesson_id
+          FROM lesson_group_members m JOIN profiles p ON p.id = m.student_id
+          WHERE m.group_id = (SELECT group_id FROM lesson_group_members WHERE student_id = ?)
+            AND m.student_id <> ? AND p.account_status = 'ACTIVE'
+        ), actual AS (SELECT lesson_id FROM partners WHERE NOT EXISTS (SELECT 1 FROM partners WHERE lesson_id IS NULL))
+        INSERT INTO document_batch_abort_guard (reason)
+        SELECT 'CONDITIONAL_WRITE' WHERE (SELECT COUNT(*) FROM actual) <> ?
+          OR EXISTS (SELECT lesson_id FROM actual EXCEPT SELECT value FROM json_each(?))`,
+        params: [at, studentId, studentId, targets.length - 1, JSON.stringify(targets.slice(1).map((target) => target.lessonId))],
+      },
+      ...targets.flatMap((target) => [
+        markLinksDeletedStatement("LESSON", target.lessonId, target.studentId),
+        { query: "DELETE FROM lessons WHERE id = ? AND student_id = ? AND scheduled_at = ?", params: [target.lessonId, target.studentId, at] },
+        DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+      ]),
+    ]);
+  } catch (error) {
+    if (error instanceof Error && (error.message + String(error.cause)).includes("DOCUMENT_BATCH_ABORT")) return changed;
+    throw error;
+  }
   for (const target of targets) {
     await schedulePushStudentCalendarChanges(target.studentId);
     revalidateLessonPaths(target.studentId);

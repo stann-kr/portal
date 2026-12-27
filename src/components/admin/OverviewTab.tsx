@@ -27,6 +27,8 @@ import {
 import {
   createLesson,
   deleteLesson,
+  getLessonDeletion,
+  type LessonDeletion,
   type CreateLessonState,
 } from "@/lib/actions/lessons";
 import { StudentCalendarSection } from "@/components/admin/calendar-sync/StudentCalendarSection";
@@ -457,7 +459,8 @@ export function OverviewTab({
   };
 
   const moduleDeleteConfirm = useConfirmAction<string>();
-  const lessonDeleteConfirm = useConfirmAction<string>();
+  const lessonDeleteConfirm = useConfirmAction<LessonDeletion>();
+  const lessonDeletion = lessonDeleteConfirm.value;
 
   const handleDeleteModule = (moduleId: string) => {
     setMutationError("");
@@ -470,11 +473,26 @@ export function OverviewTab({
     });
   };
 
-  const handleDeleteLesson = (lessonId: string) => {
+  const requestDeleteLesson = (trigger: HTMLButtonElement, lessonId: string, time: number) => {
     setMutationError("");
     startTransition(async () => {
       try {
-        await deleteLesson(lessonId, studentId);
+        const next = await getLessonDeletion(lessonId, studentId, time);
+        if (!next) return setMutationError("레슨이 바뀌었습니다. 일정을 다시 확인해 주세요.");
+        lessonDeleteConfirm.request(trigger, next);
+      } catch {
+        setMutationError("삭제할 레슨을 확인하지 못했습니다. 다시 시도해 주세요.");
+      }
+    });
+  };
+
+  const handleDeleteLesson = (lessonId: string) => {
+    if (!lessonDeletion) return;
+    setMutationError("");
+    startTransition(async () => {
+      try {
+        const result = await deleteLesson(lessonId, studentId, lessonDeletion);
+        if (result?.error) setMutationError(result.error);
       } catch {
         setMutationError("레슨을 삭제하지 못했습니다. 다시 시도해 주세요.");
       }
@@ -485,7 +503,6 @@ export function OverviewTab({
   const orderedLessons = orderLessons(lessons, connectedLessons, now);
   // 그룹레슨 줄: 멤버 모두 같은 시각인 포탈 레슨(캔버스 UxReview1120Lessons ⑤). 지우면 서버가 멤버 레슨을 함께 지운다.
   const groupLessonStarts = new Set(lessonGroup && lessonGroup.partners.length > 0 ? lessonGroup.sharedLessonStarts ?? [] : []);
-  const groupMemberNames = lessonGroup ? [studentName ?? "이 학생", ...lessonGroup.partners.map((partner) => partner.name)].join(" · ") : "";
   const scheduleHref = `/dashboard/admin?section=schedule&student=${encodeURIComponent(studentId)}`;
   // 수강 종료 확인의 '예정 레슨 N개도 지우기'(캔버스 UxReview1120Policies ⑨). 서버가 지우는 기준(지금 이후)과 같다.
   const upcomingPortalLessons = orderedLessons.filter((lesson) => !lesson.past && !lesson.connected);
@@ -566,19 +583,19 @@ export function OverviewTab({
                       })() : null}
                       {l.connected ? null : <RowIconAction
                         kind="delete"
-                        onClick={(event) => lessonDeleteConfirm.request(event.currentTarget, l.id)}
+                        onClick={(event) => requestDeleteLesson(event.currentTarget, l.id, l.time)}
                         disabled={isPending}
-                        aria-expanded={lessonDeleteConfirm.value === l.id}
+                        aria-expanded={lessonDeletion?.targets[0].lessonId === l.id && lessonDeletion.scheduledAt === l.time}
                         aria-label={`${lessonLabel} ${groupLesson ? "그룹레슨" : "레슨"} 삭제`}
                         className={rowIconClass}
                       />}
                     </div>
-                    {lessonDeleteConfirm.value === l.id ? (
+                    {lessonDeletion?.targets[0].lessonId === l.id && lessonDeletion.scheduledAt === l.time ? (
                       <ConfirmPanel
                         confirm={lessonDeleteConfirm}
-                        message={groupLesson
-                          ? `${lessonLabel} 그룹레슨을 삭제할까요? ${groupMemberNames} 모두의 일정과 구독 캘린더에서 사라집니다.`
-                          : `${lessonLabel} 레슨을 삭제할까요? 학생의 일정과 구독 캘린더에서도 사라집니다.`}
+                        message={lessonDeletion.targets.length > 1
+                          ? `${lessonLabel} 그룹레슨을 삭제할까요? ${lessonDeletion.names.join(" · ")} 모두의 일정과 구독 캘린더에서 사라집니다.`
+                          : `${lessonLabel} ${lessonDeletion.names[0]} 학생의 레슨을 삭제할까요? 구독 캘린더에서도 사라집니다.`}
                         confirmLabel="레슨 삭제 확인"
                         pendingLabel="삭제 중..."
                         pending={isPending}
