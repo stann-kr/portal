@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 import React, { act, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import * as Y from "yjs";
+import { trackInsertSelection } from "@/components/editor/EditorInsertPanel";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import {
   browser, routerPushes, SlidePanel, LegacyDraftArchive, TiptapEditor, StarterKit, BlockCommandMenu, FileUploader,
@@ -227,6 +228,17 @@ test("공동 편집 FullEditor: 업로드 도중 다른 기기의 복원이 같�
   await settleEditor();
   const editorElement = browser.document.querySelector(".ProseMirror");
   assert.ok(editorElement);
+  const editor = (editorElement as unknown as { editor: Editor }).editor;
+  editor.commands.setTextSelection({ from: 4, to: 5 });
+  const selected = trackInsertSelection(editor);
+  editor.on("transaction", selected.map);
+  const paragraph = remote.getXmlFragment("default").get(0);
+  assert.ok(paragraph instanceof Y.XmlElement);
+  const run = paragraph.get(0);
+  assert.ok(run instanceof Y.XmlText);
+  run.insert(0, "앞쪽");
+  await act(async () => { Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote, Y.encodeStateVector(doc)), "room"); });
+  assert.deepEqual(selected.resolve(), { from: 6, to: 7 }, "앞에 글이 들어와도 선택한 글자를 추적한다");
   await chooseEditorImage();
   assert.equal(uploading.at(-1), true);
   // 업로드 중 복원: 같은 문서에 한 편집으로 들어온다(문단 내용이 바뀜).
@@ -240,6 +252,8 @@ test("공동 편집 FullEditor: 업로드 도중 다른 기기의 복원이 같�
   });
   await act(async () => { Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote, before), "room"); });
   await settleEditor();
+  assert.equal(selected.resolve(), null, "선택한 문단이 사라지면 다른 글자에 적용하지 않는다");
+  editor.off("transaction", selected.map);
   assert.equal(browser.document.querySelector(".ProseMirror"), editorElement, "편집기를 다시 만들지 않는다");
   await act(async () => { releases[0]?.(undefined as never); await new Promise((resolve) => setTimeout(resolve, 10)); });
   await settleEditor();

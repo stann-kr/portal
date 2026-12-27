@@ -20,6 +20,19 @@ type NoticeSource = Pick<
   "rebaseNotice" | "dismissRebaseNotice" | "restoreChoice" | "keepRestoreInput" | "removeRestoreInput" | "undoRestoreChoice"
 >;
 
+// 분할 화면의 안내가 먼저 열린 순서대로 사라져도 남아 있는 가장 높은 안내를 기준으로 삼는다.
+const noticeHeights = new Map<HTMLElement, number>();
+let originalPadding = "";
+let originalInset: string | undefined;
+
+function updateInset(body: HTMLElement) {
+  const inset = Math.max(0, ...noticeHeights.values());
+  body.style.paddingBottom = inset ? `${inset}px` : originalPadding;
+  if (inset) body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE] = String(inset);
+  else if (originalInset !== undefined) body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE] = originalInset;
+  else delete body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE];
+}
+
 /**
  * 다시 적용 결과와 "복원과 겹친 내 입력" 선택 안내. 문서 흐름 밖(화면 아래 떠 있는 줄)에 그려 편집기가 밀리거나 흔들리지 않고,
  * 고르지 않아도 편집은 그대로 이어진다(모달 아님). 제거는 [되돌리기]로 복구할 수 있다.
@@ -34,19 +47,22 @@ export function CollabNotices({ collab }: { collab: NoticeSource }) {
     const element = containerRef.current;
     if (!visible || !element) return;
     const body = document.body;
-    const previous = body.style.paddingBottom;
+    if (noticeHeights.size === 0) {
+      originalPadding = body.style.paddingBottom;
+      originalInset = body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE];
+    }
     const apply = () => {
-      const inset = Math.ceil(element.getBoundingClientRect().height) + 16;
-      body.style.paddingBottom = `${inset}px`;
-      body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE] = String(inset);
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      noticeHeights.set(element, height > 0 ? height + 16 : 0);
+      updateInset(body);
     };
     apply();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
     observer?.observe(element);
     return () => {
       observer?.disconnect();
-      body.style.paddingBottom = previous;
-      delete body.dataset[COLLAB_NOTICE_INSET_ATTRIBUTE];
+      noticeHeights.delete(element);
+      updateInset(body);
     };
   }, [visible, restoreChoice, rebaseNotice]);
   if (!visible) return null;

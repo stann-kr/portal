@@ -18,6 +18,7 @@ import { editQnaReply } from "@/lib/actions/qna";
 import { canonicalCollabHtml, replaceCollabDocHtml } from "@/lib/collab/client/doc-html";
 import { describeCollabStatus, isCollabEditorPending } from "@/lib/collab/client/collab-status";
 import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
+import { COLLAB_META } from "@/lib/collab/client/seed";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { FIELD_BOX_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -48,7 +49,7 @@ export function QnaReplyEditForm({
     seedHtml: reply.contentHtml,
     extensions: getExtensions,
   });
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   const baseHtml = draft.fields.baseHtml;
   const [error, setError] = useState<string | null>(null);
   const [conflictHtml, setConflictHtml] = useState<string | null>(null);
@@ -63,15 +64,15 @@ export function QnaReplyEditForm({
   const alignedRef = useRef(false);
   useEffect(() => {
     const doc = draft.collab.doc;
-    if (!loaded || !doc || alignedRef.current) return;
+    if (!canSubmit || !doc || alignedRef.current) return;
     alignedRef.current = true;
     if (baseHtml === reply.contentHtml) return;
     const extensions = getExtensions();
     const untouched = canonicalCollabHtml(baseHtml, extensions) === canonicalCollabHtml(draft.readHtml(), extensions);
     if (untouched) replaceCollabDocHtml(doc, reply.contentHtml, extensions, { baseHtml: reply.contentHtml });
-  }, [baseHtml, draft, getExtensions, loaded, reply.contentHtml]);
+  }, [baseHtml, draft, getExtensions, canSubmit, reply.contentHtml]);
 
-  const dirty = loaded && (() => {
+  const dirty = canSubmit && (() => {
     const extensions = getExtensions();
     return canonicalCollabHtml(baseHtml, extensions) !== canonicalCollabHtml(draft.contentHtml, extensions);
   })();
@@ -79,7 +80,7 @@ export function QnaReplyEditForm({
   // 편집기가 준비되면 한 번 글 끝에 초점을 둔다(고치기 버튼을 누른 흐름을 이어 간다).
   const focusedRef = useRef(false);
   useEffect(() => {
-    if (!loaded || focusedRef.current || tab?.active === false) return;
+    if (!draft.canEdit || focusedRef.current || tab?.active === false) return;
     const editable = formRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
     if (!editable) return;
     focusedRef.current = true;
@@ -101,7 +102,12 @@ export function QnaReplyEditForm({
   };
 
   const submit = () => {
-    if (isPending || !loaded || isEditorUploading) return;
+    if (isPending || !canSubmit || isEditorUploading) return;
+    const doc = draft.collab.doc;
+    if (!doc || doc.isDestroyed) return;
+    const meta = doc.getMap(COLLAB_META);
+    const expectedHtml = meta.get("baseHtml");
+    if (typeof expectedHtml !== "string") return;
     const contentHtml = draft.readHtml();
     if (isRichTextEmpty(contentHtml)) {
       setError("내용을 입력해 주세요.");
@@ -111,14 +117,24 @@ export function QnaReplyEditForm({
     setConflictHtml(null);
     startTransition(async () => {
       try {
-        const result = await editQnaReply(reply.id, { expectedHtml: baseHtml, contentHtml });
+        const result = await editQnaReply(reply.id, { expectedHtml, contentHtml });
         if (!result.ok) {
           setError(result.error);
           if (result.currentHtml !== undefined) setConflictHtml(result.currentHtml);
           return;
         }
-        // 저장한 본문을 새 기준으로 둔다(다음 고치기는 여기서 시작한다).
-        resetTo(result.contentHtml);
+        // 응답보다 먼저 도착한 다른 기기의 입력·저장 기준을 되돌리지 않는다.
+        if (doc.isDestroyed || meta.get("baseHtml") !== expectedHtml) {
+          refresh();
+          return;
+        }
+        if (draft.readHtml() !== contentHtml) {
+          meta.set("baseHtml", result.contentHtml);
+          refresh();
+          return;
+        }
+        if (contentHtml === result.contentHtml) meta.set("baseHtml", result.contentHtml);
+        else resetTo(result.contentHtml);
         onClose();
         refresh();
       } catch {
@@ -142,7 +158,7 @@ export function QnaReplyEditForm({
     <form
       ref={formRef}
       aria-label={`${label} 고치기`}
-      aria-busy={!loaded || isPending}
+      aria-busy={!draft.canEdit || isPending}
       className="flex flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isPending || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -163,11 +179,12 @@ export function QnaReplyEditForm({
         {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
           <FullEditor
             collaboration={draft.collaboration}
+            allowImageUpload={canSubmit}
             onUploadingChange={setIsEditorUploading}
             variant="bare"
             toolbar="none"
             contentClassName="px-3 py-2.5 text-base md:px-4 md:py-3 md:text-md md:leading-6"
-            disabled={!loaded || isPending}
+            disabled={!draft.canEdit || isPending}
             ariaLabel={`${label} 내용`}
           />
         ) : (
@@ -203,7 +220,7 @@ export function QnaReplyEditForm({
             type="submit"
             size="sm"
             pending={isPending}
-            disabled={!loaded || !dirty || isEditorUploading}
+            disabled={!canSubmit || !dirty || isEditorUploading}
             className="max-md:h-11"
           >
             저장

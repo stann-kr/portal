@@ -275,7 +275,7 @@ export async function getQnaThreadsByStudent(studentId: string, query = "") {
   return searchQnaThreads(db, threads, query, studentId);
 }
 
-async function readQnaThread(threadId: string, includeTrash: boolean) {
+async function readQnaThread(threadId: string, includeTrash: boolean, originalReplies = false) {
   const session = await requireAuth();
   const isAdmin = session.user.role === "admin";
   const [threadRow] = await createDb()
@@ -308,7 +308,9 @@ async function readQnaThread(threadId: string, includeTrash: boolean) {
     .where(eq(qnaReplies.threadId, threadId))
     .orderBy(qnaReplies.createdAt);
   // 작성자가 고친 답글은 가장 최근 본문을 보인다(원래 글은 이력 화면에, 감사 보완 #7).
-  const repliesWithKind = await withQnaAttachmentKinds(await withQnaReplyEdits(createDb(), replies));
+  const repliesWithKind = await withQnaAttachmentKinds(originalReplies
+    ? replies.map((reply) => ({ ...reply, editedAt: null }))
+    : await withQnaReplyEdits(createDb(), replies));
   const anchorContext = createDbContext();
   const storedAnchor = await findGuideAnchorForThread(anchorContext, threadId);
   // 질문 위치(제목·인용)는 그대로 보이고, 보는 사람에게 열리지 않은 페이지로 가는 링크만 뺀다.
@@ -322,8 +324,8 @@ async function readQnaThread(threadId: string, includeTrash: boolean) {
   return { ...thread, replies: repliesWithKind, guideAnchor };
 }
 
-export async function getQnaThreadIncludingTrash(threadId: string) {
-  return readQnaThread(threadId, true);
+export async function getQnaThreadIncludingTrash(threadId: string, options?: { originalReplies?: boolean }) {
+  return readQnaThread(threadId, true, options?.originalReplies);
 }
 
 export async function getTrashedQnaThreads() {

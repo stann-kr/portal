@@ -17,6 +17,7 @@ import { abandonMediaUpload } from "@/lib/actions/upload";
 import { cn } from "@/lib/utils";
 
 interface AttachmentFieldProps {
+  needsReupload?: boolean;
   /** 현재 첨부 URL (없으면 빈 문자열) */
   value: string;
   mediaObjectId: string;
@@ -39,6 +40,7 @@ interface AttachmentFieldProps {
 export function AttachmentField({
   value,
   mediaObjectId,
+  needsReupload,
   draftOperationId,
   onChange,
   disabled,
@@ -112,6 +114,7 @@ export function AttachmentField({
           onError={reportError}
         />
       )}
+      {needsReupload ? <p role="alert" className="text-ui text-destructive">이전 글을 올리는 동안 첨부한 파일입니다. 빼고 다시 올려 주세요.</p> : null}
       {uploadError && !onErrorChange ? (
         <p role="alert" className="text-ui text-destructive">
           파일을 업로드하지 못했습니다. {uploadError}

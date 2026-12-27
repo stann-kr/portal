@@ -11,6 +11,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, POST_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, BOARD_TYPES, ChannelLoading, MIXSET_MEDIA_MODES, type MixsetMediaMode, missingFieldsHint } from "@/components/community/ComposerLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -105,7 +106,7 @@ function NewPostFormContent({
   const setMixsetMediaMode = (value: MixsetMediaMode) => draft.setField("mixsetMediaMode", value);
   const setMixsetLinkUrl = (value: string) => draft.setField("mixsetLinkUrl", value);
   const { contentHtml, operationId } = draft;
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   const [categories, setCategories] = useState<{ id: string; slug: string; name: string }[]>([]);
   const [linkError, setLinkError] = useState("");
   // 링크 방식이면 form이 noValidate라 브라우저 필수 안내가 뜨지 않으므로 빈 제목은 직접 알린다.
@@ -140,13 +141,15 @@ function NewPostFormContent({
   useCollabDraftBusy(isPending || isUploading || isEditorUploading, draft.setParkingBlocked);
 
   const isLinkMode = boardType === "FEEDBACK" && mixsetMediaMode === "link";
-  const isSubmitBlocked = !loaded || isFormBusy || isEditorUploading || !operationId;
+  const reupload = draft.needsReupload && !isLinkMode;
+  const heldAudio = useRef("");
+  const isSubmitBlocked = reupload || !canSubmit || isFormBusy || isEditorUploading || !operationId;
   const isSubmitDisabled =
     isSubmitBlocked ||
     !title.trim() ||
     isRichTextEmpty(contentHtml);
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
-  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !loaded, onSave: () => undefined });
+  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !canSubmit, onSave: () => undefined });
 
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   useEffect(() => {
@@ -160,8 +163,10 @@ function NewPostFormContent({
     if (!state.postId || handledPostIdRef.current === state.postId) return;
     handledPostIdRef.current = state.postId;
     // 링크로 게시했으면 보관만 하던 업로드 오디오는 게시물에 붙지 않았으므로 정리한다.
-    if (boardType === "FEEDBACK" && mixsetMediaMode === "link" && mediaObjectId) {
-      void abandonMediaUpload(mediaObjectId).catch(() => undefined);
+    if (heldAudio.current) {
+      void abandonMediaUpload(heldAudio.current).catch((error: unknown) => {
+        console.warn("게시 후 사용하지 않은 오디오 정리 실패", error instanceof Error ? error.name : "unknown");
+      });
     }
     // 게시한 작성본은 모든 기기에서 비운다(제출 뒤 바뀐 입력이 있으면 남긴다).
     draft.clearSubmitted();
@@ -206,7 +211,7 @@ function NewPostFormContent({
       <form
         ref={formRef}
         action={formAction}
-        aria-busy={!loaded || isFormBusy}
+        aria-busy={!draft.canEdit || isFormBusy}
         noValidate={isLinkMode || undefined}
         className="flex flex-col gap-5"
         onKeyDownCapture={handleSaveShortcut}
@@ -218,7 +223,7 @@ function NewPostFormContent({
           titleInputRef.current?.focus();
         }}
         onSubmit={(event) => {
-          if (!loaded || isFormBusy || isEditorUploading || !operationId) {
+          if (isSubmitBlocked) {
             event.preventDefault();
             return;
           }
@@ -243,9 +248,11 @@ function NewPostFormContent({
             }
           }
           if (contentInputRef.current) contentInputRef.current.value = latestContentHtml;
-          draft.markSubmitted();
+          heldAudio.current = isLinkMode ? mediaObjectId : "";
+          draft.markSubmitted(mediaObjectId);
         }}
       >
+        <CollabNotices collab={draft.collab} />
         <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
         <input type="hidden" name="returnTo" value="community-editor" />
         <input type="hidden" name="boardType" value={boardType} />
@@ -260,6 +267,7 @@ function NewPostFormContent({
         )}
         {isPinned ? <input type="hidden" name="isPinned" value="true" /> : null}
 
+        {reupload ? <p role="alert" className="text-ui text-destructive">이전 글을 올리는 동안 첨부한 파일입니다. 빼고 다시 올려 주세요.</p> : null}
         {state.error && (!state.operationConflict || hasOperationConflict) ? (
           <p role="alert" className="bg-destructive-muted p-3 text-ui text-destructive">
             {state.error}
@@ -289,7 +297,7 @@ function NewPostFormContent({
           options={BOARD_TYPES.filter(({ value }) => value !== "ANNOUNCEMENT" || isAdmin)}
           value={boardType}
           onChange={changeBoardType}
-          disabled={!loaded || isFormBusy}
+          disabled={!canSubmit || isFormBusy}
         />
 
         {boardType === "GENERAL" && categoriesLoading ? (
@@ -302,7 +310,7 @@ function NewPostFormContent({
             options={categories.map((item) => ({ value: item.slug, label: `# ${item.name}` }))}
             value={category}
             onChange={setCategory}
-            disabled={!loaded || isFormBusy}
+            disabled={!canSubmit || isFormBusy}
           />
         ) : null}
 
@@ -313,7 +321,7 @@ function NewPostFormContent({
               checked={isPinned}
               onChange={(event) => setIsPinned(event.target.checked)}
               className="size-4 rounded-sm border-faint accent-primary"
-              disabled={!loaded || isFormBusy}
+              disabled={!canSubmit || isFormBusy}
             />
             공지 상단 고정
           </label>
@@ -326,7 +334,7 @@ function NewPostFormContent({
             options={MIXSET_MEDIA_MODES}
             value={mixsetMediaMode}
             onChange={changeMixsetMediaMode}
-            disabled={!loaded || isFormBusy}
+            disabled={!canSubmit || isFormBusy}
           />
         ) : null}
 
@@ -355,7 +363,7 @@ function NewPostFormContent({
                 const normalizedLink = normalizeMixsetLinkUrl(mixsetLinkUrl);
                 setLinkError(normalizedLink.ok ? "" : normalizedLink.error);
               }}
-              disabled={!loaded || isFormBusy}
+              disabled={!draft.canEdit || isFormBusy}
               aria-invalid={linkError ? true : undefined}
               aria-describedby={[linkHintId, mediaUrl ? linkHeldAudioId : null, linkError ? linkErrorId : null].filter(Boolean).join(" ")}
               className="h-12 px-3.5 font-normal md:h-10 md:px-3"
@@ -426,7 +434,7 @@ function NewPostFormContent({
                   if (uploading) setUploadError("");
                   setIsUploading(uploading);
                 }}
-                disabled={!loaded || isFormBusy}
+                disabled={!canSubmit || isFormBusy}
               />
             )}
             {uploadError ? <p role="alert" className="text-ui text-destructive">{uploadError}</p> : null}
@@ -449,7 +457,7 @@ function NewPostFormContent({
               }}
               placeholder="게시물 제목"
               required
-              disabled={!loaded || isFormBusy}
+              disabled={!draft.canEdit || isFormBusy}
               aria-invalid={visibleTitleError ? true : undefined}
               aria-describedby={visibleTitleError ? titleErrorId : undefined}
               className={TITLE_FIELD_CLASS}
@@ -462,9 +470,10 @@ function NewPostFormContent({
           {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
             <FullEditor
               collaboration={draft.collaboration}
+              allowImageUpload={canSubmit}
               onUploadingChange={setIsEditorUploading}
               placeholder="게시물 내용을 작성하세요…"
-              disabled={!loaded || isFormBusy}
+              disabled={!draft.canEdit || isFormBusy}
               minHeight={POST_HEIGHT}
               pendingView={<ComposerPendingEditor />}
               ariaLabel="커뮤니티 게시물 내용"

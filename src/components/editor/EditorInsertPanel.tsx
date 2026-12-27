@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import type { Transaction } from "@tiptap/pm/state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,30 @@ export type EditorSelection = {
   from: number;
   to: number;
 };
+
+/** 패널이 열린 동안 공동 편집은 Yjs 상대 위치로, 단독 편집은 거래의 위치 변환으로 추적한다. */
+export function trackInsertSelection(editor: Editor) {
+  const { from, to } = editor.state.selection;
+  const text = editor.state.doc.textBetween(from, to, " ");
+  let start = editor.utils.createMappablePosition(from);
+  let end = editor.utils.createMappablePosition(to);
+  return {
+    from, to,
+    map({ transaction }: { transaction: Transaction }) {
+      if (!transaction.docChanged) return;
+      start = editor.utils.getUpdatedPosition(start, transaction).position;
+      end = editor.utils.getUpdatedPosition(end, transaction).position;
+    },
+    resolve(): EditorSelection | null {
+      const left = start.position;
+      const right = end.position;
+      const doc = editor.state.doc;
+      if (left < 1 || right < left || right > doc.content.size || (from < to && left === right)) return null;
+      if (doc.textBetween(left, right, " ") !== text) return null;
+      return { from: left, to: right };
+    },
+  };
+}
 
 const PANEL_COPY: Record<EditorInsertKind, { label: string; placeholder: string }> = {
   link: { label: "링크 주소", placeholder: "https://example.com" },
@@ -60,16 +85,15 @@ export function EditorInsertPanel({
 }: {
   editor: Editor;
   kind: EditorInsertKind;
-  selection: EditorSelection;
+  selection: EditorSelection & { resolve?: () => EditorSelection | null };
   disabled?: boolean;
   onClose: () => void;
   /** 놓일 자리(상자 편집기의 도구 줄 아래, 문서 페이지의 떠 있는 패널)에 맞춘 틀. */
   className?: string;
 }) {
-  const selectedText = editor.state.doc.textBetween(selection.from, selection.to, " ");
   const currentHref = kind === "link" ? String(editor.getAttributes("link").href ?? "") : "";
   const [url, setUrl] = useState(currentHref);
-  const [text, setText] = useState(selectedText);
+  const [text, setText] = useState(() => editor.state.doc.textBetween(selection.from, selection.to, " "));
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
@@ -80,6 +104,11 @@ export function EditorInsertPanel({
 
   const handleInsert = () => {
     if (disabled) return;
+    const target = selection.resolve ? selection.resolve() : selection;
+    if (!target) {
+      setError("선택한 내용이 바뀌었습니다. 본문에서 다시 선택해 주세요.");
+      return;
+    }
     const normalizedUrl = normalizeEditorUrl(url, kind);
     if (!normalizedUrl) {
       setError("사용할 수 있는 주소를 입력해 주세요.");
@@ -90,7 +119,7 @@ export function EditorInsertPanel({
       editor
         .chain()
         .focus()
-        .setTextSelection(selection)
+        .setTextSelection(target)
         .setImage({ src: normalizedUrl, alt: text.trim() || undefined })
         .command(({ tr }) => moveCursorAfterInsertedNode(tr))
         .run();
@@ -102,7 +131,7 @@ export function EditorInsertPanel({
       editor
         .chain()
         .focus()
-        .setTextSelection(selection)
+        .setTextSelection(target)
         .setYoutubeVideo({ src: normalizedUrl })
         .command(({ tr }) => moveCursorAfterInsertedNode(tr))
         .run();
@@ -110,7 +139,7 @@ export function EditorInsertPanel({
       return;
     }
 
-    insertEditorLink(editor, selection, text, normalizedUrl);
+    insertEditorLink(editor, target, text, normalizedUrl);
     onClose();
   };
 

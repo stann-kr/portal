@@ -94,6 +94,7 @@ export function NoteFullForm({
   const [updatedLabel, setUpdatedLabel] = useState<string | null>(null);
   // 첫 자동 저장이 만든 노트 id. 수업 도구의 이 수업 메모가 이때부터 열린다.
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [locationLocked, setLocationLocked] = useState(false);
   const [studentReadOnly, setStudentReadOnly] = useState<boolean | null>(null);
   const [views, setViews] = useState<Map<string, string> | null>(null);
   const [location, setLocation] = useState<"personal" | "group">(group && defaultLocation === "group" ? "group" : "personal");
@@ -118,9 +119,13 @@ export function NoteFullForm({
   const studentViews = views && tools?.memo.members.map(({ studentId, name }) =>
     ({ id: studentId, name, viewed: views.get(studentId) ?? null }));
   const studentAccess = studentReadOnly === null ? null : { readOnly: studentReadOnly, onChange: setStudentReadOnly };
-  const createAction = (previous: CreateNoteState, formData: FormData) => {
+  const createAction = async (previous: CreateNoteState, formData: FormData) => {
     if (groupLocation) formData.set(PRIVATE_NOTE_GROUP_FIELD, groupLocation.id);
-    return action(previous, formData);
+    // 응답 유실도 이미 생성된 경우일 수 있다. 생성되지 않았다고 확인된 때만 위치를 다시 고르게 한다.
+    setLocationLocked(true);
+    const result = await action(previous, formData);
+    if (!result.note && !result.operationConflict && !result.existingId) setLocationLocked(false);
+    return result;
   };
   const parent = resolveNoteParent(returnTo);
   const trashHref = `/dashboard/notes/trash?studentId=${encodeURIComponent(studentId)}&returnTo=${encodeURIComponent(returnTo)}`;
@@ -137,6 +142,7 @@ export function NoteFullForm({
           actorId={actorId}
           create={{
             studentId,
+            groupId: groupLocation?.id ?? null,
             action: createAction,
             updateAction: (noteId, previous, formData) => updatePrivateNote(noteId, previous, formData),
             defaultTitle,
@@ -147,6 +153,7 @@ export function NoteFullForm({
           onMemoDateChange={tools ? setMemoDateState : undefined}
           onSaved={(saved) => {
             setCreatedId(saved.id);
+            if (saved.groupId !== undefined) setLocation(saved.groupId ? "group" : "personal");
             if (saved.updatedAt) setUpdatedLabel(formatNoteUpdated(saved.updatedAt, Date.now()));
           }}
           document={{
@@ -176,6 +183,7 @@ export function NoteFullForm({
                         name="note-location"
                         value={value}
                         checked={location === value}
+                        disabled={locationLocked}
                         onChange={() => setLocation(value)}
                         className="sr-only"
                       />

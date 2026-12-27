@@ -107,7 +107,7 @@ export function useLiveCollabNote(
     if (previous === "read" && collab.mode === "write") router.refresh();
   }, [collab.mode, router]);
 
-  const missing = collab.status === "denied";
+  const missing = collab.status === "denied" || collab.status === "trashed";
   const collaboration = useMemo(
     () => (collab.doc ? { doc: collab.doc, awareness: collab.provider?.awareness ?? null, user: collab.user } : null),
     [collab.doc, collab.provider, collab.user],

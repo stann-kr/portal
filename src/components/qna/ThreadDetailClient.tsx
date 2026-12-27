@@ -10,6 +10,7 @@ import { BackLink } from "@/components/ui/page-frame";
 import { DiscussionHead, DiscussionMeta, THREAD_BODY, ThreadStatusActions } from "@/components/community/DiscussionLayout";
 import { GuideAnchorNote, type QnaGuideAnchorView } from "@/components/qna/GuideAnchorNote";
 import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { CollabNotices } from "@/components/editor/CollabNotices";
 import Link from "next/link";
 import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { hasCollabDraftToResume } from "@/lib/collab/client/local-store";
@@ -148,7 +149,7 @@ function ThreadDetailContent({
   });
   const { attachmentUrl, attachmentObjectId } = draft.fields;
   const { contentHtml, operationId } = draft;
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   const [isUploading, setIsUploading] = useState(false);
   // 본문 이미지가 올라가는 동안에는 제출하지 않는다. 편집기는 계속 쓸 수 있다.
   const [isEditorUploading, setIsEditorUploading] = useState(false);
@@ -181,7 +182,7 @@ function ThreadDetailContent({
   useCollabDraftBusy(isReplyFormBusy || isEditorUploading, draft.setParkingBlocked);
 
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
-  const handleReplySaveShortcut = useDocumentSaveShortcut({ disabled: !loaded, onSave: () => undefined });
+  const handleReplySaveShortcut = useDocumentSaveShortcut({ disabled: !canSubmit, onSave: () => undefined });
 
   // 답변 등록 성공 시 draft 삭제 + 폼 초기화 (에디터 remount)
   useEffect(() => {
@@ -418,7 +419,7 @@ function ThreadDetailContent({
         <ThreadStatusActions
           currentStatus={currentStatus}
           onChange={handleStatusChange}
-          disabled={(!tab && !loaded) || isReplyFormBusy}
+          disabled={(!tab && !canSubmit) || isReplyFormBusy}
           isPending={isPending}
         />
       ) : null}
@@ -469,14 +470,14 @@ function ThreadDetailContent({
         <form
           ref={formRef}
           action={replyAction}
-          aria-busy={!loaded || isReplyFormBusy}
+          aria-busy={!draft.canEdit || isReplyFormBusy}
           className={cn(
             "sticky-dock sticky bottom-0 z-10 -mx-5 -mb-8 mt-auto flex flex-col gap-2 bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
             "md:static md:z-auto md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:p-0",
           )}
           onKeyDownCapture={handleReplySaveShortcut}
           onSubmit={(event) => {
-            if (!loaded || composerLocked || isReplyFormBusy || isEditorUploading || !operationId) {
+            if (!canSubmit || composerLocked || isReplyFormBusy || isEditorUploading || draft.needsReupload || !operationId) {
               event.preventDefault();
               return;
             }
@@ -486,9 +487,10 @@ function ThreadDetailContent({
               return;
             }
             if (contentInputRef.current) contentInputRef.current.value = latestContentHtml;
-            draft.markSubmitted();
+            draft.markSubmitted(attachmentObjectId);
           }}
         >
+          <CollabNotices collab={draft.collab} />
           <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
           <input ref={contentInputRef} type="hidden" name="contentHtml" value={contentHtml} />
           <p className={cn("text-ui font-semibold tracking-[0.02em] text-foreground", !composerLocked && "sr-only")}>
@@ -561,13 +563,14 @@ function ThreadDetailContent({
               {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
                 <FullEditor
                   collaboration={draft.collaboration}
+                  allowImageUpload={canSubmit}
                   onUploadingChange={setIsEditorUploading}
                   variant="bare"
                   toolbar="none"
                   toolsContainer={editorToolsElement}
                   contentClassName={cn("px-3 py-2.5 text-base md:px-4 md:py-3.5 md:text-md md:leading-6", hasReplyDraft && "max-md:pr-16")}
                   placeholder={isAdmin ? "답변을 입력하세요" : "추가 질문을 입력하세요"}
-                  disabled={!loaded || composerLocked || isReplyFormBusy}
+                  disabled={!draft.canEdit || composerLocked || isReplyFormBusy}
                   ariaLabel={isAdmin ? "답변 내용" : "추가 질문 내용"}
                 />
               ) : (
@@ -580,12 +583,13 @@ function ThreadDetailContent({
                 <AttachmentField
                   value={attachmentUrl}
                   mediaObjectId={attachmentObjectId}
+                  needsReupload={draft.needsReupload}
                   draftOperationId={operationId}
                   onChange={(upload) => {
                     draft.setField("attachmentUrl", upload?.deliveryUrl ?? "");
                     draft.setField("attachmentObjectId", upload?.mediaObjectId ?? "");
                   }}
-                  disabled={!loaded || composerLocked || isReplyFormBusy}
+                  disabled={!canSubmit || composerLocked || isReplyFormBusy}
                   onUploadingChange={setIsUploading}
                   onErrorChange={setAttachmentError}
                   trigger="composer"
@@ -605,7 +609,7 @@ function ThreadDetailContent({
                     ref={setEditorToolsElement}
                     className="col-span-3 row-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground empty:hidden md:px-0"
                   />
-                  {loaded ? (
+                  {draft.canEdit ? (
                     <span
                       role="status"
                       aria-live="polite"
@@ -625,7 +629,7 @@ function ThreadDetailContent({
                   <Button
                     type="submit"
                     aria-label={submitLabel}
-                    disabled={!loaded || isReplyFormBusy || isEditorUploading || !operationId || isRichTextEmpty(contentHtml)}
+                    disabled={!canSubmit || isReplyFormBusy || isEditorUploading || draft.needsReupload || !operationId || isRichTextEmpty(contentHtml)}
                     className={cn(composerCells.submit, "size-11 shrink-0 rounded-touch p-0 md:h-8 md:w-auto md:rounded-md md:px-3.5")}
                   >
                     <ArrowUp className="size-[18px] md:hidden" strokeWidth={1.8} aria-hidden="true" />

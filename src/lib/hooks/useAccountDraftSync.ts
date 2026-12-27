@@ -126,7 +126,7 @@ export interface UseAccountDraftSyncResult {
   /** 제출을 보내는 동안 올리지 않는다. 제출이 실패하면 false로 다시 이어 간다. */
   pause: (paused: boolean) => void;
   /**
-   * 제출에 성공했다. 서버가 계정 사본을 지웠으므로 이 화면에서는 더 올리지 않는다.
+   * 제출에 성공했다. 제출한 사본은 이 화면에서 더 올리지 않는다.
    * `keepSyncing`: 제출 뒤 빈 칸으로 돌아가 새 글을 받는 form(새 자유 제출)은 계속 맞춘다.
    */
   markSubmitted: (options?: { keepSyncing?: boolean }) => void;
@@ -305,7 +305,7 @@ export function useAccountDraftSync<T>({
         return;
       }
       const result = await saveMyAssignmentDraft(draftKey, JSON.stringify(current), marker.version);
-      // 보내는 사이 제출했다: 결과를 반영하지 않는다(서버가 사본을 지웠다).
+      // 보내는 사이 제출했거나 화면을 닫았으면 결과를 반영하지 않는다.
       if (generation.current !== attempt) return;
       if (result.status === "saved") {
         updateMarker({ signature, version: result.version });
@@ -472,8 +472,12 @@ export function useAccountDraftSync<T>({
     timerRef.current = null;
     generation.current++;
     rerunRef.current = false;
+    // 다른 탭이 그사이 올린 사본의 기준과 보관본을 지우지 않는다.
+    const shared = readMarker<T>(storageKey);
+    if (shared.version === baseRef.current.version && shared.signature === baseRef.current.signature) {
+      writeMarker(storageKey, EMPTY_MARKER);
+    }
     baseRef.current = EMPTY_MARKER;
-    writeMarker(storageKey, EMPTY_MARKER);
     setArchiveFailed(false);
     setAlternate(null);
     setConflict(null);

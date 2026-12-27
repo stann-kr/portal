@@ -496,8 +496,12 @@ test("assignment errors retain the URL and a failed refresh retries without resu
 
 test("a free submission sends text without a link, refuses an empty form locally, and clears after success", async (context) => {
   const submissions: { mediaUrl: string; text: string }[] = [];
+  const marker = createAccountAssignmentDraftSyncStorageKey("student-free", "free-submission:new");
+  const otherTab = JSON.stringify({ version: 42, signature: "other", alternate: null });
+  context.after(() => browser.localStorage.removeItem(marker));
   saveAssignment = async (_previous, data) => {
     submissions.push({ mediaUrl: String(data.get("mediaUrl")), text: String(data.get("text")) });
+    browser.localStorage.setItem(marker, otherTab);
     return { success: true, id: "free-text" };
   };
   context.after(() => { saveAssignment = async () => ({}); loadAssignments = async () => []; });
@@ -520,6 +524,7 @@ test("a free submission sends text without a link, refuses an empty form locally
   await act(async () => { (textarea.form as unknown as HTMLFormElement).requestSubmit(); });
   await settle();
   assert.deepEqual(submissions, [{ mediaUrl: "", text: "오늘 연습 기록" }]);
+  assert.equal(browser.localStorage.getItem(marker), otherTab, "다른 탭의 저장 표시는 남긴다");
   assert.equal((browser.document.getElementById("assignment-text") as unknown as HTMLTextAreaElement).value, "");
   assert.match(browser.document.querySelector('[role="status"]')?.textContent ?? "", /제출했습니다/u);
 });
@@ -1158,6 +1163,16 @@ test("제출 수정은 저장된 제출보다 오래된 이 기기 초안을 지
   editFreeSubmission = async () => ({ error: "테스트 미설정" });
   const listHref = "/dashboard/student?section=workspace&view=assignments";
   const savedAt = new Date("2026-11-14T03:00:00.000Z");
+  const before = { getAccountDraft, saveAccountDraft };
+  context.after(() => { ({ getAccountDraft, saveAccountDraft } = before); });
+  const versions: (number | null)[] = [];
+  getAccountDraft = async (key) => ({ ok: true, draft: key === "free-submission:free-stale"
+    ? { payloadJson: JSON.stringify({ mediaUrl: "", text: "다른 기기에서 고친 글" }), version: 7, updatedAt: savedAt }
+    : null });
+  saveAccountDraft = async (_, __, base) => {
+    versions.push(base);
+    return { status: "saved", version: 8, updatedAt: new Date() };
+  };
   const detail = (assignmentId: string, actorId: string) => (
     <AssignmentDetailClient
       key={`${assignmentId}:${actorId}`}
@@ -1186,6 +1201,8 @@ test("제출 수정은 저장된 제출보다 오래된 이 기기 초안을 지
   });
   await settle();
   assert.doesNotMatch(browser.document.body.textContent ?? "", /이전 작성 내용은 지웠습니다/u);
+  await act(async () => textarea().blur());
+  assert.deepEqual(versions, [7], "제출과 같은 이전 사본의 실제 버전으로 한 번만 갱신한다");
   await press("닫기");
 
   // 이 기기 초안이 더 새것이면 지금처럼 복원한다.

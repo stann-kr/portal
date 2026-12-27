@@ -643,6 +643,23 @@ test("room epoch 조회: worker env의 room에서 지금 epoch를 읽는다", as
   assert.equal(await readCollabRoomEpoch(undefined, "note:n1"), null);
 });
 
+test("room: 휴면 뒤 첫 이벤트가 저장 담당의 종료여도 마지막 커서보다 새 퇴장을 보낸다", () => {
+  const storage = new MemoryStorage();
+  const owner = new MemorySocket();
+  const peer = new MemorySocket();
+  const first = new RoomCore(storage, () => [owner, peer], () => NOW);
+  const revived = new RoomCore(storage, () => [peer], () => NOW);
+  rooms.push(first, revived);
+  first.connect(owner, { userId: "admin", mode: "write" });
+  first.connect(peer, { userId: "s1", mode: "write" });
+  first.message(owner, awarenessMessage(9, 1, { canSave: true }));
+  first.message(owner, awarenessMessage(9, 30, { canSave: true, cursor: { anchor: 4 } }));
+  revived.disconnect(owner);
+  const decoder = decoding.createDecoder(peer.sent.at(-1)!);
+  assert.equal(decoding.readVarUint(decoder), COLLAB_MESSAGE_AWARENESS);
+  assert.deepEqual(decodeAwarenessUpdate(decoding.readVarUint8Array(decoder)), [{ clientId: 9, clock: 31, state: "null" }]);
+});
+
 test("room: 휴면 복귀 뒤에도 소켓 attachment로 awareness 소유권을 되살린다", () => {
   const storage = new MemoryStorage();
   const sockets: MemorySocket[] = [];
@@ -1003,6 +1020,14 @@ test("room lease: 더 새 토큰의 renew만 lease를 늘리고, 읽기 토큰�
   room.sweepExpired();
   assert.equal(watcher.closed, COLLAB_CLOSE_EXPIRED, "조용한 소켓도 alarm에서 닫는다");
   assert.equal(writer.closed, null);
+  room.restoreBegin("unapplied");
+  for (const [label, delay] of [["pending", 0], ["expired", ROOM_RESTORE_INTENT_MS + 1]] as const) {
+    now += delay;
+    claims.set(label, { k: "note:n1", u: "u", m: "write", exp: 0, i: now + 180_000, l: Math.floor((now + 180_000) / 1000), e: 1 });
+    room.message(writer, controlMessage({ t: "renew", token: label }));
+    await flush();
+    assert.equal(writer.closed, delay ? COLLAB_CLOSE_STALE : null, "정상 복원 대기 후에도 뒤처진 연결만 갱신한다");
+  }
 });
 
 test("room 알림·칸·닫기: notify 순번, 시드된 room만 칸 반영, 휴지통은 상태 보존", () => {

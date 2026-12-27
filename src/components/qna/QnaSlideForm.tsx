@@ -7,6 +7,7 @@
 "use client";
 
 import { useActionState, useState, useEffect, useRef, useId } from "react";
+import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,7 +88,7 @@ function QnaSlideFormContent({
   // 아무것도 쓰지 않은 작성본 옆의 "보관됨"은 무엇을 보관했는지 헷갈리게 하므로 눈에서만 숨긴다(B-11).
   const draftEmpty = !title.trim() && isRichTextEmpty(draft.contentHtml) && !attachmentUrl && !attachmentObjectId;
   const { contentHtml, operationId } = draft;
-  const loaded = draft.ready && draft.collab.mode === "write";
+  const { canSubmit } = draft;
   const [isUploading, setIsUploading] = useState(false);
   // 본문 이미지가 올라가는 동안에는 제출하지 않는다. 편집기는 계속 쓸 수 있다.
   const [isEditorUploading, setIsEditorUploading] = useState(false);
@@ -106,7 +107,7 @@ function QnaSlideFormContent({
   const handledThreadIdRef = useRef<string | null>(null);
   const router = useProgressRouter();
   const isFormBusy = isPending || isUploading;
-  const missingHint = !loaded || isFormBusy || isEditorUploading || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록");
+  const missingHint = !canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "등록");
   useBusyNavigationGuard(isFormBusy);
 
   useEffect(() => {
@@ -116,7 +117,7 @@ function QnaSlideFormContent({
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
-  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !loaded, onSave: () => undefined });
+  const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !canSubmit, onSave: () => undefined });
 
   // 저장 성공 시 draft 삭제 + 낙관적 업데이트 + 패널 닫기
   useEffect(() => {
@@ -159,11 +160,11 @@ function QnaSlideFormContent({
     <form
       ref={formRef}
       action={formAction}
-      aria-busy={!loaded || isFormBusy}
+      aria-busy={!draft.canEdit || isFormBusy}
       className="flex flex-col gap-5"
       onKeyDownCapture={handleSaveShortcut}
       onSubmit={(event) => {
-        if (!loaded || isFormBusy || isEditorUploading || !operationId) {
+        if (!canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId) {
           event.preventDefault();
           return;
         }
@@ -173,9 +174,10 @@ function QnaSlideFormContent({
           return;
         }
         if (contentInputRef.current) contentInputRef.current.value = latestContentHtml;
-            draft.markSubmitted();
+        draft.markSubmitted(attachmentObjectId);
       }}
     >
+      <CollabNotices collab={draft.collab} />
       <input type="hidden" name={CREATION_OPERATION_FIELD} value={operationId} />
       <input ref={contentInputRef} type="hidden" name="contentHtml" value={contentHtml} />
       {guideAnchor ? (
@@ -223,7 +225,7 @@ function QnaSlideFormContent({
           value={title}
           onChange={(e) => draft.setField("title", e.target.value)}
           required
-          disabled={!loaded || isFormBusy}
+          disabled={!draft.canEdit || isFormBusy}
           className="h-12 px-3.5 md:h-10 md:px-3 md:text-md"
         />
       </div>
@@ -236,9 +238,10 @@ function QnaSlideFormContent({
         {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
           <FullEditor
             collaboration={draft.collaboration}
+            allowImageUpload={canSubmit}
             onUploadingChange={setIsEditorUploading}
             placeholder="질문 내용을 자세히 작성하세요..."
-            disabled={!loaded || isFormBusy}
+            disabled={!draft.canEdit || isFormBusy}
             minHeight="12.5rem"
             ariaLabel="질문 내용"
             toolbar="compact"
@@ -255,12 +258,13 @@ function QnaSlideFormContent({
         <AttachmentField
           value={attachmentUrl}
           mediaObjectId={attachmentObjectId}
+          needsReupload={draft.needsReupload}
           draftOperationId={operationId}
           onChange={(upload) => {
             draft.setField("attachmentUrl", upload?.deliveryUrl ?? "");
             draft.setField("attachmentObjectId", upload?.mediaObjectId ?? "");
           }}
-          disabled={!loaded || isFormBusy}
+          disabled={!canSubmit || isFormBusy}
           onUploadingChange={setIsUploading}
           trigger="inline"
         />
@@ -271,7 +275,7 @@ function QnaSlideFormContent({
         <Button type="button" variant="outline" size="touch" onClick={onClose} disabled={isFormBusy || isEditorUploading} className="md:h-9 md:rounded-md md:px-3.5 md:text-ui">
           취소
         </Button>
-        <Button type="submit" size="touch" disabled={!loaded || isFormBusy || isEditorUploading || !operationId || !title.trim() || isRichTextEmpty(contentHtml)} className="flex-1 md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
+        <Button type="submit" size="touch" disabled={!canSubmit || isFormBusy || isEditorUploading || draft.needsReupload || !operationId || !title.trim() || isRichTextEmpty(contentHtml)} className="flex-1 md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
           {isUploading || isEditorUploading ? "업로드 완료 대기..." : isPending ? "전송 중..." : "질문 등록"}
         </Button>
       </div>
