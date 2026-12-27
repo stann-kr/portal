@@ -357,10 +357,11 @@ test("update는 PATCH + If-Match(따옴표 원문)를 보내고 종일 전환 �
   const fake = createFakeFetch([() => jsonResponse({ id: "evt1", etag: '"3403"' }), () => googleError(412, "conditionNotMet")]);
   const client = createGoogleCalendarClient({ ...tokenProvider(), fetchImpl: fake.fetchImpl });
   const input = { title: "종일", start: new Date("2026-11-01T15:00:00Z"), end: new Date("2026-11-02T15:00:00Z"), allDay: true, portalRef: "event:1" };
-  assert.deepEqual(await client.update(CAL, "evt1", input, '"3402"'), { remoteId: "evt1", etag: '"3403"' });
+  assert.deepEqual(await client.update(CAL, "evt1", { ...input, changed: { title: false, description: false, start: true, end: true } }, '"3402"'), { remoteId: "evt1", etag: '"3403"' });
   assert.equal(fake.calls[0].method, "PATCH");
   assert.equal(fake.calls[0].headers["if-match"], '"3402"');
   const body = JSON.parse(fake.calls[0].body);
+  assert.ok(!("summary" in body) && !("description" in body));
   assert.deepEqual(body.start, { date: "2026-11-02", dateTime: null, timeZone: null });
   assert.deepEqual(body.end, { date: "2026-11-03", dateTime: null, timeZone: null });
   await assert.rejects(client.update(CAL, "evt1", input, '"stale"'), CalendarConflictError);

@@ -255,20 +255,24 @@ export function patchIcsEvent(existingIcs: string, rawInput: RemoteEventInput, o
   if (isRecurringSet(master, events)) throw new CalendarProviderError("Recurring events are read-only", { reason: "recurring" });
   const now = ICAL.Time.fromJSDate(options.now ?? new Date(), true);
 
-  master.removeAllProperties("dtstart");
-  master.removeAllProperties("dtend");
-  master.removeAllProperties("duration");
-  if (input.allDay) {
-    const range = allDayRange(input);
-    master.addPropertyWithValue("dtstart", ICAL.Time.fromDateString(range.startDate));
-    master.addPropertyWithValue("dtend", ICAL.Time.fromDateString(range.endDate));
-  } else {
-    master.addPropertyWithValue("dtstart", ICAL.Time.fromJSDate(input.start, true));
-    master.addPropertyWithValue("dtend", ICAL.Time.fromJSDate(input.end, true));
+  const changes = rawInput.changed;
+  const range = input.allDay ? allDayRange(input) : null;
+  // DURATION은 시작에 상대적이다. 시작만 바꿀 때도 기존 절대 종료를 유지하도록 DTEND로 쓴다.
+  const relativeEnd = master.hasProperty("duration") && changes?.start !== false;
+  if (changes?.start !== false) {
+    master.removeAllProperties("dtstart");
+    master.addPropertyWithValue("dtstart", range ? ICAL.Time.fromDateString(range.startDate) : ICAL.Time.fromJSDate(input.start, true));
   }
-  master.updatePropertyWithValue("summary", input.title);
-  if (input.description) master.updatePropertyWithValue("description", input.description);
-  else master.removeAllProperties("description");
+  if (changes?.end !== false || relativeEnd) {
+    master.removeAllProperties("dtend");
+    master.removeAllProperties("duration");
+    master.addPropertyWithValue("dtend", range ? ICAL.Time.fromDateString(range.endDate) : ICAL.Time.fromJSDate(input.end, true));
+  }
+  if (changes?.title !== false) master.updatePropertyWithValue("summary", input.title);
+  if (changes?.description !== false) {
+    if (input.description) master.updatePropertyWithValue("description", input.description);
+    else master.removeAllProperties("description");
+  }
   master.updatePropertyWithValue(PORTAL_REF_PROPERTY.toLowerCase(), input.portalRef);
   master.updatePropertyWithValue("dtstamp", now);
   master.updatePropertyWithValue("last-modified", now);

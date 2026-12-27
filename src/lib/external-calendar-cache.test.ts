@@ -27,6 +27,10 @@ test("iCal 구독 원문은 보관 시간 안에는 다시 받지 않고, 동시
   now += EXTERNAL_ICS_CACHE_TTL_MS + 1;
   assert.notEqual(await readExternalIcsCached(key, load, clock), first, "보관 시간이 지나면 다시 받는다");
   assert.equal(loads, 2);
+  await assert.rejects(readExternalIcsCached(key, async () => { throw new Error("offline"); }, clock, true));
+  assert.match(await readExternalIcsCached(key, load, clock), /#2/u);
+  assert.match(await readExternalIcsCached(key, load, clock, true), /#3/u);
+  assert.match(await readExternalIcsCached(key, load, clock), /#3/u);
 
   // 구독 주소를 바꾸면 열쇠가 달라 옛 원문을 쓰지 않는다. 열쇠에는 원문 값이 드러나지 않는다.
   const changed = await externalIcsCacheKey("sub-1", "encrypted-b");

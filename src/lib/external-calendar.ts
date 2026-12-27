@@ -263,13 +263,18 @@ export async function parseExternalCalendarItems(input: {
     component: eventComponent,
     event: new ICAL.Event(eventComponent),
   }));
+  const seen = new Set<string>();
   const pushOccurrence = async (event: ICAL.Event, uid: string, occurrence: ICAL.Time) => {
     // 예외(RECURRENCE-ID)가 시각을 옮겼을 수 있으므로 window 판정은 실제 시작 시각으로 한다.
     const details = event.getOccurrenceDetails(occurrence);
     if (details.item.component.getFirstPropertyValue("status") === "CANCELLED") return;
     const start = details.startDate.toJSDate();
-    if (start < window.start || start > window.end) return;
+    const end = details.endDate?.toJSDate() ?? null;
+    if (start > window.end || (start < window.start && (!end || end <= window.start))) return;
     const recurrenceIdentity = details.recurrenceId.toString();
+    const identity = JSON.stringify([uid, recurrenceIdentity]);
+    if (seen.has(identity)) return;
+    seen.add(identity);
     const allDay = details.startDate.isDate;
     result.push({
       id: await stableExternalEventId(input.subscriptionId, uid, recurrenceIdentity),
@@ -277,7 +282,7 @@ export async function parseExternalCalendarItems(input: {
       subType: "LESSON",
       title: sanitizeSummary(details.item.summary),
       date: start,
-      endDate: details.endDate ? details.endDate.toJSDate() : null,
+      endDate: end,
       metadata: {
         allDay,
         external: true,
@@ -309,6 +314,15 @@ export async function parseExternalCalendarItems(input: {
       await pushOccurrence(event, uid, event.startDate);
       continue;
     }
+    // 원래 날짜가 조회 끝보다 뒤인 회차도 앞당겨졌을 수 있다. 원래 회차 키로 중복을 거른다.
+    for (const exception of exceptions) {
+      const original = exception.getFirstPropertyValue("recurrence-id");
+      if (original instanceof ICAL.Time && original.toJSDate() > window.end) {
+        if (++scanned > EXTERNAL_CALENDAR_MAX_SCANNED_OCCURRENCES) throw new ExternalCalendarError("External calendar has too many recurrences");
+        await pushOccurrence(event, uid, original);
+      }
+    }
+    const duration = Math.max(0, +event.endDate.toJSDate() - +event.startDate.toJSDate());
     const occurrences = event.iterator();
     while (true) {
       if (scanned >= EXTERNAL_CALENDAR_MAX_SCANNED_OCCURRENCES) {
@@ -319,8 +333,8 @@ export async function parseExternalCalendarItems(input: {
       scanned += 1;
       const occurrenceStart = next.toJSDate();
       if (occurrenceStart > window.end) break;
-      // 예외가 없는 반복의 지난 회차는 상세를 만들지 않고 건너뛴다(예외가 있으면 옮겨진 회차가 window 안일 수 있다).
-      if (exceptions.length === 0 && occurrenceStart < window.start) continue;
+      // 자정·시차 전환을 넘겨 이어지는 회차까지 상세에서 실제 종료로 확인한다.
+      if (!exceptions.length && +occurrenceStart + duration + 86_400_000 < +window.start) continue;
       await pushOccurrence(event, uid, next);
     }
   }

@@ -69,6 +69,11 @@ test("최종 결과도 기간·type·개수 계약을 다시 적용한다", () =
     item("latest", "EVENT", "2026-08-11T00:00:00.000Z"),
   ], query);
   assert.deepEqual(selected.map((entry) => entry.id), ["latest"]);
+  const overnight = item("overnight", "EVENT", "2026-07-31T23:00:00Z");
+  assert.deepEqual(selectUnifiedItemsWithinQuery([
+    { ...overnight, id: "ends", endDate: query.start },
+    { ...overnight, endDate: new Date(+query.start + 1000) },
+  ], query).map((entry) => entry.id), ["overnight"]);
 });
 
 test("전체 학생 일정은 보이는 달 앞뒤(KST 앞 달 1일 ~ 두 달 뒤 말일)만 읽고 기간을 124일로 묶는다", () => {

@@ -386,7 +386,7 @@ export default async function StudentDetailPage({
           lessons={lessons}
           connectedLessons={connectedLessons}
           subscribedLessons={subscribedLessons}
-          readSubscribedLessons={workEnabled ? getSubscribedLessonsForStudent.bind(null, studentId) : undefined}
+          readSubscribedLessons={workEnabled ? getSubscribedLessonsForStudent.bind(null, studentId, true) : undefined}
           calendarFeedIssuedAt={calendarFeedIssuedAt}
           calendarSync={calendarSync}
           memos={memos}

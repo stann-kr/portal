@@ -50,9 +50,9 @@ export async function externalIcsCacheKey(subscriptionId: string, encryptedUrl: 
   return sha256Hex(`${subscriptionId}\u0000${encryptedUrl}`);
 }
 
-function rememberInMemory(key: string, ics: string, now: number): void {
+function rememberInMemory(key: string, ics: string, expiresAt: number): void {
   memory.delete(key);
-  memory.set(key, { ics, expiresAt: now + EXTERNAL_ICS_CACHE_TTL_MS });
+  memory.set(key, { ics, expiresAt });
   while (memory.size > MEMORY_CACHE_LIMIT) {
     const oldest = memory.keys().next().value;
     if (oldest === undefined) break;
@@ -68,23 +68,26 @@ export async function readExternalIcsCached(
   key: string,
   load: () => Promise<string>,
   now: () => number = Date.now,
+  refresh = false,
 ): Promise<string> {
   const remembered = memory.get(key);
-  if (remembered && remembered.expiresAt > now()) return remembered.ics;
-  if (remembered) memory.delete(key);
+  if (remembered && !refresh && remembered.expiresAt > now()) return remembered.ics;
+  if (remembered && remembered.expiresAt <= now()) memory.delete(key);
 
   const running = inflight.get(key);
-  if (running) return running;
+  if (running && !refresh) return running;
 
-  const request = (async () => {
+  const current = () => inflight.get(key) === request;
+  const request: Promise<string> = (async () => {
     const cache = edgeCache();
     const cacheRequest = new Request(`${CACHE_KEY_ORIGIN}${key}`);
-    if (cache) {
+    if (cache && !refresh) {
       try {
         const hit = await cache.match(cacheRequest);
-        if (hit) {
+        const expiresAt = Number(hit?.headers.get("x-ics-expires-at"));
+        if (hit && expiresAt > now()) {
           const ics = await hit.text();
-          rememberInMemory(key, ics, now());
+          if (current()) rememberInMemory(key, ics, expiresAt);
           return ics;
         }
       } catch {
@@ -92,11 +95,14 @@ export async function readExternalIcsCached(
       }
     }
     const ics = await load();
-    rememberInMemory(key, ics, now());
+    if (!current()) return ics;
+    const expiresAt = now() + EXTERNAL_ICS_CACHE_TTL_MS;
+    rememberInMemory(key, ics, expiresAt);
     if (cache) {
       try {
         await cache.put(cacheRequest, new Response(ics, {
           headers: {
+            "x-ics-expires-at": String(expiresAt),
             "content-type": "text/calendar; charset=utf-8",
             // Cache API는 private·no-store 응답을 보관하지 않는다. 열쇠 주소는 이 Worker의 cache.match로만 읽힌다.
             "cache-control": `max-age=${Math.floor(EXTERNAL_ICS_CACHE_TTL_MS / 1_000)}`,
@@ -112,6 +118,6 @@ export async function readExternalIcsCached(
   try {
     return await request;
   } finally {
-    inflight.delete(key);
+    if (current()) inflight.delete(key);
   }
 }

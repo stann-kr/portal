@@ -3,7 +3,7 @@
  * 같은 series_key의 VEVENT(master·예외)를 한 VCALENDAR로 합쳐 parseExternalCalendarItems에 넘긴다.
  */
 import ICAL from "ical.js";
-import { asc, eq, inArray, or } from "drizzle-orm";
+import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { calendarConnections, calendarMappings, calendarRemoteSeries, lessonGroupMembers } from "@/db/schema";
 import { parseExternalCalendarItems } from "@/lib/external-calendar";
@@ -34,9 +34,19 @@ export function mergeSeriesIcs(parts: string[]): string {
  */
 export async function loadRemoteSeriesItems(
   db: DrizzleDb,
-  input: { studentId: string; spaceLabel: string; window: { start: Date; end: Date } },
+  input: { studentId: string; spaceLabel: string; window: SeriesWindow; onSeriesError?: () => void },
 ): Promise<UnifiedItem[]> {
-  const rows = await db
+  return expandSeries(await readSeries(db, or(
+    eq(calendarMappings.studentId, input.studentId),
+    inArray(
+      calendarMappings.groupId,
+      db.select({ groupId: lessonGroupMembers.groupId }).from(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, input.studentId)),
+    ),
+  )), input);
+}
+
+function readSeries(db: DrizzleDb, condition: SQL | undefined) {
+  return db
     .select({
       mappingId: calendarRemoteSeries.mappingId,
       seriesKey: calendarRemoteSeries.seriesKey,
@@ -46,14 +56,17 @@ export async function loadRemoteSeriesItems(
     .from(calendarRemoteSeries)
     .innerJoin(calendarMappings, eq(calendarMappings.id, calendarRemoteSeries.mappingId))
     .innerJoin(calendarConnections, eq(calendarConnections.id, calendarMappings.connectionId))
-    .where(or(
-      eq(calendarMappings.studentId, input.studentId),
-      inArray(
-        calendarMappings.groupId,
-        db.select({ groupId: lessonGroupMembers.groupId }).from(lessonGroupMembers).where(eq(lessonGroupMembers.studentId, input.studentId)),
-      ),
-    ))
+    .where(condition)
     .orderBy(asc(calendarRemoteSeries.mappingId), asc(calendarRemoteSeries.seriesKey));
+}
+
+type SeriesRows = Awaited<ReturnType<typeof readSeries>>;
+type SeriesWindow = { start: Date; end: Date };
+
+async function expandSeries(
+  rows: SeriesRows,
+  input: { studentId: string; spaceLabel: string; window: SeriesWindow; onSeriesError?: () => void },
+): Promise<UnifiedItem[]> {
   const groups = new Map<string, { mappingId: string; provider: (typeof rows)[number]["provider"]; parts: string[] }>();
   for (const row of rows) {
     const key = `${row.mappingId}\u0000${row.seriesKey}`;
@@ -64,17 +77,42 @@ export async function loadRemoteSeriesItems(
   const items: UnifiedItem[] = [];
   for (const group of groups.values()) {
     try {
-      items.push(...await parseExternalCalendarItems({
+      const occurrences = await parseExternalCalendarItems({
         ics: mergeSeriesIcs(group.parts),
         subscriptionId: `sync-${group.mappingId}`,
         studentId: input.studentId,
         provider: group.provider,
         spaceLabel: input.spaceLabel,
         window: input.window,
-      }));
+      });
+      for (const item of occurrences) {
+        item.metadata.syncedSeries = true;
+        items.push(item);
+      }
     } catch {
       // 원격 사본 하나가 망가져도 다른 일정 표시는 막지 않는다.
+      input.onSeriesError?.();
     }
   }
   return items.sort((left, right) => left.date.getTime() - right.date.getTime());
+}
+
+/** 관리자 홈은 같은 그룹 사본을 한 번만 펼친다. 매핑 ID를 D1 bind 상한 안에서 나눈다. */
+export async function earliestSeriesByMapping(db: DrizzleDb, mappingIds: string[], window: SeriesWindow) {
+  const result = new Map<string, Date>();
+  for (let index = 0; index < mappingIds.length; index += 90) {
+    const rows = await readSeries(db, inArray(calendarRemoteSeries.mappingId, mappingIds.slice(index, index + 90)));
+    const byMapping = new Map<string, SeriesRows>();
+    for (const row of rows) {
+      const group = byMapping.get(row.mappingId) ?? [];
+      group.push(row);
+      byMapping.set(row.mappingId, group);
+    }
+    for (const [mappingId, group] of byMapping) {
+      const items = await expandSeries(group, { studentId: "", spaceLabel: "", window });
+      const first = items.find((item) => item.date >= window.start && item.date < window.end);
+      if (first) result.set(mappingId, first.date);
+    }
+  }
+  return result;
 }

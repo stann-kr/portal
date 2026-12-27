@@ -14,9 +14,11 @@ import {
   calendarSyncLinks,
   externalCalendarSubscriptions,
   lessonGroupMembers,
+  profiles,
 } from "@/db/schema";
 import { DELETED_FINGERPRINT } from "@/lib/calendar-sync/engine";
-import { loadRemoteSeriesItems } from "@/lib/calendar-sync/remote-series-items";
+import { activeStudentProfileCondition } from "@/lib/student-status";
+import { earliestSeriesByMapping, loadRemoteSeriesItems } from "@/lib/calendar-sync/remote-series-items";
 import type { UnifiedItemsQueryInput } from "@/lib/unified-items-query";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 
@@ -82,14 +84,18 @@ export async function queryConnectedNextEvents(
       ))
       .groupBy(calendarEvents.userId),
     db
-      .selectDistinct({ studentId: calendarMappings.studentId })
-      .from(calendarRemoteSeries)
-      .innerJoin(calendarMappings, eq(calendarMappings.id, calendarRemoteSeries.mappingId)),
-    db
-      .selectDistinct({ studentId: lessonGroupMembers.studentId })
+      .selectDistinct({ studentId: profiles.id, mappingId: calendarMappings.id })
       .from(calendarRemoteSeries)
       .innerJoin(calendarMappings, eq(calendarMappings.id, calendarRemoteSeries.mappingId))
-      .innerJoin(lessonGroupMembers, eq(lessonGroupMembers.groupId, calendarMappings.groupId)),
+      .innerJoin(profiles, eq(profiles.id, calendarMappings.studentId))
+      .where(activeStudentProfileCondition()),
+    db
+      .selectDistinct({ studentId: profiles.id, mappingId: calendarMappings.id })
+      .from(calendarRemoteSeries)
+      .innerJoin(calendarMappings, eq(calendarMappings.id, calendarRemoteSeries.mappingId))
+      .innerJoin(lessonGroupMembers, eq(lessonGroupMembers.groupId, calendarMappings.groupId))
+      .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
+      .where(activeStudentProfileCondition()),
     fetchSubscribedItems
       ? querySubscribedNextEvents(db, referenceTime, fetchSubscribedItems)
       : Promise.resolve(new Map<string, Date>()),
@@ -99,20 +105,10 @@ export async function queryConnectedNextEvents(
   for (const row of [...syncedRows, ...groupCopyRows]) {
     if (row.studentId) keepEarliest(earliest, row.studentId, row.startTime);
   }
-  const seriesStudentIds = new Set<string>();
-  for (const row of [...seriesStudentRows, ...groupSeriesMemberRows]) if (row.studentId) seriesStudentIds.add(row.studentId);
-
-  const window = { start: referenceTime, end: windowEnd };
-  const seriesResults = await Promise.all([...seriesStudentIds].map(async (studentId) => {
-    try {
-      return { studentId, items: await loadRemoteSeriesItems(db, { studentId, spaceLabel: "", window }) };
-    } catch {
-      return { studentId, items: [] };
-    }
-  }));
-  for (const { studentId, items } of seriesResults) {
-    keepEarliest(earliest, studentId, earliestFrom(items, referenceTime));
-  }
+  const recipients = [...seriesStudentRows, ...groupSeriesMemberRows];
+  const dates = await earliestSeriesByMapping(db, [...new Set(recipients.map((row) => row.mappingId))],
+    { start: referenceTime, end: windowEnd });
+  for (const row of recipients) keepEarliest(earliest, row.studentId, dates.get(row.mappingId));
   for (const [studentId, date] of subscribed) keepEarliest(earliest, studentId, date);
   return earliest;
 }
@@ -249,6 +245,7 @@ export async function querySubscribedLessonsForStudent(
   studentId: string,
   referenceTime: Date,
   fetchSubscribedItems: FetchSubscribedItems,
+  strict = false,
 ): Promise<ConnectedLesson[]> {
   const windowEnd = new Date(referenceTime.getTime() + CONNECTED_NEXT_LESSON_WINDOW_DAYS * 86_400_000);
   const [subscription] = await db
@@ -257,11 +254,12 @@ export async function querySubscribedLessonsForStudent(
     .where(eq(externalCalendarSubscriptions.studentId, studentId))
     .limit(1);
   if (!subscription) return [];
-  const items = await fetchSubscribedItems(studentId, {
+  const request = fetchSubscribedItems(studentId, {
     start: referenceTime.toISOString(),
     end: windowEnd.toISOString(),
     types: ["EVENT"],
-  }).catch(() => []);
+  });
+  const items = strict ? await request : await request.catch(() => []);
   const seen = new Set<string>();
   const lessons: ConnectedLesson[] = [];
   for (const item of items) {

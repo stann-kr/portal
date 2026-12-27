@@ -101,20 +101,31 @@ export function resolveUnifiedItemsQuery(
   };
 }
 
+/** 시작은 포함, 종료는 배타적이다. 끝이 없는 항목은 시작 시각만 비교한다. */
+export function overlapsItemsWindow(item: UnifiedItem, window: UnifiedItemsWindow): boolean {
+  return item.date <= window.end && (item.date >= window.start ||
+    (item.type === "EVENT" && item.endDate != null && item.endDate > window.start));
+}
+
 export function selectUnifiedItemsWithinQuery(
   items: readonly UnifiedItem[],
   query: ResolvedUnifiedItemsQuery,
+  options: { offset?: number; nearest?: Date } = {},
 ): UnifiedItem[] {
   const acceptedTypes = new Set<UnifiedItemType>(query.types);
-  const startMs = query.start.getTime();
-  const endMs = query.end.getTime();
-  return items
-    .filter((item) => {
-      const itemTime = item.date.getTime();
-      return acceptedTypes.has(item.type) && itemTime >= startMs && itemTime <= endMs;
+  const offset = options.offset ?? 0;
+  const nearest = options.nearest;
+  const selected = items
+    .filter((item) => acceptedTypes.has(item.type) && overlapsItemsWindow(item, query))
+    .sort((left, right) => {
+      if (nearest) {
+        const distance = Math.abs(+left.date - +nearest) - Math.abs(+right.date - +nearest);
+        if (distance) return distance;
+      }
+      return +right.date - +left.date || left.id.localeCompare(right.id);
     })
-    .sort((left, right) => right.date.getTime() - left.date.getTime())
-    .slice(0, query.limit);
+    .slice(offset, offset + query.limit);
+  return nearest ? selected.sort((a, b) => +b.date - +a.date) : selected;
 }
 
 // ── 관리자 일정 "전체 학생" ─────────────────────────

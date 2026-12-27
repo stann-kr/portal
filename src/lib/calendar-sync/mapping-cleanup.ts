@@ -2,9 +2,9 @@
  * 매핑 해제 때 함께 지울 포탈 일정(2026-11-17 사용자 결정). 해제하는 캘린더와 link로 이어진 일정만 지우고
  * 레슨·원격 캘린더 일정은 건드리지 않는다.
  *
- * - 학생 캘린더: 그 학생의 calendar_events 중 이 매핑에 link가 있는 일정. 그룹 일정 사본(group_event_id)은
+ * - 학생 캘린더: 그 학생의 calendar_events 중 이 매핑에 원격 ID가 확인된 link가 있는 일정. 그룹 일정 사본(group_event_id)은
  *   그룹 캘린더 몫이라 남긴다(지우면 멤버로 있는 동안 다시 생기지 않는다).
- * - 그룹 캘린더: 이 매핑에 link가 있는 그룹 일정 원본과 멤버 사본.
+ * - 그룹 캘린더: 이 매핑에 원격 ID가 확인된 link가 있는 그룹 일정 원본과 멤버 사본.
  * - 다른 매핑에도 link가 있는 일정은 남긴다. 지우면 남은 캘린더의 원격 사본까지 지워지거나 다음 pull이 다시
  *   가져오므로, 마지막 캘린더를 해제할 때 지운다.
  *
@@ -16,7 +16,7 @@ import type { DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 
 export type UnmapTarget = { mappingId: string; studentId: string | null; groupId: string | null };
 
-const LINKED_HERE = "SELECT local_id FROM calendar_sync_links WHERE mapping_id = ? AND local_kind = 'EVENT'";
+const LINKED_HERE = "SELECT local_id FROM calendar_sync_links WHERE mapping_id = ? AND local_kind = 'EVENT' AND remote_id IS NOT NULL";
 const LINKED_ELSEWHERE = "SELECT local_id FROM calendar_sync_links WHERE mapping_id <> ? AND local_kind = 'EVENT'";
 
 function studentEventFilter(target: UnmapTarget & { studentId: string }) {

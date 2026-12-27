@@ -593,9 +593,9 @@ async function importRemoteEvent(state: RunState, remote: RemoteEvent): Promise<
  * portalRef 없는 원격 일정을 가져오기 전에, 예전에 가져와 둔 같은 내용의 포탈 일정(NOTE, 이 매핑에 link 없음)이
  * 있으면 새로 만들지 않고 그 행에 잇는다. 매핑을 해제했다 다시 지정하면 link가 cascade로 사라지는데, 가져온 일정은
  * 원격에 portalRef가 없어 다시 이을 수 없어서 포탈·원격에 사본이 생기던 문제를 막는다(schema·원격 쓰기 없이).
- * 이은 행은 fingerprint가 같아 push가 원격에 다시 쓰지 않는다. 이었으면 true.
+ * 이은 행은 fingerprint가 같아 push가 원격에 다시 쓰지 않는다. 이었으면 그 link를 돌려준다.
  */
-async function adoptUnlinkedImport(state: RunState, remote: RemoteEvent): Promise<boolean> {
+async function adoptUnlinkedImport(state: RunState, remote: RemoteEvent): Promise<LinkRow | null> {
   const values = remoteEventToLocalValues(remote);
   // 그룹 캘린더는 같은 내용의 그룹 일정 원본에 잇는다(다른 서비스 그룹 캘린더에 같은 일정이 이미 있을 때도 원본 하나로).
   const candidates = state.target.kind === "group"
@@ -625,7 +625,7 @@ async function adoptUnlinkedImport(state: RunState, remote: RemoteEvent): Promis
       ))
       .orderBy(asc(calendarEvents.createdAt), asc(calendarEvents.id))
       .limit(20);
-  if (candidates.length === 0) return false;
+  if (candidates.length === 0) return null;
   const linked = new Set((await state.db
     .select({ localId: calendarSyncLinks.localId })
     .from(calendarSyncLinks)
@@ -635,7 +635,7 @@ async function adoptUnlinkedImport(state: RunState, remote: RemoteEvent): Promis
       inArray(calendarSyncLinks.localId, candidates.map((candidate) => candidate.id)),
     ))).map((row) => row.localId));
   const target = candidates.find((candidate) => !linked.has(candidate.id));
-  if (!target) return false;
+  if (!target) return null;
   const local: LocalCalendarRow = { kind: "EVENT", id: target.id, ...values };
   const guard = localRowGuard(local, state.target);
   const nowSeconds = epochSeconds(state.now());
@@ -651,11 +651,11 @@ async function adoptUnlinkedImport(state: RunState, remote: RemoteEvent): Promis
     ],
   }]);
   const [adopted] = await state.db
-    .select({ id: calendarSyncLinks.id })
+    .select()
     .from(calendarSyncLinks)
     .where(and(eq(calendarSyncLinks.mappingId, state.mappingId), eq(calendarSyncLinks.remoteId, remote.remoteId)))
     .limit(1);
-  return Boolean(adopted);
+  return adopted ?? null;
 }
 
 /** 조건부 batch가 0행(웹 수정 경합)으로 되돌려지면 한 번 다시 읽어 판단한다. 그래도 실패하면 오류를 올린다. */
@@ -796,15 +796,19 @@ async function deleteSeries(state: RunState, remoteId: string): Promise<void> {
 
 async function applyPull(state: RunState, result: PullResult, full: boolean, window: PullWindow): Promise<void> {
   await renewLease(state);
-  let { byRemote, byLocal } = indexLinks(state.links);
+  const { byRemote, byLocal } = indexLinks(state.links);
+  const remember = (link: LinkRow) => {
+    if (link.remoteId) byRemote.set(link.remoteId, link);
+    byLocal.set(linkKey(link.localKind, link.localId), link);
+  };
   const seen = new Set<string>();
 
   for (const remote of result.changed) {
     seen.add(remote.remoteId);
     const linked = byRemote.get(remote.remoteId);
     if (remote.recurring) {
-      // 반복 일정은 읽기 전용 사본만. 이미 포탈 항목과 이어진 원격 일정이 반복으로 바뀐 경우는 건드리지 않는다.
-      if (!linked) await upsertSeries(state, remote);
+      // 단일에서 반복으로 바뀐 경우에도 시리즈를 보존하고 기존 link의 쓰기용 etag는 갱신하지 않는다.
+      await upsertSeries(state, remote);
       continue;
     }
     if (remote.status === "cancelled") {
@@ -824,28 +828,24 @@ async function applyPull(state: RunState, result: PullResult, full: boolean, win
         if (!byLocalLink.remoteId) {
           // create 응답 유실 복구: link에 원격 id를 채운다. fingerprint는 claim 때 값이라 로컬이 바뀌었으면 push가 덮는다.
           await updateLink(state, byLocalLink.id, { remoteId: remote.remoteId, etag: remote.etag, lastError: null });
-          await loadLinks(state);
-          ({ byRemote, byLocal } = indexLinks(state.links));
+          remember({ ...byLocalLink, remoteId: remote.remoteId, etag: remote.etag, lastError: null });
         }
         continue; // 다른 원격 id에 이미 이어진 사본은 가져오지 않는다.
       }
       const local = await loadLocalRow(state, ref.kind, ref.id);
       if (local) {
-        await executeFenced(state, [
-          toStatement(state.db.insert(calendarSyncLinks).values({
-            id: crypto.randomUUID(),
-            mappingId: state.mappingId,
-            localKind: ref.kind,
-            localId: ref.id,
-            remoteId: remote.remoteId,
-            etag: remote.etag,
-            localFingerprint: RELINKED_FINGERPRINT,
-            createdAt: state.now(),
-            updatedAt: state.now(),
-          }).onConflictDoNothing()),
-        ]);
-        await loadLinks(state);
-        ({ byRemote, byLocal } = indexLinks(state.links));
+        const guard = localRowGuard(local, state.target);
+        const now = epochSeconds(state.now());
+        const id = crypto.randomUUID();
+        await executeFenced(state, [{
+          query: "INSERT INTO calendar_sync_links (id, mapping_id, local_kind, local_id, remote_id, etag, local_fingerprint, created_at, updated_at) " +
+            `SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${guard.table} WHERE ${guard.where}) ON CONFLICT DO NOTHING`,
+          params: [id, state.mappingId, ref.kind, ref.id, remote.remoteId, remote.etag, RELINKED_FINGERPRINT, now, now, ...guard.params],
+        }]);
+        const [link] = await state.db.select().from(calendarSyncLinks).where(and(
+          eq(calendarSyncLinks.mappingId, state.mappingId), eq(calendarSyncLinks.localKind, ref.kind), eq(calendarSyncLinks.localId, ref.id),
+        )).limit(1);
+        if (link) remember(link);
         continue;
       }
       // 다른 학생·그룹의 항목이거나 레슨의 원격 사본은 가져오지 않는다. 포탈 일정 원본이 아예 없으면(매핑 해제 때
@@ -853,9 +853,9 @@ async function applyPull(state: RunState, result: PullResult, full: boolean, win
       if (ref.kind === "LESSON" || await portalEventExists(state.db, ref.id)) continue;
     }
     if (remote.start.getTime() < window.from.getTime() || remote.start.getTime() > window.to.getTime()) continue;
-    if (await adoptUnlinkedImport(state, remote)) {
-      await loadLinks(state);
-      ({ byRemote, byLocal } = indexLinks(state.links));
+    const adopted = await adoptUnlinkedImport(state, remote);
+    if (adopted) {
+      remember(adopted);
       continue;
     }
     await importRemoteEvent(state, remote);
@@ -1020,23 +1020,49 @@ async function getLinkedRemote(state: RunState, remoteId: string): Promise<Remot
   return found;
 }
 
-/** 로컬 내용으로 원격을 맞춘다(웹 우선). */
+/** 원격을 가져올 때와 같은 규칙으로 비교한다. 예를 들어 31일로 잘린 end가 그대로면 원래 종료를 남긴다. */
+function eventPatch(input: RemoteEventInput, current: RemoteEvent): RemoteEventInput {
+  const baseline = remoteEventToLocalValues(current);
+  const start = +input.start !== +baseline.start;
+  const end = +input.end !== +(baseline.end ?? new Date(+baseline.start + OPEN_EVENT_REMOTE_MINUTES * 60_000));
+  // 자정~자정인 시간 일정도 있다. 시간 변경 없이 종일로 전환하지 않는다.
+  const allDay = start || end ? Boolean(input.allDay) : current.allDay;
+  const convert = allDay !== current.allDay;
+  return {
+    ...input, allDay,
+    end: end ? input.end : current.end,
+    changed: {
+      title: input.title !== baseline.title,
+      description: (input.description ?? "") !== (baseline.description ?? ""),
+      start: start || convert,
+      end: end || convert,
+    },
+  };
+}
+
+/** 충돌 때도 새 원문에 대해 필드별 비교를 다시 한다. 레슨은 기존 고정 제목·길이 규칙을 따른다. */
 async function writeLocalToRemote(state: RunState, link: LinkRow, input: RemoteEventInput): Promise<WriteResult> {
+  const write = (current: RemoteEvent, etag = current.etag) => {
+    const patch = link.localKind === "EVENT" ? eventPatch(input, current) : input;
+    return remoteCall(state, () => state.client.update(state.calendarId, current.remoteId, patch, etag));
+  };
   if (!link.remoteId) {
-    // create 응답이 유실된 claim: 포탈이 만든 사본은 portalRef로 찾는다(create 자체도 결정적 id라 멱등).
     const found = await findLive(state, input.portalRef);
-    if (found) return remoteCall(state, () => state.client.update(state.calendarId, found.remoteId, input, found.etag));
-    return createRemote(state, input);
+    return found ? write(found) : createRemote(state, input);
   }
   const remoteId = link.remoteId;
   try {
-    return await remoteCall(state, () => state.client.update(state.calendarId, remoteId, input, link.etag ?? "*"));
+    if (link.localKind === "EVENT" || !link.etag) {
+      const current = await getLinkedRemote(state, remoteId);
+      if (!current) return createRemote(state, input);
+      return await write(current, link.etag ?? current.etag);
+    }
+    const etag = link.etag;
+    return await remoteCall(state, () => state.client.update(state.calendarId, remoteId, input, etag));
   } catch (error) {
     if (error instanceof CalendarConflictError) {
-      // 원격이 바뀌었다. 같은 리소스의 최신 etag로 다시 덮는다(가져온 일정도 remoteId로 찾으므로 사본을 새로 만들지 않는다).
       const fresh = await getLinkedRemote(state, remoteId);
-      if (fresh) return remoteCall(state, () => state.client.update(state.calendarId, fresh.remoteId, input, fresh.etag));
-      return createRemote(state, input);
+      return fresh ? write(fresh) : createRemote(state, input);
     }
     if (error instanceof CalendarNotFoundError) return createRemote(state, input);
     throw error;
@@ -1054,19 +1080,13 @@ async function pushRow(state: RunState, row: LocalCalendarRow, link: LinkRow | u
   let target = link;
   if (!target) {
     const claimId = crypto.randomUUID();
-    await executeFenced(state, [
-      toStatement(state.db.insert(calendarSyncLinks).values({
-        id: claimId,
-        mappingId: state.mappingId,
-        localKind: row.kind,
-        localId: row.id,
-        remoteId: null,
-        etag: null,
-        localFingerprint: fingerprint,
-        createdAt: state.now(),
-        updatedAt: state.now(),
-      }).onConflictDoNothing()),
-    ]);
+    const guard = localRowGuard(row, state.target);
+    const now = epochSeconds(state.now());
+    await executeFenced(state, [{
+      query: "INSERT INTO calendar_sync_links (id, mapping_id, local_kind, local_id, local_fingerprint, created_at, updated_at) " +
+        `SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${guard.table} WHERE ${guard.where}) ON CONFLICT DO NOTHING`,
+      params: [claimId, state.mappingId, row.kind, row.id, fingerprint, now, now, ...guard.params],
+    }]);
     const claimed = await loadLink(state, claimId);
     if (!claimed) return; // 다른 실행이 먼저 claim했다.
     target = claimed;
@@ -1080,7 +1100,12 @@ async function pushRow(state: RunState, row: LocalCalendarRow, link: LinkRow | u
 
 async function saveWrite(state: RunState, link: LinkRow, written: WriteResult, fingerprint: string): Promise<void> {
   try {
-    await updateLink(state, link.id, { remoteId: written.remoteId, etag: written.etag, localFingerprint: fingerprint, lastError: null });
+    // 쓰기 도중 수강 종료·삭제가 남긴 DELETED는 유지해야 정리가 늦게 생긴 원격 사본까지 찾는다.
+    await executeFenced(state, [{
+      query: "UPDATE calendar_sync_links SET remote_id = ?, etag = ?, last_error = NULL, updated_at = ?, " +
+        "local_fingerprint = CASE WHEN local_fingerprint = ? THEN ? ELSE local_fingerprint END WHERE id = ?",
+      params: [written.remoteId, written.etag, epochSeconds(state.now()), link.localFingerprint, fingerprint, link.id],
+    }]);
   } catch (error) {
     // 원격 응답 뒤라도 lease를 잃었으면 link를 쓰지 않는다(이어받은 실행이 portalRef·fingerprint로 다시 맞춘다).
     if (error instanceof LeaseLost) throw error;
@@ -1092,6 +1117,10 @@ async function saveWrite(state: RunState, link: LinkRow, written: WriteResult, f
 async function removeRemote(state: RunState, link: LinkRow): Promise<void> {
   const removeFound = async (found: RemoteEvent | null) => {
     if (!found) return;
+    if (found.recurring) {
+      await upsertSeries(state, found);
+      return; // 원격은 보존하고 이제 없는 단일 항목의 link만 정리한다.
+    }
     try {
       await remoteCall(state, () => state.client.remove(state.calendarId, found.remoteId, found.etag));
     } catch (error) {
@@ -1105,8 +1134,10 @@ async function removeRemote(state: RunState, link: LinkRow): Promise<void> {
     await removeFound(await findLive(state, portalRefFor(link.localKind, link.localId)));
   } else {
     const remoteId = link.remoteId;
+    const etag = link.etag;
     try {
-      await remoteCall(state, () => state.client.remove(state.calendarId, remoteId, link.etag ?? "*"));
+      if (!etag) await removeFound(await state.client.get(state.calendarId, remoteId));
+      else await remoteCall(state, () => state.client.remove(state.calendarId, remoteId, etag));
     } catch (error) {
       // 412: 원격이 바뀌었어도 웹 삭제가 우선이다. 같은 리소스의 최신 etag로 다시 지운다(다시 충돌하면 link를 남겨 다음 실행이 재시도).
       if (error instanceof CalendarConflictError) await removeFound(await state.client.get(state.calendarId, remoteId));
@@ -1240,6 +1271,7 @@ export async function runCalendarMappingSync(options: SyncEngineOptions): Promis
       groupId: calendarMappings.groupId,
       remoteCalendarId: calendarMappings.remoteCalendarId,
       cursor: calendarMappings.cursor,
+      lastSyncedAt: calendarMappings.lastSyncedAt,
       updatedAt: calendarMappings.updatedAt,
       connectionId: calendarMappings.connectionId,
       connectionStatus: calendarConnections.status,
@@ -1299,6 +1331,18 @@ export async function runCalendarMappingSync(options: SyncEngineOptions): Promis
         result = await state.client.pull(mapping.remoteCalendarId, null, window);
         if (result.fullResync) throw new CalendarRateLimitError("Calendar provider kept resetting the sync cursor");
       }
+      // 증분 cursor는 그대로 둔다. UTC 날짜가 바뀌면 지난 성공일의 시작부터 늘어난 미래 구간만
+      // 겹쳐 읽는다. 그날의 두 번째 실행부터 lastSyncedAt이 앞으로 움직여도 틈을 만들지 않는다.
+      const previousDay = mapping.lastSyncedAt ? Math.floor(+mapping.lastSyncedAt / DAY_MS) : null;
+      if (!full && (previousDay === null || previousDay < Math.floor(+startedAt / DAY_MS))) {
+        const from = previousDay === null ? window.from
+          : new Date(Math.max(+window.from, (previousDay + CALENDAR_SYNC_WINDOW_FUTURE_DAYS) * DAY_MS));
+        await renewLease(state);
+        const edge = await state.client.pull(mapping.remoteCalendarId, null, { from, to: window.to });
+        if (edge.fullResync) throw new CalendarRateLimitError("Calendar provider reset the window query");
+        const changedIds = new Set([...result.changed.map((event) => event.remoteId), ...result.deletedRemoteIds]);
+        result = { ...result, changed: [...result.changed, ...edge.changed.filter((event) => !changedIds.has(event.remoteId))] };
+      }
       await applyPull(state, result, full, window);
       // 전체 재동기화의 누락 확인이 남았으면 cursor를 비워 둬 다음 실행이 전체 확인을 이어 간다.
       nextCursor = state.fullVerificationIncomplete ? null : result.nextCursor || null;
@@ -1316,7 +1360,7 @@ export async function runCalendarMappingSync(options: SyncEngineOptions): Promis
     } else if (mode === "full") {
       await db
         .update(calendarMappings)
-        .set({ lastSyncedAt: finishedAt, lastError, updatedAt: finishedAt })
+        .set({ lastSyncedAt: startedAt, lastError, updatedAt: finishedAt })
         .where(ownsLease);
     } else if (lastError) {
       await db.update(calendarMappings).set({ lastError, updatedAt: finishedAt }).where(ownsLease);

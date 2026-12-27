@@ -68,6 +68,7 @@ export function CalendarAgendaRow({
   showSpaceContext,
   showTimeRange = false,
   showDate = false,
+  dayKey,
   showStudentChip = false,
   onOpen,
 }: RowOptions & {
@@ -75,11 +76,12 @@ export function CalendarAgendaRow({
   showSpaceContext: boolean;
   /** 자정을 사이에 둔 겹침 목록은 시각만으로 날짜를 구별할 수 없다. */
   showDate?: boolean;
+  dayKey?: string;
   onOpen: (item: UnifiedItem) => void;
 }) {
   const start = formatItemTime(item);
   const end = showTimeRange && item.endDate && start !== "종일" ? toKstDateTimeInputValue(new Date(item.endDate)).slice(11) : null;
-  const when = end ? `${start}–${end}` : start;
+  const when = dayKey && getItemDateKey(item) < dayKey ? "계속" : end ? `${start}–${end}` : start;
   const date = showDate ? formatDayHeading(getItemDateKey(item)) : null;
   const moment = date ? `${date} ${when}` : when;
   return (

@@ -1232,7 +1232,8 @@ test("관리자 child delete는 전달한 학생과 실제 owner가 다르면 �
   });
 
   await curriculumActions.deleteModule("module-2", "student-1");
-  await lessonActions.deleteLesson("lesson-2", "student-1");
+  const deletion = { scheduledAt: Date.parse("2026-08-20T01:00:00Z"), targets: [{ lessonId: "lesson-2", studentId: "student-2" }] };
+  await lessonActions.deleteLesson("lesson-2", "student-1", deletion);
   assert.equal(
     (await db.select().from(curriculums).where(eq(curriculums.id, "module-2"))).length,
     1,
@@ -1243,7 +1244,7 @@ test("관리자 child delete는 전달한 학생과 실제 owner가 다르면 �
   );
 
   await curriculumActions.deleteModule("module-2", "student-2");
-  await lessonActions.deleteLesson("lesson-2", "student-2");
+  await lessonActions.deleteLesson("lesson-2", "student-2", deletion);
   assert.equal((await db.select().from(curriculums)).length, 0);
   assert.equal((await db.select().from(lessons)).length, 0);
 });

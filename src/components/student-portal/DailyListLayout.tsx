@@ -15,7 +15,7 @@ import {
 import { UNIFIED_ITEM_TYPES } from "@/components/ui/unified-item-type";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { CalendarAgendaRow, CalendarAgendaPlaceholder } from "@/components/calendar/CalendarAgendaRow";
-import { formatAgendaHeading, groupItemsByDay, MobilePeriodBar } from "@/components/calendar/MobileMonthView";
+import { formatAgendaHeading, groupItemsBySpannedDay, MobilePeriodBar } from "@/components/calendar/MobileMonthView";
 import {
   formatDayHeading,
   formatMonthTitle,
@@ -49,7 +49,7 @@ export interface DailyListLayoutProps {
   showStudentChip?: boolean;
   /** 캘린더와 같은 빠른 만들기. 없으면 날짜별 추가를 숨긴다. */
   onCreate?: (dateKey: string, trigger: HTMLElement) => void;
-  onOpen?: (item: UnifiedItem) => void;
+  onOpen?: (item: UnifiedItem, dateKey: string) => void;
   /** 캘린더와 함께 쓰는 유형 필터. 없으면 모두 보인다. */
   visibleTypes?: ReadonlySet<UnifiedItemType>;
   preset?: CalendarPreset | null;
@@ -91,7 +91,7 @@ export function DailyListLayout({
     () => items.filter((item) => visibleTypes.has(item.type) && matchesCalendarPreset(item, preset)),
     [items, preset, visibleTypes],
   );
-  const grouped = useMemo(() => groupItemsByDay(visible), [visible]);
+  const grouped = useMemo(() => groupItemsBySpannedDay(visible), [visible]);
   const sortedKeys = pending ? [selectedDay] : Array.from(grouped.keys());
   const jumpKey = findClosestDayKey(sortedKeys, todayKey);
   if (!pending && selectedDate && sortedKeys.length && !grouped.has(selectedDate)) sortedKeys.push(selectedDate);
@@ -216,7 +216,7 @@ export function DailyListLayout({
                   {!pending && dayItems.length === 0 ? <p className="px-3.5 py-3 text-ui text-muted-foreground">이 날에는 항목이 없습니다.</p> : null}
                   <ul className="rows-alt flex flex-col">
                     {!onOpen ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} /> : dayItems.map((item) => (
-                      <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} onOpen={onOpen} />
+                      <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} dayKey={dateKey} onOpen={(entry) => onOpen(entry, dateKey)} />
                     ))}
                   </ul>
                 </section>
@@ -278,7 +278,7 @@ export function DailyListLayout({
                 {pending || dayItems.length > 0 ? (
                   <ul className="rows-alt flex flex-col">
                     {!onOpen ? <CalendarAgendaPlaceholder showStudentChip={showStudentChip} showTimeRange={showSpaceContext} /> : dayItems.map((item) => (
-                      <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} showTimeRange={showSpaceContext} onOpen={onOpen} />
+                      <CalendarAgendaRow key={getUnifiedItemKey(item)} item={item} showSpaceContext={showSpaceContext} showStudentChip={showStudentChip} showTimeRange={showSpaceContext} dayKey={dateKey} onOpen={(entry) => onOpen(entry, dateKey)} />
                     ))}
                   </ul>
                 ) : (

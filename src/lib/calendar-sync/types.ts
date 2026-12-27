@@ -23,6 +23,8 @@ export type RemoteCalendar = {
 };
 
 export type RemoteEventInput = {
+  /** update 전용. 로컬 표현이 그대로면 원격의 원문·시간대·긴 기간을 건드리지 않는다. */
+  changed?: { title: boolean; description: boolean; start: boolean; end: boolean };
   title: string;
   description?: string;
   start: Date;

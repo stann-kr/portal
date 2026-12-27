@@ -668,6 +668,12 @@ export function UnifiedCalendar({
   useInsertionEffect(() => {
     rangeChangeRef.current = onVisibleRangeChange;
   });
+  // 일별에서 다시 돌아오면 같은 달이라 datesSet이 새로 오지 않아도 현재 기간을 알린다.
+  useEffect(() => {
+    if (!isActive) return;
+    const current = calendarRef.current?.getApi().view;
+    if (current) rangeChangeRef.current?.(fromCalendarWallTime(current.activeStart), new Date(+fromCalendarWallTime(current.activeEnd) - 1));
+  }, [isActive]);
   const handleDatesSet = useCallback((arg: DatesSetArg) => {
     const next = { type: arg.view.type as CalendarGridView, title: formatPeriodTitle(arg) };
     setPeriod((current) => (current.type === next.type && current.title === next.title ? current : next));

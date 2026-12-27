@@ -187,6 +187,12 @@ test("patch는 UID·VALARM을 보존하고 시간·제목·portalRef·SEQUENCE�
     "END:VCALENDAR",
     "",
   ].join("\r\n");
+  const titleOnly = patchIcsEvent(existing, {
+    ...lessonToRemoteInput({ lessonId: "9", title: "제목만", start: NOW }),
+    changed: { title: true, description: false, start: false, end: false },
+  });
+  assert.match(titleOnly, /DESCRIPTION:old desc/u);
+  assert.match(titleOnly, /DTSTART;TZID=Asia\/Seoul:20261101T190000/u);
   const patched = patchIcsEvent(
     existing,
     { title: `새 제목 ${"긴".repeat(40)}`, start: new Date("2026-11-03T10:00:00Z"), end: new Date("2026-11-03T11:00:00Z"), portalRef: "lesson:9" },
