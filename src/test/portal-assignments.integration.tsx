@@ -181,7 +181,7 @@ test("두 학생 탭의 과제 폼에서 받는 학생 이름을 누르면 보�
   const [hidden, visible] = boxes;
   assert.ok(hidden instanceof browser.HTMLInputElement && visible instanceof browser.HTMLInputElement);
   const label = visible.closest("label");
-  assert.ok(label);
+  assert.ok(label instanceof browser.HTMLLabelElement);
   assert.equal(browser.document.getElementById(label.htmlFor) === visible, true);
   await act(async () => label.click());
   assert.deepEqual([hidden.checked, visible.checked], [false, true]);
