@@ -121,6 +121,8 @@ test("Q&A 고치기: 작성자 본인만 고치고, 원래 글은 남기며 화�
   assert.equal(shown.contentHtml, "<p>두 번째</p>");
   assert.ok(shown.editedAt instanceof Date);
   assert.equal(thread!.replies.find((reply) => reply.id === answer.id)!.editedAt, null);
+  const history = await qna.getQnaThreadIncludingTrash(threadId, { originalReplies: true });
+  assert.equal(history?.replies.find((reply) => reply.id === question.id)?.contentHtml, original!.contentHtml);
   const edits = await qna.getQnaReplyEdits(threadId);
   assert.deepEqual(edits.map((edit) => [edit.editNumber, edit.contentHtml]).sort(), [[1, "<p>고친 질문</p>"], [2, "<p>두 번째</p>"]]);
 

@@ -44,7 +44,7 @@ export default async function QnaHistoryPage({
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
   const { threadId } = await params;
-  const thread = await getQnaThreadIncludingTrash(threadId);
+  const thread = await getQnaThreadIncludingTrash(threadId, { originalReplies: true });
   if (!thread) notFound();
   const restoreUnavailable = Boolean(thread.deletedAt) || (session.user.role === "admin" && !await findStudentTarget(thread.studentId));
 
@@ -52,10 +52,22 @@ export default async function QnaHistoryPage({
   // 고친 기록은 그 답글을 올린 이벤트 아래에 최근 순으로 붙인다(감사 보완 #7).
   const editsByReply = new Map<string, typeof edits>();
   for (const edit of edits) editsByReply.set(edit.replyId, [...(editsByReply.get(edit.replyId) ?? []), edit]);
+  const linked = new Set(events.map((event) => event.replyId));
+  // 0010 이전 대화는 BASELINE 이벤트 하나에 답글 id가 없다.
+  const imported = thread.replies.filter((reply) => !linked.has(reply.id));
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
   const threadHref = `/dashboard/qna/${threadId}?returnTo=${encodeURIComponent(returnTo)}`;
   const now = getRequestNow();
+
+  const editDetails = (replyId: string) => (editsByReply.get(replyId) ?? []).map((edit) => (
+    <RecordDetails
+      key={`${edit.replyId}-${edit.editNumber}`}
+      summary={<>고친 글 <span className="font-mono">{edit.editNumber}</span>번 보기 · <span className="font-mono">{formatRecordTime(edit.createdAt, now)}</span></>}
+    >
+      <RichTextContent html={edit.contentHtml} className="text-body text-secondary-foreground" />
+    </RecordDetails>
+  ));
 
   const body = (
     <RecordPageFrame kind="qna-history" backHref={threadHref}
@@ -90,16 +102,16 @@ export default async function QnaHistoryPage({
                 ) : null}
               </RecordDetails>
             ) : null}
-            {event.replyId
-              ? (editsByReply.get(event.replyId) ?? []).map((edit) => (
-                  <RecordDetails
-                    key={`${edit.replyId}-${edit.editNumber}`}
-                    summary={<>고친 글 <span className="font-mono">{edit.editNumber}</span>번 보기 · <span className="font-mono">{formatRecordTime(edit.createdAt, now)}</span></>}
-                  >
-                    <RichTextContent html={edit.contentHtml} className="text-body text-secondary-foreground" />
-                  </RecordDetails>
-                ))
-              : null}
+            {event.replyId ? editDetails(event.replyId) : null}
+            {event.eventType === "BASELINE" ? imported.map((reply) => (
+              <div key={reply.id} className={cn(RECORD_FULL_ROW, "flex flex-col gap-2")}>
+                <RecordMeta time={formatRecordTime(reply.createdAt, now)} actor={reply.authorName ?? "작성자"} />
+                <RecordDetails summary="처음 올린 글 보기">
+                  <RichTextContent html={reply.contentHtml} className="text-body text-secondary-foreground" />
+                </RecordDetails>
+                {editDetails(reply.id)}
+              </div>
+            )) : null}
             {event.deletedAt ? (
               <p className={cn(RECORD_FULL_ROW, "text-xs text-muted-foreground")}>
                 삭제 시각: <span className="font-mono">{formatRecordTime(event.deletedAt, now)}</span>
