@@ -1037,6 +1037,8 @@ test("게시물 휴지통 화면을 연 채 보관 기간이 지나면 영구 �
   assert.deepEqual(labels(), ["게시물 복원"]);
   await harness.rerender(screen(true));
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+  // 타이머가 기한보다 조금 일찍 깨면 남은 시간만큼 다시 기다린다. 그 갱신은 앞 act가 끝난 뒤에 예약된다.
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
   assert.deepEqual(labels(), ["영구 삭제"]);
 });
 
