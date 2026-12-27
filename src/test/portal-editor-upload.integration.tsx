@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/core";
 import * as Y from "yjs";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import {
-  browser, SlidePanel, LegacyDraftArchive, TiptapEditor, StarterKit, BlockCommandMenu, FileUploader,
+  browser, routerPushes, SlidePanel, LegacyDraftArchive, TiptapEditor, StarterKit, BlockCommandMenu, FileUploader,
   FullEditor, pastedEditorImageFiles, settle, render, button, press, escape, bindPortalMocks,
   portalMocks,
 } from "./portal-interaction-fixture";
@@ -760,9 +760,18 @@ test("FullEditor는 붙여넣은 data 이미지를 넣지 못하면 몇 장을 �
 
 test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기를 되돌리고 이동할 수 없다고 알린다", { concurrency: false }, async (context) => {
   const { useBusyNavigationGuard, BUSY_NAVIGATION_MESSAGE } = await import("@/lib/hooks/useBusyNavigationGuard");
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { ServiceWorkerNavigation } = await import("@/components/push/ServiceWorkerNavigation");
+  const worker = new browser.EventTarget();
+  const prior = Object.getOwnPropertyDescriptor(browser.navigator, "serviceWorker");
+  Object.defineProperty(browser.navigator, "serviceWorker", { configurable: true, value: worker });
+  context.after(() => {
+    if (prior) Object.defineProperty(browser.navigator, "serviceWorker", prior);
+    else Reflect.deleteProperty(browser.navigator, "serviceWorker");
+  });
   function LockedForm({ locked }: { locked: boolean }) {
     useBusyNavigationGuard(locked);
-    return null;
+    return <PaneHost enabled={false} className="app-content"><ServiceWorkerNavigation /></PaneHost>;
   }
   browser.history.replaceState({ page: "list" }, "", "/dashboard/student/qna");
   browser.history.pushState({ page: "form" }, "", "/dashboard/student/qna/new");
@@ -792,8 +801,19 @@ test("학생 화면은 업로드·제출 잠금 중 브라우저 뒤로 가기�
   await act(async () => { link.dispatchEvent(click); await new Promise((resolve) => setTimeout(resolve, 80)); });
   assert.equal(click.defaultPrevented, true);
   assert.equal(status?.textContent, BUSY_NAVIGATION_MESSAGE);
+  const notification = new browser.MessageEvent("message", { data: { type: "portal:navigate", url: "/community/notice" } });
+  let acknowledgement: unknown;
+  Object.defineProperty(notification, "ports", { value: [{ postMessage: (value: unknown) => { acknowledgement = value; } }] });
+  const before = routerPushes.length;
+  await act(async () => worker.dispatchEvent(notification));
+  assert.equal(acknowledgement, "navigated");
+  await press("알림 화면 열기");
+  assert.equal(routerPushes.length, before);
   // 잠금이 풀리면 뒤로 가기는 그대로 라우터에 간다.
   await act(async () => root.render(<LockedForm locked={false} />));
   await act(async () => { browser.dispatchEvent(new browser.PopStateEvent("popstate", { state: null })); });
   assert.equal(routerSaw, 1);
+  assert.equal(routerPushes.length, before);
+  await press("알림 화면 열기");
+  assert.equal(routerPushes.at(-1), "/community/notice");
 });

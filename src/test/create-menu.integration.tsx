@@ -190,6 +190,12 @@ test("학생 + 만들기: 6개 항목, 디깅 트랙 추가는 입력창을 바�
   assert.equal(dialog(), null);
   assert.equal(browser.document.activeElement, trigger(), "창을 닫으면 + 만들기로 초점이 돌아온다");
 
+  const loaded = columnLoads;
+  await openMenu();
+  await choose("digging");
+  assert.ok(columnLoads > loaded, "다시 여는 추가창은 변경된 컬럼을 읽는다");
+  await escape();
+
   // 메뉴만 열었다 닫아도 초점은 + 만들기로 돌아온다.
   await openMenu();
   await escape();
@@ -218,7 +224,19 @@ test("학생 + 만들기: 디깅 컬럼을 읽는 동안 연 창이 입력창으
 
 test("학생 + 만들기: 주소 항목은 앱 안 이동으로 작성 화면을 열고, 같은 포탈 화면의 자유 제출은 주소만 바꾼다", async (context) => {
   at("/dashboard/student?section=today");
-  await render(context, <CreateMenu role="student" ownerId="student-1" displayName="민지" variant="topbar" />);
+  const { useBusyNavigationGuard } = await import("@/lib/hooks/useBusyNavigationGuard");
+  let setBusy: (busy: boolean) => void;
+  function Form() {
+    const [busy, set] = React.useState(true);
+    setBusy = set;
+    useBusyNavigationGuard(busy);
+    return <CreateMenu role="student" ownerId="student-1" displayName="민지" variant="topbar" />;
+  }
+  await render(context, <Form />);
+  await openMenu();
+  await choose("note");
+  assert.equal(pushed.length, 0, "업로드가 끝나기 전에 만들기로 이동하지 않는다");
+  await act(async () => setBusy(false));
   assert.equal(trigger().getAttribute("aria-label"), "만들기");
   await openMenu();
   await choose("qna");

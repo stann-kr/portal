@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { blockBusyNavigation } from "@/lib/hooks/useBusyNavigationGuard";
 import { isProgressNavigationClick, workTabNavigationClick } from "../navigation-progress";
 import {
   affectsPaneCheck, deferPaneNavigation, installPaneNavigation, replayPaneNavigation,
@@ -53,6 +54,10 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   }, []);
 
   const ask = useCallback((request: PaneLeaveRequest, travelled = false, retryFrom?: string) => {
+    if (request.intent === "notification" && blockBusyNavigation()) {
+      setQueuedNotification(request);
+      return true;
+    }
     if (pending.current && !travelled) {
       if (request.intent === "notification") setQueuedNotification(request);
       return true;
@@ -94,7 +99,8 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
   }, [blocked, focusExistingNote]);
 
   useEffect(() => {
-    if (!enabled) return;
+    // 학생 화면도 알림 요청은 받아 둔다. 작업이 끝난 뒤 사용자가 직접 연다.
+    if (!enabled) return installPaneNavigation((request) => request.intent === "notification" && ask(request));
     let lastUrl = window.location.href;
     let previousUrl = lastUrl;
     const recordLocation = (href: string) => {
