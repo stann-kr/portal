@@ -696,6 +696,14 @@ test("FullEditor는 붙여넣은 글 속 data 이미지를 본문에 넣지 않�
   assert.ok(!editor.getHTML().includes(source), "앞 문서를 영구 삭제해도 새 문서에는 사본만 남는다");
   await pasteIntoEditor('<p>이 노트에서</p><img src="/api/media/30000000-0000-4000-8000-000000000002">');
   assert.equal(releases.length, 2, "이미 본문에 있는 이미지는 다시 올리지 않는다");
+  await act(async () => {
+    editor.commands.selectAll();
+    editor.view.dom.dispatchEvent(new browser.Event("cut", { bubbles: true, cancelable: true }) as unknown as Event);
+    editor.commands.clearContent();
+  });
+  await pasteIntoEditor('<p>옮긴 글</p><img src="/api/media/30000000-0000-4000-8000-000000000002">');
+  assert.equal(releases.length, 2, "이 노트에서 잘라낸 이미지는 다시 올리지 않고 그대로 옮긴다");
+  assert.match(editor.getHTML(), /옮긴 글[\s\S]*30000000-0000-4000-8000-000000000002/u);
 });
 
 test("FullEditor는 고른 이미지를 넣은 뒤 커서를 이미지 뒤에 둬, 이어서 친 글자가 이미지를 지우지 않는다", { concurrency: false }, async (context) => {

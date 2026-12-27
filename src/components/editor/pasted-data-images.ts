@@ -75,8 +75,8 @@ function openableDepth(fragment: Fragment, fromStart: boolean): number {
   return depth;
 }
 
-/** 노트 본문이 주어지면 그 안에 없는 관리 이미지도 data URL과 함께 업로드 대상으로 모은다. */
-export function extractPastedDataImages(slice: Slice, note?: ProseMirrorNode): { slice: Slice; sources: string[] } {
+/** 노트 본문(과 이 노트에서 잘라낸 조각)이 주어지면 그 안에 없는 관리 이미지도 data URL과 함께 업로드 대상으로 모은다. */
+export function extractPastedDataImages(slice: Slice, note?: readonly (ProseMirrorNode | Fragment)[]): { slice: Slice; sources: string[] } {
   const sources: string[] = [];
   const existing = new Set<string>();
   let scanned = false;
@@ -86,11 +86,12 @@ export function extractPastedDataImages(slice: Slice, note?: ProseMirrorNode): {
     const path = managedImagePath(raw);
     if (!path) return null;
     if (!scanned) {
-      note.descendants((node) => {
+      const collect = (node: ProseMirrorNode) => {
         if (node.type.name !== "image" || typeof node.attrs.src !== "string") return;
         const local = managedImagePath(node.attrs.src);
         if (local) existing.add(local);
-      });
+      };
+      for (const part of note) part.descendants(collect);
       scanned = true;
     }
     return existing.has(path) ? null : path;

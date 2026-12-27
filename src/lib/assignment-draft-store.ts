@@ -18,7 +18,8 @@ export async function deleteSubmittedAssignmentDraft(
     const payload = typeof analysis === "string"
       ? { mediaUrl, analysis: JSON.parse(analysis) as unknown }
       : {
-          mediaUrl, text: String(data.get("text") ?? ""),
+          // form 전송은 줄바꿈을 CRLF로 바꾸고 초안은 LF로 저장한다.
+          mediaUrl, text: String(data.get("text") ?? "").replaceAll("\r\n", "\n"),
           ...(draftKey === "free-submission:new" ? { operationId: data.get("operationId") } : {}),
         };
     await db.delete(assignmentDrafts).where(and(

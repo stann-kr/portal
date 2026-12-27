@@ -7,7 +7,7 @@ import type { CollabDraftKind } from "../doc-key";
 import { formatCollabDocKey } from "../doc-key";
 import { collabDocHtml } from "./doc-html";
 import { COLLAB_FRAGMENT, COLLAB_META } from "./seed";
-import { SUBMITTED_DRAFT, submittedDraftMarker, useCollabDocument, type CollabDocumentState } from "./useCollabDocument";
+import { SUBMITTED_DRAFT, SUBMITTED_STATE, submittedDraftMarker, submittedDraftState, useCollabDocument, type CollabDocumentState } from "./useCollabDocument";
 import { useCollabLeaveGuard } from "./useCollabLeaveGuard";
 import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
 import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
@@ -250,7 +250,9 @@ export function useCollabFormDraft<F extends CollabFormFields>(options: CollabFo
     if (meta.get(META_OPERATION) !== submitted.operationId) return;
     if (submitted.key === snapshotKey()) {
       doc.transact(() => {
+        const state = submittedDraftState(doc);
         meta.set(SUBMITTED_DRAFT, submittedDraftMarker(doc, readHtml()));
+        meta.set(SUBMITTED_STATE, state);
         clear();
       });
       return;

@@ -11,7 +11,7 @@ import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { type MarkdownStorage } from "tiptap-markdown";
 import type { Editor } from "@tiptap/core";
-import type { Slice } from "@tiptap/pm/model";
+import type { Fragment, Slice } from "@tiptap/pm/model";
 import { moveCursorAfterInsertedNode } from "./cursor-after-inserted-node";
 import {
   createFullEditorExtensions,
@@ -393,6 +393,8 @@ export function FullEditor({
     () => createFullEditorExtensions({ placeholder, preserveBlockIds, collaboration }),
     [placeholder, preserveBlockIds, collaboration],
   );
+  // 잘라내면 붙여넣는 순간 본문에 없다. 같은 노트 안의 이동을 다른 노트의 이미지로 보지 않는다.
+  const cutPartsRef = useRef<Fragment[]>([]);
   const editorProps = useMemo(
     () => ({
       // 화면 아래 떠 있는 공동 편집 안내(CollabNotices)가 있으면 그 높이만큼 위에서 커서를 보이게 자동 스크롤한다.
@@ -411,6 +413,12 @@ export function FullEditor({
         // 편집기 안 Tab은 들여쓰기라, 키보드로 나가는 방법을 화면 낭독기에 알린다.
         "aria-description": "편집 영역에서 나가려면 Esc를 누른 뒤 Tab을 누르세요.",
       },
+      handleDOMEvents: {
+        cut: (view: { state: { selection: { content: () => Slice } } }) => {
+          if (copyPastedMedia) cutPartsRef.current.push(view.state.selection.content().content);
+          return false;
+        },
+      },
       // 붙여넣거나 끌어 놓은 이미지 파일은 data URL 대신 업로드한 주소로 넣는다.
       handlePaste: (_view: unknown, event: ClipboardEvent) => {
         // 표·문서에서 복사하면 글과 함께 미리보기 그림이 들어온다. 이때는 글을 붙인다.
@@ -425,7 +433,8 @@ export function FullEditor({
       transformPasted: (slice: Slice, view: { dragging: unknown }) => {
         // 편집기 안에서 끌어 옮기는 중이면 그대로 둔다. 원래 자리에서 지워진 뒤 업로드가 실패하면 이미지를 잃는다.
         if (view.dragging) return slice;
-        const extracted = extractPastedDataImages(slice, copyPastedMedia ? editorInstanceRef.current?.state.doc : undefined);
+        const note = copyPastedMedia ? editorInstanceRef.current?.state.doc : undefined;
+        const extracted = extractPastedDataImages(slice, note && [note, ...cutPartsRef.current]);
         if (extracted.sources.length === 0) return slice;
         uploadImages(extracted.sources.map(pastedImageSource), "pasted");
         return extracted.slice;

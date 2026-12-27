@@ -193,6 +193,13 @@ test("patch는 UID·VALARM을 보존하고 시간·제목·portalRef·SEQUENCE�
   });
   assert.match(titleOnly, /DESCRIPTION:old desc/u);
   assert.match(titleOnly, /DTSTART;TZID=Asia\/Seoul:20261101T190000/u);
+  // 종료가 적히지 않은 종일 일정(하루)의 시작만 앞당기면 끝은 그대로 두어 이틀이 된다.
+  const openDay = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:day", "DTSTART;VALUE=DATE:20261225", "SUMMARY:휴일", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  const earlier = patchIcsEvent(openDay, {
+    title: "휴일", start: new Date("2026-12-23T15:00:00Z"), end: new Date("2026-12-25T15:00:00Z"), allDay: true, portalRef: "event:day",
+    changed: { title: false, description: false, start: true, end: false },
+  });
+  assert.match(earlier, /DTSTART;VALUE=DATE:20261224[\s\S]*DTEND;VALUE=DATE:20261226/u);
   const patched = patchIcsEvent(
     existing,
     { title: `새 제목 ${"긴".repeat(40)}`, start: new Date("2026-11-03T10:00:00Z"), end: new Date("2026-11-03T11:00:00Z"), portalRef: "lesson:9" },

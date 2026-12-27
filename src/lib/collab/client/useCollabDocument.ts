@@ -126,9 +126,26 @@ export function submittedDraftMarker(doc: Y.Doc, html: string): string {
   return createFormDraftDataSignature([meta.get("operationId"), meta.get("title"), html]);
 }
 
+/** 등록한 기기가 비우기 직전에 갖고 있던 문서 상태(clientID별 clock). 이 안에 든 입력은 등록할 때 함께 다뤄졌다. */
+export const SUBMITTED_STATE = "submittedState";
+export function submittedDraftState(doc: Y.Doc): string {
+  return JSON.stringify([...Y.decodeStateVector(Y.encodeStateVector(doc))]);
+}
+
+/** 이 기기가 쓴 것이 모두 등록한 기기에 닿아 있었는지. 표지가 없거나 읽지 못하면 닿지 않은 것으로 본다. */
+function submittedStateCovers(state: unknown, doc: Y.Doc): boolean {
+  if (typeof state !== "string") return false;
+  try {
+    const submitted = new Map(JSON.parse(state) as [number, number][]);
+    return [...Y.decodeStateVector(Y.encodeStateVector(doc))].every(([client, clock]) => clock <= (submitted.get(client) ?? 0));
+  } catch {
+    return false;
+  }
+}
+
 /** 재적용·saved 비교에서 내용이 아닌 표시용 칸. */
 const INTERNAL_META_FIELDS = new Set([
-  COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", SUBMITTED_DRAFT, "reuploadObjectId", COLLAB_META_LIFECYCLE,
+  COLLAB_META_SEEDED, "savedHash", "headVersion", "operationId", SUBMITTED_DRAFT, SUBMITTED_STATE, "reuploadObjectId", COLLAB_META_LIFECYCLE,
 ]);
 /** 복원과 겹친 내 입력 선택(제거·되돌리기) transaction. 전용 UndoManager만 이 origin을 기록한다. */
 const COLLAB_CHOICE_ORIGIN = "collab-restore-choice";
@@ -819,8 +836,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         // 등록 성공으로 문단 자체가 삭제되면 Yjs가 그 아래의 동시 입력도 숨긴다.
         // 삭제를 합치기 전에 등록본과 다른 원문만 기존 계정별 보관함에 남긴다.
         allowRemoteMerge: storageKey.startsWith("draft:") ? () => {
-          const submitted = confirmed.getMap(COLLAB_META).get(SUBMITTED_DRAFT);
+          const incoming = confirmed.getMap(COLLAB_META);
+          const submitted = incoming.get(SUBMITTED_DRAFT);
           if (!submitted || submitted === meta.get(SUBMITTED_DRAFT) || !meta.has("operationId")) return true;
+          // 쉬는 동안 다른 기기가 이어 써서 등록했으면 여기 글은 그 앞부분이다. room에만 닿고 등록한 기기에는 닿지 않은 글은 남긴다.
+          if (submittedStateCovers(incoming.get(SUBMITTED_STATE), doc)) return true;
           const html = collabDocHtml(doc, optionsRef.current.extensions());
           if (submitted === submittedDraftMarker(doc, html) || (!meta.get("title") && isRichTextEmpty(html))) return true;
           const kept = !ownerCleared && saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null);

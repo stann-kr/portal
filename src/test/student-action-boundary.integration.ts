@@ -750,7 +750,7 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
     assert.equal((await assignmentDraftActions.saveMyAssignmentDraft(badKey, badPayload, null)).status, "denied", badKey);
   }
   const freeKey = "free-submission:draft-free";
-  const free = await assignmentDraftActions.saveMyAssignmentDraft(freeKey, payload("고치는 중"), null);
+  const free = await assignmentDraftActions.saveMyAssignmentDraft(freeKey, payload("고친 글\n둘째 줄\n"), null);
   assert.equal(free.status, "saved");
   const newDraft = await assignmentDraftActions.saveMyAssignmentDraft("free-submission:new", payload("새 글"), null);
   assert.equal(newDraft.status, "saved");
@@ -798,10 +798,11 @@ test("과제 글 계정 임시 저장은 본인 학생만 쓰고 version으로 �
   assert.equal((await assignmentTaskActions.getMyAssignmentTasks())[0]?.draftSavedAt, null);
   // 낸 뒤 고치는 중인 사본은 제출보다 새것이라 "고치는 중"으로 보이고, 제출 수정이 성공하면 다시 지워진다.
   await db.update(assignments).set({ submittedAt: new Date(Date.now() - 60_000), updatedAt: null }).where(eq(assignments.id, submitted.id!));
-  const editing = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("고치는 중"), null);
+  const editing = await assignmentDraftActions.saveMyAssignmentDraft(key, payload("고친 글\n둘째 줄\n"), null);
   assert.equal(editing.status, "saved");
   assert.ok((await assignmentTaskActions.getMyAssignmentTasks())[0]?.draftSavedAt instanceof Date);
-  assert.equal((await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ text: "고친 글", draftVersion: String(editing.version) }))).success, true);
+  // 초안 저장 응답 전에 제출해 version이 없고, 브라우저 전송이 줄바꿈을 CRLF로 바꾼 경우다.
+  assert.equal((await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ text: "고친 글\r\n둘째 줄\r\n" }))).success, true);
   assert.deepEqual(await assignmentDraftActions.getMyAssignmentDraft(key), { ok: true, draft: null });
   const freeForm = taskForm({ text: "자유 글", draftVersion: String(newDraft.version), operationId: "4c1f0f3e-8d1a-4b6e-9a51-2f0c7f1d2e3a" });
   assert.equal((await assignmentActions.submitAssignment({}, freeForm)).success, true);

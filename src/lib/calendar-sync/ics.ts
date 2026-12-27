@@ -257,8 +257,8 @@ export function patchIcsEvent(existingIcs: string, rawInput: RemoteEventInput, o
 
   const changes = rawInput.changed;
   const range = input.allDay ? allDayRange(input) : null;
-  // DURATION은 시작에 상대적이다. 시작만 바꿀 때도 기존 절대 종료를 유지하도록 DTEND로 쓴다.
-  const relativeEnd = master.hasProperty("duration") && changes?.start !== false;
+  // DURATION과, 종료를 적지 않은 종일 일정의 하루는 시작에 상대적이다. 시작만 바꿀 때도 기존 절대 종료를 DTEND로 쓴다.
+  const relativeEnd = changes?.start !== false && (master.hasProperty("duration") || (range !== null && !master.hasProperty("dtend")));
   if (changes?.start !== false) {
     master.removeAllProperties("dtstart");
     master.addPropertyWithValue("dtstart", range ? ICAL.Time.fromDateString(range.startDate) : ICAL.Time.fromJSDate(input.start, true));

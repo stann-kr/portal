@@ -2354,6 +2354,23 @@ test("등록 후 오프라인 기기가 같은 문단에 더 쓴 글은 삭제�
   assert.equal(fragmentText(local), "", "다음 작성본은 비워 둔다");
   assert.equal(recoveredKeys(env).length, 1);
   assert.match(env.browserWindow.localStorage.getItem(recoveredKeys(env)[0]!)!, /등록할 글 오프라인 추가/u);
+
+  // 새 입력 없이 끊겨 있던 기기: 다른 기기가 그 글을 이어 써서 등록했으면 복구본 없이 비운다.
+  await act(async () => setFragmentText(writer("B").collab.doc!, "앞부분"));
+  await waitUntil(() => fragmentText(writer("A").collab.doc!) === "앞부분" && !writer("B").collab.hasUnsentChanges(), 3000, "앞부분 동기화");
+  tokenOffline = true;
+  await act(async () => { [...openSockets].at(-1)!.closeFromServer(1006, "offline"); });
+  await waitUntil(() => writer("B").collab.status === "offline", 3000, "B만 다시 끊김");
+  const shared = writer("A").collab.doc!.getXmlFragment("default").get(0);
+  assert.ok(shared instanceof Y.XmlElement && shared.get(0) instanceof Y.XmlText);
+  await act(async () => { (shared.get(0) as Y.XmlText).insert(3, "에 이어 쓴 글"); });
+  await act(async () => { writer("A").markSubmitted(); writer("A").clearSubmitted(); });
+  await waitUntil(() => !writer("A").collab.hasUnsentChanges(), 3000, "이어 쓴 글을 등록하고 비움");
+  assert.equal(fragmentText(writer("B").collab.doc!), "앞부분");
+  tokenOffline = false;
+  await act(async () => { env.browserWindow.dispatchEvent(new env.browserWindow.Event("online")); });
+  await waitUntil(() => writer("B").collab.status === "connected" && fragmentText(writer("B").collab.doc!) === "", 4000, "등록된 앞부분은 조용히 비운다");
+  assert.equal(recoveredKeys(env).length, 1, "이미 등록된 글은 복구본으로 남기지 않는다");
 });
 
 test("오프라인 답글을 실시간 문서 예산에서 밀어내도 로그아웃 전에 확인한다", async (context) => {
