@@ -272,6 +272,8 @@ mock.module("next/navigation", {
 });
 mock.module("@/lib/actions/posts", {
   namedExports: {
+    getTrashedPosts: async () => [{ id: "trashed-post", title: "보관된 글", version: 1, authorId: "student-1",
+      deletedAt: new Date(), purgeEligibleAt: new Date(Date.now() + 86400000), restoreLocked: false }],
     restorePostRevision: (...args: Parameters<typeof restorePost>) => restorePost(...args),
     restorePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
     purgePost: (...args: Parameters<typeof changePostLifecycle>) => changePostLifecycle(...args),
@@ -788,6 +790,14 @@ test("Q&A 휴지통은 전달받은 검색·상태 문맥을 상세 왕복과 �
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), parent);
   await harness.rerender(await page("https://outside.example"));
   assert.equal(harness.container.querySelector<HTMLAnchorElement>("header a")?.getAttribute("href"), "/dashboard/qna");
+  const { default: CommunityTrashPage } = await import("@/app/(app)/community/trash/page");
+  const channel = "/community?boardType=GENERAL&category=practice";
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: channel }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), channel);
+  const post = new URL(harness.container.querySelector<HTMLAnchorElement>('a[href^="/community/trashed-post"]')!.href, "https://portal.test");
+  assert.equal(new URL(post.searchParams.get("returnTo")!, "https://portal.test").searchParams.get("returnTo"), channel);
+  await harness.rerender(await CommunityTrashPage({ searchParams: Promise.resolve({ returnTo: "//outside.example" }) }));
+  assert.equal(harness.container.querySelector("header a")?.getAttribute("href"), "/community");
 });
 
 test("학생 Q&A 휴지통은 Stann이 지운 질문에 표시를 붙이고 복원 버튼을 빼 둔다", { concurrency: false }, async (context) => {

@@ -336,6 +336,28 @@ test("게시물 삭제는 응답 유실 재시도와 복원 후 새 삭제 의�
   assert.match(browser.document.querySelector('[role="alert"]')?.textContent ?? "", /먼저 변경되었습니다/u);
 });
 
+test("멘션을 남긴 댓글을 연속 수정하면 두 번째 저장은 직전 저장본을 기준으로 한다", async (context) => {
+  const { CommentEditForm } = await import("@/components/community/CommentEditForm");
+  const previous = portalMocks.editComment;
+  context.after(() => { portalMocks.editComment = previous; });
+  const bases: string[] = [];
+  portalMocks.editComment = async (_id, _post, input) => {
+    bases.push(input.expectedHtml);
+    assert.deepEqual(input.mentionIds, ["other"]);
+    return { success: true, contentHtml: input.content };
+  };
+  const html = (text: string) => `<p><span data-mention-id="other">@학생</span> ${text}</p>`;
+  const form = (text: string) => <CommentEditForm key={text} actorId="author" postId="post"
+    comment={{ id: "edited", contentHtml: html(text) }} label="댓글" onCancel={() => {}} onSaved={() => {}} />;
+  const root = await render(context, form("원문"));
+  for (const text of ["첫 수정", "둘째 수정"]) {
+    await fill(browser.document.querySelector("textarea")!.id, `@학생 ${text}`);
+    await press("저장");
+    await act(async () => root.render(form(text)));
+  }
+  assert.deepEqual(bases, [html("원문"), html("첫 수정")]);
+});
+
 test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에 남기고, 쓴 글을 새 댓글 입력으로 옮기거나 버린다", async (context) => {
   browser.localStorage.clear();
   saveComment = async () => ({ error: "원 댓글이 삭제되어 답글을 달 수 없습니다. 댓글 목록을 새로 확인해 주세요.", replyRootMissing: true });
@@ -386,6 +408,13 @@ test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에
   assert.equal(replyInput()!.value, "저도 갈게요", "쓴 글은 그대로다");
   assert.equal(browser.document.querySelector(`label[for="${replyInput()!.id}"]`)?.textContent, "삭제된 댓글에 쓰던 답글");
 
+  const full = "가".repeat(5000);
+  await fill(mainInput().id, full);
+  await press("새 댓글로 남기기");
+  assert.equal(mainInput().value, full);
+  assert.equal(replyInput()!.value, "저도 갈게요");
+  assert.match(alertText(), /5,000자를 넘습니다/u);
+  await fill(mainInput().id, "");
   await press("새 댓글로 남기기");
   assert.equal(replyInput(), null, "답글 입력은 닫힌다");
   assert.equal(mainInput().value, "저도 갈게요", "쓴 글이 아래 댓글 입력으로 옮겨진다");
