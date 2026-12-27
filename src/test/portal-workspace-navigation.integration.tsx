@@ -339,6 +339,7 @@ test("탭 없는 업무함도 서버 작업 화면의 주소와 일정 이동을
 test("한 작업의 선택기·고정·닫기는 기존 계정 메뉴에서 접근하고 작업 막대는 숨긴다", async (context) => {
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
   preserveWorkspaceLocation(context);
+  const { SkipToContent } = await import("@/components/app-shell/SkipToContent");
   const channel = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
   // Like the theme-menu harness, model a browser without cross-tab theme
   // broadcasting so Node does not retain the module's page-lifetime channel.
@@ -349,12 +350,16 @@ test("한 작업의 선택기·고정·닫기는 기존 계정 메뉴에서 접�
   });
   const pathname = "/community/one-work", actorId = "single-menu-admin";
   browser.history.replaceState(null, "", pathname);
-  const screen = (path: string, title: string) => <><navigationProgress.NavigationProgress />
+  const screen = (path: string, title: string) => <><SkipToContent /><navigationProgress.NavigationProgress />
     <AppSidebar role="admin" displayName="관리자" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
       workTabsEnabled workDocumentsEnabled workMemosEnabled workSplitEnabled adminWorkspaceEnabled>
       <RouteEntry route={{ kind: "page", pathname: path, actorId, title, skeleton: "post", readAt: 1, body: <h1>{title}</h1> }} />
     </AppSidebar></>;
   const root = await render(context, screen(pathname, "게시물"));
+  const skip = browser.document.querySelector('a[href="#main-content"]');
+  assert.ok(skip instanceof browser.HTMLAnchorElement);
+  await act(async () => skip.click());
+  assert.equal(browser.document.activeElement, browser.document.querySelector(".work-tab-screen[data-work-active]"));
   const openAccount = async () => {
     const trigger = browser.document.querySelector('aside button[aria-label="계정 메뉴"]');
     assert.ok(trigger instanceof browser.HTMLElement);

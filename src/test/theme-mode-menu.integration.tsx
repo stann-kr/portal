@@ -116,8 +116,20 @@ test("계정 메뉴 화면 모드: 시스템·라이트·다크 세 칸, 고르�
 });
 
 test("서버가 그린 data-theme을 현재 선택으로 보여 준다", async (context) => {
+  const { ThemePreferenceSync } = await import("@/components/theme/theme-preference-client");
+  const root = createRoot(browser.document.createElement("div") as unknown as Element);
+  context.after(async () => {
+    await act(async () => root.unmount());
+    browser.document.cookie = "portal-theme=; Max-Age=0; Path=/";
+    delete browser.document.documentElement.dataset.theme;
+  });
   browser.document.documentElement.dataset.theme = "light";
-  context.after(() => { delete browser.document.documentElement.dataset.theme; });
+  browser.document.cookie = "portal-theme=dark; Path=/";
+  await act(async () => root.render(<ThemePreferenceSync />));
+  assert.equal(browser.document.documentElement.dataset.theme, "dark");
+  browser.document.cookie = "portal-theme=light; Path=/";
+  await act(async () => { browser.dispatchEvent(new browser.Event("pageshow")); });
+  assert.equal(browser.document.documentElement.dataset.theme, "light");
   await renderMenu(context, "md");
   assert.deepEqual(radios().map((radio) => radio.getAttribute("aria-checked")), ["false", "true", "false"]);
 });

@@ -20,8 +20,9 @@ export const UndoToast = forwardRef<HTMLButtonElement, {
   durationMs?: number;
 }>(function UndoToast({ toast, onUndo, onDismiss, durationMs = UNDO_TOAST_DURATION_MS }, undoRef) {
   // 잡아 둔 안내의 key. 새 안내가 오면 자동으로 풀린다.
-  const [heldKey, setHeldKey] = useState<string | null>(null);
-  const held = toast !== null && heldKey === toast.key;
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const held = toast !== null && (hoveredKey === toast.key || focusedKey === toast.key);
   const dismissRef = useRef(onDismiss);
   useEffect(() => {
     dismissRef.current = onDismiss;
@@ -46,11 +47,11 @@ export const UndoToast = forwardRef<HTMLButtonElement, {
           <div
             key={toast.key}
             className="pointer-events-auto flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-foreground py-1 pl-3.5 pr-2 text-ui text-primary-foreground shadow-floating md:w-auto md:min-w-[360px] md:max-w-[480px]"
-            onPointerEnter={() => setHeldKey(toast.key)}
-            onPointerLeave={() => setHeldKey(null)}
-            onFocus={() => setHeldKey(toast.key)}
+            onPointerEnter={() => setHoveredKey(toast.key)}
+            onPointerLeave={() => setHoveredKey(null)}
+            onFocus={() => setFocusedKey(toast.key)}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeldKey(null);
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedKey(null);
             }}
           >
             {/* 같은 문구는 위 알림 영역이 읽으므로 두 번 읽히지 않게 한다. */}

@@ -176,6 +176,22 @@ test("키보드: Enter로 열고, 닫기 버튼으로 닫으면 초점이 돌아
   await key(image, "Enter");
   assert.ok(dialog());
   assert.equal(caption(), "한 장");
+  const enlarged = viewerImage();
+  assert.ok(enlarged instanceof browser.HTMLImageElement);
+  const stage = enlarged.parentElement;
+  assert.ok(stage);
+  Object.defineProperties(enlarged, {
+    offsetWidth: { value: 400 }, offsetHeight: { value: 300 },
+    naturalWidth: { value: 800 }, naturalHeight: { value: 600 },
+  });
+  const pointer = { bubbles: true, pointerType: "mouse", pointerId: 1 };
+  await act(async () => {
+    enlarged.dispatchEvent(new browser.PointerEvent("pointerdown", pointer));
+    // 포인터 캡처 뒤에는 이미지가 아니라 부모가 놓기 이벤트를 받는다.
+    stage.dispatchEvent(new browser.PointerEvent("pointerup", pointer));
+  });
+  assert.equal(viewerImage(), enlarged);
+  assert.match(enlarged.style.transform, /scale\(2\)/u);
   assert.equal(dialog()?.querySelector('button[aria-label="다음 이미지"]'), null);
   await key(browser.document.activeElement, "ArrowRight");
   assert.equal(caption(), "한 장");
