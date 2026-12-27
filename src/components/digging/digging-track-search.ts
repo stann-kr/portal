@@ -5,6 +5,8 @@
  * 공백으로 나눈 낱말은 모두 들어 있어야 한다.
  */
 
+import { diggingTrackLink } from "@/lib/digging-import";
+
 /** 검색 비교용 정규화: NFC + 소문자 + 공백 하나로. */
 export function normalizeTrackSearchText(value: string): string {
   return value.normalize("NFC").toLocaleLowerCase("ko-KR").replace(/\s+/gu, " ").trim();
@@ -26,10 +28,11 @@ function collectText(value: unknown, out: string[]): void {
 }
 
 /** 트랙의 모든 컬럼 값과 링크를 검색용 글 한 줄로. */
-export function trackSearchText(track: { values: Record<string, unknown>; linkUrl?: string | null }): string {
+export function trackSearchText(track: { values: Record<string, unknown>; linkUrl?: string | null }, linkId: string | null = null): string {
   const parts: string[] = [];
   collectText(track.values, parts);
-  if (track.linkUrl) parts.push(track.linkUrl);
+  const link = diggingTrackLink(track, linkId);
+  if (link) parts.push(link);
   return normalizeTrackSearchText(parts.join(" "));
 }
 
@@ -37,11 +40,12 @@ export function trackSearchText(track: { values: Record<string, unknown>; linkUr
 export function filterTracksByQuery<T extends { values: Record<string, unknown>; linkUrl?: string | null }>(
   tracks: readonly T[],
   query: string,
+  linkId: string | null = null,
 ): T[] {
   const terms = normalizeTrackSearchText(query).split(" ").filter(Boolean);
   if (terms.length === 0) return [...tracks];
   return tracks.filter((track) => {
-    const text = trackSearchText(track);
+    const text = trackSearchText(track, linkId);
     return terms.every((term) => text.includes(term));
   });
 }

@@ -11,6 +11,7 @@ import { Plus, X } from "lucide-react";
 import { ButtonSpinner } from "@/components/ui/button";
 import { createDiggingTrack, fetchLinkMeta } from "@/lib/actions/digging";
 import { fillEmptyFromLinkMeta, hasTrackInput, needsLinkMeta, numberCellValue } from "./inline-add-values";
+import { primaryLinkId } from "@/lib/digging-import";
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { StarRating } from "./StarRating";
 import { CamelotPicker } from "./CamelotPicker";
@@ -43,7 +44,8 @@ const CELL_INPUT =
 export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [values, setValues] = useState<Record<string, unknown>>({});
-  const [linkUrl, setLinkUrl] = useState("");
+  const linkColId = primaryLinkId(columns);
+  const linkUrl = linkColId ? String(values[linkColId] ?? "") : "";
   const [isFetching, setIsFetching] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -66,7 +68,6 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
     setValues((prev) => ({ ...prev, [colId]: val }));
   }, []);
 
-  const linkColId = columns.find((c) => c.columnType === "link")?.id;
   const firstColId = linkColId ?? columns[0]?.id;
 
   // 가장 최근 링크 조회만 반영한다. 링크를 바꾸거나 트랙을 추가한 뒤 늦게 온 응답은 다음 줄의 칸을 채우지 않는다.
@@ -105,19 +106,17 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
           } catch { /* 읽지 못하면 링크만 저장한다 */ }
           if (request === linkMetaRequestRef.current) setIsFetching(false);
         }
-        if (linkColId && linkUrl) finalValues[linkColId] = linkUrl;
         const created = await createDiggingTrack({ linkUrl: linkUrl || undefined, values: finalValues });
         onTrackCreated(created);
         announce("트랙을 추가했습니다.");
         setValues({});
-        setLinkUrl("");
         linkMetaRequestRef.current += 1;
         setIsFetching(false);
       } catch {
         setSubmitError("트랙을 추가하지 못했습니다. 입력을 확인하고 다시 시도해 주세요.");
       }
     });
-  }, [isPending, values, linkUrl, linkColId, columns, onTrackCreated]);
+  }, [isPending, values, linkUrl, columns, onTrackCreated]);
 
   const collapse = () => {
     if (isPending) return;
@@ -221,17 +220,23 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
                 {...first}
                 aria-label={col.name}
                 type="url"
-                value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                onBlur={(e) => handleLinkBlur(e.target.value)}
+                value={String(val ?? "")}
+                onChange={(e) => {
+                  if (col.id === linkColId) {
+                    linkMetaRequestRef.current += 1;
+                    setIsFetching(false);
+                  }
+                  setValue(col.id, e.target.value);
+                }}
+                onBlur={(e) => { if (col.id === linkColId) void handleLinkBlur(e.target.value); }}
                 onKeyDown={handleKeyDown}
                 disabled={isPending}
                 placeholder="https://..."
-                aria-describedby={isFetching ? `${rowId}-link-status` : undefined}
+                aria-describedby={isFetching && col.id === linkColId ? `${rowId}-link-status` : undefined}
                 className={`${CELL_INPUT} text-ui focus:absolute focus:right-0 focus:top-1 focus:z-[var(--z-dropdown)] focus:h-9 focus:w-64 focus:bg-muted focus:px-3 focus:shadow-floating`}
               />
               </div>
-              {isFetching ? (
+              {isFetching && col.id === linkColId ? (
                 <span id={`${rowId}-link-status`} role="status" className="flex items-center gap-1 px-2 pb-1 text-xs text-muted-foreground">
                   <ButtonSpinner className="size-3" />링크 정보를 가져오는 중
                 </span>

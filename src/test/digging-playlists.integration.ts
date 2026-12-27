@@ -559,6 +559,18 @@ test("학생은 플레이리스트 곡을 한 번에 보드에 넣고, 보드에
   const again = await diggingActions.importDiggingTracks(fresh.slice(0, 2));
   assert.ok(again.ok);
   assert.deepEqual([again.created.length, again.skipped], [0, 2], "같은 목록을 다시 가져오면 아무것도 늘지 않는다");
+  await diggingActions.updateDiggingColumn(id("트랙명"), { name: "제목" });
+  await diggingActions.updateDiggingColumn(id("아티스트"), { name: "가수" });
+  const item = { title: "곡명", artist: "가수명", linkUrl: null };
+  const racing = await Promise.all([diggingActions.importDiggingTracks([item]), diggingActions.importDiggingTracks([item])]);
+  assert.equal(racing.flatMap((result) => result.ok ? result.created : []).length, 1);
+  const added = (await diggingActions.getDiggingTracks("student-1")).filter((row) => row.values[id("트랙명")] === "곡명");
+  assert.deepEqual(added.map((row) => row.values), [{ [id("트랙명")]: "곡명", [id("아티스트")]: "가수명" }]);
+  for (const link of ["https://soundcloud.com/lane8/other", ""]) {
+    await diggingActions.updateDiggingTrackValue(midnight.id, id("링크"), link);
+    const [updated] = await db.select().from(diggingTracks).where(eq(diggingTracks.id, midnight.id));
+    assert.equal(updated.linkUrl, link || null);
+  }
 });
 
 test("트랙 가져오기는 학생 본인만, 허용한 링크·상한 안에서만 쓰고 거절하면 DB가 그대로다", { concurrency: false }, async (context) => {

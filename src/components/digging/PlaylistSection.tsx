@@ -11,7 +11,7 @@
  */
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, type RefObject, useState, useTransition } from "react";
 import { ExternalLink, Pencil, Play, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction, type ConfirmActionState } from "@/components/ui/confirm-action";
@@ -124,14 +124,19 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
     setImportingId(next);
     if (next === null) requestAnimationFrame(() => trigger?.focus());
   };
+  const editClose = useRef<((trigger: HTMLElement | null, after: () => void) => void) | null>(null);
+  const switchEdit = (id: string, trigger: HTMLElement | null) => {
+    const open = () => { setEditingId(id); setMutationError(""); };
+    if (editClose.current) editClose.current(trigger, open);
+    else open();
+  };
   const startEdit = (id: string, trigger: HTMLElement) => {
     // 수정 폼이 열리면 그 줄의 가져오기 칸은 사라진다.
     if (importingId === id && importDirty) {
       importDiscard.request(trigger, { importId: null, editId: id });
       return;
     }
-    setEditingId(id);
-    setMutationError("");
+    switchEdit(id, trigger);
   };
   const [mutationError, setMutationError] = useState("");
   const [isDeleting, startDelete] = useTransition();
@@ -251,6 +256,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
               <li key={playlist.id} className={PLAYLIST_ROW}>
                 {editing ? (
                   <PlaylistEditForm
+                    closeRef={editClose}
                     studentId={studentId}
                     playlist={playlist}
                     onCancel={() => { setEditingId(null); focusEditButton(playlist.id); }}
@@ -357,8 +363,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                           setImportDirty(false);
                           setImportingId(next?.importId ?? null);
                           if (next?.editId) {
-                            setEditingId(next.editId);
-                            setMutationError("");
+                            switchEdit(next.editId, document.getElementById(`${headingId}-edit-${next.editId}`));
                           }
                         }}
                       />
@@ -533,12 +538,14 @@ function PlaylistCreateForm({
 }
 
 function PlaylistEditForm({
+  closeRef,
   studentId,
   playlist,
   onSaved,
   onCancel,
 }: {
   studentId: string;
+  closeRef: RefObject<((trigger: HTMLElement | null, after: () => void) => void) | null>;
   playlist: DiggingPlaylist;
   onSaved: (playlist: DiggingPlaylist) => void;
   onCancel: () => void;
@@ -554,17 +561,19 @@ function PlaylistEditForm({
   const [formError, setFormError] = useState("");
   const [isPending, startTransition] = useTransition();
   const urlRef = useRef<HTMLInputElement>(null);
-  const discardConfirm = useConfirmAction();
+  const discardConfirm = useConfirmAction<() => void>();
   const dirty = url !== playlist.url || title !== initialTitle || note !== initialNote || dugOn !== playlist.dugOn;
   useBusyNavigationGuard(isPending);
   useUnsavedUnloadGuard(dirty && !isPending);
 
   useEffect(() => { urlRef.current?.focus(); }, []);
 
-  const requestClose = (trigger: HTMLElement | null) => {
-    if (dirty) discardConfirm.request(trigger);
-    else onCancel();
+  const requestClose = (trigger: HTMLElement | null, after = onCancel) => {
+    if (isPending) return;
+    if (dirty) discardConfirm.request(trigger, after);
+    else after();
   };
+  useImperativeHandle(closeRef, () => requestClose);
 
   const detected = normalizeDiggingPlaylistUrl(url);
   const provider = detected.ok ? detected.provider : playlist.provider;
@@ -678,7 +687,7 @@ function PlaylistEditForm({
           className={TEXTAREA_CLASS}
         />
       </div>
-      {discardConfirm.isOpen ? <DiscardConfirmPanel confirm={discardConfirm} onConfirm={onCancel} /> : null}
+      {discardConfirm.value && !isPending ? <DiscardConfirmPanel confirm={discardConfirm} onConfirm={discardConfirm.value} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={(event) => requestClose(event.currentTarget)} disabled={isPending} className="h-11 md:h-8">
           취소

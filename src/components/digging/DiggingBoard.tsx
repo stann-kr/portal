@@ -29,7 +29,8 @@ import {
   type DeletedDiggingTrack,
 } from "@/lib/actions/digging";
 import type { DiggingColumnType } from "@/db/schema";
-import { parseStoredDiggingOptions } from "@/lib/digging-contract";
+import { DIGGING_TEXTAREA_MAX_LENGTH, parseStoredDiggingOptions } from "@/lib/digging-contract";
+import { diggingTrackLink, findDiggingImportColumns } from "@/lib/digging-import";
 import { formatKst } from "@/lib/kst-format";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
@@ -160,7 +161,7 @@ function EditableCell({
   /** 저장이 확정된 값을 보드의 트랙 상태에도 반영한다(링크 열기·설명 이름이 새 값을 쓴다). */
   onSaved: (trackId: string, columnId: string, value: unknown) => void;
 }) {
-  const { value, saved, setValue, save, isPending, status } = useTrackCell(edits, trackId, columnId, initialValue, onSaved);
+  const { value, saved, setValue, save, isPending, status } = useTrackCell(edits, trackId, columnId, initialValue, columnType === "textarea" || columnType === "text", onSaved);
   const [editingLink, setEditingLink] = useState(false);
   const linkInputRef = useRef<HTMLInputElement>(null);
   const linkEditButtonRef = useRef<HTMLButtonElement>(null);
@@ -236,7 +237,7 @@ function EditableCell({
           aria-label={columnName}
           size={table ? "sm" : "touch"}
           value={Number(value) || 0}
-          disabled={isPending}
+          saving={isPending}
           onChange={(rating) => save(rating || "")}
         />
       </div>,
@@ -352,13 +353,15 @@ function EditableCell({
   }
 
   if (columnType === "textarea") {
+    const tooLong = text.length > DIGGING_TEXTAREA_MAX_LENGTH;
     return withStatus(
       <>
         <textarea
           aria-label={columnName}
+          aria-invalid={tooLong || status === "error" || undefined}
           value={text}
           onChange={(e) => setValue(e.target.value)}
-          onBlur={(e) => save(e.target.value)}
+          onBlur={(e) => { if (!tooLong) void save(e.target.value); }}
           disabled={isPending}
           rows={1}
           placeholder={table ? undefined : columnName}
@@ -370,6 +373,7 @@ function EditableCell({
               : "h-auto min-h-11 py-2.5 leading-6 field-sizing-content",
           )}
         />
+        {tooLong ? <p role="alert" className="mt-1 text-xs text-destructive">{columnName}은 {DIGGING_TEXTAREA_MAX_LENGTH}자까지 저장할 수 있습니다.</p> : null}
         {/* textarea는 말줄임을 못 하므로, 고치지 않는 동안에는 같은 자리에 한 줄 글을 겹쳐 보인다. */}
         {table ? (
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-[11px] truncate text-ui leading-[22px] text-secondary-foreground peer-focus:hidden peer-disabled:opacity-50">
@@ -408,15 +412,20 @@ export function DiggingBoard({
 }: DiggingBoardProps) {
   // 컬럼은 서버가 소유하고 변경 뒤 router.refresh로 다시 받는다. 트랙은 편집 중 상태를 유지한다.
   const columns = initialColumns;
+  const { titleId, linkId } = findDiggingImportColumns(columns);
   const router = useRouter();
   const [edits] = useState(createTrackEdits);
   const ownTracksState = useState<Track[]>(initialTracks);
   const [tracks, setTracks] = tracksState ?? ownTracksState;
   const handleCellSaved = useCallback((trackId: string, columnId: string, value: unknown) => {
     setTracks((previous) => previous.map((track) => (
-      track.id === trackId ? { ...track, values: { ...track.values, [columnId]: value } } : track
+      track.id === trackId ? {
+        ...track,
+        values: { ...track.values, [columnId]: value },
+        ...(columnId === linkId ? { linkUrl: String(value ?? "").trim() || null } : {}),
+      } : track
     )));
-  }, [setTracks]);
+  }, [setTracks, linkId]);
   const [addOpen, setAddOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
@@ -439,7 +448,7 @@ export function DiggingBoard({
       return true;
     });
     // 글자 검색은 기간 안에서 모든 컬럼 값을 찾는다.
-    const filtered = filterTracksByQuery(inRange, searchQuery);
+    const filtered = filterTracksByQuery(inRange, searchQuery, linkId);
 
     const groups = new Map<string, { label: string; tracks: Track[] }>();
     filtered.forEach((t) => {
@@ -457,7 +466,7 @@ export function DiggingBoard({
       .sort(([a], [b]) => (a && b ? b.localeCompare(a) : a ? -1 : b ? 1 : 0))
       .map(([, group]) => [group.label, group.tracks] as [string, Track[]]);
     return { groupedTracks: grouped, rangeTrackCount: inRange.length, matchedTrackCount: filtered.length };
-  }, [tracks, dateFrom, dateTo, searchQuery]);
+  }, [tracks, dateFrom, dateTo, searchQuery, linkId]);
   const searching = searchQuery.trim().length > 0;
 
   const toggleDate = (date: string) => {
@@ -476,20 +485,16 @@ export function DiggingBoard({
   const [undoToast, setUndoToast] = useState<UndoToastMessage | null>(null);
   const deletedTracksRef = useRef(new Map<string, { snapshot: DeletedDiggingTrack; index: number }>());
   const undoButtonRef = useRef<HTMLButtonElement>(null);
-  const trackLabelColumn = columns.find((column) => column.name === "트랙명")
+  const trackLabelColumn = columns.find((column) => column.id === titleId)
     ?? columns.find((column) => column.columnType === "text");
-  const primaryLinkColumn = columns.find((column) => column.columnType === "link");
+  const primaryLinkColumn = columns.find((column) => column.id === linkId);
   // 카드에서 링크와 한 줄에 놓는 칸(기본 보드는 아티스트).
   const sideColumnId = columns.find((column) => column.columnType === "text" && column.id !== trackLabelColumn?.id)?.id;
   const describeTrack = (track: Track) => {
     const label = trackLabelColumn ? track.values[trackLabelColumn.id] : null;
     return typeof label === "string" && label.trim() ? `‘${label.trim()}’ 트랙` : "이 트랙";
   };
-  const trackLink = (track: Track) => {
-    const value = primaryLinkColumn ? track.values[primaryLinkColumn.id] : null;
-    if (typeof value === "string" && value) return value;
-    return track.linkUrl || null;
-  };
+  const trackLink = (track: Track) => diggingTrackLink(track, linkId);
 
   const removeTrack = (track: Track) => {
     setMutationError("");
@@ -656,7 +661,7 @@ export function DiggingBoard({
                           columnId={column.id}
                           columnName={column.name}
                           columnType={column.columnType}
-                          value={track.values[column.id]}
+                          value={column.id === linkId ? trackLink(track) : track.values[column.id]}
                           options={column.options}
                           readonly={readonly}
                           edits={edits}
@@ -817,7 +822,7 @@ export function DiggingBoard({
                                 columnId={column.id}
                                 columnName={column.name}
                                 columnType={column.columnType}
-                                value={track.values[column.id]}
+                                value={column.id === linkId ? trackLink(track) : track.values[column.id]}
                                 options={column.options}
                                 readonly={readonly}
                                 edits={edits}
