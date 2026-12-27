@@ -74,6 +74,7 @@ export function DailyListView({
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
         item={selectedItem}
+        items={list.items}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}

@@ -31,11 +31,13 @@ export function CalendarEventFields({
   onChange,
   disabled,
   errorId,
+  timeOnly = false,
 }: {
   idPrefix: string;
   values: CalendarEventFieldValues;
   onChange: (next: CalendarEventFieldValues) => void;
   disabled: boolean;
+  timeOnly?: boolean;
   /** 오류 문구가 보일 때 제목·시작 입력이 참조할 id. */
   errorId?: string;
 }) {
@@ -44,49 +46,51 @@ export function CalendarEventFields({
 
   return (
     <>
-      <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="mb-1.5 p-0 text-xs text-secondary-foreground">유형</legend>
-        <div className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:h-8 md:rounded-md">
-          {CALENDAR_EVENT_TYPE_OPTIONS.map(({ value, label }) => (
-            <label key={value} className="flex flex-1 cursor-pointer">
-              <input
-                type="radio"
-                name="eventType"
-                value={value}
-                checked={values.eventType === value}
-                onChange={() => update("eventType", value)}
-                className="peer sr-only"
-                disabled={disabled}
-              />
-              <span
-                className={cn(
-                  "flex flex-1 items-center justify-center rounded-touch text-md text-secondary-foreground transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:rounded-sm md:text-xs",
-                  "peer-checked:bg-foreground peer-checked:font-medium peer-checked:text-background",
-                  "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50",
-                )}
-              >
-                {label}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {timeOnly ? null : <>
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1.5 p-0 text-xs text-secondary-foreground">유형</legend>
+          <div className="flex h-12 gap-0.5 rounded-lg bg-muted p-0.5 md:h-8 md:rounded-md">
+            {CALENDAR_EVENT_TYPE_OPTIONS.map(({ value, label }) => (
+              <label key={value} className="flex flex-1 cursor-pointer">
+                <input
+                  type="radio"
+                  name="eventType"
+                  value={value}
+                  checked={values.eventType === value}
+                  onChange={() => update("eventType", value)}
+                  className="peer sr-only"
+                  disabled={disabled}
+                />
+                <span
+                  className={cn(
+                    "flex flex-1 items-center justify-center rounded-touch text-md text-secondary-foreground transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none md:rounded-sm md:text-xs",
+                    "peer-checked:bg-foreground peer-checked:font-medium peer-checked:text-background",
+                    "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50",
+                  )}
+                >
+                  {label}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
-      <label htmlFor={`${idPrefix}-title`} className={FIELD_LABEL}>
-        제목
-        <Input
-          id={`${idPrefix}-title`}
-          name="title"
-          value={values.title}
-          onChange={(event) => update("title", event.target.value)}
-          placeholder="일정 제목"
-          required
-          maxLength={120}
-          disabled={disabled}
-          aria-describedby={errorId}
-        />
-      </label>
+        <label htmlFor={`${idPrefix}-title`} className={FIELD_LABEL}>
+          제목
+          <Input
+            id={`${idPrefix}-title`}
+            name="title"
+            value={values.title}
+            onChange={(event) => update("title", event.target.value)}
+            placeholder="일정 제목"
+            required
+            maxLength={120}
+            disabled={disabled}
+            aria-describedby={errorId}
+          />
+        </label>
 
+      </>}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <label htmlFor={`${idPrefix}-start`} className={FIELD_LABEL}>
           시작
@@ -117,7 +121,7 @@ export function CalendarEventFields({
         </label>
       </div>
 
-      <label htmlFor={`${idPrefix}-desc`} className={FIELD_LABEL}>
+      {timeOnly ? null : <label htmlFor={`${idPrefix}-desc`} className={FIELD_LABEL}>
         메모 (선택)
         <textarea
           id={`${idPrefix}-desc`}
@@ -130,7 +134,7 @@ export function CalendarEventFields({
           disabled={disabled}
           className={cn(FIELD_SURFACE_CLASS, "min-h-16 w-full resize-none rounded-touch px-3 py-2 text-base md:rounded-md md:text-body")}
         />
-      </label>
+      </label>}
     </>
   );
 }

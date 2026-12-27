@@ -940,6 +940,7 @@ export function UnifiedCalendar({
       {/* 상세 패널 */}
       <UnifiedItemDetailPanel
         item={selectedItem}
+        items={displayedItems}
         open={panelOpen && (isActive || retainPreview)}
         onOpenChange={setPanelOpen}
         onItemChange={setSelectedItem}

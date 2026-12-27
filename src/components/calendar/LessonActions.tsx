@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { deleteLesson, getLessonDeletion, rescheduleLesson, type LessonDeletion, type CreateLessonState } from "@/lib/actions/lessons";
+import { deleteLesson, getLessonDeletion, moveLesson, rescheduleLesson, type LessonDeletion, type CreateLessonState } from "@/lib/actions/lessons";
 import { toKstDateTimeInputValue } from "@/lib/date-input";
 import { createLessonUnifiedItem } from "@/lib/unified-item-normalization";
 import { readLessonGroupNames } from "@/lib/group-lesson-items";
@@ -21,11 +21,15 @@ export function LessonActions({
   onUpdated,
   onDeleted,
   onBusyChange,
+  onEditingChange,
+  student = false,
 }: {
   item: UnifiedItem;
   onUpdated: (item: UnifiedItem) => void;
   onDeleted: (item: UnifiedItem) => void;
   onBusyChange?: (busy: boolean) => void;
+  onEditingChange?: (editing: boolean) => void;
+  student?: boolean;
 }) {
   const studentId = item.space.studentId;
   // 합친 그룹레슨(전체 학생)과 학생 한 명 화면의 그룹레슨 모두 멤버 레슨을 함께 바꾼다(캔버스 UxReview1120Lessons ⑤).
@@ -43,7 +47,9 @@ export function LessonActions({
   const [state, saveAction, isSaving] = useActionState<CreateLessonState, FormData>(
     async (previous, data) => {
       try {
-        const result = await rescheduleLesson(item.id, studentId, previous, data);
+        const result = student
+          ? await moveLesson(item.id, studentId, String(data.get("scheduledAt") ?? ""))
+          : await rescheduleLesson(item.id, studentId, previous, data);
         if (result.lesson) {
           setMode("view");
           setNotice("레슨 시간을 변경했습니다.");
@@ -69,6 +75,10 @@ export function LessonActions({
   }, [busy, onBusyChange]);
 
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
+  useEffect(() => {
+    onEditingChange?.(mode === "reschedule");
+    return () => onEditingChange?.(false);
+  }, [mode, onEditingChange]);
 
   useEffect(() => {
     if (mode === "confirm-delete" && !isDeleting) cancelDeleteRef.current?.focus();
@@ -157,13 +167,13 @@ export function LessonActions({
           레슨 시간 변경
         </Button>
       ) : null}
-      <p className="text-xs/[18px] text-muted-foreground">
+      {!student ? <p className="text-xs/[18px] text-muted-foreground">
         {group
           ? `그룹레슨 · ${group.groupName}: ${groupNames} 모두의 일정과 구독 캘린더에 함께 반영됩니다.`
           : "학생의 일정과 구독 캘린더에도 반영됩니다."}
-      </p>
+      </p> : null}
       {mode !== "confirm-delete" && deleteError ? <p role="alert" className="text-ui text-destructive">{deleteError}</p> : null}
-      {mode === "confirm-delete" && deletion ? (
+      {student ? null : mode === "confirm-delete" && deletion ? (
         <div role="group" aria-labelledby={deleteMessageId} className="flex flex-col gap-2.5 rounded-touch bg-destructive-muted px-3.5 py-3">
           <p id={deleteMessageId} className="text-ui text-destructive">{deletion.targets.length > 1
             ? `이 그룹레슨을 삭제할까요? ${deletion.names.join(" · ")} 모두의 일정과 구독 캘린더에서 사라집니다.`
