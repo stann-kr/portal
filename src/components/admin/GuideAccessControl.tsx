@@ -41,6 +41,18 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
   const [pages, setPages] = useState(initial.pages);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+  // 저장 중 받은 값은 앞선 클릭의 응답일 수 있다. 마지막 클릭의 결과와 실패 시 다시 읽은 값을 지킨다.
+  const [source, setSource] = useState(initial);
+  if (initial !== source) {
+    setSource(initial);
+    if (status !== "saving") {
+      setSetting(initial.setting);
+      setOpenIds(new Set(initial.pageIds));
+      setPages(initial.pages);
+      setStatus("idle");
+      setError(null);
+    }
+  }
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingRef = useRef(0);
   const failedRef = useRef<string | null>(null);

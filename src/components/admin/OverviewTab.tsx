@@ -720,6 +720,7 @@ export function OverviewTab({
           {account.kind === "invite" ? (
             <StudentInviteControl
               studentId={studentId}
+              referenceTime={reference}
               expiresAt={account.expiresAt}
               expired={account.expired}
               {...ACCOUNT_PLACEMENT}
@@ -727,6 +728,7 @@ export function OverviewTab({
           ) : (
             <StudentPasswordResetControl
               studentId={studentId}
+              referenceTime={reference}
               changePending={account.kind === "temporary"}
               {...ACCOUNT_PLACEMENT}
             />

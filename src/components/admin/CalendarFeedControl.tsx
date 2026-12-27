@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
-import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret } from "@/components/admin/OneTimeSecret";
+import { AccountStatusRow, ACCOUNT_ACTION_BUTTON_CLASS, OneTimeSecret, useIssueStatus } from "@/components/admin/OneTimeSecret";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { issueStudentCalendarFeedUrl } from "@/lib/actions/calendarFeed";
@@ -30,11 +30,13 @@ export function CalendarFeedControl({
   actionsClassName?: string;
 }) {
   const [relativeUrl, setRelativeUrl] = useTabTransientState<string>();
-  const [lastIssuedAt, setLastIssuedAt] = useState<Date | null>(issuedAt);
+  const [lastIssuedAt, setLastIssuedAt] = useIssueStatus(
+    `${studentId}:${referenceTime?.getTime()}:${issuedAt?.getTime()}`, issuedAt, issuedAt !== null, setRelativeUrl,
+  );
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const rotateConfirm = useConfirmAction();
-  const hasActiveUrl = lastIssuedAt !== null || relativeUrl !== null;
+  const hasActiveUrl = lastIssuedAt !== null;
 
   const absoluteUrl =
     relativeUrl && typeof window !== "undefined"
@@ -87,7 +89,7 @@ export function CalendarFeedControl({
         ) : null}
 
         <div aria-live="polite" aria-atomic="true" className="[&:not(:empty)]:mt-3">
-          {absoluteUrl ? (
+          {hasActiveUrl && absoluteUrl ? (
             <OneTimeSecret
               key={absoluteUrl}
               label="구독 URL"

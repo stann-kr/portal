@@ -1,9 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+/** 발급 직후만 로컬 상태를 쓰고 다음 서버 조회부터는 상태 줄과 재발급 확인을 함께 맞춘다. */
+export function useIssueStatus<T>(source: string, value: T, valid: boolean, clearSecret: (value: null) => void) {
+  const [local, setLocal] = useState<{ source: string; value: T } | null>(null);
+  if (local && local.source !== source) setLocal(null);
+  // 무효가 된 발급 원문은 같은 탭에서 다른 기기가 다시 발급하더라도 되살리지 않는다.
+  useEffect(() => {
+    if (!local && !valid) clearSecret(null);
+  }, [clearSecret, local, valid]);
+  return [local?.value ?? value, (issued: T) => setLocal({ source, value: issued })] as const;
+}
 
 /**
  * 발급 직후 한 번만 보여 주는 값(임시 비밀번호, 가입 링크, 구독 URL)과 복사 버튼(AdminStudentCreated 보드).

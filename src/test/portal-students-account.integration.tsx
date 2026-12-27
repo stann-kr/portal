@@ -315,6 +315,12 @@ test("student password reset confirms first and shows the temporary password onl
   await press("임시 비밀번호 발급 확인");
   assert.deepEqual(issued, ["student-1", "student-2"]);
   assert.equal(browser.document.querySelector("code")?.textContent, "temp-2");
+  await act(async () => root.render(<StudentPasswordResetControl key="pending" studentId="student-2" changePending={false} />));
+  assert.doesNotMatch(browser.document.body.textContent ?? "", /학생이 아직 바꾸지 않았습니다/u);
+  assert.equal(browser.document.querySelector("code"), null);
+  button("임시 비밀번호 발급");
+  await act(async () => root.render(<StudentPasswordResetControl key="pending" studentId="student-2" changePending />));
+  assert.equal(browser.document.querySelector("code"), null, "다른 곳에서 다시 발급해도 만료된 원문은 나타나지 않는다");
 });
 
 test("creating a student shows the signup link once and starts a fresh form for the next student", async (context) => {
@@ -397,6 +403,9 @@ test("signup link reissue confirms first while a link is live and shows the new 
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/invite#student-live.new-1");
   assert.match(browser.document.body.textContent ?? "", /student@example\.com로 가입 링크를 보냈습니다/u);
 
+  await act(async () => root.render(<StudentInviteControl studentId="student-live" expiresAt={new Date("2026-10-21T03:00:00.000Z")} expired />));
+  assert.match(browser.document.body.textContent ?? "", /가입 링크가 만료됐습니다/u);
+  assert.equal(browser.document.querySelector("code"), null);
   await act(async () => root.render(<StudentInviteControl key="expired" studentId="student-old" expiresAt={new Date("2026-10-01T03:00:00.000Z")} expired />));
   assert.match(browser.document.body.textContent ?? "", /가입 링크가 만료됐습니다/u);
   await press("가입 링크 다시 발급");
@@ -468,6 +477,10 @@ test("calendar feed replacement asks before expiring the student's existing subs
   await press("구독 URL 다시 발급 확인");
   assert.deepEqual(issued, ["new-student", "subscribed-student"]);
   assert.equal(browser.document.querySelector("code")?.textContent, "https://portal.test/api/calendar/feed?token=token-2");
+  await act(async () => first.render(<CalendarFeedControl key="subscribed" studentId="subscribed-student" issuedAt={null} />));
+  assert.match(browser.document.body.textContent ?? "", /구독 URL발급 전/u);
+  assert.equal(browser.document.querySelector("code"), null);
+  button("구독 URL 발급");
 });
 
 function mockGuideAccess(context: TestContext, overrides: Partial<typeof guideAccessDefaults>) {
@@ -499,7 +512,7 @@ test("admin overview guide section saves each choice at once, in click order, an
     },
   });
 
-  await render(context, <OverviewTab
+  const root = await render(context, <OverviewTab
     studentId="student-1"
     modules={[]}
     lessons={[]}
@@ -546,6 +559,10 @@ test("admin overview guide section saves each choice at once, in click order, an
   assert.deepEqual(boxes().map((box) => box.checked), [true, false], "the screen follows what the server holds");
   assert.match(section.querySelector('[role="alert"]')?.textContent ?? "", /가이드 페이지를 찾을 수 없습니다/u);
   assert.doesNotMatch(section.querySelector('[role="status"]')?.textContent ?? "", /저장됨/u);
+  await act(async () => root.render(<OverviewTab studentId="student-1" modules={[]} lessons={[]}
+    guideAccess={{ setting: "ALL", pageIds: [], pages: guidePages().slice(0, 1) }} />));
+  assert.match(text(), /열람전체 · 1개 페이지/u);
+  assert.deepEqual(checked(), ["전체"]);
 });
 
 test("admin overview guide section keeps a failure and re-reads when the next choice is saved during the re-read", async (context) => {
@@ -576,7 +593,7 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
     },
   });
 
-  await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
+  const root = await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
   const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section);
   const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
@@ -587,6 +604,9 @@ test("admin overview guide section keeps a failure and re-reads when the next ch
   await press("선택");
   await settle();
   assert.deepEqual(calls, ["setting:student-1:SELECTED", "read"]);
+  await act(async () => root.render(<OverviewTab studentId="student-1" modules={[]} lessons={[]}
+    guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />));
+  assert.deepEqual(checked(), ["선택"], "저장 중 받은 이전 서버 값으로 고른 항목을 덮지 않는다");
   await act(async () => { boxes()[0].click(); });
   await settle();
   assert.equal(section.querySelector('[role="status"]')?.textContent, "저장 중…");
