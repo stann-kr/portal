@@ -686,7 +686,7 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 ## 반응 속도 개선(2026-11-23)
 
 - 공개 iCal(바깥 요청): `getStudentRosterStats`·`getConnectedLessonsForStudent`는 `queryConnectedNextEvents`·`queryConnectedLessonsForStudent`에 fetch `null`을 넘겨 DB 일정만 쓴다. 관리자 홈은 `getSubscribedNextLessons`(관리자 전용), 학생 상세 개요는 `getSubscribedLessonsForStudent`(`requireStudentTarget`)를 기다리지 않는 Promise prop으로 넘기고, `AdminPortalClient`(`lateRoster`: 다음 레슨·새로 가까워진 학생의 수업 노트 id)·`OverviewTab`(`subscribedLessons`)이 받은 뒤 합친다. 학생 고르기 등 다른 목록의 다음 레슨은 DB 기준이다.
-- ICS 보관: `src/lib/external-calendar-cache.ts`가 구독 id+암호화 주소의 SHA-256 열쇠로 10분 보관한다(isolate 메모리 32개 → `caches.default`, 동시 요청 합치기, 실패는 보관 안 함). `fetchExternalItemsForUser`의 권한 확인 뒤에만 쓴다. Cache API가 없는 환경(로컬·workers.dev 일부)은 메모리만 쓴다.
+- ICS 보관: `src/lib/external-calendar-cache.ts`가 구독 id+암호화 주소의 SHA-256 열쇠로 최초 수신부터 10분 보관한다(isolate 메모리 32개 → `caches.default`, 동시 요청 합치기, 실패는 보관 안 함). 관리자가 다시 읽으면 보관본을 건너뛰고 실패 시 기존 표시를 유지한다. `fetchExternalItemsForUser`의 권한 확인 뒤에만 쓴다. Cache API가 없는 환경(로컬·workers.dev 일부)은 메모리만 쓴다.
 - 관리자 홈: 처음 구역이 일정일 때만 서버에서 통합 일정을 읽는다. 그 밖에는 `CalendarSection`을 그리지 않고, 일정 구역을 처음 열 때(`ScheduleActivation`) 선택 학생 일정을 한 번 읽는다. 업무함 질문은 `getOpenQnaThreadsForWorkQueue`(OPEN·휴지통 아님·수강 중 학생)다. 동기화 뒤 다시 읽기는 학생 창(`getUnifiedItemsWindowForStudent`) + `replaceUnifiedItemsInRange`다.
 - 달력: `FullCalendarGrid`(FullCalendar·plugin·ko locale)를 `UnifiedCalendar`가 `retryableLazy`로 받고 `useIdlePreload`로 미리 받는다. 받는 동안은 기존 빈 판(`period.type === null`)이 자리를 지키고, 실패는 `LazyLoadFailed`다. `initialView`는 붙는 순간의 보기로 고정하고 이후 전환은 api가 맡는다. 관리자 홈도 한가할 때 미리 받는다.
 - 학생 홈: 과제 회차 만들기(`getMyAssignmentTasks`) 뒤에만 통합 일정을 읽고, 나머지는 한 `Promise.all`로 함께 읽는다. `loadTasksWithSubmissions`는 과제·제출을 함께 읽고, 통합 일정의 피드백 개수는 과제 조회에 `LEFT JOIN feedbacks … GROUP BY`로 센다.

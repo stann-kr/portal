@@ -64,9 +64,10 @@ export async function getConnectedLessonsForStudent(studentId: string): Promise<
 }
 
 /** 관리자 학생 상세: 학생 공개 iCal 구독의 앞으로 일정. 화면이 뜬 뒤 레슨 일정에 합친다. 실패하면 빈 목록. */
-export async function getSubscribedLessonsForStudent(studentId: string): Promise<ConnectedLesson[]> {
+export async function getSubscribedLessonsForStudent(studentId: string, refresh = false): Promise<ConnectedLesson[]> {
   await requireStudentTarget(studentId);
-  return querySubscribedLessonsForStudent(createDb(), studentId, new Date(), fetchExternalItemsForUser);
+  return querySubscribedLessonsForStudent(createDb(), studentId, new Date(),
+    (id, input) => fetchExternalItemsForUser(id, input, { refresh }), refresh);
 }
 
 // ───────────────────────────────────────────────

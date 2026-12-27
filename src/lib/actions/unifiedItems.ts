@@ -89,13 +89,13 @@ export async function getExternalUnifiedItems(
   return fetchExternalItemsForUser(session.user.id!, input);
 }
 
-/** 내부 일정과 분리해 대상 학생의 외부 공개 feed를 fail-soft로 반환한다. */
+/** 내부 일정과 분리해 관리자가 명시적으로 다시 읽은 구독의 실패는 기존 표시를 유지하도록 호출자에게 알린다. */
 export async function getExternalUnifiedItemsForStudent(
   studentId: string,
   input?: UnifiedItemsQueryInput,
 ): Promise<UnifiedItem[]> {
   await requireStudentTarget(studentId);
-  return fetchExternalItemsForUser(studentId, input);
+  return fetchExternalItemsForUser(studentId, input, { refresh: true });
 }
 
 export type UnifiedItemsWindow = {

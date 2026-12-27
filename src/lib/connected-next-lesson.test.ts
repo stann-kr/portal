@@ -200,4 +200,6 @@ test("첫 화면용 조회(fetch 없음)는 공개 iCal을 읽지 않고, 공개
     [],
     "바깥 요청이 실패하면 빈 목록으로 둔다",
   );
+  await assert.rejects(querySubscribedLessonsForStudent(drizzle, "subscribed", NOW,
+    async () => { throw new Error("offline"); }, true), /offline/u);
 });

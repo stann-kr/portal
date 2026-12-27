@@ -21,6 +21,7 @@ import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-sch
 import {
   getAllStudentsItemsWindow,
   isWindowCovered,
+  overlapsItemsWindow,
   type UnifiedItemsWindow,
 } from "@/lib/unified-items-query";
 import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
@@ -449,7 +450,7 @@ export function AdminPortalClient({
         const items = await getExternalUnifiedItemsForStudent(studentId, bounds);
         if (calendarRequestRef.current !== generation) return;
         setCalendarItems((previous) => upsertUnifiedItems(previous.filter((item) =>
-          item.source.kind === "PORTAL" || (range && (item.date < range.start || item.date > range.end))), items));
+          item.source.kind === "PORTAL" || item.metadata.syncedSeries === true || (range && !overlapsItemsWindow(item, range))), items));
         setExternalStatus({ scope, tone: "status", message: items.length
           ? `레슨 캘린더에서 이 기간 일정 ${items.length}개를 읽었습니다.`
           : "레슨 캘린더에 이 기간 일정이 없습니다." });
