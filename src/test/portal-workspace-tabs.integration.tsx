@@ -83,12 +83,25 @@ test("가이드 장이 바뀌면 열람 인원과 삭제 확인은 새 장에서
     <TabLocationContext.Provider value={{ tabId: "work-1", href: `/dashboard/guide/${id}`, active, visible, isCurrent: () => active, rename: () => {} }}>
       <GuideReadingScreen isAdmin article={{
         version: 1, updated: "오늘", viewers: viewers(id, count),
-        reader: { page: { id, title: id, contentHtml: "<p>가이드 본문</p>" }, blockIds: [], questions: [], canAsk: false,
+        reader: { page: { id, title: id, contentHtml: '<p data-block-id="part">가이드 본문</p>' }, blockIds: ["part"],
+          questions: [{ threadId: "q", threadTitle: "질문", status: "OPEN", blockId: "part", quote: "본문", studentName: null }], canAsk: false,
           actorId: "admin-1", showStudentNames: true, isAdmin: true },
       }} />
     </TabLocationContext.Provider>
   );
+  preserveWorkspaceLocation(context);
+  const css = Object.getOwnPropertyDescriptor(globalThis, "CSS");
+  Object.defineProperty(globalThis, "CSS", { configurable: true, value: browser.CSS });
+  context.after(() => { if (css) Object.defineProperty(globalThis, "CSS", css); else Reflect.deleteProperty(globalThis, "CSS"); });
   const root = await render(context, view("guide-1", 2));
+  const block = browser.document.querySelector('[data-block-id="part"]');
+  assert.ok(block instanceof browser.HTMLElement);
+  let visits = 0;
+  block.scrollIntoView = () => { visits += 1; };
+  browser.history.replaceState(null, "", "/dashboard/guide/guide-1#part");
+  await press("위치 보기");
+  await press("위치 보기");
+  assert.equal(visits, 2);
   await press("삭제");
   assert.ok(browser.document.body.textContent?.includes("‘guide-1’ 페이지를 휴지통으로 옮길까요?"));
   await act(async () => root.render(view("guide-2", 1)));
@@ -807,7 +820,7 @@ test("비활성 학생 칸에서 같은 상세의 필터를 바꾸면 미저장 
   let saves = 0;
   function Draft({ name }: { name: string }) {
     usePaneLeaveCheck({ label: name, blocked: () => name === "첫째", save: async () => { saves += 1; } });
-    return <h1>{name}</h1>;
+    return <><h1>{name}</h1>{name === "둘째" && <a href={`${first}?tab=overview&memoDate=2026-12-19#dated-instructor-memos`}>학생 상세</a>}</>;
   }
   function screen(pathname: string, title: string) {
     browser.history.replaceState(null, "", `${pathname}?tab=qna&status=open`);
@@ -846,6 +859,14 @@ test("비활성 학생 칸에서 같은 상세의 필터를 바꾸면 미저장 
   });
   assert.equal(intercepted, false);
   assert.equal(saves, 0);
+  const before = routerReplacements.length;
+  const link = browser.document.querySelector(".work-tab-screen[data-work-active] a");
+  assert.ok(link instanceof browser.HTMLAnchorElement);
+  await act(async () => { link.focus(); link.click(); });
+  assert.equal(saves, 1, "다른 칸에서 연 날짜 링크는 교체될 학생 탭을 확인한다");
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /첫째/u);
+  await press("취소");
+  assert.deepEqual(routerReplacements.slice(before), []);
 });
 
 test("두 학생의 디깅 날짜 앵커는 각 작업 칸에 속한다", async (context) => {

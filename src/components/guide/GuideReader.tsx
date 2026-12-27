@@ -70,6 +70,8 @@ export function GuideReader({
   const visible = tab?.visible ?? active;
   const hash = tab?.href.split("#")[1];
   const lastFocus = useRef<{ html: string; hash: string } | null>(null);
+  const clearHighlight = useRef<(() => void) | null>(null);
+  useEffect(() => () => clearHighlight.current?.(), []);
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [markerTops, setMarkerTops] = useState<Record<string, number>>({});
@@ -127,7 +129,7 @@ export function GuideReader({
 
   // 주소의 #블록식별자(Q&A에서 돌아온 경우)로 그 블록을 보이고 잠시 표시한다.
   useEffect(() => {
-    if (!active) return;
+    if (!active) { lastFocus.current = null; return; }
     const focusHash = () => {
       const content = contentRef.current;
       const raw = window.location.hash.slice(1);
@@ -144,12 +146,22 @@ export function GuideReader({
       lastFocus.current = { html: page.contentHtml, hash: raw };
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       block.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+      clearHighlight.current?.();
       block.setAttribute("data-guide-focus", "");
-      window.setTimeout(() => block.removeAttribute("data-guide-focus"), 2400);
+      const timer = window.setTimeout(() => block.removeAttribute("data-guide-focus"), 2400);
+      clearHighlight.current = () => {
+        window.clearTimeout(timer);
+        block.removeAttribute("data-guide-focus");
+      };
     };
+    const revisit = () => { lastFocus.current = null; focusHash(); };
     focusHash();
     window.addEventListener("hashchange", focusHash);
-    return () => window.removeEventListener("hashchange", focusHash);
+    window.addEventListener("portal:work-anchor", revisit);
+    return () => {
+      window.removeEventListener("hashchange", focusHash);
+      window.removeEventListener("portal:work-anchor", revisit);
+    };
   }, [active, hash, page.contentHtml]);
 
   // 본문 안에서 고른 구간을 질문 위치(학생)와 노트 인용(학생·관리자)으로 잡는다.
@@ -217,7 +229,8 @@ export function GuideReader({
   const questionHref = (threadId: string) => `/dashboard/qna/${threadId}?returnTo=${encodeURIComponent(returnTo)}`;
   const goToBlock = (blockId: string) => {
     const hash = `#${encodeURIComponent(blockId)}`;
-    if (window.location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    if (tab?.updateHref && !tab.isCurrent()) tab.updateHref(guidePagePath(page.id, blockId), "push");
+    else if (window.location.hash === hash) window.dispatchEvent(new Event("portal:work-anchor"));
     else window.location.hash = hash;
   };
 

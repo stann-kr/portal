@@ -14,6 +14,51 @@ bindPortalMocks({
   lastWorkQueueProps: { get: () => lastWorkQueueProps, set: (value) => { lastWorkQueueProps = value; } },
 });
 
+async function linkedWork(context: import("node:test").TestContext) {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  preserveWorkspaceLocation(context);
+  const actorId = "linked-work-admin";
+  return (href: string, body: React.ReactNode = null) => {
+    browser.history.replaceState(null, "", href);
+    const { pathname, search } = browser.location;
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled
+      workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={pathname} search={search.slice(1)}>
+      <RouteEntry route={{ kind: "page", actorId, pathname, title: pathname, readAt: 1, skeleton: "post", body }} />
+    </PaneHost></>;
+  };
+}
+
+test("열린 메모판과 하루 메모는 새 링크의 학생·날짜와 출발 노트를 따른다", async (context) => {
+  const { buildAdminMemoHref } = await import("@/components/app-shell/navigation");
+  const { NoteDateMemoButton } = await import("@/components/notes/NoteDateMemoButton");
+  const screen = await linkedWork(context);
+  const root = await render(context, screen(buildAdminMemoHref({ studentId: "a", date: "2026-12-18" })));
+  const target = buildAdminMemoHref({ studentId: "b", date: "2026-12-19" });
+  await act(async () => root.render(screen("/dashboard/admin", <a href={target}>레슨 메모</a>)));
+  const link = browser.document.querySelector(".work-tab-screen[data-work-active] a");
+  assert.ok(link instanceof browser.HTMLAnchorElement);
+  await act(async () => link.click());
+  const board = routerReplacements.at(-1);
+  await act(async () => root.render(screen("/dashboard/admin/memos/day/2026-12-18/b?fromNote=old")));
+  await act(async () => root.render(screen("/dashboard/notes/next", <NoteDateMemoButton studentId="b" noteId="next"
+    config={{ groupId: null, members: [{ studentId: "b", name: "학생" }], defaultDate: "2026-12-19", legacyMemo: null }} />)));
+  await press("날짜 메모 옆에 열기");
+  assert.deepEqual([board, routerReplacements.at(-1)], [target, "/dashboard/admin/memos/day/2026-12-19/b?fromNote=next"]);
+});
+
+test("질문에 달린 가이드 문단은 이미 열린 가이드 탭의 장과 위치를 바꾼다", async (context) => {
+  const { GuideAnchorNote } = await import("@/components/qna/GuideAnchorNote");
+  const screen = await linkedWork(context);
+  const root = await render(context, screen("/dashboard/guide/first"));
+  await act(async () => root.render(screen("/dashboard/qna/question", <GuideAnchorNote
+    anchor={{ guidePageId: "next", pageTitle: "다음 장", blockId: "block-2", quote: "인용" }} />)));
+  const link = browser.document.querySelector(".work-tab-screen[data-work-active] a");
+  assert.ok(link instanceof browser.HTMLAnchorElement);
+  await act(async () => link.click());
+  assert.equal(routerReplacements.at(-1), "/dashboard/guide/next#block-2");
+});
+
 test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명시적으로 새 작업을 연다", async (context) => {
   const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
@@ -23,6 +68,7 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   preserveWorkspaceLocation(context);
   const guide = "/dashboard/guide/p1", post = "/community/p1", thread = "/dashboard/qna/q1", next = "/community/p2";
   const actorId = "navigation-policy-admin";
+  const note = "/dashboard/notes/previous", snapshot = note + "/snapshot?fromNote=current";
   let dirty = false, maySave = false;
   const saves: string[] = [];
   const mounts: string[] = [];
@@ -31,13 +77,14 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
     const tabId = useTabLocation()?.tabId;
     const guards = React.useContext(PaneGuards);
     useEffect(() => { mounts.push(pathname); }, [pathname]);
-    useEffect(() => tabId ? guards?.register({ side: tabId, kind: "note", label: "현재 작업 입력", blocked: () => pathname === post && dirty,
+    useEffect(() => tabId ? guards?.register({ side: tabId, kind: "note", label: "현재 작업 입력", blocked: () => (pathname === post || pathname === note) && dirty,
       save: async () => { saves.push(pathname); if (maySave) dirty = false; return maySave; }, mayPreserveDraft: () => true, preserveDraft: async () => { dirty = false; return true; } }) : undefined, [guards, tabId, pathname]);
     return <><h1>{names[pathname]}</h1><input aria-label="작업 내용" /><a href={guide} onClick={(event) => event.preventDefault()}>가이드 링크</a>
       <a href={post} onClick={(event) => event.preventDefault()}>글 링크</a><a href={thread} onClick={(event) => event.preventDefault()}>질문 링크</a><a href={next} onClick={(event) => event.preventDefault()}>둘째 글 링크</a></>;
   }
-  const screen = (pathname: string, readAt: number) => {
-    browser.history.replaceState(null, "", pathname);
+  const screen = (href: string, readAt: number) => {
+    browser.history.replaceState(null, "", href);
+    const pathname = browser.location.pathname;
     return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={pathname}>
       <RouteEntry route={{ kind: "page", actorId, pathname, title: names[pathname] ?? "목록", skeleton: "post", readAt, body: <Body pathname={pathname} /> }} />
     </PaneHost></>;
@@ -118,6 +165,26 @@ test("일반 작업 클릭은 현재 탭을 이동하고 수정키와 +는 명�
   assert.equal(routerPushes.at(-1), "/community");
   await commit("/community", 10);
   assert.equal(count(), 4);
+
+  await commit(snapshot, 11);
+  await commit(note, 12);
+  dirty = true;
+  maySave = false;
+  const replacements = routerReplacements.length;
+  await press("탭 안 뒤로");
+  assert.match(browser.document.querySelector('[role="dialog"]')?.textContent ?? "", /현재 작업 입력/u);
+  await press("취소");
+  await act(async () => { assert.equal(deferPaneNavigation("traverse", () => {}, undefined, snapshot), true); });
+  await press("취소");
+  await act(async () => {
+    browser.history.replaceState(null, "", snapshot);
+    const back = new browser.PopStateEvent("popstate");
+    Object.defineProperty(back, "isTrusted", { value: true });
+    browser.dispatchEvent(back);
+  });
+  assert.equal(browser.location.pathname, note);
+  await press("취소");
+  assert.equal(routerReplacements.length, replacements);
 });
 
 test("분할 비활성 칸의 일반 링크는 그 탭만 교체하고 미지원 수정키는 가로채지 않는다", async (context) => {

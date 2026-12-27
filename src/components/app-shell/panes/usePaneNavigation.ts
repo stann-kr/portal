@@ -153,7 +153,15 @@ export function usePaneNavigation(enabled: boolean, hasMemo: boolean, returnToMe
         return;
       }
       // A native traversal may already have committed. Preserve the memo and offer to return.
-      ask({ intent: "popstate", from: next, run: () => {}, trigger: null }, true, from);
+      ask({
+        intent: "popstate", from: next, run: () => {}, trigger: null,
+        restoreSource: () => {
+          // Navigation API가 없는 브라우저에서 편집기를 교체하기 전에 출발 주소를 복구한다.
+          event.stopImmediatePropagation();
+          window.history.pushState(null, "", from);
+          recordLocation(from);
+        },
+      }, true, from);
     };
     const onUnload = (event: BeforeUnloadEvent) => {
       const dirty = blocked({ intent: "unload" });

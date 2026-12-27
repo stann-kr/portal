@@ -46,6 +46,7 @@ export type PaneLeaveRequest = {
   launch?: boolean;
   workOpen?: "background" | "foreground";
   includeReference?: boolean;
+  restoreSource?: () => void;
 };
 
 type Handler = (request: PaneLeaveRequest) => boolean;
