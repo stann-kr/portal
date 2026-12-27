@@ -101,18 +101,19 @@ export function resolveUnifiedItemsQuery(
   };
 }
 
+/** 시작은 포함, 종료는 배타적이다. 끝이 없는 항목은 시작 시각만 비교한다. */
+export function overlapsItemsWindow(item: UnifiedItem, window: UnifiedItemsWindow): boolean {
+  return item.date <= window.end && (item.date >= window.start ||
+    (item.type === "EVENT" && item.endDate != null && item.endDate > window.start));
+}
+
 export function selectUnifiedItemsWithinQuery(
   items: readonly UnifiedItem[],
   query: ResolvedUnifiedItemsQuery,
 ): UnifiedItem[] {
   const acceptedTypes = new Set<UnifiedItemType>(query.types);
-  const startMs = query.start.getTime();
-  const endMs = query.end.getTime();
   return items
-    .filter((item) => {
-      const itemTime = item.date.getTime();
-      return acceptedTypes.has(item.type) && itemTime >= startMs && itemTime <= endMs;
-    })
+    .filter((item) => acceptedTypes.has(item.type) && overlapsItemsWindow(item, query))
     .sort((left, right) => right.date.getTime() - left.date.getTime())
     .slice(0, query.limit);
 }

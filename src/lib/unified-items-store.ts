@@ -1,5 +1,5 @@
 import type { InferSelectModel } from "drizzle-orm";
-import { and, count, desc, eq, gte, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import {
   assignments,
@@ -103,7 +103,7 @@ async function querySourceRows(
         .from(calendarEvents)
         .where(and(
           owner(calendarEvents.userId),
-          gte(calendarEvents.startTime, query.start),
+          or(gte(calendarEvents.startTime, query.start), gt(calendarEvents.endTime, query.start)),
           lte(calendarEvents.startTime, query.end),
         ))
         .orderBy(desc(calendarEvents.startTime))

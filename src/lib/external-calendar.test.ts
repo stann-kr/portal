@@ -128,6 +128,15 @@ test("호출자가 지정한 bounded window 밖의 외부 일정은 반환하지
     ics: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:inside\r\nDTSTART:20260810T100000Z\r\nDTEND:20260810T110000Z\r\nSUMMARY:Inside\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:outside\r\nDTSTART:20260910T100000Z\r\nDTEND:20260910T110000Z\r\nSUMMARY:Outside\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
   });
   assert.deepEqual(items.map((item) => item.title), ["Inside"]);
+  const moved = await parseExternalCalendarItems({
+    ...seriesInput,
+    window: { start: new Date("2026-08-08T00:00:00Z"), end: new Date("2026-08-08T23:59:59Z") },
+    ics: seriesIcs(
+      "BEGIN:VEVENT\r\nUID:early\r\nDTSTART:20260807T230000Z\r\nDTEND:20260808T010000Z\r\nRRULE:FREQ=WEEKLY;COUNT=2\r\nSUMMARY:Overnight\r\nEND:VEVENT\r\n"
+      + "BEGIN:VEVENT\r\nUID:early\r\nRECURRENCE-ID:20260814T230000Z\r\nDTSTART:20260808T100000Z\r\nDTEND:20260808T110000Z\r\nSUMMARY:Earlier\r\nEND:VEVENT\r\n",
+    ),
+  });
+  assert.deepEqual(moved.map((item) => item.title), ["Overnight", "Earlier"]);
   await assert.rejects(() => parseExternalCalendarItems({
     ics: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n",
     subscriptionId: "invalid-window",
