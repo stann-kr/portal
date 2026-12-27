@@ -70,6 +70,8 @@ export function PushNoticeComposer({
         const result = await sendPushNotice({ body, studentIds: mode === "all" ? null : picked, operationId });
         if (!result.success) {
           setError(result.error);
+          // 고친 내용은 앞 알림과 다른 새 알림이다. 다시 누르면 새 요청으로 보낸다.
+          if (result.alreadySent) operationIdRef.current = null;
           return;
         }
         reset();

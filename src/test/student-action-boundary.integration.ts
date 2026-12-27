@@ -24,7 +24,9 @@ import {
   posts,
   privateNotes,
   profiles,
+  pushSubscriptions,
 } from "@/db/schema";
+import { submissionBasis, taskBasis } from "@/lib/submission-basis";
 import {
   createIsolatedPortalD1,
   type IsolatedPortalD1,
@@ -1040,6 +1042,15 @@ test("채널 수정은 관리자만 이름·설명·순서를 바꾸고 게시�
   await assert.rejects(categoryActions.updateCategory("channel-1", {}, form("학생 변경")), /Admin only/u);
 });
 
+async function seedPushDevices(db: PortalTestDb, profileId: string, names: string[]) {
+  await db.insert(pushSubscriptions).values(names.map((name) => ({
+    id: name, profileId, endpoint: `https://push.example/${name}`, p256dh: "p".repeat(87), auth: "a".repeat(22),
+  })));
+}
+
+const pushDevices = async (db: PortalTestDb) =>
+  (await db.select({ endpoint: pushSubscriptions.endpoint }).from(pushSubscriptions)).map((row) => row.endpoint);
+
 test("비밀번호 변경은 현재 비밀번호를 확인하고 새 hash로 현재 기기만 다시 로그인시킨다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("student-1", "student"));
   const originalHash = await bcrypt.hash("first-password", 4);
@@ -1054,6 +1065,7 @@ test("비밀번호 변경은 현재 비밀번호를 확인하고 새 hash로 현
     return data;
   };
   const storedHash = async () => (await db.select({ hash: profiles.passwordHash }).from(profiles))[0].hash;
+  await seedPushDevices(db, "student-1", ["this", "lost"]);
 
   assert.equal((await passwordActions.changeOwnPassword({}, form("wrong-password", "second-password"))).field, "currentPassword");
   assert.equal((await passwordActions.changeOwnPassword({}, form("first-password", "short"))).field, "newPassword");
@@ -1062,7 +1074,11 @@ test("비밀번호 변경은 현재 비밀번호를 확인하고 새 hash로 현
   assert.equal(await storedHash(), originalHash, "거부한 요청은 hash를 바꾸지 않는다");
   assert.equal(signInCalls.length, 0);
 
-  assert.deepEqual(await passwordActions.changeOwnPassword({}, form("first-password", "second-password")), { success: true });
+  assert.equal((await pushDevices(db)).length, 2, "거부한 요청은 알림 구독을 끊지 않는다");
+  const fromThisDevice = form("first-password", "second-password");
+  fromThisDevice.set("pushEndpoint", "https://push.example/this");
+  assert.deepEqual(await passwordActions.changeOwnPassword({}, fromThisDevice), { success: true });
+  assert.deepEqual(await pushDevices(db), ["https://push.example/this"], "비밀번호를 바꾼 기기의 알림만 남는다");
   const nextHash = await storedHash();
   assert.ok(nextHash && await bcrypt.compare("second-password", nextHash));
   assert.notEqual(credentialFingerprint(nextHash), credentialFingerprint(originalHash), "다른 기기의 이전 session 지문이 맞지 않게 된다");
@@ -1093,7 +1109,10 @@ test("관리자 임시 비밀번호 발급은 학생만 대상으로 기존 로�
 
   activeSession = createSession("admin-1", "admin");
   assert.equal((await studentActions.getStudentAccountState("student-1")).kind, "active");
+  await seedPushDevices(db, "student-1", ["phone"]);
+  await seedPushDevices(db, "admin-1", ["admin"]);
   const temporaryPassword = await studentActions.resetStudentPassword("student-1");
+  assert.deepEqual(await pushDevices(db), ["https://push.example/admin"], "초기화한 학생의 모든 기기 알림만 끊는다");
   const temporaryHash = await storedHash("student-1");
   assert.ok(isTemporaryPasswordHash(temporaryHash));
   assert.equal(temporaryHash?.includes(temporaryPassword), false, "원문은 저장하지 않는다");
@@ -1165,6 +1184,7 @@ test("로그인 시도 한도 초과는 입력한 이메일을 유지하고 다�
   assert.deepEqual(await loginWithCredentials({}, data), {
     error: "시도가 너무 많습니다. 1분 뒤 다시 시도해 주세요.",
     email: "student-1@example.com",
+    remember: false,
   });
 });
 
@@ -1792,6 +1812,14 @@ test("믹스셋 분석 과제는 MIX와 분석 표시로 저장하고, 학생은
   activeSession = createSession("student-1", "student");
   assert.match((await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ mediaUrl: link, analysis: analysis([]) }))).error ?? "", /피드백이 등록된/u);
 
+  // 과제를 지워 자유 제출로 남은 분석은 분석 형식 그대로 고치고, 링크만 바꾸는 자유 제출 수정은 받지 않는다.
+  await db.insert(assignments).values({ id: "unlinked-analysis", studentId: "student-1", mediaUrl: link, analysisJson: row!.analysisJson });
+  assert.equal((await assignmentTaskActions.getMyUnlinkedAnalysis("unlinked-analysis"))?.submission?.analysisJson, row!.analysisJson);
+  assert.equal(await assignmentTaskActions.getMyUnlinkedAnalysis(submitted.id!), null);
+  assert.ok((await assignmentActions.updateMyFreeSubmission("unlinked-analysis", {}, taskForm({ mediaUrl: "https://soundcloud.com/dj/x" }))).error);
+  assert.equal((await assignmentTaskActions.updateMyTaskSubmission("unlinked-analysis", {}, taskForm({ mediaUrl: link, analysis: analysis([{ at: "1:00", memo: "고침" }]) }))).success, true);
+  assert.match((await db.select().from(assignments).where(eq(assignments.id, "unlinked-analysis")))[0]?.analysisJson ?? "", /고침/u);
+
   // 읽은 뒤 관리자가 분석 양식을 끄면(MIX 링크 과제) 분석 제출을 저장하지 않는다.
   await db.insert(assignmentTasks).values({ id: "race-analysis", studentId: "student-1", title: "분석", submissionFormat: "MIX", analysisForm: true });
   setBeforeWrite(async () => {
@@ -2227,6 +2255,61 @@ test("학생 제출·수정은 읽은 뒤 관리자가 형식을 바꾸면 저�
   const editRace = await assignmentTaskActions.updateMyTaskSubmission(submitted.id!, {}, taskForm({ mediaUrl: "https://soundcloud.com/dj/fixed" }));
   assert.match(editRace.error ?? "", /과제가 바뀌었습니다/u);
   assert.equal((await db.select().from(assignments).where(eq(assignments.id, submitted.id!)))[0]?.mediaUrl, link);
+});
+
+test("과제를 연 뒤 제출 형식이 바뀌면 옛 화면의 제출을 받지 않아 쓴 글이 빠진 채 저장되지 않는다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  await seedProfile(db, "admin-1", "admin");
+  await seedProfile(db, "student-1");
+  await db.insert(assignmentTasks).values({ id: "opened-task", studentId: "student-1", title: "믹스셋과 글", submissionFormat: "BOTH" });
+  const opened = taskBasis((await assignmentTaskActions.getMyAssignmentTask("opened-task"))!);
+  activeSession = createSession("admin-1", "admin");
+  assert.equal((await assignmentTaskActions.updateAssignmentTask("student-1", "opened-task", {}, taskForm({ title: "믹스셋", submissionFormat: "MIX", version: "1" }))).success, true);
+  activeSession = createSession("student-1", "student");
+  const written = { mediaUrl: "https://youtu.be/aqz-KE-bpKQ", text: "길게 쓴 글" };
+  assert.equal((await assignmentTaskActions.submitAssignmentTask("opened-task", {}, taskForm({ ...written, taskBasis: opened }))).changed, true);
+  assert.equal((await db.select().from(assignments)).length, 0);
+  const reopened = taskBasis((await assignmentTaskActions.getMyAssignmentTask("opened-task"))!);
+  assert.equal((await assignmentTaskActions.submitAssignmentTask("opened-task", {}, taskForm({ ...written, taskBasis: reopened }))).success, true);
+});
+
+test("제출을 연 뒤 내용이 바뀌면 학생의 다른 기기 수정과 관리자의 피드백·확인함을 받지 않는다", { concurrency: false }, async (context) => {
+  const { db, setBeforeWrite } = await setupRacingDatabase(context, createSession("student-1", "student"), "feedbacks");
+  await seedProfile(db, "admin-1", "admin");
+  await seedProfile(db, "student-1");
+  await db.insert(assignmentTasks).values({ id: "text-task", studentId: "student-1", title: "글", submissionFormat: "TEXT" });
+  const link = "https://youtu.be/aqz-KE-bpKQ";
+  const first = { mediaUrl: link, textHtml: "<p>처음 글</p>", analysisJson: null };
+  await db.insert(assignments).values([
+    { id: "free", studentId: "student-1", ...first },
+    { id: "task-sub", studentId: "student-1", taskId: "text-task", textHtml: "<p>처음 글</p>" },
+  ]);
+  const read = async (id: string) => (await db.select().from(assignments).where(eq(assignments.id, id)))[0]!;
+  const opened = { free: submissionBasis(await read("free")), "task-sub": submissionBasis(await read("task-sub")) };
+  const save = (id: keyof typeof opened, text: string, mediaUrl = link) => {
+    const data = taskForm({ mediaUrl, text, submissionBasis: opened[id] });
+    return id === "free" ? assignmentActions.updateMyFreeSubmission(id, {}, data) : assignmentTaskActions.updateMyTaskSubmission(id, {}, data);
+  };
+  for (const id of ["free", "task-sub"] as const) {
+    assert.equal((await save(id, "기기 A의 글")).success, true);
+    assert.equal((await save(id, "기기 A의 글")).success, true, "응답을 못 받은 같은 저장은 성공이다");
+    assert.equal((await save(id, "처음 글", "https://soundcloud.com/dj/b")).changed, true);
+    assert.equal((await read(id)).textHtml, "<p>기기 A의 글</p>");
+  }
+
+  activeSession = createSession("admin-1", "admin");
+  const feedback = (basis: string) => feedbackActions.createFeedback("free", {}, taskForm({ operationId: crypto.randomUUID(), timeMarker: "01:30", content: "처음 믹스의 1분 30초", submissionBasis: basis }));
+  assert.equal((await feedback(opened.free)).changed, true);
+  assert.equal((await assignmentReviewActions.setAssignmentReviewed("free", true, opened.free)).success, false);
+  // 확인한 뒤 쓰기 직전에 학생이 고쳐도 새 제출에 붙지 않는다.
+  setBeforeWrite(async () => { await db.update(assignments).set({ mediaUrl: "https://soundcloud.com/dj/c" }).where(eq(assignments.id, "free")); });
+  assert.equal((await feedback(submissionBasis(await read("free")))).changed, true);
+  assert.equal((await db.select().from(feedbacks)).length, 0);
+  assert.equal((await read("free")).reviewedAt, null);
+
+  const pending = (await assignmentActions.getPendingFeedbackAssignments()).find((row) => row.id === "free")!;
+  assert.equal((await assignmentReviewActions.setAssignmentReviewed("free", true, pending.submissionBasis)).success, true);
+  assert.equal((await feedback(submissionBasis(await read("free")))).success, true);
 });
 
 test("같은 operationId 재전송은 정규화한 생성 내용이 모두 같을 때만 성공한다", { concurrency: false }, async (context) => {

@@ -367,7 +367,10 @@ test("디깅한 날 확인: 관리자만 하고, 확인한 날은 처리할 일�
   assert.deepEqual(await feedbackActions.ackAllDiggingDays(), { success: true, days: [] }, "기다리는 날이 없으면 아무것도 바꾸지 않는다");
   assert.deepEqual(await feedbackActions.unackDiggingDays(all.success ? all.days : []), { success: true });
   assert.deepEqual(await waitingKeys(), ["student-1:2026-11-21", "student-1:2026-11-23"]);
-  assert.equal((await feedbackActions.unackDiggingDays(Array.from({ length: 501 }, () => ({ studentId: "student-1", dugOn: "2026-11-21" })))).success, false);
+  // 모두 확인이 한 번에 표시하는 만큼은 되돌릴 수 있고, 그보다 많으면 거절한다.
+  const many = (length: number) => Array.from({ length }, () => ({ studentId: "student-1", dugOn: "2026-11-21" }));
+  assert.equal((await feedbackActions.unackDiggingDays(many(waiting.DIGGING_ACK_BATCH_LIMIT))).success, true);
+  assert.equal((await feedbackActions.unackDiggingDays(many(waiting.DIGGING_ACK_BATCH_LIMIT + 1))).success, false);
 });
 
 test("댓글은 작성자 본인만 고치고, 고치기 시작할 때 본 내용과 같을 때만 바꾸며 고친 시각을 남긴다", async (context) => {

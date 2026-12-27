@@ -31,6 +31,7 @@ import {
   parseSurveyOptions,
   summarizeSurvey,
   surveyStructureSignature,
+  SURVEY_QUESTIONS_CHANGED_ERROR,
   type SurveyAnswerValue,
   type SurveyInput,
   type SurveyQuestion,
@@ -87,6 +88,9 @@ export type StudentSurvey = {
   answers: Record<string, SurveyAnswerValue> | null;
   submittedAt: Date | null;
 };
+
+const SURVEY_ALREADY_CREATED_ERROR =
+  "앞서 누른 저장으로 설문이 이미 만들어졌고, 지금 내용은 그때와 다릅니다. 쓴 내용은 이 화면에 남아 있습니다. 설문 목록에서 만들어진 설문을 열어 고쳐 주세요.";
 
 const seconds = (value: number) => Math.floor(value / 1000);
 
@@ -172,9 +176,18 @@ export async function createSurvey(input: {
   if (!closesAt.ok) return { success: false, error: closesAt.error };
 
   const db = createDb();
-  const existing = async () => (await db.select({ id: surveys.id }).from(surveys).where(eq(surveys.requestId, requestId)).limit(1))[0];
-  const already = await existing();
-  if (already) return { success: true, surveyId: already.id };
+  // 같은 요청이 먼저 저장했으면 그 설문을 돌려준다. 그 뒤 화면에서 고쳐 다시 보낸 내용이면 성공으로 보지 않는다(초안을 지우지 않게).
+  const savedByRequest = async (): Promise<ActionResult<{ surveyId: string }> | null> => {
+    const [saved] = await db.select().from(surveys).where(eq(surveys.requestId, requestId)).limit(1);
+    if (!saved) return null;
+    const same = saved.title === parsed.value.title
+      && saved.description === parsed.value.description
+      && (saved.closesAt?.getTime() ?? null) === (closesAt.value?.getTime() ?? null)
+      && surveyStructureSignature(await loadQuestions(saved.id)) === surveyStructureSignature(parsed.value.questions);
+    return same ? { success: true, surveyId: saved.id } : { success: false, error: SURVEY_ALREADY_CREATED_ERROR };
+  };
+  const already = await savedByRequest();
+  if (already) return already;
   const surveyId = createSecureUuid();
   try {
     await executeDocumentStatementsAtomically(createDbContext(), [
@@ -189,9 +202,8 @@ export async function createSurvey(input: {
       ...questionInsertStatements(surveyId, parsed.value.questions),
     ]);
   } catch {
-    // 같은 요청이 먼저 저장했으면 그 설문을 돌려준다.
-    const raced = await existing();
-    if (raced) return { success: true, surveyId: raced.id };
+    const raced = await savedByRequest();
+    if (raced) return raced;
     return { success: false, error: "설문을 저장하지 못했습니다. 다시 시도해 주세요." };
   }
   revalidateSurveys();
@@ -313,7 +325,14 @@ export async function deleteSurvey(input: { surveyId: unknown; version: unknown 
   const survey = await findSurvey(input?.surveyId);
   if (!survey) return { success: true };
   if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
-  await createDb().delete(surveys).where(and(eq(surveys.id, survey.id), eq(surveys.version, survey.version)));
+  const deleted = await createDb()
+    .delete(surveys)
+    .where(and(eq(surveys.id, survey.id), eq(surveys.version, survey.version)))
+    .returning({ id: surveys.id });
+  // 확인한 뒤 다른 곳에서 먼저 고쳤으면 지우지 않는다. 이미 지워졌으면 성공으로 본다.
+  if (deleted.length === 0 && (await findSurvey(survey.id))) {
+    return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
+  }
   revalidateSurveys();
   return { success: true };
 }
@@ -466,13 +485,14 @@ export async function submitSurveyResponse(input: { surveyId: unknown; answers: 
   const responseOf = "(SELECT id FROM survey_responses WHERE survey_id = ? AND student_id = ?)";
   const statements: DocumentAtomicStatement[] = [
     {
-      // 응답 받는 중일 때만 응답 줄을 만들거나 고친 시각을 바꾼다. 아니면 아래 sentinel이 전체를 되돌린다.
+      // 응답 받는 중이고 답을 검사한 그 설문(version)일 때만 응답 줄을 만들거나 고친 시각을 바꾼다.
+      // 아니면 아래 sentinel이 전체를 되돌린다(질문이 바뀐 사이 답 없는 응답만 남지 않게).
       query: `INSERT INTO survey_responses (id, survey_id, student_id, submitted_at, updated_at)
         SELECT ?, ?, ?, ?, ? WHERE EXISTS (
-          SELECT 1 FROM surveys WHERE id = ? AND status = 'OPEN' AND (closes_at IS NULL OR closes_at > ?)
+          SELECT 1 FROM surveys WHERE id = ? AND version = ? AND status = 'OPEN' AND (closes_at IS NULL OR closes_at > ?)
         )
         ON CONFLICT (survey_id, student_id) DO UPDATE SET updated_at = excluded.updated_at`,
-      params: [createSecureUuid(), survey.id, studentId, seconds(now), seconds(now), survey.id, seconds(now)],
+      params: [createSecureUuid(), survey.id, studentId, seconds(now), seconds(now), survey.id, survey.version, seconds(now)],
     },
     DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
     { query: `DELETE FROM survey_answers WHERE response_id = ${responseOf}`, params: [survey.id, studentId] },
@@ -487,7 +507,9 @@ export async function submitSurveyResponse(input: { surveyId: unknown; answers: 
   } catch {
     const latest = await findSurvey(survey.id);
     if (!latest || !isSurveyAccepting(latest.status, latest.closesAt, Date.now())) return { success: false, error: "마감된 설문입니다." };
-    return { success: false, error: "응답을 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요." };
+    const latestIds = new Set((await loadQuestions(survey.id)).map((question) => question.id));
+    if (questions.some((question) => !latestIds.has(question.id))) return { success: false, error: SURVEY_QUESTIONS_CHANGED_ERROR };
+    return { success: false, error: "응답을 저장하지 못했습니다. 다시 시도해 주세요." };
   }
   revalidateSurveys(survey.id);
   // 관리자 목록·결과의 응답 수가 바뀐다. 학생 본인에게는 응답함 표시가 바뀐다.

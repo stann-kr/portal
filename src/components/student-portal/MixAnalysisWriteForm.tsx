@@ -28,6 +28,8 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { useAccountDraftSync } from "@/lib/hooks/useAccountDraftSync";
 import { AccountDraftNotice, draftPreviewText } from "@/components/student-portal/AccountDraftNotice";
+import { useSeenBasis } from "@/lib/hooks/useSeenBasis";
+import { SUBMISSION_BASIS_FIELD, submissionBasis, TASK_BASIS_FIELD, taskBasis } from "@/lib/submission-basis";
 import { useStaleDraftDrop } from "@/lib/hooks/useStaleDraftDrop";
 import {
   MIX_ANALYSIS_MEMO_MAX_LENGTH,
@@ -87,12 +89,15 @@ export function MixAnalysisWriteForm({
   actorId,
   dueLabel,
   backHref,
+  draftKey = `analysis:${task.id}`,
 }: {
   task: AssignmentTaskItem;
   actorId: string;
   dueLabel: string;
   /** 과제 목록. 닫기와 제출 뒤 상세 화면의 돌아가기가 여기로 간다. */
   backHref: string;
+  /** 초안 key. 과제가 지워져 자유 제출로 남은 분석은 자유 제출 key를 쓴다. */
+  draftKey?: string;
 }) {
   const router = useProgressRouter();
   const submission = task.submission;
@@ -132,7 +137,6 @@ export function MixAnalysisWriteForm({
       },
     });
   };
-  const draftKey = `analysis:${task.id}`;
   const savedAt = submission ? submission.updatedAt ?? submission.submittedAt : null;
   const draft = useFormDraft<WriteDraft>(
     createDocumentDraftKey("assignment-feedback", actorId, draftKey),
@@ -172,7 +176,10 @@ export function MixAnalysisWriteForm({
       data.mediaUrl,
     ),
   });
+  // 고치기 form은 연 순간의 분석을 계속 보이므로, 아직 고치지 않았어도 기준값을 뒤에서 새로 읽은 제출로 옮기지 않는다.
+  const seen = useSeenBasis(submission ? submissionBasis(submission) : taskBasis(task), editing || JSON.stringify(currentDraft) !== JSON.stringify(initial));
   const [state, action, isPending] = useActionState<AssignmentTaskActionState, FormData>(async (previous, data) => {
+    if (seen.basis) data.set(editing ? SUBMISSION_BASIS_FIELD : TASK_BASIS_FIELD, seen.basis);
     let result: AssignmentTaskActionState;
     try {
       result = editing
@@ -189,6 +196,7 @@ export function MixAnalysisWriteForm({
       router.replace(`/dashboard/student/assignments/${encodeURIComponent(result.id)}?returnTo=${encodeURIComponent(backHref)}`);
       router.refresh();
     }
+    if (result.changed) seen.followLatest();
     // 제출이 안 됐으면 다시 계정에 맞춘다.
     if (!result.success) account.pause(false);
     return result;

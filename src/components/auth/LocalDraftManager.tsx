@@ -22,6 +22,7 @@ import {
   readLocalDocumentDrafts,
 } from "@/lib/local-draft-continuity-client";
 import type { DocumentDraftKind } from "@/lib/form-draft";
+import { surveyDraftForm } from "@/lib/legacy-draft-content";
 import type { LocalDocumentDraftSummary } from "@/lib/local-document-drafts";
 import { formatKst, formatKstShortDate } from "@/lib/kst-format";
 
@@ -37,7 +38,18 @@ export const DRAFT_KIND_LABELS: Readonly<Record<DocumentDraftKind, string>> = {
   "instructor-memo": "수업 메모",
 };
 
+/** 설문은 커뮤니티 글과 같은 종류로 보관되므로 이름을 따로 붙인다. */
+function draftKindLabel(draft: LocalDocumentDraftSummary): string {
+  const survey = surveyDraftForm(draft);
+  if (survey) return survey === "response" ? "설문 응답" : "설문";
+  return DRAFT_KIND_LABELS[draft.kind];
+}
+
 function createDraftContextLabel(draft: LocalDocumentDraftSummary): string {
+  if (surveyDraftForm(draft)) {
+    const surveyId = draft.contextId.slice(draft.contextId.indexOf(":") + 1);
+    return surveyId === "new" ? "새 설문" : `설문 ${surveyId.slice(0, 8)}…`;
+  }
   if (draft.contextId === "new" || draft.contextId.startsWith("new:")) {
     return "새 문서";
   }
@@ -227,7 +239,7 @@ export function LocalDraftManager({
             <ul className="rows-alt flex flex-col" aria-label="로컬 초안 목록">
               {drafts.map((draft) => {
                 const confirming = confirmSourceKey === draft.sourceKey;
-                const kindLabel = DRAFT_KIND_LABELS[draft.kind];
+                const kindLabel = draftKindLabel(draft);
                 const title = draft.preview.title ?? draft.preview.body ?? "내용 미리보기를 만들 수 없는 초안";
                 return (
                   <li

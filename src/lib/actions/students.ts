@@ -53,6 +53,7 @@ import {
   executeDocumentStatementsAtomically,
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
+import { disconnectOtherPushDevicesStatement } from "@/lib/push/store";
 import { fetchExternalItemsForUser } from "@/lib/external-items";
 import type { StudentHubEntry } from "@/lib/student-hub";
 import { deletePristineStudentAtomically } from "@/lib/account-privacy-atomic";
@@ -187,18 +188,26 @@ export async function reissueStudentInvite(studentId: string): Promise<ReissuedI
  * hash만 저장한다. 저장 hash가 바뀌어 학생의 기존 로그인은 모두 만료되고, 임시 비밀번호로
  * 로그인한 session은 학생이 새 비밀번호를 정하기 전까지 포탈 기능을 쓸 수 없다.
  * 관리자가 학생 계정으로 조용히 활동하지 못하게 하는 경계다.
+ * 기존 로그인과 함께 모든 기기의 푸시 구독도 끊는다(학생이 다시 로그인하면 그 기기가 다시 등록된다).
  */
 export async function resetStudentPassword(studentId: string): Promise<string> {
   const student = await requireStudentTarget(studentId);
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = temporaryPasswordHash(await bcrypt.hash(temporaryPassword, 10));
 
-  const updated = await createDb()
-    .update(profiles)
-    .set({ passwordHash })
-    .where(and(eq(profiles.id, student.id), eq(profiles.role, "student")))
-    .returning({ id: profiles.id });
-  if (updated.length === 0) throw new Error("Student not found");
+  try {
+    await executeDocumentStatementsAtomically(createDbContext(), [
+      {
+        query: "UPDATE profiles SET password_hash = ? WHERE id = ? AND role = 'student'",
+        params: [passwordHash, student.id],
+      },
+      DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+      disconnectOtherPushDevicesStatement(student.id, null),
+    ]);
+  } catch (error) {
+    if (String((error as Error)?.message ?? error).includes("DOCUMENT_BATCH_ABORT")) throw new Error("Student not found");
+    throw error;
+  }
   return temporaryPassword;
 }
 
