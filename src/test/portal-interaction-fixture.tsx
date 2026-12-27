@@ -267,6 +267,7 @@ mock.module("@/lib/actions/calendarSync", { namedExports: {
   syncCalendarMappingNow: async () => ({ success: "동기화를 마쳤습니다." }),
 } });
 mock.module("@/lib/actions/unifiedItems", { namedExports: {
+  getMyCalendarPage: (...args: Parameters<typeof portalMocks.myCalendarPage>) => portalMocks.myCalendarPage(...args),
   getUnifiedItemsForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendar>) => portalMocks.loadStudentCalendar(...args),
   getUnifiedItemsForAllStudents: (...args: Parameters<typeof portalMocks.loadAllStudentsCalendar>) => portalMocks.loadAllStudentsCalendar(...args),
   getUnifiedItemsWindowForStudent: (...args: Parameters<typeof portalMocks.loadStudentCalendarWindow>) => portalMocks.loadStudentCalendarWindow(...args),
@@ -375,6 +376,7 @@ export const portalMocks: {
   guideAccessActions: typeof guideAccessDefaults;
   connectCalendar: typeof import("@/lib/actions/externalCalendars").connectExternalCalendar;
   saveInstructorMemoMock: SaveInstructorMemoAction;
+  myCalendarPage: typeof import("@/lib/actions/unifiedItems").getMyCalendarPage;
   loadStudentCalendar: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsForStudent;
   loadStudentCalendarWindow: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsWindowForStudent;
   loadAllStudentsCalendar: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsForAllStudents;
@@ -439,6 +441,7 @@ export const portalMocks: {
     ok: true,
     memo: { memoId: "memo-1", contentHtml: input.contentHtml, version: input.baseVersion + 1, updatedAt: new Date() },
   }),
+  myCalendarPage: async () => ({ items: [], truncated: false }),
   loadStudentCalendar: async () => [],
   loadStudentCalendarWindow: async () => ({
     items: [], start: "2025-11-14T00:00:00.000Z", end: "2027-11-14T23:59:59.999Z", truncated: true,

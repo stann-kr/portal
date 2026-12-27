@@ -110,12 +110,22 @@ export function overlapsItemsWindow(item: UnifiedItem, window: UnifiedItemsWindo
 export function selectUnifiedItemsWithinQuery(
   items: readonly UnifiedItem[],
   query: ResolvedUnifiedItemsQuery,
+  options: { offset?: number; nearest?: Date } = {},
 ): UnifiedItem[] {
   const acceptedTypes = new Set<UnifiedItemType>(query.types);
-  return items
+  const offset = options.offset ?? 0;
+  const nearest = options.nearest;
+  const selected = items
     .filter((item) => acceptedTypes.has(item.type) && overlapsItemsWindow(item, query))
-    .sort((left, right) => right.date.getTime() - left.date.getTime())
-    .slice(0, query.limit);
+    .sort((left, right) => {
+      if (nearest) {
+        const distance = Math.abs(+left.date - +nearest) - Math.abs(+right.date - +nearest);
+        if (distance) return distance;
+      }
+      return +right.date - +left.date || left.id.localeCompare(right.id);
+    })
+    .slice(offset, offset + query.limit);
+  return nearest ? selected.sort((a, b) => +b.date - +a.date) : selected;
 }
 
 // ── 관리자 일정 "전체 학생" ─────────────────────────

@@ -15,8 +15,10 @@ import {
   resolveUnifiedItemsQuery,
   type UnifiedItemsQueryInput,
 } from "@/lib/unified-items-query";
-import { queryInternalUnifiedItems, queryInternalUnifiedItemsForStudents } from "@/lib/unified-items-store";
-import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
+import { queryInternalUnifiedItems, queryInternalUnifiedItemsForStudents, queryStudentCalendarPage, queryUpcomingLessons } from "@/lib/unified-items-store";
+import { toKstDateInputValue } from "@/lib/date-input";
+import { parseCalendarDateParam } from "@/lib/portal-location";
+import { upsertUnifiedItems, type UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 
 async function fetchInternalItemsForUser(
   userId: string,
@@ -124,4 +126,41 @@ export async function getUnifiedItemsForAllStudents(
     ? { items: [], truncated: false }
     : await queryInternalUnifiedItemsForStudents(db, students.map((student) => student.id), query);
   return { items, start: query.start.toISOString(), end: query.end.toISOString(), truncated };
+}
+
+/** 첫 화면은 기존 기간을 유지하고 잘렸을 때 오늘과 다음 레슨, 딥링크로 연 날을 별도로 읽는다. */
+export async function getMyInitialCalendar(date: string | null): Promise<UnifiedItemsWindow> {
+  const userId = (await requireAuth()).user.id!;
+  const db = createDb();
+  const query = resolveUnifiedItemsQuery(undefined);
+  const initial = await queryInternalUnifiedItemsForStudents(db, [userId], query);
+  let items = initial.items;
+  const day = (key: string) => ({
+    ...query, start: new Date(`${key}T00:00:00+09:00`), end: new Date(`${key}T23:59:59.999+09:00`),
+  });
+  const today = day(toKstDateInputValue());
+  if (initial.truncated) {
+    const [agenda, next] = await Promise.all([
+      queryInternalUnifiedItems(db, userId, today),
+      queryUpcomingLessons(db, userId, { ...query, start: new Date(+today.end + 1) }),
+    ]);
+    items = upsertUnifiedItems(upsertUnifiedItems(items, agenda), next);
+  }
+  if (date && parseCalendarDateParam(date)) {
+    const target = day(date);
+    if ((initial.truncated && +target.start !== +today.start) || target.start < query.start || target.end > query.end) {
+      items = upsertUnifiedItems(items, await queryInternalUnifiedItems(db, userId, target));
+    }
+  }
+  return { items, truncated: initial.truncated, start: query.start.toISOString(), end: query.end.toISOString() };
+}
+
+/** 학생 본인의 보이는 달·주에 한정한다. 페이지마다 별도로 소유자를 확인한다. */
+export async function getMyCalendarPage(start: string, end: string, page: number) {
+  const userId = (await requireAuth()).user.id!;
+  const query = resolveUnifiedItemsQuery({ start, end });
+  if (+query.end - +query.start > 62 * 86_400_000 || !Number.isSafeInteger(page) || page < 0 || page > 100) {
+    throw new RangeError("일정 조회 범위를 확인해 주세요.");
+  }
+  return queryStudentCalendarPage(createDb(), userId, query, page);
 }

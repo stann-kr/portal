@@ -534,12 +534,20 @@ test("월의 점 달력에서 고른 날짜와 항목은 주·일별을 거쳐�
     space: { studentId: "student", label: "학생" },
     source: { kind: "PORTAL", entity: "CALENDAR_EVENT", label: "포탈" },
   };
+  const previousPage = portalMocks.myCalendarPage;
+  const pages: number[] = [];
+  portalMocks.myCalendarPage = async (start, end, page) => {
+    pages.push(page);
+    return { items: page && new Date(start) <= event.date && event.date <= new Date(end) ? [event] : [], truncated: !page };
+  };
+  context.after(() => { portalMocks.myCalendarPage = previousPage; });
   await render(context, <StudentPortalClient
     initialLocation={resolvePortalLocation("student", { section: "workspace", view: "calendar" })}
     deepLink={{ initialOpenTaskId: null, calendarDate: "2024-02-01", calendarItemKey: null }}
     announcements={[]} unifiedItems={[event]} curriculumModules={[]} assignments={[]}
     studentId="student" displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={new Date()}
   />);
+  assert.ok(pages.includes(1), "기본 기간 밖에 있는 달의 다음 쪽도 이어 읽는다");
   const chosen = "2월 13일, 항목 1개";
   await press(chosen);
   // 아래 일정 구역은 제목(h2)의 useId로 이름을 갖는다.

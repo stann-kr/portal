@@ -34,7 +34,7 @@ export function mergeSeriesIcs(parts: string[]): string {
  */
 export async function loadRemoteSeriesItems(
   db: DrizzleDb,
-  input: { studentId: string; spaceLabel: string; window: { start: Date; end: Date } },
+  input: { studentId: string; spaceLabel: string; window: SeriesWindow; onSeriesError?: () => void },
 ): Promise<UnifiedItem[]> {
   return expandSeries(await readSeries(db, or(
     eq(calendarMappings.studentId, input.studentId),
@@ -65,7 +65,7 @@ type SeriesWindow = { start: Date; end: Date };
 
 async function expandSeries(
   rows: SeriesRows,
-  input: { studentId: string; spaceLabel: string; window: SeriesWindow },
+  input: { studentId: string; spaceLabel: string; window: SeriesWindow; onSeriesError?: () => void },
 ): Promise<UnifiedItem[]> {
   const groups = new Map<string, { mappingId: string; provider: (typeof rows)[number]["provider"]; parts: string[] }>();
   for (const row of rows) {
@@ -91,6 +91,7 @@ async function expandSeries(
       }
     } catch {
       // 원격 사본 하나가 망가져도 다른 일정 표시는 막지 않는다.
+      input.onSeriesError?.();
     }
   }
   return items.sort((left, right) => left.date.getTime() - right.date.getTime());

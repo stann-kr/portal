@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { DrizzleDb } from "@/db/client";
 import * as schema from "@/db/schema";
 import { resolveUnifiedItemsQuery } from "./unified-items-query";
-import { queryInternalUnifiedItems } from "./unified-items-store";
+import { queryInternalUnifiedItems, queryStudentCalendarPage } from "./unified-items-store";
 
 test("통합 일정 store는 source query와 최종 결과 모두에 기간·개수 상한을 적용한다", async (context) => {
   const selectStatements: string[] = [];
@@ -80,6 +80,15 @@ test("통합 일정 store는 source query와 최종 결과 모두에 기간·개
   assert.ok(items.every((entry) => entry.date >= query.start && entry.date <= query.end));
   assert.ok(!items.some((entry) => entry.id === "outside"));
   assert.equal(selectStatements.length, 3, "학생 수·이력 크기와 무관하게 profile/event/lesson만 조회해야 한다");
+  const db = drizzle(sqlite, { schema }) as unknown as DrizzleDb;
+  for (let i = 0; i < 121; i++) insertEvent.run(`same-${i}`, "같은 시각", 1_775_000_000);
+  const keys = new Set<string>();
+  for (let page = 0; page < 6; page++) {
+    const result = await queryStudentCalendarPage(db, "student-1", { ...query, limit: 300 }, page);
+    for (const entry of result.items) keys.add(entry.id);
+    if (!result.truncated) break;
+  }
+  assert.equal(keys.size, 211);
 });
 
 test("과제 피드백 개수는 학생·기간 범위를 유지하고 과제 수 이내의 행으로 조회한다", async (context) => {

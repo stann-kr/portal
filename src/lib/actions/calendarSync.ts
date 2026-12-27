@@ -105,6 +105,8 @@ export type RemoteCalendarOption = { id: string; name: string; readOnly: boolean
 export type CalendarSyncFormState = { error?: string; success?: string };
 
 export type SyncedExternalItems = {
+  truncated: boolean;
+  failed: boolean;
   /** 읽기 전용 외부 항목(iCal 구독 + 원격 반복 일정). */
   items: UnifiedItem[];
   /** 동기화가 포탈 레슨·일정을 만들거나 바꾸거나 지웠다. 화면은 내부 항목을 다시 불러온다. */
@@ -638,24 +640,34 @@ async function resolveCalendarTarget(studentId: string | undefined): Promise<str
 export async function syncAndGetExternalItems(input: {
   studentId?: string;
   query?: UnifiedItemsQueryInput;
+  /** 보이는 기간의 사본을 이어 읽을 때는 원격 동기화를 다시 시작하지 않는다. */
+  page?: number;
 }): Promise<SyncedExternalItems> {
   const targetId = await resolveCalendarTarget(input?.studentId);
   const query = resolveUnifiedItemsQuery(input?.query);
   const ctx = createDbContext();
 
+  const page = input?.page ?? 0;
+  if (!Number.isSafeInteger(page) || page < 0 || page > 100) throw new RangeError("일정 조회 범위를 확인해 주세요.");
   let localChanged = false;
-  try {
-    ({ localChanged } = await syncStudentCalendarMappings(ctx, targetId, {
-      deadline: Date.now() + CALENDAR_SYNC_READ_BUDGET_MS,
-    }));
-  } catch {
-    // 원격 실패는 화면 표시를 막지 않는다.
+  if (input?.page === undefined) {
+    try {
+      ({ localChanged } = await syncStudentCalendarMappings(ctx, targetId, {
+        deadline: Date.now() + CALENDAR_SYNC_READ_BUDGET_MS,
+      }));
+    } catch {
+      // 원격 동기화 실패에도 이미 저장한 반복 사본은 보여 준다.
+    }
+    await scheduleEnsureStudentGoogleChannels(targetId, ctx).catch(() => undefined);
   }
-  // 변경 알림 channel이 없거나 곧 만료되면 응답 뒤 갱신한다(best-effort, 매핑 last_error를 바꾸지 않음).
-  await scheduleEnsureStudentGoogleChannels(targetId, ctx).catch(() => undefined);
-
+  const options = { offset: page * query.limit, nearest: input?.query?.start ? undefined : new Date() };
+  let failed = false;
+  const unavailable = (): UnifiedItem[] => {
+    failed = true;
+    return [];
+  };
   const [subscriptionItems, seriesItems] = await Promise.all([
-    fetchExternalItemsForUser(targetId, input?.query).catch(() => [] as UnifiedItem[]),
+    fetchExternalItemsForUser(targetId, input?.query, { ...options, strict: true }).catch(unavailable),
     (async () => {
       if (!query.types.includes("EVENT")) return [] as UnifiedItem[];
       const db = ctx.db as unknown as DrizzleDb;
@@ -669,9 +681,11 @@ export async function syncAndGetExternalItems(input: {
         studentId: targetId,
         spaceLabel: getUnifiedItemSpaceLabel(profile),
         window: { start: query.start, end: query.end },
+        onSeriesError: () => { failed = true; },
       });
-      return selectUnifiedItemsWithinQuery(items, query);
-    })().catch(() => [] as UnifiedItem[]),
+      return selectUnifiedItemsWithinQuery(items, query, options);
+    })().catch(unavailable),
   ]);
-  return { items: [...subscriptionItems, ...seriesItems], localChanged };
+  return { items: [...subscriptionItems, ...seriesItems], localChanged, failed,
+    truncated: subscriptionItems.length >= query.limit || seriesItems.length >= query.limit };
 }

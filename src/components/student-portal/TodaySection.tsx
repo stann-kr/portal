@@ -55,8 +55,10 @@ export function TodaySection({
   openedNoticeId = null,
   mentions = [],
   arrivals = [],
+  limited = false,
 }: {
   announcements: Post[];
+  limited?: boolean;
   unifiedItems: UnifiedItem[];
   displayName: string;
   referenceTime: Date;
@@ -128,6 +130,7 @@ export function TodaySection({
           <>
             <p className="text-body text-secondary-foreground">
               {summaryParts.join(" · ")}
+              {limited ? " · 일부 기록만 보여요. 캘린더에서 날짜별로 확인하세요." : null}
               {nextLessonLong ? (
                 <span className="hidden md:inline">
                   {" · "}다음 레슨 {nextLessonLong}

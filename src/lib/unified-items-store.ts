@@ -1,5 +1,5 @@
 import type { InferSelectModel } from "drizzle-orm";
-import { and, count, desc, eq, gt, gte, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import {
   assignments,
@@ -85,6 +85,8 @@ async function querySourceRows(
   db: DrizzleDb,
   ownerIds: readonly string[],
   query: ResolvedUnifiedItemsQuery,
+  offset = 0,
+  upcomingLessons = false,
 ): Promise<SourceRows> {
   if (ownerIds.length === 0 || ownerIds.length > STUDENT_ID_CHUNK) {
     throw new RangeError(`학생 id는 한 번에 1~${STUDENT_ID_CHUNK}개까지 조회합니다.`);
@@ -103,11 +105,12 @@ async function querySourceRows(
         .from(calendarEvents)
         .where(and(
           owner(calendarEvents.userId),
-          or(gte(calendarEvents.startTime, query.start), gt(calendarEvents.endTime, query.start)),
+          upcomingLessons ? and(eq(calendarEvents.eventType, "LESSON"), gte(calendarEvents.startTime, query.start))
+            : or(gte(calendarEvents.startTime, query.start), gt(calendarEvents.endTime, query.start)),
           lte(calendarEvents.startTime, query.end),
         ))
-        .orderBy(desc(calendarEvents.startTime))
-        .limit(limit) as Promise<CalendarEventRow[]>
+        .orderBy(upcomingLessons ? asc(calendarEvents.startTime) : desc(calendarEvents.startTime), desc(calendarEvents.id))
+        .limit(limit).offset(offset) as Promise<CalendarEventRow[]>
     : Promise.resolve([] as CalendarEventRow[]);
   const lessonRows = wants(requestedTypes, "EVENT")
     ? db
@@ -118,8 +121,8 @@ async function querySourceRows(
           gte(lessons.scheduledAt, query.start),
           lte(lessons.scheduledAt, query.end),
         ))
-        .orderBy(desc(lessons.scheduledAt))
-        .limit(limit) as Promise<LessonRow[]>
+        .orderBy(upcomingLessons ? asc(lessons.scheduledAt) : desc(lessons.scheduledAt), desc(lessons.id))
+        .limit(limit).offset(offset) as Promise<LessonRow[]>
     : Promise.resolve([] as LessonRow[]);
   const noteRows = wants(requestedTypes, "NOTE")
     ? db
@@ -141,8 +144,8 @@ async function querySourceRows(
           isNull(privateNotes.deletedAt),
           sql<boolean>`coalesce(${privateNotes.noteDate}, ${privateNotes.createdAt}) BETWEEN ${startEpoch} AND ${endEpoch}`,
         ))
-        .orderBy(desc(sql`coalesce(${privateNotes.noteDate}, ${privateNotes.createdAt})`))
-        .limit(limit) as Promise<NoteRow[]>
+        .orderBy(desc(sql`coalesce(${privateNotes.noteDate}, ${privateNotes.createdAt})`), desc(privateNotes.id))
+        .limit(limit).offset(offset) as Promise<NoteRow[]>
     : Promise.resolve([] as NoteRow[]);
   const trackRows = wants(requestedTypes, "DIGGING")
     ? db
@@ -158,8 +161,8 @@ async function querySourceRows(
             ),
           ),
         ))
-        .orderBy(desc(diggingTracks.createdAt))
-        .limit(limit) as Promise<DiggingTrackRow[]>
+        .orderBy(desc(diggingTracks.createdAt), desc(diggingTracks.id))
+        .limit(limit).offset(offset) as Promise<DiggingTrackRow[]>
     : Promise.resolve([] as DiggingTrackRow[]);
   const columnRows = wants(requestedTypes, "DIGGING")
     ? db
@@ -182,8 +185,8 @@ async function querySourceRows(
             ),
           ),
         ))
-        .orderBy(desc(qnaThreads.createdAt))
-        .limit(limit) as Promise<QnaThreadRow[]>
+        .orderBy(desc(qnaThreads.createdAt), desc(qnaThreads.id))
+        .limit(limit).offset(offset) as Promise<QnaThreadRow[]>
     : Promise.resolve([] as QnaThreadRow[]);
   const assignmentRows = wants(requestedTypes, "ASSIGNMENT")
     ? db
@@ -211,8 +214,8 @@ async function querySourceRows(
           ),
         ))
         .groupBy(assignments.id)
-        .orderBy(desc(assignments.submittedAt))
-        .limit(limit) as Promise<AssignmentRow[]>
+        .orderBy(desc(assignments.submittedAt), desc(assignments.id))
+        .limit(limit).offset(offset) as Promise<AssignmentRow[]>
     : Promise.resolve([] as AssignmentRow[]);
   // 아직 제출하지 않은 관리자 과제는 마감 시각(마감이 없으면 낸 시각)에 놓는다. 회차 생성은 과제 화면 조회가 맡는다.
   const taskPlacement = sql`coalesce(${assignmentTasks.dueAt}, ${assignmentTasks.createdAt})`;
@@ -237,8 +240,8 @@ async function querySourceRows(
             db.select({ id: assignments.id }).from(assignments).where(eq(assignments.taskId, assignmentTasks.id)),
           ),
         ))
-        .orderBy(desc(taskPlacement))
-        .limit(limit) as Promise<AssignmentTaskRow[]>
+        .orderBy(desc(taskPlacement), desc(assignmentTasks.id))
+        .limit(limit).offset(offset) as Promise<AssignmentTaskRow[]>
     : Promise.resolve([] as AssignmentTaskRow[]);
 
   const [profileRows, events, studentLessons, notes, tracks, columns, threads, myAssignments, openTasks] =
@@ -352,4 +355,21 @@ export async function queryInternalUnifiedItemsForStudents(
   }
   const items = selectUnifiedItemsWithinQuery(merged, query);
   return { items, truncated: sourceLimitReached || merged.length > items.length };
+}
+
+/** 소스 7종이 모두 가득 차도 전체 상한 안에 들게 나눈다. 같은 초에 몰린 항목도 id 순서로 이어 읽는다. */
+export async function queryStudentCalendarPage(db: DrizzleDb, userId: string, query: ResolvedUnifiedItemsQuery, page: number) {
+  const size = Math.floor(query.limit / 7);
+  const rows = await querySourceRows(db, [userId], { ...query, perSourceLimit: size }, page * size);
+  if (!rows.profiles[0]) throw new Error("Student profile not found");
+  return {
+    items: selectUnifiedItemsWithinQuery(normalizeOwnerRows(rows, rows.profiles[0]), query),
+    truncated: rows.sourceLimitReached,
+  };
+}
+
+/** 넓은 기본 조회가 잘렸을 때에만 내일 이후 가까운 포탈 레슨을 보충한다. */
+export async function queryUpcomingLessons(db: DrizzleDb, userId: string, query: ResolvedUnifiedItemsQuery) {
+  const rows = await querySourceRows(db, [userId], { ...query, types: ["EVENT"], perSourceLimit: 1 }, 0, true);
+  return rows.profiles[0] ? normalizeOwnerRows(rows, rows.profiles[0]) : [];
 }

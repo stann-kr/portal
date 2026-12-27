@@ -23,7 +23,7 @@ import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 export async function fetchExternalItemsForUser(
   userId: string,
   input?: UnifiedItemsQueryInput,
-  options: { refresh?: boolean; strict?: boolean } = {},
+  options: { refresh?: boolean; strict?: boolean; offset?: number; nearest?: Date } = {},
 ): Promise<UnifiedItem[]> {
   const query = resolveUnifiedItemsQuery(input);
   if (!query.types.includes("EVENT")) return [];
@@ -68,7 +68,7 @@ export async function fetchExternalItemsForUser(
       spaceLabel: getUnifiedItemSpaceLabel(profile),
       window: { start: query.start, end: query.end },
     });
-    return selectUnifiedItemsWithinQuery(externalItems, query);
+    return selectUnifiedItemsWithinQuery(externalItems, query, options);
   } catch {
     if (options.refresh || options.strict) throw new Error("레슨 캘린더를 읽지 못했습니다.");
     return [];
