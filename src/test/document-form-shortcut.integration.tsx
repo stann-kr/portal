@@ -2348,7 +2348,15 @@ test("학생 노트 페이지는 관리자 메모를 읽거나 편집 도구에 
     authorRole: "admin", authorName: "관리자", access: "write", canManageLifecycle: false,
     group: { id: "g-1", name: "그룹", members: [{ id: "student-search", name: "학생" }] },
   });
-  const page = await NotePage({ params: Promise.resolve({ noteId: "shared-qa" }), searchParams: Promise.resolve({}) });
+  const input = { params: Promise.resolve({ noteId: "shared-qa" }), searchParams: Promise.resolve({}) };
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  delete process.env.STUDENT_WORK_TABS_ENABLED;
+  const { route } = (await NotePage(input)).props;
+  assert.equal(route.recordView, true);
+  for (const key of ["instructor", "studentViews", "canOpenReference"]) assert.equal(key in route.data, false, key);
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
+  const page = await NotePage(input);
   const harness = await renderForm(context, page);
   assert.equal(memoReads, 0);
   assert.equal(harness.container.querySelector("[data-private-memo-editor]"), null);

@@ -4,6 +4,9 @@
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
+import { getRequestNow } from "@/lib/request-time";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { AssignmentBrief } from "@/components/student-portal/AssignmentBrief";
 import { MixAnalysisWriteForm } from "@/components/student-portal/MixAnalysisWriteForm";
@@ -62,6 +65,7 @@ export default async function MixAnalysisWritePage({
   if (!task || unavailable) {
     return (
       <PageFrame width="list">
+        <WorkRouteUnavailable />
         <MobileTopBar title="믹스셋 분석" back={back} />
         <PageHeader title="분석을 열 수 없습니다" titleOnMobile description={unavailable} />
         <Link
@@ -80,6 +84,8 @@ export default async function MixAnalysisWritePage({
     : "마감 없음";
 
   return (
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname={`/dashboard/student/assignments/analysis/${encodeURIComponent(taskId)}`}
+      title={`${task.title} · 분석`} skeleton="analysis" readAt={getRequestNow()} params={query}>
     <AnalysisLayout
       topBar={<MobileTopBar title="믹스셋 분석" back={back} />}
       listHref={LIST_HREF}
@@ -96,5 +102,6 @@ export default async function MixAnalysisWritePage({
         draftKey={unlinked ? freeSubmissionDraftKey(unlinked.id) : undefined}
       />
     </AnalysisLayout>
+    </WorkPage>
   );
 }

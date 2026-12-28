@@ -11,7 +11,7 @@ import { BackLink } from "@/components/ui/page-frame";
 import { DiscussionHead, DiscussionMeta, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
+import { useTabRefresh, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { BookOpen, ChevronDown, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
 import { PostChannelMove, type PostChannelOption } from "@/components/community/PostChannelMove";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -82,6 +82,9 @@ export function PostDetailClient({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteOperation = useRef<{ key: string; id: string } | null>(null);
   const refresh = useTabRefresh();
+  const visible = useTabVisible();
+  const readPost = useRef<string | null>(null);
+  const mentionedList = useRef<Comment[] | null>(null);
   const postDeleteConfirm = useConfirmAction();
   // 시점 요청은 그 요청을 만든 매체 주소에 묶는다. 링크를 바꿔 저장하면 새 플레이어가 예전 시점으로 재생하지 않는다.
   const [seekState, setSeekState] = useState<{ url: string; request: MediaSeekRequest }>();
@@ -95,14 +98,17 @@ export function PostDetailClient({
   // 기록 실패는 읽기 화면에 영향을 주지 않는다.
   const recordsRead = !isAdmin && Boolean(currentUserId) && currentUserId !== post.authorId && !post.deletedAt;
   useEffect(() => {
-    if (!recordsRead) return;
+    if (!recordsRead || !visible || readPost.current === postId) return;
+    readPost.current = postId;
     recordPostRead(postId).catch(() => undefined);
-  }, [postId, recordsRead]);
+  }, [postId, recordsRead, visible]);
   // 이 글·댓글이 나를 불렀으면 열면서 읽음으로 남긴다(홈 카드 "보기"·알림을 눌러 연 경우, 업무함 줄).
   useEffect(() => {
-    if (unreadMentionCount <= 0) return;
+    // 가려진 탭이 새로 받은 멘션은 그 탭을 다시 볼 때 남긴다. 같은 응답으로는 한 번만 부른다.
+    if (unreadMentionCount <= 0 || !visible || mentionedList.current === commentList) return;
+    mentionedList.current = commentList;
     markMyPostMentionsRead(postId).catch(() => undefined);
-  }, [postId, unreadMentionCount]);
+  }, [commentList, postId, unreadMentionCount, visible]);
   const positionReaderRef = useRef<PlaybackPositionReader | null>(null);
   // 원 댓글이 지워진 답글을 "새 댓글로 남기기"로 옮길 아래 댓글 입력.
   const commentFormRef = useRef<CommentFormHandle>(null);

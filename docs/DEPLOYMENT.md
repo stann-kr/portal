@@ -34,6 +34,7 @@
 | 항목 | 저장소에서 확인할 수 있는 것 | 운영 적용을 확인하는 증거 |
 |---|---|---|
 | D1 migration | SQL·journal·snapshot `0000~0044`, 메모리 DB에서 체인·schema 검증 | 대상 D1의 적용 목록과 실제 schema·FK, 그 목록에서 계산한 pending 범위 |
+| 학생 작업 탭 | migration 없음. `STUDENT_WORK_TABS_ENABLED`가 없으면 켜짐 | 끄려면 활성 Worker에 `0` 또는 `false`를 두고 새로 불러온 학생 화면에 탭과 `나란히 보기`가 없는지 확인한다. 관리자의 `WORK_*` 스위치는 학생에게 영향이 없다 |
 | 계정 삭제 | `0012`와 삭제·정리 구현, application 설정의 `ACCOUNT_DELETION_ENABLED="false"` 기본값 | 활성 Worker의 유효 flag, 기기 adoption, 승인된 삭제·정리 smoke |
 | 예약 정리 | `worker.ts`의 `scheduled` handler, Workers Logs 설정, source에 없는 Cron trigger | 원격 trigger 주기, 대상 version의 실제 scheduled invocation, backlog·실패·alert 증거 |
 | 외부 캘린더 | `0013` 구독 테이블과 `EXTERNAL_CALENDAR_ENCRYPTION_KEY` 요구 조건 | 대상 schema, secret 설정 확인, 승인된 연결·읽기·교체·해제 smoke |

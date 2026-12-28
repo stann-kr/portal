@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { LockKeyhole, Maximize2 } from "lucide-react";
@@ -137,6 +137,8 @@ export function UnifiedNoteDetail({
   const noteId = item.id;
   const preview = typeof item.metadata.preview === "string" ? item.metadata.preview : null;
   const tab = useTabLocation();
+  const visible = tab?.visible ?? tab?.active ?? true;
+  const recordedNote = useRef<string | null>(null);
   const savedPreview = Boolean(tab && viewer?.role === "admin");
   const [body, setBody] = useState<NoteBodyState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -170,9 +172,10 @@ export function UnifiedNoteDetail({
   // 학생이 패널에서 노트를 열어도 "학생 열람"(관리자만 보기, 0044)을 남긴다. 관리자는 서버가 남기지 않는다.
   const loadedNoteId = body.status === "ready" ? body.note.id : null;
   useEffect(() => {
-    if (!loadedNoteId || viewer?.role === "admin") return;
+    if (!loadedNoteId || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
+    recordedNote.current = loadedNoteId;
     recordNoteView(loadedNoteId).catch(() => undefined);
-  }, [loadedNoteId, viewer?.role]);
+  }, [loadedNoteId, viewer?.role, visible]);
 
   const fullPageHref = `/dashboard/notes/${encodeURIComponent(noteId)}?returnTo=${encodeURIComponent(returnTo)}`;
   // 쓰기 권한은 서버가 노트 규칙(개인: 그 학생 본인·관리자 — Stann이 만든 노트도(2026-11-23), 그룹: 관리자·지금 멤버)으로 정한 값을 따른다.

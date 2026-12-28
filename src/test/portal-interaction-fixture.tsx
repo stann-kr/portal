@@ -167,6 +167,11 @@ mock.module("@/lib/actions/posts", { namedExports: {
   getCommunityPostPage: (...args: Parameters<typeof portalMocks.loadCommunityPage>) => portalMocks.loadCommunityPage(...args),
   togglePinPost: (...args: Parameters<typeof portalMocks.togglePin>) => portalMocks.togglePin(...args),
 } });
+export const noteViewCalls: string[] = [];
+mock.module("@/lib/actions/noteViews", { namedExports: {
+  recordNoteView: async (noteId: string) => { noteViewCalls.push(noteId); },
+  getNoteViews: async () => ({}),
+} });
 export const postReadCalls: string[] = [];
 mock.module("@/lib/actions/postReads", { namedExports: {
   recordPostRead: async (postId: string) => { postReadCalls.push(postId); },

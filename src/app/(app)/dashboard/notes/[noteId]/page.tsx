@@ -14,6 +14,7 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { groupNoteShareLine } from "@/lib/lesson-group-rules";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { LiveNoteArticle } from "@/components/notes/LiveNoteArticle";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { RouteEntry, WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { NoteDocEditor } from "@/components/notes/NoteDocEditor";
@@ -138,13 +139,15 @@ export default async function NotePage({
     const data = {
       note: { id: note.id, title: note.title, contentHtml: note.contentHtml, noteDate: note.noteDate, version: note.version },
       actorId: session.user.id, action, focusBodyEnd: focus === "end", parent, historyHref, authorName,
-      updatedLabel, instructor, groupShareLine, canTrash: canManageLifecycle, studentViews,
-      canOpenReference: session.user.role === "admin",
+      updatedLabel, groupShareLine, canTrash: canManageLifecycle,
+      // 수업 도구·학생 열람·지난 노트는 학생 응답에 칸 이름도 싣지 않는다.
+      ...(session.user.role === "admin" ? { instructor, studentViews, canOpenReference: true } : {}),
     };
     if (isWorkTabsEnabled(session.user.role)) {
       return <RouteEntry route={{
         kind: "note", pathname: `/dashboard/notes/${encodeURIComponent(note.id)}`,
         actorId: session.user.id, readAt: now, data, studentId: note.groupId ? undefined : note.studentId,
+        recordView: session.user.role === "student" || undefined,
         referenceSearch: source ? noteReferenceSearch(query) : undefined,
       }} />;
     }
@@ -159,8 +162,7 @@ export default async function NotePage({
   // 읽기만 할 수 있는 노트(Stann이 학생 편집을 막은 노트, 0036): 같은 room에 읽기로 붙어 제자리에서 갱신하는 읽기 화면.
   if (!note.deletedAt) {
     return (
-      <>
-        <WorkRouteUnavailable />
+      <WorkPage role={session.user.role} actorId={session.user.id} pathname={`/dashboard/notes/${encodeURIComponent(note.id)}`} title={note.title.trim() || "노트"} skeleton="note" readAt={now}>
         {session.user.role === "student" ? <NoteViewRecorder noteId={note.id} /> : null}
         <MobileTopBar
           hideTitle
@@ -182,7 +184,7 @@ export default async function NotePage({
           parent={parent}
           historyHref={historyHref}
         />
-      </>
+      </WorkPage>
     );
   }
 

@@ -1,10 +1,10 @@
 import { OPEN_TAB_LIMIT, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
 import { restorableWorkRoute, type RestorableRoute } from "./work-route-registry";
-import type { workResource } from "./tab-state";
+import type { WorkFlags as Flags } from "./tab-state";
+import type { AppRole } from "../navigation";
 import { loadMemoPaneSession, writeMemoPaneSession } from "../panes/pane-session";
 import { workDayMemoHref } from "@/lib/work-note-links";
 
-type Flags = NonNullable<Parameters<typeof workResource>[1]>;
 export const WORK_SESSION_KEY = "portal:work-tabs:window";
 export const WORK_RESUME_KEY = "portal:work-tabs:recent";
 export const WORK_RESUME_OPT_IN = "portal:work-tabs:resume-owner";
@@ -16,7 +16,7 @@ export const WORK_RESUME_AGE = 7 * 24 * 60 * 60 * 1000;
 export type WorkSession = {
   version: 1;
   actorId: string;
-  role: "admin";
+  role: AppRole;
   touchedAt: number;
   tabs: { href: string; pinned: boolean }[];
   active: number;
@@ -32,7 +32,7 @@ export function decodeWorkSession(raw: string | null, actorId: string, flags: Fl
   try {
     const record = JSON.parse(raw) as Partial<WorkSession> | null;
     if (!record || !hasOnly(record, ["version", "actorId", "role", "touchedAt", "tabs", "active", "pair", "ratio"]) ||
-        record.version !== 1 || record.actorId !== actorId || record.role !== "admin" || !Number.isInteger(record.touchedAt) ||
+        record.version !== 1 || record.actorId !== actorId || record.role !== (flags.role ?? "admin") || !Number.isInteger(record.touchedAt) ||
         record.touchedAt! > now || now - record.touchedAt! > age || !Array.isArray(record.tabs) ||
         !record.tabs.length || record.tabs.length > OPEN_TAB_LIMIT || !isIndex(record.active, record.tabs.length) ||
         typeof record.ratio !== "number" || !Number.isFinite(record.ratio) || record.ratio < 0 || record.ratio > 100) return null;
@@ -60,7 +60,7 @@ export function describeWorkSession<T>(actorId: string, state: Tabs<T>, pair: Wo
   const index = (id: TabId | null) => descriptors.findIndex((item) => item.id === id);
   const active = Math.max(0, index(state.active));
   const positions = pair?.map(index);
-  return { version: 1, actorId, role: "admin", touchedAt: now,
+  return { version: 1, actorId, role: flags.role ?? "admin", touchedAt: now,
     tabs: descriptors.map(({ href, pinned }) => ({ href, pinned })), active,
     pair: positions?.length === 2 && positions.every((position) => position >= 0) && positions.includes(active) ? positions as [number, number] : null,
     ratio: Number.isFinite(ratio) ? Math.min(100, Math.max(0, ratio)) : 50,
@@ -100,10 +100,17 @@ export function clearWorkSessions() {
   put("localStorage", WORK_RESUME_KEY, null);
   put("localStorage", WORK_RESUME_OPT_IN, null);
 }
-export function bindWorkSessionOwner(actorId: string, role: "admin" | "student") {
+/** 같은 계정의 역할이 바뀐 배치인지. 읽지 못하는 값은 복원할 때 버린다. */
+function hasOtherRole(raw: string | null, role: AppRole) {
+  if (!raw) return false;
+  try { return (JSON.parse(raw) as { role?: unknown } | null)?.role !== role; } catch { return true; }
+}
+export function bindWorkSessionOwner(actorId: string, role: AppRole, enabled = true) {
   const owner = get("localStorage", WORK_OWNER_KEY);
   const windowOwner = get("sessionStorage", WORK_OWNER_KEY);
-  if ((owner && owner !== actorId) || (windowOwner && windowOwner !== actorId) || role !== "admin") clearWorkSessions();
+  if ((owner && owner !== actorId) || (windowOwner && windowOwner !== actorId) || !enabled ||
+      hasOtherRole(get("sessionStorage", WORK_SESSION_KEY), role) || hasOtherRole(get("localStorage", WORK_RESUME_KEY), role)) clearWorkSessions();
+  if (role !== "admin") writeMemoPaneSession(null);
   put("localStorage", WORK_OWNER_KEY, actorId);
   put("sessionStorage", WORK_OWNER_KEY, actorId);
 }

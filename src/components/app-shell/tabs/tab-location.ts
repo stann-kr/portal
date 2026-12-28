@@ -27,6 +27,12 @@ export function useTabLocation() {
   return useContext(TabLocationContext);
 }
 
+/** 이 화면이 지금 보이는 칸인지. 작업 탭 밖에서는 늘 보인다. */
+export function useTabVisible() {
+  const tab = useTabLocation();
+  return tab ? tab.visible ?? tab.active : true;
+}
+
 /** Keep a one-time result for the same stretch of time that its pane stays visible. */
 export function useTabTransientState<T>() {
   const tab = useTabLocation();

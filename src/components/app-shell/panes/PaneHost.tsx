@@ -17,16 +17,22 @@ import { workDayMemoHref } from "@/lib/work-note-links";
 import { LegacyPaneHost, type PaneHostProps } from "./LegacyPaneHost";
 
 // Switch-off rollback still has the original note/memo lane. The normal
-// administrator host has no secondary reducer, reference fetch or editor.
+// host has no secondary reducer, reference fetch or editor.
 
 export function PaneHost(props: PaneHostProps) {
+  // 학생은 스위치 하나로 새 호스트를 켠다. 끄면 옛 단일 화면 그대로이고, 하루 메모와 보조 칸은 어느 쪽에도 없다.
+  if (props.role === "student") {
+    return props.workTabsEnabled && props.workDocumentsEnabled
+      ? <WorkPaneHost {...props} workMemosEnabled={false} adminWorkspaceEnabled={false} />
+      : <LegacyPaneHost {...props} enabled={false} workTabsEnabled={false} />;
+  }
   if (props.enabled && props.workTabsEnabled && props.workDocumentsEnabled && props.workMemosEnabled) {
     return <WorkPaneHost {...props} />;
   }
   return <LegacyPaneHost {...props} />;
 }
 
-function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWorkspaceEnabled, pathname = "", search = "", workTabSlot, onFoldSidebar, onCompactReference, onWorkMenu, children }: PaneHostProps) {
+function WorkPaneHost({ role = "admin", guideHidden, workMemosEnabled, className, fallback, actorId, workSplitEnabled, adminWorkspaceEnabled, pathname = "", search = "", workTabSlot, onFoldSidebar, onCompactReference, onWorkMenu, children }: PaneHostProps) {
   const host = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
@@ -59,8 +65,8 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
   useLayoutEffect(() => { onCompactReference?.(null); }, [onCompactReference]);
   const canPark = useRef<(tab: WorkTab<WorkRoute>) => boolean>(() => false);
   const preserveRevoked = useRef<(tab: WorkTab<WorkRoute>) => void>(() => {});
-  const workspace = useWorkspace({ enabled: true, actorId, pathname, search, afterComposition,
-    splitEnabled: workSplitEnabled, documentsEnabled: true, memosEnabled: true, adminEnabled: adminWorkspaceEnabled,
+  const workspace = useWorkspace({ role, guideClosed: guideHidden, enabled: true, actorId, pathname, search, afterComposition,
+    splitEnabled: workSplitEnabled, documentsEnabled: true, memosEnabled: workMemosEnabled, adminEnabled: adminWorkspaceEnabled,
     composing: () => composing.current, canPark: (tab) => canPark.current(tab), preserveRevoked: (tab) => preserveRevoked.current(tab),
     onClose: () => {}, ownsReference: () => false,
   });
@@ -89,8 +95,8 @@ function WorkPaneHost({ className, fallback, actorId, workSplitEnabled, adminWor
     instance.select(tab.id);
     return true;
   }, []);
-  const controls = useMemo(() => ({ split: workSplit, referenceVisible: false, workReferences: true, workMemos: true,
-    workBesideEnabled: workSplitEnabled, openWorkBeside, focusMemo }), [focusMemo, openWorkBeside, workSplit, workSplitEnabled]);
+  const controls = useMemo(() => ({ split: workSplit, referenceVisible: false, workReferences: role === "admin", workMemos: workMemosEnabled,
+    workBesideEnabled: workSplitEnabled, openWorkBeside, focusMemo }), [focusMemo, openWorkBeside, role, workMemosEnabled, workSplit, workSplitEnabled]);
   const workNotes = useMemo(() => new Set(workspace.state.tabs.flatMap((tab) => tab.resource.startsWith("note:") ? [tab.resource.slice(5)] : [])), [workspace.state.tabs]);
   const focusWorkNote = useCallback((id: string) => {
     const instance = current.current;

@@ -228,7 +228,7 @@ test("버전 편집자: 공동 편집 저장은 저장 담당이 아니라 room�
   );
 });
 
-test("노트 작업 탭은 관리자에게만 등록되고 학생 소유권 및 없는 노트 판정을 통과해야 한다", async (context) => {
+test("노트 작업 탭은 역할별 스위치를 따르고 학생 소유권 및 없는 노트 판정을 통과해야 한다", async (context) => {
   await setupDatabase(context);
   const { default: NotePage } = await import("@/app/(app)/dashboard/notes/[noteId]/page");
   const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
@@ -242,11 +242,18 @@ test("노트 작업 탭은 관리자에게만 등록되고 학생 소유권 및 
   const created = await notes.createPrivateNote("student-a", {}, createForm("내 노트"));
   assert.ok(created.note?.id);
   const props = { params: Promise.resolve({ noteId: created.note.id }), searchParams: Promise.resolve({}) };
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  delete process.env.STUDENT_WORK_TABS_ENABLED;
   const student = await NotePage(props);
-  assert.notEqual(student.type, RouteEntry);
+  assert.equal(student.type, RouteEntry);
+  assert.equal(student.props.route.actorId, "student-a");
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
+  assert.notEqual((await NotePage(props)).type, RouteEntry);
   as("student-b");
   await assert.rejects(NotePage(props), /NOTE_NOT_FOUND/u);
   as("admin-1", "admin");
+  // 학생 스위치를 꺼도 관리자 등록은 그대로다.
   const administrator = await NotePage(props);
   assert.equal(administrator.type, RouteEntry);
   assert.equal(administrator.props.route.actorId, "admin-1");

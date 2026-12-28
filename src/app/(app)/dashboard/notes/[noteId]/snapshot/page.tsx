@@ -15,7 +15,7 @@ export default async function NoteSnapshotPage({ params, searchParams }: {
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) redirect("/login");
-  if (!isWorkDocumentsEnabled(session.user.role)) notFound();
+  if (session.user.role !== "admin" || !isWorkDocumentsEnabled(session.user.role)) notFound();
   const { noteId } = await params;
   const query = await searchParams;
   const source = workNoteSource(query);

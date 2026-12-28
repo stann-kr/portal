@@ -4,9 +4,9 @@ import React, { act, useEffect } from "react";
 import { resolvePortalLocation } from "@/lib/portal-location";
 import {
   renderToString, browser, AdminPortalClient, navigationProgress, AppSidebar, routerReplacements,
-  routerPushes, settle, render, press, bindPortalMocks, portalMocks,
+  routerPushes, settle, render, press, bindPortalMocks, portalMocks, noteViewCalls,
 } from "./portal-interaction-fixture";
-import { restoredWorkspaceFixture, preserveWorkspaceLocation } from "./portal-workspace-fixture";
+import { installWorkspaceViewport, restoredWorkspaceFixture, preserveWorkspaceLocation } from "./portal-workspace-fixture";
 import { installWorkDragGeometry, workPointer } from "./work-tab-drag-fixture";
 
 let { lastWorkQueueProps } = portalMocks;
@@ -733,4 +733,77 @@ test("끌기 미리보기는 가능 영역만 표시하고 취소·제거 후 �
   assert.equal(clicks, 5);
   await dragPointer("pointerup", 740, 500);
   assert.deepEqual(drops, []);
+});
+
+test("학생도 메뉴 옆 키와 ‘나란히 보기’로 탭 없는 홈에서 두 칸을 열고 관리자 이름은 보이지 않는다", async (context) => {
+  const { WorkPage } = await import("@/components/app-shell/tabs/WorkPage");
+  const { NoteViewRecorder } = await import("@/components/notes/NoteViewRecorder");
+  preserveWorkspaceLocation(context);
+  installWorkspaceViewport(context, 1200);
+  const channel = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
+  Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: undefined });
+  context.after(() => { if (channel) Object.defineProperty(globalThis, "BroadcastChannel", channel); else Reflect.deleteProperty(globalThis, "BroadcastChannel"); });
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  delete process.env.STUDENT_WORK_TABS_ENABLED;
+  const actorId = "student-two-panes", home = "/dashboard/student", community = "/community", note = "/dashboard/notes/read-only";
+  const screen = (path: string, title: string, enabled = true, guideHidden = false) => {
+    browser.history.replaceState(null, "", path);
+    const page = WorkPage({ role: "student", actorId, pathname: path, title, skeleton: "post", readAt: Date.now(),
+      children: <><h1>{title}</h1><input aria-label={`${title} 입력`} />{path === note ? <NoteViewRecorder noteId="read-only" /> : null}</> });
+    return <><navigationProgress.NavigationProgress /><AppSidebar role="student" displayName="학생" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
+      guideHidden={guideHidden} workTabsEnabled={enabled} workDocumentsEnabled={enabled} workSplitEnabled={enabled}>{page}</AppSidebar></>;
+  };
+  const visible = (title: string) => browser.document.querySelector(`.work-tab-screen:not([hidden])[aria-label="${title}"]`);
+  const root = await render(context, screen(home, "홈"));
+  await settle();
+  const menu = browser.document.querySelector('nav[aria-label="주요 메뉴"]');
+  assert.equal(menu?.querySelector("a button"), null, "메뉴 링크 안에 버튼을 넣지 않는다");
+  assert.equal(menu?.querySelector('[aria-label^="홈 "]'), null, "지금 보는 메뉴에는 키를 두지 않는다");
+  // 마지막 탭을 닫아 탭 없는 홈으로 만든다.
+  const account = browser.document.querySelector('aside button[aria-label="계정 메뉴"]');
+  assert.ok(account instanceof browser.HTMLElement);
+  await act(async () => { account.focus(); account.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+  await settle();
+  const closeWork = [...browser.document.querySelectorAll('[role="menuitem"]')].find((node) => node.textContent?.trim() === "현재 작업 닫기");
+  assert.ok(closeWork instanceof browser.HTMLElement);
+  await act(async () => closeWork.click()); await settle();
+  assert.equal(browser.document.querySelector(".work-tab-screen"), null);
+  assert.equal(browser.document.querySelector(".work-tab-route:not([hidden]) h1")?.textContent, "홈");
+  const launchRow = browser.document.querySelector("[data-work-launch-row]");
+  assert.ok(launchRow instanceof browser.HTMLElement);
+  await act(async () => launchRow.click());
+  await settle();
+  const picker = browser.document.querySelector(".work-picker");
+  assert.match(picker?.textContent ?? "", /옆에 열 작업/u);
+  const names = [...picker?.querySelectorAll('[role="group"] button') ?? []].map((node) => node.textContent);
+  assert.deepEqual(names, ["캘린더 열기", "과제 열기", "디깅 열기", "노트 열기", "1:1 질문 열기", "커뮤니티 열기", "가이드 열기", "새 노트 열기", "새 질문 열기", "새 게시물 열기"]);
+  assert.doesNotMatch(browser.document.body.innerHTML, /dashboard\/admin|업무함|운영 도구|메모/u);
+  await press("작업 선택 닫기");
+  await press("커뮤니티 옆에 열기"); await settle();
+  assert.equal(routerPushes.at(-1), community);
+  await act(async () => root.render(screen(community, "커뮤니티"))); await settle();
+  assert.ok(visible("홈") && visible("커뮤니티"), "홈과 새 작업이 함께 보인다");
+  assert.ok(browser.document.querySelector("[data-work-split]"));
+  assert.equal(browser.document.activeElement, visible("커뮤니티"));
+
+  // 열람은 보이는 칸에서 한 번만 남긴다.
+  const views = () => noteViewCalls.filter((id) => id === "read-only").length;
+  const before = views();
+  await act(async () => root.render(screen(note, "읽기 노트"))); await settle();
+  assert.equal(views(), before + 1);
+  await act(async () => root.render(screen("/dashboard/guide", "가이드"))); await settle();
+  await act(async () => root.render(screen(note, "읽기 노트"))); await settle();
+  assert.equal(views(), before + 1);
+  await act(async () => root.render(screen(note, "읽기 노트", true, true))); await settle();
+  assert.equal(browser.document.querySelector('.work-tab-screen input[aria-label="가이드 입력"]'), null, "가이드를 닫으면 열린 본문도 내린다");
+  assert.equal(browser.document.querySelector('[aria-label="가이드 옆에 열기"]'), null);
+
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
+  await act(async () => root.unmount());
+  const off = await render(context, screen(home, "홈", false));
+  await settle();
+  assert.equal(browser.document.querySelector("[data-work-surface], [data-work-launch-row], [data-work-home-navigation], .work-bar"), null);
+  assert.equal(browser.document.querySelector("h1")?.textContent, "홈");
+  await act(async () => off.unmount());
 });

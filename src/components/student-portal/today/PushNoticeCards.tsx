@@ -6,8 +6,9 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Check } from "lucide-react";
+import { useTabLocation, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
 import { markPushNoticeRead, type StudentPushNotice } from "@/lib/actions/pushNotices";
 import { formatKstDot } from "@/lib/kst-format";
@@ -25,20 +26,30 @@ export function PushNoticeCards({
 }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
 
+  const tab = useTabLocation();
+  const tabHref = tab?.href;
+  const updateHref = tab?.updateHref;
+  const shown = useTabVisible();
+  const recorded = useRef<string | null>(null);
+
   // 알림을 눌러 열었으면 읽음으로 남기고(여러 번 불러도 처음 한 번만 남는다) 주소에서 지운 뒤 잠시 뒤 카드를 걷는다.
   useEffect(() => {
-    if (!openedNoticeId) return;
-    const url = new URL(window.location.href);
+    if (!openedNoticeId || !shown) return;
+    const url = new URL(tabHref ?? window.location.href, window.location.origin);
     if (url.searchParams.has("notice")) {
       url.searchParams.delete("notice");
-      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      if (updateHref) updateHref(`${url.pathname}${url.search}${url.hash}`, "replace");
+      else window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     }
-    void markPushNoticeRead(openedNoticeId).catch(() => undefined);
+    if (recorded.current !== openedNoticeId) {
+      recorded.current = openedNoticeId;
+      void markPushNoticeRead(openedNoticeId).catch(() => undefined);
+    }
     const timer = window.setTimeout(() => {
       setDismissed((current) => new Set(current).add(openedNoticeId));
     }, CONFIRMED_VISIBLE_MS);
     return () => window.clearTimeout(timer);
-  }, [openedNoticeId]);
+  }, [openedNoticeId, shown, tabHref, updateHref]);
 
   const visible = notices.filter((notice) => !dismissed.has(notice.id));
   if (visible.length === 0) return null;

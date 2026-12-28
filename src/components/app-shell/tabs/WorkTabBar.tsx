@@ -7,11 +7,12 @@ import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, MessageCircle, M
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { KEY_GHOST_CLASS, MENU_ITEM_HIGHLIGHT_CLASS, PRESS_ROW_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
+import { visibleNavItems, type AppRole } from "../navigation";
 import { WorkTabDrag } from "./WorkTabDrag";
-import { workResource, type TabId, type WorkDropDestination, type WorkDropZone, type WorkPair } from "./tab-state";
+import { workResource, type TabKey, type TabId, type WorkDropDestination, type WorkDropZone, type WorkPair } from "./tab-state";
 
 export type WorkTabLabel = { id: string; title: string; resource: string; pinned?: boolean; parked?: boolean; history?: { hrefs: string[]; index: number } };
-const launchers = [
+const ADMIN_LAUNCHERS = [
   { title: "가이드", href: "/dashboard/guide" },
   { title: "커뮤니티", href: "/community" },
   { title: "1:1 질문", href: "/dashboard/qna" },
@@ -28,16 +29,35 @@ const launchers = [
   { title: "운영 도구", href: "/dashboard/admin/operations" },
   { title: "초안", href: "/dashboard/drafts" },
 ];
+// 학생 메뉴와 같은 이름·주소를 쓴다. 관리자 화면 이름은 학생 목록에 없다.
+const studentLaunchers = (guideHidden: boolean) => [
+  ...visibleNavItems("student", { guideHidden }).map(({ label, href }) => ({ title: label, href })),
+  { title: "새 노트", href: "/dashboard/student/notes/new" },
+  { title: "새 질문", href: "/dashboard/qna/new" },
+  { title: "새 게시물", href: "/community/new" },
+];
 const iconKey = cn(KEY_GHOST_CLASS, "grid size-11 shrink-0 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring");
 const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default items-center px-3 text-ui outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50");
 
 /** Access to workspace actions from the existing sidebar menu when the strip is hidden. */
 export type WorkMenuActions = {
+  /** 작업 막대가 보이면 계정 메뉴에는 같은 조작을 두지 않는다. */
+  barShown: boolean;
+  /** 지금 폭에서 두 칸으로 볼 수 있다. */
+  canSplit: boolean;
   open: () => void;
+  /** 폭이 넓으면 "옆에 열 작업", 아니면 "새 작업 탭" 선택기를 연다. */
+  beside: () => void;
+  /** 이 주소를 폭이 넓으면 옆 칸에, 아니면 새 작업 탭에 연다. */
+  launch: (href: string) => void;
   single?: { title: string; pinned: boolean; pin: () => void; close: () => void };
 };
 
-export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, keepRecent, onToggleRecent }: {
+export function WorkTabBar({ role = "admin", guideHidden = false, currentResource, showBar, onWorkMenu, tabs, active, select, close, id, mobileSlot, pair, canSplit, splitEnabled, documentsEnabled, memosEnabled, adminEnabled, beside, dropTab, canDropTab, dropReason, swap, stopSplit, pin, move, travel, open, recent, onFoldForSplit, keepRecent, onToggleRecent }: {
+  role?: AppRole;
+  guideHidden?: boolean;
+  /** 탭으로 등록하지 않은 지금 화면(탭 없는 첫 화면). 자기 옆에 자신을 열지 않는다. */
+  currentResource?: TabKey | null;
   showBar: boolean;
   onWorkMenu?: (actions: WorkMenuActions | null) => void;
   tabs: readonly WorkTabLabel[];
@@ -89,17 +109,27 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
     setQuery("");
     setPicker(mode);
   }, []);
-  const menuHandlers = useRef({ pin, close });
-  useLayoutEffect(() => { menuHandlers.current = { pin, close }; }, [pin, close]);
+  const menuHandlers = useRef({ pin, close, open });
+  useLayoutEffect(() => { menuHandlers.current = { pin, close, open }; }, [pin, close, open]);
+  const splitReady = splitEnabled && canSplit;
   const singleId = tabs.length === 1 ? tabs[0]?.id : undefined;
   const singleTitle = tabs.length === 1 ? tabs[0]?.title : undefined;
   const singlePinned = tabs.length === 1 && Boolean(tabs[0]?.pinned);
   useLayoutEffect(() => {
-    if (showBar || !onWorkMenu) return;
+    if (!onWorkMenu) return;
+    const choose = (mode: "new" | "beside") => {
+      const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      window.dispatchEvent(new Event("portal:work-launch"));
+      showPicker(mode, trigger);
+    };
     onWorkMenu({
-      open: () => {
+      barShown: showBar,
+      canSplit: splitReady,
+      open: () => choose("new"),
+      beside: () => choose(splitReady ? "beside" : "new"),
+      launch: (href) => {
         window.dispatchEvent(new Event("portal:work-launch"));
-        showPicker("new");
+        menuHandlers.current.open(href, splitReady);
       },
       single: singleId && singleTitle ? {
         title: singleTitle, pinned: singlePinned,
@@ -108,7 +138,7 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
       } : undefined,
     });
     return () => onWorkMenu(null);
-  }, [onWorkMenu, showBar, showPicker, singleId, singlePinned, singleTitle]);
+  }, [onWorkMenu, showBar, showPicker, singleId, singlePinned, singleTitle, splitReady]);
   if (!showBar && listOpen) setListOpen(false);
   const choose = (run: () => void) => {
     const finish = () => { setPicker(null); run(); };
@@ -215,9 +245,9 @@ export function WorkTabBar({ showBar, onWorkMenu, tabs, active, select, close, i
   );
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
-  const shortcuts = launchers.filter(({ title, href }) => {
-    const resource = workResource(href, { documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
-    return resource && matches(title) && !tabs.some((tab) => tab.resource === resource);
+  const shortcuts = (role === "student" ? studentLaunchers(guideHidden) : ADMIN_LAUNCHERS).filter(({ title, href }) => {
+    const resource = workResource(href, { role, documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
+    return resource && !(picker === "beside" && resource === currentResource) && matches(title) && !tabs.some((tab) => tab.resource === resource);
   });
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];
   return (

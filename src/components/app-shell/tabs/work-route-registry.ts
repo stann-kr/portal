@@ -1,13 +1,14 @@
 import { COMMUNITY_BOARD_TYPES } from "@/lib/community-location";
+import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { parseCalendarDateParam } from "@/lib/portal-location";
-import { workResource, type TabKey } from "./tab-state";
+import type { AppRole } from "../navigation";
+import { workResource, type TabKey, type WorkFlags } from "./tab-state";
 
-type Flags = NonNullable<Parameters<typeof workResource>[1]>;
 type QueryCheck = (value: string) => boolean;
 type RouteEntry = {
   pattern: RegExp;
   label: string | ((url: URL) => string);
-  role: "admin";
+  role: AppRole;
   minimumRem: number;
   leave: "document" | "form" | "none";
   effects: string;
@@ -30,6 +31,13 @@ const ADMIN_SECTION_LABEL: Readonly<Record<string, string>> = { work: "업무함
 const route = (pattern: RegExp, label: RouteEntry["label"], leave: RouteEntry["leave"], effects: string,
   query: RouteEntry["query"] = {}, requiredContext = false): RouteEntry =>
   ({ pattern, label, role: "admin", minimumRem: 30, leave, effects, query, requiredContext });
+const studentRoute = (pattern: RegExp, label: RouteEntry["label"], leave: RouteEntry["leave"], effects: string,
+  query: RouteEntry["query"] = {}): RouteEntry => ({ ...route(pattern, label, leave, effects, query), role: "student" });
+const studentHomeLabel = (url: URL) => {
+  if (url.searchParams.get("section") !== "workspace") return "홈";
+  const view = url.searchParams.get("view");
+  return view === "assignments" ? "과제" : view === "curriculum" && isCurriculumVisible() ? "커리큘럼" : "캘린더";
+};
 
 export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/admin$/u, (url) => ADMIN_SECTION_LABEL[url.searchParams.get("section") ?? ""] ?? "업무함", "none", "내부 조회만; 외부 구독·회차 생성은 명시적", {
@@ -67,8 +75,32 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/qna$/u, "질문 목록", "none", "조회만", { qnaStatus: status, qnaStudent: isId }),
 ];
 
+// 학생이 저장 배치에서 되살릴 수 있는 화면 전부. 여기 없는 주소는 학생 탭이 되지 않는다.
+export const STUDENT_WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
+  studentRoute(/^\/dashboard\/student$/u, studentHomeLabel, "form", "본인 조회; 정식 진입에서만 과제 회차 준비", {
+    section: oneOf("today", "workspace"), view: oneOf("calendar", "daily", "all", "assignments", "curriculum"), date, grid: oneOf("month", "week"),
+    preset: oneOf("notes-lessons"), type: oneOf("EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"),
+  }),
+  studentRoute(/^\/dashboard\/student\/notes\/new$/u, "새 노트", "document", "기존 파생 작성본; 생성은 저장 시", { date, space: oneOf("personal", "group") }),
+  studentRoute(/^\/dashboard\/student\/notes$/u, "노트", "none", "본인·그룹 노트 조회"),
+  studentRoute(/^\/dashboard\/student\/digging$/u, "디깅", "form", "본인 디깅 조회"),
+  studentRoute(/^\/dashboard\/student\/assignments\/analysis\/[^/]+$/u, "믹스셋 분석", "form", "본인 과제 재확인"),
+  studentRoute(/^\/dashboard\/student\/assignments\/[^/]+$/u, "제출 상세", "form", "제출 소유 확인"),
+  studentRoute(/^\/dashboard\/drafts$/u, "초안", "form", "계정 초안 조회"),
+  studentRoute(/^\/(?:community|dashboard\/(?:notes|qna))\/[^/]+\/history$/u, "변경 이력", "none", "이력 접근 재확인"),
+  studentRoute(/^\/(?:community|dashboard\/(?:notes|qna))\/trash$/u, "휴지통", "none", "본인 휴지통"),
+  studentRoute(/^\/dashboard\/notes\/[^/]+$/u, "노트", "document", "읽기·쓰기 재확인; 보이는 칸에서만 열람 기록"),
+  studentRoute(/^\/dashboard\/guide(?:\/[^/]+)?$/u, "가이드", "none", "열람 권한 재확인"),
+  studentRoute(/^\/community\/new$/u, "새 게시물", "document", "기존 파생 작성본; 명시적 제출", board),
+  studentRoute(/^\/community\/[^/]+$/u, "게시물", "document", "보이는 칸에서만 읽음 기록"),
+  studentRoute(/^\/community$/u, "커뮤니티", "none", "조회만", board),
+  studentRoute(/^\/dashboard\/qna\/new$/u, "새 질문", "document", "기존 파생 작성본; 명시적 제출"),
+  studentRoute(/^\/dashboard\/qna\/[^/]+$/u, "질문 대화", "document", "본인 질문 재확인"),
+  studentRoute(/^\/dashboard\/qna$/u, "질문 목록", "none", "본인 질문 조회", { qnaStatus: status }),
+];
+
 export type RestorableRoute = { href: string; resource: TabKey; label: string };
-export function restorableWorkRoute(href: string, flags: Flags): RestorableRoute | null {
+export function restorableWorkRoute(href: string, flags: WorkFlags): RestorableRoute | null {
   if (typeof href !== "string" || href.length > 2048 || !href.startsWith("/") || href.startsWith("//") || /[\\\u0000-\u0020]/u.test(href)) return null;
   try {
     const url = new URL(href, "https://portal.invalid");
@@ -79,7 +111,7 @@ export function restorableWorkRoute(href: string, flags: Flags): RestorableRoute
       ? `${actualPath}/notes` : actualPath;
     if (!pathname.split("/").slice(1).every((part) => isId(decodeURIComponent(part)))) return null;
     const resource = workResource(pathname + url.search, flags);
-    const policy = WORK_ROUTE_REGISTRY.find((entry) => entry.pattern.test(pathname));
+    const policy = (flags.role === "student" ? STUDENT_WORK_ROUTE_REGISTRY : WORK_ROUTE_REGISTRY).find((entry) => entry.pattern.test(pathname));
     if (!resource || !policy) return null;
     const query = new URLSearchParams();
     for (const [key, check] of Object.entries(policy.query)) {

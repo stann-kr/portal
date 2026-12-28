@@ -13,17 +13,21 @@ import { Button } from "@/components/ui/button";
 export function LocalDraftAccountBoundary({
   ownerId,
   role,
+  workTabsEnabled = role === "admin",
 }: {
   ownerId: string;
   role: "admin" | "student";
+  /** 학생 작업 탭이 꺼져 있으면 저장한 배치를 지우고 계정 재확인 막도 두지 않는다. */
+  workTabsEnabled?: boolean;
 }) {
+  const guarded = role === "admin" || workTabsEnabled;
   useLayoutEffect(() => {
-    bindWorkSessionOwner(ownerId, role);
+    bindWorkSessionOwner(ownerId, role, guarded);
     document.documentElement.removeAttribute("data-work-account-check");
-  }, [ownerId, role]);
+  }, [guarded, ownerId, role]);
   const verify = useRef<() => void>(() => {});
   useEffect(() => {
-    if (role !== "admin") return;
+    if (!guarded) return;
     let alive = true;
     let checking = false;
     const root = document.documentElement;
@@ -37,7 +41,7 @@ export function LocalDraftAccountBoundary({
         if (!response.ok) throw new Error("session");
         const session = await response.json() as { user?: { id?: string; role?: string } } | null;
         if (!alive) return;
-        if (session?.user?.id === ownerId && session.user.role === "admin") {
+        if (session?.user?.id === ownerId && session.user.role === role) {
           // A frozen document may contain stale authorized payloads. Start again
           // through the canonical server pages, retaining only the descriptors.
           window.location.reload();
@@ -68,7 +72,7 @@ export function LocalDraftAccountBoundary({
       window.removeEventListener("storage", changed);
       window.removeEventListener(WORK_ACCOUNT_EVENT, ended);
     };
-  }, [ownerId, role]);
+  }, [guarded, ownerId, role]);
   useEffect(() => {
     bindPlayerOwner(ownerId);
     // 같은 owner로 새로 로그인하면 로그아웃 때 건 공동 편집 잠금을 푼다(삭제된 계정은 terminal lock으로 계속 막는다).
@@ -80,10 +84,11 @@ export function LocalDraftAccountBoundary({
     void clearLocalDocumentDraftsFromOtherOwners(ownerId);
   }, [ownerId]);
 
-  return role === "student"
-    ? <AccountCleanupBootstrap ownerId={ownerId} />
-    : <div className="work-account-cover fixed inset-0 z-[100] grid place-content-center gap-3 bg-background px-6 text-center">
+  return <>
+    {role === "student" ? <AccountCleanupBootstrap ownerId={ownerId} /> : null}
+    {guarded ? <div className="work-account-cover fixed inset-0 z-[100] grid place-content-center gap-3 bg-background px-6 text-center">
       <p role="status">계정과 작업 권한을 확인하고 있습니다.</p>
       <Button type="button" variant="outline" onClick={() => verify.current()} className="work-account-retry">다시 확인</Button>
-    </div>;
+    </div> : null}
+  </>;
 }

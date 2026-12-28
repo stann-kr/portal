@@ -21,6 +21,18 @@ test("기기 배치는 계정·역할·버전·8시간 창과 7일 재방문 경
   assert.equal(decode({ ...base, touchedAt: now - WORK_RESUME_AGE - 1 }, base.actorId, WORK_RESUME_AGE), null);
 });
 
+test("학생 배치는 학생 경로만 담고 관리자 배치·경로로는 되살아나지 않는다", () => {
+  const student = { role: "student" as const, documents: true };
+  const saved: WorkSession = { ...base, actorId: "student-one", role: "student", active: 0, pair: null, tabs: [{ href: "/dashboard/student?section=workspace&view=assignments", pinned: false }, { href: "/dashboard/student/notes/new", pinned: false }] };
+  const read = (value: unknown, use = student) => decodeWorkSession(JSON.stringify(value), "student-one", use, WORK_WINDOW_AGE, now);
+  assert.deepEqual(read(saved), saved);
+  assert.equal(read({ ...saved, role: "admin" }), null);
+  assert.equal(decodeWorkSession(JSON.stringify(saved), "student-one", flags, WORK_WINDOW_AGE, now), null);
+  for (const href of ["/dashboard/admin", "/dashboard/admin/students/a", "/dashboard/admin/memos", "/dashboard/guide/p1/edit", "/dashboard/guide/trash", "/dashboard/notes/a/snapshot?fromNote=b", "/dashboard/qna?qnaStudent=a"]) {
+    assert.equal(read({ ...saved, tabs: [{ href, pinned: false }] }), null, href);
+  }
+});
+
 test("변조된 경로, 본문·제목·추가 필드·중복 작업·잘못된 분할을 거부한다", () => {
   for (const href of ["https://outside.test", "//outside.test", "/dashboard/notes/%2Fsecret", "/dashboard/notes/../guide", "/dashboard/notes/a?title=비밀", "/dashboard/notes/a?returnTo=%2Flogin", "/dashboard/admin/calendar-sync?google=ok", "/api/auth/session", "/dashboard/student", "/dashboard/notes/a#token", "/dashboard/admin/memos/day/2026-02-30/a", "/dashboard/notes/a/snapshot"]) {
     assert.equal(decode({ ...base, tabs: [{ href, pinned: true }, base.tabs[1]] }), null, href);
@@ -93,6 +105,15 @@ test("저장 거절은 현재 작업을 중단하지 않고 계정 전환과 로
     assert.equal(localStorage.getItem(WORK_RESUME_KEY), null);
     saveWorkSession(fresh, base.actorId, true);
     assert.equal(sessionStorage.getItem(WORK_SESSION_KEY), null, "이전 계정 응답은 다시 저장하지 못한다");
+    bindWorkSessionOwner(base.actorId, "admin");
+    saveWorkSession(fresh, base.actorId, false);
+    bindWorkSessionOwner(base.actorId, "student");
+    assert.equal(sessionStorage.getItem(WORK_SESSION_KEY), null, "같은 계정이라도 역할이 바뀌면 배치를 지운다");
+    saveWorkSession({ ...fresh, role: "student", tabs: [{ href: "/community", pinned: false }], active: 0, pair: null }, base.actorId, false);
+    bindWorkSessionOwner(base.actorId, "student");
+    assert.ok(sessionStorage.getItem(WORK_SESSION_KEY));
+    bindWorkSessionOwner(base.actorId, "student", false);
+    assert.equal(sessionStorage.getItem(WORK_SESSION_KEY), null, "학생 스위치를 끄면 배치를 남기지 않는다");
     bindWorkSessionOwner(base.actorId, "admin");
     saveWorkSession(fresh, base.actorId, false);
     endWorkSessionOwner(base.actorId);

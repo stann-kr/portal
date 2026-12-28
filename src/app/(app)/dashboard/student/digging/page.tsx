@@ -6,6 +6,8 @@ import { DiggingLayout, TrackHeading } from "@/components/digging/DiggingLayout"
  * 캘린더·홈 등에서 `returnTo`와 함께 열면 좁은 화면 위쪽 막대 왼쪽이 그 화면으로 돌아가는 뒤로가 된다.
  */
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { getRequestNow } from "@/lib/request-time";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getDiggingTracks, getOrSeedColumns } from "@/lib/actions/digging";
 import { getDiggingPlaylists } from "@/lib/actions/digging-playlists";
@@ -29,7 +31,8 @@ export default async function StudentDiggingPage({
   if (session.user.role !== "student") redirect("/dashboard/admin");
 
   const studentId = session.user.id;
-  const returnTo = safeReturnPath((await searchParams).returnTo, "");
+  const query = await searchParams;
+  const returnTo = safeReturnPath(query.returnTo, "");
   const [columns, tracks, playlists, feedbacks] = await Promise.all([
     getOrSeedColumns(studentId),
     getDiggingTracks(studentId),
@@ -38,6 +41,7 @@ export default async function StudentDiggingPage({
   ]);
 
   return (
+    <WorkPage role={session.user.role} actorId={studentId} pathname="/dashboard/student/digging" title="디깅" skeleton="board" readAt={getRequestNow()} params={query}>
     <DiggingLayout>
       {/* Stann이 날짜별로 남긴 피드백(알림을 누르면 그 날짜 줄로 온다, 캔버스 FlowGaps1123 ④). */}
       <DiggingFeedbackList feedbacks={feedbacks} />
@@ -60,5 +64,6 @@ export default async function StudentDiggingPage({
         }}
       />
     </DiggingLayout>
+    </WorkPage>
   );
 }
