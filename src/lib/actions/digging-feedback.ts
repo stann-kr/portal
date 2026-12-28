@@ -3,7 +3,7 @@
  * @description 디깅한 날 모아 보기와 디깅 피드백(캔버스 FlowGaps1123 ②·④).
  *
  * - "디깅한 날"은 학생이 트랙을 넣은 날(created_at의 KST 날짜, 트랙 보드의 날짜 묶음과 같다)과
- *   플레이리스트의 dug_on, 피드백이 남은 날을 합친 것이다.
+ *   플레이리스트·아티스트·레이블의 dug_on, 피드백이 남은 날을 합친 것이다.
  * - 피드백은 학생·날짜마다 하나이고 관리자만 쓴다. 학생은 자기 피드백만 읽는다.
  * - 관리자 action은 requireStudentTarget으로 대상 학생을 확인하고 모든 쓰기를 student_id로 좁힌다.
  * - 고치기·지우기는 화면이 읽은 updated_at과 같을 때만 한다(다른 탭에서 먼저 고쳤으면 덮지 않는다).
@@ -28,6 +28,7 @@ import {
   countDiggingDaysAwaitingFeedback,
   DIGGING_ACK_BATCH_LIMIT,
   DIGGING_ACK_CURRENT_SQL,
+  DIGGING_DAY_ACTIVITY_SQL,
   queryDiggingDaysAwaitingFeedback,
 } from "@/lib/digging-waiting-query";
 
@@ -48,8 +49,9 @@ export type DiggingDay = {
   dugOn: string;
   trackCount: number;
   playlistCount: number;
+  nameCount: number;
   feedback: DiggingFeedback | null;
-  /** Stann이 피드백 없이 확인한 시각. 확인한 뒤 그날 새 트랙·플레이리스트가 생기면 null(다시 피드백 전)이다. */
+  /** Stann이 피드백 없이 확인한 시각. 확인한 뒤 그날 새 트랙·플레이리스트·아티스트·레이블이 생기면 null(다시 피드백 전)이다. */
   ackedAt: Date | null;
 };
 
@@ -72,6 +74,7 @@ type DayRow = {
   dug_on: string;
   track_count: number;
   playlist_count: number;
+  name_count: number;
   body: string | null;
   created_at: number | null;
   updated_at: number | null;
@@ -94,25 +97,19 @@ async function loadDiggingDays(
   const ids = JSON.stringify(studentIds);
   const rows = await db.all<DayRow>(sql`
     WITH days AS (
-      SELECT t.user_id AS student_id, strftime('%Y-%m-%d', t.created_at, 'unixepoch', '+9 hours') AS dug_on, 1 AS tracks, 0 AS playlists,
-        t.created_at AS active_at
-      FROM digging_tracks AS t
-      WHERE t.user_id IN (SELECT value FROM json_each(${ids})) AND t.created_at IS NOT NULL
+      SELECT * FROM (${sql.raw(DIGGING_DAY_ACTIVITY_SQL)})
+      WHERE student_id IN (SELECT value FROM json_each(${ids}))
       UNION ALL
-      SELECT p.user_id, p.dug_on, 0, 1, max(p.created_at, p.updated_at)
-      FROM digging_playlists AS p
-      WHERE p.user_id IN (SELECT value FROM json_each(${ids}))
-      UNION ALL
-      SELECT f.student_id, f.dug_on, 0, 0, NULL
+      SELECT f.student_id, f.dug_on, 0, 0, 0, NULL
       FROM digging_feedbacks AS f
       WHERE f.student_id IN (SELECT value FROM json_each(${ids}))
     ),
     grouped AS (
-      SELECT student_id, dug_on, sum(tracks) AS track_count, sum(playlists) AS playlist_count, max(active_at) AS active_at
+      SELECT student_id, dug_on, sum(tracks) AS track_count, sum(playlists) AS playlist_count, sum(names) AS name_count, max(active_at) AS active_at
       FROM days
       GROUP BY student_id, dug_on
     )
-    SELECT g.student_id, g.dug_on, g.track_count, g.playlist_count, fb.body, fb.created_at, fb.updated_at,
+    SELECT g.student_id, g.dug_on, g.track_count, g.playlist_count, g.name_count, fb.body, fb.created_at, fb.updated_at,
       CASE WHEN ${sql.raw(DIGGING_ACK_CURRENT_SQL)} THEN ack.acked_at END AS acked_at
     FROM grouped AS g
     LEFT JOIN digging_feedbacks AS fb ON fb.student_id = g.student_id AND fb.dug_on = g.dug_on
@@ -124,6 +121,7 @@ async function loadDiggingDays(
     dugOn: row.dug_on,
     trackCount: Number(row.track_count),
     playlistCount: Number(row.playlist_count),
+    nameCount: Number(row.name_count),
     feedback: row.body !== null && row.created_at !== null && row.updated_at !== null
       ? {
           dugOn: row.dug_on,

@@ -1,6 +1,6 @@
 /**
  * @file src/components/digging/StudentDiggingWorkspace.tsx
- * @description 학생 본인 디깅 화면의 플레이리스트와 트랙 보드. 트랙 목록을 한 곳에서 들어,
+ * @description 학생 본인 디깅 화면의 플레이리스트, 아티스트·레이블과 트랙 보드. 트랙 목록을 한 곳에서 들어,
  * 플레이리스트 "트랙 가져오기"가 보드에 있는 곡을 알고 넣은 곡을 바로 보드 오늘 묶음에 보인다.
  * Stann이 보는 학생 상세는 이 묶음을 쓰지 않는다(트랙 보드는 학생 본인만 바꾼다).
  */
@@ -8,6 +8,7 @@
 
 import { useCallback, useMemo, useState, type ComponentProps } from "react";
 import { DiggingBoard, type DiggingBoardTrack } from "@/components/digging/DiggingBoard";
+import { NameSection } from "@/components/digging/NameSection";
 import { PlaylistSection } from "@/components/digging/PlaylistSection";
 import type { DiggingTrackImportBoard, ImportedDiggingTrack } from "@/components/digging/PlaylistTrackImport";
 
@@ -16,9 +17,11 @@ type BoardProps = Omit<ComponentProps<typeof DiggingBoard>, "tracksState" | "rea
 export function StudentDiggingWorkspace({
   studentId,
   playlists,
+  names,
   board,
 }: {
   studentId: string;
+  names: ComponentProps<typeof NameSection>["initialNames"];
   playlists: ComponentProps<typeof PlaylistSection>["initialPlaylists"];
   board: BoardProps;
 }) {
@@ -36,6 +39,7 @@ export function StudentDiggingWorkspace({
   return (
     <>
       <PlaylistSection studentId={studentId} initialPlaylists={playlists} trackImport={trackImport} />
+      <NameSection key={studentId} studentId={studentId} initialNames={names} />
       <DiggingBoard {...board} tracksState={tracksState} />
     </>
   );

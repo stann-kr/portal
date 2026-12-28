@@ -15,6 +15,7 @@ import {
   calendarSyncLinks,
   calendarMappings,
   diggingFeedbacks,
+  diggingNames,
   diggingPlaylists,
   feedbacks,
   guideAccess,
@@ -186,8 +187,8 @@ test("업무함 디깅·오늘 레슨: 피드백 전 디깅한 날을 오래된 
   const digging = await import("@/lib/actions/digging-feedback");
   assert.deepEqual(await digging.getAdminDiggingWaiting(), {
     days: [
-      { studentId: "student-a", dugOn: "2026-11-13", trackCount: 0, playlistCount: 1 },
-      { studentId: "student-c", dugOn: "2026-11-14", trackCount: 0, playlistCount: 1 },
+      { studentId: "student-a", dugOn: "2026-11-13", trackCount: 0, playlistCount: 1, nameCount: 0 },
+      { studentId: "student-c", dugOn: "2026-11-14", trackCount: 0, playlistCount: 1, nameCount: 0 },
     ],
     total: 2,
   }, "피드백이 있는 11.12는 빠진다");
@@ -401,9 +402,14 @@ test("수강 종료한 학생의 보기 전용 기록은 관리자만, 수강 �
     ["fb-a-2", 95, "브레이크 잔음"],
   ], "그 제출의 피드백만 남긴 순서대로");
 
+  await db.insert(diggingNames).values([
+    { id: "a", userId: "student-a", kind: "artist", name: "Artist", nameKey: "artist" },
+    { id: "b", userId: "student-b", kind: "label", name: "Label", nameKey: "label" },
+  ]);
   // 디깅 탭은 그 학생의 플레이리스트·피드백만 돌려준다(컬럼을 새로 만들지 않는다).
   const digging = await archivedRecords.loadArchivedStudentRecords("student-a", "digging");
   assert.ok(digging && digging.tab === "digging");
+  assert.deepEqual(digging.rows.names.map((item) => item.name), ["Artist"]);
   assert.deepEqual(digging.rows.playlists.map((playlist) => [playlist.id, playlist.dugOn]), [["playlist-a", "2026-11-12"]]);
   assert.deepEqual(digging.rows.feedbacks.map((feedback) => feedback.body), ["김학생 디깅 피드백"]);
   assert.deepEqual(digging.rows.columns, []);

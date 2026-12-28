@@ -12,6 +12,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["better-sqlite3", "bcryptjs"],
+  // 미리 받은 화면(IntentPrefetch)을 다시 쓰는 시간. 기본 5분이면 그사이 바뀐 글·과제가 옛 내용으로 열린다.
+  // Next가 받는 최솟값이 30초다. 저장·새로고침은 이 시간과 관계없이 캐시를 비운다.
+  experimental: { staleTimes: { static: 30 } },
 };
 
 export default nextConfig;

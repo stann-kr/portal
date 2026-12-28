@@ -3,7 +3,7 @@
 import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -19,6 +19,7 @@ import { SkeletonBar, SkeletonText } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
+import { warmLinks } from "./IntentPrefetch";
 import type { WorkMenuActions } from "./tabs/WorkTabBar";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
@@ -135,10 +136,17 @@ function SidebarNav({
   const activeId = resolveActiveNavItem(role, location);
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
   const isRail = variant === "desktop" && collapsed;
+  const navRef = useRef<HTMLElement>(null);
+  // 서랍을 연 사람은 곧 메뉴를 고른다. 터치에는 머무는 동작이 없어 열릴 때 한꺼번에 미리 받는다.
+  useEffect(() => {
+    if (variant === "drawer" && !pending && navRef.current) warmLinks(navRef.current.querySelectorAll("a[href]"));
+  }, [pending, variant]);
 
   return (
     <nav
+      ref={navRef}
       id={id}
+      data-warm-links=""
       data-work-admin-navigation={adminWorkspaceEnabled ? "" : undefined}
       aria-label="주요 메뉴"
       className={cn(

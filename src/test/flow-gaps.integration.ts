@@ -433,3 +433,16 @@ test("디깅 컬럼은 학생 본인만 이름을 고치고 순서를 바꾼다(
   await assert.rejects(diggingActions.moveDiggingColumn("col-x", "down"), /찾을 수 없/u);
   assert.deepEqual(await order("student-2"), ["col-x"]);
 });
+
+test("아티스트만 남긴 날도 업무함·관리자 디깅·학생 상세에 잡히고 피드백 뒤 대기에서 빠진다", async (context) => {
+  const db = await setup(context);
+  const { diggingNames } = await import("@/db/schema");
+  const dugOn = "2026-11-19";
+  await db.insert(diggingNames).values({ id: "artist", userId: "student-1", kind: "artist", name: "Test", nameKey: "test", dugOn });
+  const waiting = await feedbackActions.getAdminDiggingWaiting();
+  assert.deepEqual(waiting, { days: [{ studentId: "student-1", dugOn, trackCount: 0, playlistCount: 0, nameCount: 1 }], total: 1 });
+  assert.equal((await feedbackActions.getAdminDiggingOverview()).days[0]?.nameCount, 1);
+  assert.equal((await feedbackActions.getStudentDiggingDays("student-1"))[0]?.dugOn, dugOn);
+  assert.ok((await feedbackActions.saveDiggingFeedback("student-1", { dugOn, body: "좋아요", expectedUpdatedAt: null })).ok);
+  assert.equal((await feedbackActions.getAdminDiggingWaiting()).total, 0);
+});
