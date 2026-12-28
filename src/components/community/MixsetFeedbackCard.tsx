@@ -11,7 +11,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Music2, Pause, Play, X } from "lucide-react";
 import type { MediaSeekRequest, PlaybackController } from "@/components/player/VideoPlayer";
 import {

@@ -4,6 +4,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, asc, eq, isNull, ne, notLike, or, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { postReads, postReminders, posts, profiles } from "@/db/schema";
@@ -19,6 +20,8 @@ import { publicAuthorName } from "@/lib/public-author-name";
  * 관리자·글쓴이, 휴지통에 있거나 없는 게시물은 아무것도 남기지 않는다.
  */
 export async function recordPostRead(postId: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   if (session.user.role !== "student") return;
   const studentId = session.user.id;

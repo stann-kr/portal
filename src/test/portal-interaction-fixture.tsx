@@ -262,7 +262,7 @@ mock.module("@/lib/actions/externalCalendars", { namedExports: {
 } });
 mock.module("@/lib/actions/session", { namedExports: {
   loginWithCredentials: (...args: Parameters<typeof portalMocks.login>) => portalMocks.login(...args),
-  logoutCurrentUser: async () => {},
+  logoutCurrentUser: () => portalMocks.logout(),
 } });
 mock.module("@/lib/actions/calendarSync", { namedExports: {
   syncAndGetExternalItems: async () => ({ items: [], localChanged: false }),
@@ -388,6 +388,7 @@ export const portalMocks: {
   loadStudentCalendarWindow: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsWindowForStudent;
   loadAllStudentsCalendar: typeof import("@/lib/actions/unifiedItems").getUnifiedItemsForAllStudents;
   login: typeof import("@/lib/actions/session").loginWithCredentials;
+  logout: typeof import("@/lib/actions/session").logoutCurrentUser;
   loadCommunityPage: typeof import("@/lib/actions/posts").getCommunityPostPage;
   togglePin: typeof import("@/lib/actions/posts").togglePinPost;
   getAccountDraft: AccountDraftActions["getMyAssignmentDraft"];
@@ -458,6 +459,7 @@ export const portalMocks: {
     items: [], start: "2026-01-01T00:00:00.000Z", end: "2026-04-30T23:59:59.999Z", truncated: false,
   }),
   login: async () => ({}),
+  logout: async () => {},
   loadCommunityPage: async () => ({ posts: [], nextCursor: null }),
   togglePin: async () => ({ success: true }),
   getAccountDraft: async () => ({ ok: true, draft: null }),

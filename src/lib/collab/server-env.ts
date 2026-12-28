@@ -1,4 +1,5 @@
-import type { CollabWorkerEnv } from "./worker-route";
+import type { CollabRoomNamespace, CollabWorkerEnv } from "./worker-route";
+import { assertWritableRequest } from "@/lib/request-write-gate";
 import {
   abortCollabRoomRestore,
   applyCollabRoomRestore,
@@ -26,6 +27,23 @@ export function loadServerRestore(): Promise<typeof import("./server-restore")> 
   return import("./server-restore");
 }
 
+/** 읽기(GET) 밖의 room 요청은 보기 전용 요청에서 거절한다. */
+function gateRoomWrites(rooms: CollabRoomNamespace): CollabRoomNamespace {
+  return {
+    idFromName: (name) => rooms.idFromName(name),
+    get(id) {
+      const stub = rooms.get(id);
+      return {
+        async fetch(input, init) {
+          const method = init?.method ?? (typeof input === "string" ? "GET" : input.method);
+          if (method !== "GET") await assertWritableRequest();
+          return stub.fetch(input, init);
+        },
+      };
+    },
+  };
+}
+
 /**
  * Next route·server action에서 같은 Worker의 공동 편집 binding을 읽는다.
  * next dev·테스트처럼 Cloudflare context가 없으면 null(혼자 모드)이다.
@@ -35,7 +53,7 @@ export function readCollabWorkerEnv(): CollabWorkerEnv | null {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { getCloudflareContext } = require("@opennextjs/cloudflare");
     const env = getCloudflareContext()?.env as CollabWorkerEnv | undefined;
-    return env?.DOC_ROOMS ? env : null;
+    return env?.DOC_ROOMS ? { DOC_ROOMS: gateRoomWrites(env.DOC_ROOMS), AUTH_SECRET: env.AUTH_SECRET } : null;
   } catch {
     return null;
   }

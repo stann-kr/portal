@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { keepStudentView } from "@/lib/student-view";
 import { guardAppNavigation, recordPaneLocation } from "./panes/pane-navigation";
 import { useTabLocation, useTabRefresh } from "./tabs/tab-location";
 import { isProgressNavigationClick } from "./navigation-progress";
@@ -17,7 +18,8 @@ let appRouterPush: ((href: string) => void) | null = null;
 let appRouterReplace: ((href: string) => void) | null = null;
 
 /** Switch to a retained work through a regular App Router navigation. */
-export function replaceInApp(href: string) {
+export function replaceInApp(target: string) {
+  const href = keepStudentView(target);
   if (changesLocation(href)) startNavigationProgress();
   appRouterReplace?.(href);
 }
@@ -25,7 +27,8 @@ export function replaceInApp(href: string) {
 /**
  * 라우터 hook을 쓸 수 없는 곳(본문 HTML 위임 클릭 등)에서 앱 안 이동을 한다. 라우터가 없으면 문서 이동으로 대신한다.
  */
-export function pushInApp(href: string) {
+export function pushInApp(target: string) {
+  const href = keepStudentView(target);
   guardAppNavigation(href, () => {
     if (!appRouterPush) {
       window.location.assign(href);
@@ -55,14 +58,16 @@ export function useProgressRouter() {
   return useMemo(() => ({
     ...router,
     refresh,
-    push: (...args: Parameters<typeof router.push>) => {
+    push: (...[target, ...rest]: Parameters<typeof router.push>) => {
+      const args: Parameters<typeof router.push> = [keepStudentView(target), ...rest];
       if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();
         router.push(...args);
       }, tab?.tabId);
     },
-    replace: (...args: Parameters<typeof router.replace>) => {
+    replace: (...[target, ...rest]: Parameters<typeof router.replace>) => {
+      const args: Parameters<typeof router.replace> = [keepStudentView(target), ...rest];
       if (tab && !(tab.visible ?? tab.isCurrent())) return;
       guardAppNavigation(args[0], () => {
         if (changesLocation(args[0])) startNavigationProgress();

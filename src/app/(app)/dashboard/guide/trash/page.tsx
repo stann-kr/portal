@@ -1,5 +1,5 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getTrashedGuidePages } from "@/lib/actions/guide";
@@ -13,8 +13,8 @@ export const metadata = { title: "가이드 휴지통" };
 /** 가이드 휴지통(관리자, 0039). 노트 휴지통과 같은 틀이며 가이드는 Stann 문서라 기한 없이 되살리거나 영구 삭제한다. */
 export default async function GuideTrashPage() {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/guide");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/guide");
   const pages = await getTrashedGuidePages();
   const now = getRequestNow();
   const body = (

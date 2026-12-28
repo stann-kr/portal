@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ComponentProps } from "react";
 import { navigateWithinPage } from "@/components/app-shell/navigation";
 

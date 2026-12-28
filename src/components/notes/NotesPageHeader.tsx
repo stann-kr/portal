@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { LayoutLink } from "@/components/ui/layout-link";
 import type { ReactNode } from "react";
 import { Clock3, Plus, Trash2 } from "lucide-react";

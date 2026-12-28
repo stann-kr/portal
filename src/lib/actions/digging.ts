@@ -4,6 +4,8 @@
  */
 "use server";
 
+import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
@@ -69,7 +71,7 @@ export async function getOrSeedColumns(userId: string) {
     .orderBy(diggingColumns.sortOrder);
 
   if (existing.length > 0) return existing;
-  if (session.user.role === "admin") return existing;
+  if (session.user.role === "admin" || session.studentView) return existing;
 
   // 기본 컬럼 시드. 두 요청이 동시에 "열 없음"을 봐도 한 벌만 생기게, 열이 없을 때만 넣는 한 문장으로 쓴다.
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -95,6 +97,7 @@ export async function addDiggingColumn(data: {
   columnType: DiggingColumnType;
   options?: string[];
 }) {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const parsed = parseDiggingColumnInput(data);
@@ -124,6 +127,7 @@ export async function addDiggingColumn(data: {
  * 기본 컬럼도 이름은 고칠 수 있다. 선택지를 바꿔도 이미 고른 트랙 값은 그대로 남는다.
  */
 export async function updateDiggingColumn(columnId: string, data: { name: string; options?: string[] }) {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const userId = session.user.id!;
@@ -156,6 +160,7 @@ export async function updateDiggingColumn(columnId: string, data: { name: string
  * 예전 행에 같은 sort_order가 있어도 이번에 정리된다.
  */
 export async function moveDiggingColumn(columnId: string, direction: "up" | "down") {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const userId = session.user.id!;
@@ -187,6 +192,7 @@ export async function moveDiggingColumn(columnId: string, direction: "up" | "dow
  * 커스텀 컬럼 삭제 (isDefault=false만 허용). 트랙에 남은 그 컬럼의 값도 함께 지운다.
  */
 export async function deleteDiggingColumn(columnId: string) {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const userId = session.user.id!;
@@ -252,6 +258,7 @@ export async function createDiggingTrack(data: {
   linkUrl: string | null;
   values: Record<string, unknown>;
 }> {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const db = createDb();
@@ -310,6 +317,7 @@ export type ImportDiggingTracksResult =
  * 잘못된 링크가 하나라도 있으면 아무것도 넣지 않는다. 모든 행은 한 batch로 함께 들어가거나 함께 실패한다.
  */
 export async function importDiggingTracks(items: DiggingImportCandidate[]): Promise<ImportDiggingTracksResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const userId = session.user.id!;
@@ -439,6 +447,7 @@ export async function updateDiggingTrackValue(
   columnId: string,
   value: unknown,
 ) {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const db = createDb();
@@ -556,6 +565,7 @@ function undoPayload(userId: string, track: Pick<DeletedDiggingTrack, "id" | "li
  * 삭제는 바로 일어난다(화면을 떠나도 삭제가 유실되지 않게). 없거나 남의 트랙이면 null.
  */
 export async function deleteDiggingTrack(trackId: string): Promise<DeletedDiggingTrack | null> {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   const db = createDb();
@@ -599,6 +609,7 @@ export async function restoreDiggingTrack(snapshot: DeletedDiggingTrack): Promis
   values: Record<string, unknown>;
   omitted: number;
 }> {
+  await assertWritableRequest();
   const session = await requireAuth();
   assertStudentSession(session.user.role);
   if (!snapshot || typeof snapshot.id !== "string" || !TRACK_ID_PATTERN.test(snapshot.id)) {

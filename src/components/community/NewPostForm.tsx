@@ -11,6 +11,8 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, POST_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, BOARD_TYPES, ChannelLoading, MIXSET_MEDIA_MODES, type MixsetMediaMode, missingFieldsHint } from "@/components/community/ComposerLayout";
@@ -56,6 +58,13 @@ type NewPostFormProps = {
 };
 
 export function NewPostForm(props: NewPostFormProps) {
+  if (useStudentView()) {
+    return (
+      <ComposerLayout returnTo={props.returnTo} backLabel="이전 화면으로">
+        <StudentViewWriteShape title="제목을 입력하세요" body="내용을 입력하세요" submit="게시" />
+      </ComposerLayout>
+    );
+  }
   return <NewPostFormContent key={props.actorId} {...props} />;
 }
 

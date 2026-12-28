@@ -29,6 +29,7 @@ export const integrationSuites = {
     "src/test/portal-students-account.integration.tsx",
     ...workspaceIntegrationSuites,
     "src/test/server-draft-sync.integration.tsx",
+    "src/test/student-view-tab.integration.tsx",
     "src/test/theme-mode-menu.integration.tsx",
   ],
   d1: [
@@ -55,6 +56,7 @@ export const integrationSuites = {
     "src/test/student-action-boundary.integration.ts",
     "src/test/student-archive.integration.ts",
     "src/test/student-home-arrivals.integration.ts",
+    "src/test/student-view.integration.ts",
     "src/test/surveys.integration.ts",
   ],
 };

@@ -5,6 +5,7 @@
  */
 import type { NextAuthConfig } from "next-auth";
 import { legacyRedirectTarget } from "@/lib/legacy-dashboard-routes";
+import { readStudentViewSignal, STUDENT_VIEW_PARAM, studentViewParam } from "@/lib/student-view";
 
 /**
  * 마지막 사용부터 session이 유지되는 기간. 포탈을 열 때마다 다시 늘어난다.
@@ -104,6 +105,33 @@ export function legacyRouteRedirectPath({
   return legacyRedirectTarget({ role: role === "admin" ? "admin" : "student", pathname: path, search });
 }
 
+/**
+ * "학생 시선" 탭의 화면 주소. 표시(주소·header·Referer)가 있는 관리자의 화면 요청에만 쓰고, 도착지는 늘 표시를 갖는다.
+ * 관리자 화면은 학생에게 없으므로 학생의 홈으로 보내고, 표시가 빠진 앱 안 이동은 같은 주소에 표시를 붙여 다시 연다.
+ * 표시가 서로 다르면 주소는 그대로 두고 화면이 거절한다.
+ */
+export function studentViewRedirectPath({ method, headers, pathname, search }: {
+  method: string;
+  headers: Headers;
+  pathname: string;
+  search: string;
+}): string | null {
+  if (method !== "GET" && method !== "HEAD") return null;
+  if (pathname !== "/" && !/^\/(?:dashboard|community)(?:\/|$)/u.test(pathname)) return null;
+  const param = studentViewParam(search);
+  const signal = readStudentViewSignal(headers);
+  const studentId = param ?? (signal.kind === "student" ? signal.studentId : null);
+  if (studentId === null) return null;
+  const underAdmin = pathname === "/dashboard/admin" || pathname.startsWith("/dashboard/admin/");
+  const target = underAdmin ? "/dashboard/student"
+    : legacyRouteRedirectPath({ isLoggedIn: true, role: "student", pathname, search })
+      ?? (roleHomeRedirectPath({ isLoggedIn: true, role: "student", pathname }) ? `/dashboard/student${search}` : null);
+  if (target === null && param !== null) return null;
+  const url = new URL(target ?? `${pathname}${search}`, "https://portal.invalid");
+  url.searchParams.set(STUDENT_VIEW_PARAM, studentId);
+  return `${url.pathname}${url.search}`;
+}
+
 export const authConfig = {
   providers: [],
   session: {
@@ -119,7 +147,8 @@ export const authConfig = {
      * 로그인 페이지는 stale JWT와 server active-profile gate 사이 redirect loop를
      * 피하려고 항상 통과시킨다. calendar feed는 route의 session/token gate가 담당한다.
      */
-    authorized({ auth, request: { nextUrl } }) {
+    authorized({ auth, request }) {
+      const { nextUrl } = request;
       const isLoggedIn = !!auth?.user;
       if (
         isLoggedIn &&
@@ -129,6 +158,13 @@ export const authConfig = {
         })
       ) {
         return Response.redirect(new URL(PASSWORD_CHANGE_PATH, nextUrl));
+      }
+      const view = { method: request.method, headers: request.headers, pathname: nextUrl.pathname, search: nextUrl.search };
+      const studentView = auth?.user?.role === "admin" &&
+        (studentViewParam(nextUrl.searchParams) !== null || readStudentViewSignal(request.headers).kind !== "none");
+      if (studentView) {
+        const viewPath = studentViewRedirectPath(view);
+        return viewPath ? Response.redirect(new URL(viewPath, nextUrl), 307) : true;
       }
       const legacyPath = legacyRouteRedirectPath({ isLoggedIn, role: auth?.user?.role, pathname: nextUrl.pathname, search: nextUrl.search });
       if (legacyPath) return Response.redirect(new URL(legacyPath, nextUrl), 307);

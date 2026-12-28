@@ -1,5 +1,6 @@
 import { createDb, type DrizzleDb } from "@/db/client";
 import { runAfterResponse } from "@/lib/after-response";
+import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-gate";
 import { readPushConfig } from "./config";
 import type { PushCategory, PushMessage } from "./messages";
 import { sendWebPush, type PushSendOutcome } from "./send";
@@ -40,6 +41,7 @@ export async function deliverPush(
   options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
   deps: PushDeliveryDeps = defaultDeps(),
 ): Promise<PushDeliverySummary> {
+  await assertWritableRequest();
   const summary: PushDeliverySummary = { sent: 0, gone: 0, failed: 0 };
   const keys = deps.readConfig();
   if (!keys) return summary;
@@ -66,6 +68,7 @@ export async function notifyPush(
   message: PushMessage,
   options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
 ): Promise<void> {
+  if (await isReadOnlyRequest()) return;
   await runAfterResponse(async () => {
     try {
       const summary = await deliverPush(audience, message, options);

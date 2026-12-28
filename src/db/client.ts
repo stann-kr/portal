@@ -19,6 +19,8 @@ import {
   selectLocalD1SqliteFile,
   type CachedOpenConnection,
 } from "./local-connection-cache";
+import { assertWritableRequest } from "@/lib/request-write-gate";
+import { gateD1Writes, isReadOnlySql } from "./read-only-gate";
 import * as schema from "./schema";
 
 const LOCAL_SQLITE_CONNECTIONS_KEY = "__portalLocalSqliteConnections" as const;
@@ -69,7 +71,8 @@ export function createDbContext(): DbContext {
       const d1 = ctx?.env?.DB as AnyD1Database | undefined;
 
       if (d1) {
-        return { kind: "d1", db: d1DrizzleFor(d1) };
+        // 앱 요청의 DB 접근은 모두 여기를 지난다. 쓰기 문은 실행 직전에 보기 전용 요청인지 확인한다.
+        return { kind: "d1", db: d1DrizzleFor(gateD1Writes(d1, assertWritableRequest)) };
       }
     } catch {
       // Cloudflare 컨텍스트 획득 실패 시 로컬 환경으로 폴백
@@ -94,6 +97,38 @@ export function createDbContext(): DbContext {
  */
 export function createDb(): DrizzleDb {
   return createDbContext().db as unknown as DrizzleDb;
+}
+
+/**
+ * 개발 환경 전용 쓰기 확인. better-sqlite3는 동기라 요청을 다시 판정할 수 없으므로, 이미 끝난 판정만 읽는다.
+ * 보기 표시가 있는데 판정이 끝나지 않았으면 거절한다.
+ */
+function gateLocalWrites(sqlite: BetterSqliteDatabase): BetterSqliteDatabase {
+  const assertWritable = (): void => {
+    const { workUnitAsyncStorage }: typeof import("next/dist/server/app-render/work-unit-async-storage.external") =
+      require("next/dist/server/app-render/work-unit-async-storage.external");
+    const { assertWritableRequestSync }: typeof import("@/lib/request-write-gate") = require("@/lib/request-write-gate");
+    const store = workUnitAsyncStorage.getStore();
+    if (store?.type === "request") assertWritableRequestSync(store.headers);
+  };
+  return new Proxy(sqlite, {
+    get(target, property) {
+      if (property === "prepare") {
+        return (sql: string) => {
+          if (!isReadOnlySql(sql)) assertWritable();
+          return target.prepare(sql);
+        };
+      }
+      if (property === "exec") {
+        return (sql: string) => {
+          if (!isReadOnlySql(sql)) assertWritable();
+          return target.exec(sql);
+        };
+      }
+      const value = Reflect.get(target, property, target) as unknown;
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 /**
@@ -152,7 +187,7 @@ function createLocalDb(): LocalDrizzleDb {
 
   const cached = localDrizzleByConnection.get(sqlite);
   if (cached) return cached;
-  const db = drizzle(sqlite, { schema });
+  const db = drizzle(gateLocalWrites(sqlite), { schema });
   localDrizzleByConnection.set(sqlite, db);
   return db;
 }

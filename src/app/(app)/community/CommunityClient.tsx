@@ -9,7 +9,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Bell, Hash, MessageSquare, Music2, RotateCcw, Settings2, Trash2 } from "lucide-react";

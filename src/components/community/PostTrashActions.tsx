@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { purgePost, restorePost } from "@/lib/actions/posts";
@@ -26,6 +27,7 @@ export function PostTrashActions({
   returnTo: string;
 }) {
   const router = useProgressRouter();
+  const viewOnly = useStudentView() !== null;
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const operations = useRef<{ key: string; restore: string; purge: string } | null>(null);
@@ -69,7 +71,7 @@ export function PostTrashActions({
             type="button"
             variant="outline"
             className="max-md:h-11"
-            disabled={isPending}
+            disabled={isPending || viewOnly}
             pending={isPending && !purgeConfirm.isOpen}
             onClick={() => run("restore")}
           >
@@ -81,7 +83,7 @@ export function PostTrashActions({
             type="button"
             variant="destructive"
             className="max-md:h-11"
-            disabled={isPending}
+            disabled={isPending || viewOnly}
             aria-expanded={purgeConfirm.isOpen}
             onClick={(event) => purgeConfirm.request(event.currentTarget)}
           >

@@ -1,5 +1,7 @@
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { eq, or } from "drizzle-orm";
 import { createDb, createDbContext } from "@/db/client";
 import { posts, privateNotes, profiles } from "@/db/schema";
@@ -17,8 +19,8 @@ import {
 } from "@/lib/delete-own-account";
 import {
   enqueueExpiredUnattachedMedia,
-  processMediaDeletionOutboxBestEffort,
 } from "@/lib/media-lifecycle-atomic";
+import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
 import { verifyStoredPassword } from "@/lib/password-storage";
 import { headers } from "next/headers";
@@ -28,6 +30,7 @@ import { isPasswordAttemptAllowed, PASSWORD_ATTEMPT_LIMITED_MESSAGE } from "@/li
 export async function deleteOwnAccount(
   input: DeleteOwnAccountInput,
 ): Promise<DeleteOwnAccountResult> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   if (!isAccountDeletionEnabled()) {
     return {
       success: false,

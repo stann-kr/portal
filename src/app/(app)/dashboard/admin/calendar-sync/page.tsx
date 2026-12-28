@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -23,8 +23,8 @@ export default async function AdminCalendarSyncPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
   const [params, overview] = await Promise.all([searchParams, getCalendarSyncOverview()]);
   const result = parseGoogleOAuthResult(params.google, params.message);
 

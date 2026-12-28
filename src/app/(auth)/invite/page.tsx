@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button } from "@/components/ui/button";
 import { InviteSignup } from "@/components/auth/InviteSignup";
 import { LogoutTextButton } from "@/components/auth/LogoutTextButton";

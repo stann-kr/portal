@@ -8,7 +8,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, UserPlus } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";

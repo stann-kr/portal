@@ -34,7 +34,7 @@ test("좁은 화면 아래 입력줄은 미니 플레이어 위로 올라가고 
 
 test("iPhone 안전 영역: viewport-fit=cover와 위쪽 막대 높이에 상단 안전 영역을 더한다", () => {
   assert.match(read("src/app/layout.tsx"), /viewportFit: "cover"/u);
-  assert.match(read("src/app/globals.css"), /--app-topbar-height: calc\(3\.25rem \+ env\(safe-area-inset-top\)\);/u);
+  assert.match(read("src/app/globals.css"), /--app-topbar-height: calc\(3\.25rem \+ var\(--app-safe-top, env\(safe-area-inset-top\)\) \+ var\(--student-view-band, 0px\)\);/u);
 });
 
 test("미니 플레이어 높이는 재어 둔 --mini-player-height를 쓰고, 58px를 직접 쓰지 않는다", () => {
@@ -61,7 +61,7 @@ test("좁은 화면 위쪽 막대는 선 없이 패널 톤으로 본문과 나�
   assert.match(read("src/components/app-shell/AppShellSkeleton.tsx"), /<ShellTopBar role=\{role\} pending \/>/u);
   const source = read(path);
   assert.match(source, /<ShellTopBar\s+role=\{role\}/u);
-  const header = /sticky top-0 z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
+  const header = /sticky top-\[var\(--student-view-band,0px\)\] z-30 box-content flex h-\[3\.25rem\][^"]*/u.exec(source)?.[0] ?? "";
   // 패밀리룩(2026-12-17): 1px 선·안쪽 그림자 대신 패널 톤. 테두리가 없어 높이가 52px + 안전 영역 그대로다.
   assert.ok(header.includes("bg-panel"), path);
   assert.doesNotMatch(header, /\bborder-b\b|shadow-\[inset/u, path);

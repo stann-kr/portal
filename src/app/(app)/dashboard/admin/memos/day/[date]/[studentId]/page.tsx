@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import Link from "@/components/ui/app-link";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
@@ -20,12 +21,12 @@ export default async function DayMemoPage({ params, searchParams }: {
   searchParams: Promise<{ fromNote?: string; fromStudent?: string; fromGroup?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
   const { date, studentId } = await params;
   if (!validNoteMemoDate(date)) notFound();
   const board = `/dashboard/admin/memos?${new URLSearchParams({ date, student: studentId })}`;
-  if (!isWorkMemosEnabled(session.user.role)) redirect(board);
+  if (!isWorkMemosEnabled(session.user.role)) return redirectPage(board);
   const query = await searchParams;
   const context = workMemoContext(query);
   const student = await findStudentTarget(studentId);

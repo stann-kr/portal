@@ -624,13 +624,13 @@ export async function syncCalendarMappingNow(mappingId: string): Promise<Calenda
 // ─── 학생·캘린더 화면 ────────────────────────────────────
 
 /** 학생 본인은 studentId를 무시하고 자기 자신, 관리자는 지정한 학생(검증)·미지정이면 자기 자신. */
-async function resolveCalendarTarget(studentId: string | undefined): Promise<string> {
+async function resolveCalendarTarget(studentId: string | undefined): Promise<{ targetId: string; readOnly: boolean }> {
   const session = await requireAuth();
   if (session.user.role === "admin" && typeof studentId === "string" && studentId) {
     await requireStudentTarget(studentId);
-    return studentId;
+    return { targetId: studentId, readOnly: false };
   }
-  return session.user.id;
+  return { targetId: session.user.id, readOnly: session.studentView === true };
 }
 
 /**
@@ -643,14 +643,15 @@ export async function syncAndGetExternalItems(input: {
   /** 보이는 기간의 사본을 이어 읽을 때는 원격 동기화를 다시 시작하지 않는다. */
   page?: number;
 }): Promise<SyncedExternalItems> {
-  const targetId = await resolveCalendarTarget(input?.studentId);
+  const { targetId, readOnly } = await resolveCalendarTarget(input?.studentId);
   const query = resolveUnifiedItemsQuery(input?.query);
   const ctx = createDbContext();
 
   const page = input?.page ?? 0;
   if (!Number.isSafeInteger(page) || page < 0 || page > 100) throw new RangeError("일정 조회 범위를 확인해 주세요.");
   let localChanged = false;
-  if (input?.page === undefined) {
+  // 학생 시선은 원격 캘린더를 맞추지 않고 이미 저장된 사본만 읽는다.
+  if (input?.page === undefined && !readOnly) {
     try {
       ({ localChanged } = await syncStudentCalendarMappings(ctx, targetId, {
         deadline: Date.now() + CALENDAR_SYNC_READ_BUDGET_MS,

@@ -2,7 +2,7 @@
  * 관리자 전체 노트 표(개선 2차 시안 3번): 제목(링크) · 학생 · 종류 · 수정 시각 · 학생 열람(0044, 학생이 마지막으로 연 때).
  * 넓은 화면은 표, 좁은 화면은 같은 행을 두 줄 목록으로 접는다. 행 데이터는 서버가 권한을 확인한 노트만 받는다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { PendingNoteCards, PendingNoteRows } from "./NotePlaceholders";
 import { FileText } from "lucide-react";
 import type { NotesDatabaseRow } from "@/lib/notes-database";

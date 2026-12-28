@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { currentStudentViewId } from "@/lib/student-view";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPushSetup } from "@/lib/actions/push";
@@ -32,6 +33,8 @@ function rememberDismiss(now: number): void {
 
 /** 이 기기에서 아직 알림을 켜지 않았고 허용 여부도 고르지 않았을 때만 보인다. */
 function readPromptKind(): PromptKind {
+  // 이 기기는 관리자의 것이다. 학생 시선 탭에서 알림을 켜게 하지 않는다.
+  if (currentStudentViewId() !== null) return "hidden";
   if (dismissedRecently(Date.now())) return "hidden";
   const support = readPushSupport();
   if (support === "needs-install") return "install";

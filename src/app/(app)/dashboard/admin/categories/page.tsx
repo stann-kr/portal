@@ -5,7 +5,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  * @description Admin 전용 커뮤니티 채널 관리 페이지(캔버스 AdminCategories 보드): 새 채널 추가와 등록된 채널 목록.
  */
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getCategories } from "@/lib/actions/categories";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChannelLayout } from "./ChannelLayout";
@@ -18,7 +18,7 @@ export const metadata = { title: "커뮤니티 채널" };
 export default async function AdminCategoriesPage() {
   const session = await getActiveAuthSession();
   if (session?.user?.role !== "admin") {
-    redirect("/dashboard/student");
+    return redirectPage("/dashboard/student");
   }
 
   const categoriesList = await getCategories();

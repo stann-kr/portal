@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { describeAgendaKind, type AgendaEntry } from "@/lib/student-today";
 import { getUnifiedItemColor } from "@/lib/utils/unifiedItemUtils";

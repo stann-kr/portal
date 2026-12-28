@@ -1,5 +1,7 @@
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { createDbContext } from "@/db/client";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
 import {
@@ -7,9 +9,9 @@ import {
   createMediaUploadIntent,
   enqueueExpiredUnattachedMedia,
   processMediaDeletionOutbox,
-  processMediaDeletionOutboxBestEffort,
   queueOwnedMediaDeletion,
 } from "@/lib/media-lifecycle-atomic";
+import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import {
   MEDIA_PURPOSE_POLICIES,
   mediaDeliveryPath,
@@ -34,6 +36,7 @@ export type RequestMediaUploadResult =
 export async function requestMediaUpload(
   input: MediaUploadInput,
 ): Promise<RequestMediaUploadResult> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const prepared = prepareMediaUploadIntent(input);
   if (!prepared.ok) return { success: false, error: prepared.message };
@@ -77,6 +80,7 @@ export type CompleteMediaUploadActionResult =
 export async function completeMediaUploadAction(
   mediaObjectIdInput: string,
 ): Promise<CompleteMediaUploadActionResult> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const mediaObjectId = parseMediaUuidV4(mediaObjectIdInput);
   if (!mediaObjectId) {
@@ -153,6 +157,8 @@ export async function completeMediaUploadAction(
 
 /** 제출하지 않을 READY/PENDING object를 durable 삭제 outbox에 넣는다. */
 export async function abandonMediaUpload(mediaObjectIdInput: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   const mediaObjectId = parseMediaUuidV4(mediaObjectIdInput);
   if (!mediaObjectId) return;

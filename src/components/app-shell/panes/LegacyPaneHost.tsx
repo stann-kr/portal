@@ -2,7 +2,7 @@
 
 import { NoteMountBudget, NoteMountBudgetContext } from "../tabs/note-mount-budget";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { RouteContentSlot } from "@/components/ui/route-content-slot";

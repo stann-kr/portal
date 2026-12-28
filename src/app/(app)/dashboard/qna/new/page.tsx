@@ -3,7 +3,7 @@
  * @description 학생 전용 새 Q&A 질문 작성 페이지.
  */
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getRequestNow } from "@/lib/request-time";
 import { NewQnaForm } from "@/components/qna/NewQnaForm";
@@ -17,8 +17,8 @@ export default async function NewQnaPage({
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role === "admin") redirect("/dashboard/qna");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role === "admin") return redirectPage("/dashboard/qna");
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
 

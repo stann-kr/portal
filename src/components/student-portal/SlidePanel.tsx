@@ -273,7 +273,7 @@ function DockedPanel({
       }}
       // 캔버스 Calendar 보드: 캘린더(flex 999 1 560px) 옆 flex 1 1 440px·최대 520px, 화면 높이에 붙는다.
       // 패밀리룩: 왼쪽 선·그림자 대신 패널 톤과 2px 틈으로 캘린더와 나눈다.
-      className="sticky top-0 flex h-app min-w-0 flex-[1_1_440px] flex-col self-start border-l-2 border-background bg-panel focus:outline-none md:max-w-[520px]"
+      className="sticky top-[var(--app-topbar-height)] flex h-app min-w-0 flex-[1_1_440px] flex-col self-start border-l-2 border-background bg-panel focus:outline-none md:max-w-[520px]"
     >
       <PanelHeader
         headerStart={headerStart}

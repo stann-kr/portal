@@ -10,6 +10,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
@@ -79,6 +81,7 @@ export async function createDiggingPlaylist(studentId: string, input: {
   /** 디깅한 날. 비우면 오늘(KST). */
   dugOn?: string | null;
 }): Promise<DiggingPlaylistMutationResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await requirePlaylistWriter(studentId);
   const normalized = normalizeDiggingPlaylistUrl(input?.url);
   if (!normalized.ok) return normalized;
@@ -150,6 +153,7 @@ export async function updateDiggingPlaylist(
   playlistId: string,
   input: { url?: string | null; title?: string | null; note?: string | null; dugOn?: string | null; expectedUpdatedAt: number },
 ): Promise<DiggingPlaylistMutationResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await requirePlaylistWriter(studentId);
   if (typeof playlistId !== "string" || !playlistId) return { ok: false, error: NOT_FOUND_MESSAGE };
   const nextUrl = input?.url === undefined || input?.url === null ? null : normalizeDiggingPlaylistUrl(input.url);
@@ -241,6 +245,7 @@ export async function deleteDiggingPlaylist(
   studentId: string,
   playlistId: string,
 ): Promise<{ ok: true; playlist: DiggingPlaylist } | { ok: false; error: string }> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await requirePlaylistWriter(studentId);
   if (typeof playlistId !== "string" || !playlistId) return { ok: false, error: NOT_FOUND_MESSAGE };
   const db = createDb();
@@ -263,6 +268,7 @@ export async function restoreDiggingPlaylist(
   studentId: string,
   snapshot: DiggingPlaylist,
 ): Promise<DiggingPlaylistMutationResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await requirePlaylistWriter(studentId);
   if (!snapshot || typeof snapshot.id !== "string" || !PLAYLIST_ID_PATTERN.test(snapshot.id)) {
     return { ok: false, error: NOT_FOUND_MESSAGE };

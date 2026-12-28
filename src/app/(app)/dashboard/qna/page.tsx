@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { QnaLayout } from "@/components/qna/QnaLayout";
 import { getQnaThreadList } from "@/lib/actions/qna";
 import { ThreadList } from "@/components/qna/ThreadList";
@@ -41,7 +41,7 @@ export default async function QnaPage({
 }) {
   const readAt = new Date().getTime();
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
 
   const isAdmin = session.user.role === "admin";
   const query = await searchParams;

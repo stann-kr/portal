@@ -7,11 +7,13 @@
 "use client";
 
 import { BackLink } from "@/components/ui/page-frame";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { DiscussionHead, DiscussionMeta, THREAD_BODY, ThreadStatusActions } from "@/components/community/DiscussionLayout";
 import { GuideAnchorNote, type QnaGuideAnchorView } from "@/components/qna/GuideAnchorNote";
 import { useActionState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { CollabNotices } from "@/components/editor/CollabNotices";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { hasCollabDraftToResume } from "@/lib/collab/client/local-store";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
@@ -140,6 +142,7 @@ function ThreadDetailContent({
   const replyRoom = { draftKind: "qna-reply" as const, ownerId: actorId, scope: threadId };
   const [replyRequested, setReplyRequested] = useState(() => Boolean(tab && hasCollabDraftToResume(actorId, formatCollabDocKey({ kind: "draft", ...replyRoom }))));
   const replyOpen = !tab || replyRequested;
+  const studentView = useStudentView();
   const draft = useCollabFormDraft({
     ownerId: actorId,
     room: tab && (deletedAt || !replyOpen) ? null : replyRoom,
@@ -460,13 +463,16 @@ function ThreadDetailContent({
       {queueNext ? <QueueNextBar queueNext={queueNext} kind="qna" /> : null}
 
       {/* 답변 작성 폼: 넓은 화면은 r10 상자 하나(QnaThread), 좁은 화면은 화면 아래 입력 막대(MobileQnaThread) */}
-      {showReplyComposer && !isTrashed && !replyOpen ? (
+      {studentView && showReplyComposer && !isTrashed && !composerLocked ? (
+        <StudentViewWriteShape body="추가 질문을 입력하세요" submit="질문 등록" />
+      ) : null}
+      {!studentView && showReplyComposer && !isTrashed && !replyOpen ? (
         <Button type="button" variant="outline" onClick={() => setReplyRequested(true)}>답글 쓰기</Button>
       ) : null}
-      {showReplyComposer && !isTrashed && replyOpen && draft.budgetBlocked ? (
+      {!studentView && showReplyComposer && !isTrashed && replyOpen && draft.budgetBlocked ? (
         <Button type="button" variant="outline" onClick={draft.retryBudget}>작성본 다시 열기</Button>
       ) : null}
-      {showReplyComposer && !isTrashed && replyOpen && !draft.budgetBlocked && (
+      {!studentView && showReplyComposer && !isTrashed && replyOpen && !draft.budgetBlocked && (
         <form
           ref={formRef}
           action={replyAction}

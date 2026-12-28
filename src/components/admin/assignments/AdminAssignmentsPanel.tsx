@@ -16,7 +16,7 @@ import {
 } from "../StudentTabLayout";
 
 import { useEffect, useId, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { ROW_TEXT_ACTION_CLASS, RowActions, RowIconAction } from "../RowActions";

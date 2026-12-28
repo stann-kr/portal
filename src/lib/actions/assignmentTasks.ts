@@ -17,6 +17,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { and, asc, count, desc, eq, exists, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { createDbContext, type DbContext, type DrizzleDb } from "@/db/client";
@@ -405,7 +407,8 @@ export async function getMyAssignmentTasks(): Promise<AssignmentTaskItem[]> {
   const session = await requireStudentSession();
   const context = createDbContext();
   const now = new Date();
-  await ensureRecurringAssignmentTasks(context, session.user.id, now);
+  // 학생 시선(보기 전용)은 이미 있는 회차만 읽는다.
+  if (!session.studentView) await ensureRecurringAssignmentTasks(context, session.user.id, now);
   const db = readDb(context);
   const [tasks, draftTimes] = await Promise.all([
     loadTasksWithSubmissions(db, session.user.id),
@@ -916,6 +919,7 @@ export async function submitAssignmentTask(
   _prev: AssignmentTaskActionState,
   formData: FormData,
 ): Promise<AssignmentTaskActionState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role !== "student") return { error: "학생만 과제를 제출할 수 있습니다." };
   const studentId = session.user.id;
@@ -1017,6 +1021,7 @@ export async function updateMyTaskSubmission(
   _prev: AssignmentTaskActionState,
   formData: FormData,
 ): Promise<AssignmentTaskActionState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role !== "student") return { error: "제출한 학생만 고칠 수 있습니다." };
   const studentId = session.user.id;

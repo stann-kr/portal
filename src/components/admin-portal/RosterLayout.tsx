@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Plus, Search, Users } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";

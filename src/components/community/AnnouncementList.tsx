@@ -7,7 +7,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Megaphone, Pin } from "lucide-react";
 import { ButtonSpinner, buttonClassName } from "@/components/ui/button";

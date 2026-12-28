@@ -5,7 +5,7 @@
  */
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ClipboardList, Plus } from "lucide-react";
 import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { COMMUNITY_SURVEYS_HREF, CommunityLayout } from "@/components/community/CommunityLayout";

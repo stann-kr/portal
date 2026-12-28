@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
 import { Bell, Plus, Settings2 } from "lucide-react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";

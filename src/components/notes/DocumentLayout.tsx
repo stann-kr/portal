@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ReactNode, Ref } from "react";
 import { CalendarDays, ChevronLeft, Clock3, Trash2, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";

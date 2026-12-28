@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
+import { currentStudentViewId } from "@/lib/student-view";
 import { safeReturnPath } from "@/lib/safe-return-path";
 import { canonicalInAppHref } from "@/lib/legacy-dashboard-routes";
 
@@ -24,6 +25,8 @@ export function ServiceWorkerNavigation() {
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: unknown; url?: unknown } | null;
       if (!data || data.type !== "portal:navigate") return;
+      // 알림은 관리자에게 온 것이다. 학생 시선 탭은 맡지 않고 Service Worker가 문서 이동으로 관리자 화면을 연다.
+      if (currentStudentViewId() !== null) return;
       const path = safeNotificationPath(data.url);
       if (!path) return;
       // 이미 보낸 알림의 예전 주소는 앱 안에서 먼저 정식 주소로 바꾼다. 서버 redirect를 거치면 hash(`#digging-day-날짜`)를 잃는다.

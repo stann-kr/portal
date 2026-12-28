@@ -4,6 +4,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { communityMentions } from "@/db/schema";
@@ -47,6 +48,8 @@ export async function countMyUnreadPostMentions(postId: string): Promise<number>
 
 /** 홈 카드 "확인"·"보기", 업무함 줄: 내 멘션 하나를 읽음으로. 남의 멘션은 바꾸지 않는다. */
 export async function markMyMentionRead(mentionId: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   if (typeof mentionId !== "string" || !mentionId) return;
   await markMentionRead(createDb(), session.user.id!, mentionId);
@@ -54,6 +57,8 @@ export async function markMyMentionRead(mentionId: string): Promise<void> {
 
 /** 게시물을 열었다: 그 글·댓글에서 나를 부른 멘션을 모두 읽음으로(알림을 눌러 연 경우 포함). */
 export async function markMyPostMentionsRead(postId: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   if (typeof postId !== "string" || !postId) return;
   await markPostMentionsRead(createDb(), session.user.id!, postId);

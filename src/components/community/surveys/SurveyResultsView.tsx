@@ -7,7 +7,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Lock } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Button, buttonClassName } from "@/components/ui/button";

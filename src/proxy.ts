@@ -11,6 +11,7 @@ import { LOADING_ROLE_HEADER } from "./lib/loading-role";
 import { authConfig } from "./auth.config";
 import { withoutSessionRefreshOnMutation } from "./lib/middleware-session-cookie";
 import { SESSION_SCOPE_COOKIE, withBrowserScopedSessionCookies } from "./lib/session-persistence";
+import { readStudentViewSignal, STUDENT_VIEW_URL_HEADER, studentViewParam } from "./lib/student-view";
 
 // `export default auth`로 쓰던 middleware 형태다. auth overload 타입은 이 호출 형태를 표현하지 않는다.
 const authProxy = NextAuth({
@@ -18,15 +19,23 @@ const authProxy = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async authorized(params) {
-      const result = await authConfig.callbacks.authorized(params);
       const { request, auth } = params;
+      // 이 header는 proxy만 적는다. 밖에서 온 값은 판정에 쓰이기 전에 지운다.
+      const headers = new Headers(request.headers);
+      headers.delete(STUDENT_VIEW_URL_HEADER);
+      const { method, nextUrl } = request;
+      const result = await authConfig.callbacks.authorized({ auth, request: { method, nextUrl, headers } as typeof request });
+      const viewAs = studentViewParam(request.nextUrl.searchParams);
+      // server component·action은 요청 주소를 읽지 못한다. "학생 시선" 표시만 header로 옮긴다.
+      if (viewAs !== null) headers.set(STUDENT_VIEW_URL_HEADER, viewAs);
+      const marked = viewAs !== null || request.headers.has(STUDENT_VIEW_URL_HEADER);
       // 기존 허용·차단·redirect를 그대로 따른다. 첫 HTML의 글자와 배치에만 쓸 역할을
       // 요청에 덮어쓴다. 실제 사용자와 권한은 AppShell과 각 page가 DB에서 다시 판정한다.
       if (result !== true || request.method !== "GET" || !/^\/(?:dashboard|community)(?:\/|$)/u.test(request.nextUrl.pathname)) {
-        return result;
+        return result === true && marked ? NextResponse.next({ request: { headers } }) : result;
       }
-      const headers = new Headers(request.headers);
-      headers.set(LOADING_ROLE_HEADER, auth?.user?.role === "admin" ? "admin" : "student");
+      const student = auth?.user?.role !== "admin" || readStudentViewSignal(headers).kind !== "none";
+      headers.set(LOADING_ROLE_HEADER, student ? "student" : "admin");
       return NextResponse.next({ request: { headers } });
     },
   },

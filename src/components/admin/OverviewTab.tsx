@@ -13,7 +13,7 @@ import { RowIconAction } from "./RowActions";
 import { ACCOUNT_PLACEMENT, AccountNotice, ARCHIVE_PLACEMENT, StudentAccountSection } from "./StudentAccountLayout";
 
 import { useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";

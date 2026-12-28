@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { AUTH_INPUT_CLASS, AUTH_LABEL_CLASS, AUTH_SUBMIT_CLASS } from "@/components/auth/LoginSubmitButton";
 import { SkeletonBlock, SkeletonRegion, SkeletonText } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";

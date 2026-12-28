@@ -15,6 +15,7 @@ import { releaseThisDeviceForLogout } from "@/components/push/push-client";
 import { deferPaneNavigation } from "@/components/app-shell/panes/pane-navigation";
 import { writeMemoPaneSession } from "@/components/app-shell/panes/pane-session";
 import { bindPlayerOwner } from "@/components/player/player-store";
+import { releaseStudentViewStorage, withDeviceStorage } from "@/components/student-view/tab-isolation";
 import { endWorkSessionOwner } from "@/components/app-shell/tabs/tab-session";
 
 /** 로그아웃 요청이 길어져도 잠금이 먼저 만료되지 않게 이 간격으로 다시 기록한다(만료 15초보다 짧게). */
@@ -38,7 +39,7 @@ async function flushServerDraftDiscards(ownerId: string): Promise<void> {
 
 function acquireLock(ownerId: string): AccountLogoutLockHandle | null {
   try {
-    return acquireAccountLogoutLock(window.localStorage, ownerId);
+    return withDeviceStorage(() => acquireAccountLogoutLock(window.localStorage, ownerId));
   } catch {
     return null;
   }
@@ -46,7 +47,7 @@ function acquireLock(ownerId: string): AccountLogoutLockHandle | null {
 
 function releaseLock(ownerId: string, handle: AccountLogoutLockHandle | null): void {
   try {
-    releaseAccountLogoutLock(window.localStorage, ownerId, handle);
+    withDeviceStorage(() => releaseAccountLogoutLock(window.localStorage, ownerId, handle));
   } catch {
     // 풀지 못한 잠금은 만료로 풀린다.
   }
@@ -58,6 +59,7 @@ function releaseLock(ownerId: string, handle: AccountLogoutLockHandle | null): v
  * 앱 공용 플레이어(하단 미니 플레이어)의 곡도 닫아 다음 계정에게 앞 계정의 곡이 보이지 않게 한다.
  */
 async function clearLocalDataAfterLogout(ownerId: string): Promise<void> {
+  releaseStudentViewStorage();
   writeMemoPaneSession(null);
   endWorkSessionOwner(ownerId);
   try {

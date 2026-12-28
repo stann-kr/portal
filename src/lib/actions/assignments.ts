@@ -8,6 +8,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { assignments, assignmentTasks, feedbacks, profiles } from "@/db/schema";
@@ -55,6 +57,7 @@ export async function submitAssignment(
   _prev: SubmitAssignmentState,
   formData: FormData,
 ): Promise<SubmitAssignmentState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role !== "student")
     return { error: "학생만 과제를 제출할 수 있습니다." };
@@ -115,6 +118,7 @@ export async function updateMyFreeSubmission(
   _prev: SubmitAssignmentState,
   formData: FormData,
 ): Promise<SubmitAssignmentState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role !== "student") return { error: "제출한 학생만 고칠 수 있습니다." };
   const studentId = session.user.id;
@@ -195,6 +199,7 @@ export type DeleteAssignmentResult = { success: true } | { success: false; error
  * 관리자는 학생 제출을 대신 삭제하지 않는다.
  */
 export async function deleteMyAssignment(assignmentId: string): Promise<DeleteAssignmentResult> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role !== "student") {
     return { success: false, error: "제출한 학생만 삭제할 수 있습니다." };

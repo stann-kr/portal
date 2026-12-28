@@ -1,5 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import {
   getQnaReplyEdits,
@@ -42,7 +43,7 @@ export default async function QnaHistoryPage({
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { threadId } = await params;
   const thread = await getQnaThreadIncludingTrash(threadId, { originalReplies: true });
   if (!thread) notFound();

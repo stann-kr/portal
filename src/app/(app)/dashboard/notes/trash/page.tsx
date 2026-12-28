@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import Link from "@/components/ui/app-link";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getTrashedGroupNotes, getTrashedPrivateNotes, getTrashGroupChoices } from "@/lib/actions/privateNotes";
@@ -30,7 +31,7 @@ export default async function NoteTrashPage({
   searchParams: Promise<{ studentId?: string; groupId?: string; returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { id: actorId, role } = session.user;
   const query = await searchParams;
   const studentId =

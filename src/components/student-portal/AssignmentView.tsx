@@ -7,9 +7,10 @@
 "use client";
 
 import { AssignmentLayout, ReceivedTasks, TaskBriefToggle, TaskItem } from "./AssignmentLayout";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 
 import { useState, useActionState, useCallback, useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { ChevronUp, FileText, FilePlay, Play } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -477,21 +478,23 @@ function TaskRow({
           <div className="flex justify-end">
             <CopyLinkButton path={assignmentTaskHref(task.id)} title={task.title} />
           </div>
-          <TaskSubmitForm
-            task={formTask}
-            conflict={editConflict(formTask, task, removed)}
-            actorId={actorId}
-            duePassed={duePassed}
-            onDone={async () => {
-              onToggle(null);
-              await onDone();
-              focusRowAction();
-            }}
-            onCancel={() => {
-              onToggle(null);
-              focusRowAction();
-            }}
-          />
+          <StudentViewLock>
+            <TaskSubmitForm
+              task={formTask}
+              conflict={editConflict(formTask, task, removed)}
+              actorId={actorId}
+              duePassed={duePassed}
+              onDone={async () => {
+                onToggle(null);
+                await onDone();
+                focusRowAction();
+              }}
+              onCancel={() => {
+                onToggle(null);
+                focusRowAction();
+              }}
+            />
+          </StudentViewLock>
         </div>
       ) : null}
     </TaskItem>
@@ -664,7 +667,9 @@ export function AssignmentView({
         <ReceivedTasks empty="아직 배정된 과제가 없습니다." />
       )}
 
-      <FreeSubmissionForm actorId={actorId} idPrefix="assignment" inputRef={inputRef} onDone={refresh} />
+      <StudentViewLock>
+        <FreeSubmissionForm actorId={actorId} idPrefix="assignment" inputRef={inputRef} onDone={refresh} />
+      </StudentViewLock>
 
       {freeAssignments.length === 0 ? (
         tasks.length === 0 ? (

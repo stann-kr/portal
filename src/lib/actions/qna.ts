@@ -1,6 +1,8 @@
 /** 1:1 Q&A aggregate query와 append-only event/trash lifecycle server action. */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { notifyCollabTopic } from "@/lib/collab/server-env";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -44,8 +46,8 @@ import { sanitizeHtml } from "@/lib/sanitize-html";
 import type { DbContext } from "@/db/client";
 import {
   findOwnedMediaObject,
-  processMediaDeletionOutboxBestEffort,
 } from "@/lib/media-lifecycle-atomic";
+import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import { mediaDeliveryPath, parseMediaUuidV4 } from "@/lib/media-lifecycle";
 import {
   isGuideBlockId,
@@ -538,6 +540,7 @@ export async function createQnaThread(
   _prev: CreateThreadState,
   formData: FormData,
 ): Promise<CreateThreadState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role === "admin") {
     return { error: "학생만 새 1:1 질문을 만들 수 있습니다." };
@@ -559,6 +562,7 @@ export async function createQnaThreadInline(
   _prev: CreateThreadInlineState,
   formData: FormData,
 ): Promise<CreateThreadInlineState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (session.user.role === "admin") {
     return { error: "학생만 새 1:1 질문을 만들 수 있습니다." };
@@ -607,6 +611,7 @@ export async function createQnaReply(
   _prev: CreateReplyState,
   formData: FormData,
 ): Promise<CreateReplyState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const rawHtml = String(formData.get("contentHtml") ?? "");
   if (isRichTextEmpty(rawHtml)) return { error: "내용을 입력해 주세요." };
@@ -692,6 +697,7 @@ export async function editQnaReply(
   replyId: string,
   input: { expectedHtml: string; contentHtml: string },
 ): Promise<EditQnaReplyState> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (typeof replyId !== "string" || !replyId) return { ok: false, error: "답글을 찾을 수 없습니다." };
   const rawHtml = typeof input?.contentHtml === "string" ? input.contentHtml : "";
@@ -757,6 +763,7 @@ export async function updateThreadStatus(
   operationId: string,
   baseRevision: number,
 ): Promise<QnaLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (!["OPEN", "ANSWERED", "CLOSED"].includes(status)) {
     return { success: false, error: "올바른 질문 상태가 아닙니다." };
@@ -804,6 +811,7 @@ async function runQnaLifecycle(
   operationId: string,
   baseRevision: number,
 ): Promise<QnaLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const write = {
     actor: actor(session),

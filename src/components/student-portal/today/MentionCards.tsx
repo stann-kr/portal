@@ -7,7 +7,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { markMyMentionRead } from "@/lib/actions/mentions";
 import type { MentionInboxItem } from "@/lib/mention-records";

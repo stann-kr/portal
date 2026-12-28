@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { RecentNote } from "@/lib/student-today";
 import { formatKstDot } from "@/lib/kst-format";
 import { RECENT_ROW_CLASS } from "./HomeSection";

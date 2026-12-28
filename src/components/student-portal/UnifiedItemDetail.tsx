@@ -11,7 +11,7 @@
 
 import { readMemberGroupLessonTag, readStudentGroupLessonTag } from "@/lib/group-lesson-items";
 import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
 import { Disc3, MessageSquareText } from "lucide-react";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";

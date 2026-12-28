@@ -1,5 +1,5 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getTrashedPosts } from "@/lib/actions/posts";
@@ -22,7 +22,7 @@ export default async function CommunityTrashPage({ searchParams }: {
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const posts = await getTrashedPosts();
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/community");

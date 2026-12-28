@@ -7,7 +7,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Check } from "lucide-react";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";

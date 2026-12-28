@@ -12,8 +12,8 @@ import { Suspense } from "react";
 import { StudentTabLoading } from "@/components/admin/StudentTabLoading";
 import { DIGGING_TAB_BODY, SubmittedTasksHeader } from "@/components/admin/StudentTabLayout";
 import { TrackHeading } from "@/components/digging/DiggingLayout";
-import { redirect } from "next/navigation";
-import Link from "next/link";
+import { redirectPage } from "@/components/student-view/redirect-page";
+import Link from "@/components/ui/app-link";
 import { FileText, Lock, Play } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import {
@@ -235,21 +235,21 @@ export default async function StudentDetailPage({
   }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user || session.user.role !== "admin") redirect("/login");
+  if (!session?.user || session.user.role !== "admin") return redirectPage("/login");
 
   const { id: studentId } = await params;
   const rawSearchParams = await searchParams;
   const { tab = "overview", qnaStatus, qnaQuery, compose: composeParam, returnTo: returnToParam, recipients: recipientsParam } = rawSearchParams;
   const activeTab: StudentDetailTab = resolveStudentDetailTab(tab);
-  if (tab !== activeTab) redirect(buildAdminStudentDetailHref(studentId, activeTab));
+  if (tab !== activeTab) return redirectPage(buildAdminStudentDetailHref(studentId, activeTab));
 
   const student = await getStudentById(studentId);
   // 수강 종료한 학생은 보기 전용 상세에서 본다(캔버스 UxReview1120Policies ⑩).
-  if (!student) redirect(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
+  if (!student) return redirectPage(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
   // 노트 탭은 검색·표/목록을 갖춘 학생 스페이스 노트 화면이 canonical이다(AdminStudentNotes 보드). 예전 `?tab=notes`는
   // proxy가 먼저 넘기고(나머지 query 포함), 여기는 그 뒤의 안전망이다.
   if (activeTab === "notes") {
-    redirect(legacyRedirectTarget({
+    return redirectPage(legacyRedirectTarget({
       role: "admin",
       pathname: `/dashboard/admin/students/${encodeURIComponent(studentId)}`,
       search: portalSearchString(rawSearchParams),

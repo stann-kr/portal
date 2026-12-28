@@ -2,7 +2,7 @@
  * 관리자 "새 노트"·"과제 내기"의 대상 고르기(캔버스 AdminUx1123 ①). 한 줄을 누르면 그 대상의 작성 화면이 열린다.
  * 링크만 두는 server component라 좁은 화면 위쪽 막대 +·넓은 화면 버튼이 같은 주소로 온다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";

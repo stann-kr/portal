@@ -4,6 +4,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
@@ -16,6 +17,8 @@ const NOTE_VIEW_REFRESH_SECONDS = 60;
  * 관리자·없는 노트·남의 노트는 아무것도 남기지 않는다.
  */
 export async function recordNoteView(noteId: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   if (session.user.role !== "student") return;
   const studentId = session.user.id;

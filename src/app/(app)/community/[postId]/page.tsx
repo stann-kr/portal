@@ -4,7 +4,7 @@
  * Server Component로 분리하여 auth 및 db 호출을 서버 측에서 안전하게 수행.
  */
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { getPostIncludingTrash } from "@/lib/actions/posts";
 import { getCommentsByPost } from "@/lib/actions/comments";
 import { getCategories } from "@/lib/actions/categories";
@@ -15,7 +15,7 @@ import { getActiveAuthSession } from "@/lib/auth-guard";
 import { PostDetailClient } from "./PostDetailClient";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { safeReturnPath } from "@/lib/safe-return-path";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { missingWhenAccessDenied } from "@/lib/access-denied-as-missing";
@@ -36,7 +36,7 @@ export default async function PostDetailPage({
   const returnTo = safeReturnPath(query.returnTo, "/community");
   const readAt = new Date().getTime();
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
 
   // 남이 휴지통으로 보낸 게시물은 오류 화면이 아니라 아래 "찾을 수 없습니다" 안내로 보인다.
   const isAdmin = session.user.role === "admin";

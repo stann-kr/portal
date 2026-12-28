@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
+import Link from "@/components/ui/app-link";
 import { SubmissionBrief, SubmissionLayout, SubmissionText } from "@/components/student-portal/SubmissionLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -317,18 +318,20 @@ export function AssignmentDetailClient({
     </div>
   ) : canEditFree ? (
     editingFree ? (
-      <FreeSubmissionForm
-        actorId={actorId}
-        submission={{ id: assignmentId, mediaUrl, textHtml, savedAt, basis: submissionBasis }}
-        idPrefix={`free-submission-${assignmentId}`}
-        inputRef={editInputRef}
-        className="bg-panel pb-3.5"
-        onDone={() => {
-          closeFreeEdit();
-          router.refresh();
-        }}
-        onCancel={closeFreeEdit}
-      />
+      <StudentViewLock>
+        <FreeSubmissionForm
+          actorId={actorId}
+          submission={{ id: assignmentId, mediaUrl, textHtml, savedAt, basis: submissionBasis }}
+          idPrefix={`free-submission-${assignmentId}`}
+          inputRef={editInputRef}
+          className="bg-panel pb-3.5"
+          onDone={() => {
+            closeFreeEdit();
+            router.refresh();
+          }}
+          onCancel={closeFreeEdit}
+        />
+      </StudentViewLock>
     ) : (
       <div className="flex flex-col items-start gap-1">
         {reopensReview ? null : <p className="text-xs text-muted-foreground">피드백이 달리기 전에는 링크와 글을 고칠 수 있습니다.</p>}

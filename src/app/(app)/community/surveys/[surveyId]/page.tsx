@@ -4,7 +4,9 @@
  */
 export const dynamic = "force-dynamic";
 
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getSurveyForStudent, getSurveyResults } from "@/lib/actions/surveys";
 import { getRequestNow } from "@/lib/request-time";
@@ -16,7 +18,7 @@ export const metadata = { title: "설문" };
 
 export default async function SurveyPage({ params }: { params: Promise<{ surveyId: string }> }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { surveyId } = await params;
   if (session.user.role === "admin") {
     const results = await getSurveyResults(surveyId);
@@ -27,7 +29,9 @@ export default async function SurveyPage({ params }: { params: Promise<{ surveyI
   if (!survey) notFound();
   return (
     <SurveyFrame detail title={survey.title}>
-      <SurveyResponseForm actorId={session.user.id} survey={survey} />
+      <StudentViewLock>
+        <SurveyResponseForm actorId={session.user.id} survey={survey} />
+      </StudentViewLock>
     </SurveyFrame>
   );
 }

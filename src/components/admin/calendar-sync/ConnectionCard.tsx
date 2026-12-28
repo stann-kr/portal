@@ -15,7 +15,7 @@ import {
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";
 import { FeedbackMessages, feedbackDescribedBy } from "./FeedbackMessages";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 import { ACTION_BUTTON_CLASS, CALENDAR_SYNC_MESSAGES, GOOGLE_CONNECT_HREF, NOTICE_CLASS, PROVIDER_LABEL, studentCalendarAnchorId } from "./calendar-sync-ui";
 import { ErrorText } from "@/components/ui/error-text";

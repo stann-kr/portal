@@ -2,7 +2,7 @@
  * @file src/app/(app)/dashboard/student/notes/page.tsx
  * @description 학생 전용 노트 목록(Notes·MobileNotes 보드). 작성은 별도 full-page composer로 이동한다.
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNotes, getStudentGroupNotes } from "@/lib/actions/privateNotes";
@@ -22,8 +22,8 @@ export default async function StudentNotesPage({ searchParams }: {
   searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "student") redirect("/dashboard/admin");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "student") return redirectPage("/dashboard/admin");
 
   const listPath = "/dashboard/student/notes";
   const composerPath = `${listPath}/new`;

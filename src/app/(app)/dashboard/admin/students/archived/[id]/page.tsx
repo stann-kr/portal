@@ -5,7 +5,8 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  * 관리자이면서 대상이 수강 종료한 학생일 때만 그린다. 수강 중인 학생이면 원래 학생 상세로 보낸다.
  */
 import { ArchivedDetailLayout, TABS } from "./ArchivedDetailLayout";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Paperclip } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { DiggingTabs } from "@/components/digging/DiggingTabs";
@@ -147,8 +148,8 @@ export default async function ArchivedStudentDetailPage({
   searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const { id: studentId } = await params;
   const query = await searchParams;
@@ -157,7 +158,7 @@ export default async function ArchivedStudentDetailPage({
   const records = await loadArchivedStudentRecords(studentId, activeTab);
   if (!records) {
     // 복원한 학생은 원래 학생 상세에서 본다.
-    if (await getStudentById(studentId)) redirect(`/dashboard/admin/students/${encodeURIComponent(studentId)}`);
+    if (await getStudentById(studentId)) return redirectPage(`/dashboard/admin/students/${encodeURIComponent(studentId)}`);
     notFound();
   }
   const now = new Date(getRequestNow());

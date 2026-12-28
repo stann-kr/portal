@@ -1,5 +1,7 @@
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
@@ -41,6 +43,7 @@ export async function getDiggingNames(studentId: string): Promise<DiggingName[]>
 }
 
 async function insert(userId: string, input: DiggingNameInput, snapshot?: DiggingName): Promise<NameResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const parsed = parseDiggingName(input);
   if (!parsed.ok) return parsed;
   const { kind, name, url, note, dugOn } = parsed.value;
@@ -67,6 +70,7 @@ export async function createDiggingName(studentId: string, input: DiggingNameInp
 }
 
 export async function restoreDiggingName(studentId: string, snapshot: DiggingName) {
+  if (await isReadOnlyRequest()) return { ok: false as const, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await owner(studentId);
   if (typeof snapshot?.id !== "string" || !/^[\w-]{1,100}$/u.test(snapshot.id) || !(snapshot.createdAt instanceof Date)) return conflict;
   return insert(userId, snapshot, snapshot);
@@ -81,6 +85,7 @@ function validVersion(version: number) {
 }
 
 export async function updateDiggingName(studentId: string, id: string, input: DiggingNameInput & { expectedUpdatedAt: number }): Promise<NameResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await owner(studentId);
   if (typeof id !== "string" || !validVersion(input?.expectedUpdatedAt)) return conflict;
   const parsed = parseDiggingName(input);
@@ -98,6 +103,7 @@ export async function updateDiggingName(studentId: string, id: string, input: Di
 }
 
 export async function deleteDiggingName(studentId: string, id: string, expectedUpdatedAt: number): Promise<NameResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await owner(studentId);
   if (typeof id !== "string" || !validVersion(expectedUpdatedAt)) return conflict;
   const [item] = await createDb().delete(diggingNames).where(matches(userId, id, expectedUpdatedAt)).returning(columns);

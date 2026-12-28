@@ -4,7 +4,7 @@
  * 학생 상세 개요의 "날짜별 메모"와 같은 메모를 읽고 쓴다(2026-11-27 사용자 요청 "접근이 너무 깊다").
  */
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { MemoPage } from "@/components/lesson/MemoLayout";
 import { AdminMemoBoard } from "@/components/lesson/AdminMemoBoard";
@@ -21,8 +21,8 @@ export default async function AdminMemosPage({
   searchParams: Promise<{ date?: string | string[]; student?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const params = await searchParams;
   const board = await getAdminMemoBoard({

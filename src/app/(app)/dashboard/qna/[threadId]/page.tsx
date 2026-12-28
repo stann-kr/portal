@@ -5,13 +5,13 @@
 export const dynamic = "force-dynamic";
 
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { buttonClassName } from "@/components/ui/button";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getOpenQnaQueue, getQnaThreadIncludingTrash } from "@/lib/actions/qna";
 import { ADMIN_WORK_QUEUE_PATH, buildQnaQueueHref, getNextOpenThread } from "@/lib/admin-work-queue";
 import type { QueueNext } from "@/components/admin/assignments/AssignmentReviewControls";
@@ -35,7 +35,7 @@ export default async function QnaThreadPage({
   searchParams: Promise<{ returnTo?: string; from?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) return redirectPage("/login");
 
   const { threadId } = await params;
   const query = await searchParams;
@@ -44,7 +44,7 @@ export default async function QnaThreadPage({
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
   const thread = await getQnaThreadIncludingTrash(threadId);
   if (!thread) {
-    if (!isWorkTabsEnabled(session.user.role)) redirect("/dashboard/qna");
+    if (!isWorkTabsEnabled(session.user.role)) return redirectPage("/dashboard/qna");
     return (
       <PageFrame width="doc">
         <WorkRouteUnavailable />

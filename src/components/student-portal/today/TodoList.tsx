@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { markMyHomeArrivalSeen, unmarkMyHomeArrivalSeen } from "@/lib/actions/studentHome";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";

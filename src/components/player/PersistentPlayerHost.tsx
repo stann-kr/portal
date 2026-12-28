@@ -11,7 +11,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ChevronDown, ChevronUp, Pause, Play, X } from "lucide-react";
 import { formatTimeMarker } from "@/lib/community-mixset-media";
 import { VideoPlayer, type PlaybackController, type PlaybackPositionReader } from "./VideoPlayer";

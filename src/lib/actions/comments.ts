@@ -8,6 +8,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { comments, posts, profiles } from "@/db/schema";
@@ -163,6 +165,7 @@ export async function createComment(
   _prev: CreateCommentState,
   formData: FormData,
 ): Promise<CreateCommentState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
 
   const rawContent = formData.get("content");
@@ -350,6 +353,7 @@ export async function updateComment(
   postId: string,
   input: { content: string; expectedHtml: string; mentionIds?: readonly string[] },
 ): Promise<UpdateCommentResult> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const content = typeof input?.content === "string" ? input.content.trim() : "";
   if (!content) return { error: "댓글 내용을 입력해주세요." };
@@ -423,6 +427,7 @@ export type DeleteCommentResult = { success: true } | { error: string };
  * 원 댓글을 지워도 답글은 지우지 않는다(다른 사람의 글). 화면이 남은 답글 위에 "삭제된 댓글입니다"를 보인다.
  */
 export async function deleteComment(commentId: string, postId: string): Promise<DeleteCommentResult> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const db = createDb();
 

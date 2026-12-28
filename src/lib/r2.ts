@@ -1,3 +1,4 @@
+import { assertWritableRequest } from "@/lib/request-write-gate";
 import type { S3Client } from "@aws-sdk/client-s3";
 import {
   isManagedAudioPeaksObjectKey,
@@ -37,6 +38,11 @@ async function createR2Client(): Promise<S3Access> {
     credentials: { accessKeyId, secretAccessKey },
     requestChecksumCalculation: "WHEN_REQUIRED",
   });
+  // 읽기(Get·Head) 밖의 명령은 보기 전용 요청에서 거절한다. binding 쪽은 getR2BucketBinding이 막는다.
+  client.middlewareStack.add((next, context) => async (args) => {
+    if (!/^(?:Get|Head)ObjectCommand$/u.test(context.commandName ?? "")) await assertWritableRequest();
+    return next(args);
+  }, { step: "initialize", name: "requestWriteGate" });
   return { client, sdk };
 }
 
@@ -201,7 +207,21 @@ async function getR2BucketBinding(): Promise<RuntimeR2Bucket | null> {
     const runtimeEnv = getCloudflareContext().env as unknown as {
       BUCKET?: RuntimeR2Bucket;
     };
-    return runtimeEnv.BUCKET ?? null;
+    const bucket = runtimeEnv.BUCKET;
+    if (!bucket) return null;
+    // 앱의 R2 쓰기는 모두 이 객체를 지난다. 보기 전용 요청이면 여기서 거절한다.
+    return {
+      head: (key) => bucket.head(key),
+      get: (key, options) => bucket.get(key, options),
+      put: async (key, value, options) => {
+        await assertWritableRequest();
+        return bucket.put(key, value, options);
+      },
+      delete: async (key) => {
+        await assertWritableRequest();
+        await bucket.delete(key);
+      },
+    };
   } catch {
     return null;
   }

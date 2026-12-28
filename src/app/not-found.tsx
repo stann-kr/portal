@@ -1,5 +1,5 @@
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "페이지를 찾을 수 없음" };

@@ -1,5 +1,5 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getTrashedQnaThreads } from "@/lib/actions/qna";
@@ -23,7 +23,7 @@ export default async function QnaTrashPage({ searchParams }: {
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const threads = await getTrashedQnaThreads();
   const isAdmin = session.user.role === "admin";
   const query = await searchParams;

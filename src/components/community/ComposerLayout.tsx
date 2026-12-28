@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { BasicTools, BOXED_EDITOR_CLASS, BOXED_EDITOR_FOOTER_CLASS, toolbarClass } from "@/components/editor/BoxedEditorLayout";
 import { UploadTrigger } from "@/components/upload/UploadTrigger";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";

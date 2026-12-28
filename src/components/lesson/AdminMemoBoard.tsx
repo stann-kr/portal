@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useCallback } from "react";
 import { CHIP_CLASS, MemoEntry, MemoLayout } from "./MemoLayout";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";

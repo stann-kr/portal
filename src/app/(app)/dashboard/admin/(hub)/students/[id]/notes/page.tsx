@@ -6,7 +6,7 @@ import { renderStudentHubContent } from "../../../StudentHubContent";
  * 머리는 다른 탭과 같은 학생 상세 머리(학생 바꾸기·새 노트·과제 내기·탭, 캔버스 AdminUx1123 ②)를 쓰고,
  * 아래에 시간으로 보기·휴지통과 노트 표/목록을 둔다. 작성은 별도 composer route를 사용한다.
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getStudentById, getStudentOptions, getStudentWorkCounts } from "@/lib/actions/students";
 import { getLessonGroups } from "@/lib/actions/lessonGroups";
@@ -36,14 +36,14 @@ export default async function AdminStudentNotesPage({
   searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const { id: studentId } = await params;
   const student = await getStudentById(studentId);
   if (!student || student.role !== "student") {
     // 수강 종료한 학생의 노트는 보기 전용 상세의 노트 탭에서 본다(캔버스 UxReview1120Policies ⑩).
-    redirect(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
+    return redirectPage(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
   }
 
   const listPath = `/dashboard/admin/students/${studentId}/notes`;

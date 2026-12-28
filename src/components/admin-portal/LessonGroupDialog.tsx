@@ -9,7 +9,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Trash2 } from "lucide-react";
 import {

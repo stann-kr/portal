@@ -10,6 +10,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, eq, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { assignmentDrafts } from "@/db/schema";
@@ -63,6 +64,7 @@ export async function saveMyAssignmentDraft(
   payloadJson: string,
   baseVersion: number | null,
 ): Promise<SaveAccountDraftResult> {
+  if (await isReadOnlyRequest()) return { status: "denied" };
   const ownerId = await studentOwnerId();
   const target = parseAssignmentDraftKey(draftKey);
   if (!ownerId || !target || !isValidAccountDraftPayload(payloadJson)) return { status: "denied" };
@@ -103,6 +105,7 @@ export async function saveMyAssignmentDraft(
 
 /** 학생이 글을 처음 상태로 되돌렸을 때 계정 사본을 지운다. 그 사이 다른 기기가 고쳤으면(version 다름) 지우지 않는다. */
 export async function discardMyAssignmentDraft(draftKey: string, baseVersion: number): Promise<DiscardAccountDraftResult> {
+  if (await isReadOnlyRequest()) return { status: "denied" };
   const ownerId = await studentOwnerId();
   if (!ownerId || !parseAssignmentDraftKey(draftKey) || !Number.isSafeInteger(baseVersion)) return { status: "denied" };
   const db = createDb();

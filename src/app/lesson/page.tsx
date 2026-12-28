@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowUpRight, Instagram } from "lucide-react";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { cn } from "@/lib/utils";

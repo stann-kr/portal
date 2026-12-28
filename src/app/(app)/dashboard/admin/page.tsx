@@ -7,7 +7,7 @@ import { getRequestNow } from "@/lib/request-time";
  * @description 관리자 원페이지 포탈. RSC 데이터 프리패치 셸.
  * AdminPortalClient에 병렬 패치한 데이터를 props로 전달. 바깥 iCal 구독의 다음 레슨은 기다리지 않고 promise로 넘긴다.
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getAdminWorkRoster, getArchivedStudentCount, getLessonsInRange, getStudentRosterStats, getSubscribedNextLessons } from "@/lib/actions/students";
 import { withConnectedNextLessons } from "@/lib/student-roster";
@@ -42,13 +42,13 @@ export const metadata = { title: "Stann 포탈" };
 
 export default async function AdminPortalPage({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
   const session = await getActiveAuthSession();
-  if (session?.user?.role !== "admin") redirect("/dashboard/student");
+  if (session?.user?.role !== "admin") return redirectPage("/dashboard/student");
 
   const adminId = session.user.id!;
   const params = await searchParams;
   // 예전 구역 주소(커뮤니티·공지)와 예전 위쪽 막대 +의 `create`는 proxy가 먼저 넘긴다. 여기는 그 뒤의 안전망이다.
   const legacyRedirect = legacyRedirectTarget({ role: "admin", pathname: "/dashboard/admin", search: portalSearchString(params) });
-  if (legacyRedirect) redirect(legacyRedirect);
+  if (legacyRedirect) return redirectPage(legacyRedirect);
   const initialLocation = resolvePortalLocation("admin", params);
   const workEnabled = isAdminWorkspaceEnabled(session.user.role);
 

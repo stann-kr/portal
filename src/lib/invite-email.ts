@@ -5,6 +5,7 @@
  * 발송이 실패하면 "failed"를 돌려준다. 어느 경우든 관리자 화면은 링크를 그대로 보여 주므로 직접 전달할 수 있다.
  * 로그에는 받는 주소·링크를 남기지 않는다.
  */
+import { assertWritableRequest } from "@/lib/request-write-gate";
 import { formatKst } from "@/lib/kst-format";
 import { readRuntimeEnv } from "@/lib/runtime-env";
 
@@ -87,6 +88,7 @@ export async function sendInviteEmail(
   { to, displayName, invitePath, expiresAt }: { to: string; displayName: string; invitePath: string; expiresAt: Date },
   binding: SendEmailBinding | null = readEmailBinding(),
 ): Promise<InviteEmailStatus> {
+  await assertWritableRequest();
   const origin = readRuntimeEnv("AUTH_URL");
   if (!binding || !origin) return "skipped";
   try {

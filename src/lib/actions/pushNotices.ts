@@ -5,6 +5,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { PUSH_NOTICE_MAX_LENGTH, profiles, pushNoticeRecipients, pushNotices } from "@/db/schema";
@@ -262,6 +263,8 @@ export async function getMyUnreadPushNotices(): Promise<StudentPushNotice[]> {
 
 /** 학생: 나에게 온 알림을 읽음으로 남긴다(처음 한 번). 받지 않은 알림·관리자는 아무것도 바꾸지 않는다. */
 export async function markPushNoticeRead(noticeId: string): Promise<void> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return;
   const session = await requireAuth();
   if (session.user.role !== "student" || !session.user.id) return;
   if (typeof noticeId !== "string" || !noticeId) return;

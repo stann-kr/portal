@@ -6,8 +6,9 @@
 "use client";
 
 import { useContext, useEffect, useRef, useState } from "react";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { LockKeyhole, Maximize2 } from "lucide-react";
 import { NoteEditorForm, type SavedNote } from "@/components/notes/NoteEditorForm";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,7 @@ export function UnifiedNoteDetail({
   const tab = useTabLocation();
   const visible = tab?.visible ?? tab?.active ?? true;
   const recordedNote = useRef<string | null>(null);
+  const studentView = useStudentView();
   const openElsewhere = useContext(NoteResourceOwners)?.workNotes?.has(noteId) ?? false;
   const [body, setBody] = useState<NoteBodyState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -176,15 +178,16 @@ export function UnifiedNoteDetail({
   // 학생이 패널에서 노트를 열어도 "학생 열람"(관리자만 보기, 0044)을 남긴다. 관리자는 서버가 남기지 않는다.
   const loadedNoteId = body.status === "ready" ? body.note.id : null;
   useEffect(() => {
-    if (!loadedNoteId || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
+    if (!loadedNoteId || studentView || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
     recordedNote.current = loadedNoteId;
     recordNoteView(loadedNoteId).catch(() => undefined);
-  }, [loadedNoteId, viewer?.role, visible]);
+  }, [loadedNoteId, studentView, viewer?.role, visible]);
 
   const fullPageHref = `/dashboard/notes/${encodeURIComponent(noteId)}?returnTo=${encodeURIComponent(returnTo)}`;
   // 작업 탭에서 관리자 패널은 늘 저장본이다. 학생은 패널에서 바로 고치되, 같은 노트가 다른 탭에 열려 있으면 저장본을 본다.
   // 고치던 중이면 편집기가 저장을 확인한 뒤 스스로 저장본으로 바뀐다(NoteEditorForm의 savedPreview).
-  const savedPreview = Boolean(tab && (viewer?.role === "admin" ||
+  // 학생 시선 탭은 편집기·실시간 연결 없이 저장된 본문만 보인다.
+  const savedPreview = Boolean(studentView || tab && (viewer?.role === "admin" ||
     openElsewhere && body.status === "ready" && body.note.access !== "write"));
   // 쓰기 권한은 서버가 노트 규칙(개인: 그 학생 본인·관리자 — Stann이 만든 노트도(2026-11-23), 그룹: 관리자·지금 멤버)으로 정한 값을 따른다.
   const canEdit = !savedPreview && body.status === "ready" && Boolean(viewer && body.note.access === "write");
