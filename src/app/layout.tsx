@@ -106,8 +106,9 @@ export default async function RootLayout({
         */}
         <Suspense fallback={null}>
           <NavigationProgress />
-          <IntentPrefetch />
         </Suspense>
+        {/* 누를 화면을 내용까지 미리 받는다. 셸이 바뀌어도 한 번만 둔다. */}
+        <IntentPrefetch />
         {/* 알림을 누르면 열린 화면 안에서 앱 이동(public/sw.js가 부탁한다). */}
         <ServiceWorkerNavigation />
         {/* 페이지를 옮겨도 이어지는 하단 미니 플레이어. 레이아웃이 바뀌어도 남도록 루트에 한 번만 둔다. */}
