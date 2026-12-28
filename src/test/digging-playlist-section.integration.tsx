@@ -551,3 +551,34 @@ test("붙여 넣은 글이 있으면 가져오기 칸을 닫거나 다른 줄을
   assert.equal(reopened.getAttribute("aria-expanded"), "false");
   assert.doesNotMatch(container.textContent ?? "", /작성 중인 내용이 있습니다/u);
 });
+
+test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌리고 다음 입력을 유지한다", async (context) => {
+  let rejectSave!: (error: Error) => void;
+  const saving = new Promise((_, reject) => { rejectSave = reject; });
+  mock.module("@/lib/actions/digging-names", {
+    namedExports: {
+      createDiggingName: () => saving,
+      updateDiggingName: assert.fail, deleteDiggingName: assert.fail, restoreDiggingName: assert.fail,
+    },
+  });
+  const { NameSection } = await import("@/components/digging/NameSection");
+  const at = new Date();
+  const container = await render(context, <NameSection studentId="student-1" initialNames={[
+    { id: "a", kind: "artist", name: "Artist", url: "https://example.com/", note: null, dugOn: toKstDateInputValue(), createdAt: at, updatedAt: at },
+  ]} />);
+  assert.equal(container.querySelector("a")?.target, "_blank");
+  assert.match(container.querySelector("a")?.rel ?? "", /noopener/);
+  await press("레이블 0");
+  assert.doesNotMatch(container.textContent, /Artist/);
+  await press("+ 추가");
+  assert.equal(field("디깅한 날").value, toKstDateInputValue());
+  await fill("이름", "Pending label");
+  await press("추가");
+  assert.match(container.textContent, /Pending label/);
+  await press("+ 추가");
+  await fill("이름", "Next label");
+  await act(async () => { rejectSave(new Error("offline")); });
+  assert.doesNotMatch(container.textContent, /Pending label/);
+  assert.match(container.textContent, /저장하지 못했습니다/);
+  assert.equal(field("이름").value, "Next label");
+});

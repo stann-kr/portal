@@ -104,7 +104,7 @@ export const WORK_ITEM_KINDS: ReadonlyArray<{ kind: WorkItemKind; label: string 
 ];
 
 /** 피드백을 기다리는 디깅한 날(트랙이나 플레이리스트가 있고 그날 피드백이 아직 없다). */
-export type DiggingWaitingDay = { studentId: string; dugOn: string; trackCount: number; playlistCount: number };
+export type DiggingWaitingDay = { studentId: string; dugOn: string; trackCount: number; playlistCount: number; nameCount: number };
 
 export type WorkItem =
   | { kind: "feedback"; id: string; assignment: PendingFeedbackAssignment }

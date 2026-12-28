@@ -1,7 +1,7 @@
 /**
  * @file src/components/digging/DiggingFeedbackPanel.tsx
  * @description 디깅 피드백(캔버스 FlowGaps1123 ④).
- * - 관리자(학생 상세 디깅 탭): 학생이 디깅한 날마다 트랙·플레이리스트 수와 피드백을 보이고, 그 자리에서 남기기·고치기·지우기.
+ * - 관리자(학생 상세 디깅 탭): 학생이 디깅한 날마다 트랙·플레이리스트·아티스트·레이블 수와 피드백을 보이고, 그 자리에서 남기기·고치기·지우기.
  *   피드백 없는 날은 "확인"(확인함 표시)·"확인 취소"도 둔다.
  * - 학생(디깅 화면): Stann이 남긴 피드백을 날짜 최근 순으로 읽는다.
  * 날짜 줄은 `digging-day-YYYY-MM-DD` id를 가져 알림·관리자 디깅 화면이 그 자리로 바로 간다.
@@ -38,10 +38,11 @@ import { cn } from "@/lib/utils";
 
 const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body");
 
-function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount">): string {
+function dayCounts(day: Pick<DiggingDay, "trackCount" | "playlistCount" | "nameCount">): string {
   const parts = [
     day.trackCount > 0 ? `트랙 ${day.trackCount}` : null,
     day.playlistCount > 0 ? `플레이리스트 ${day.playlistCount}` : null,
+    day.nameCount > 0 ? `아티스트·레이블 ${day.nameCount}` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "디깅 기록 없음";
 }
@@ -138,7 +139,7 @@ export function DiggingFeedbackPanel({
       {error ? <p role="alert" className="rounded-md bg-destructive-muted px-3 py-2 text-ui text-destructive">{error}</p> : null}
       {days.length === 0 ? (
         <p className="bg-panel px-3.5 py-8 text-ui text-muted-foreground">
-          아직 디깅한 날이 없습니다. 학생이 트랙이나 플레이리스트를 올리면 날짜별로 피드백을 남길 수 있습니다.
+          아직 디깅한 날이 없습니다. 학생이 디깅을 기록하면 날짜별로 피드백을 남길 수 있습니다.
         </p>
       ) : (
         <ul ref={root} className="flex flex-col">
@@ -323,7 +324,7 @@ function DiggingFeedbackForm({
         value={body}
         disabled={!draft.loaded || isPending}
         onChange={(event) => change(event.target.value)}
-        placeholder="이날 고른 트랙과 플레이리스트에 대한 피드백"
+        placeholder="이날 디깅에 대한 피드백"
         className={TEXTAREA_CLASS}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${formId}-error` : `${formId}-hint`}

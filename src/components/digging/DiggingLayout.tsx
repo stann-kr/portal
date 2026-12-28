@@ -61,6 +61,7 @@ export function DiggingLayout({ children }: { children?: ReactNode }) {
         {children ?? (
           <>
             <PlaylistLayout headingId="pending-playlist" canImport />
+            <SectionHeader title="아티스트 · 레이블" count={<SkeletonText className="w-[1ch]" />} />
             <PendingTracks />
           </>
         )}

@@ -1,13 +1,14 @@
 import { DiggingLayout, TrackHeading } from "@/components/digging/DiggingLayout";
 /**
  * @file src/app/(app)/dashboard/student/digging/page.tsx
- * @description 학생 본인의 디깅 보드(Digging·MobileDigging 보드). 맨 위에 Stann의 디깅 피드백, 그 아래 플레이리스트 목록(트랙 가져오기 포함), 아래에 트랙 값 편집·삭제와 컬럼 관리를 전체 화면에서 제공한다.
+ * @description 학생 본인의 디깅 보드(Digging·MobileDigging 보드). 맨 위에 Stann의 디깅 피드백, 그 아래 플레이리스트 목록(트랙 가져오기 포함)과 아티스트·레이블, 아래에 트랙 값 편집·삭제와 컬럼 관리를 전체 화면에서 제공한다.
  * 이동은 사이드바(좁은 화면은 메뉴 서랍)가 맡고, 좁은 화면 위쪽 막대 오른쪽에 트랙 추가를 둔다.
  * 캘린더·홈 등에서 `returnTo`와 함께 열면 좁은 화면 위쪽 막대 왼쪽이 그 화면으로 돌아가는 뒤로가 된다.
  */
 import { redirect } from "next/navigation";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getDiggingTracks, getOrSeedColumns } from "@/lib/actions/digging";
+import { getDiggingNames } from "@/lib/actions/digging-names";
 import { getDiggingPlaylists } from "@/lib/actions/digging-playlists";
 import { getDiggingFeedbacks } from "@/lib/actions/digging-feedback";
 import { DiggingFeedbackList } from "@/components/digging/DiggingFeedbackPanel";
@@ -30,10 +31,11 @@ export default async function StudentDiggingPage({
 
   const studentId = session.user.id;
   const returnTo = safeReturnPath((await searchParams).returnTo, "");
-  const [columns, tracks, playlists, feedbacks] = await Promise.all([
+  const [columns, tracks, playlists, names, feedbacks] = await Promise.all([
     getOrSeedColumns(studentId),
     getDiggingTracks(studentId),
     getDiggingPlaylists(studentId),
+    getDiggingNames(studentId),
     getDiggingFeedbacks(studentId),
   ]);
 
@@ -44,6 +46,7 @@ export default async function StudentDiggingPage({
       <StudentDiggingWorkspace
         studentId={studentId}
         playlists={playlists}
+        names={names}
         board={{
           heading: <TrackHeading />,
           mobileTopBar: true,

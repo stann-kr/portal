@@ -1,7 +1,7 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 관리자 디깅(캔버스 FlowGaps1123 ②). 사이드바 "디깅"이 이 화면을 연다.
- * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트 수와
+ * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트·아티스트·레이블 수와
  * 피드백·확인 여부를 둔다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
  */
 import Link from "next/link";
@@ -33,6 +33,7 @@ function counts(day: DiggingDay): string {
   const parts = [
     day.trackCount > 0 ? `트랙 ${day.trackCount}` : null,
     day.playlistCount > 0 ? `플레이리스트 ${day.playlistCount}` : null,
+    day.nameCount > 0 ? `아티스트·레이블 ${day.nameCount}` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "피드백만 남음";
 }
@@ -100,7 +101,7 @@ export default async function AdminDiggingPage({
       title="디깅" skeleton="digging-list" readAt={getRequestNow()} params={params}>
     <ActivityLayout kind="digging" data={{ students, selectedStudentId, totals: [waiting.length, weekTracks, days.length] }}>
       <MobileTopBar title="디깅" />
-      {/* 학생이 트랙·플레이리스트를 넣거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
+      {/* 학생이 디깅을 기록하거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />
       <ActivitySection id="admin-digging-waiting-heading" count={waiting.length}>
         {waiting.length === 0 ? (
