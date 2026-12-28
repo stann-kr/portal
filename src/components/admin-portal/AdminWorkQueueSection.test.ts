@@ -492,7 +492,7 @@ test("업무함 처리할 일: 피드백·질문·디깅·멘션을 한 목록�
       pendingAssignments: [
         { id: "a1", mediaUrl: null, taskTitle: "믹스셋 2주차", submittedAt: new Date("2026-11-19T03:00:00.000Z"), studentId: "s1", studentName: "김학생", studentEmail: "kim@example.test" },
       ],
-      diggingDays: [{ studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0 }],
+      diggingDays: [{ studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0, nameCount: 0 }],
       diggingTotal: 3,
       mentions: [{ id: "m1", postId: "p1", commentId: null, postTitle: "이번 주 셋리스트", authorName: "박학생", excerpt: "", createdAt: new Date("2026-11-20T05:00:00.000Z") }],
       mentionTotal: 25,
@@ -591,8 +591,8 @@ test("업무함 디깅 줄의 확인: 줄이 바로 빠지고 칩 수가 줄며,
     return Promise.resolve({ success: true as const });
   };
   const days = [
-    { studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0 },
-    { studentId: "s2", dugOn: "2026-11-15", trackCount: 0, playlistCount: 1 },
+    { studentId: "s1", dugOn: "2026-11-14", trackCount: 5, playlistCount: 0, nameCount: 0 },
+    { studentId: "s2", dugOn: "2026-11-15", trackCount: 0, playlistCount: 1, nameCount: 0 },
   ];
   let ackedAll: { studentId: string; dugOn: string }[] = [];
   const diggingAck = {

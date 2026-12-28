@@ -8,6 +8,7 @@ import { ArchivedDetailLayout, TABS } from "./ArchivedDetailLayout";
 import { notFound, redirect } from "next/navigation";
 import { Paperclip } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
+import { NameSection } from "@/components/digging/NameSection";
 import { DiggingBoard } from "@/components/digging/DiggingBoard";
 import { DiggingFeedbackList } from "@/components/digging/DiggingFeedbackPanel";
 import { formatDugOn } from "@/lib/digging-day";
@@ -34,7 +35,7 @@ export const metadata = { title: "수강 종료한 학생" };
 
 const PLAYLIST_PROVIDER_LABEL = { beatport: "Beatport", soundcloud: "SoundCloud" } as const;
 
-/** 디깅 탭(보기 전용): Stann의 디깅 피드백, 플레이리스트, 트랙 보드. */
+/** 디깅 탭(보기 전용): Stann의 디깅 피드백, 플레이리스트, 아티스트·레이블, 트랙 보드. */
 function DiggingRecords({ record, studentId }: { record: ArchivedDiggingRecord; studentId: string }) {
   const playlistHeading = `archived-playlists-heading-${studentId}`;
   return (
@@ -65,6 +66,7 @@ function DiggingRecords({ record, studentId }: { record: ArchivedDiggingRecord; 
           </ul>
         </section>
       ) : null}
+      {record.names.length > 0 ? <NameSection key={studentId} initialNames={record.names} /> : null}
       {record.columns.length > 0 && record.tracks.length > 0 ? (
         <DiggingBoard
           heading={<h2 className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">트랙</h2>}
@@ -170,7 +172,7 @@ export default async function ArchivedStudentDetailPage({
       banner={<ArchivedStudentBanner studentId={student.id} name={student.name} archivedLabel={student.archivedAt ? dot(student.archivedAt) : null} />}
     >
       {records.tab === "digging" ? (
-        records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.feedbacks.length === 0 ? (
+        records.rows.tracks.length === 0 && records.rows.playlists.length === 0 && records.rows.names.length === 0 && records.rows.feedbacks.length === 0 ? (
           <p className="py-4 text-body text-muted-foreground">{emptyText}</p>
         ) : (
           <DiggingRecords record={records.rows} studentId={student.id} />

@@ -11,6 +11,7 @@ import {
   assignmentTasks,
   diggingColumns,
   diggingFeedbacks,
+  diggingNames,
   diggingPlaylists,
   diggingTracks,
   feedbacks,
@@ -72,10 +73,11 @@ export type ArchivedQnaRecord = {
   }[];
 };
 
-/** 디깅 탭: 트랙 보드(읽기 전용)에 필요한 컬럼·트랙, 플레이리스트, Stann의 디깅 피드백. */
+/** 디깅 탭: 트랙 보드(읽기 전용)에 필요한 컬럼·트랙, 플레이리스트, 아티스트·레이블, Stann의 디깅 피드백. */
 export type ArchivedDiggingRecord = {
   columns: { id: string; name: string; columnType: DiggingColumnType; options: string | null; isDefault: boolean; sortOrder: number }[];
   tracks: { id: string; userId: string; linkUrl: string | null; createdAt: Date | null; values: Record<string, unknown> }[];
+  names: Omit<typeof diggingNames.$inferSelect, "userId" | "nameKey">[];
   playlists: { id: string; provider: DiggingPlaylistProvider; url: string; title: string | null; note: string | null; dugOn: string }[];
   feedbacks: { dugOn: string; body: string; createdAt: Date; updatedAt: Date }[];
 };
@@ -231,7 +233,7 @@ async function readQna(db: Db, studentId: string): Promise<ArchivedQnaRecord[]> 
 
 /** 디깅 탭. 컬럼이 없어도 새로 만들지 않는다(보기 전용, getOrSeedColumns를 쓰지 않는다). */
 async function readDigging(db: Db, studentId: string): Promise<ArchivedDiggingRecord> {
-  const [columns, tracks, playlists, feedbackRows] = await Promise.all([
+  const [columns, tracks, playlists, names, feedbackRows] = await Promise.all([
     db
       .select({
         id: diggingColumns.id,
@@ -257,6 +259,11 @@ async function readDigging(db: Db, studentId: string): Promise<ArchivedDiggingRe
       .from(diggingPlaylists)
       .where(eq(diggingPlaylists.userId, studentId))
       .orderBy(desc(diggingPlaylists.dugOn), desc(diggingPlaylists.createdAt)),
+    db.select({
+      id: diggingNames.id, kind: diggingNames.kind, name: diggingNames.name, url: diggingNames.url,
+      note: diggingNames.note, dugOn: diggingNames.dugOn, createdAt: diggingNames.createdAt, updatedAt: diggingNames.updatedAt,
+    }).from(diggingNames).where(eq(diggingNames.userId, studentId))
+      .orderBy(desc(diggingNames.dugOn), desc(diggingNames.createdAt), desc(diggingNames.id)),
     db
       .select({ dugOn: diggingFeedbacks.dugOn, body: diggingFeedbacks.body, createdAt: diggingFeedbacks.createdAt, updatedAt: diggingFeedbacks.updatedAt })
       .from(diggingFeedbacks)
@@ -276,6 +283,7 @@ async function readDigging(db: Db, studentId: string): Promise<ArchivedDiggingRe
       return { id: track.id, userId: track.userId, linkUrl: track.linkUrl, createdAt: track.createdAt, values };
     }),
     playlists,
+    names,
     feedbacks: feedbackRows,
   };
 }

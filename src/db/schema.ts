@@ -2646,3 +2646,30 @@ export const surveyAnswers = sqliteTable(
     check("survey_answers_value_check", sql`length(${table.value}) BETWEEN 1 AND 4000`),
   ],
 );
+
+/** 디깅한 아티스트와 레이블. SQLite lower()가 처리하지 못하는 이름도 앱에서 정규화한다. */
+export const diggingNames = sqliteTable(
+  "digging_names",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => profiles.id, { onDelete: "cascade" }).notNull(),
+    kind: text("kind", { enum: ["artist", "label"] }).notNull(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    url: text("url"),
+    note: text("note"),
+    dugOn: text("dug_on").default(sql`(strftime('%Y-%m-%d', 'now', '+9 hours'))`).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).default(sql`(strftime('%s', 'now'))`).notNull(),
+  },
+  (table) => [
+    uniqueIndex("digging_names_user_kind_name_unique").on(table.userId, table.kind, table.nameKey),
+    check("digging_names_payload_check", sql`${table.kind} IN ('artist', 'label')
+      AND length(trim(${table.name})) BETWEEN 1 AND 200
+      AND length(trim(${table.nameKey})) BETWEEN 1 AND 400
+      AND (${table.url} IS NULL OR (length(${table.url}) BETWEEN 9 AND 2048 AND ${table.url} LIKE 'https://%'))
+      AND (${table.note} IS NULL OR length(${table.note}) BETWEEN 1 AND 2000)
+      AND ${table.createdAt} <= ${table.updatedAt}`),
+    check("digging_names_dug_on_check", sql`length(${table.dugOn}) = 10`),
+  ],
+);
