@@ -4,7 +4,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  * 수강 종료한 학생은 로그인·목록·선택지에서 빠져 있고, 여기서만 보이며 바로 복원할 수 있다.
  * 이름을 누르면 복원하지 않고 기록을 읽는 보기 전용 상세로 간다(캔버스 UxReview1120Policies ⑩).
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getArchivedStudents } from "@/lib/actions/students";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { formatKstDot } from "@/lib/kst-format";
@@ -15,8 +15,8 @@ export const metadata = { title: "수강 종료한 학생" };
 
 export default async function ArchivedStudentsPage() {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const now = new Date(getRequestNow());
   const rows: ArchivedStudentRow[] = (await getArchivedStudents()).map((student) => ({

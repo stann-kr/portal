@@ -1,5 +1,5 @@
 import { PasswordLayout } from "@/components/auth/AuthPageLayout";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { RequiredPasswordChange } from "@/components/auth/RequiredPasswordChange";
 import { getSignedInSession } from "@/lib/auth-guard";
 
@@ -11,9 +11,9 @@ export const metadata = { title: "새 비밀번호 설정" };
  */
 export default async function RequiredPasswordChangePage() {
   const session = await getSignedInSession();
-  if (!session) redirect("/login");
+  if (!session) return redirectPage("/login");
   if (!session.user.passwordChangeRequired) {
-    redirect(session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student");
+    return redirectPage(session.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student");
   }
 
   return (

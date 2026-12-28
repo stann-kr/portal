@@ -1,5 +1,5 @@
 import { LoginLayout } from "@/components/auth/AuthPageLayout";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { AccountCleanupBootstrap } from "@/components/auth/AccountCleanupBootstrap";
 import { OwnerlessLegacyDraftCleanup } from "@/components/auth/OwnerlessLegacyDraftCleanup";
@@ -31,7 +31,7 @@ export default async function LoginPage({
   if ((await resolveStudentView()).kind === "ended") return <StudentViewEnded />;
   const signedInSession = await getSignedInSession();
   if (signedInSession) {
-    redirect(
+    return redirectPage(
       signedInSession.user.passwordChangeRequired
         ? PASSWORD_CHANGE_PATH
         : signedInSession.user.role === "admin"

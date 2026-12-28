@@ -6,7 +6,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  */
 import Link from "@/components/ui/app-link";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { DiggingAckButton } from "@/components/digging/DiggingAckButton";
@@ -79,8 +79,8 @@ export default async function AdminDiggingPage({
   searchParams: Promise<{ student?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student/digging");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student/digging");
 
   const params = await searchParams;
   const { students, selectedStudentId, days } = await getAdminDiggingOverview({

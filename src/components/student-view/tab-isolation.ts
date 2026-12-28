@@ -106,7 +106,21 @@ export function isolateStudentViewTab(studentId: string): void {
   isolation.undo = () => { for (const run of undo.reverse()) run(); };
 }
 
-/** 로그아웃은 다른 탭과 이 기기에 남은 관리자 정보를 실제로 정리해야 한다. 저장소 격리만 푼다. */
+/**
+ * `work`가 도는 동안만 실제 저장소를 쓴다(동기 작업만). 로그아웃 잠금은 다른 탭이 봐야 하지만, 답을 기다리는 동안
+ * 이 탭의 다른 저장까지 기기에 닿으면 안 된다. 보기 탭이 아니면 그대로 실행한다.
+ */
+export function withDeviceStorage<T>(work: () => T): T {
+  if (!current?.storage) return work();
+  current.storage = false;
+  try {
+    return work();
+  } finally {
+    current.storage = true;
+  }
+}
+
+/** 로그아웃이 확정됐다. 이 기기에 남은 관리자 정보를 실제로 정리하도록 저장소 격리를 푼다. 이 문서는 곧 로그인 화면으로 떠난다. */
 export function releaseStudentViewStorage(): void {
   if (current) current.storage = false;
 }

@@ -1,5 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNoteHistory } from "@/lib/actions/privateNotes";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -35,7 +36,7 @@ export default async function NoteHistoryPage({
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { noteId } = await params;
   // 남의 노트의 이력 주소도 문서 화면처럼 404로 보인다.
   const note = await missingWhenAccessDenied(getPrivateNoteHistory(noteId));

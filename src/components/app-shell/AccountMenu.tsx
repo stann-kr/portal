@@ -14,7 +14,6 @@ import { ThemeModeMenuGroup } from "@/components/theme/ThemeModeMenuGroup";
 import { ButtonSpinner } from "@/components/ui/button";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { StudentViewPicker, type StudentViewPickerHandle } from "@/components/student-view/StudentViewPicker";
-import { releaseStudentViewStorage } from "@/components/student-view/tab-isolation";
 import { cn } from "@/lib/utils";
 import { ADMIN_OPERATIONS_HREF } from "./navigation";
 import { RailTooltip } from "./RailTooltip";
@@ -104,10 +103,7 @@ export function AccountMenu({
     if (choice === "notifications") notificationsRef.current?.open();
     if (choice === "password") passwordRef.current?.open();
     if (choice === "delete") deleteRef.current?.open();
-    if (choice === "logout") {
-      if (view) releaseStudentViewStorage();
-      logout.start();
-    }
+    if (choice === "logout") logout.start();
   };
 
   return (

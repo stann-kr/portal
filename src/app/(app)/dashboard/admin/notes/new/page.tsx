@@ -3,7 +3,7 @@
  * 그룹을 고르면 첫 멤버의 composer를 그룹 노트로, 학생을 고르면 그 학생 노트로 연다. 일정 머리 더 보기의 "새 노트"(전체 학생)도 이 화면을 연다. 저장하거나 닫으면 연 화면(`returnTo`)으로 돌아온다.
  */
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { CreateTargetPicker, type CreateTarget } from "@/components/admin/CreateTargetPicker";
 import { resolveNoteParent } from "@/components/notes/NoteDocumentChrome";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -20,8 +20,8 @@ const NOTES_HREF = "/dashboard/admin/notes";
 
 export default async function AdminNewNotePickerPage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, NOTES_HREF);

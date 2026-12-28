@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { AlertTriangle, CalendarDays, Clock3, UserRound } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { getActiveAuthSession, requireStudentTarget } from "@/lib/auth-guard";
@@ -82,7 +83,7 @@ export default async function NotePage({
   searchParams: Promise<{ returnTo?: string; focus?: string; fromNote?: string; fromStudent?: string; fromGroup?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
 
   const { noteId } = await params;
   const query = await searchParams;

@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { NoteReferencePane } from "@/components/notes/NoteReferencePane";
 import { readNoteReference } from "@/lib/actions/noteReferences";
@@ -14,7 +15,7 @@ export default async function NoteSnapshotPage({ params, searchParams }: {
   searchParams: Promise<{ fromNote?: string; fromStudent?: string; fromGroup?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   if (session.user.role !== "admin" || !isWorkDocumentsEnabled(session.user.role)) notFound();
   const { noteId } = await params;
   const query = await searchParams;

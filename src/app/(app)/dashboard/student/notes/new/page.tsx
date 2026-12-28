@@ -3,7 +3,7 @@
  * @description 학생 노트 작성 풀 페이지(NoteNew 보드).
  * 세션에서 studentId를 가져와 createPrivateNote에 바인딩 후 클라이언트 폼에 전달.
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getRequestNow } from "@/lib/request-time";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -23,8 +23,8 @@ export default async function NewNotePage({
   searchParams: Promise<{ returnTo?: string; date?: string; title?: string; space?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "student") redirect("/dashboard/admin");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "student") return redirectPage("/dashboard/admin");
 
   const studentId = session.user.id;
   const boundAction = createPrivateNote.bind(null, studentId);

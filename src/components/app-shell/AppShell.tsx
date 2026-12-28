@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { cookies, headers } from "next/headers";
 import { LOADING_ROLE_HEADER } from "@/lib/loading-role";
 import { readStudentViewSignal } from "@/lib/student-view";
@@ -55,7 +55,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const session = await getActiveAuthSession();
   const ownerId = session?.user?.id;
   // proxy가 JWT 없는 요청을 먼저 로그인으로 보낸다. 여기는 지워졌거나 비활성인 profile의 마지막 방어선이다.
-  if (!session?.user || !ownerId) redirect("/login");
+  if (!session?.user || !ownerId) return redirectPage("/login");
 
   const role = session.user.role === "admin" ? "admin" : "student";
   const displayName = session.user.name || (role === "admin" ? "Stann" : "학생");

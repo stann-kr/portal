@@ -12,7 +12,7 @@ import { adminReturnLabel } from "@/components/student-portal/SubmissionLayout";
  * 데이터 패칭과 소유권 확인은 서버에서 처리하고, 화면 배치와 상호작용은 클라이언트 컴포넌트로 위임합니다.
  */
 import Link from "@/components/ui/app-link";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getAssignmentById, getPendingFeedbackAssignments } from "@/lib/actions/assignments";
 import { getFeedbacksByAssignment } from "@/lib/actions/feedbacks";
 import { getStudentById } from "@/lib/actions/students";
@@ -44,7 +44,7 @@ export default async function AssignmentDetailPage({
   searchParams: Promise<{ returnTo?: string; from?: string; student?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
 
   const { id: assignmentId } = await params;
   const isAdmin = session.user.role === "admin";

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 
 export default async function AdminDashboardLayout({
@@ -7,7 +7,7 @@ export default async function AdminDashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await getActiveAuthSession();
-  if (!session) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
   return children;
 }

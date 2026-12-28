@@ -4,7 +4,8 @@
  */
 import { getRequestNow } from "@/lib/request-time";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { GuideEditorForm } from "@/components/guide/GuideEditorForm";
 import { getGuidePage, updateGuidePage } from "@/lib/actions/guide";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -15,10 +16,10 @@ export const metadata = { title: "가이드 편집" };
 
 export default async function GuideEditPage({ params }: { params: Promise<{ pageId: string }> }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { pageId } = await params;
   if (session.user.role !== "admin") {
-    redirect(parseGuidePageId(pageId) ? guidePagePath(pageId) : "/dashboard/guide");
+    return redirectPage(parseGuidePageId(pageId) ? guidePagePath(pageId) : "/dashboard/guide");
   }
 
   const page = await getGuidePage(pageId);

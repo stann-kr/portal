@@ -221,11 +221,12 @@ Q&A 답글 첨부는 원래 파일 이름을 저장하지 않는다. 스레드�
 - 상태는 그 탭의 주소 `?viewAs=<학생 id>`뿐이다. cookie·저장소에 두지 않아 다른 탭에 번지지 않는다.
 - 판정은 `src/lib/auth-guard.ts`의 `resolveStudentView` 한 곳이다. 실제 session을 DB에서 확인한 뒤 관리자일 때만 표시를 읽고, ACTIVE 학생이면 그 학생의 `student` session에 `studentView: true`를 붙인다. 관리자가 아니면 표시를 무시한다. 학생이 없거나 수강 종료면 session은 null이고 화면은 `StudentViewEnded`다.
 - 표시는 셋이다: 주소(proxy가 `x-portal-student-view-url`로 옮기며, 밖에서 온 같은 이름의 header는 지운다), 보기 탭의 `fetch`가 붙이는 `x-portal-student-view`, 같은 origin Referer의 `viewAs`. 하나라도 있으면 보기 전용이고 서로 다르면 거절한다. header는 권한을 좁히기만 하므로 위조해도 얻는 것이 없다.
-- 쓰기 차단은 실행 직전에 이 요청의 header로 다시 판정한다(`src/lib/request-write-gate.ts`). `createDbContext()`의 D1(`src/db/read-only-gate.ts`: SELECT·읽기 PRAGMA 외 전부, `batch`·`exec`·`withSession` 포함), R2 쓰기, 공동 편집 room 변경, 푸시, 메일, 외부 캘린더 호출이 거친다. 요청 사이에 나누는 상태가 없어 같은 isolate의 다른 요청은 영향을 받지 않는다. 새 쓰기 경로는 이 binding을 그대로 쓰면 되고, 새 binding을 더하면 gate도 더한다.
+- 쓰기 차단은 실행 직전에 이 요청의 header로 다시 판정한다(`src/lib/request-write-gate.ts`). `createDbContext()`의 D1(`src/db/read-only-gate.ts`: 읽기 문장(SELECT·VALUES·EXPLAIN) 외 전부. PRAGMA는 읽기도 막는다. `batch`·`exec`·`withSession` 포함), R2 쓰기, 공동 편집 room 변경, 푸시, 메일, 외부 캘린더 호출이 거친다. 요청 사이에 나누는 상태가 없어 같은 isolate의 다른 요청은 영향을 받지 않는다. 새 쓰기 경로는 이 binding을 그대로 쓰면 되고, 새 binding을 더하면 gate도 더한다.
 - action은 자동 기록이면 조용히 끝내고, 누른 저장이면 `STUDENT_VIEW_WRITE_MESSAGE`를 돌려준다. 던져진 거절은 digest `STUDENT_VIEW_READ_ONLY`로 띠가 알린다. 화면을 그릴 때의 회차 만들기·디깅 기본 열·외부 동기화는 건너뛴다.
 - 공동 편집 token은 `{ collab: false, mode: "read" }`이고 room을 읽지도 고치지도 않는다.
 - 보기 탭은 `src/components/student-view/tab-isolation.ts`가 문서 전체를 격리한다: 저장소 쓰기는 메모리에만 두고, IndexedDB를 열지 않고, 모든 같은 origin 요청에 표시를 붙인다. 작업 탭·나란히 보기·미리 받기·계정 경계는 띄우지 않는다. 켜기·학생 바꾸기·돌아가기는 Referer 없는 전체 문서 이동이다.
 - 앱 안 링크는 `next/link` 대신 `@/components/ui/app-link`를 쓴다. 표시가 빠진 화면 요청은 proxy가 307로 다시 붙인다.
+- 서버 page·layout의 이동은 `redirect` 대신 `return redirectPage(...)`(`src/components/student-view/redirect-page.tsx`)를 쓴다. 보기 요청이면 도착지에 `viewAs`를 이어 붙이고, 보는 중에 학생이 없어졌으면 이동하지 않고 그 자리에서 `StudentViewEnded`로 닫는다. server action의 `redirect`는 보기 요청이 그 앞에서 거절되므로 그대로 쓴다. `check:ui`가 두 규칙을 막는다.
 
 ## 문서 작성과 연속성
 

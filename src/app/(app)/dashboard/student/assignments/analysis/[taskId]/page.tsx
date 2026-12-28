@@ -4,7 +4,7 @@
  */
 import Link from "@/components/ui/app-link";
 import { StudentViewLock } from "@/components/student-view/StudentViewLock";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { getRequestNow } from "@/lib/request-time";
@@ -40,7 +40,7 @@ export default async function MixAnalysisWritePage({
   searchParams: Promise<{ returnTo?: string; student?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const [{ taskId }, query] = await Promise.all([params, searchParams]);
   // 들어온 화면(홈 할 일·캘린더)으로 돌아간다. 없으면 과제 목록이다. 위치 줄은 계층(과제)을 그대로 보인다.
   const backHref = safeReturnPath(query.returnTo, LIST_HREF);
@@ -48,7 +48,7 @@ export default async function MixAnalysisWritePage({
   if (isAdminWorkspaceEnabled(session.user.role)) {
     const submitted = await findSubmittedAnalysisForAdmin(taskId, query.student);
     const backToAdmin = safeReturnPath(query.returnTo, "/dashboard/admin/assignments");
-    if (submitted) redirect(`${detailHref(submitted.submissionId, backToAdmin)}&student=${encodeURIComponent(submitted.studentId)}`);
+    if (submitted) return redirectPage(`${detailHref(submitted.submissionId, backToAdmin)}&student=${encodeURIComponent(submitted.studentId)}`);
   }
   // 관리자·다른 학생의 과제·없는 과제는 같은 안내로 둔다(DB 일시 오류는 오류 화면의 "다시 시도"로 보낸다).
   const assigned = session.user.role === "student" ? await missingWhenAccessDenied(getMyAssignmentTask(taskId)) : null;

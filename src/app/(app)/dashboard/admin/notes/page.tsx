@@ -7,7 +7,7 @@
  * 지금 보던 목록(같은 필터·검색·페이지)으로 돌아온다. "전체 학생"이면 그룹·학생을 고르는 화면을 먼저 연다(캔버스 AdminUx1123 ①).
  */
 import Link from "@/components/ui/app-link";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { Plus } from "lucide-react";
 import { buildAdminStudentNotesHref } from "@/components/admin/StudentDetailTabs";
 import { buttonClassName } from "@/components/ui/button";
@@ -44,8 +44,8 @@ export default async function AdminAllNotesPage({
   searchParams: Promise<{ q?: string | string[]; student?: string | string[]; cursor?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const params = await searchParams;
   const query = getNoteSearchQuery(params.q);

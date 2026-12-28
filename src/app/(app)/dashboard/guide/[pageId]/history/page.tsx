@@ -1,5 +1,6 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getGuidePageHistory } from "@/lib/actions/guide";
 import { GuideRevisionRestoreButton } from "@/components/guide/GuideRevisionRestoreButton";
@@ -27,9 +28,9 @@ const REASON_LABELS = { EDIT: "고치기 전 판", RESTORE: "되돌리기 전 �
 /** 가이드 페이지 이전 판(관리자, 0039). 노트 변경 이력과 같은 틀이며, 10분 안의 저장은 한 판으로 묶는다. */
 export default async function GuidePageHistoryPage({ params }: { params: Promise<{ pageId: string }> }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { pageId } = await params;
-  if (session.user.role !== "admin") redirect(guidePagePath(pageId));
+  if (session.user.role !== "admin") return redirectPage(guidePagePath(pageId));
   const history = await getGuidePageHistory(pageId);
   if (!history) notFound();
   const { page, revisions } = history;

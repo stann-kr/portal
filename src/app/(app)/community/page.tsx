@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getCategories } from "@/lib/actions/categories";
 import { getCommunityPostPage, searchCommunityPosts } from "@/lib/actions/posts";
 import { listPushNotices } from "@/lib/actions/pushNotices";
@@ -27,7 +27,7 @@ export default async function CommunityPage({
 }) {
   const readAt = new Date().getTime();
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const isAdmin = session.user.role === "admin";
 
   const params = await searchParams;

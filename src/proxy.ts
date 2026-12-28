@@ -19,12 +19,14 @@ const authProxy = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async authorized(params) {
-      const result = await authConfig.callbacks.authorized(params);
       const { request, auth } = params;
-      const viewAs = studentViewParam(request.nextUrl.searchParams);
-      // server component·action은 요청 주소를 읽지 못한다. "학생 시선" 표시만 header로 옮기고, 밖에서 온 같은 이름은 지운다.
+      // 이 header는 proxy만 적는다. 밖에서 온 값은 판정에 쓰이기 전에 지운다.
       const headers = new Headers(request.headers);
       headers.delete(STUDENT_VIEW_URL_HEADER);
+      const { method, nextUrl } = request;
+      const result = await authConfig.callbacks.authorized({ auth, request: { method, nextUrl, headers } as typeof request });
+      const viewAs = studentViewParam(request.nextUrl.searchParams);
+      // server component·action은 요청 주소를 읽지 못한다. "학생 시선" 표시만 header로 옮긴다.
       if (viewAs !== null) headers.set(STUDENT_VIEW_URL_HEADER, viewAs);
       const marked = viewAs !== null || request.headers.has(STUDENT_VIEW_URL_HEADER);
       // 기존 허용·차단·redirect를 그대로 따른다. 첫 HTML의 글자와 배치에만 쓸 역할을

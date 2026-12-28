@@ -53,6 +53,10 @@ for (const file of tsxFiles) {
   if (path !== "src/components/ui/app-link.tsx" && /^import\s+\w+[^;\n]*from\s*["']next\/link["']/mu.test(text)) {
     failures.push(`${path}: use @/components/ui/app-link instead of next/link`);
   }
+  // 서버 화면의 이동도 표시를 잃지 않게 한 helper만 쓴다. server action(.ts)은 보기 요청을 그 앞에서 거절한다.
+  if (path !== "src/components/student-view/redirect-page.tsx" && /^(?:im|ex)port\s*\{[^}]*\b(?:permanentRedirect|redirect)\b[^}]*\}\s*from\s*["']next\/navigation["']/mu.test(text)) {
+    failures.push(`${path}: use redirectPage instead of redirect from next/navigation`);
+  }
   const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane)/u.test(path);
   if (auxiliaryPaneFile && /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
     failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);

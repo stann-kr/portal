@@ -281,6 +281,61 @@ test("수강이 끝났거나 없는 학생이면 관리자로 되돌아가지 �
   assert.deepEqual(await dump(db), before);
 });
 
+type Page = (props: never) => Promise<unknown>;
+
+/** 서버 page·layout을 요청 안에서 그려 어디로 보내는지, 닫힌 안내로 끝나는지 본다. */
+async function openPage(request: PortalRequest, page: Page, props: object = {}): Promise<string> {
+  return portalRequest({ method: "GET", ...request }, async () => {
+    try {
+      const element = await page({ params: Promise.resolve({ pageId: NOTE, surveyId: "survey-1" }), searchParams: Promise.resolve({}), ...props } as never);
+      return (element as { type?: { name?: string } } | null)?.type?.name ?? "화면";
+    } catch (error) {
+      const [kind, , url] = String((error as { digest?: string }).digest).split(";");
+      if (kind !== "NEXT_REDIRECT") throw error;
+      return url!;
+    }
+  });
+}
+
+test("서버 화면의 이동은 보기 표시를 이어 붙이고, 보는 중에 수강이 끝나면 어디로도 보내지 않고 닫는다", { concurrency: false }, async (context) => {
+  const { db, admin, one } = await createWorld(context);
+  const pages = {
+    guideTrash: (await import("@/app/(app)/dashboard/guide/trash/page")).default as Page,
+    guideHistory: (await import("@/app/(app)/dashboard/guide/[pageId]/history/page")).default as Page,
+    surveyNew: (await import("@/app/(app)/community/surveys/new/page")).default as Page,
+    surveyEdit: (await import("@/app/(app)/community/surveys/[surveyId]/edit/page")).default as Page,
+    password: (await import("@/app/(auth)/account/password/page")).default as Page,
+    login: (await import("@/app/(auth)/login/page")).default as Page,
+    home: (await import("@/app/(app)/dashboard/student/page")).default as Page,
+    digging: (await import("@/app/(app)/dashboard/student/digging/page")).default as Page,
+    notes: (await import("@/app/(app)/dashboard/student/notes/page")).default as Page,
+    guideLayout: (await import("@/app/(app)/dashboard/guide/layout")).default as Page,
+  };
+  // 관리자 전용 화면 → 학생의 자리.
+  const moves: [keyof typeof pages, string, string][] = [
+    ["guideTrash", "/dashboard/guide/trash", "/dashboard/guide"],
+    ["guideHistory", `/dashboard/guide/${NOTE}/history`, `/dashboard/guide/${NOTE}`],
+    ["surveyNew", "/community/surveys/new", "/community/surveys"],
+    ["surveyEdit", "/community/surveys/survey-1/edit", "/community/surveys/survey-1"],
+    ["password", "/account/password", "/dashboard/student"],
+    ["login", "/login", "/dashboard/student"],
+  ];
+  for (const [name, path, target] of moves) {
+    assert.equal(await openPage({ cookie: admin, path: `${path}?viewAs=student-1` }, pages[name]), `${target}?viewAs=student-1`, name);
+    // 실제 학생은 표시를 적어도 보통 이동 그대로다.
+    assert.equal(await openPage({ cookie: one, path: `${path}?viewAs=student-2` }, pages[name]), target, name);
+  }
+  assert.equal(await openPage({ cookie: admin, path: "/dashboard/guide" }, pages.home), "/dashboard/admin");
+  assert.equal(await openPage({ cookie: admin, path: "/account/password" }, pages.password), "/dashboard/admin");
+
+  // 보던 탭에서 메뉴를 누른 요청: 주소·header·Referer가 모두 방금 수강을 마친 학생을 가리킨다.
+  await archive(db, "student-1");
+  const headers = { [STUDENT_VIEW_HEADER]: "student-1", referer: `${ORIGIN}/dashboard/student?viewAs=student-1` };
+  for (const [name, page] of Object.entries(pages)) {
+    assert.equal(await openPage({ cookie: admin, path: "/dashboard/student/notes?viewAs=student-1", headers }, page), "StudentViewEnded", name);
+  }
+});
+
 test("proxy: 보기 탭의 화면 이동은 표시를 유지하고 관리자 화면은 학생의 홈으로 보낸다", { concurrency: false }, async (context) => {
   const { admin, one } = await createWorld(context);
   const location = async (request: PortalRequest) => (await throughProxy({ method: "GET", ...request })).response.headers.get("location");
@@ -292,6 +347,10 @@ test("proxy: 보기 탭의 화면 이동은 표시를 유지하고 관리자 화
   assert.equal(await location(viewing(admin)), null);
   // 돌아가기는 Referer 없이 여는 관리자 주소다.
   assert.equal(await location({ cookie: admin, path: "/dashboard/admin" }), null);
+  // 밖에서 적어 보낸 주소 표시 header는 판정 전에 지운다.
+  const forged = { cookie: admin, method: "GET", path: "/dashboard/admin", headers: { [STUDENT_VIEW_URL_HEADER]: "student-1" } };
+  assert.equal(await location(forged), null);
+  assert.equal((await throughProxy(forged)).headers.get(STUDENT_VIEW_URL_HEADER), null);
   // 학생에게는 표시가 아무 뜻도 없다.
   assert.equal(await location({ cookie: one, path: "/dashboard/student/notes", headers: referer }), null);
 });

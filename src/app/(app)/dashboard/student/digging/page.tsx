@@ -5,7 +5,7 @@ import { DiggingLayout, TrackHeading } from "@/components/digging/DiggingLayout"
  * 이동은 사이드바(좁은 화면은 메뉴 서랍)가 맡고, 좁은 화면 위쪽 막대 오른쪽에 트랙 추가를 둔다.
  * 캘린더·홈 등에서 `returnTo`와 함께 열면 좁은 화면 위쪽 막대 왼쪽이 그 화면으로 돌아가는 뒤로가 된다.
  */
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getRequestNow } from "@/lib/request-time";
 import { getActiveAuthSession } from "@/lib/auth-guard";
@@ -28,8 +28,8 @@ export default async function StudentDiggingPage({
   searchParams: Promise<{ returnTo?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "student") redirect("/dashboard/admin");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "student") return redirectPage("/dashboard/admin");
 
   const studentId = session.user.id;
   const query = await searchParams;

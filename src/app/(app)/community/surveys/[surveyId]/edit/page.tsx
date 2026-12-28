@@ -4,7 +4,8 @@
  */
 export const dynamic = "force-dynamic";
 
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getSurveyForEdit } from "@/lib/actions/surveys";
 import { toKstDateTimeInputValue } from "@/lib/date-input";
@@ -15,9 +16,9 @@ export const metadata = { title: "설문 고치기" };
 
 export default async function EditSurveyPage({ params }: { params: Promise<{ surveyId: string }> }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return redirectPage("/login");
   const { surveyId } = await params;
-  if (session.user.role !== "admin") redirect(`/community/surveys/${encodeURIComponent(surveyId)}`);
+  if (session.user.role !== "admin") return redirectPage(`/community/surveys/${encodeURIComponent(surveyId)}`);
   const survey = await getSurveyForEdit(surveyId);
   if (!survey) notFound();
   return (

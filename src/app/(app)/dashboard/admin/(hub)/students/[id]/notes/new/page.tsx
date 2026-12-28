@@ -1,6 +1,6 @@
 import { getRequestNow } from "@/lib/request-time";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { redirect } from "next/navigation";
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getStudentById } from "@/lib/actions/students";
 import { createPrivateNote } from "@/lib/actions/privateNotes";
@@ -19,12 +19,12 @@ export default async function AdminStudentNewNotePage({
   searchParams: Promise<{ returnTo?: string; date?: string; title?: string; space?: string }>;
 }) {
   const session = await getActiveAuthSession();
-  if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "admin") redirect("/dashboard/student");
+  if (!session?.user?.id) return redirectPage("/login");
+  if (session.user.role !== "admin") return redirectPage("/dashboard/student");
 
   const { id: studentId } = await params;
   const student = await getStudentById(studentId);
-  if (!student || student.role !== "student") redirect("/dashboard/admin");
+  if (!student || student.role !== "student") return redirectPage("/dashboard/admin");
   const query = await searchParams;
   const fallback = `/dashboard/admin/students/${studentId}/notes`;
   const returnTo = safeReturnPath(query.returnTo, fallback);
