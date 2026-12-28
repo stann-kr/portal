@@ -165,6 +165,12 @@ test("작업 탭을 쓰는 관리자는 기존 질문 읽기와 답글 수정 �
   assert.equal(edited.ok, true);
   activeSession = createSession("student-1", "student");
   const student = await page(input);
+  const own = WorkPage(student.props);
+  assert.ok(isValidElement<{ route: { pathname: string } }>(own));
+  assert.equal(own.props.route.pathname, `/dashboard/qna/${threadId}`);
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
   assert.equal(WorkPage(student.props), student.props.children);
   activeSession = createSession("student-2", "student");
   await assert.rejects(page(input), /예상하지 않은 redirect: \/dashboard\/qna/u);

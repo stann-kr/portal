@@ -1444,6 +1444,41 @@ test("캘린더 패널에서 Stann이 만든 내 노트도 학생이 바로 고�
   assert.doesNotMatch(harness.container.textContent ?? "", /읽기 전용/u);
 });
 
+test("패널에서 고치던 노트를 탭으로 열면 저장을 확인한 뒤 탭이 편집기를 받고 패널은 저장본으로 바뀐다", { concurrency: false }, async (context) => {
+  const { NoteMountBudget, NoteMountBudgetContext } = await import("@/components/app-shell/tabs/note-mount-budget");
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { NoteResourceOwners } = await import("@/components/app-shell/panes/resource-owners");
+  const { NoteEditorForm } = await import("@/components/notes/NoteEditorForm");
+  loadPanelNote = async () => panelNoteRecord("student-1");
+  const saving = Promise.withResolvers<void>();
+  savePanelNote = async (noteId) => { await saving.promise; return { success: true, note: { id: noteId, title: "패널 노트", contentHtml: "<p>패널에서 고친 본문</p>", noteDate: null, version: 4 } }; };
+  context.after(() => { loadPanelNote = async () => null; savePanelNote = async () => ({}); });
+  const budget = new NoteMountBudget();
+  const note = { id: "panel-note", title: "패널 노트", contentHtml: "<p>패널 본문</p>", noteDate: null, version: 3 };
+  const location = (id: number, visible: boolean) => ({ tabId: `work-${id}` as const, href: "/dashboard/student", active: visible, visible, isCurrent: () => visible, rename: (title: string) => { if (id === 1) assert.fail(`캘린더 탭 이름이 바뀌었다: ${title}`); } });
+  const screen = (opened: boolean, calendar = true) => <NoteMountBudgetContext.Provider value={budget}><NoteResourceOwners.Provider value={{ secondaryId: null, workNotes: new Set(opened ? ["panel-note"] : []) }}>
+    <TabLocationContext.Provider value={location(1, calendar)}><div data-panel=""><UnifiedNoteDetail item={panelNoteItem} returnTo="/dashboard/student" viewer={{ actorId: "student-1", role: "student" }} /></div></TabLocationContext.Provider>
+    {opened ? <TabLocationContext.Provider value={location(2, true)}><div data-tab=""><NoteEditorForm note={note} actorId="student-1" action={async () => ({})} /></div></TabLocationContext.Provider> : null}
+  </NoteResourceOwners.Provider></NoteMountBudgetContext.Provider>;
+  const harness = await renderForm(context, screen(false));
+  const editor = (scope: string) => harness.container.querySelector(`[data-${scope}] [name="title"]`);
+  await waitForCondition(() => Boolean(editor("panel")), "학생은 패널에서 바로 고친다");
+  await writeCollabBody(harness, "패널에서 고친 본문");
+  await act(async () => { submitControl(harness.container).click(); });
+  await harness.rerender((screen(true)));
+  assert.ok(editor("panel") && !editor("tab"), "저장이 끝나기 전에는 자리를 넘기지 않는다");
+  await act(async () => { saving.resolve(); });
+  await waitForCondition(() => Boolean(editor("tab")) || Boolean(harness.container.querySelector("[data-tab] button")), "탭이 결과를 보인다");
+  const retry = [...harness.container.querySelectorAll<HTMLButtonElement>("[data-tab] button")].find((button) => button.textContent === "다시 열기");
+  if (retry) await act(async () => retry.click());
+  await waitForCondition(() => Boolean(editor("tab")) && !editor("panel"), "정식 탭이 편집기를 받는다");
+  assert.match(harness.container.querySelector("[data-panel] [data-note-saved-preview]")?.textContent ?? "", /패널에서 고친 본문/u);
+  await harness.rerender((screen(false)));
+  await waitForCondition(() => Boolean(editor("panel")), "탭을 닫으면 패널에서 다시 고친다");
+  await harness.rerender((screen(false, false)));
+  await waitForCondition(() => !editor("panel"), "감춰진 패널은 자리를 내놓는다");
+});
+
 test("노트 저장 실패가 폼 밖으로 옮긴 포커스를 가로채지 않는다", { concurrency: false }, async (context) => {
   let rejectSave!: (reason: Error) => void;
   const action = () => new Promise<never>((_resolve, reject) => { rejectSave = reject; });
@@ -2348,7 +2383,15 @@ test("학생 노트 페이지는 관리자 메모를 읽거나 편집 도구에 
     authorRole: "admin", authorName: "관리자", access: "write", canManageLifecycle: false,
     group: { id: "g-1", name: "그룹", members: [{ id: "student-search", name: "학생" }] },
   });
-  const page = await NotePage({ params: Promise.resolve({ noteId: "shared-qa" }), searchParams: Promise.resolve({}) });
+  const input = { params: Promise.resolve({ noteId: "shared-qa" }), searchParams: Promise.resolve({}) };
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  delete process.env.STUDENT_WORK_TABS_ENABLED;
+  const { route } = (await NotePage(input)).props;
+  assert.equal(route.recordView, true);
+  for (const key of ["instructor", "studentViews", "canOpenReference"]) assert.equal(key in route.data, false, key);
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
+  const page = await NotePage(input);
   const harness = await renderForm(context, page);
   assert.equal(memoReads, 0);
   assert.equal(harness.container.querySelector("[data-private-memo-editor]"), null);

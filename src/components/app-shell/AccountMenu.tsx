@@ -149,7 +149,7 @@ export function AccountMenu({
           >
             <ThemeModeMenuGroup size={size} />
             <DropdownMenu.Separator className="mx-0 my-1 h-1" />
-            {isAdmin && workMenu ? <>
+            {workMenu && !workMenu.barShown ? <>
               <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => chooseWork(workMenu.open)}>
                 <Plus className="size-4 text-secondary-foreground" aria-hidden="true" />
                 새 작업 탭

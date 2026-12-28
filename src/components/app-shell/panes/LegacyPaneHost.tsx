@@ -29,6 +29,7 @@ import { WorkspaceBar, WorkspaceHost, useWorkspace } from "../tabs/WorkspaceHost
 import type { WorkRoute } from "../tabs/RouteEntry";
 import type { WorkMenuActions } from "../tabs/WorkTabBar";
 import type { WorkTab } from "../tabs/tab-state";
+import type { AppRole } from "../navigation";
 
 // 옆 노트 편집기는 관리자가 "옆에 열기"를 누를 때만 필요하다. 셸 JS에서 편집기 전체를 빼 따로 내려받는다.
 const NotePane = lazy(() => import("@/components/notes/NotePane").then((module) => ({ default: module.NotePane })));
@@ -61,6 +62,8 @@ async function loadReference(source: NoteReferenceSource, request: PaneRequest):
 }
 
 export type PaneHostProps = {
+  role?: AppRole;
+  guideHidden?: boolean;
   className: string;
   fallback?: ReactNode;
   enabled: boolean;

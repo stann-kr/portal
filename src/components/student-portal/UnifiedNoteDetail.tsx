@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { LockKeyhole, Maximize2 } from "lucide-react";
@@ -21,6 +21,7 @@ import { formatNoteUpdated } from "@/components/notes/note-display";
 import { useLiveCollabNote } from "@/components/notes/useLiveCollabNote";
 import { UnifiedItemTypeBadge } from "@/components/ui/unified-item-type";
 import { useSlidePanelHeaderSlots } from "./SlidePanel";
+import { NoteResourceOwners } from "@/components/app-shell/panes/resource-owners";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 
@@ -84,6 +85,7 @@ function ReadOnlyNoteBody({
       contentHtml: current.contentHtml,
       noteDate: current.noteDate ? new Date(`${current.noteDate}T00:00:00.000Z`) : note.noteDate,
     }),
+    true,
   );
   const noteDate = live.noteDate ? new Date(`${live.noteDate}T00:00:00.000Z`) : note.noteDate;
   const updatedLabel = live.changedAt !== null
@@ -135,13 +137,16 @@ export function UnifiedNoteDetail({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const noteId = item.id;
-  const preview = typeof item.metadata.preview === "string" ? item.metadata.preview : null;
+  const plainPreview = typeof item.metadata.preview === "string" ? item.metadata.preview : null;
   const tab = useTabLocation();
-  const savedPreview = Boolean(tab && viewer?.role === "admin");
+  const visible = tab?.visible ?? tab?.active ?? true;
+  const recordedNote = useRef<string | null>(null);
+  const openElsewhere = useContext(NoteResourceOwners)?.workNotes?.has(noteId) ?? false;
   const [body, setBody] = useState<NoteBodyState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // 패널에서 저장한 시각. 저장 결과에는 서버 수정 시각이 없어 "수정" 줄은 이 시각으로 맞춘다.
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [saved, setSaved] = useState<SavedNote | null>(null);
   const { start: headerStartSlot, end: headerSlot } = useSlidePanelHeaderSlots();
 
   // 다른 노트로 바뀌면 렌더 중 바로 불러오는 상태로 돌린다. 다시 시도는 버튼 이벤트에서 같은 일을 한다.
@@ -150,6 +155,7 @@ export function UnifiedNoteDetail({
     setRequestedNoteId(noteId);
     setBody({ status: "loading" });
     setSavedAt(null);
+    setSaved(null);
   }
 
   useEffect(() => {
@@ -170,11 +176,16 @@ export function UnifiedNoteDetail({
   // 학생이 패널에서 노트를 열어도 "학생 열람"(관리자만 보기, 0044)을 남긴다. 관리자는 서버가 남기지 않는다.
   const loadedNoteId = body.status === "ready" ? body.note.id : null;
   useEffect(() => {
-    if (!loadedNoteId || viewer?.role === "admin") return;
+    if (!loadedNoteId || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
+    recordedNote.current = loadedNoteId;
     recordNoteView(loadedNoteId).catch(() => undefined);
-  }, [loadedNoteId, viewer?.role]);
+  }, [loadedNoteId, viewer?.role, visible]);
 
   const fullPageHref = `/dashboard/notes/${encodeURIComponent(noteId)}?returnTo=${encodeURIComponent(returnTo)}`;
+  // 작업 탭에서 관리자 패널은 늘 저장본이다. 학생은 패널에서 바로 고치되, 같은 노트가 다른 탭에 열려 있으면 저장본을 본다.
+  // 고치던 중이면 편집기가 저장을 확인한 뒤 스스로 저장본으로 바뀐다(NoteEditorForm의 savedPreview).
+  const savedPreview = Boolean(tab && (viewer?.role === "admin" ||
+    openElsewhere && body.status === "ready" && body.note.access !== "write"));
   // 쓰기 권한은 서버가 노트 규칙(개인: 그 학생 본인·관리자 — Stann이 만든 노트도(2026-11-23), 그룹: 관리자·지금 멤버)으로 정한 값을 따른다.
   const canEdit = !savedPreview && body.status === "ready" && Boolean(viewer && body.note.access === "write");
   const updatedLabel = body.status === "ready"
@@ -202,19 +213,23 @@ export function UnifiedNoteDetail({
     )
   ) : null;
 
+  const typeBadge = headerStartSlot ? createPortal(<UnifiedItemTypeBadge item={item} />, headerStartSlot) : null;
+  const previewNote = body.status === "ready" ? saved ? { ...body.note, title: saved.title, contentHtml: saved.contentHtml, noteDate: saved.noteDate } : body.note : null;
+  const preview = previewNote ? (
+    <div className="flex flex-col gap-4" data-note-saved-preview="">
+      <h2 className="break-words text-2xl font-semibold">{previewNote.title}</h2>
+      <dl>
+        <MetaRow label="날짜" value={formatDetailDate(noteDateKey(previewNote))} />
+        {previewNote.authorName ? <MetaRow label="작성자" value={previewNote.authorName} /> : null}
+      </dl>
+      <RichTextContent html={previewNote.contentHtml} />
+    </div>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-5">
       {body.status === "ready" ? (
-        savedPreview ? (
-          <div className="flex flex-col gap-4">
-            <h2 className="break-words text-2xl font-semibold">{body.note.title}</h2>
-            <dl>
-              <MetaRow label="날짜" value={formatDetailDate(noteDateKey(body.note))} />
-              {body.note.authorName ? <MetaRow label="작성자" value={body.note.authorName} /> : null}
-            </dl>
-            <RichTextContent html={body.note.contentHtml} />
-          </div>
-        ) : canEdit && viewer ? (
+        savedPreview ? preview : canEdit && viewer ? (
           <NoteEditorForm
             note={{
               id: body.note.id,
@@ -227,10 +242,12 @@ export function UnifiedNoteDetail({
             action={(previous: UpdateNoteState, formData: FormData) => updatePrivateNote(noteId, previous, formData)}
             onSaved={(saved) => {
               setSavedAt(Date.now());
+              setSaved(saved);
               onItemUpdated?.(applySavedNote(item, saved, body.note.createdAt));
             }}
             onBusyChange={onBusyChange}
-            panel={{ statusSlot: headerStartSlot, authorName: body.note.authorName, updatedLabel }}
+            panel={{ statusSlot: headerStartSlot, authorName: body.note.authorName, updatedLabel,
+              savedPreview: <>{typeBadge}{preview}</> }}
           />
         ) : (
           <ReadOnlyNoteBody
@@ -246,8 +263,8 @@ export function UnifiedNoteDetail({
         </p>
       ) : (
         <div className="flex flex-col gap-3" aria-busy={body.status === "loading"}>
-          {preview ? (
-            <p className="whitespace-pre-wrap break-words text-md/[26px] text-secondary-foreground">{preview}</p>
+          {plainPreview ? (
+            <p className="whitespace-pre-wrap break-words text-md/[26px] text-secondary-foreground">{plainPreview}</p>
           ) : null}
           {body.status === "loading" ? (
             <p className="text-xs text-muted-foreground" role="status">전체 내용을 불러오는 중입니다.</p>
@@ -265,7 +282,7 @@ export function UnifiedNoteDetail({
         </div>
       )}
       {/* 머리 왼쪽: 편집할 때는 편집기가 저장 상태를 두고, 그 밖에는 유형을 둔다. */}
-      {headerStartSlot && !canEdit ? createPortal(<UnifiedItemTypeBadge item={item} />, headerStartSlot) : null}
+      {canEdit ? null : typeBadge}
       {fullPageLink && headerSlot ? createPortal(fullPageLink, headerSlot) : fullPageLink}
     </div>
   );

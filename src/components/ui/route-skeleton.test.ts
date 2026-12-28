@@ -153,7 +153,7 @@ test("첫 진입 셸 fallback은 화면(children)을 다른 자리에 그리지 
   const source = readFileSync(join(root, "src/components/app-shell/AppShell.tsx"), "utf8");
   assert.match(source, /readPanelPreferences\(cookieStore\)/u);
   assert.match(source, /<PanelPreferencesProvider initial=\{initialPreferences\}>/u);
-  assert.match(source, /<Suspense fallback=\{<AppShellSkeleton role=\{loadingRole\} \/>\}>/u);
+  assert.match(source, /<Suspense fallback=\{<AppShellSkeleton role=\{loadingRole\} workTabsEnabled=\{isWorkTabsEnabled\(loadingRole\)\} \/>\}>/u);
   assert.equal(source.match(/\{children\}/gu)?.length, 2, "AppShell→AuthenticatedShell→AppSidebar 한 경로로만 전달");
 });
 

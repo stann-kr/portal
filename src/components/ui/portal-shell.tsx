@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 export function PortalShell<T extends string>({
   items,
   initialItem,
+  currentItem,
   storageKey,
   storageAliases,
   urlParamKey,
@@ -17,6 +18,8 @@ export function PortalShell<T extends string>({
 }: {
   items: readonly { id: T }[];
   initialItem: T;
+  /** 작업 탭처럼 바깥에서 구역을 정하면 그 값을 바로 따른다. */
+  currentItem?: T;
   storageKey?: string;
   storageAliases?: Readonly<Record<string, T>>;
   /** section을 URL에도 기록해 새로고침·뒤로가기·공유 가능한 위치로 만든다. */
@@ -24,7 +27,8 @@ export function PortalShell<T extends string>({
   ariaLabel: string;
   children: (activeItem: T, changeItem: (item: T) => void) => ReactNode;
 }) {
-  const [activeItem, setActiveItem] = useState<T>(initialItem);
+  const [ownItem, setActiveItem] = useState<T>(initialItem);
+  const activeItem = currentItem ?? ownItem;
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef(new Map<T, number>());
 

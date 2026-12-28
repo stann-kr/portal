@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { restorableWorkRoute } from "./work-route-registry";
+import { restorableWorkRoute, STUDENT_WORK_ROUTE_REGISTRY } from "./work-route-registry";
 
 const NON_WORK_ROUTES = {
   "/": "인증 세션별 홈 이동",
@@ -11,9 +11,9 @@ const NON_WORK_ROUTES = {
   "/dashboard/admin/students/[id]/digging": "학생 상세의 디깅 탭으로 이동",
   "/dashboard/student/assignments": "학생 workspace 과제 보기 별칭",
   "/dashboard/student/curriculum": "학생 workspace 커리큘럼 별칭",
-  "/dashboard/student/assignments/analysis/[taskId]": "관리자는 해당 제출 상세로 이동; 학생 작성은 아직 미지원",
-  "/dashboard/qna/new": "관리자는 Q&A 목록, 학생 작성은 아직 미지원",
-  "/dashboard/student": "학생 홈은 이번 관리자 범위 밖",
+  "/dashboard/student/assignments/analysis/[taskId]": "관리자는 해당 제출 상세로 이동",
+  "/dashboard/qna/new": "관리자는 Q&A 목록으로 이동",
+  "/dashboard/student": "학생 전용 홈",
   "/dashboard/student/digging": "학생 전용 디깅",
   "/dashboard/student/notes": "학생 전용 노트 목록",
   "/dashboard/student/notes/new": "학생 전용 노트 작성",
@@ -45,4 +45,20 @@ test("현재 모든 page 파일은 관리자 작업 등록표 또는 명시적 �
     else assert.ok(restorableWorkRoute(sample, flags), `등록표에 없는 정식 화면: ${path}`);
   }
   assert.deepEqual([...exceptions], [], "삭제된 경로는 예외 목록에서도 정리한다");
+});
+
+test("학생 등록표는 학생이 여는 화면만 받고 관리자 화면은 서버가 준 스위치와 관계없이 거부한다", () => {
+  const closed = ["/dashboard/guide/trash", "/dashboard/guide/[pageId]/edit", "/dashboard/guide/[pageId]/history", "/dashboard/notes/[noteId]/snapshot"];
+  const aliases = ["/dashboard/student/assignments", "/dashboard/student/curriculum"];
+  for (const path of pages("src/app")) {
+    const sample = path.replace(/\[date\]/gu, "2026-12-18").replace(/\[[^\]]+\]/gu, "fixture-id") + (path.endsWith("/snapshot") ? "?fromNote=source-id" : "");
+    const student = /^\/(?:community|dashboard\/(?:student|notes|guide|qna|drafts))(?:\/|$)/u.test(path) &&
+      !path.startsWith("/community/surveys") && !closed.includes(path) && !aliases.includes(path);
+    const route = restorableWorkRoute(sample, { role: "student", documents: true, memos: true, admin: true });
+    assert.equal(Boolean(route), student, path);
+  }
+  assert.ok(STUDENT_WORK_ROUTE_REGISTRY.every((item) => item.role === "student"));
+  assert.doesNotMatch(STUDENT_WORK_ROUTE_REGISTRY.map(({ pattern }) => pattern.source).join(" "), /admin|memos|snapshot/u);
+  const label = (href: string) => restorableWorkRoute(href, { role: "student", documents: true })?.label;
+  assert.deepEqual(["", "?section=workspace&view=daily", "?section=workspace&view=assignments"].map((query) => label(`/dashboard/student${query}`)), ["홈", "캘린더", "과제"]);
 });

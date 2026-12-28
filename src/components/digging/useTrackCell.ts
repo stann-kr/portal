@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { updateDiggingTrackValue } from "@/lib/actions/digging";
+import { useMarkUnsaved } from "./unsaved-mark";
 
 type CellEdit = {
   value: unknown;
@@ -77,6 +78,9 @@ export function useTrackCell(
       edits.write(key, { ...latest, value: keepInputOnFailure ? latest.value : latest.saved, requested: latest.saved, pending: null, status: "error" });
     }
   };
+
+  // 저장하지 못한 칸(입력을 남기는 칸만)은 다른 탭에 가 있어도 탭 이름에 표시한다.
+  useMarkUnsaved(keepInputOnFailure && snapshot?.status === "error");
 
   return {
     value: snapshot ? snapshot.value : initialValue,

@@ -3,6 +3,7 @@
  * @description 학생 전용 노트 목록(Notes·MobileNotes 보드). 작성은 별도 full-page composer로 이동한다.
  */
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getPrivateNotes, getStudentGroupNotes } from "@/lib/actions/privateNotes";
 import { NotesMobileLinks, NotesPageHeader } from "@/components/notes/NotesPageHeader";
@@ -26,7 +27,8 @@ export default async function StudentNotesPage({ searchParams }: {
 
   const listPath = "/dashboard/student/notes";
   const composerPath = `${listPath}/new`;
-  const query = getNoteSearchQuery((await searchParams).q);
+  const params = await searchParams;
+  const query = getNoteSearchQuery(params.q);
   const returnTo = query ? `${listPath}?q=${encodeURIComponent(query)}` : listPath;
   const now = getRequestNow();
   // 개인 노트와 그 학생이 지금 속한 그룹의 그룹 노트를 함께 보이고, 그룹이 있으면 범위 보기를 둔다.
@@ -42,6 +44,7 @@ export default async function StudentNotesPage({ searchParams }: {
   const timelineHref = buildNotesLessonsTimelineHref({ role: "student" });
   const trashHref = `/dashboard/notes/trash?returnTo=${encodeURIComponent(returnTo)}`;
   return (
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname={listPath} title="노트" skeleton="notes" readAt={now} params={params}>
     <MyNotesLayout>
       {/* 구독을 시작하기 전에 바뀐 노트도 조회 시작 시각을 기준으로 따라잡는다. */}
       <RouteAutoRefresh />
@@ -66,5 +69,6 @@ export default async function StudentNotesPage({ searchParams }: {
       />
       <NotesMobileLinks timelineHref={timelineHref} trashHref={trashHref} />
     </MyNotesLayout>
+    </WorkPage>
   );
 }
