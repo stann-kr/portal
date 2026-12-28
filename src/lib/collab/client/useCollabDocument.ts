@@ -69,6 +69,11 @@ export type CollabDocumentOptions = {
    * 다시 연결하면 실제 권한(토큰)을 따르고, 쓰기 권한이 없으면 기기 입력은 room에 들어가지 않는다.
    */
   offlineWritable?: boolean;
+  /**
+   * 서버가 방금 쓰기 권한을 확인하고 연 문서 화면(노트·가이드)이다. 서버와 맞춘 적 있는 기기 보관본이 있으면
+   * 토큰을 기다리지 않고 그 내용으로 바로 편집하게 한다. 토큰이 읽기·거부로 오면 그때 잠근다.
+   */
+  editLocalCopy?: boolean;
 };
 
 export type CollabSeedResult = (CollabSeedInput & { lifecycle?: number }) | null | CollabSeedStop;
@@ -90,6 +95,8 @@ export type CollabDocumentState = {
   mode: CollabMode | null;
   /** room 내용(시드 포함)이 준비됐다. 편집기를 그려도 된다. 한 번 true가 되면 이 문서 동안 false로 돌아가지 않는다. */
   ready: boolean;
+  /** 권한 응답 전이지만 기기 보관본으로 먼저 편집할 수 있다(`editLocalCopy`). */
+  localEditable: boolean;
   needsStaticFallback: boolean;
   isSaver: boolean;
   /** 커서·참여자 표시에 쓸 본인 정보(토큰 응답 기준). 편집기 CollaborationCaret에 그대로 넘긴다. */
@@ -331,6 +338,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     status: "connecting",
     mode: null,
     ready: false,
+    localEditable: false,
     needsStaticFallback: false,
     isSaver: false,
     user: options.user,
@@ -458,6 +466,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       if (seeded) everReady = true;
       update({
         ready: everReady,
+        localEditable: everReady && syncedRecorded && optionsRef.current.editLocalCopy === true && provider?.mode === null,
         rebasing: pendingJobs().length > 0 || Boolean(provider?.isStaging),
         needsStaticFallback: !everReady && provider?.mode === "read" && (provider.synced || provider.status === "solo" || provider.status === "offline"),
       });
@@ -730,7 +739,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       }
       // 서버와 연결된 적이 없이 오프라인인 경우에만 기기 안에서 먼저 시드한다(느린 연결에서 다른 head로 시드해 본문이 겹치지 않게).
       const offlineFirst = offlineWaitElapsed && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
-      const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || offlineFirst;
+      // 새 노트: 이 기기가 만든 생성 id의 room이 비어 있다고 서버가 확인했다. 연결을 기다리지 않고 시드하고,
+      // 연결되면 오프라인 첫 열기와 같은 길(room 상태를 받아 제자리로 맞춤)로 합친다.
+      const newNoteFirst = provider.roomWasEmpty && "createNote" in parsedRequest && !provider.everConnected && !syncedRecorded;
+      const localFirst = offlineFirst || newNoteFirst;
+      const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || localFirst;
       if (!canSeedNow) return;
       seeding = true;
       update({ seedState: "loading", seedMessage: null });
@@ -756,7 +769,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           seedCollabDoc(doc, input, optionsRef.current.extensions());
           // 오프라인 첫 열기의 시드는 서버 head에서 만든 것이므로 서버 확인분의 기준(base)으로도 둔다.
           // 다시 연결하면 이 base 위의 입력만 서버 상태에 다시 맞춘다(본문 이중 시드 방지).
-          if (offlineFirst) Y.applyUpdate(confirmed, buildCollabSeedUpdate(input, optionsRef.current.extensions()), "seed");
+          if (localFirst) Y.applyUpdate(confirmed, buildCollabSeedUpdate(input, optionsRef.current.extensions()), "seed");
         }
         seedAttempts = 0;
         update({ seedState: "idle", seedMessage: null });
@@ -794,7 +807,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       // 기기 보관본을 여는 동안 토큰을 함께 받는다(첫 연결이 두 일을 차례로 기다리지 않게).
       const getWorkDocument = optionsRef.current.getWorkDocument ? () => optionsRef.current.getWorkDocument?.() : undefined;
       const initialToken = typeof window === "undefined" || optionsRef.current.foreground === false ? null
-        : requestCollabToken({ ...parsedRequest, workDocument: getWorkDocument ? getWorkDocument() : parsedRequest.workDocument });
+        : requestCollabToken({
+          ...parsedRequest,
+          workDocument: getWorkDocument ? getWorkDocument() : parsedRequest.workDocument,
+          // 이 기기에서 처음 여는 문서면 room 상태를 토큰과 함께 받아, 연결·동기화를 기다리지 않고 편집을 시작한다.
+          ...(stored ? {} : { withState: true }),
+        });
       initialToken?.catch(() => undefined);
       if (docName && confirmedName && owner && rememberCollabDbName(owner, docName) && rememberCollabDbName(owner, confirmedName)) {
         // 연 시각을 남기고(닫을 때 모두 맞췄는지 다시 적는다), 오래 열지 않은 다른 문서의 보관본을 뒤에서 정리한다.
@@ -851,6 +869,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       providerRef.current = provider;
       update({ doc, provider, status: provider.status, mode: provider.mode });
       unsubscribers.push(
+        provider.on("primed", (epoch) => {
+          syncedRecorded = true;
+          writeStoredGeneration(owner, storageKey, { gen: epoch, synced: true });
+          refreshReady();
+        }),
         provider.on("status", (status) => {
           if (status === "connected" && provider?.synced && provider.epoch !== null && !provider.isStaging) {
             if (!syncedRecorded || stored?.gen !== provider.epoch) {
@@ -878,6 +901,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
             update({ restoreChoice: null });
           }
           update({ mode });
+          refreshReady();
           publishAwareness();
           void trySeed();
         }),

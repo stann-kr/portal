@@ -9,6 +9,7 @@ import {
   COLLAB_ROOM_CLOSE_URL,
   COLLAB_ROOM_CONNECT_URL,
   COLLAB_ROOM_EPOCH_URL,
+  COLLAB_ROOM_STATE_URL,
   COLLAB_ROOM_NOTIFY_URL,
   COLLAB_ROOM_CONTRIBUTORS_URL,
   COLLAB_ROOM_DOWNGRADE_URL,
@@ -114,6 +115,19 @@ export async function readCollabRoomEpoch(env: CollabWorkerEnv | undefined, key:
   if (!response.ok) throw new Error("COLLAB_ROOM_EPOCH_UNAVAILABLE");
   const body = (await response.json()) as { epoch?: unknown };
   return typeof body.epoch === "number" ? body.epoch : null;
+}
+
+/** 첫 열기에 줄 room 상태. state가 null이면 시드 전이다. 읽지 못하거나 너무 크면 전체가 null이다. */
+export type CollabRoomState = { epoch: number; state: string | null };
+
+export async function readCollabRoomState(env: CollabWorkerEnv | undefined, key: string): Promise<CollabRoomState | null> {
+  const stub = roomStub(env, key);
+  if (!stub) return null;
+  const response = await stub.fetch(COLLAB_ROOM_STATE_URL, { method: "GET" });
+  if (!response.ok) throw new Error("COLLAB_ROOM_STATE_UNAVAILABLE");
+  const body = (await response.json()) as { epoch?: unknown; state?: unknown };
+  if (typeof body.epoch !== "number" || (body.state !== null && typeof body.state !== "string")) return null;
+  return { epoch: body.epoch, state: body.state };
 }
 
 function roomStub(env: CollabWorkerEnv | undefined, key: string): DurableObjectStubLike | null {

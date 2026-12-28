@@ -4,7 +4,7 @@ import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/sc
 import { privateNoteLifecycleSql } from "@/lib/private-note-atomic";
 import { postLifecycleSql } from "@/lib/post-atomic";
 import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
-import { readCollabWorkerEnv, repairCollabRoomIfBehind } from "@/lib/collab/server-env";
+import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind } from "@/lib/collab/server-env";
 import { parseCollabDocKey } from "@/lib/collab/doc-key";
 import { isCurrentLessonGroupMember } from "@/lib/note-access";
 import { readGuideRestoreTarget, readNoteRestoreTarget, readPostRestoreTarget } from "@/lib/collab/restore-targets";
@@ -90,6 +90,7 @@ export const POST = createCollabTokenHandler({
     const readTarget = { note: readNoteRestoreTarget, post: readPostRestoreTarget, guide: readGuideRestoreTarget }[parsed.kind];
     await repairCollabRoomIfBehind(key, lifecycle, () => readTarget(id));
   },
+  readRoomState: readCollabRoomStateForOpen,
   getSecret: () => process.env.AUTH_SECRET,
   isCollabAvailable: () => readCollabWorkerEnv() !== null,
   isNotePaneEnabled: isNotePaneEditingEnabled,

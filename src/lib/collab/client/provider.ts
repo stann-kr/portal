@@ -35,6 +35,8 @@ export type CollabConnectionStatus = "connecting" | "connected" | "offline" | "p
 export type CollabTokenRequest = ({ key: string; notePane?: true } | { createNote: { operationId: string; studentId: string } }) & { workDocument?: true };
 
 export type CollabProviderEvents = {
+  /** 토큰 응답에 실린 room 상태를 빈 doc에 넣었다(첫 열기). 연결 전이지만 서버와 같은 내용이라 바로 편집할 수 있다. */
+  primed: (epoch: number) => void;
   status: (status: CollabConnectionStatus) => void;
   mode: (mode: CollabMode) => void;
   /**
@@ -134,6 +136,13 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
 type Listener<K extends keyof CollabProviderEvents> = CollabProviderEvents[K];
 
 export class CollabProvider {
@@ -148,6 +157,8 @@ export class CollabProvider {
   hasPendingLocalChanges = false;
   /** 이번 provider가 한 번이라도 room의 hello를 받았는지(연결된 적이 있는지). */
   everConnected = false;
+  /** 첫 토큰을 받을 때 room이 시드 전이었다(새 노트). 연결 전에 기기 안에서 시드해도 되는지 판단한다. */
+  roomWasEmpty = false;
   /** 이번 provider가 한 번이라도 서버와 동기화(step2 수신)를 마쳤는지. */
   everSynced = false;
   /** 이 doc이 흡수한 room 세대(복원이 실제로 들어온 뒤에 오른다). */
@@ -314,6 +325,7 @@ export class CollabProvider {
     }
     if (this.destroyed || seq !== this.connectSeq) return;
     this.identity = { userId: token.userId, displayName: token.displayName };
+    if (token.collab && token.room) this.primeFromRoom(token.room);
     this.setMode(token.mode);
     if (!token.collab) {
       this.synced = false;
@@ -350,6 +362,26 @@ export class CollabProvider {
     socket.onerror = () => {
       // close 이벤트가 이어서 온다.
     };
+  }
+
+  /**
+   * 토큰과 함께 온 room 상태로 연결 전에 문서를 채운다. 이 기기에 아무 내용도 세대 기록도 없을 때만 쓴다:
+   * 같은 CRDT 상태라 이어지는 동기화가 그 뒤의 차이만 더한다. 그 밖은 원래 경로(동기화·제자리 rebase)가 맡는다.
+   */
+  private primeFromRoom(room: { epoch: number; state: string | null }): void {
+    if (this.knownEpoch !== null || this.doc.store.clients.size > 0) return;
+    if (room.state === null) {
+      this.roomWasEmpty = true;
+      return;
+    }
+    const update = base64ToBytes(room.state);
+    const confirmed = this.options.confirmed;
+    if (confirmed && !confirmed.isDestroyed) Y.applyUpdate(confirmed, update, this);
+    Y.applyUpdate(this.doc, update, this);
+    this.knownEpoch = room.epoch;
+    this.epoch = room.epoch;
+    this.roomLifecycle = room.epoch;
+    this.emit("primed", room.epoch);
   }
 
   private clearHelloTimer(): void {

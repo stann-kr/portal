@@ -21,9 +21,10 @@ migrations_dir = "drizzle"
 binding = "BUCKET"
 bucket_name = "portal-storage"
 
-# 사용자 접속 지점과 관계없이 D1 가까이에서 Worker를 실행해 요청마다 반복되는 DB 왕복을 줄인다.
+# 사용자 접속 지점과 관계없이 D1(서울 ICN) 가까이에서 Worker를 실행해 요청마다 반복되는 DB 왕복을 줄인다.
+# smart는 요청이 적으면 판단하지 못해 접속 지점(국내 통신사는 LAX로 들어오기도 한다)에서 그대로 돈다. 그래서 위치를 직접 정한다.
 [placement]
-mode = "smart"
+region = "aws:ap-northeast-2"
 
 # 문서별 실시간 공동 편집 room(Yjs). 클래스는 worker.ts가 export한다.
 # 운영 첫 배포 때 v1 migration으로 SQLite 저장소 DO가 만들어진다(DEPLOYMENT 승인 항목).

@@ -247,6 +247,6 @@ test("scheduled target config는 route를 뺀 wrangler.toml의 binding·placemen
       .sort();
   assert.deepEqual(blockHeaders("wrangler.scheduled.toml"), blockHeaders("wrangler.toml"));
   const scheduled = readFileSync("wrangler.scheduled.toml", "utf8");
-  assert.match(scheduled, /^\[placement\]\nmode = "smart"$/mu);
+  assert.match(scheduled, /^\[placement\]\nregion = "aws:ap-northeast-2"$/mu);
   assert.match(scheduled, /^\[\[send_email\]\]\nname = "EMAIL"$/mu);
 });

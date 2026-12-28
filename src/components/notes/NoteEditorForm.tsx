@@ -321,6 +321,7 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
 
   const collab = useCollabDocument({
     offlineWritable: true,
+    editLocalCopy: true,
     foreground,
     request: collabRequest,
     getWorkDocument: () => !secondary && (tab?.additionalNote || (create && tab?.documentEditing)) ? true : undefined,

@@ -29,6 +29,7 @@ test("편집기 준비 전: 실패는 이유를 보이고 다시 할 수 있을 
 test("기기 보관본으로 내용이 있어도 서버가 권한을 알려 주기 전(연결 중)에는 대기 안내를 보이고, 첫 오프라인은 편집기를 둔다", () => {
   assert.equal(isCollabEditorPending({ ready: false, mode: null, status: "connecting" }), true);
   assert.equal(isCollabEditorPending({ ready: true, mode: null, status: "connecting" }), true);
+  assert.equal(isCollabEditorPending({ ready: true, mode: null, status: "connecting", localEditable: true }), false);
   assert.equal(isCollabEditorPending({ ready: true, mode: null, status: "offline" }), false);
   assert.equal(isCollabEditorPending({ ready: true, mode: "write", status: "connecting" }), false);
   assert.equal(isCollabEditorPending({ ready: true, mode: "read", status: "connected" }), false);

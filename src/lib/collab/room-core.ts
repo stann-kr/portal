@@ -592,6 +592,14 @@ export class RoomCore {
     return this.epoch;
   }
 
+  /** 첫 열기에 줄 지금 상태. 시드 전이면 state가 null이고, 상한보다 크면 전체가 null이다(연결 뒤 동기화로 받는다). */
+  readState(maxBytes: number): { epoch: number; state: Uint8Array | null } | null {
+    const { doc } = this.load();
+    if (!doc.getMap(COLLAB_ROOM_META).has("seeded")) return { epoch: this.epoch, state: null };
+    const state = Y.encodeStateAsUpdate(doc);
+    return state.byteLength > maxBytes ? null : { epoch: this.epoch, state };
+  }
+
   get isHolding(): boolean {
     return this.hold !== null;
   }

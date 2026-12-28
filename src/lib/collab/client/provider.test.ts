@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as encoding from "lib0/encoding";
+import * as decoding from "lib0/decoding";
 import { COLLAB_CLOSE_TOO_LARGE, COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "../protocol";
 import { CollabProvider } from "./provider";
 
@@ -356,4 +357,47 @@ test("숨은 작업은 늦은 토큰으로 연결하지 않고 복귀할 때 같
   socket.deliver(sync("step2", remoteUpdate("server")));
   assert.equal(provider.doc, doc);
   assert.match(doc.getText("t").toString(), /숨은 탭의 마지막 입력/u);
+});
+
+test("첫 열기: 토큰에 실린 room 상태로 연결 전에 편집하고, 그 입력만 이어서 보낸다. 세대 기록이 있는 기기에는 넣지 않는다", async (t) => {
+  const roomDoc = new Y.Doc();
+  roomDoc.getText("t").insert(0, "room");
+  const state = Buffer.from(Y.encodeStateAsUpdate(roomDoc)).toString("base64");
+  const open = (localEpoch: number | null) => {
+    const doc = new Y.Doc();
+    const confirmed = new Y.Doc();
+    const provider = new CollabProvider(doc, {
+      request: { key: "note:n1" }, localEpoch, confirmed,
+      fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u", room: { epoch: 2, state } }),
+      WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+      location: { protocol: "https:", host: "portal.test" },
+    });
+    t.after(() => provider.destroy());
+    return { doc, confirmed, provider };
+  };
+  ScriptedSocket.last = null;
+  const first = open(null);
+  const socket = await (async () => { for (let i = 0; i < 60 && !ScriptedSocket.last; i += 1) await tick(); return ScriptedSocket.last!; })();
+  assert.equal(first.doc.getText("t").toString(), "room", "hello 전에 내용이 있다");
+  assert.equal(first.provider.hasUnsentChanges(), false, "서버에서 받은 내용은 미전송이 아니다");
+  first.doc.getText("t").insert(4, " + 먼저 쓴 글");
+  assert.equal(first.provider.hasUnsentChanges(), true);
+  assert.equal(first.confirmed.getText("t").toString(), "room");
+  ScriptedSocket.last = null;
+  socket.deliver(control({ t: "hello", epoch: 2, mode: "write" }));
+  const step1 = encoding.createEncoder();
+  encoding.writeVarUint(step1, COLLAB_MESSAGE_SYNC);
+  syncProtocol.writeSyncStep1(step1, roomDoc);
+  socket.deliver(encoding.toUint8Array(step1));
+  // 보낸 step2를 room에 적용하면 먼저 쓴 글이 한 번만 더해진다.
+  for (const bytes of socket.sent.filter((value) => value[0] === COLLAB_MESSAGE_SYNC && value[1] === syncProtocol.messageYjsSyncStep2)) {
+    const decoder = decoding.createDecoder(bytes);
+    decoding.readVarUint(decoder);
+    syncProtocol.readSyncMessage(decoder, encoding.createEncoder(), roomDoc, null);
+  }
+  assert.equal(roomDoc.getText("t").toString(), "room + 먼저 쓴 글");
+
+  const known = open(1);
+  for (let i = 0; i < 60 && !ScriptedSocket.last; i += 1) await tick();
+  assert.equal(known.doc.getText("t").toString(), "", "세대 기록이 있으면 복원 처리를 건너뛰지 않게 동기화에 맡긴다");
 });

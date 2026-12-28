@@ -93,7 +93,13 @@ mock.module("@/components/editor/FullEditor", { namedExports: { FullEditor: Edit
 mock.module("next/link", { defaultExport: MockLink });
 // happy-dom has no IndexedDB. Keep the application persistence and parking code,
 // and supply the transaction completion at the storage boundary.
+/** 기기 보관본(DB 이름 → Yjs 상태). 테스트가 "전에 연 문서"를 만들 때 채운다. */
+const deviceCopies = new Map<string, Uint8Array>();
 mock.module("y-indexeddb", { namedExports: { IndexeddbPersistence: class {
+  constructor(name: string, doc: Y.Doc) {
+    const copy = deviceCopies.get(name);
+    if (copy) Y.applyUpdate(doc, copy, this);
+  }
   whenSynced = Promise.resolve();
   db = { transaction() {
     const transaction = document.createElement("div");
@@ -463,6 +469,7 @@ function setupBrowser(context: TestContext): Env {
   sideSaveFails = false;
   refreshCount = 0;
   seedHeads.clear();
+  deviceCopies.clear();
   tokenPolicy = { collab: true, mode: "write", userId: "student-1", displayName: "김학생" };
   const devices: Device[] = [];
   context.after(async () => {
@@ -1143,7 +1150,7 @@ test("보조 실시간 노트는 room·저장·업로드·이탈을 분리하고
   assert.notEqual(sideDoc, todayDoc);
   assert.equal(openSockets.size, 2);
   assert.deepEqual(new Set([...rooms.keys()]), new Set(["note:note-1", "note:past-note"]));
-  assert.ok(tokenRequests.some((input) => JSON.stringify(input) === '{"key":"note:past-note","notePane":true}'));
+  assert.ok(tokenRequests.some((input) => (input as { key?: string; notePane?: boolean }).key === "note:past-note" && (input as { notePane?: boolean }).notePane === true));
   assert.equal(pane().querySelector("h1, [data-lesson-target], [aria-label='수업 도구']"), null);
   assert.ok(pane().querySelector("form h2[id]"));
   assert.ok(pane().querySelector('a[href="/dashboard/notes/past-note/history"]'));
@@ -2035,6 +2042,68 @@ test("휴지통으로 옮기면 같은 편집기가 그 자리에서 잠기고 �
   await waitUntil(() => formOf(device).dataset.collabStatus === "connected" && !titleOf(device).disabled, 4000, "되살리면 다시 편집");
   assert.equal(bodyOf(device)?.value, "본문", "같은 문서로 이어진다");
   assert.equal(editorMounts, mounts, "remount 없음");
+});
+
+test("전에 연 노트는 권한 응답 전에 기기 보관본으로 바로 입력하고, 연결되면 그 사이 다른 기기가 쓴 글과 합친다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: {} });
+  context.after(() => { Reflect.deleteProperty(globalThis, "indexedDB"); });
+  const { collabDocDbName, collabConfirmedDbName, collabGenerationStorageKey } = await import("@/lib/collab/client/local-store");
+  const note = { id: "note-1", title: "제목", contentHtml: "<p>본문</p>", noteDate: null, version: 1 };
+  const seed = buildCollabSeedUpdate({ key: "note:note-1", version: 1, html: note.contentHtml, fields: { title: "제목", noteDate: "" } }, createFullEditorExtensions());
+  for (const name of [collabDocDbName("student-1", "note:note-1", 0), collabConfirmedDbName("student-1", "note:note-1", 0)]) deviceCopies.set(name, seed);
+  env.browserWindow.localStorage.setItem(collabGenerationStorageKey("student-1", "note:note-1"), JSON.stringify({ gen: 0, synced: true }));
+  const room = roomFor("note:note-1");
+  room.storage.appendUpdate(seed);
+  const elsewhere = new Y.Doc();
+  Y.applyUpdate(elsewhere, seed);
+  const before = Y.encodeStateVector(elsewhere);
+  elsewhere.getMap("meta").set("title", "다른 기기 제목");
+  room.storage.appendUpdate(Y.encodeStateAsUpdate(elsewhere, before));
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  tokenHandler = async () => {
+    await held;
+    const { userId, displayName } = tokenPolicy;
+    return Response.json({ collab: true, key: "note:note-1", mode: "write", userId, displayName, token: JSON.stringify({ key: "note:note-1", mode: "write", userId }), path: `/api/collab/ws/${encodeURIComponent("note:note-1")}`, expiresIn: 60 });
+  };
+  const device = await env.mount(<NoteEditorForm actorId="student-1" note={note} action={async () => ({})} />);
+  await waitReady(device);
+  assert.equal(formOf(device).dataset.collabStatus, "connecting", "권한 응답 전");
+  assert.equal(bodyOf(device)!.disabled, false);
+  assert.equal("withState" in (tokenRequests[0] as object), false, "보관본이 있으면 room 상태를 청하지 않는다");
+  const mounts = editorMounts;
+  await act(async () => setFragmentText(mountedDocs[0]!, "본문에 먼저 쓴 글"));
+  release();
+  await waitUntil(() => formOf(device).dataset.collabStatus === "connected", 3000, "연결돼야 합니다.");
+  await waitUntil(() => fragmentText(room.storage.toDoc()) === "본문에 먼저 쓴 글", 3000, "먼저 쓴 글이 room에 한 번 들어간다");
+  assert.equal(titleOf(device).value, "다른 기기 제목");
+  assert.equal(editorMounts, mounts, "편집기를 다시 만들지 않는다");
+});
+
+test("새 노트는 빈 room을 확인한 토큰만 받으면 연결 전에 입력할 수 있고, 연결되면 그 입력이 한 번만 들어간다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  context.after(() => { stalledUplink = false; });
+  stalledUplink = true;
+  let key = "";
+  tokenHandler = async (init) => {
+    const body = JSON.parse(String(init?.body)) as { withState?: boolean; createNote: { operationId: string; studentId: string } };
+    key = `note:${deriveCreationResourceId(body.createNote.operationId, JSON.stringify(["private-note", "student-1", body.createNote.studentId]))}`;
+    const { userId, displayName } = tokenPolicy;
+    return Response.json({ collab: true, key, mode: "write", userId, displayName, token: JSON.stringify({ key, mode: "write", userId }), path: `/api/collab/ws/${encodeURIComponent(key)}`, expiresIn: 60, ...(body.withState ? { room: { epoch: 0, state: null } } : {}) });
+  };
+  const device = await env.mount(
+    <NoteEditorForm actorId="student-1" create={{ studentId: "student-1", action: async () => ({}), updateAction: async () => ({}), returnTo: "/dashboard/student/notes" }} />,
+  );
+  await waitReady(device);
+  assert.notEqual(formOf(device).dataset.collabStatus, "connected", "room과 맞추기 전");
+  await act(async () => setFragmentText(mountedDocs[0]!, "연결 전에 쓴 글"));
+  stalledUplink = false;
+  await act(async () => { for (const socket of [...openSockets]) socket.closeFromServer(1006, "lost"); });
+  await waitUntil(() => formOf(device).dataset.collabStatus === "connected", 5000, "다시 연결돼야 합니다.");
+  await waitUntil(() => fragmentText(roomFor(key).storage.toDoc()) === "연결 전에 쓴 글", 3000, "입력이 한 번만 들어간다");
+  assert.equal(bodyOf(device)!.value, "연결 전에 쓴 글");
 });
 
 test("처음 연 문서를 오프라인에서 편집한 뒤 다른 기기가 본문을 바꿔도, 다시 연결하면 본문이 겹치지 않고 오프라인 입력이 반영된다", { concurrency: false }, async (context) => {

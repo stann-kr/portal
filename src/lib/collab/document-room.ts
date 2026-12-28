@@ -1,4 +1,5 @@
 import {
+  COLLAB_MAX_TOKEN_STATE_BYTES,
   COLLAB_INTERNAL_HEADER_ISSUED,
   COLLAB_INTERNAL_HEADER_KEY,
   COLLAB_INTERNAL_HEADER_LEASE,
@@ -299,6 +300,10 @@ export class DocumentRoom {
     }
     if (url.pathname === "/epoch" && request.method === "GET") {
       return Response.json({ epoch: this.core.currentEpoch });
+    }
+    if (url.pathname === "/state" && request.method === "GET") {
+      const current = this.core.readState(COLLAB_MAX_TOKEN_STATE_BYTES);
+      return Response.json(current ? { epoch: current.epoch, state: current.state ? bytesToBase64(current.state) : null } : {});
     }
     if (url.pathname === "/contributors" && request.method === "GET") {
       return Response.json({ contributors: this.core.readContributors() });
