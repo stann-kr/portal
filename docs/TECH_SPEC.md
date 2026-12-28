@@ -683,6 +683,15 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 - 검증: `src/test/student-action-boundary.integration.ts`(본인만·다른 학생/관리자 거부·남의 과제 거부·수강 종료 거부·잘못된 key/내용·CAS 충돌·제출/수정/자유 제출 삭제·목록 시각 본인만, 실제 D1), `src/test/portal-assignments.integration.tsx`(목록 줄·조용한 불러오기와 올리기·고르는 줄 두 경로와 보관본 되살리기), `src/lib/account-privacy-atomic.test.ts`(계정 삭제).
 - 남은 한계: 다른 기기에서 제출해 사본이 지워진 사이 이 기기에서 계속 쓰면 새 사본이 다시 생긴다(제출보다 새것이라 "고치는 중"으로 보인다). 실제 브라우저·여러 기기 동시 입력은 자동 테스트 밖이다.
 
+## 화면 미리 받기(2026-12-29)
+
+- 배경: 운영 요청은 국내에서도 먼 접속 지점(LAX)을 거쳐 왕복이 약 0.4초다. 서버 처리는 중앙값 15ms라, 화면마다 누른 뒤 남는 왕복 한 번이 지연의 대부분이었다. Link 기본 미리 받기는 `loading.tsx`까지만 받는다.
+- `IntentPrefetch`(`src/components/app-shell/IntentPrefetch.tsx`, 루트 layout)가 `router.prefetch(href, { kind: "full" })`로 내용까지 받는다. 시점은 화면이 자리 잡은 1초 뒤(보이는 메뉴와 목록 맨 위 글 3개), 마우스가 `data-warm-links` 메뉴 영역에 들어올 때, 모바일 메뉴 서랍을 열 때, 링크 위 60ms 머묾, 터치 30ms(스크롤이면 취소), 키보드 초점이다.
+- 대상은 `/dashboard`·`/community` 아래 같은 창 링크다. 학생 홈 구역 이동처럼 서버를 거치지 않는 이동과 `data-progress-skip` 링크는 뺀다. 오프라인·데이터 절약 모드에서는 받지 않는다.
+- 받은 내용의 수명은 `next.config.ts`의 `experimental.staleTimes.static = 30`(Next 최솟값)이다. 뼈대도 30초 뒤에는 다시 받는다. server action의 `revalidatePath`와 `router.refresh()`는 수명과 관계없이 캐시를 비운다. 도착 뒤 옛 내용을 갈아 끼우는 방식은 입력 form이 옛 값으로 시작할 수 있어 쓰지 않는다.
+- 따라서 page 렌더에 열람·읽음 기록처럼 "실제로 봤다"를 뜻하는 쓰기를 두지 않는다. 그런 기록은 그려진 뒤 client effect에서 남긴다(`NoteViewRecorder`).
+- 측정(로컬 Worker, 동적 요청 400ms·정적 150ms 지연): 노트 글·커뮤니티·질문·디깅·홈이 누른 뒤 0.43~0.61초에서 0.015~0.04초로 줄었다.
+
 ## 반응 속도 개선(2026-11-23)
 
 - 공개 iCal(바깥 요청): `getStudentRosterStats`·`getConnectedLessonsForStudent`는 `queryConnectedNextEvents`·`queryConnectedLessonsForStudent`에 fetch `null`을 넘겨 DB 일정만 쓴다. 관리자 홈은 `getSubscribedNextLessons`(관리자 전용), 학생 상세 개요는 `getSubscribedLessonsForStudent`(`requireStudentTarget`)를 기다리지 않는 Promise prop으로 넘기고, `AdminPortalClient`(`lateRoster`: 다음 레슨·새로 가까워진 학생의 수업 노트 id)·`OverviewTab`(`subscribedLessons`)이 받은 뒤 합친다. 학생 고르기 등 다른 목록의 다음 레슨은 DB 기준이다.

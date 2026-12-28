@@ -6,6 +6,7 @@ import { parseThemeCookie, THEME_COOKIE, themeColorsFor } from "@/lib/web-app-th
 import { appleStartupImages } from "@/lib/apple-splash";
 import { PersistentPlayerHost } from "@/components/player/PersistentPlayerHost";
 import { NavigationProgress } from "@/components/app-shell/NavigationProgress";
+import { IntentPrefetch } from "@/components/app-shell/IntentPrefetch";
 import { SkipToContent } from "@/components/app-shell/SkipToContent";
 import { ThemePreferenceSync } from "@/components/theme/theme-preference-client";
 import { ServiceWorkerNavigation } from "@/components/push/ServiceWorkerNavigation";
@@ -105,6 +106,7 @@ export default async function RootLayout({
         */}
         <Suspense fallback={null}>
           <NavigationProgress />
+          <IntentPrefetch />
         </Suspense>
         {/* 알림을 누르면 열린 화면 안에서 앱 이동(public/sw.js가 부탁한다). */}
         <ServiceWorkerNavigation />
