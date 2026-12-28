@@ -401,3 +401,41 @@ test("첫 열기: 토큰에 실린 room 상태로 연결 전에 편집하고, �
   for (let i = 0; i < 60 && !ScriptedSocket.last; i += 1) await tick();
   assert.equal(known.doc.getText("t").toString(), "", "세대 기록이 있으면 복원 처리를 건너뛰지 않게 동기화에 맡긴다");
 });
+
+test("휴지통 문서를 다시 묻다가 서버 오류가 나도 잠긴 상태를 유지한다", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const replies = [410, 503];
+  const seen: string[] = [];
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: 0, idlePause: false,
+    fetchImpl: async () => new Response("{}", { status: replies.shift() ?? 503 }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  provider.on("status", (status) => seen.push(status));
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); await new Promise((resolve) => setImmediate(resolve)); };
+  await settle();
+  assert.equal(provider.status, "trashed");
+  t.mock.timers.tick(5_000);
+  await settle();
+  assert.equal(replies.length, 0, "다시 물었다");
+  assert.equal(provider.status, "trashed");
+  assert.deepEqual(seen, ["trashed"]);
+});
+
+test("hello 뒤 첫 room 상태가 오지 않으면 소켓을 버리고 다시 붙는다", async (t) => {
+  ScriptedSocket.last = null;
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: null, shouldHold: () => true, watchdog: { helloMs: 60 },
+    fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u" }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  const socket = await connected(provider, 0);
+  assert.equal(provider.isStaging, true);
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.equal(socket.readyState, 3);
+  assert.equal(provider.status, "offline", "다시 붙기를 기다린다");
+});

@@ -66,7 +66,7 @@ export type CollabProviderOptions = {
   /** room이 확인한 상태만 담는 그림자 doc. room에서 온 update와 ack된 이 기기 update만 들어간다. */
   confirmed?: Y.Doc | null;
   /** hello 때 이 기기 상태를 보내지 말아야 하는지(true면 `hold`를 알리고 동기화하지 않는다). */
-  shouldHold?: () => boolean;
+  shouldHold?: (epoch: number) => boolean;
   /** 확인분에는 도착했지만 아직 이 기기에 합치지 않은 변경. 보관에 실패하면 원문을 유지한다. */
   allowRemoteMerge?: () => boolean;
   fetchImpl?: typeof fetch;
@@ -469,6 +469,16 @@ export class CollabProvider {
     });
   }
 
+  /** room 계보가 바뀌어(reset) 받은 staging인지. */
+  get lineageReset(): boolean {
+    return this.lineageChanged || (this.staging !== null && this.knownEpoch !== null && this.staging.epoch < this.knownEpoch);
+  }
+
+  /** 이 doc이 지금 이어 갈 room 세대. */
+  get epochForResume(): number | null {
+    return this.knownEpoch;
+  }
+
   /** 지금 staging 중인지(제자리 rebase를 기다리는 중). */
   get isStaging(): boolean {
     return this.staging !== null;
@@ -718,6 +728,7 @@ export class CollabProvider {
       if (messageType === syncProtocol.messageYjsSyncStep2) {
         const update = decoding.readVarUint8Array(decoder);
         this.stagingRoomState = update;
+        this.clearHelloTimer();
         const waiter = this.stagingWaiter;
         if (waiter) {
           this.stagingWaiter = null;
@@ -808,7 +819,7 @@ export class CollabProvider {
     if (message.t === "hello") {
       this.setMode(message.mode);
       const lineageChanged = this.lineageChanged || (this.knownEpoch !== null && message.epoch < this.knownEpoch);
-      if (lineageChanged || (message.mode === "write" && this.options.shouldHold?.())) {
+      if (lineageChanged || (message.mode === "write" && this.options.shouldHold?.(message.epoch))) {
         // 이 기기 상태를 바로 보내지 않는다. room 상태를 staging으로 받아 같은 doc에 제자리로 합친 뒤 이어서 동기화한다.
         this.staging = { epoch: message.epoch };
         const empty = new Y.Doc();
@@ -817,6 +828,12 @@ export class CollabProvider {
         syncProtocol.writeSyncStep1(encoder, empty);
         empty.destroy();
         this.sendRaw(encoding.toUint8Array(encoder));
+        // 첫 상태가 오지 않으면 ack 감시도 아직 없어 "연결 중"에 멈춘다. hello처럼 기다리다 다시 붙는다.
+        const socket = this.socket;
+        this.helloTimer = setTimeout(() => {
+          this.helloTimer = null;
+          if (socket && socket === this.socket && this.staging && !this.stagingRoomState) this.dropDeadSocket(socket);
+        }, this.options.watchdog?.helloMs ?? HELLO_TIMEOUT_MS);
         return;
       }
       if (this.knownEpoch !== null && message.epoch > this.knownEpoch) {
@@ -946,6 +963,11 @@ export class CollabProvider {
 
   private scheduleRetry(): void {
     if (this.destroyed) return;
+    if (this.status === "trashed") {
+      // 휴지통인지 다시 묻다가 실패했다. 되살아난 것을 확인할 때까지 잠근 채 기다린다(오프라인으로 바꾸면 입력이 열린다).
+      this.waitWhileTrashed();
+      return;
+    }
     this.setStatus("offline");
     this.clearRetry();
     // 여러 사람이 같은 room에서 끊겼을 때 한꺼번에 다시 붙지 않게 ±20% 흔든다.

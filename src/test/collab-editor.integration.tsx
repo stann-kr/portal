@@ -2082,6 +2082,41 @@ test("전에 연 노트는 권한 응답 전에 기기 보관본으로 바로 �
   assert.equal(editorMounts, mounts, "편집기를 다시 만들지 않는다");
 });
 
+test("전에 연 노트에서 다른 기기가 지운 문단에 연결 전에 쓴 글은 병합 뒤에도 남는다", { concurrency: false }, async (context) => {
+  const env = setupBrowser(context);
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: {} });
+  context.after(() => { Reflect.deleteProperty(globalThis, "indexedDB"); });
+  const { collabDocDbName, collabConfirmedDbName, collabGenerationStorageKey } = await import("@/lib/collab/client/local-store");
+  const seed = buildCollabSeedUpdate({ key: "note:note-1", version: 1, html: "<p>지워질 문단</p><p>남는 문단</p>", fields: { title: "제목", noteDate: "" } }, createFullEditorExtensions());
+  for (const name of [collabDocDbName("student-1", "note:note-1", 0), collabConfirmedDbName("student-1", "note:note-1", 0)]) deviceCopies.set(name, seed);
+  env.browserWindow.localStorage.setItem(collabGenerationStorageKey("student-1", "note:note-1"), JSON.stringify({ gen: 0, synced: true }));
+  const elsewhere = new Y.Doc();
+  Y.applyUpdate(elsewhere, seed);
+  elsewhere.getXmlFragment("default").delete(0, 1);
+  const room = roomFor("note:note-1");
+  room.storage.appendUpdate(Y.encodeStateAsUpdate(elsewhere));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  tokenHandler = async () => {
+    await held;
+    const { userId, displayName } = tokenPolicy;
+    return Response.json({ collab: true, key: "note:note-1", mode: "write", userId, displayName, token: JSON.stringify({ key: "note:note-1", mode: "write", userId }), path: `/api/collab/ws/${encodeURIComponent("note:note-1")}`, expiresIn: 60 });
+  };
+  const device = await env.mount(<NoteEditorForm actorId="student-1" note={{ id: "note-1", title: "제목", contentHtml: "<p>지워질 문단</p><p>남는 문단</p>", noteDate: null, version: 1 }} action={async () => ({})} />);
+  await waitReady(device);
+  const mounts = editorMounts;
+  await act(async () => {
+    const run = (mountedDocs[0]!.getXmlFragment("default").get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    run.insert(run.length, " 새로 쓴 글");
+  });
+  release();
+  await waitUntil(() => formOf(device).dataset.collabStatus === "connected", 4000, "연결돼야 합니다.");
+  await waitUntil(() => /새로 쓴 글/u.test(fragmentText(room.storage.toDoc())), 3000, `쓴 글이 room에 남아야 합니다: ${fragmentText(room.storage.toDoc())}`);
+  assert.match(bodyOf(device)!.value, /새로 쓴 글/u);
+  assert.equal(bodyOf(device)!.value.match(/남는 문단/gu)?.length, 1, "본문이 겹치지 않는다");
+  assert.equal(editorMounts, mounts);
+});
+
 test("새 노트는 빈 room을 확인한 토큰만 받으면 연결 전에 입력할 수 있고, 연결되면 그 입력이 한 번만 들어간다", { concurrency: false }, async (context) => {
   const env = setupBrowser(context);
   context.after(() => { stalledUplink = false; });
