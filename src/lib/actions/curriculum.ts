@@ -6,6 +6,7 @@
  */
 "use server";
 
+import { assertWritableRequest } from "@/lib/request-write-gate";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import {
@@ -167,6 +168,7 @@ export async function updateModule(
  * 모듈 완료 여부 토글 (본인 모듈만 가능).
  */
 export async function toggleModuleComplete(moduleId: string, current: boolean) {
+  await assertWritableRequest();
   const session = await requireAuth();
   const db = createDb();
 

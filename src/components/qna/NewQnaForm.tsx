@@ -6,6 +6,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useId } from "react";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { ComposerActions, ComposerAttachment, ComposerBody, ComposerLayout, ComposerPendingEditor, QUESTION_HEIGHT, TITLE_FIELD_CLASS, TITLE_LABEL_CLASS, missingFieldsHint } from "@/components/community/ComposerLayout";
@@ -31,6 +33,13 @@ const FullEditor = dynamic(
 );
 
 export function NewQnaForm(props: { actorId: string; returnTo: string }) {
+  if (useStudentView()) {
+    return (
+      <ComposerLayout question returnTo={props.returnTo} backLabel="이전 화면으로">
+        <StudentViewWriteShape title="질문 제목을 입력하세요" body="질문 내용을 자세히 작성하세요." submit="질문 등록" />
+      </ComposerLayout>
+    );
+  }
   return <NewQnaFormContent key={props.actorId} {...props} />;
 }
 

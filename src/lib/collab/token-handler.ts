@@ -17,6 +17,8 @@ export type CollabTokenResponse =
 export type CollabTokenHandlerDeps = {
   getActor(): Promise<(CollabActor & { displayName: string }) | null>;
   loaders: CollabDocumentLoaders;
+  /** 학생 시선(보기 전용) 요청인지. room에 붙이지도 고치지도 않고 읽기만 알린다. */
+  isReadOnly?(): Promise<boolean>;
   getSecret(): string | undefined;
   isCollabAvailable(): boolean;
   isNotePaneEnabled?(): boolean;
@@ -54,6 +56,10 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
     const { key, createNote, renew, notePane, workDocument, withState } = body as {
       key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown; workDocument?: unknown; withState?: unknown;
     };
+    const readOnly = await deps.isReadOnly?.() === true;
+    if (readOnly && (createNote !== undefined || (typeof key === "string" && key.startsWith("draft:")))) {
+      return json({ error: "NOT_FOUND_OR_FORBIDDEN" }, 403);
+    }
     const result = await authorizeCollabRequest(actor, { key, createNote, notePane }, deps.loaders);
     if (!result.ok) {
       if (result.reason === "BAD_REQUEST") return json({ error: "BAD_REQUEST" }, 400);
@@ -64,9 +70,9 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
     // 진입을 끄면 이미 열린 보조 room은 다음 발급 때 읽기 권한으로 내려간다.
     const disabledPane = notePane === true && deps.isNotePaneEnabled?.() === false;
     const disabledWorkDocument = workDocument === true && deps.isWorkDocumentEnabled?.(actor) === false;
-    const mode = disabledPane || disabledWorkDocument ? "read" : result.mode;
+    const mode = readOnly || disabledPane || disabledWorkDocument ? "read" : result.mode;
     const secret = deps.getSecret();
-    if (!deps.isCollabAvailable() || !secret) {
+    if (readOnly || !deps.isCollabAvailable() || !secret) {
       const response: CollabTokenResponse = {
         collab: false,
         key: result.key,

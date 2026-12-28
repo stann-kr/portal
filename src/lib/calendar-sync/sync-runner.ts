@@ -3,6 +3,7 @@
  * 여기 함수는 권한을 검사하지 않는다(호출하는 action이 먼저 검증한다).
  */
 import { runAfterResponse } from "@/lib/after-response";
+import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDbContext, type DbContext, type DrizzleDb } from "@/db/client";
 import {
   listActiveMappingIdsForStudent,
@@ -23,6 +24,7 @@ export const CALENDAR_SYNC_READ_BUDGET_MS = 20_000;
 
 /** 학생의 모든 활성 매핑을 동기화한다. 원격 오류는 매핑 last_error에만 남고 throw하지 않는다. */
 export async function syncStudentCalendarMappings(ctx: DbContext, studentId: string, options: RunOptions = {}): Promise<{ localChanged: boolean }> {
+  await assertWritableRequest();
   const mappingIds = await listActiveMappingIdsForStudent(ctx, studentId);
   let localChanged = false;
   for (const mappingId of mappingIds) {
@@ -41,6 +43,7 @@ export async function syncStudentCalendarMappings(ctx: DbContext, studentId: str
  * 어떤 실패도 throw하지 않으며 새 원격 요청은 시간 상한 안에서만 시작한다.
  */
 export async function pushStudentCalendarChanges(studentId: string, options: { ctx?: DbContext; budgetMs?: number } = {}): Promise<void> {
+  if (await isReadOnlyRequest()) return;
   try {
     const ctx = options.ctx ?? createDbContext();
     const budget = options.budgetMs ?? CALENDAR_SYNC_WRITE_HOOK_BUDGET_MS;
@@ -176,7 +179,8 @@ export function scheduleGoogleNotificationSync(mappingId: string): Promise<void>
 }
 
 /** 조회 동기화 뒤: 그 학생의 Google 알림 channel이 없거나 곧 만료되면 응답 뒤 갱신한다(best-effort). */
-export function scheduleEnsureStudentGoogleChannels(studentId: string, ctx?: DbContext): Promise<void> {
+export async function scheduleEnsureStudentGoogleChannels(studentId: string, ctx?: DbContext): Promise<void> {
+  if (await isReadOnlyRequest()) return;
   return runAfterResponse(async () => {
     try {
       await ensureGoogleWatchChannelsForStudent(ctx ?? createDbContext(), studentId);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { AlertCircle, ArrowRight, FileText } from "lucide-react";
 import {
   Dialog,

@@ -5,6 +5,7 @@
  * 식별자·메모·권한 정보는 싣지 않으며, 쿠키 저장이 막혀도 현재 탭 메모리에 선호를 남긴다.
  */
 
+import { currentStudentViewId } from "@/lib/student-view";
 export const NAV_RAIL_COOKIE = "portal-nav-rail";
 export const TOOLS_FOLD_COOKIE = "portal-tools-fold";
 
@@ -114,6 +115,8 @@ export function writePanelPreference(
   } = {},
 ): { persisted: boolean; value: boolean } {
   tabMemory[key] = collapsed;
+  // 학생 시선 탭의 선택은 이 탭에서만 쓴다(cookie는 다른 탭의 다음 화면까지 바꾼다).
+  if (currentStudentViewId() !== null) return { persisted: false, value: collapsed };
   const cookieName = COOKIE_BY_KEY[key];
   const target = options.target !== undefined
     ? options.target
@@ -191,6 +194,7 @@ export function readPaneRatio(fallback: number): number {
 
 export function writePaneRatio(ratio: number) {
   tabPaneRatio = ratio;
+  if (currentStudentViewId() !== null) return;
   try {
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${PANE_RATIO_COOKIE}=${ratio.toFixed(2)}; Max-Age=${PANEL_COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secure}`;

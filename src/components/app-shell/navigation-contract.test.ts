@@ -57,9 +57,13 @@ test("window.location 이동은 세션이 바뀌는 인증 흐름과 앱 라우�
   assert.deepEqual(offenders, []);
 });
 
-test("문서 다시 열기는 가려진 bfcache의 계정 재확인에서만 사용한다", () => {
+test("문서 다시 열기는 bfcache·계정 변경의 재확인에서만 사용한다", () => {
   const reloads = sources.filter(({ text }) => /window\.location\.reload\(/u.test(text));
-  assert.deepEqual(reloads.map(({ file }) => file), ["src/components/auth/LocalDraftAccountBoundary.tsx"]);
+  assert.deepEqual(reloads.map(({ file }) => file), [
+    "src/components/auth/LocalDraftAccountBoundary.tsx",
+    // 학생 시선 탭에는 계정 경계를 띄우지 않으므로 띠가 같은 확인을 서버에 다시 맡긴다.
+    "src/components/student-view/StudentViewBand.tsx",
+  ]);
   assert.match(reloads[0]!.text, /data-work-account-check[\s\S]+fetch\("\/api\/auth\/session"[\s\S]+window\.location\.reload\(\)/u);
 });
 

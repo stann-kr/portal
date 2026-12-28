@@ -4,7 +4,8 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { AccountCleanupBootstrap } from "@/components/auth/AccountCleanupBootstrap";
 import { OwnerlessLegacyDraftCleanup } from "@/components/auth/OwnerlessLegacyDraftCleanup";
 import { PASSWORD_CHANGE_PATH } from "@/auth.config";
-import { getSignedInSession } from "@/lib/auth-guard";
+import { StudentViewEnded } from "@/components/student-view/StudentViewEnded";
+import { getSignedInSession, resolveStudentView } from "@/lib/auth-guard";
 import { accountDeletionLoginMessage } from "@/lib/account-privacy-policy";
 import { loginErrorMessage } from "@/lib/login-messages";
 
@@ -26,6 +27,8 @@ export default async function LoginPage({
     deviceCleanup?: string;
   }>;
 }) {
+  // 학생 시선 탭에서 볼 학생이 사라지면 화면이 여기로 보낸다. 로그인은 그대로이므로 안내만 보인다.
+  if ((await resolveStudentView()).kind === "ended") return <StudentViewEnded />;
   const signedInSession = await getSignedInSession();
   if (signedInSession) {
     redirect(

@@ -13,7 +13,7 @@ import { usePaneLeaveCheck } from "@/components/app-shell/panes/pane-guards";
 import { useWorkDraftBudget } from "@/components/app-shell/tabs/note-mount-budget";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { GuideEditNotice } from "@/components/notes/DocumentLayout";
 import { Eye } from "lucide-react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";

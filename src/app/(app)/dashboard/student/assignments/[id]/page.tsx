@@ -11,7 +11,7 @@ import { adminReturnLabel } from "@/components/student-portal/SubmissionLayout";
  * @description 과제 상세 페이지(AssignmentDetail·MobileAssignment 보드). 과제 설명·제출(플레이어·글) + 피드백 (Server Component).
  * 데이터 패칭과 소유권 확인은 서버에서 처리하고, 화면 배치와 상호작용은 클라이언트 컴포넌트로 위임합니다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { redirect } from "next/navigation";
 import { getAssignmentById, getPendingFeedbackAssignments } from "@/lib/actions/assignments";
 import { getFeedbacksByAssignment } from "@/lib/actions/feedbacks";

@@ -3,7 +3,7 @@
  * @description 커뮤니티 목록의 게시물 한 줄(캔버스 Community·MobileCommunity 보드).
  * 제목, 본문 첫 줄 미리보기, 작성자·날짜·댓글 수. 줄 전체가 상세로 가는 링크다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { SkeletonCircle, SkeletonRows, SkeletonText } from "@/components/ui/skeleton";

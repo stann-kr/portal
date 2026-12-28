@@ -11,10 +11,14 @@ import {
   type ActiveProfile,
 } from "@/lib/active-profile";
 import { captureVerifiedSessionProfile } from "@/lib/verified-session-profile";
+import { readRequestHeaders, rememberReadOnlyVerdict } from "@/lib/request-write-gate";
+import { readStudentViewSignal } from "@/lib/student-view";
 import type { Session } from "next-auth";
 
 export type AuthSession = Session & {
   user: NonNullable<Session["user"]> & { id: string };
+  /** 관리자가 이 학생의 시선으로 보는 요청(보기 전용). `user`는 그 학생이다. */
+  studentView?: true;
 };
 
 /**
@@ -168,16 +172,70 @@ const resolveRequestSignedInSession = cache(
   },
 );
 
+export type StudentViewState =
+  /** 보통 요청. 표시가 없거나, 실제로 로그인한 사람이 관리자가 아니다(표시를 무시한다). */
+  | { kind: "none" }
+  /** 관리자가 활성 학생의 시선으로 본다. `session`은 그 학생의 권한이고 `admin`은 실제로 로그인한 사람이다. */
+  | { kind: "student"; admin: AuthSession; session: AuthSession }
+  /** 표시는 있지만 볼 학생이 없다(없음·수강 종료·서로 다른 표시). 관리자 권한으로 되돌리지 않는다. */
+  | { kind: "ended"; admin: AuthSession };
+
+const studentViewByRequest = new WeakMap<object, Promise<StudentViewState>>();
+
+async function decideStudentView(signal: ReturnType<typeof readStudentViewSignal>): Promise<StudentViewState> {
+  const admin = withoutPendingPasswordChange(await resolveRequestSignedInSession());
+  if (admin?.user.role !== "admin") return { kind: "none" };
+  const student = signal.kind === "student" ? await findStudentTarget(signal.studentId, findActiveProfileForRequest) : null;
+  if (!student) return { kind: "ended", admin };
+  const session: AuthSession = {
+    expires: admin.expires,
+    user: { id: student.id, email: student.email, name: student.displayName, role: "student", image: null },
+    studentView: true,
+  };
+  verifiedSessionProfiles.set(session, student);
+  return { kind: "student", admin, session };
+}
+
+/**
+ * "학생 시선으로 보기"의 유일한 판정. 실제 session을 DB로 확인한 관리자에게만 표시(주소·header·Referer)를 적용하고
+ * 권한을 그 학생으로 좁힌다. 쓰기 거절(`request-write-gate.ts`)도 이 결과를 따른다.
+ * 결과는 그 요청의 header 객체에 묶어 두므로 다른 요청과 섞이지 않는다.
+ */
+export async function resolveStudentView(): Promise<StudentViewState> {
+  const requestHeaders = await readRequestHeaders();
+  if (!requestHeaders) return { kind: "none" };
+  const signal = readStudentViewSignal(requestHeaders);
+  if (signal.kind === "none") return { kind: "none" };
+  const known = studentViewByRequest.get(requestHeaders);
+  if (known) return known;
+  const decision = decideStudentView(signal);
+  studentViewByRequest.set(requestHeaders, decision);
+  // 판정하지 못한 요청(DB 일시 오류)은 다음 호출이 다시 묻는다.
+  decision.then(
+    (state) => rememberReadOnlyVerdict(requestHeaders, state.kind !== "none"),
+    () => studentViewByRequest.delete(requestHeaders),
+  );
+  return decision;
+}
+
+/** 이 요청이 쓸 session. 보기 전용이면 그 학생, 볼 학생이 없으면 아무 권한도 주지 않는다. */
+async function resolveRequestSession(): Promise<AuthSession | null> {
+  const view = await resolveStudentView();
+  if (view.kind === "student") return view.session;
+  if (view.kind === "ended") return null;
+  return resolveRequestSignedInSession();
+}
+
 /**
  * redirect/HTTP status를 직접 결정해야 하는 page와 route용 optional active session.
  */
 export async function getActiveAuthSession(): Promise<AuthSession | null> {
-  return withoutPendingPasswordChange(await resolveRequestSignedInSession());
+  return withoutPendingPasswordChange(await resolveRequestSession());
 }
 
 /** 새 비밀번호 설정 화면과 login 분기용. 임시 비밀번호 session을 포함한다. */
 export async function getSignedInSession(): Promise<AuthSession | null> {
-  return resolveRequestSignedInSession();
+  return resolveRequestSession();
 }
 
 /** 본인 비밀번호 변경 action용. 임시 비밀번호 session도 새 비밀번호를 정할 수 있다. */

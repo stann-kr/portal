@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useId, type ReactNode } from "react";
 import { formatKst } from "@/lib/kst-format";
 import { cn } from "@/lib/utils";

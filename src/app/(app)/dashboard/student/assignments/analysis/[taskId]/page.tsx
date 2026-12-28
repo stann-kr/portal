@@ -2,7 +2,8 @@
  * @file src/app/(app)/dashboard/student/assignments/analysis/[taskId]/page.tsx
  * @description 믹스셋 분석 쓰기·고치기(AnalysisWrite·MobileAnalysisWrite 보드). 학생 본인의 분석 과제만 연다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { redirect } from "next/navigation";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
@@ -93,14 +94,15 @@ export default async function MixAnalysisWritePage({
       dueLabel={dueLabel}
       brief={task.descriptionHtml ? <AssignmentBrief html={task.descriptionHtml} open className="hidden md:block" /> : null}
     >
-      <MixAnalysisWriteForm
-        key={task.submission?.id ?? task.id}
-        task={task}
-        actorId={session.user.id}
-        dueLabel={dueLabel}
-        backHref={backHref}
-        draftKey={unlinked ? freeSubmissionDraftKey(unlinked.id) : undefined}
-      />
+      <StudentViewLock key={task.submission?.id ?? task.id}>
+        <MixAnalysisWriteForm
+          task={task}
+          actorId={session.user.id}
+          dueLabel={dueLabel}
+          backHref={backHref}
+          draftKey={unlinked ? freeSubmissionDraftKey(unlinked.id) : undefined}
+        />
+      </StudentViewLock>
     </AnalysisLayout>
     </WorkPage>
   );

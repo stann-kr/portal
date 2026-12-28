@@ -6,8 +6,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { LockKeyhole, Maximize2 } from "lucide-react";
 import { NoteEditorForm, type SavedNote } from "@/components/notes/NoteEditorForm";
 import { Button } from "@/components/ui/button";
@@ -139,7 +140,9 @@ export function UnifiedNoteDetail({
   const tab = useTabLocation();
   const visible = tab?.visible ?? tab?.active ?? true;
   const recordedNote = useRef<string | null>(null);
-  const savedPreview = Boolean(tab && viewer?.role === "admin");
+  const studentView = useStudentView();
+  // 학생 시선 탭은 편집기·실시간 연결 없이 저장된 본문만 보인다.
+  const savedPreview = Boolean(studentView || (tab && viewer?.role === "admin"));
   const [body, setBody] = useState<NoteBodyState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // 패널에서 저장한 시각. 저장 결과에는 서버 수정 시각이 없어 "수정" 줄은 이 시각으로 맞춘다.
@@ -172,10 +175,10 @@ export function UnifiedNoteDetail({
   // 학생이 패널에서 노트를 열어도 "학생 열람"(관리자만 보기, 0044)을 남긴다. 관리자는 서버가 남기지 않는다.
   const loadedNoteId = body.status === "ready" ? body.note.id : null;
   useEffect(() => {
-    if (!loadedNoteId || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
+    if (!loadedNoteId || studentView || viewer?.role === "admin" || !visible || recordedNote.current === loadedNoteId) return;
     recordedNote.current = loadedNoteId;
     recordNoteView(loadedNoteId).catch(() => undefined);
-  }, [loadedNoteId, viewer?.role, visible]);
+  }, [loadedNoteId, studentView, viewer?.role, visible]);
 
   const fullPageHref = `/dashboard/notes/${encodeURIComponent(noteId)}?returnTo=${encodeURIComponent(returnTo)}`;
   // 쓰기 권한은 서버가 노트 규칙(개인: 그 학생 본인·관리자 — Stann이 만든 노트도(2026-11-23), 그룹: 관리자·지금 멤버)으로 정한 값을 따른다.

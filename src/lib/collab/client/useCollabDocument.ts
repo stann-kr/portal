@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import * as Y from "yjs";
 import { getSchema, type AnyExtension } from "@tiptap/core";
 import { updateYFragment, yDocToProsemirrorJSON } from "@tiptap/y-tiptap";
@@ -352,8 +353,11 @@ function mergeHidesLocalInput(doc: Y.Doc, confirmed: Y.Doc, roomState: Uint8Arra
 }
 
 export function useCollabDocument(options: CollabDocumentOptions): CollabDocumentState {
-  const { request, storageKey } = options;
-  const ownerId = options.ownerId ?? null;
+  // 학생 시선 탭은 문서 room에 붙지 않고 기기 보관도 열지 않는다. 화면은 저장된 글을 읽기로 그린다.
+  const studentView = useStudentView();
+  const request = studentView ? null : options.request;
+  const storageKey = studentView ? null : options.storageKey;
+  const ownerId = studentView ? null : options.ownerId ?? null;
   const requestKey = request ? JSON.stringify(request) : null;
   const optionsRef = useRef(options);
   useEffect(() => {

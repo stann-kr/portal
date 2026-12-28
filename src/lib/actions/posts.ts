@@ -1,6 +1,8 @@
 /** Community post query와 revision/trash lifecycle server action. */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
 import {
   abortCollabRestore,
@@ -70,8 +72,8 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import {
   findOwnedMediaObject,
-  processMediaDeletionOutboxBestEffort,
 } from "@/lib/media-lifecycle-atomic";
+import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import { mediaDeliveryPath, parseMediaUuidV4 } from "@/lib/media-lifecycle";
 import { publicAuthorName } from "@/lib/public-author-name";
 import { postReadCountSql } from "@/lib/post-read-count";
@@ -423,6 +425,7 @@ export async function createPost(
   _prev: CreatePostState,
   formData: FormData,
 ): Promise<CreatePostState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const authorId = session.user.id!;
   const title = String(formData.get("title") ?? "").trim();
@@ -598,6 +601,7 @@ export async function updatePostContent(
   _prev: UpdatePostState,
   formData: FormData,
 ): Promise<UpdatePostState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const [existing] = await createDb()
     .select({
@@ -780,6 +784,7 @@ async function runPostLifecycle(
   operationId: string,
   baseRevision: number,
 ): Promise<PostLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const write = {
     actor: actor(session),
@@ -829,6 +834,7 @@ export async function deletePost(
   baseRevision: number,
   returnTo = "/community",
 ): Promise<PostLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const result = await trashPost(postId, operationId, baseRevision);
   if (!result.success) {
     return { ...result, error: result.error ?? "게시물을 휴지통으로 이동하지 못했습니다." };
@@ -842,6 +848,7 @@ export async function restorePostRevision(
   baseRevisionValue: number,
   revisionNumberValue: number,
 ): Promise<PostLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   // room에 복원 준비를 남기기 전에 요청 값을 검사한다. 준비 뒤 예외로 끝나면 그 글의 되돌리기가 준비가 풀릴 때까지 막힌다.
   const operationId = resolveCreationOperationId(operationIdValue);
@@ -927,6 +934,7 @@ export async function togglePinPost(
   operationId: string,
   baseRevision: number,
 ): Promise<PostLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const result = await setPostPinAtomically(createDbContext(), {
     actor: actor(session),
@@ -950,6 +958,7 @@ export async function movePostToChannel(
   operationIdValue: string,
   baseRevisionValue: number,
 ): Promise<PostLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parseDocumentRevision(baseRevisionValue);

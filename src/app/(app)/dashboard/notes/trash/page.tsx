@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { notFound, redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useEffect, useId, useState } from "react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { PRESS_ROW_CLASS } from "@/components/ui/plate";

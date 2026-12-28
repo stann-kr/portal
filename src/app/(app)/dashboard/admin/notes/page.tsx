@@ -6,7 +6,7 @@
  * 학생을 골라 둔 상태면 머리 오른쪽 "새 노트"(좁은 화면은 위쪽 막대 +)가 그 학생의 새 노트를 열고, 저장하거나 닫으면
  * 지금 보던 목록(같은 필터·검색·페이지)으로 돌아온다. "전체 학생"이면 그룹·학생을 고르는 화면을 먼저 연다(캔버스 AdminUx1123 ①).
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { buildAdminStudentNotesHref } from "@/components/admin/StudentDetailTabs";

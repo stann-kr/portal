@@ -1,6 +1,8 @@
 "use client";
 
 import { NoteMountBudgetContext, type NoteMountBudget } from "@/components/app-shell/tabs/note-mount-budget";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useCallback, useContext, useEffect, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -188,6 +190,13 @@ function toDateInputValue(value: Date | null): string {
 }
 
 export function NoteEditorForm(props: NoteEditorFormProps) {
+  if (useStudentView()) {
+    return (
+      <div className={props.document ? "mx-auto w-full max-w-3xl px-5 py-8" : undefined}>
+        <StudentViewWriteShape title="제목" body="본문을 입력하세요" saved={props.note} />
+      </div>
+    );
+  }
   // 생성→수정 전환은 내부 state로만 일어나므로 이 key는 그동안 바뀌지 않는다(편집기 remount 없음).
   return <NoteEditorResource key={`${props.actorId}:${props.note?.id ?? `new:${props.create?.studentId ?? ""}`}`} {...props} />;
 }

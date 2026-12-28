@@ -8,6 +8,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { and, asc, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
@@ -467,6 +469,7 @@ export async function getSurveyForStudent(surveyId: string): Promise<StudentSurv
  * 응답 받는 중(열림·마감 전)인 설문에만 쓰고, 학생 id는 session에서만 정한다.
  */
 export async function submitSurveyResponse(input: { surveyId: unknown; answers: unknown }): Promise<ActionResult<{ updated: boolean }>> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const studentId = requireStudent(await requireAuth());
   const survey = await findSurvey(input?.surveyId);
   if (!survey || survey.status === "DRAFT") return { success: false, error: "설문을 찾을 수 없습니다." };

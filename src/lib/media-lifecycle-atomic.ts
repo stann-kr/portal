@@ -29,11 +29,7 @@ import {
   mediaDeletionBackoffSeconds,
 } from "@/lib/media-lifecycle";
 import { extractDocumentImageMediaIds } from "@/lib/document-image-references";
-import {
-  getMediaObjectStorage,
-  type MediaObjectHead,
-  type MediaObjectStorage,
-} from "@/lib/r2";
+import type { MediaObjectHead, MediaObjectStorage } from "@/lib/r2";
 import type { MediaObjectDeletionStorage } from "@/lib/r2-deletion-storage";
 
 export type MediaObjectRecord = typeof mediaObjects.$inferSelect;
@@ -1249,23 +1245,4 @@ export async function processMediaDeletionOutbox(
   }
 
   return { completed, failed };
-}
-
-/** 사용자 요청 뒤 bounded cleanup을 시도하되 durable outbox 결과를 되돌리지는 않는다. */
-export async function processMediaDeletionOutboxBestEffort(
-  context: DbContext,
-  options: { now?: Date; limit?: number; enqueueExpired?: boolean } = {},
-): Promise<ProcessMediaDeletionResult | null> {
-  try {
-    if (options.enqueueExpired) {
-      await enqueueExpiredUnattachedMedia(context, options.now ?? new Date());
-    }
-    return await processMediaDeletionOutbox(
-      context,
-      await getMediaObjectStorage(),
-      { now: options.now, limit: options.limit ?? 1 },
-    );
-  } catch {
-    return null;
-  }
 }

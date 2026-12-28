@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AlertCircle, Bell, CalendarSync, Ellipsis, FileText, KeyRound, LogOut, Pin, Plus, SlidersVertical, Trash2, X } from "lucide-react";
+import { AlertCircle, Bell, CalendarSync, Ellipsis, Eye, FileText, KeyRound, LogOut, Pin, Plus, SlidersVertical, Trash2, X } from "lucide-react";
 import { AccountDeletionControl } from "@/components/auth/AccountDeletionControl";
 import { LocalDraftManager, type AccountDialogHandle } from "@/components/auth/LocalDraftManager";
 import { PasswordChangeControl } from "@/components/auth/PasswordChangeControl";
@@ -12,16 +12,19 @@ import { NotificationSettingsControl } from "@/components/push/NotificationSetti
 import { ExternalCalendarDialog } from "@/components/student-portal/ExternalCalendarConnection";
 import { ThemeModeMenuGroup } from "@/components/theme/ThemeModeMenuGroup";
 import { ButtonSpinner } from "@/components/ui/button";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
+import { StudentViewPicker, type StudentViewPickerHandle } from "@/components/student-view/StudentViewPicker";
+import { releaseStudentViewStorage } from "@/components/student-view/tab-isolation";
 import { cn } from "@/lib/utils";
 import { ADMIN_OPERATIONS_HREF } from "./navigation";
 import { RailTooltip } from "./RailTooltip";
 import type { WorkMenuActions } from "./tabs/WorkTabBar";
 
-type MenuChoice = "calendar" | "drafts" | "notifications" | "password" | "delete" | "logout";
+type MenuChoice = "studentView" | "calendar" | "drafts" | "notifications" | "password" | "delete" | "logout";
 
 // 데스크톱 36px 행, 메뉴 서랍(좁은 화면)에서는 누르는 곳 44px.
 const ITEM_CLASS =
-  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[highlighted]:bg-plate-hi md:fine-hover:h-9";
+  "flex h-11 w-full cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-ui text-foreground outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-plate-hi md:fine-hover:h-9";
 
 /**
  * 사이드바 아래 계정 줄의 … 메뉴(AccountDialogs·NotificationSettings 보드): 맨 위 화면 모드(시스템·라이트·다크), (Stann) 운영 도구(Simplify1216 ①),
@@ -64,9 +67,12 @@ export function AccountMenu({
   const passwordRef = useRef<AccountDialogHandle>(null);
   const notificationsRef = useRef<AccountDialogHandle>(null);
   const deleteRef = useRef<AccountDialogHandle>(null);
+  const studentViewRef = useRef<StudentViewPickerHandle>(null);
+  // 학생 시선 탭: 학생에게 보이는 항목은 그대로 두되 누를 수 없고, 로그아웃은 실제로 로그인한 관리자를 끝낸다.
+  const view = useStudentView();
   // 다른 탭의 서버 초안 저장을 잠그고 폐기 요청을 먼저 보낸 뒤(최대 3초) 로컬 초안을 지우고 로그아웃한다.
   // 기다리는 동안 한 번만 보내고(pending), 실패하면 다시 고를 수 있게 풀고 오류를 보인다.
-  const logout = useLogoutSubmit(ownerId);
+  const logout = useLogoutSubmit(view?.adminId ?? ownerId);
 
   const choose = (choice: MenuChoice) => {
     pendingChoice.current = choice;
@@ -92,12 +98,16 @@ export function AccountMenu({
     if (!choice) return;
     event.preventDefault();
     triggerRef.current?.focus({ preventScroll: true });
+    if (choice === "studentView") studentViewRef.current?.open({ direct: true });
     if (choice === "calendar") calendarRef.current?.open();
     if (choice === "drafts") draftsRef.current?.open();
     if (choice === "notifications") notificationsRef.current?.open();
     if (choice === "password") passwordRef.current?.open();
     if (choice === "delete") deleteRef.current?.open();
-    if (choice === "logout") logout.start();
+    if (choice === "logout") {
+      if (view) releaseStudentViewStorage();
+      logout.start();
+    }
   };
 
   return (
@@ -167,6 +177,12 @@ export function AccountMenu({
               <DropdownMenu.Separator className="mx-0 my-1 h-1" />
             </> : null}
             {isAdmin ? (
+              <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("studentView")}>
+                <Eye className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
+                학생 시선으로 보기
+              </DropdownMenu.Item>
+            ) : null}
+            {isAdmin ? (
               <DropdownMenu.Item asChild className={ITEM_CLASS}>
                 <Link href={ADMIN_OPERATIONS_HREF} aria-current={currentLocation === "운영 도구" ? "page" : undefined}>
                   <SlidersVertical className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
@@ -175,20 +191,20 @@ export function AccountMenu({
               </DropdownMenu.Item>
             ) : null}
             {isAdmin ? null : (
-              <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("calendar")}>
+              <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("calendar")}>
                 <CalendarSync className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
                 캘린더 연결
               </DropdownMenu.Item>
             )}
-            <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("drafts")}>
+            <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("drafts")}>
               <FileText className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               초안
             </DropdownMenu.Item>
-            <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("notifications")}>
+            <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("notifications")}>
               <Bell className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               알림 설정
             </DropdownMenu.Item>
-            <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("password")}>
+            <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("password")}>
               <KeyRound className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               비밀번호 변경
             </DropdownMenu.Item>
@@ -199,7 +215,7 @@ export function AccountMenu({
               </DropdownMenu.Item>
             ) : null}
             <DropdownMenu.Separator className="mx-0 my-1 h-1" />
-            <DropdownMenu.Item className={cn(ITEM_CLASS, "data-[disabled]:opacity-50")} disabled={logout.pending} onSelect={() => choose("logout")}>
+            <DropdownMenu.Item className={ITEM_CLASS} disabled={logout.pending} onSelect={() => choose("logout")}>
               {logout.pending ? (
                 <ButtonSpinner className="size-4 text-secondary-foreground" />
               ) : (
@@ -211,10 +227,14 @@ export function AccountMenu({
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
 
-      {isAdmin ? null : <ExternalCalendarDialog controlRef={calendarRef} />}
-      <LocalDraftManager ownerId={ownerId} controlRef={draftsRef} hideTrigger />
-      <NotificationSettingsControl controlRef={notificationsRef} ownerId={ownerId} isAdmin={isAdmin} />
-      <PasswordChangeControl controlRef={passwordRef} hideTrigger accountEmail={accountEmail} />
+      {isAdmin ? <StudentViewPicker controlRef={studentViewRef} /> : null}
+      {/* 알림 설정은 붙는 순간 이 기기의 구독 주인을 확인해 해제할 수 있다. 학생 시선 탭에는 대화상자를 두지 않는다. */}
+      {view ? null : <>
+        {isAdmin ? null : <ExternalCalendarDialog controlRef={calendarRef} />}
+        <LocalDraftManager ownerId={ownerId} controlRef={draftsRef} hideTrigger />
+        <NotificationSettingsControl controlRef={notificationsRef} ownerId={ownerId} isAdmin={isAdmin} />
+        <PasswordChangeControl controlRef={passwordRef} hideTrigger accountEmail={accountEmail} />
+      </>}
       {canDeleteAccount ? <AccountDeletionControl ownerId={ownerId} controlRef={deleteRef} hideTrigger /> : null}
       {logout.error ? (
         <div

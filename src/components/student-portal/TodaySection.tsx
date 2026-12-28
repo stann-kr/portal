@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { formatKst } from "@/lib/kst-format";
 import { buildNoteCreateHref } from "@/lib/note-create-route";
 import {

@@ -7,6 +7,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { lessons, profiles } from "@/db/schema";
@@ -304,6 +306,7 @@ export async function moveLesson(
   studentId: string,
   scheduledAt: string,
 ): Promise<CreateLessonState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   try {
     await requireStudentOwnerOrAdmin(session, studentId);

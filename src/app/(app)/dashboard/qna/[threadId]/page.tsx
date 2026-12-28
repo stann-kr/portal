@@ -5,7 +5,7 @@
 export const dynamic = "force-dynamic";
 
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";

@@ -113,22 +113,22 @@ test("/dashboard 시작 주소는 화면을 그리기 전에 역할별 첫 화�
 
   const authorized = authConfig.callbacks!.authorized! as unknown as (input: {
     auth: { user: { role?: string; passwordChangeRequired?: boolean } } | null;
-    request: { nextUrl: URL };
+    request: { nextUrl: URL; headers: Headers };
   }) => unknown;
   const admin = await authorized({
     auth: { user: { role: "admin" } },
-    request: { nextUrl: new URL("https://portal.example/dashboard?task=t1") },
+    request: { nextUrl: new URL("https://portal.example/dashboard?task=t1"), headers: new Headers() },
   });
   assert.ok(admin instanceof Response);
   assert.equal(admin.headers.get("location"), "https://portal.example/dashboard/admin?task=t1");
   // 임시 비밀번호 session은 새 비밀번호 화면이 먼저다.
   const pending = await authorized({
     auth: { user: { role: "student", passwordChangeRequired: true } },
-    request: { nextUrl: new URL("https://portal.example/dashboard") },
+    request: { nextUrl: new URL("https://portal.example/dashboard"), headers: new Headers() },
   });
   assert.ok(pending instanceof Response);
   assert.equal(pending.headers.get("location"), `https://portal.example${PASSWORD_CHANGE_PATH}`);
-  assert.equal(await authorized({ auth: null, request: { nextUrl: new URL("https://portal.example/dashboard") } }), false);
+  assert.equal(await authorized({ auth: null, request: { nextUrl: new URL("https://portal.example/dashboard"), headers: new Headers() } }), false);
 });
 
 test("예전 주소는 화면을 그리기 전에 정식 주소로 보낸다", () => {
@@ -154,7 +154,7 @@ test("예전 주소는 화면을 그리기 전에 정식 주소로 보낸다", (
 test("proxy는 예전 주소를 307로 정식 주소에 보내고 query를 그대로 싣는다", async () => {
   const authorized = authConfig.callbacks!.authorized! as unknown as (input: {
     auth: { user: { role?: string } } | null;
-    request: { nextUrl: URL };
+    request: { nextUrl: URL; headers: Headers };
   }) => unknown;
   const cases: Array<[string, string, string]> = [
     ["admin", "/dashboard/admin/students/s1/digging?returnTo=%2Fdashboard%2Fadmin%2Fdigging", "/dashboard/admin/students/s1?tab=digging&returnTo=%2Fdashboard%2Fadmin%2Fdigging"],
@@ -168,13 +168,13 @@ test("proxy는 예전 주소를 307로 정식 주소에 보내고 query를 그�
     ["student", "/dashboard/student?section=community", "/community"],
   ];
   for (const [role, from, to] of cases) {
-    const response = await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${from}`) } });
+    const response = await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${from}`), headers: new Headers() } });
     assert.ok(response instanceof Response, from);
     assert.equal(response.status, 307, from);
     assert.equal(response.headers.get("location"), `https://portal.example${to}`, from);
   }
   // 정식 주소는 넘기지 않는다.
   for (const [role, path] of [["admin", "/dashboard/admin/students/s1?tab=digging"], ["student", "/dashboard/student/digging"], ["student", "/dashboard/student/assignments/a1"]] as const) {
-    assert.equal(await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${path}`) } }), true, path);
+    assert.equal(await authorized({ auth: { user: { role } }, request: { nextUrl: new URL(`https://portal.example${path}`), headers: new Headers() } }), true, path);
   }
 });

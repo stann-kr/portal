@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDb, createDbContext } from "@/db/client";
 import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/schema";
 import { privateNoteLifecycleSql } from "@/lib/private-note-atomic";
@@ -22,6 +23,7 @@ export const POST = createCollabTokenHandler({
     const isAdmin = session.user.role === "admin";
     return { id, isAdmin, displayName: isAdmin ? "Stann" : session.user.name?.trim() || "학생" };
   },
+  isReadOnly: isReadOnlyRequest,
   loaders: {
     async findNote(id) {
       const [row] = await createDb()

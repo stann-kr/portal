@@ -1,3 +1,4 @@
+import { keepStudentView } from "@/lib/student-view";
 import { guardAppNavigation } from "./panes/pane-navigation";
 import {
   BookOpen,
@@ -304,7 +305,8 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
  * 같은 포탈 화면 안의 구역 이동은 서버를 다시 부르지 않는다. 주소만 바꾸고 popstate를 보내면
  * 포탈 구역과 워크스페이스 보기가 각자 주소를 다시 읽는다.
  */
-export function navigateWithinPage(href: string): boolean {
+export function navigateWithinPage(destination: string): boolean {
+  const href = keepStudentView(destination);
   const target = new URL(href, window.location.href);
   if (target.pathname !== window.location.pathname) return false;
   // 학생 작업 탭에서는 홈·캘린더·과제가 각각 한 작업이라 링크가 서버 화면을 연다.

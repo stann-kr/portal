@@ -4,7 +4,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트·아티스트·레이블 수와
  * 피드백·확인 여부를 둔다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";

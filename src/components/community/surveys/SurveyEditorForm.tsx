@@ -8,7 +8,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { RowActions, RowIconAction } from "@/components/admin/RowActions";

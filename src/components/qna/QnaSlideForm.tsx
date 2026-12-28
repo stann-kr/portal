@@ -7,6 +7,8 @@
 "use client";
 
 import { useActionState, useState, useEffect, useRef, useId } from "react";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { CollabNotices } from "@/components/editor/CollabNotices";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
@@ -62,6 +64,7 @@ function draftContextId(anchor: QnaGuideAnchorInput | undefined): string {
 const QNA_FIELDS = { title: "", attachmentUrl: "", attachmentObjectId: "" };
 
 export function QnaSlideForm(props: QnaSlideFormProps) {
+  if (useStudentView()) return <StudentViewWriteShape title="질문 제목을 입력하세요" body="질문 내용을 자세히 작성하세요." submit="질문 등록" />;
   return <QnaSlideFormContent key={`${props.actorId}:${draftContextId(props.guideAnchor)}`} {...props} />;
 }
 

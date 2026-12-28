@@ -7,7 +7,8 @@
  * 이동은 모두 Link(화면 안 이동)이고, 고른 줄은 aria-current="page"다. 좁은 화면은 학생 목록 화면과 학생 전환 시트가 맡는다.
  */
 import { createContext, useContext, useDeferredValue, useId, useState, type ReactNode } from "react";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/ui/app-link";
 import { Archive, Search, UserPlus } from "lucide-react";
 import { useTabHref } from "@/components/app-shell/tabs/tab-location";
 import { useLayoutLocation } from "@/components/app-shell/LoadingRole";

@@ -4,7 +4,7 @@
  * Server Component로 분리하여 auth 및 db 호출을 서버 측에서 안전하게 수행.
  */
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { getPostIncludingTrash } from "@/lib/actions/posts";
 import { getCommentsByPost } from "@/lib/actions/comments";
 import { getCategories } from "@/lib/actions/categories";

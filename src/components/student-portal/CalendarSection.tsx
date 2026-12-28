@@ -10,7 +10,7 @@
 import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
 import { useState, useEffect, useSyncExternalStore, useId } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, FileText, Music, TriangleAlert } from "lucide-react";
 import { TabsContent } from "@/components/ui/tabs";

@@ -8,7 +8,7 @@
 "use client";
 
 import { useEffect, useState, useId } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";

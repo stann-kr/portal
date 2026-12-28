@@ -1,5 +1,7 @@
 "use server";
 
+import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
@@ -46,6 +48,7 @@ export async function connectExternalCalendar(
   _previous: ExternalCalendarMutationState,
   formData: FormData,
 ): Promise<ExternalCalendarMutationState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const studentId = requireStudent(session);
   const rawUrl = formData.get("url");
@@ -102,6 +105,7 @@ export async function connectExternalCalendar(
 }
 
 export async function disconnectExternalCalendar(): Promise<void> {
+  await assertWritableRequest();
   const session = await requireAuth();
   const studentId = requireStudent(session);
   await createDb().delete(externalCalendarSubscriptions).where(eq(externalCalendarSubscriptions.studentId, studentId));

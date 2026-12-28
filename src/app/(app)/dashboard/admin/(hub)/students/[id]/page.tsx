@@ -13,7 +13,7 @@ import { StudentTabLoading } from "@/components/admin/StudentTabLoading";
 import { DIGGING_TAB_BODY, SubmittedTasksHeader } from "@/components/admin/StudentTabLayout";
 import { TrackHeading } from "@/components/digging/DiggingLayout";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { FileText, Lock, Play } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import {

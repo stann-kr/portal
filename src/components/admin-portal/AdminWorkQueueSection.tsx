@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, NotebookPen } from "lucide-react";
 import { WORK_ACTION_CLASS, WORK_META_CLASS, WORK_NAME_CLASS, WORK_PRIMARY_ACTION_CLASS, WORK_ROW_CLASS, WORK_TEXT_CLASS, WorkQueueLayout } from "./WorkQueueLayout";

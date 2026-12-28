@@ -4,6 +4,7 @@
 @import "../components/app-shell/navigation-progress.css";
 @import "../components/app-shell/panes/panes.css";
 @import "../components/app-shell/tabs/tabs.css";
+@import "../components/student-view/student-view.css";
 @import "../components/ui/skeleton.css";
 @import "../components/player/player.css";
 @import "../components/student-portal/unified-calendar.css";
@@ -596,12 +597,12 @@
    넓은 화면(md 이상)의 왼쪽 사이드바 실효 폭(--app-sidebar-width)은 셸의 data-nav-rail 속성 하나로 계산해
    사이드바·루트 미니 플레이어·수업 도구 아래 막대가 같은 폭을 쓰게 한다. */
 :root {
-  --app-topbar-height: calc(3.25rem + env(safe-area-inset-top));
+  --app-topbar-height: calc(3.25rem + var(--app-safe-top, env(safe-area-inset-top)) + var(--student-view-band, 0px));
   --app-sidebar-width: 0px;
 }
 @media (min-width: 48rem) {
   :root {
-    --app-topbar-height: 0px;
+    --app-topbar-height: var(--student-view-band, 0px);
   }
   body {
     --app-sidebar-width: 15rem;

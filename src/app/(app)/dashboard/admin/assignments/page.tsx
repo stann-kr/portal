@@ -6,7 +6,7 @@ import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
  * "과제 내기"는 학생을 골라 둔 상태면 그 학생 과제 탭의 폼을 바로 열고, 전체 학생이면 대상 고르기 화면을 연다.
  * 아직 안 낸 과제는 줄 끝에서 제출 없이 닫기·삭제를 한다(캔버스 FlowGaps1123 ①). 줄은 학생 과제 탭의 그 과제로 간다.
  */
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { redirect } from "next/navigation";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";

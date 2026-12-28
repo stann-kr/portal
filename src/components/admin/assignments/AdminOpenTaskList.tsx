@@ -7,7 +7,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import {

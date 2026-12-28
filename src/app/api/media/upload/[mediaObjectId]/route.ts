@@ -1,4 +1,5 @@
 import { createDbContext } from "@/db/client";
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { findOwnedMediaObject } from "@/lib/media-lifecycle-atomic";
 import { parseMediaUuidV4 } from "@/lib/media-lifecycle";
@@ -27,6 +28,7 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ mediaObjectId: string }> },
 ): Promise<Response> {
+  if (await isReadOnlyRequest()) return reply(403);
   const session = await getActiveAuthSession();
   if (!session) return reply(401);
 

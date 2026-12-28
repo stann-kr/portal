@@ -5,7 +5,7 @@
  * 그 위치에 Q&A를 남긴다. 어느 질문을 보여 줄지는 서버가 이미 골랐다(학생 본인·관리자 전체).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
 import { CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";

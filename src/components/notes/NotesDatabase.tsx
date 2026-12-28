@@ -5,7 +5,7 @@
  * 데이터 소유권은 서버 page가 이미 검증한 행만 받는 것으로 유지하며, 이 component는 서버에 쓰지 않는다.
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, List, Plus, Table2 } from "lucide-react";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { BookOpenText } from "lucide-react";
 import { guidePagePath } from "@/lib/guide-content";
 

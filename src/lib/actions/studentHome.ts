@@ -4,6 +4,7 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDb } from "@/db/client";
 import { requireAuth } from "@/lib/auth-guard";
 import {
@@ -26,6 +27,8 @@ export async function getMyHomeArrivals(referenceTime: Date = new Date()): Promi
  * 홈은 누르는 즉시 줄을 걷고 결과를 기다리지 않는다(열기 이동을 막지 않는다).
  */
 export async function markMyHomeArrivalSeen(kind: string, itemId: string, arrivedAt: Date): Promise<boolean> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return false;
   const session = await requireAuth();
   if (session.user.role !== "student" || !session.user.id) return false;
   if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string" ||
@@ -35,6 +38,8 @@ export async function markMyHomeArrivalSeen(kind: string, itemId: string, arrive
 
 /** 홈 "확인"을 되돌린다. 학생 본인의 확인 기록만 지우고, 관리자·모르는 종류는 아무것도 하지 않는다. */
 export async function unmarkMyHomeArrivalSeen(kind: string, itemId: string, arrivedAt: Date): Promise<boolean> {
+  // 학생 시선(보기 전용)은 기록을 남기지 않는다.
+  if (await isReadOnlyRequest()) return false;
   const session = await requireAuth();
   if (session.user.role !== "student" || !session.user.id) return false;
   if (!isStudentHomeArrivalKind(kind) || typeof itemId !== "string" ||

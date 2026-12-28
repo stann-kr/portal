@@ -1,5 +1,7 @@
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { eq } from "drizzle-orm";
 import * as bcrypt from "bcryptjs";
 import { signIn } from "@/auth";
@@ -36,6 +38,7 @@ export async function changeOwnPassword(
   _previous: ChangePasswordState,
   formData: FormData,
 ): Promise<ChangePasswordState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireSignedInSession();
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");

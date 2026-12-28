@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
@@ -179,20 +180,21 @@ export function CommentThreads({
   );
 
   const editForm = (comment: ThreadComment, label: string) => actorId !== null ? (
-    <CommentEditForm
-      key={comment.id}
-      actorId={actorId}
-      postId={postId}
-      comment={comment}
-      label={label}
-      onCancel={closeEdit}
-      onChanged={onSaved}
-      onSaved={() => {
-        closeEdit();
-        onSaved();
-      }}
-      className="mt-1"
-    />
+    <StudentViewLock key={comment.id}>
+      <CommentEditForm
+        actorId={actorId}
+        postId={postId}
+        comment={comment}
+        label={label}
+        onCancel={closeEdit}
+        onChanged={onSaved}
+        onSaved={() => {
+          closeEdit();
+          onSaved();
+        }}
+        className="mt-1"
+      />
+    </StudentViewLock>
   ) : null;
   // 열린 답글 입력의 원 댓글이 목록에서 사라졌으면(지워짐) 입력을 닫지 않고 그 자리에 남긴다.
   // 답글이 하나도 없어 묶음까지 사라졌으면 원 댓글 작성 시각 자리에 "삭제된 댓글입니다"를 잠시 둔다.
@@ -323,37 +325,38 @@ export function CommentThreads({
 
   const replyComposer = (rootId: string, orphaned: boolean) =>
     composerAllowed && actorId !== null && replyTarget?.rootId === rootId ? (
-      <CommentForm
-        key={`${actorId}:${postId}:${rootId}`}
-        postId={postId}
-        actorId={actorId}
-        parentId={rootId}
-        replyToId={replyTarget.sourceId !== rootId ? replyTarget.sourceId : undefined}
-        replyLabel={replyTarget.label}
-        mention={replyTarget.mention}
-        onCancel={closeReply}
-        orphaned={orphaned}
-        onRootMissing={onSaved}
-        onDiscardOrphan={closeReply}
-        onMoveToComment={onMoveToNewComment ? (text, mentions) => {
-          const result = onMoveToNewComment(text, mentions);
-          if (result !== true) return result;
-          // 초점은 새 댓글 입력으로 갔으니 연 버튼으로 돌리지 않는다.
-          openReplyRoot.current = null;
-          setReplyTarget(null);
-          return true;
-        } : undefined}
-        onSaved={(commentId) => {
-          // 등록을 기다리는 사이 다른 묶음의 답글 입력을 열었으면 그 입력과 초점은 그대로 둔다.
-          if (openReplyRoot.current === rootId) {
+      <StudentViewLock key={`${actorId}:${postId}:${rootId}`}>
+        <CommentForm
+          postId={postId}
+          actorId={actorId}
+          parentId={rootId}
+          replyToId={replyTarget.sourceId !== rootId ? replyTarget.sourceId : undefined}
+          replyLabel={replyTarget.label}
+          mention={replyTarget.mention}
+          onCancel={closeReply}
+          orphaned={orphaned}
+          onRootMissing={onSaved}
+          onDiscardOrphan={closeReply}
+          onMoveToComment={onMoveToNewComment ? (text, mentions) => {
+            const result = onMoveToNewComment(text, mentions);
+            if (result !== true) return result;
+            // 초점은 새 댓글 입력으로 갔으니 연 버튼으로 돌리지 않는다.
             openReplyRoot.current = null;
-            focusAfterSave.current = commentId;
             setReplyTarget(null);
-          }
-          onSaved();
-        }}
-        className="ml-10 mt-1.5"
-      />
+            return true;
+          } : undefined}
+          onSaved={(commentId) => {
+            // 등록을 기다리는 사이 다른 묶음의 답글 입력을 열었으면 그 입력과 초점은 그대로 둔다.
+            if (openReplyRoot.current === rootId) {
+              openReplyRoot.current = null;
+              focusAfterSave.current = commentId;
+              setReplyTarget(null);
+            }
+            onSaved();
+          }}
+          className="ml-10 mt-1.5"
+        />
+      </StudentViewLock>
     ) : null;
 
   return (

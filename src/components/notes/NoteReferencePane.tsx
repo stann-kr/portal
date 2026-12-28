@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { Button } from "@/components/ui/button";
 import type { NoteReferenceSnapshot } from "@/lib/actions/noteReferences";

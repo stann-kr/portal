@@ -4,7 +4,8 @@ import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/ui/app-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bell, ChevronLeft, Columns2, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
@@ -600,7 +601,7 @@ export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEn
       inert={pending}
       aria-hidden={pending}
       className={cn(
-        "sticky top-0 hidden h-[100dvh] w-[var(--app-sidebar-width)] shrink-0 flex-col bg-sidebar transition-[width] duration-[var(--duration-standard)] ease-studio motion-reduce:transition-none md:flex",
+        "sticky top-[var(--student-view-band,0px)] hidden h-[calc(100dvh-var(--student-view-band,0px))] w-[var(--app-sidebar-width)] shrink-0 flex-col bg-sidebar transition-[width] duration-[var(--duration-standard)] ease-studio motion-reduce:transition-none md:flex",
         collapsed ? "items-center gap-3 px-2.5 py-3" : "gap-6 px-3 py-4",
       )}
     >
@@ -660,7 +661,7 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
   const lessonTools = role === "admin" && (kind === "note" || kind === "new-note");
 
   return (
-    <header inert={pending} aria-hidden={pending} className="sticky top-0 z-30 box-content flex h-[3.25rem] shrink-0 pt-[env(safe-area-inset-top)] items-center justify-between gap-1 bg-panel px-1 md:hidden">
+    <header inert={pending} aria-hidden={pending} className="sticky top-[var(--student-view-band,0px)] z-30 box-content flex h-[3.25rem] shrink-0 pt-[var(--app-safe-top,env(safe-area-inset-top))] items-center justify-between gap-1 bg-panel px-1 md:hidden">
       {override?.returnToPrimary ? (
         <button type="button" onClick={override.returnToPrimary} className={cn(TOPBAR_BUTTON, "w-auto gap-1 px-2 text-ui")}>
           <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />

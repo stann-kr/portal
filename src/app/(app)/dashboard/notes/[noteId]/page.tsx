@@ -98,7 +98,8 @@ export default async function NotePage({
   const parent = resolveNoteParent(returnTo);
   const historyHref = `/dashboard/notes/${note.id}/history?returnTo=${encodeURIComponent(returnTo)}`;
   // 쓰기 권한은 서버의 노트 규칙(개인: 그 학생 본인·관리자, 그룹: 관리자·지금 멤버)으로 정한 값이다.
-  const canEdit = note.access === "write";
+  // 학생 시선(보기 전용)에서는 학생이 쓰는 노트도 편집기 대신 읽기 화면으로 그린다.
+  const canEdit = note.access === "write" && !session.studentView;
   // 휴지통 이동·복원은 따로 판단한다(개인: 작성자·관리자). 학생은 Stann이 만든 자기 노트를 고치지만 버리지 못한다.
   const canManageLifecycle = note.canManageLifecycle;
   const groupShareLine = note.group
@@ -155,6 +156,27 @@ export default async function NotePage({
       <>
         {session.user.role === "student" ? <NoteViewRecorder noteId={note.id} /> : null}
         <NoteDocEditor {...data} />
+      </>
+    );
+  }
+
+  if (!note.deletedAt && session.studentView) {
+    return (
+      <>
+        <MobileTopBar hideTitle back={{ href: parent.href, label: parent.backLabel }} actions={<NoteHistoryLink href={historyHref} compact />} />
+        <NoteDocumentStrip start={<NoteBreadcrumb parent={parent} current={note.title} />}>
+          <NoteHistoryLink href={historyHref} />
+        </NoteDocumentStrip>
+        <NoteDocumentBody as="article">
+          {groupShareLine ? <NoteGroupShareLine>{groupShareLine}</NoteGroupShareLine> : null}
+          <NoteDocumentTitle>{note.title}</NoteDocumentTitle>
+          <NoteProperties>
+            <NoteProperty icon={CalendarDays} label="날짜">{formatNoteLongDate(note.noteDate ?? note.createdAt, "날짜 정보 없음")}</NoteProperty>
+            <NoteProperty icon={UserRound} label="작성자">{authorName}</NoteProperty>
+            <NoteProperty icon={Clock3} label="수정">{updatedLabel}</NoteProperty>
+          </NoteProperties>
+          <RichTextContent html={note.contentHtml} />
+        </NoteDocumentBody>
       </>
     );
   }

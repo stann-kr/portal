@@ -20,7 +20,7 @@ import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 
 export async function GuidePageScreen({ pageId, session, index = false }: { pageId?: string; session: AuthSession; index?: boolean }) {
   const isAdmin = session.user.role === "admin";
-  const tabsEnabled = isWorkTabsEnabled(session.user.role);
+  const tabsEnabled = !session.studentView && isWorkTabsEnabled(session.user.role);
   const readAt = getRequestNow();
   const pages = index || tabsEnabled ? await getGuidePages() : [];
   const target = index ? pages[0]?.id : pageId;

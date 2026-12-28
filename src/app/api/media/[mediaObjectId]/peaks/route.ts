@@ -13,6 +13,8 @@
  * 값은 R2 `<audio key>.peaks.json`에 두며 DB는 바꾸지 않는다.
  */
 import { getActiveAuthSession } from "@/lib/auth-guard";
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { createDb } from "@/db/client";
 import {
   AUDIO_PEAKS_COUNT,
@@ -98,6 +100,7 @@ async function readBoundedText(request: Request): Promise<string | null> {
 }
 
 export async function PUT(request: Request, context: RouteContext): Promise<Response> {
+  if (await isReadOnlyRequest()) return json(403, { error: STUDENT_VIEW_WRITE_MESSAGE });
   const resolved = await resolveAudio(context);
   if (resolved instanceof Response) return resolved;
   const { media, writer } = resolved;

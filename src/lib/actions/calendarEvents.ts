@@ -5,6 +5,8 @@
  */
 "use server";
 
+import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { calendarEvents } from "@/db/schema";
@@ -51,6 +53,7 @@ export async function createCalendarEvent(
   _prev: CreateEventState,
   formData: FormData,
 ): Promise<CreateEventState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const parsed = parseCalendarEventCreateInput({
     title: formData.get("title"),
@@ -196,6 +199,7 @@ export async function moveCalendarEvent(
   endTime: string | null,
   studentId?: string,
 ): Promise<MoveCalendarEventResult> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   if (typeof eventId !== "string" || !eventId) {
     return { ok: false, error: "옮길 일정을 찾을 수 없습니다." };
@@ -220,6 +224,7 @@ export async function updateCalendarEventDetails(
   _prev: CreateEventState,
   formData: FormData,
 ): Promise<CreateEventState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const eventId = formData.get("eventId");
   if (typeof eventId !== "string" || !eventId) {
@@ -252,6 +257,7 @@ export async function updateCalendarEventDetails(
  * 학생 본인만). 원격 사본을 지울 수 있게 link를 DELETED로 남기는 것과 일정 삭제를 함께 commit한다.
  */
 export async function deleteCalendarEvent(eventId: string, studentId?: string) {
+  await assertWritableRequest();
   const session = await requireAuth();
   const ownerId = typeof studentId === "string" && studentId ? studentId : session.user.id!;
   // 다른 사용자의 일정이면 관리자이고 대상이 활성 학생이어야 한다. 본인 일정은 user_id 조건만으로 충분하다.

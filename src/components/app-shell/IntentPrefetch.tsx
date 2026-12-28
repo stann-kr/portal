@@ -13,6 +13,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import { currentStudentViewId } from "@/lib/student-view";
 import { intentPrefetchHref, isDocumentHref } from "./intent-prefetch";
 
 const HOVER_MS = 60;
@@ -45,6 +46,8 @@ export function IntentPrefetch() {
   const onInvalidate = useRef<() => void>(() => {});
 
   useEffect(() => {
+    // 학생 시선 탭은 누르기 전에 화면을 받지 않는다.
+    if (currentStudentViewId() !== null) return;
     let timer: number | undefined;
     let waiting: string | null = null;
     const prefetch = (href: string) => {
@@ -97,6 +100,7 @@ export function IntentPrefetch() {
   }, [router]);
 
   useEffect(() => {
+    if (currentStudentViewId() !== null) return;
     let timer: number;
     let rewarmed = false;
     const openedAt = Date.now();

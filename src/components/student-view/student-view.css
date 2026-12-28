@@ -1,0 +1,20 @@
+/* 관리자가 학생 시선으로 보는 탭의 위쪽 띠. 고정된 띠 높이만큼 셸을 내리고, 화면 높이·붙는 자리를 쓰는 곳은
+   --app-topbar-height와 --student-view-band를 함께 따른다. 띠가 없으면 이 값들은 정의되지 않는다. */
+:root:has(.student-view-band) {
+  --student-view-band: calc(3.25rem + env(safe-area-inset-top));
+  /* 상태 막대 자리는 띠가 채운다. 아래 위쪽 막대는 그 자리를 두 번 비우지 않는다. */
+  --app-safe-top: 0px;
+}
+@media (min-width: 48rem) {
+  :root:has(.student-view-band) {
+    --student-view-band: calc(2.75rem + env(safe-area-inset-top));
+    --work-sticky-offset: var(--student-view-band);
+  }
+}
+.student-view-band {
+  height: var(--student-view-band);
+  padding-top: env(safe-area-inset-top);
+}
+.app-shell:has(.student-view-band) {
+  padding-top: var(--student-view-band);
+}

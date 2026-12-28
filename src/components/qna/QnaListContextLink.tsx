@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import type { ComponentPropsWithoutRef } from "react";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { buildQnaListHref } from "@/lib/qna-routes";

@@ -8,7 +8,7 @@
  * 목록은 페이지와 함께 받아 바로 보이고, 패널을 열 때 한 번 다시 읽는다. 저장이 하나라도 실패하면 서버 값으로 되돌린다.
  */
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useRef, useState, useId } from "react";
 import { Check, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";

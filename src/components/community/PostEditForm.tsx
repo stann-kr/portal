@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import dynamic from "next/dynamic";
 import { generateJSON, getSchema } from "@tiptap/core";
 import { prosemirrorJSONToYXmlFragment } from "@tiptap/y-tiptap";
@@ -62,6 +64,7 @@ type PostHead = { version: number; title: string; contentHtml: string };
  * 게시하지 않은 수정을 버리려면 "게시된 글로 되돌리기"를 쓴다(확인 뒤 작업본을 서버의 최신 게시본으로 맞춘다, 2026-11-13 사용자 결정).
  */
 export function PostEditForm(props: PostEditFormProps) {
+  if (useStudentView()) return <StudentViewWriteShape body="" saved={{ contentHtml: props.post.contentHtml }} />;
   return <PostEditFormContent key={`${props.actorId}:${props.post.id}`} {...props} />;
 }
 

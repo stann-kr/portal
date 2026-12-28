@@ -7,7 +7,7 @@ import { SlidePanel } from "./SlidePanel";
 import { UnifiedItemDetail, preloadUnifiedNoteDetail } from "./UnifiedItemDetail";
 import type { NoteDetailViewer } from "./UnifiedNoteDetail";
 import { useIdlePreload } from "@/lib/hooks/useIdlePreload";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { usePaneControls } from "@/components/app-shell/panes/pane-controls";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";

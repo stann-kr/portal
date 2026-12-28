@@ -4,6 +4,8 @@
  */
 "use server";
 
+import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
 import {
   abortCollabRestore,
@@ -628,6 +630,7 @@ export async function createPrivateNote(
   _prev: CreateNoteState,
   formData: FormData,
 ): Promise<CreateNoteState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const userId = session.user.id!;
   await requireStudentOwnerOrAdmin(session, targetStudentId);
@@ -759,6 +762,7 @@ export async function updatePrivateNote(
   _prev: UpdateNoteState,
   formData: FormData,
 ): Promise<UpdateNoteState> {
+  if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const noteBefore = await missingWhenAccessDenied(readNoteHeader(session, noteId));
   if (!noteBefore) {
@@ -907,6 +911,7 @@ export async function movePrivateNoteDate(
   noteDate: string,
   operationIdValue: string,
 ): Promise<MovePrivateNoteDateState> {
+  if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   if (!operationId) {
@@ -988,6 +993,7 @@ async function runLifecycleAction(
   operationIdValue: string,
   baseRevisionValue: number,
 ): Promise<PrivateNoteLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parsePrivateNoteRevision(baseRevisionValue);
@@ -1066,6 +1072,7 @@ export async function restorePrivateNoteRevision(
   baseRevisionValue: number,
   revisionNumberValue: number,
 ): Promise<PrivateNoteLifecycleState> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parsePrivateNoteRevision(baseRevisionValue);

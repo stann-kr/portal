@@ -8,9 +8,10 @@
 "use client";
 
 import { BackLink } from "@/components/ui/page-frame";
+import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { DiscussionHead, DiscussionMeta, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabRefresh, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { BookOpen, ChevronDown, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
 import { PostChannelMove, type PostChannelOption } from "@/components/community/PostChannelMove";
@@ -416,19 +417,20 @@ export function PostDetailClient({
 
       {/* 댓글 입력: 좁은 화면은 화면 아래에 붙는다(게시물 영역 안에서만). */}
       {canComment && currentUserId ? (
-        <CommentForm
-          key={`${currentUserId}:${postId}`}
-          ref={commentFormRef}
-          postId={postId}
-          actorId={currentUserId}
-          onSaved={refreshComments}
-          allowTimeMarker={Boolean(mixsetMedia)}
-          readPlaybackPosition={mixsetMedia ? readPlaybackPosition : undefined}
-          className={cn(
-            "sticky-dock sticky bottom-0 -mx-5 mt-auto bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
-            "md:static md:mx-0 md:-mt-3 md:p-0",
-          )}
-        />
+        <StudentViewLock key={`${currentUserId}:${postId}`}>
+          <CommentForm
+            ref={commentFormRef}
+            postId={postId}
+            actorId={currentUserId}
+            onSaved={refreshComments}
+            allowTimeMarker={Boolean(mixsetMedia)}
+            readPlaybackPosition={mixsetMedia ? readPlaybackPosition : undefined}
+            className={cn(
+              "sticky-dock sticky bottom-0 -mx-5 mt-auto bg-panel px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2",
+              "md:static md:mx-0 md:-mt-3 md:p-0",
+            )}
+          />
+        </StudentViewLock>
       ) : null}
     </article>
   );

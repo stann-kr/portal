@@ -6,7 +6,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTabTransientState } from "@/components/app-shell/tabs/tab-location";
 import { InviteEmailStatusLine, inviteLinkNotice } from "@/components/admin/InviteEmailStatusLine";
 import { OneTimeSecret } from "@/components/admin/OneTimeSecret";

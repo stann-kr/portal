@@ -7,7 +7,7 @@
  * 대화상자로(AddTrackDialog·EventFormDialog·LessonScheduleDialog), Stann의 수업 노트·과제 내기는 같은 창에서 학생·그룹을 고른다.
  */
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Plus } from "lucide-react";

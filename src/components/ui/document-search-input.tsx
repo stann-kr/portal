@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { Search, X } from "lucide-react";
 import { DOCUMENT_SEARCH_MAX_QUERY_LENGTH } from "@/lib/document-search-query";
 import { cn } from "@/lib/utils";
