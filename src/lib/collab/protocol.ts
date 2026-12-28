@@ -28,6 +28,8 @@ export const COLLAB_RENEW_INTERVAL_MS = 60 * 1000;
 
 /** 한 메시지 상한. 붙여 넣은 이미지(base64)까지 고려하되 room 저장 상한보다 작게 둔다. */
 export const COLLAB_MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
+/** 토큰 응답에 함께 싣는 room 상태 상한. 더 크면 싣지 않고 연결 뒤 동기화로 받는다. */
+export const COLLAB_MAX_TOKEN_STATE_BYTES = 1024 * 1024;
 /** room 전체 상태 상한. 저장 HTML 상한(800 KiB)보다 Yjs 상태가 크므로 여유를 둔다. */
 export const COLLAB_MAX_ROOM_BYTES = 8 * 1024 * 1024;
 
@@ -88,6 +90,8 @@ export const COLLAB_INTERNAL_HEADER_ISSUED = "x-portal-collab-issued";
 export const COLLAB_ROOM_CONNECT_URL = "https://collab-room/connect";
 export const COLLAB_ROOM_RESET_URL = "https://collab-room/reset";
 export const COLLAB_ROOM_EPOCH_URL = "https://collab-room/epoch";
+/** 지금 room 상태(첫 열기용). 응답 `{ epoch, state(base64)|null }`. 시드 전이면 state가 null이다. */
+export const COLLAB_ROOM_STATE_URL = "https://collab-room/state";
 /** 복원 준비: 지금 상태를 기준으로 영속화. body `{ id }`. 응답 `{ ok, state(base64), clean, seeded, lifecycle }`. */
 export const COLLAB_ROOM_RESTORE_BEGIN_URL = "https://collab-room/restore-begin";
 /** 복원 update를 만들 지금 상태. body `{ id }`. 적용까지 들어오는 update를 잠시 큐에 보관한다. */

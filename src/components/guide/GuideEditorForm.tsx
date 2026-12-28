@@ -84,6 +84,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   }, []);
   const collab = useCollabDocument({
     offlineWritable: true,
+    editLocalCopy: true,
     foreground,
     ownerId: actorId,
     request,
@@ -146,7 +147,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
   );
 
   const locked = collab.status === "denied" || collab.status === "trashed";
-  const titleEditable = collab.ready && !locked && (collab.mode === "write" ||
+  const titleEditable = collab.ready && !locked && (collab.mode === "write" || collab.localEditable ||
     (collab.mode === null && collab.status === "offline" && !provider?.everConnected));
   const writable = collab.mode === "write" && collab.ready && (collab.status === "connected" || collab.status === "solo");
   const autosave = useCollabAutosave({
@@ -288,7 +289,7 @@ export function GuideEditorForm({ page, actorId, action }: GuideEditorFormProps)
         {!isCollabEditorPending(collab) && collaboration ? (
           <FullEditor
             collaboration={collaboration}
-            disabled={collab.mode !== "write" || locked}
+            disabled={(collab.mode !== "write" && !collab.localEditable) || locked}
             onUploadingChange={setIsEditorUploading}
             imageUploader={GUIDE_IMAGE_UPLOADER}
             preserveBlockIds

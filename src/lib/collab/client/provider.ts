@@ -35,6 +35,8 @@ export type CollabConnectionStatus = "connecting" | "connected" | "offline" | "p
 export type CollabTokenRequest = ({ key: string; notePane?: true } | { createNote: { operationId: string; studentId: string } }) & { workDocument?: true };
 
 export type CollabProviderEvents = {
+  /** 토큰 응답에 실린 room 상태를 빈 doc에 넣었다(첫 열기). 연결 전이지만 서버와 같은 내용이라 바로 편집할 수 있다. */
+  primed: (epoch: number) => void;
   status: (status: CollabConnectionStatus) => void;
   mode: (mode: CollabMode) => void;
   /**
@@ -65,6 +67,10 @@ export type CollabProviderOptions = {
   confirmed?: Y.Doc | null;
   /** hello 때 이 기기 상태를 보내지 말아야 하는지(true면 `hold`를 알리고 동기화하지 않는다). */
   shouldHold?: () => boolean;
+  /**
+   * 동기화의 첫 room 상태를 그대로 합치면 이 기기에서 쓴 글이 가려지는지. 그렇다면 합치지 않고 다시 붙어 `hold`로 넘긴다.
+   */
+  hidesLocalInput?: (update: Uint8Array) => boolean;
   /** 확인분에는 도착했지만 아직 이 기기에 합치지 않은 변경. 보관에 실패하면 원문을 유지한다. */
   allowRemoteMerge?: () => boolean;
   fetchImpl?: typeof fetch;
@@ -134,6 +140,13 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
 type Listener<K extends keyof CollabProviderEvents> = CollabProviderEvents[K];
 
 export class CollabProvider {
@@ -148,6 +161,8 @@ export class CollabProvider {
   hasPendingLocalChanges = false;
   /** 이번 provider가 한 번이라도 room의 hello를 받았는지(연결된 적이 있는지). */
   everConnected = false;
+  /** 첫 토큰을 받을 때 room이 시드 전이었다(새 노트). 연결 전에 기기 안에서 시드해도 되는지 판단한다. */
+  roomWasEmpty = false;
   /** 이번 provider가 한 번이라도 서버와 동기화(step2 수신)를 마쳤는지. */
   everSynced = false;
   /** 이 doc이 흡수한 room 세대(복원이 실제로 들어온 뒤에 오른다). */
@@ -181,6 +196,8 @@ export class CollabProvider {
   private stagingWaiter: ((update: Uint8Array | null) => void) | null = null;
   /** room 계보가 바뀌었다(reset). 다음 hello는 제자리 rebase로 합친다. */
   private lineageChanged = false;
+  /** 그대로 합치면 이 기기 글이 가려진다. 다음 hello는 제자리 rebase로 합친다(마칠 때까지 끊겨도 유지한다). */
+  private holdNext = false;
   private readonly syncWaiters = new Set<() => void>();
   private readonly ackWaiters = new Set<() => void>();
   private socket: WebSocket | null = null;
@@ -314,6 +331,7 @@ export class CollabProvider {
     }
     if (this.destroyed || seq !== this.connectSeq) return;
     this.identity = { userId: token.userId, displayName: token.displayName };
+    if (token.collab && token.room) this.primeFromRoom(token.room);
     this.setMode(token.mode);
     if (!token.collab) {
       this.synced = false;
@@ -350,6 +368,26 @@ export class CollabProvider {
     socket.onerror = () => {
       // close 이벤트가 이어서 온다.
     };
+  }
+
+  /**
+   * 토큰과 함께 온 room 상태로 연결 전에 문서를 채운다. 이 기기에 아무 내용도 세대 기록도 없을 때만 쓴다:
+   * 같은 CRDT 상태라 이어지는 동기화가 그 뒤의 차이만 더한다. 그 밖은 원래 경로(동기화·제자리 rebase)가 맡는다.
+   */
+  private primeFromRoom(room: { epoch: number; state: string | null }): void {
+    if (this.knownEpoch !== null || this.doc.store.clients.size > 0) return;
+    if (room.state === null) {
+      this.roomWasEmpty = true;
+      return;
+    }
+    const update = base64ToBytes(room.state);
+    const confirmed = this.options.confirmed;
+    if (confirmed && !confirmed.isDestroyed) Y.applyUpdate(confirmed, update, this);
+    Y.applyUpdate(this.doc, update, this);
+    this.knownEpoch = room.epoch;
+    this.epoch = room.epoch;
+    this.roomLifecycle = room.epoch;
+    this.emit("primed", room.epoch);
   }
 
   private clearHelloTimer(): void {
@@ -451,6 +489,7 @@ export class CollabProvider {
     if (!staging || this.destroyed) return;
     this.staging = null;
     this.lineageChanged = false;
+    this.holdNext = false;
     this.beginSync(staging.epoch);
     this.sendFullState();
   }
@@ -686,6 +725,7 @@ export class CollabProvider {
       if (messageType === syncProtocol.messageYjsSyncStep2) {
         const update = decoding.readVarUint8Array(decoder);
         this.stagingRoomState = update;
+        this.clearHelloTimer();
         const waiter = this.stagingWaiter;
         if (waiter) {
           this.stagingWaiter = null;
@@ -709,6 +749,14 @@ export class CollabProvider {
       const pending = this.pendingRestore;
       const restoring =
         pending && (pending.kind === "restored" ? carriesState : peekType === syncProtocol.messageYjsSyncStep2) ? pending : null;
+      if (peekType === syncProtocol.messageYjsSyncStep2 && !this.synced && !pending && this.mode === "write" && this.options.hidesLocalInput) {
+        if (this.options.hidesLocalInput(decoding.readVarUint8Array(decoding.clone(peek)))) {
+          this.hasPendingLocalChanges = true;
+          this.holdNext = true;
+          this.reconnect();
+          return;
+        }
+      }
       if (restoring !== null) this.emit("restoring", restoring.lifecycle, restoring.kind);
       if (carriesState && confirmed && !confirmed.isDestroyed) {
         Y.applyUpdate(confirmed, decoding.readVarUint8Array(peek), this);
@@ -776,7 +824,7 @@ export class CollabProvider {
     if (message.t === "hello") {
       this.setMode(message.mode);
       const lineageChanged = this.lineageChanged || (this.knownEpoch !== null && message.epoch < this.knownEpoch);
-      if (lineageChanged || (message.mode === "write" && this.options.shouldHold?.())) {
+      if (lineageChanged || (message.mode === "write" && (this.holdNext || this.options.shouldHold?.()))) {
         // 이 기기 상태를 바로 보내지 않는다. room 상태를 staging으로 받아 같은 doc에 제자리로 합친 뒤 이어서 동기화한다.
         this.staging = { epoch: message.epoch };
         const empty = new Y.Doc();
@@ -785,6 +833,12 @@ export class CollabProvider {
         syncProtocol.writeSyncStep1(encoder, empty);
         empty.destroy();
         this.sendRaw(encoding.toUint8Array(encoder));
+        // 첫 상태가 오지 않으면 ack 감시도 아직 없어 "연결 중"에 멈춘다. hello처럼 기다리다 다시 붙는다.
+        const socket = this.socket;
+        this.helloTimer = setTimeout(() => {
+          this.helloTimer = null;
+          if (socket && socket === this.socket && this.staging && !this.stagingRoomState) this.dropDeadSocket(socket);
+        }, this.options.watchdog?.helloMs ?? HELLO_TIMEOUT_MS);
         return;
       }
       if (this.knownEpoch !== null && message.epoch > this.knownEpoch) {
@@ -808,6 +862,13 @@ export class CollabProvider {
       return;
     }
     if (message.t === "restored") {
+      if (this.staging) {
+        // 제자리 rebase를 기다리는 사이 복원됐다. 지금 받은 기준으로 합치면 복원과 겹친 입력을 고를 수 없으므로,
+        // 다시 붙어 원래 입력 그대로 복원 처리(끊긴 사이 복원)로 넘긴다.
+        this.holdNext = false;
+        this.reconnect();
+        return;
+      }
       this.roomLifecycle = message.lifecycle;
       if (message.empty) {
         // 시드 전 room: 바뀐 내용이 없어 따를 update도 없다. 세대만 맞춘다.
@@ -914,6 +975,11 @@ export class CollabProvider {
 
   private scheduleRetry(): void {
     if (this.destroyed) return;
+    if (this.status === "trashed") {
+      // 휴지통인지 다시 묻다가 실패했다. 되살아난 것을 확인할 때까지 잠근 채 기다린다(오프라인으로 바꾸면 입력이 열린다).
+      this.waitWhileTrashed();
+      return;
+    }
     this.setStatus("offline");
     this.clearRetry();
     // 여러 사람이 같은 room에서 끊겼을 때 한꺼번에 다시 붙지 않게 ±20% 흔든다.

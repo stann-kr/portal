@@ -18,6 +18,7 @@
 | D1 database | `portal-db` |
 | R2 binding | `BUCKET` |
 | R2 bucket | `portal-storage` |
+| Worker 실행 위치 | `[placement] region = "aws:ap-northeast-2"`(D1이 서울 ICN에 있다). `smart`는 요청이 적으면 접속 지점에서 그대로 돈다. 배포 뒤 응답의 `cf-placement`가 `remote-ICN`(접속 지점이 서울이면 `local-ICN`)인지 확인한다. |
 | Durable Object binding | `DOC_ROOMS`(class `DocumentRoom`, SQLite 저장. 문서별 실시간 공동 편집 room. `wrangler.toml`·`wrangler.scheduled.toml` 모두 정의) |
 | Rate Limiting | `ACCOUNT_CLEANUP_RATE_LIMITER`(익명 정리 상태 조회, 분당 30회), `PASSWORD_ATTEMPT_RATE_LIMITER`(비밀번호 확인은 접속 주소·용도별, 테스트 알림은 계정별 분당 10회) |
 | Email | `EMAIL`(`[[send_email]]`, 가입 링크 메일 발송. secret 없음) |

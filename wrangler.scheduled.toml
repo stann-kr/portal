@@ -21,7 +21,7 @@ bucket_name = "portal-storage"
 
 # wrangler.toml과 같게: 사용자 접속 지점과 관계없이 D1 가까이에서 실행한다.
 [placement]
-mode = "smart"
+region = "aws:ap-northeast-2"
 
 # 문서별 실시간 공동 편집 room(Yjs). 클래스는 worker.ts가 export한다.
 # 운영 첫 배포 때 v1 migration으로 SQLite 저장소 DO가 만들어진다(DEPLOYMENT 승인 항목).

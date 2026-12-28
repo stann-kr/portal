@@ -1,6 +1,7 @@
 import { authorizeCollabRequest, type CollabActor, type CollabDocumentLoaders } from "./authorize";
 import { COLLAB_TOKEN_TTL_SECONDS, COLLAB_WS_PATH_PREFIX } from "./protocol";
 import { signCollabToken } from "./token";
+import type { CollabRoomState } from "./worker-route";
 
 /**
  * `POST /api/collab/token` 처리. 세션·문서 권한을 확인한 뒤 짧은 연결 토큰을 준다.
@@ -10,7 +11,7 @@ import { signCollabToken } from "./token";
 export type CollabIdentity = { userId: string; displayName: string };
 
 export type CollabTokenResponse =
-  | ({ collab: true; key: string; mode: "read" | "write"; token: string; path: string; expiresIn: number } & CollabIdentity)
+  | ({ collab: true; key: string; mode: "read" | "write"; token: string; path: string; expiresIn: number; room?: CollabRoomState } & CollabIdentity)
   | ({ collab: false; key: string; mode: "read" | "write" } & CollabIdentity);
 
 export type CollabTokenHandlerDeps = {
@@ -25,6 +26,8 @@ export type CollabTokenHandlerDeps = {
    * 실패해도 토큰은 준다(옛 lifecycle 저장은 거부되고 다음 발급이 다시 시도한다).
    */
   repairRoom?(key: string, lifecycle: number): Promise<void>;
+  /** 이 기기에 보관본이 없는 첫 열기(`withState`)에 줄 room 상태. 권한을 확인한 뒤에만 부른다. */
+  readRoomState?(key: string): Promise<CollabRoomState | null>;
 };
 
 const MAX_BODY_BYTES = 4096;
@@ -48,8 +51,8 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       return json({ error: "BAD_REQUEST" }, 400);
     }
     if (!body || typeof body !== "object") return json({ error: "BAD_REQUEST" }, 400);
-    const { key, createNote, renew, notePane, workDocument } = body as {
-      key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown; workDocument?: unknown;
+    const { key, createNote, renew, notePane, workDocument, withState } = body as {
+      key?: unknown; createNote?: unknown; renew?: unknown; notePane?: unknown; workDocument?: unknown; withState?: unknown;
     };
     const result = await authorizeCollabRequest(actor, { key, createNote, notePane }, deps.loaders);
     if (!result.ok) {
@@ -75,8 +78,14 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
     }
     // 연결 중 갱신(renew)은 room 점검을 건너뛴다: 1분마다 room을 한 번 더 부르지 않게 한다. 뒤처진 room은 저장이
     // 세대 불일치로 거부되면 클라이언트가 새로 붙고, 그 첫 발급이 고친다.
-    if (renew !== true && typeof result.lifecycle === "number" && result.lifecycle > 0 && deps.repairRoom) {
-      await deps.repairRoom(result.key, result.lifecycle).catch(() => undefined);
+    const lifecycle = result.lifecycle ?? 0;
+    const current = renew !== true && withState === true && deps.readRoomState
+      ? await deps.readRoomState(result.key).catch(() => null)
+      : null;
+    // room이 D1 세대와 맞을 때만 상태를 싣는다. 뒤처졌으면 고치기만 하고 연결 뒤 동기화로 받는다.
+    const room = current && current.epoch >= lifecycle ? current : undefined;
+    if (renew !== true && !room && lifecycle > 0 && deps.repairRoom) {
+      await deps.repairRoom(result.key, lifecycle).catch(() => undefined);
     }
     const token = await signCollabToken(
       { key: result.key, userId: actor.id, mode, lifecycle: result.lifecycle },
@@ -89,6 +98,7 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
       token,
       path: `${COLLAB_WS_PATH_PREFIX}${encodeURIComponent(result.key)}`,
       expiresIn: COLLAB_TOKEN_TTL_SECONDS,
+      ...(room ? { room } : {}),
       userId: actor.id,
       displayName: actor.displayName,
     };

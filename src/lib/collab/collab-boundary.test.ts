@@ -236,6 +236,35 @@ test("토큰 route: 비로그인 401, 권한 없음 403, 휴지통 410, binding 
   assert.equal("token" in soloBody, false);
 });
 
+test("토큰 route: room 상태는 권한을 확인한 첫 열기에만 싣고, room이 뒤처졌거나 갱신이면 싣지 않는다", async () => {
+  const reads: string[] = [];
+  const repairs: number[] = [];
+  let epoch = 3;
+  const make = (actor: typeof student1, lifecycle = 3) => createCollabTokenHandler({
+    loaders: loaders({ findNote: async (id) => { const note = await loaders().findNote(id); return note && { ...note, lifecycle }; } }),
+    getSecret: () => SECRET, isCollabAvailable: () => true,
+    getActor: async () => ({ ...actor, displayName: "학생" }),
+    readRoomState: async (key) => { reads.push(key); return { epoch, state: "AAA=" }; },
+    repairRoom: async (_key, value) => { repairs.push(value); },
+  });
+  const post = async (handler: ReturnType<typeof make>, body: unknown) => {
+    const response = await handler(new Request("https://portal.test/api/collab/token", { method: "POST", body: JSON.stringify(body) }));
+    return { status: response.status, body: await response.json() as { room?: unknown } };
+  };
+  const denied = await post(make(student2), { key: "note:mine", withState: true });
+  assert.equal(denied.status, 403);
+  assert.equal("room" in denied.body, false);
+  assert.deepEqual(reads, [], "권한이 없으면 room을 읽지 않는다");
+  assert.deepEqual((await post(make(student1), { key: "note:mine", withState: true })).body.room, { epoch: 3, state: "AAA=" });
+  assert.deepEqual(repairs, [], "세대가 맞으면 따로 고치지 않는다");
+  assert.equal("room" in (await post(make(student1), { key: "note:mine", withState: true, renew: true })).body, false);
+  assert.equal("room" in (await post(make(student1), { key: "note:mine" })).body, false);
+  epoch = 2;
+  repairs.length = 0;
+  assert.equal("room" in (await post(make(student1), { key: "note:mine", withState: true })).body, false, "복원 전 상태는 싣지 않는다");
+  assert.deepEqual(repairs, [3]);
+});
+
 test("보조 노트 토큰은 관리자와 활성 학생의 개인 노트만 허용하고 보조 쓰기만 강등한다", async () => {
   const input = { key: "note:mine", notePane: true };
   assert.equal((await authorizeCollabRequest(admin, input, loaders())).ok, true);

@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import * as syncProtocol from "y-protocols/sync";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as encoding from "lib0/encoding";
+import * as decoding from "lib0/decoding";
 import { COLLAB_CLOSE_TOO_LARGE, COLLAB_MESSAGE_CONTROL, COLLAB_MESSAGE_SYNC } from "../protocol";
 import { CollabProvider } from "./provider";
 
@@ -356,4 +357,108 @@ test("숨은 작업은 늦은 토큰으로 연결하지 않고 복귀할 때 같
   socket.deliver(sync("step2", remoteUpdate("server")));
   assert.equal(provider.doc, doc);
   assert.match(doc.getText("t").toString(), /숨은 탭의 마지막 입력/u);
+});
+
+test("첫 열기: 토큰에 실린 room 상태로 연결 전에 편집하고, 그 입력만 이어서 보낸다. 세대 기록이 있는 기기에는 넣지 않는다", async (t) => {
+  const roomDoc = new Y.Doc();
+  roomDoc.getText("t").insert(0, "room");
+  const state = Buffer.from(Y.encodeStateAsUpdate(roomDoc)).toString("base64");
+  const open = (localEpoch: number | null) => {
+    const doc = new Y.Doc();
+    const confirmed = new Y.Doc();
+    const provider = new CollabProvider(doc, {
+      request: { key: "note:n1" }, localEpoch, confirmed,
+      fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u", room: { epoch: 2, state } }),
+      WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+      location: { protocol: "https:", host: "portal.test" },
+    });
+    t.after(() => provider.destroy());
+    return { doc, confirmed, provider };
+  };
+  ScriptedSocket.last = null;
+  const first = open(null);
+  const socket = await (async () => { for (let i = 0; i < 60 && !ScriptedSocket.last; i += 1) await tick(); return ScriptedSocket.last!; })();
+  assert.equal(first.doc.getText("t").toString(), "room", "hello 전에 내용이 있다");
+  assert.equal(first.provider.hasUnsentChanges(), false, "서버에서 받은 내용은 미전송이 아니다");
+  first.doc.getText("t").insert(4, " + 먼저 쓴 글");
+  assert.equal(first.provider.hasUnsentChanges(), true);
+  assert.equal(first.confirmed.getText("t").toString(), "room");
+  ScriptedSocket.last = null;
+  socket.deliver(control({ t: "hello", epoch: 2, mode: "write" }));
+  const step1 = encoding.createEncoder();
+  encoding.writeVarUint(step1, COLLAB_MESSAGE_SYNC);
+  syncProtocol.writeSyncStep1(step1, roomDoc);
+  socket.deliver(encoding.toUint8Array(step1));
+  // 보낸 step2를 room에 적용하면 먼저 쓴 글이 한 번만 더해진다.
+  for (const bytes of socket.sent.filter((value) => value[0] === COLLAB_MESSAGE_SYNC && value[1] === syncProtocol.messageYjsSyncStep2)) {
+    const decoder = decoding.createDecoder(bytes);
+    decoding.readVarUint(decoder);
+    syncProtocol.readSyncMessage(decoder, encoding.createEncoder(), roomDoc, null);
+  }
+  assert.equal(roomDoc.getText("t").toString(), "room + 먼저 쓴 글");
+
+  const known = open(1);
+  for (let i = 0; i < 60 && !ScriptedSocket.last; i += 1) await tick();
+  assert.equal(known.doc.getText("t").toString(), "", "세대 기록이 있으면 복원 처리를 건너뛰지 않게 동기화에 맡긴다");
+});
+
+test("휴지통 문서를 다시 묻다가 서버 오류가 나도 잠긴 상태를 유지한다", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const replies = [410, 503];
+  const seen: string[] = [];
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: 0, idlePause: false,
+    fetchImpl: async () => new Response("{}", { status: replies.shift() ?? 503 }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  provider.on("status", (status) => seen.push(status));
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); await new Promise((resolve) => setImmediate(resolve)); };
+  await settle();
+  assert.equal(provider.status, "trashed");
+  t.mock.timers.tick(5_000);
+  await settle();
+  assert.equal(replies.length, 0, "다시 물었다");
+  assert.equal(provider.status, "trashed");
+  assert.deepEqual(seen, ["trashed"]);
+});
+
+test("hello 뒤 첫 room 상태가 오지 않으면 소켓을 버리고 다시 붙는다", async (t) => {
+  ScriptedSocket.last = null;
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: null, shouldHold: () => true, watchdog: { helloMs: 60 },
+    fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u" }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  const socket = await connected(provider, 0);
+  assert.equal(provider.isStaging, true);
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.equal(socket.readyState, 3);
+  assert.equal(provider.status, "offline", "다시 붙기를 기다린다");
+});
+
+test("제자리 합치기를 기다리는 사이 복원되면 다시 붙어, 원래 입력 그대로 복원 처리로 넘긴다", async (t) => {
+  ScriptedSocket.last = null;
+  let hides = true;
+  const events: string[] = [];
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: 1, confirmed: new Y.Doc(), hidesLocalInput: () => hides,
+    fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u" }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  provider.on("restoring", (lifecycle, kind) => events.push(`restoring:${lifecycle}:${kind}`));
+  provider.on("hold", () => events.push("hold"));
+  (await connected(provider, 1)).deliver(sync("step2", remoteUpdate("a")));
+  assert.equal(provider.doc.getText("t").toString(), "", "가려질 상태는 바로 합치지 않는다");
+  const held = await connected(provider, 1);
+  assert.equal(provider.isStaging, true, "다시 붙으면 합치기 전에 넘긴다");
+  hides = false;
+  held.deliver(control({ t: "restored", id: "r", lifecycle: 2, base: "" }));
+  (await connected(provider, 2)).deliver(sync("step2", remoteUpdate("b")));
+  assert.deepEqual(events, ["restoring:2:advanced"]);
 });

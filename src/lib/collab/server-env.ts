@@ -10,7 +10,9 @@ import {
   notifyCollabRoom,
   readCollabRoomContributors,
   readCollabRoomEpoch,
+  readCollabRoomState,
   setCollabRoomMeta,
+  type CollabRoomState,
 } from "./worker-route";
 import { COLLAB_EPOCH_FIELD } from "./protocol";
 import type { MergeFields } from "./client/merge";
@@ -191,6 +193,12 @@ export async function repairCollabRoomIfBehind(
   const revision = await loadRevision().catch(() => null);
   if (!revision) return;
   await applyCollabRestore(key, `repair:${lifecycle}`, lifecycle, revision);
+}
+
+/** 권한을 확인한 첫 열기에 토큰과 함께 줄 room 상태. binding이 없거나 읽지 못하면 null(연결 뒤 동기화로 받는다). */
+export async function readCollabRoomStateForOpen(key: string): Promise<CollabRoomState | null> {
+  const env = readCollabWorkerEnv();
+  return env ? readCollabRoomState(env, key) : null;
 }
 
 /** 휴지통 이동(keep: 상태 보존)·영구 삭제(keep 아님) 뒤 열린 연결을 닫는다. */

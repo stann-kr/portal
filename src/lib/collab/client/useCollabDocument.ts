@@ -69,6 +69,11 @@ export type CollabDocumentOptions = {
    * 다시 연결하면 실제 권한(토큰)을 따르고, 쓰기 권한이 없으면 기기 입력은 room에 들어가지 않는다.
    */
   offlineWritable?: boolean;
+  /**
+   * 서버가 방금 쓰기 권한을 확인하고 연 문서 화면(노트·가이드)이다. 서버와 맞춘 적 있는 기기 보관본이 있으면
+   * 토큰을 기다리지 않고 그 내용으로 바로 편집하게 한다. 토큰이 읽기·거부로 오면 그때 잠근다.
+   */
+  editLocalCopy?: boolean;
 };
 
 export type CollabSeedResult = (CollabSeedInput & { lifecycle?: number }) | null | CollabSeedStop;
@@ -90,6 +95,8 @@ export type CollabDocumentState = {
   mode: CollabMode | null;
   /** room 내용(시드 포함)이 준비됐다. 편집기를 그려도 된다. 한 번 true가 되면 이 문서 동안 false로 돌아가지 않는다. */
   ready: boolean;
+  /** 권한 응답 전이지만 기기 보관본으로 먼저 편집할 수 있다(`editLocalCopy`). */
+  localEditable: boolean;
   needsStaticFallback: boolean;
   isSaver: boolean;
   /** 커서·참여자 표시에 쓸 본인 정보(토큰 응답 기준). 편집기 CollaborationCaret에 그대로 넘긴다. */
@@ -317,6 +324,33 @@ function deleteLocalOnlyBlocks(fragment: Y.XmlFragment, roomSv: Map<number, numb
   }
 }
 
+/**
+ * room 상태를 그대로 합치면 이 기기에서 쓴 글이 가려지는지. 다른 기기가 지운 문단 안에 쓴 글은 CRDT가 문단과 함께 지운다.
+ * 확인분에 없는 이 기기 항목 중 지금은 살아 있는데 합치면 지워지는 것이 있으면 그렇다.
+ */
+function mergeHidesLocalInput(doc: Y.Doc, confirmed: Y.Doc, roomState: Uint8Array): boolean {
+  const known = Y.decodeStateVector(Y.encodeStateVector(confirmed));
+  if (![...Y.decodeStateVector(Y.encodeStateVector(doc))].some(([client, clock]) => clock > (known.get(client) ?? 0))) return false;
+  const merged = new Y.Doc({ gc: false });
+  try {
+    Y.applyUpdate(merged, Y.encodeStateAsUpdate(doc));
+    Y.applyUpdate(merged, roomState);
+    const deleted = Y.createDeleteSetFromStructStore(merged.store);
+    for (const [client, structs] of doc.store.clients) {
+      const from = known.get(client) ?? 0;
+      for (const struct of structs) {
+        if (!(struct instanceof Y.Item) || struct.deleted || struct.id.clock + struct.length <= from) continue;
+        for (let clock = Math.max(from, struct.id.clock); clock < struct.id.clock + struct.length; clock += 1) {
+          if (Y.isDeleted(deleted, Y.createID(client, clock))) return true;
+        }
+      }
+    }
+    return false;
+  } finally {
+    merged.destroy();
+  }
+}
+
 export function useCollabDocument(options: CollabDocumentOptions): CollabDocumentState {
   const { request, storageKey } = options;
   const ownerId = options.ownerId ?? null;
@@ -331,6 +365,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
     status: "connecting",
     mode: null,
     ready: false,
+    localEditable: false,
     needsStaticFallback: false,
     isSaver: false,
     user: options.user,
@@ -458,6 +493,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       if (seeded) everReady = true;
       update({
         ready: everReady,
+        localEditable: everReady && syncedRecorded && optionsRef.current.editLocalCopy === true && provider?.mode === null,
         rebasing: pendingJobs().length > 0 || Boolean(provider?.isStaging),
         needsStaticFallback: !everReady && provider?.mode === "read" && (provider.synced || provider.status === "solo" || provider.status === "offline"),
       });
@@ -658,9 +694,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         const node = schema.nodeFromJSON(merged.doc);
         // 이 기기 전용 블록을 지우면 그 안의 커서 상대 위치가 사라진다. 편집기가 (블록 순번·offset)과 스크롤을 기억했다가 되살린다.
         emitCollabRebase(doc, "before");
+        // 원격 적용과 이 기기 수정을 한 transaction에 섞으면 Yjs가 clientID를 바꿔, 저장 담당 선출이 이 탭을 찾지 못한다.
         doc.transact(() => {
           deleteLocalOnlyBlocks(doc.getXmlFragment(COLLAB_FRAGMENT), roomSv);
           Y.applyUpdate(doc, roomState);
+        }, "collab-rebase");
+        doc.transact(() => {
           updateYFragment(doc, doc.getXmlFragment(COLLAB_FRAGMENT), node, { mapping: new Map(), isOMark: new Map() });
           const meta = doc.getMap(COLLAB_META);
           for (const [name, value] of Object.entries(merged.fields)) {
@@ -694,6 +733,8 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         // 잠금을 얻은 뒤 room 상태를 다시 받는다(다른 탭이 방금 합친 내용까지).
         const fresh = (await current.fetchStagingState().catch(() => null)) ?? roomState;
         if (disposed || doc.isDestroyed || current !== provider) return;
+        // 기다리는 사이 연결이 끊겼거나 복원됐으면 다음 hello가 새 상태로 다시 처리한다.
+        if (!current.isStaging) return;
         rebaseInPlace(fresh);
         current.completeStaging();
         // ack 뒤에야 "서버와 맞췄음"을 기록한다(중간에 끝나도 다음 열기가 같은 경로를 안전하게 반복한다).
@@ -730,7 +771,11 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       }
       // 서버와 연결된 적이 없이 오프라인인 경우에만 기기 안에서 먼저 시드한다(느린 연결에서 다른 head로 시드해 본문이 겹치지 않게).
       const offlineFirst = offlineWaitElapsed && persistenceLoaded && provider.status === "offline" && !provider.everConnected && !syncedRecorded;
-      const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || offlineFirst;
+      // 새 노트: 이 기기가 만든 생성 id의 room이 비어 있다고 서버가 확인했다. 연결을 기다리지 않고 시드하고,
+      // 연결되면 오프라인 첫 열기와 같은 길(room 상태를 받아 제자리로 맞춤)로 합친다.
+      const newNoteFirst = provider.roomWasEmpty && "createNote" in parsedRequest && !provider.everConnected && !syncedRecorded;
+      const localFirst = offlineFirst || newNoteFirst;
+      const canSeedNow = (provider.status === "connected" && provider.synced) || (provider.status === "solo" && persistenceLoaded) || localFirst;
       if (!canSeedNow) return;
       seeding = true;
       update({ seedState: "loading", seedMessage: null });
@@ -756,7 +801,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
           seedCollabDoc(doc, input, optionsRef.current.extensions());
           // 오프라인 첫 열기의 시드는 서버 head에서 만든 것이므로 서버 확인분의 기준(base)으로도 둔다.
           // 다시 연결하면 이 base 위의 입력만 서버 상태에 다시 맞춘다(본문 이중 시드 방지).
-          if (offlineFirst) Y.applyUpdate(confirmed, buildCollabSeedUpdate(input, optionsRef.current.extensions()), "seed");
+          if (localFirst) Y.applyUpdate(confirmed, buildCollabSeedUpdate(input, optionsRef.current.extensions()), "seed");
         }
         seedAttempts = 0;
         update({ seedState: "idle", seedMessage: null });
@@ -794,7 +839,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       // 기기 보관본을 여는 동안 토큰을 함께 받는다(첫 연결이 두 일을 차례로 기다리지 않게).
       const getWorkDocument = optionsRef.current.getWorkDocument ? () => optionsRef.current.getWorkDocument?.() : undefined;
       const initialToken = typeof window === "undefined" || optionsRef.current.foreground === false ? null
-        : requestCollabToken({ ...parsedRequest, workDocument: getWorkDocument ? getWorkDocument() : parsedRequest.workDocument });
+        : requestCollabToken({
+          ...parsedRequest,
+          workDocument: getWorkDocument ? getWorkDocument() : parsedRequest.workDocument,
+          // 이 기기에서 처음 여는 문서면 room 상태를 토큰과 함께 받아, 연결·동기화를 기다리지 않고 편집을 시작한다.
+          ...(stored ? {} : { withState: true }),
+        });
       initialToken?.catch(() => undefined);
       if (docName && confirmedName && owner && rememberCollabDbName(owner, docName) && rememberCollabDbName(owner, confirmedName)) {
         // 연 시각을 남기고(닫을 때 모두 맞췄는지 다시 적는다), 오래 열지 않은 다른 문서의 보관본을 뒤에서 정리한다.
@@ -833,6 +883,9 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         foreground: optionsRef.current.foreground,
         // 서버와 한 번도 맞춘 적 없는 기기 상태(오프라인 첫 열기 선시드)는 room에 바로 합치지 않는다.
         shouldHold: () => !syncedRecorded && isCollabDocSeeded(doc),
+        // 연결 전이나 끊긴 사이 쓴 글이, 다른 기기가 지운 문단과 함께 가려지지 않게 한다.
+        hidesLocalInput: (update) => optionsRef.current.editLocalCopy === true && isCollabDocSeeded(confirmed) &&
+          mergeHidesLocalInput(doc, confirmed, update),
         // 등록 성공으로 문단 자체가 삭제되면 Yjs가 그 아래의 동시 입력도 숨긴다.
         // 삭제를 합치기 전에 등록본과 다른 원문만 기존 계정별 보관함에 남긴다.
         allowRemoteMerge: storageKey.startsWith("draft:") ? () => {
@@ -851,12 +904,21 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
       providerRef.current = provider;
       update({ doc, provider, status: provider.status, mode: provider.mode });
       unsubscribers.push(
+        provider.on("primed", (epoch) => {
+          syncedRecorded = true;
+          writeStoredGeneration(owner, storageKey, { gen: epoch, synced: true });
+          refreshReady();
+        }),
         provider.on("status", (status) => {
           if (status === "connected" && provider?.synced && provider.epoch !== null && !provider.isStaging) {
             if (!syncedRecorded || stored?.gen !== provider.epoch) {
               syncedRecorded = true;
               writeStoredGeneration(owner, storageKey, { gen: provider.epoch, synced: true });
             }
+          }
+          if (status === "denied" && provider?.mode === null && provider.hasUnsentChanges()) {
+            // 권한 응답 전에 먼저 쓴 글이다. 보낼 곳이 없으니 보관함에 남긴다(로그아웃 정리로 잠긴 계정이면 남기지 않는다).
+            if (saveCollabRecoveryCopy(owner, storageKey, doc, optionsRef.current.extensions, null)) update({ rebaseNotice: "kept" });
           }
           if (status === "denied" || status === "too-large") abandonJobs();
           update({ status, mode: provider?.mode ?? null, epoch: provider?.epoch ?? null });
@@ -878,6 +940,7 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
             update({ restoreChoice: null });
           }
           update({ mode });
+          refreshReady();
           publishAwareness();
           void trySeed();
         }),
