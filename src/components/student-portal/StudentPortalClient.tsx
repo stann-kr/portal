@@ -130,6 +130,18 @@ export function StudentPortalClient({
   const work = Boolean(tab) || standaloneHome;
   const tabActive = tab?.active ?? true;
   const tabVisible = tab?.visible ?? tabActive;
+  // 탭 주소에서 빠진 대상(날짜·구역을 옮김)은 처음 링크의 값으로 다시 열지 않는다.
+  const tabQuery = tab ? new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]) : null;
+  const linked = <T,>(key: string, value: T | null | undefined) => tabQuery && !tabQuery.has(key) ? null : value ?? null;
+  const tabSection = tabQuery ? resolvePortalLocation("student", { section: tabQuery.get("section") ?? undefined }).section
+    : standaloneHome ? "today" : undefined;
+  // 화면 안에서 홈이나 과제로 옮긴 동안에는 감춰 둔 캘린더의 기간도 읽지 않는다.
+  const calendarVisible = tabVisible && (tabSection === undefined || (tabSection === "workspace" &&
+    !["assignments", "curriculum"].includes(tabQuery?.get("view") ?? "")));
+  // 링크로 연 알림은 홈을 떠나면 끝난다. 돌아와도 확인을 다시 기록하거나 닫힌 카드를 다시 띄우지 않는다.
+  const [notice, setNotice] = useState({ from: openedNoticeId, id: openedNoticeId });
+  if (notice.from !== openedNoticeId) setNotice({ from: openedNoticeId, id: openedNoticeId });
+  else if (notice.id && tabSection && tabSection !== "today") setNotice({ ...notice, id: null });
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -155,7 +167,7 @@ export function StudentPortalClient({
 
   useEffect(() => {
     // 가려진 탭은 기간을 읽지 않고, 다시 보일 때 이어 읽는다.
-    if (!requested || !tabVisible) return;
+    if (!requested || !calendarVisible) return;
     let cancelled = false;
     const query = { start: requested.start.toISOString(), end: requested.end.toISOString() };
     const read = async () => {
@@ -194,7 +206,7 @@ export function StudentPortalClient({
         : { range: requested, items: [], internal: false, external: false, failed: true });
     });
     return () => { cancelled = true; };
-  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision, tabVisible]);
+  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision, calendarVisible]);
 
   const items = useMemo(() => {
     let list = upsertUnifiedItems(initialUnifiedItems, externalItems);
@@ -307,12 +319,6 @@ export function StudentPortalClient({
     document.title = `${resolveMobileTopBar("student", { pathname, searchParams: new URLSearchParams(search) }).title} | Portal - Stann`;
   }, [pathname, search, tab]);
 
-  // 탭 주소에서 빠진 대상(날짜·구역을 옮김)은 처음 링크의 값으로 다시 열지 않는다.
-  const tabQuery = tab ? new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]) : null;
-  const linked = <T,>(key: string, value: T | null | undefined) => tabQuery && !tabQuery.has(key) ? null : value ?? null;
-  const tabSection = tabQuery ? resolvePortalLocation("student", { section: tabQuery.get("section") ?? undefined }).section
-    : standaloneHome ? "today" : undefined;
-
   return (
     <PortalShell
       items={SECTIONS}
@@ -335,7 +341,7 @@ export function StudentPortalClient({
               pushOwnerId={studentId}
               lessonGroup={lessonGroup}
               pushNotices={pushNotices}
-              openedNoticeId={openedNoticeId}
+              openedNoticeId={notice.id}
               mentions={mentions}
               arrivals={homeArrivals}
             />
