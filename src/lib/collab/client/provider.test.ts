@@ -439,3 +439,26 @@ test("hello 뒤 첫 room 상태가 오지 않으면 소켓을 버리고 다시 �
   assert.equal(socket.readyState, 3);
   assert.equal(provider.status, "offline", "다시 붙기를 기다린다");
 });
+
+test("제자리 합치기를 기다리는 사이 복원되면 다시 붙어, 원래 입력 그대로 복원 처리로 넘긴다", async (t) => {
+  ScriptedSocket.last = null;
+  let hides = true;
+  const events: string[] = [];
+  const provider = new CollabProvider(new Y.Doc(), {
+    request: { key: "note:n1" }, localEpoch: 1, confirmed: new Y.Doc(), hidesLocalInput: () => hides,
+    fetchImpl: async () => Response.json({ collab: true, key: "note:n1", mode: "write", token: "t", path: "/ws", expiresIn: 60, userId: "u", displayName: "u" }),
+    WebSocketImpl: ScriptedSocket as unknown as typeof WebSocket,
+    location: { protocol: "https:", host: "portal.test" },
+  });
+  t.after(() => provider.destroy());
+  provider.on("restoring", (lifecycle, kind) => events.push(`restoring:${lifecycle}:${kind}`));
+  provider.on("hold", () => events.push("hold"));
+  (await connected(provider, 1)).deliver(sync("step2", remoteUpdate("a")));
+  assert.equal(provider.doc.getText("t").toString(), "", "가려질 상태는 바로 합치지 않는다");
+  const held = await connected(provider, 1);
+  assert.equal(provider.isStaging, true, "다시 붙으면 합치기 전에 넘긴다");
+  hides = false;
+  held.deliver(control({ t: "restored", id: "r", lifecycle: 2, base: "" }));
+  (await connected(provider, 2)).deliver(sync("step2", remoteUpdate("b")));
+  assert.deepEqual(events, ["restoring:2:advanced"]);
+});

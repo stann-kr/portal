@@ -66,7 +66,11 @@ export type CollabProviderOptions = {
   /** room이 확인한 상태만 담는 그림자 doc. room에서 온 update와 ack된 이 기기 update만 들어간다. */
   confirmed?: Y.Doc | null;
   /** hello 때 이 기기 상태를 보내지 말아야 하는지(true면 `hold`를 알리고 동기화하지 않는다). */
-  shouldHold?: (epoch: number) => boolean;
+  shouldHold?: () => boolean;
+  /**
+   * 동기화의 첫 room 상태를 그대로 합치면 이 기기에서 쓴 글이 가려지는지. 그렇다면 합치지 않고 다시 붙어 `hold`로 넘긴다.
+   */
+  hidesLocalInput?: (update: Uint8Array) => boolean;
   /** 확인분에는 도착했지만 아직 이 기기에 합치지 않은 변경. 보관에 실패하면 원문을 유지한다. */
   allowRemoteMerge?: () => boolean;
   fetchImpl?: typeof fetch;
@@ -192,6 +196,8 @@ export class CollabProvider {
   private stagingWaiter: ((update: Uint8Array | null) => void) | null = null;
   /** room 계보가 바뀌었다(reset). 다음 hello는 제자리 rebase로 합친다. */
   private lineageChanged = false;
+  /** 그대로 합치면 이 기기 글이 가려진다. 다음 hello는 제자리 rebase로 합친다(마칠 때까지 끊겨도 유지한다). */
+  private holdNext = false;
   private readonly syncWaiters = new Set<() => void>();
   private readonly ackWaiters = new Set<() => void>();
   private socket: WebSocket | null = null;
@@ -469,16 +475,6 @@ export class CollabProvider {
     });
   }
 
-  /** room 계보가 바뀌어(reset) 받은 staging인지. */
-  get lineageReset(): boolean {
-    return this.lineageChanged || (this.staging !== null && this.knownEpoch !== null && this.staging.epoch < this.knownEpoch);
-  }
-
-  /** 이 doc이 지금 이어 갈 room 세대. */
-  get epochForResume(): number | null {
-    return this.knownEpoch;
-  }
-
   /** 지금 staging 중인지(제자리 rebase를 기다리는 중). */
   get isStaging(): boolean {
     return this.staging !== null;
@@ -493,6 +489,7 @@ export class CollabProvider {
     if (!staging || this.destroyed) return;
     this.staging = null;
     this.lineageChanged = false;
+    this.holdNext = false;
     this.beginSync(staging.epoch);
     this.sendFullState();
   }
@@ -752,6 +749,14 @@ export class CollabProvider {
       const pending = this.pendingRestore;
       const restoring =
         pending && (pending.kind === "restored" ? carriesState : peekType === syncProtocol.messageYjsSyncStep2) ? pending : null;
+      if (peekType === syncProtocol.messageYjsSyncStep2 && !this.synced && !pending && this.mode === "write" && this.options.hidesLocalInput) {
+        if (this.options.hidesLocalInput(decoding.readVarUint8Array(decoding.clone(peek)))) {
+          this.hasPendingLocalChanges = true;
+          this.holdNext = true;
+          this.reconnect();
+          return;
+        }
+      }
       if (restoring !== null) this.emit("restoring", restoring.lifecycle, restoring.kind);
       if (carriesState && confirmed && !confirmed.isDestroyed) {
         Y.applyUpdate(confirmed, decoding.readVarUint8Array(peek), this);
@@ -819,7 +824,7 @@ export class CollabProvider {
     if (message.t === "hello") {
       this.setMode(message.mode);
       const lineageChanged = this.lineageChanged || (this.knownEpoch !== null && message.epoch < this.knownEpoch);
-      if (lineageChanged || (message.mode === "write" && this.options.shouldHold?.(message.epoch))) {
+      if (lineageChanged || (message.mode === "write" && (this.holdNext || this.options.shouldHold?.()))) {
         // 이 기기 상태를 바로 보내지 않는다. room 상태를 staging으로 받아 같은 doc에 제자리로 합친 뒤 이어서 동기화한다.
         this.staging = { epoch: message.epoch };
         const empty = new Y.Doc();
@@ -857,6 +862,13 @@ export class CollabProvider {
       return;
     }
     if (message.t === "restored") {
+      if (this.staging) {
+        // 제자리 rebase를 기다리는 사이 복원됐다. 지금 받은 기준으로 합치면 복원과 겹친 입력을 고를 수 없으므로,
+        // 다시 붙어 원래 입력 그대로 복원 처리(끊긴 사이 복원)로 넘긴다.
+        this.holdNext = false;
+        this.reconnect();
+        return;
+      }
       this.roomLifecycle = message.lifecycle;
       if (message.empty) {
         // 시드 전 room: 바뀐 내용이 없어 따를 update도 없다. 세대만 맞춘다.

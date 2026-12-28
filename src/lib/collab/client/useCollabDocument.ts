@@ -329,12 +329,13 @@ function deleteLocalOnlyBlocks(fragment: Y.XmlFragment, roomSv: Map<number, numb
  * 확인분에 없는 이 기기 항목 중 지금은 살아 있는데 합치면 지워지는 것이 있으면 그렇다.
  */
 function mergeHidesLocalInput(doc: Y.Doc, confirmed: Y.Doc, roomState: Uint8Array): boolean {
+  const known = Y.decodeStateVector(Y.encodeStateVector(confirmed));
+  if (![...Y.decodeStateVector(Y.encodeStateVector(doc))].some(([client, clock]) => clock > (known.get(client) ?? 0))) return false;
   const merged = new Y.Doc({ gc: false });
   try {
     Y.applyUpdate(merged, Y.encodeStateAsUpdate(doc));
     Y.applyUpdate(merged, roomState);
     const deleted = Y.createDeleteSetFromStructStore(merged.store);
-    const known = Y.decodeStateVector(Y.encodeStateVector(confirmed));
     for (const [client, structs] of doc.store.clients) {
       const from = known.get(client) ?? 0;
       for (const struct of structs) {
@@ -693,9 +694,12 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         const node = schema.nodeFromJSON(merged.doc);
         // 이 기기 전용 블록을 지우면 그 안의 커서 상대 위치가 사라진다. 편집기가 (블록 순번·offset)과 스크롤을 기억했다가 되살린다.
         emitCollabRebase(doc, "before");
+        // 원격 적용과 이 기기 수정을 한 transaction에 섞으면 Yjs가 clientID를 바꿔, 저장 담당 선출이 이 탭을 찾지 못한다.
         doc.transact(() => {
           deleteLocalOnlyBlocks(doc.getXmlFragment(COLLAB_FRAGMENT), roomSv);
           Y.applyUpdate(doc, roomState);
+        }, "collab-rebase");
+        doc.transact(() => {
           updateYFragment(doc, doc.getXmlFragment(COLLAB_FRAGMENT), node, { mapping: new Map(), isOMark: new Map() });
           const meta = doc.getMap(COLLAB_META);
           for (const [name, value] of Object.entries(merged.fields)) {
@@ -729,8 +733,9 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         // 잠금을 얻은 뒤 room 상태를 다시 받는다(다른 탭이 방금 합친 내용까지).
         const fresh = (await current.fetchStagingState().catch(() => null)) ?? roomState;
         if (disposed || doc.isDestroyed || current !== provider) return;
-        // 맞춘 적 있는 문서는 보통 그대로 합치면 된다. 다른 기기가 지운 문단에 쓴 글이 가려질 때만 다시 맞춰 남긴다.
-        if (!syncedRecorded || current.lineageReset || mergeHidesLocalInput(doc, confirmed, fresh)) rebaseInPlace(fresh);
+        // 기다리는 사이 연결이 끊겼거나 복원됐으면 다음 hello가 새 상태로 다시 처리한다.
+        if (!current.isStaging) return;
+        rebaseInPlace(fresh);
         current.completeStaging();
         // ack 뒤에야 "서버와 맞췄음"을 기록한다(중간에 끝나도 다음 열기가 같은 경로를 안전하게 반복한다).
         await current.awaitAcked(5000).catch(() => false);
@@ -877,11 +882,10 @@ export function useCollabDocument(options: CollabDocumentOptions): CollabDocumen
         initialToken,
         foreground: optionsRef.current.foreground,
         // 서버와 한 번도 맞춘 적 없는 기기 상태(오프라인 첫 열기 선시드)는 room에 바로 합치지 않는다.
-        // 첫 연결 전에 이미 쓴 글이 있으면 그 글이 가려지지 않는지 확인하고 합친다(끊긴 사이 복원은 복원 처리가 맡는다).
-        shouldHold: (epoch) => isCollabDocSeeded(doc) && (!syncedRecorded || (
-          optionsRef.current.editLocalCopy === true && provider?.everSynced === false && provider.hasPendingLocalChanges &&
-          isCollabDocSeeded(confirmed) && epoch === provider.epochForResume
-        )),
+        shouldHold: () => !syncedRecorded && isCollabDocSeeded(doc),
+        // 연결 전이나 끊긴 사이 쓴 글이, 다른 기기가 지운 문단과 함께 가려지지 않게 한다.
+        hidesLocalInput: (update) => optionsRef.current.editLocalCopy === true && isCollabDocSeeded(confirmed) &&
+          mergeHidesLocalInput(doc, confirmed, update),
         // 등록 성공으로 문단 자체가 삭제되면 Yjs가 그 아래의 동시 입력도 숨긴다.
         // 삭제를 합치기 전에 등록본과 다른 원문만 기존 계정별 보관함에 남긴다.
         allowRemoteMerge: storageKey.startsWith("draft:") ? () => {
