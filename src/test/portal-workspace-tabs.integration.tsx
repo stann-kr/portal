@@ -962,7 +962,8 @@ test("학생이 홈·캘린더·과제를 오가면 서버 이동 없이 보던 
     space: { studentId: actorId, label: "학생" }, source: { kind: "PORTAL" as const, entity: "CALENDAR_EVENT" as const, label: "포탈" } };
   const page = (search: string, readAt: number) => <RouteEntry key={search} route={{ kind: "page", actorId, pathname: path, search, title: "서버 제목", skeleton: "today", readAt,
     body: <StudentPortalClient initialLocation={resolvePortalLocation("student", Object.fromEntries(new URLSearchParams(search)))} announcements={[]} unifiedItems={[event]} curriculumModules={[]}
-      assignments={[]} studentId={actorId} displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={now} /> }} />;
+      assignments={[]} studentId={actorId} displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={now}
+      pushNotices={[{ id: "home-notice", body: "레슨 시간 안내", createdAt: now }]} /> }} />;
   let served = page("section=workspace", 1);
   const shell = () => <><navigationProgress.NavigationProgress /><AppSidebar role="student" displayName="학생" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
     workTabsEnabled workDocumentsEnabled workSplitEnabled>{served}</AppSidebar></>;
@@ -989,6 +990,10 @@ test("학생이 홈·캘린더·과제를 오가면 서버 이동 없이 보던 
   assert.equal(surface()?.getAttribute("aria-label"), "홈");
   assert.match(browser.document.title, /^홈/u);
   assert.ok(panel.closest("[hidden]"));
+  const notice = () => surface()?.querySelector('section[aria-label="Stann의 알림"]');
+  const confirm = notice()?.querySelector("button");
+  assert.ok(confirm);
+  await act(async () => confirm.click());
   await menu("과제");
   assert.equal(surface()?.getAttribute("aria-label"), "과제");
   assert.ok(panel.closest("[hidden]"), "과제에는 캘린더 패널이 보이지 않는다");
@@ -997,6 +1002,7 @@ test("학생이 홈·캘린더·과제를 오가면 서버 이동 없이 보던 
   assert.ok(panel.isConnected && !panel.closest("[hidden]"), "열어 둔 패널이 남는다");
   await act(async () => { browser.history.replaceState(null, "", `${path}?section=today`); }); await follow();
   assert.equal(surface()?.getAttribute("aria-label"), "홈", "뒤로 가 주소가 바뀌어도 탭이 따라간다");
+  assert.equal(notice(), null, "확인한 알림은 돌아와도 다시 나오지 않는다");
   assert.deepEqual([routerPushes.length, routerReplacements.length], [pushes, replacements]);
 
   // 옆에 연 과제는 별도 탭이고, 일반 클릭은 그 탭을 고른다.

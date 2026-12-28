@@ -9,7 +9,7 @@
 import type { StudentHomeLessonGroup } from "@/lib/lesson-group-rules";
 import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
-import { useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useContext, useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StandaloneWorkHomeContext } from "@/components/app-shell/tabs/RouteEntry";
 import { TabSection, useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import {
@@ -104,6 +104,14 @@ const SECTION_ALIASES: Readonly<Record<string, Section>> = {
 
 // ── 컴포넌트 ─────────────────────────────────────────
 
+/** 한 번 연 구역은 감춰만 둔다. 걷은 알림·언급·도착 항목이 다른 구역에 다녀와도 다시 나오지 않는다. */
+function KeptSection({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const [opened, setOpened] = useState(shown);
+  if (shown && !opened) setOpened(true);
+  if (!opened) return null;
+  return <div hidden={!shown} className={shown ? "contents" : undefined}><TabSection shown={shown}>{children}</TabSection></div>;
+}
+
 export function StudentPortalClient({
   initialLocation,
   deepLink,
@@ -138,10 +146,6 @@ export function StudentPortalClient({
   // 화면 안에서 홈이나 과제로 옮긴 동안에는 감춰 둔 캘린더의 기간도 읽지 않는다.
   const calendarVisible = tabVisible && (tabSection === undefined || (tabSection === "workspace" &&
     !["assignments", "curriculum"].includes(tabQuery?.get("view") ?? "")));
-  // 링크로 연 알림은 홈을 떠나면 끝난다. 돌아와도 확인을 다시 기록하거나 닫힌 카드를 다시 띄우지 않는다.
-  const [notice, setNotice] = useState({ from: openedNoticeId, id: openedNoticeId });
-  if (notice.from !== openedNoticeId) setNotice({ from: openedNoticeId, id: openedNoticeId });
-  else if (notice.id && tabSection && tabSection !== "today") setNotice({ ...notice, id: null });
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -331,7 +335,7 @@ export function StudentPortalClient({
     >
       {(activeSection) => (
         <>
-          {activeSection === "today" && (
+          <KeptSection shown={activeSection === "today"}>
             <TodaySection
               announcements={announcements}
               limited={calendarTruncated || externalLimited || externalFailed}
@@ -341,11 +345,11 @@ export function StudentPortalClient({
               pushOwnerId={studentId}
               lessonGroup={lessonGroup}
               pushNotices={pushNotices}
-              openedNoticeId={notice.id}
+              openedNoticeId={openedNoticeId}
               mentions={mentions}
               arrivals={homeArrivals}
             />
-          )}
+          </KeptSection>
 
           <div
             hidden={activeSection !== "workspace"}
