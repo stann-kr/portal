@@ -101,6 +101,8 @@ export type NotePanelLayout = {
   updatedLabel?: string | null;
   secondary?: boolean;
   hidden?: boolean; background?: boolean;
+  /** 같은 노트가 다른 탭에 열려 있을 때 편집기 대신 보일 저장본. */
+  savedPreview?: ReactNode;
 };
 
 /** 위쪽 막대가 받는 현재 문서 상태. `noteId`가 null이면 아직 만들지 않은 새 노트다. */
@@ -230,7 +232,8 @@ function NoteEditorResource(props: NoteEditorFormProps) {
     },
   };
   if (!budget || !roomNoteId) return <NoteEditorFormContent {...content} />;
-  return <BudgetedNoteEditor budget={budget} foreground={(tab?.visible ?? tab?.active ?? true) && !panel?.background} content={content} />;
+  return <BudgetedNoteEditor budget={budget} foreground={(tab?.visible ?? tab?.active ?? true) && !panel?.background} content={content}
+    yields={Boolean(tab && panel && !panel.secondary)} openElsewhere={Boolean(owners?.workNotes?.has(roomNoteId))} />;
 }
 
 type NoteEditorContentProps = NoteEditorFormProps & {
@@ -239,19 +242,24 @@ type NoteEditorContentProps = NoteEditorFormProps & {
   registerParkingSave?: (save: () => Promise<boolean>) => void;
 };
 
-function BudgetedNoteEditor({ budget, foreground, content }: {
+function BudgetedNoteEditor({ budget, foreground, yields, openElsewhere, content }: {
   budget: NoteMountBudget;
   foreground: boolean;
+  /** 상세 패널의 편집기다. 같은 노트의 탭이 열리면 저장을 확인한 뒤 자리를 넘긴다. */
+  yields: boolean;
+  openElsewhere: boolean;
   content: NoteEditorContentProps;
 }) {
   const id = useId();
   const admission = useSyncExternalStore(budget.subscribe, () => budget.read(id), () => "waiting");
   const resource = formatCollabDocKey({ kind: "note", id: content.roomNoteId });
-  useLayoutEffect(() => budget.register(id, resource), [budget, id, resource]);
-  useLayoutEffect(() => { budget.foreground(id, foreground); }, [budget, foreground, id]);
+  useLayoutEffect(() => budget.register(id, resource, yields), [budget, id, resource, yields]);
+  const handedOver = yields && openElsewhere && admission !== "mounted";
+  useLayoutEffect(() => { budget.foreground(id, foreground && !handedOver); }, [budget, foreground, handedOver, id]);
   const registerParkingSave = useCallback((save: () => Promise<boolean>) => budget.setSave(id, save), [budget, id]);
   if (admission === "mounted") return <NoteEditorFormContent {...content} registerParkingSave={registerParkingSave} />;
   if (!foreground) return null;
+  if (handedOver) return content.panel?.savedPreview ?? null;
   return (
     <div className="grid justify-items-start gap-2 bg-panel p-4">
       <p role="status">{admission === "blocked" ? "열어 둔 노트의 저장을 확인한 뒤 다시 열어 주세요." : "노트 편집을 준비하는 중입니다."}</p>
@@ -530,7 +538,8 @@ function NoteEditorFormContent({ note, create, actorId, action, focusBodyEnd = f
     if (!foreground) flushPending();
     provider?.setForeground(foreground);
   }, [flushPending, foreground, provider]);
-  const renameTab = tab?.rename;
+  // 상세 패널의 노트 제목은 그 패널을 연 캘린더 탭의 이름이 아니다.
+  const renameTab = panelLayout ? undefined : tab?.rename;
   useEffect(() => { if (title.trim()) renameTab?.(title); }, [renameTab, title]);
   const hasUnsavedInput = (): boolean => {
     if (!doc || doc.isDestroyed) return false;

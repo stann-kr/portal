@@ -117,6 +117,26 @@ function decodeSegment(segment: string | undefined): string | null {
   } catch { return null; }
 }
 
+/** 학생 홈·캘린더·과제는 한 화면의 구역이다. 같은 탭에서 오갈 때는 본문을 다시 만들지 않는다. */
+export function sameHome(first: string | null | undefined, second: string | null | undefined): boolean {
+  return Boolean(first?.startsWith("home:") && second?.startsWith("home:"));
+}
+
+/** 같은 본문을 둔 채 탭의 구역(주소·제목·resource)만 옮긴다. 그 구역이 이미 열려 있으면 그 탭을 고른다. */
+export function moveHomeSection<T>(state: Tabs<T>, id: TabId, target: { resource: TabKey; href: string; title: string }, historyIndex?: number): Tabs<T> {
+  const tab = state.tabs.find((item) => item.id === id);
+  if (state.active !== id || !tab || tab.resource === target.resource || !sameHome(tab.resource, target.resource)) return state;
+  const open = state.tabs.find((item) => item.resource === target.resource);
+  if (open?.entry) {
+    const visit = state.visit + 1;
+    return { active: open.id, visit, tabs: state.tabs.map((item) => item === open
+      ? { ...open, href: target.href, visited: visit, history: tabHistory(open, target.href) } : item) };
+  }
+  // 아직 불러오지 않은 같은 구역 탭은 지금 본문이 대신한다.
+  return { ...state, tabs: state.tabs.filter((item) => item !== open).map((item) => item === tab
+    ? { ...tab, ...target, history: tabHistory(tab, target.href, historyIndex) } : item) };
+}
+
 export function isWorkNote(resource: TabKey) {
   return resource.startsWith("note:") || resource.startsWith("new-note:");
 }

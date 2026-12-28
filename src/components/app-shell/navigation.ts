@@ -307,8 +307,6 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
 export function navigateWithinPage(href: string): boolean {
   const target = new URL(href, window.location.href);
   if (target.pathname !== window.location.pathname) return false;
-  // 학생 작업 탭에서는 홈·캘린더·과제가 각각 한 작업이라 링크가 서버 화면을 연다.
-  if (document.querySelector("[data-work-home-navigation]")) return false;
   guardAppNavigation(href, () => {
     if (`${target.pathname}${target.search}` !== `${window.location.pathname}${window.location.search}`) {
       window.history.pushState(window.history.state, "", `${target.pathname}${target.search}${target.hash}`);

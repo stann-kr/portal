@@ -11,7 +11,7 @@ import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
 import { useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { StandaloneWorkHomeContext } from "@/components/app-shell/tabs/RouteEntry";
-import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
+import { TabSection, useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import {
   upsertUnifiedItem,
   upsertUnifiedItems,
@@ -34,7 +34,7 @@ import type { StudentPushNotice } from "@/lib/actions/pushNotices";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
-import type { PortalLocation, PortalSection, StudentDeepLink } from "@/lib/portal-location";
+import { resolvePortalLocation, type PortalLocation, type PortalSection, type StudentDeepLink } from "@/lib/portal-location";
 
 // ── 타입 ──────────────────────────────────────────────
 
@@ -126,7 +126,7 @@ export function StudentPortalClient({
 }: StudentPortalClientProps) {
   const tab = useTabLocation();
   const standaloneHome = useContext(StandaloneWorkHomeContext);
-  // 작업 탭에서는 홈·캘린더·과제가 각각 한 화면이라, 기기에 남은 구역이나 지금 브라우저 주소를 따르지 않는다.
+  // 작업 탭에서는 기기에 남은 구역이나 지금 브라우저 주소가 아니라 이 탭의 주소가 구역을 정한다.
   const work = Boolean(tab) || standaloneHome;
   const tabActive = tab?.active ?? true;
   const tabVisible = tab?.visible ?? tabActive;
@@ -307,14 +307,17 @@ export function StudentPortalClient({
     document.title = `${resolveMobileTopBar("student", { pathname, searchParams: new URLSearchParams(search) }).title} | Portal - Stann`;
   }, [pathname, search, tab]);
 
-  // 탭 주소에서 항목이 빠졌으면(날짜를 옮김) 처음 링크의 항목을 다시 열지 않는다.
-  const linkedItemKey = tab && !new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]).has("item")
-    ? null : deepLink?.calendarItemKey ?? null;
+  // 탭 주소에서 빠진 대상(날짜·구역을 옮김)은 처음 링크의 값으로 다시 열지 않는다.
+  const tabQuery = tab ? new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]) : null;
+  const linked = <T,>(key: string, value: T | null | undefined) => tabQuery && !tabQuery.has(key) ? null : value ?? null;
+  const tabSection = tabQuery ? resolvePortalLocation("student", { section: tabQuery.get("section") ?? undefined }).section
+    : standaloneHome ? "today" : undefined;
 
   return (
     <PortalShell
       items={SECTIONS}
       initialItem={initialLocation?.section ?? "today"}
+      currentItem={tabSection}
       storageKey={work ? undefined : SECTION_STORAGE_KEY}
       storageAliases={SECTION_ALIASES}
       urlParamKey={work ? undefined : "section"}
@@ -338,15 +341,16 @@ export function StudentPortalClient({
             />
           )}
 
-          {work && activeSection !== "workspace" ? null : <div
+          <div
             hidden={activeSection !== "workspace"}
             className="h-full"
           >
+            <TabSection shown={activeSection === "workspace"}>
             <CalendarSection
               initialLocation={initialLocation}
-              initialOpenTaskId={deepLink?.initialOpenTaskId ?? null}
+              initialOpenTaskId={linked("task", deepLink?.initialOpenTaskId)}
               initialCalendarDate={deepLink?.calendarDate ?? null}
-              initialCalendarItemKey={linkedItemKey}
+              initialCalendarItemKey={linked("item", deepLink?.calendarItemKey)}
               unifiedItems={items}
               curriculumModules={curriculumModules}
               assignments={assignments}
@@ -366,7 +370,8 @@ export function StudentPortalClient({
               onAddItem={addItem}
               onRemoveItem={removeItem}
             />
-          </div>}
+            </TabSection>
+          </div>
         </>
       )}
     </PortalShell>
