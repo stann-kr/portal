@@ -9,9 +9,9 @@
 import type { StudentHomeLessonGroup } from "@/lib/lesson-group-rules";
 import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
-import { useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useContext, useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StandaloneWorkHomeContext } from "@/components/app-shell/tabs/RouteEntry";
-import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
+import { TabSection, useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import {
   upsertUnifiedItem,
   upsertUnifiedItems,
@@ -34,7 +34,7 @@ import type { StudentPushNotice } from "@/lib/actions/pushNotices";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
-import type { PortalLocation, PortalSection, StudentDeepLink } from "@/lib/portal-location";
+import { resolvePortalLocation, type PortalLocation, type PortalSection, type StudentDeepLink } from "@/lib/portal-location";
 
 // ── 타입 ──────────────────────────────────────────────
 
@@ -104,6 +104,14 @@ const SECTION_ALIASES: Readonly<Record<string, Section>> = {
 
 // ── 컴포넌트 ─────────────────────────────────────────
 
+/** 한 번 연 구역은 감춰만 둔다. 걷은 알림·언급·도착 항목이 다른 구역에 다녀와도 다시 나오지 않는다. */
+function KeptSection({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const [opened, setOpened] = useState(shown);
+  if (shown && !opened) setOpened(true);
+  if (!opened) return null;
+  return <div hidden={!shown} className={shown ? "contents" : undefined}><TabSection shown={shown}>{children}</TabSection></div>;
+}
+
 export function StudentPortalClient({
   initialLocation,
   deepLink,
@@ -126,10 +134,18 @@ export function StudentPortalClient({
 }: StudentPortalClientProps) {
   const tab = useTabLocation();
   const standaloneHome = useContext(StandaloneWorkHomeContext);
-  // 작업 탭에서는 홈·캘린더·과제가 각각 한 화면이라, 기기에 남은 구역이나 지금 브라우저 주소를 따르지 않는다.
+  // 작업 탭에서는 기기에 남은 구역이나 지금 브라우저 주소가 아니라 이 탭의 주소가 구역을 정한다.
   const work = Boolean(tab) || standaloneHome;
   const tabActive = tab?.active ?? true;
   const tabVisible = tab?.visible ?? tabActive;
+  // 탭 주소에서 빠진 대상(날짜·구역을 옮김)은 처음 링크의 값으로 다시 열지 않는다.
+  const tabQuery = tab ? new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]) : null;
+  const linked = <T,>(key: string, value: T | null | undefined) => tabQuery && !tabQuery.has(key) ? null : value ?? null;
+  const tabSection = tabQuery ? resolvePortalLocation("student", { section: tabQuery.get("section") ?? undefined }).section
+    : standaloneHome ? "today" : undefined;
+  // 화면 안에서 홈이나 과제로 옮긴 동안에는 감춰 둔 캘린더의 기간도 읽지 않는다.
+  const calendarVisible = tabVisible && (tabSection === undefined || (tabSection === "workspace" &&
+    !["assignments", "curriculum"].includes(tabQuery?.get("view") ?? "")));
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -155,7 +171,7 @@ export function StudentPortalClient({
 
   useEffect(() => {
     // 가려진 탭은 기간을 읽지 않고, 다시 보일 때 이어 읽는다.
-    if (!requested || !tabVisible) return;
+    if (!requested || !calendarVisible) return;
     let cancelled = false;
     const query = { start: requested.start.toISOString(), end: requested.end.toISOString() };
     const read = async () => {
@@ -194,7 +210,7 @@ export function StudentPortalClient({
         : { range: requested, items: [], internal: false, external: false, failed: true });
     });
     return () => { cancelled = true; };
-  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision, tabVisible]);
+  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision, calendarVisible]);
 
   const items = useMemo(() => {
     let list = upsertUnifiedItems(initialUnifiedItems, externalItems);
@@ -307,14 +323,11 @@ export function StudentPortalClient({
     document.title = `${resolveMobileTopBar("student", { pathname, searchParams: new URLSearchParams(search) }).title} | Portal - Stann`;
   }, [pathname, search, tab]);
 
-  // 탭 주소에서 항목이 빠졌으면(날짜를 옮김) 처음 링크의 항목을 다시 열지 않는다.
-  const linkedItemKey = tab && !new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]).has("item")
-    ? null : deepLink?.calendarItemKey ?? null;
-
   return (
     <PortalShell
       items={SECTIONS}
       initialItem={initialLocation?.section ?? "today"}
+      currentItem={tabSection}
       storageKey={work ? undefined : SECTION_STORAGE_KEY}
       storageAliases={SECTION_ALIASES}
       urlParamKey={work ? undefined : "section"}
@@ -322,7 +335,7 @@ export function StudentPortalClient({
     >
       {(activeSection) => (
         <>
-          {activeSection === "today" && (
+          <KeptSection shown={activeSection === "today"}>
             <TodaySection
               announcements={announcements}
               limited={calendarTruncated || externalLimited || externalFailed}
@@ -336,17 +349,18 @@ export function StudentPortalClient({
               mentions={mentions}
               arrivals={homeArrivals}
             />
-          )}
+          </KeptSection>
 
-          {work && activeSection !== "workspace" ? null : <div
+          <div
             hidden={activeSection !== "workspace"}
             className="h-full"
           >
+            <TabSection shown={activeSection === "workspace"}>
             <CalendarSection
               initialLocation={initialLocation}
-              initialOpenTaskId={deepLink?.initialOpenTaskId ?? null}
+              initialOpenTaskId={linked("task", deepLink?.initialOpenTaskId)}
               initialCalendarDate={deepLink?.calendarDate ?? null}
-              initialCalendarItemKey={linkedItemKey}
+              initialCalendarItemKey={linked("item", deepLink?.calendarItemKey)}
               unifiedItems={items}
               curriculumModules={curriculumModules}
               assignments={assignments}
@@ -366,7 +380,8 @@ export function StudentPortalClient({
               onAddItem={addItem}
               onRemoveItem={removeItem}
             />
-          </div>}
+            </TabSection>
+          </div>
         </>
       )}
     </PortalShell>

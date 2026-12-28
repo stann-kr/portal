@@ -23,6 +23,7 @@ import {
 } from "@/lib/digging-import";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
+import { useMarkUnsaved } from "./unsaved-mark";
 import { cn } from "@/lib/utils";
 import { readSoundCloudPlaylistSounds } from "./soundcloud-playlist-sounds";
 import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
@@ -69,6 +70,7 @@ export function PlaylistTrackImport({
 
   useBusyNavigationGuard(pending);
   useUnsavedUnloadGuard(pasteText.trim().length > 0);
+  useMarkUnsaved(pasteText.trim().length > 0);
   const updatePasteText = (value: string) => {
     setPasteText(value);
     onDirtyChange?.(value.trim().length > 0);

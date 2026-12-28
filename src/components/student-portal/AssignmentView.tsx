@@ -569,6 +569,16 @@ export function AssignmentView({
   const missing = opened && canSubmitTask(opened) && opened.submissionFormat !== "ANALYSIS" && !tasks.some((task) => task.id === opened.id) ? opened : null;
   const rows = missing ? [...tasks, missing] : tasks;
   const [highlightTaskId, setHighlightTaskId] = useState<string | null>(initialOpenTaskId);
+  // 감춰 둔 과제 보기에 새 링크가 오면 그 과제를 편다. 목록이 늦게 오면 과제를 찾았을 때 한 번만 소비한다.
+  const [openedLink, setOpenedLink] = useState(initialOpenTaskId);
+  const linkedTask = initialOpenTaskId ? tasks.find((task) => task.id === initialOpenTaskId) : null;
+  if (openedLink !== initialOpenTaskId && (linkedTask || !initialOpenTaskId)) {
+    setOpenedLink(initialOpenTaskId);
+    if (linkedTask) {
+      setOpened(linkedTask);
+      setHighlightTaskId(linkedTask.id);
+    }
+  }
 
   // 딥링크 과제: 처음 한 번 그 행으로 스크롤하고 1.5초 뒤 테두리를 지운다.
   useEffect(() => {

@@ -8,7 +8,7 @@ import { ArchivedDetailLayout, TABS } from "./ArchivedDetailLayout";
 import { notFound, redirect } from "next/navigation";
 import { Paperclip } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
-import { NameSection } from "@/components/digging/NameSection";
+import { DiggingTabs } from "@/components/digging/DiggingTabs";
 import { DiggingBoard } from "@/components/digging/DiggingBoard";
 import { DiggingFeedbackList } from "@/components/digging/DiggingFeedbackPanel";
 import { formatDugOn } from "@/lib/digging-day";
@@ -41,40 +41,44 @@ function DiggingRecords({ record, studentId }: { record: ArchivedDiggingRecord; 
   return (
     <div className="flex flex-col gap-8 pt-4">
       <DiggingFeedbackList feedbacks={record.feedbacks} />
-      {record.playlists.length > 0 ? (
-        <section aria-labelledby={playlistHeading} className="flex flex-col gap-2">
-          <h2 id={playlistHeading} className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
-          <ul className="flex flex-col">
-            {record.playlists.map((playlist) => (
-              <li key={playlist.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 even:bg-row">
-                <a
-                  href={playlist.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="self-start text-body font-medium hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {playlist.title || `${PLAYLIST_PROVIDER_LABEL[playlist.provider]} 플레이리스트`}
-                  <span aria-hidden="true"> ↗</span>
-                  <span className="sr-only">(새 창에서 열기)</span>
-                </a>
-                <span className="label-ko text-muted-foreground">
-                  <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PLAYLIST_PROVIDER_LABEL[playlist.provider]}
-                </span>
-                {playlist.note ? <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {record.names.length > 0 ? <NameSection key={studentId} initialNames={record.names} /> : null}
-      {record.columns.length > 0 && record.tracks.length > 0 ? (
-        <DiggingBoard
-          heading={<h2 className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">트랙</h2>}
-          initialColumns={record.columns.map((column) => ({ ...column, isDefault: column.isDefault ?? false, sortOrder: column.sortOrder ?? 0 }))}
-          initialTracks={record.tracks}
-          readonly
-        />
-      ) : null}
+      <DiggingTabs key={studentId} initialNames={record.names} trackCount={record.tracks.length}>
+        {record.playlists.length === 0 && (record.columns.length === 0 || record.tracks.length === 0) ? (
+          <p className="text-body text-muted-foreground">남긴 트랙 기록이 없습니다.</p>
+        ) : null}
+        {record.playlists.length > 0 ? (
+          <section aria-labelledby={playlistHeading} className="flex flex-col gap-2">
+            <h2 id={playlistHeading} className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">플레이리스트</h2>
+            <ul className="flex flex-col">
+              {record.playlists.map((playlist) => (
+                <li key={playlist.id} className="flex flex-col gap-0.5 px-3.5 py-2.5 even:bg-row">
+                  <a
+                    href={playlist.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="self-start text-body font-medium hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {playlist.title || `${PLAYLIST_PROVIDER_LABEL[playlist.provider]} 플레이리스트`}
+                    <span aria-hidden="true"> ↗</span>
+                    <span className="sr-only">(새 창에서 열기)</span>
+                  </a>
+                  <span className="label-ko text-muted-foreground">
+                    <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PLAYLIST_PROVIDER_LABEL[playlist.provider]}
+                  </span>
+                  {playlist.note ? <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {record.columns.length > 0 && record.tracks.length > 0 ? (
+          <DiggingBoard
+            heading={<h2 className="flex min-h-9 items-center bg-muted px-3.5 text-ui font-semibold text-foreground">트랙</h2>}
+            initialColumns={record.columns.map((column) => ({ ...column, isDefault: column.isDefault ?? false, sortOrder: column.sortOrder ?? 0 }))}
+            initialTracks={record.tracks}
+            readonly
+          />
+        ) : null}
+      </DiggingTabs>
     </div>
   );
 }

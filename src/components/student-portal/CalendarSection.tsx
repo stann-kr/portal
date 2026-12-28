@@ -40,7 +40,7 @@ import { buildNoteCreateHref } from "@/lib/note-create-route";
 import { buildAdminStudentDetailHref, buildStudentDiggingBoardHref } from "@/lib/student-space-routes";
 import { ALL_STUDENTS_SCOPE } from "@/lib/admin-schedule-scope";
 import { parseCalendarDateParam, type WorkspaceLocation } from "@/lib/portal-location";
-import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { TabSection, useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import {
   resolveCalendarPreset,
   resolveCalendarTab,
@@ -225,9 +225,20 @@ export function CalendarSection({
   const isCalendarFamily = CALENDAR_FAMILY_VIEWS.has(activeTab);
   // 머리의 주 버튼은 하나다: 관리자 "레슨 예약", 학생 "일정 추가"(IA-09). 노트는 칸 선택의 빠른 만들기와 셸의 "+ 만들기"가 맡는다.
   const canShowCreateMenu = workspaceRole === "admin" ? canManageLessons : isStudentWorkspace;
-  const segmentValue: SegmentValue = activeTab === "calendar"
+  // 학생 작업 탭은 캘린더와 과제를 오가도 한 번 연 화면을 감춰만 둔다. 열린 패널·고치던 일정·펼친 과제가 남는다.
+  const keepsViews = Boolean(work) && workspaceRole === "student";
+  const [visited, setVisited] = useState<{ family: CalendarTabValue | null; assignments: boolean }>({
+    family: isCalendarFamily ? activeTab : null, assignments: activeTab === "assignments",
+  });
+  if (isCalendarFamily ? visited.family !== activeTab : activeTab === "assignments" && !visited.assignments) {
+    setVisited(isCalendarFamily ? { ...visited, family: activeTab } : { ...visited, assignments: true });
+  }
+  const familyTab = isCalendarFamily ? activeTab : visited.family;
+  const showsCalendar = isCalendarFamily || (keepsViews && familyTab !== null);
+  const showsAssignments = activeTab === "assignments" || (keepsViews && visited.assignments);
+  const segmentValue: SegmentValue = familyTab === "calendar"
     ? calendarView === "timeGridWeek" && !narrow ? "week" : "month"
-    : activeTab === "daily" ? "daily" : "all";
+    : familyTab === "daily" ? "daily" : "all";
   const effectiveCalendarView: CalendarGridView = narrow ? "dayGridMonth" : calendarView;
 
   // URL이 없을 때만 기기의 직전 탭을 복원하고 history 이동을 구독한다.
@@ -243,6 +254,8 @@ export function CalendarSection({
       const fromUrl = params.get("view");
       const resolvedFromUrl = resolveCalendarTab(fromUrl, workspaceRole);
       const section = params.get("section");
+      // 홈을 보는 동안에는 감춰 둔 보기를 바꾸지 않는다.
+      if (workHref && isStudentWorkspace && section !== workspaceSection) return;
       setCalendarPreset(resolveCalendarPreset(params.get("preset")));
       setAllItemsInitialType(resolveUnifiedItemType(params.get("type")));
       if (fromUrl && resolvedFromUrl === fromUrl) {
@@ -276,7 +289,7 @@ export function CalendarSection({
     if (workHref) return;
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [calendarTabStorageKey, isActive, workHref, workspaceRole, workspaceSection]);
+  }, [calendarTabStorageKey, isActive, isStudentWorkspace, workHref, workspaceRole, workspaceSection]);
 
   // 탭 변경 시 영속화
   const handleTabChange = (value: string, grid?: "month" | "week") => {
@@ -379,11 +392,12 @@ export function CalendarSection({
   return (
     // 1280px 이상: [캘린더 flex 999 1 560px][상세 패널 flex 1 1 440px](캔버스 Calendar 보드). 패널이 열리면 캘린더 폭이
     // 줄고 UnifiedCalendar의 ResizeObserver가 달력을 다시 잰다. 그보다 좁으면 패널 자리를 쓰지 않고 모달(서랍·시트)로 연다.
-    <SlidePanelDock enabled={dockable || Boolean(work)} data-work-calendar-dock={work ? "" : undefined} className="flex min-h-full flex-col xl:flex-row xl:items-start" aria-busy={loading}>
+    <SlidePanelDock enabled={dockable || Boolean(work)} panelHidden={!isCalendarFamily} data-work-calendar-dock={work ? "" : undefined} className="flex min-h-full flex-col xl:flex-row xl:items-start" aria-busy={loading}>
       <div className="flex min-w-0 flex-col md:flex-[999_1_560px]">
         <CalendarTabs segmentValue={segmentValue} handleSegmentChange={handleSegmentChange} isCalendarFamily={isCalendarFamily}>
-          {isCalendarFamily ? (
-            <>
+          {showsCalendar ? (
+            <div hidden={!isCalendarFamily} className={isCalendarFamily ? "contents" : undefined}>
+            <TabSection shown={isCalendarFamily}>
               {/* 학생 선택과 보기의 시각·키보드 순서를 맞춘다. 좁은 관리자 본문에서는 레슨 예약을 제목 줄에 둔다. */}
               <CalendarHeader
                 workspaceRole={workspaceRole}
@@ -453,7 +467,7 @@ export function CalendarSection({
                 id={calendarPanelId}
                 aria-labelledby={`${calendarPanelId}-tab-${segmentValue === "week" ? "week" : "month"}`}
                 tabIndex={0}
-                hidden={activeTab !== "calendar"}
+                hidden={familyTab !== "calendar"}
                 className="m-0 focus-visible:outline-none"
               >
                 <UnifiedCalendar
@@ -537,7 +551,8 @@ export function CalendarSection({
                   className="mx-5 mt-2 md:mx-0 md:mt-0"
                 />
               ) : null}
-            </>
+            </TabSection>
+            </div>
           ) : null}
 
           {/* 같은 워크스페이스의 커리큘럼·과제. 두 보기가 캔버스(Curriculum·Assignments)의 제목·여백·최대 폭을 직접 그린다.
@@ -545,14 +560,18 @@ export function CalendarSection({
           {workspaceRole === "student" && activeTab === "curriculum" && isCurriculumVisible() ? (
             <CurriculumView pageHeader initialModules={curriculumModules} />
           ) : null}
-          {workspaceRole === "student" && activeTab === "assignments" ? (
-            <AssignmentView
-              pageHeader
-              actorId={actorId}
-              initialAssignments={assignments}
-              initialTasks={assignmentTasks}
-              initialOpenTaskId={initialOpenTaskId}
-            />
+          {workspaceRole === "student" && showsAssignments ? (
+            <div hidden={activeTab !== "assignments"} className={activeTab === "assignments" ? "contents" : undefined}>
+              <TabSection shown={activeTab === "assignments"}>
+                <AssignmentView
+                  pageHeader
+                  actorId={actorId}
+                  initialAssignments={assignments}
+                  initialTasks={assignmentTasks}
+                  initialOpenTaskId={initialOpenTaskId}
+                />
+              </TabSection>
+            </div>
           ) : null}
         </CalendarTabs>
 

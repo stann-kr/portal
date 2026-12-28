@@ -241,10 +241,10 @@ for (const terminal of ["404", "error", "return"] as const) {
       return <><h1>{pathname === note ? "원본 노트" : "가이드"}</h1><input aria-label="원본 입력" />
         {pathname === note ? <button onClick={() => controls?.openWorkBeside?.(guide, tabId)}>가이드 옆에 열기</button> : null}</>;
     }
-    const screen = (pathname: string, readAt: number) => {
+    const screen = (pathname: string, readAt: number, revoked = false) => {
       browser.history.replaceState(null, "", pathname);
       return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workSplitEnabled workDocumentsEnabled workMemosEnabled adminWorkspaceEnabled actorId={actorId} pathname={pathname}>
-        {pathname === missing ? <>{terminal === "404" ? <WorkRouteUnavailable /> : <WorkRouteError />}<h1>화면 없음</h1></> :
+        {pathname === missing || revoked ? <>{terminal === "404" ? <WorkRouteUnavailable /> : <WorkRouteError />}<h1>화면 없음</h1></> :
           <RouteEntry route={{ kind: "page", actorId, pathname, title: pathname === note ? "원본 노트" : "가이드", skeleton: "post", readAt, body: <Body pathname={pathname} /> }} />}
       </PaneHost></>;
     };
@@ -266,6 +266,12 @@ for (const terminal of ["404", "error", "return"] as const) {
     assert.equal(input.value, "복귀 후 미전송 입력");
     assert.equal(input.closest("[hidden]"), null);
     assert.equal(saves, 0);
+    if (terminal !== "404") return;
+    // 보던 가이드 장이 회수돼 그 주소가 404면, 노트로 돌아와도 옆 칸에 본문이 남지 않는다.
+    await act(async () => root.render(screen(guide, 5, true))); await settle();
+    await act(async () => root.render(screen(note, 6))); await settle();
+    assert.equal([...browser.document.querySelectorAll(".work-tab-screen h1")].some((node) => node.textContent === "가이드"), false);
+    assert.ok(browser.document.querySelector('.work-tab-screen:not([hidden])[aria-label="접근할 수 없는 작업"]'));
   });
 }
 
@@ -806,4 +812,11 @@ test("학생도 메뉴 옆 키와 ‘나란히 보기’로 탭 없는 홈에서
   assert.equal(browser.document.querySelector("[data-work-surface], [data-work-launch-row], [data-work-home-navigation], .work-bar"), null);
   assert.equal(browser.document.querySelector("h1")?.textContent, "홈");
   await act(async () => off.unmount());
+
+  // 관리자 화면 작업을 끄면 작업으로 열 수 없는 메뉴에는 키를 두지 않는다.
+  browser.history.replaceState(null, "", "/dashboard/guide");
+  await render(context, <AppSidebar role="admin" displayName="Stann" ownerId="partial-admin" canDeleteAccount={false} pendingPage={null}
+    workTabsEnabled workDocumentsEnabled workSplitEnabled workMemosEnabled={false} adminWorkspaceEnabled={false}><h1>가이드</h1></AppSidebar>);
+  const keys = [...browser.document.querySelectorAll('aside nav [aria-label$="열기"]')].map((node) => node.getAttribute("aria-label")?.split(" 옆에")[0]);
+  assert.deepEqual(keys, ["1:1 질문", "커뮤니티"]);
 });

@@ -24,6 +24,7 @@ import { warmLinks } from "./IntentPrefetch";
 import type { WorkMenuActions } from "./tabs/WorkTabBar";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
+import { workResource, type WorkFlags } from "./tabs/tab-state";
 import { useOptionalPanelPreferences } from "./PanelPreferencesProvider";
 import { RailTooltip } from "./RailTooltip";
 import { writePanelPreference } from "./panel-preferences";
@@ -158,6 +159,7 @@ function SidebarNav({
   pending,
   adminWorkspaceEnabled = false,
   workTabsEnabled = false,
+  workFlags,
   workMenu,
   role,
   variant,
@@ -169,6 +171,7 @@ function SidebarNav({
   id?: string;
   adminWorkspaceEnabled?: boolean;
   workTabsEnabled?: boolean;
+  workFlags?: WorkFlags;
   workMenu?: WorkMenuActions | null;
   role: AppRole;
   pending?: boolean;
@@ -194,7 +197,6 @@ function SidebarNav({
       id={id}
       data-warm-links=""
       data-work-admin-navigation={adminWorkspaceEnabled ? "" : undefined}
-      data-work-home-navigation={role === "student" && workTabsEnabled ? "" : undefined}
       aria-label="주요 메뉴"
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain touch:gap-2",
@@ -219,7 +221,8 @@ function SidebarNav({
         }
         const tooltipLabel = itemId === WORK_BADGE_NAV_ID && workBadge ? `${label} · ${workBadge.text}` : label;
         // 레일에는 자리가 없고, 지금 보는 메뉴를 그 옆에 또 열 일은 없다.
-        const launchable = workTabsEnabled && !isRail && !active;
+        // 스위치에 따라 작업으로 열 수 없는 메뉴에도 두지 않는다.
+        const launchable = workTabsEnabled && !isRail && !active && (!workFlags || workResource(href, workFlags) !== null);
         const link = (
           <RailTooltip
             key={itemId}
@@ -468,6 +471,7 @@ export function AppSidebar({
   const search = useSearchParams()?.toString() ?? "";
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
+  const workFlags: WorkFlags = { role, documents: workDocumentsEnabled, memos: workMemosEnabled, admin: adminWorkspaceEnabled };
   const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
   const toggleNavRail = useCallback(() => {
     if (panelPreferences) {
@@ -499,6 +503,7 @@ export function AppSidebar({
         role={role}
         adminWorkspaceEnabled={adminWorkspaceEnabled}
         workTabsEnabled={workTabsEnabled}
+        workFlags={workFlags}
         workMenu={workMenu}
         guideHidden={guideHidden}
         workCount={workCount}
@@ -542,7 +547,7 @@ export function AppSidebar({
                 <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workMenu={workMenu} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
+            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
             <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" workMenu={workMenu} />
           </Dialog.Content>
         </Dialog.Portal>
@@ -577,10 +582,11 @@ export function AppSidebar({
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEnabled = false, workMenu, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
+export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEnabled = false, workFlags, workMenu, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
   role: AppRole;
   adminWorkspaceEnabled?: boolean;
   workTabsEnabled?: boolean;
+  workFlags?: WorkFlags;
   workMenu?: WorkMenuActions | null;
   guideHidden?: boolean;
   workCount?: number | null;
@@ -624,7 +630,7 @@ export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEn
       <div className={cn("flex shrink-0 flex-col", collapsed ? "items-center" : "-mb-3")}>
         {create ?? <CreateMenuPlaceholder variant="sidebar" collapsed={collapsed} />}
       </div>
-      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workMenu={workMenu} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );

@@ -43,6 +43,8 @@ const releaseReadOnly = async () => true;
 export function useLiveCollabNote(
   note: LiveNoteSource,
   onChanged?: (current: { title: string; contentHtml: string; noteDate: string }) => void,
+  /** 상세 패널이면 감춰질 때 문서 자리를 먼저 내놓는다. */
+  panel = false,
 ): LiveCollabNote {
   const key = formatCollabDocKey({ kind: "note", id: note.id });
   const extensionsRef = useRef<ReturnType<typeof createFullEditorExtensions> | null>(null);
@@ -53,7 +55,7 @@ export function useLiveCollabNote(
   // 작업 탭에서는 편집기와 같은 실시간 문서 예산을 쓴다. 자리를 내준 탭은 마지막으로 본 내용을 정적으로 보인다.
   const tab = useTabLocation();
   const foreground = tab?.visible ?? tab?.active ?? true;
-  const { admission } = useWorkDraftBudget(tab ? key : null, foreground, releaseReadOnly);
+  const { admission } = useWorkDraftBudget(tab ? key : null, foreground, releaseReadOnly, panel);
   const admitted = admission === "mounted";
   const request = useMemo(() => admitted ? { key } : null, [admitted, key]);
   const collab = useCollabDocument({

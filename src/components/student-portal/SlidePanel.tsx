@@ -35,11 +35,14 @@ const SlidePanelDockContext = createContext<{ host: HTMLElement | null; enabled:
  */
 export function SlidePanelDock({
   enabled = true,
+  panelHidden = false,
   className,
   children,
   ...props
 }: {
   enabled?: boolean;
+  /** 연 패널과 그 안의 입력을 둔 채 자리만 감춘다(같은 화면의 다른 보기로 옮긴 동안). */
+  panelHidden?: boolean;
   className?: string;
   children: ReactNode;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "className" | "children">) {
@@ -48,7 +51,7 @@ export function SlidePanelDock({
     <SlidePanelDockContext.Provider value={useMemo(() => ({ host, enabled }), [host, enabled])}>
       <div className={className} {...props}>
         {children}
-        <div ref={setHost} className="contents" data-slide-panel-dock="" />
+        <div ref={setHost} hidden={panelHidden} className={panelHidden ? undefined : "contents"} data-slide-panel-dock="" />
       </div>
     </SlidePanelDockContext.Provider>
   );

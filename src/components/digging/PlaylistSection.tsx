@@ -42,6 +42,7 @@ import { toKstDateInputValue } from "@/lib/date-input";
 import { formatDugOn } from "@/lib/digging-day";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
+import { useMarkUnsaved } from "./unsaved-mark";
 import { cn } from "@/lib/utils";
 
 const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
@@ -408,6 +409,7 @@ function PlaylistCreateForm({
   const dirty = url !== "" || title !== "" || note !== "" || dugOn !== today;
   useBusyNavigationGuard(isPending);
   useUnsavedUnloadGuard(dirty && !isPending);
+  useMarkUnsaved(dirty);
 
   useEffect(() => { urlRef.current?.focus(); }, []);
 
@@ -565,6 +567,7 @@ function PlaylistEditForm({
   const dirty = url !== playlist.url || title !== initialTitle || note !== initialNote || dugOn !== playlist.dugOn;
   useBusyNavigationGuard(isPending);
   useUnsavedUnloadGuard(dirty && !isPending);
+  useMarkUnsaved(dirty);
 
   useEffect(() => { urlRef.current?.focus(); }, []);
 

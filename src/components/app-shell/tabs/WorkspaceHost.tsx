@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { pushInApp, replaceInApp } from "../NavigationProgress";
 import { PaneGuards } from "../panes/pane-guards";
 import { PaneDivider } from "../panes/PaneDivider";
@@ -13,7 +14,7 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { deleteNoteReferenceSearch, noteReferenceSearch } from "@/lib/work-note-links";
 import { RouteEntryContext, StandaloneWorkHomeContext, WorkRouteErrorContext, WorkRouteUnavailableContext, type WorkRoute } from "./RouteEntry";
 import { TabLocationContext, useWorkRefresh } from "./tab-location";
-import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameWorkPath, tabHistory, tabTraversalIndex, WORK_HOME, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
+import { GUIDE_ROOT, isWorkNote, mostRecentTab, moveHomeSection, moveTab, OPEN_TAB_LIMIT, pinTab, registerTab, removeTab, replaceWorkPane, RETAINED_TAB_LIMIT, sameHome, sameWorkPath, tabHistory, tabTraversalIndex, WORK_HOME, workDropLayout, workDropReason, workResource, type WorkDropDestination, type TabId, type Tabs, type WorkPair, type WorkTab } from "./tab-state";
 import type { AppRole } from "../navigation";
 import { WorkTabBar, type WorkMenuActions } from "./WorkTabBar";
 import { convertLegacyMemoSession, describeWorkSession, loadWorkSession, mergeWorkSession, reloadNavigation, resumeEnabled, saveWorkSession, setResumeEnabled, type WorkSession } from "./tab-session";
@@ -60,6 +61,18 @@ type NavigationIntent =
   | { kind: "restore"; id: TabId; resource: WorkTab<WorkRoute>["resource"]; from: string }
   | { kind: "beside"; id: TabId; href: string };
 
+/** 화면 안 전환은 주소가 먼저 바뀐다. 탭이 따라오는 렌더 사이에도 홈 본문을 숨기지 않는다. */
+function shownTab(tabs: Tabs<WorkRoute>["tabs"], id: TabId, resource: WorkTab<WorkRoute>["resource"] | null) {
+  return tabs.find((tab) => tab.id === id && (tab.resource === resource ||
+    sameHome(tab.resource, resource) && !tabs.some((item) => item.resource === resource)));
+}
+
+/** 홈 탭은 같은 ID로 구역을 옮기므로, 다른 구역을 보는 탭의 ID를 다시 쓰지 않는다. */
+function knownId(identities: ReadonlyMap<string, TabId>, resource: string, tabs: Tabs<WorkRoute>["tabs"]) {
+  const id = identities.get(resource);
+  return id && !tabs.some((tab) => tab.id === id && tab.resource !== resource) ? id : undefined;
+}
+
 const WORK_HISTORY_STATE = "portalWorkHistory";
 type BrowserWorkHistory = { actorId: string | undefined; id: TabId; href: string; index: number };
 
@@ -91,6 +104,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
   canPark: (tab: WorkTab<WorkRoute>) => boolean;
   ownsReference: (tab?: WorkTab<WorkRoute>) => boolean;
 }) {
+  const { refresh } = useRouter();
   const [state, setState] = useState<Tabs<WorkRoute>>({ tabs: [], active: null, visit: 0 });
   const [pair, setPair] = useState<WorkPair | null>(null);
   const [preferredRatio, setPreferredRatio] = useState(50);
@@ -168,9 +182,30 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
   }, [beginNavigation]);
   const closingPath = useRef<string | null>(null);
   const surfaceId = useId();
-  const active = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id && tab.resource === routeResource) : undefined;
+  const active = useMemo(() => attached && sameWorkPath(pathname, attached.pathname) ? shownTab(state.tabs, attached.id, routeResource) : undefined,
+    [attached, pathname, routeResource, state.tabs]);
 
   useLayoutEffect(() => { current.current = { state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing }; }, [state, pair, actorId, enabled, onClose, preserveRevoked, canPark, composing]);
+  useLayoutEffect(() => {
+    const attachedTab = attached && sameWorkPath(pathname, attached.pathname) ? state.tabs.find((tab) => tab.id === attached.id) : undefined;
+    if (!attached || !attachedTab?.entry || !routeResource || attachedTab.resource === routeResource || !sameHome(attachedTab.resource, routeResource) ||
+        navigationIntent.current || pendingParking.current) return;
+    const href = window.location.pathname + window.location.search + window.location.hash;
+    if (resourceAt(href) !== routeResource) return;
+    const { id } = attachedTab;
+    const navigation = historyNavigation.current;
+    historyNavigation.current = null;
+    const marker = window.history.state?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
+    const index = navigation?.id === id && navigation.href === href ? navigation.index
+      : marker?.actorId === actorId && marker?.id === id && marker.href === href ? marker.index : undefined;
+    const title = restorableWorkRoute(href, flags)?.label ?? attachedTab.title;
+    setState((previous) => moveHomeSection(previous, id, { resource: routeResource, href, title }, index));
+    const open = state.tabs.find((tab) => tab.resource === routeResource);
+    if (open?.entry) {
+      setAttached((previous) => previous?.token === attached.token ? { ...previous, id: open.id } : previous);
+      setPair((previous) => previous?.includes(id) ? replaceWorkPane(previous, id, open.id) : previous);
+    } else if (open) setPair((previous) => previous?.includes(open.id) ? null : previous);
+  }, [actorId, attached, flags, pathname, resourceAt, routeResource, state.tabs]);
   useLayoutEffect(() => {
     if (!standaloneHome || state.tabs.length === 0) return;
     const intent = navigationIntent.current;
@@ -195,7 +230,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     const items = session.tabs.flatMap(({ href, pinned }) => {
       const route = restorableWorkRoute(href, flags);
       if (!route) return [];
-      const id = identities.current.get(route.resource) ?? `work-${++serial.current}` as TabId;
+      const id = knownId(identities.current, route.resource, current.current.state.tabs) ?? `work-${++serial.current}` as TabId;
       identities.current.set(route.resource, id);
       return [{ ...route, id, pinned }];
     });
@@ -207,7 +242,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     // hydrated. Keep the authorized destination and retire the old descriptor.
     const redirected = automatic && original && actualRoute && original.resource !== actualRoute.resource ? original : null;
     const destination = redirected && actualRoute ? items.find((item) => item.resource === actualRoute.resource) ?? {
-      ...actualRoute, id: identities.current.get(actualRoute.resource) ?? `work-${++serial.current}` as TabId, pinned: redirected.pinned,
+      ...actualRoute, id: knownId(identities.current, actualRoute.resource, current.current.state.tabs) ?? `work-${++serial.current}` as TabId, pinned: redirected.pinned,
     } : null;
     if (redirected && destination) {
       identities.current.delete(redirected.resource);
@@ -309,14 +344,17 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
 
   const register = useCallback((entry: WorkRoute, token: symbol) => {
     const from = current.current;
-    const resource = resourceAt(entry.search ? `${entry.pathname}?${entry.search}` : entry.pathname);
     const url = window.location;
+    const served = resourceAt(entry.search ? `${entry.pathname}?${entry.search}` : entry.pathname);
+    // 학생 홈은 서버를 거치지 않고 구역을 바꾸므로, 앞 구역 주소로 받은 본문도 지금 주소의 구역으로 등록한다.
+    const homeAddress = sameHome(served, resourceAt(url.pathname + url.search));
+    const resource = homeAddress ? resourceAt(url.pathname + url.search) : served;
     const query = new URLSearchParams(url.search);
     query.sort();
     const referenceSearch = entry.kind === "note" ? entry.referenceSearch : undefined;
     const sourceQuery = referenceSearch ? noteReferenceSearch(query) : "";
     if (!from.enabled || from.actorId !== entry.actorId || !resource || resourceAt(url.pathname + url.search) !== resource ||
-        (entry.search !== undefined && entry.search !== query.toString()) ||
+        (!homeAddress && entry.search !== undefined && entry.search !== query.toString()) ||
         (sourceQuery && sourceQuery !== referenceSearch) ||
         !sameWorkPath(url.pathname, entry.pathname) || (closingPath.current && resourceAt(closingPath.current) === resource && sameWorkPath(closingPath.current.split("?")[0]!, entry.pathname)) ||
         (entry.kind === "note" && entry.data.note.id === secondaryId)) return () => {};
@@ -341,10 +379,13 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     // the popstate handler. Reuse the sole work only when its body can leave.
     const historical = !intent && sole?.entry && sole.id === from.state.active &&
       browserHistoryIndex(sole, requestedHref, from.actorId) !== undefined && !from.composing() && from.canPark(sole) ? sole : undefined;
-    const replacement = !existing ? replacing && (resource === replacing.resource || incoming !== replacing.from)
+    const homeTab = homeAddress && !existing && !intent
+      ? from.state.tabs.find((tab) => tab.id === from.state.active && tab.entry && sameHome(tab.resource, resource)) : undefined;
+    const replacement = homeTab ?? (!existing ? replacing && (resource === replacing.resource || incoming !== replacing.from)
       ? from.state.tabs.find((tab) => tab.id === replacing.id && tab.resource === replacing.source &&
         (tab.bodyVersion ?? 0) === replacing.bodyVersion && tab.resource !== resource)
-      : historical : undefined;
+      : historical : undefined);
+    const keepsBody = sameHome(replacement?.resource, resource);
     if (entry.kind === "page" && entry.activeStudentIds && (!enrolled.current || entry.readAt > enrolled.current.readAt)) {
       enrolled.current = { readAt: entry.readAt, ids: new Set(entry.activeStudentIds) };
     }
@@ -399,7 +440,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       setNotice(options.length ? null : CAPACITY);
       return release;
     }
-    const id: TabId = existing?.id ?? redirected?.id ?? replacement?.id ?? identities.current.get(resource) ?? `work-${++serial.current}`;
+    const id: TabId = existing?.id ?? redirected?.id ?? replacement?.id ?? knownId(identities.current, resource, from.state.tabs) ?? `work-${++serial.current}`;
     if (redirected) {
       identities.current.delete(redirected.resource);
       if (focusTarget.current === redirected.id) focusTarget.current = id;
@@ -412,10 +453,12 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     }
     if (replacement) {
       identities.current.delete(replacement.resource);
-      from.onClose(replacement);
-      removeLessonTab(replacement.id, from.state.tabs);
-      setDraftTargetMismatch((previous) => previous === replacement.id ? null : previous);
-      focusTarget.current = id;
+      if (!keepsBody) {
+        from.onClose(replacement);
+        removeLessonTab(replacement.id, from.state.tabs);
+        setDraftTargetMismatch((previous) => previous === replacement.id ? null : previous);
+        focusTarget.current = id;
+      }
     }
     identities.current.set(resource, id);
     if (obsolete) {
@@ -434,7 +477,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       href = canonical.pathname + canonical.search + canonical.hash;
       window.history.replaceState(null, "", href);
     }
-    const title = inaccessible ? UNAVAILABLE : entry.kind === "note" ? entry.data.note.title.trim() || "노트" : entry.kind === "page" ? entry.title : "가이드";
+    const title = inaccessible ? UNAVAILABLE : entry.kind === "note" ? entry.data.note.title.trim() || "노트" : entry.kind === "page" ? homeAddress && restorableWorkRoute(incomingHref, flags)?.label || entry.title : "가이드";
     const history = historyNavigation.current;
     const historicalTab = replacement ?? existing;
     const marker = window.history.state?.[WORK_HISTORY_STATE] as BrowserWorkHistory | undefined;
@@ -484,7 +527,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       }
       if (replacement) available = { ...available, tabs: available.tabs.map((tab) => tab.id === replacement.id
         ? { id, resource, href: tab.href, title, pinned: tab.pinned, visited: tab.visited, entry: null,
-          history: tab.history ?? { hrefs: [tab.href], index: 0 }, bodyVersion: (tab.bodyVersion ?? 0) + 1 } : tab) };
+          history: tab.history ?? { hrefs: [tab.href], index: 0 }, bodyVersion: (tab.bodyVersion ?? 0) + (keepsBody ? 0 : 1) } : tab) };
       const next = registerTab(available, { id, resource, href, title: keepTitle && !inaccessible && !previous?.unavailable && !previous?.restored ? previous?.title ?? title : title,
         entry: inaccessible ? null : confirmed, unavailable: inaccessible, restored: Boolean(inaccessible && (existing?.restored || redirected?.restored)),
         referenceEditor: !inaccessible && (previous?.referenceEditor || Boolean(referenceSearch)) }, historyIndex);
@@ -502,7 +545,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     requested.current = null;
     setNotice(null);
     return release;
-  }, [documentsEnabled, removeLessonTab, resourceAt, secondaryId, splitEnabled, studentAllowed]);
+  }, [documentsEnabled, flags, removeLessonTab, resourceAt, secondaryId, splitEnabled, studentAllowed]);
 
   // A close, permission change, or split change can free space while the same
   // server entry is still mounted behind the capacity message.
@@ -526,13 +569,16 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     endNavigation();
     setNotice(null);
     const resource = resourceAt(pathname + window.location.search);
-    const restored = state.tabs.find((item) => item.resource === resource && (item.restored || revoked));
+    // 열어 둔 가이드 장이 회수되면(그 주소가 404) 남은 본문을 내린다. 없는 다른 장을 누른 것이면 보던 장은 둔다.
+    const restored = state.tabs.find((item) => item.resource === resource && (item.restored || revoked ||
+      resource === "guide" && item.entry && sameWorkPath(item.entry.pathname, pathname)));
     if (restored) {
       deniedPath.current = null;
       setState((previous) => ({ ...previous, active: restored.id, tabs: previous.tabs.map((tab) => tab.id === restored.id
         ? { ...tab, entry: null, title: UNAVAILABLE, unavailable: true, parked: false } : tab) }));
       setAttached({ token: Symbol(), pathname, id: restored.id });
       setFailedPath(null);
+      if (resource === "guide") failedGuidePath.current = pathname;
       return;
     }
     if (resource === "guide") {
@@ -589,10 +635,12 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
 
   const finishDraft = useCallback((id: TabId, href: string, title: string) => {
     const from = current.current.state;
-    const draft = from.tabs.find((tab) => tab.id === id && (tab.resource === "new-post" || tab.resource === "new-question"));
+    const draft = from.tabs.find((tab) => tab.id === id);
+    const result = draft?.resource === "new-post" ? "post:" : draft?.resource === "new-question" ? "thread:"
+      : draft?.resource.startsWith("analysis:") ? "submission:" : null;
     const url = new URL(href, window.location.href);
     const resource = resourceAt(url.pathname + url.search);
-    if (!draft || !resource?.startsWith(draft.resource === "new-post" ? "post:" : "thread:") || url.origin !== window.location.origin) return;
+    if (!draft || !result || !resource?.startsWith(result) || url.origin !== window.location.origin) return;
     const existing = from.tabs.find((tab) => tab.resource === resource);
     identities.current.delete(draft.resource);
     if (!existing) identities.current.set(resource, id);
@@ -604,8 +652,14 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     });
     if (existing) setPair((previous) => previous?.includes(id)
       ? previous.includes(existing.id) ? null : replaceWorkPane(previous, id, existing.id) : previous);
+    if (existing && result === "submission:" && from.active !== id) {
+      // 고친 분석이 열려 있던 상세에 남지 않게 한다. 보는 중이면 바로, 아니면 다음에 고를 때 새로 받는다.
+      if (from.active === existing.id) refresh();
+      else if (current.current.canPark(existing)) setState((previous) => ({ ...previous, tabs: previous.tabs.map((tab) =>
+        tab.id === existing.id ? { ...tab, entry: null, parked: true } : tab) }));
+    }
     if (from.active === id && draft.entry && sameWorkPath(window.location.pathname, draft.entry.pathname)) replaceInApp(href);
-  }, [resourceAt]);
+  }, [refresh, resourceAt]);
 
   const titleChanged = useCallback((id: string, title: string) => {
     setState((previous) => {
@@ -835,7 +889,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
   };
   const prepareTraversal = (tab: WorkTab<WorkRoute>, href: string, resource: WorkTab<WorkRoute>["resource"]) => {
     const index = browserHistoryIndex(tab, href, actorId);
-    if (tab.resource !== resource) beginNavigation({ kind: "replace", id: tab.id, source: tab.resource,
+    if (tab.resource !== resource && !sameHome(tab.resource, resource)) beginNavigation({ kind: "replace", id: tab.id, source: tab.resource,
       bodyVersion: tab.bodyVersion ?? 0, resource, from: tab.href });
     if (index !== undefined) historyNavigation.current = { id: tab.id, href, index };
   };
@@ -854,7 +908,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       }
       const currentTab = current.current.state.tabs.length === 1 ? current.current.state.tabs[0] : undefined;
       if (resource && currentTab?.entry && currentTab.href !== href && currentTab.id === current.current.state.active &&
-          !composing() && current.current.canPark(currentTab)) {
+          (sameHome(currentTab.resource, resource) || !composing() && current.current.canPark(currentTab))) {
         if (navigationIntent.current?.kind !== "replace" || navigationIntent.current.resource !== resource) {
           endNavigation();
           prepareTraversal(currentTab, href, resource);
@@ -877,7 +931,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       if (resource && active && state.tabs.length === 1) {
         const href = url.pathname + url.search + url.hash;
         const run = () => { prepareTraversal(active, href, resource); replayPaneNavigation(request.run); };
-        const guarded = () => (targetChanges || active.resource !== resource) &&
+        const guarded = () => (targetChanges || active.resource !== resource && !sameHome(active.resource, resource)) &&
           deferPaneNavigation("tab", run, undefined, url.href, active.id, undefined, ownsReference(active));
         if (composing()) {
           afterComposition(() => { if (!guarded()) run(); });
@@ -889,6 +943,17 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
       }
       return Boolean(existing && targetChanges &&
         deferPaneNavigation("tab", request.run, undefined, url.href, existing.id, undefined, ownsReference(existing)));
+    }
+    if (resource && !existing && sourceTab?.entry && sameHome(sourceTab.resource, resource)) {
+      // 보는 탭이면 navigateWithinPage가 주소만 바꾸고 탭이 따라간다. 옆 칸이면 그 칸을 고르며 옮긴다.
+      if (sourceTab.id === active?.id) return false;
+      const href = url.pathname + url.search + url.hash;
+      const title = restorableWorkRoute(href, flags)?.label ?? sourceTab.title;
+      afterComposition(() => {
+        setState((previous) => ({ ...moveHomeSection({ ...previous, active: sourceTab.id }, sourceTab.id, { resource, href, title }), active: previous.active }));
+        select(sourceTab.id, href, true);
+      });
+      return true;
     }
     if (!resource) {
       if (!active || !composing()) return false;
@@ -1002,12 +1067,20 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
         visitExisting(existing, target, () => select(existing.id, target, true));
         return;
       }
+      if (sameHome(active.resource, resource)) {
+        endNavigation();
+        historyNavigation.current = { id: active.id, index, href };
+        window.history.replaceState(null, "", href);
+        return;
+      }
       navigateCurrent(active, resource, href, () => replaceInApp(href), index);
       return;
     }
     visitExisting(active, href, () => select(active.id, href, true, undefined, index));
   };
   const launchBeside = (href: string, wide: boolean, sourceId?: TabId) => {
+    // 작업이 아닌 주소는 이탈 확인을 거치는 일반 이동에 맡긴다.
+    if (!enabled || !resourceAt(href)) return;
     const existing = state.tabs.find((tab) => tab.resource === resourceAt(href));
     if (existing) {
       const target = linkedHref(existing, new URL(href, window.location.origin));

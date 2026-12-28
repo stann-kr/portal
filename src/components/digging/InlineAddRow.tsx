@@ -11,6 +11,7 @@ import { Plus, X } from "lucide-react";
 import { ButtonSpinner } from "@/components/ui/button";
 import { createDiggingTrack, fetchLinkMeta } from "@/lib/actions/digging";
 import { fillEmptyFromLinkMeta, hasTrackInput, needsLinkMeta, numberCellValue } from "./inline-add-values";
+import { useMarkUnsaved } from "./unsaved-mark";
 import { primaryLinkId } from "@/lib/digging-import";
 import { parseStoredDiggingOptions } from "@/lib/digging-contract";
 import { StarRating } from "./StarRating";
@@ -48,6 +49,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
   const linkUrl = linkColId ? String(values[linkColId] ?? "") : "";
   const [isFetching, setIsFetching] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  useMarkUnsaved(hasTrackInput(linkUrl, values));
   const [isPending, startTransition] = useTransition();
   const rowId = useId();
   const promptRef = useRef<HTMLButtonElement>(null);

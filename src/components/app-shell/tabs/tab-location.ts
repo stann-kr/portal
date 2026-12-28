@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { TabId } from "./tab-state";
 
@@ -25,6 +25,13 @@ export const TabLocationContext = createContext<{
 
 export function useTabLocation() {
   return useContext(TabLocationContext);
+}
+
+/** 한 탭 안에서 마운트한 채 감춘 구역. 감춰진 동안에는 숨은 탭과 똑같이 연결·기록·단축키를 쉰다. */
+export function TabSection({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const tab = useTabLocation();
+  const value = useMemo(() => tab && !shown ? { ...tab, active: false, visible: false } : tab, [shown, tab]);
+  return createElement(TabLocationContext.Provider, { value }, children);
 }
 
 /** 이 화면이 지금 보이는 칸인지. 작업 탭 밖에서는 늘 보인다. */

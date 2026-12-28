@@ -552,14 +552,22 @@ test("붙여 넣은 글이 있으면 가져오기 칸을 닫거나 다른 줄을
   assert.doesNotMatch(container.textContent ?? "", /작성 중인 내용이 있습니다/u);
 });
 
-test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌리고 다음 입력을 유지한다", async (context) => {
+test("레이블 탭의 즉시 추가, 실패한 행만 되돌리고 다음 입력을 유지한다", async (context) => {
   let rejectSave!: (error: Error) => void;
   const saving = new Promise((_, reject) => { rejectSave = reject; });
   let calls = 0;
   let editVersion = 0;
+  const created: { kind: string; name: string }[] = [];
   mock.module("@/lib/actions/digging-names", {
     namedExports: {
-      createDiggingName: async () => ++calls === 1 ? saving : { ok: false, error: "같은 종류에 이미 등록한 이름입니다." },
+      createDiggingName: async (_student: string, input: { kind: string; name: string }) => {
+        calls += 1;
+        if (input.name === "Saved label") {
+          created.push({ kind: input.kind, name: input.name });
+          return { ok: true, item: { ...input, id: "saved", createdAt: new Date(), updatedAt: new Date() } };
+        }
+        return calls === 1 ? saving : { ok: false, error: "같은 종류에 이미 등록한 이름입니다." };
+      },
       updateDiggingName: async (_student: string, _id: string, input: { expectedUpdatedAt: number }) => {
         editVersion = input.expectedUpdatedAt;
         return { ok: false, error: "다른 곳에서 먼저 고친 항목입니다." };
@@ -567,7 +575,7 @@ test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌�
       deleteDiggingName: assert.fail, restoreDiggingName: assert.fail,
     },
   });
-  const { NameSection } = await import("@/components/digging/NameSection");
+  const { DiggingTabs } = await import("@/components/digging/DiggingTabs");
   const at = new Date();
   const artist = {
     id: "a", kind: "artist" as const, name: "Artist", url: "https://example.com/", note: null,
@@ -578,27 +586,38 @@ test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌�
   function Harness() {
     const [names, setNames] = React.useState([artist]);
     refresh = setNames;
-    return <NameSection studentId="student-1" initialNames={names} />;
+    return <DiggingTabs studentId="student-1" initialNames={names} trackCount={0}><label htmlFor="track-draft">트랙 메모<input id="track-draft" /></label></DiggingTabs>;
   }
   const container = await render(context, <Harness />);
+  // 숨은 탭도 DOM에 남으므로, 보이는 탭 칸 안에서만 읽는다.
+  const panel = () => container.querySelector('[role="tabpanel"]:not([hidden])')!;
+  const tab = async (name: string) => {
+    const trigger = [...container.querySelectorAll('[role="tab"]')].find((element) => element.textContent?.startsWith(name));
+    assert.ok(trigger, `tab: ${name}`);
+    await act(async () => { (trigger as unknown as HTMLButtonElement).focus(); });
+    await settle();
+  };
+  await fill("트랙 메모", "적던 메모");
+  await tab("아티스트");
+  assert.equal(browser.location.search, "?dig=artist");
   assert.equal(container.querySelector("a")?.target, "_blank");
   assert.match(container.querySelector("a")?.rel ?? "", /noopener/);
-  await press("레이블 0");
-  assert.doesNotMatch(container.textContent, /Artist/);
-  await press("+ 추가");
+  await tab("레이블");
+  assert.doesNotMatch(panel().textContent ?? "", /Artist/);
+  await press("+ 레이블 추가");
   assert.equal(field("디깅한 날").value, toKstDateInputValue());
   await fill("이름", "Pending  label");
   await fill("링크", "https://example.org");
   await fill("메모", "  첫 줄\n둘째 줄  ");
   await press("추가");
   assert.match(container.textContent, /Pending label/);
-  await press("+ 추가");
+  await press("+ 레이블 추가");
   await fill("이름", "Next label");
   await act(async () => refresh([artist, { ...artist, id: "temp", name: "Incoming" }]));
   assert.match(container.textContent, /Pending label/);
-  assert.ok(findButton("전체 2"), "저장 중에는 받은 목록으로 덮지 않는다");
+  assert.match(container.textContent ?? "", /Pending label/, "저장 중에는 받은 목록으로 덮지 않는다");
   await act(async () => { rejectSave(new Error("offline")); });
-  assert.doesNotMatch(container.querySelector("ul")?.textContent ?? "", /Pending label/);
+  assert.doesNotMatch(panel().querySelector("ul")?.textContent ?? "", /Pending label/);
   assert.match(container.textContent, /‘Pending  label’.*저장하지 못했습니다/);
   assert.equal(field("이름").value, "Next label");
   await press("다시 열기");
@@ -607,12 +626,23 @@ test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌�
   await press("취소");
   assert.equal(field("링크").value, "https://example.org");
   assert.equal(field("메모").value, "  첫 줄\n둘째 줄  ");
-  assert.match(container.querySelector("form [role=alert]")?.textContent ?? "", /저장하지 못했습니다/);
+  assert.match(panel().querySelector("form [role=alert]")?.textContent ?? "", /저장하지 못했습니다/);
   await press("추가");
   assert.equal(field("이름").value, "Pending  label");
-  assert.match(container.querySelector("form [role=alert]")?.textContent ?? "", /이미 등록/);
+  assert.match(panel().querySelector("form [role=alert]")?.textContent ?? "", /이미 등록/);
   await press("취소");
-  await press("전체 2");
+  // 탭을 오가도 쓰던 입력이 남고, 추가한 것은 그 탭의 종류로 저장된다.
+  await press("+ 레이블 추가");
+  await fill("이름", "Saved label");
+  await tab("트랙");
+  assert.equal((browser.document.getElementById("track-draft") as unknown as HTMLInputElement).value, "적던 메모");
+  assert.equal(browser.location.search, "");
+  assert.ok(container.querySelector("[data-unsaved-mark]"), "숨은 탭의 입력을 표시한다");
+  await tab("레이블");
+  assert.equal(field("이름").value, "Saved label");
+  await press("추가");
+  assert.deepEqual(created, [{ kind: "label", name: "Saved label" }]);
+  await tab("아티스트");
   assert.ok(findButton("Incoming 수정"), "저장이 끝나면 기다리던 서버 목록이 반영된다");
   await press("Artist 수정");
   await fill("이름", "Edited");
@@ -626,7 +656,7 @@ test("아티스트·레이블 필터와 즉시 추가, 실패한 행만 되돌�
   assert.equal(editVersion, at.getTime());
   assert.equal(field("이름").value, "Edited");
   assert.equal(field("메모").value, "고치는 중");
-  assert.match(container.querySelector("form [role=alert]")?.textContent ?? "", /먼저 고친/);
+  assert.match(panel().querySelector("form [role=alert]")?.textContent ?? "", /먼저 고친/);
   await press("취소");
   assert.ok(findButton("Server 수정"));
 });

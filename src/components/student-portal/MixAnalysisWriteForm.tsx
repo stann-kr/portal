@@ -207,12 +207,20 @@ export function MixAnalysisWriteForm({
   const visible = useTabVisible();
   const submittedId = state.success && !isPending ? state.id : undefined;
   const movedTo = useRef<string | null>(null);
+  const finishDraft = useTabLocation()?.finishDraft;
+  const { title: taskTitle } = task;
   useEffect(() => {
-    if (!submittedId || !visible || movedTo.current === submittedId) return;
+    if (!submittedId || movedTo.current === submittedId || (!finishDraft && !visible)) return;
     movedTo.current = submittedId;
-    router.replace(`/dashboard/student/assignments/${encodeURIComponent(submittedId)}?returnTo=${encodeURIComponent(backHref)}`);
+    const href = `/dashboard/student/assignments/${encodeURIComponent(submittedId)}?returnTo=${encodeURIComponent(backHref)}`;
+    // 작업 탭은 보는 칸의 초점과 주소를 두고 이 탭만 제출 상세로 바꾼다.
+    if (finishDraft) {
+      finishDraft(href, taskTitle);
+      return;
+    }
+    router.replace(href);
     router.refresh();
-  }, [backHref, router, submittedId, visible]);
+  }, [backHref, finishDraft, router, submittedId, taskTitle, visible]);
 
   // 링크가 재생 가능한 형식일 때만 플레이어를 띄운다(입력 중 글자마다 다시 만들지 않도록 정규화한 주소로 판단).
   const media = normalizeAssignmentMediaUrl(mediaUrl);
@@ -266,7 +274,9 @@ export function MixAnalysisWriteForm({
     return () => window.removeEventListener("keydown", handle);
   }, [active, canAddNow]);
 
-  const disabled = !draft.loaded || isPending;
+  // 제출이 끝나 상세로 옮기는 사이 다시 제출하지 않는다.
+  const locked = isPending || Boolean(state.success);
+  const disabled = !draft.loaded || locked;
   const showLinkInput = !playableUrl || editingLink;
   const analysisValue = JSON.stringify(toDraft(form).analysis);
 
@@ -285,7 +295,7 @@ export function MixAnalysisWriteForm({
         // Enter가 입력 한 줄에서 폼 전체를 제출하지 않도록 한다.
         onKeyDown: keepEnterFromSubmitting,
         onSubmit: (event) => {
-          if (!draft.loaded || !draft.canSubmit || isPending) {
+          if (!draft.loaded || !draft.canSubmit || locked) {
             event.preventDefault();
             return;
           }
