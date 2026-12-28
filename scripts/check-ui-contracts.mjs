@@ -49,6 +49,10 @@ for (const file of tsxFiles) {
   if ((workTabBodies.test(path) || workRouteClients.test(path)) && /(?:from\s*|import\s*\()(["'])next\/navigation\1/u.test(text)) {
     failures.push(`${path}: work tab bodies use the tab location and active-tab refresh`);
   }
+  // 학생 시선 탭의 표시(viewAs)를 잃지 않도록 앱 안 링크는 한 wrapper만 쓴다. useLinkStatus 같은 named import는 그대로 둔다.
+  if (path !== "src/components/ui/app-link.tsx" && /^import\s+\w+[^;\n]*from\s*["']next\/link["']/mu.test(text)) {
+    failures.push(`${path}: use @/components/ui/app-link instead of next/link`);
+  }
   const auxiliaryPaneFile = /^src\/components\/(?:app-shell\/panes\/|notes\/(?:NoteReference|NotePane\.tsx)|lesson\/DateMemoPane)/u.test(path);
   if (auxiliaryPaneFile && /\b(?:AppShell|MobileTopBar)\b|<main\b/u.test(text)) {
     failures.push(`${path}: the reference pane shares the app shell, main landmark and top bar`);

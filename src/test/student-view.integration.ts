@@ -22,6 +22,7 @@ type Actions = {
   assignments: typeof import("@/lib/actions/assignments");
   digging: typeof import("@/lib/actions/digging");
   names: typeof import("@/lib/actions/digging-names");
+  playlists: typeof import("@/lib/actions/digging-playlists");
   posts: typeof import("@/lib/actions/posts");
   postReads: typeof import("@/lib/actions/postReads");
   comments: typeof import("@/lib/actions/comments");
@@ -48,6 +49,7 @@ before(async () => {
     assignments: await import("@/lib/actions/assignments"),
     digging: await import("@/lib/actions/digging"),
     names: await import("@/lib/actions/digging-names"),
+    playlists: await import("@/lib/actions/digging-playlists"),
     posts: await import("@/lib/actions/posts"),
     postReads: await import("@/lib/actions/postReads"),
     comments: await import("@/lib/actions/comments"),
@@ -197,6 +199,21 @@ test("보기 전용 요청은 화면 열기·기록·저장·직접 쓰기 모�
       await app.names.createDiggingName("student-1", { kind: "ARTIST", name: "이름" } as never),
     ];
     for (const result of refused) assert.equal((result as { error?: string }).error, STUDENT_VIEW_WRITE_MESSAGE);
+    // 디깅: 트랙·칸·기본 열·가져오기·아티스트·레이블·플레이리스트의 추가·고치기·지우기·되돌리기가 모두 막힌다.
+    const { digging, names, playlists } = app;
+    const any = {} as never;
+    const boardWrites: (() => Promise<unknown>)[] = [
+      () => digging.addDiggingColumn(any), () => digging.updateDiggingColumn("c", { name: "x" }), () => digging.moveDiggingColumn("c", "up"),
+      () => digging.deleteDiggingColumn("c"), () => digging.createDiggingTrack(any), () => digging.updateDiggingTrackValue("t", "c", any),
+      () => digging.deleteDiggingTrack("t"), () => digging.restoreDiggingTrack(any), () => digging.importDiggingTracks([]),
+      () => names.updateDiggingName("student-1", "n", any), () => names.deleteDiggingName("student-1", "n", 1), () => names.restoreDiggingName("student-1", any),
+      () => playlists.createDiggingPlaylist("student-1", any), () => playlists.updateDiggingPlaylist("student-1", "p", any),
+      () => playlists.deleteDiggingPlaylist("student-1", "p"), () => playlists.restoreDiggingPlaylist("student-1", any),
+    ];
+    for (const write of boardWrites) {
+      const outcome = await write().then((result) => (result as { error?: string }).error, (error: Error) => error.name);
+      assert.ok(outcome === STUDENT_VIEW_WRITE_MESSAGE || outcome === "StudentViewReadOnlyError", `${write}: ${outcome}`);
+    }
     // action을 거치지 않은 쓰기도 실행 직전에 막힌다.
     const database = app.client.createDb();
     const context = app.client.createDbContext();

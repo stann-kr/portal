@@ -70,6 +70,7 @@ export async function createDiggingName(studentId: string, input: DiggingNameInp
 }
 
 export async function restoreDiggingName(studentId: string, snapshot: DiggingName) {
+  if (await isReadOnlyRequest()) return { ok: false as const, error: STUDENT_VIEW_WRITE_MESSAGE };
   const userId = await owner(studentId);
   if (typeof snapshot?.id !== "string" || !/^[\w-]{1,100}$/u.test(snapshot.id) || !(snapshot.createdAt instanceof Date)) return conflict;
   return insert(userId, snapshot, snapshot);

@@ -417,7 +417,7 @@ export function PostDetailClient({
 
       {/* 댓글 입력: 좁은 화면은 화면 아래에 붙는다(게시물 영역 안에서만). */}
       {canComment && currentUserId ? (
-        <StudentViewLock key={`${currentUserId}:${postId}`}>
+        <StudentViewLock key={`${currentUserId}:${postId}`} className="max-md:mt-auto">
           <CommentForm
             ref={commentFormRef}
             postId={postId}

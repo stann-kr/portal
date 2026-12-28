@@ -171,7 +171,7 @@ export default async function NotePage({
           {groupShareLine ? <NoteGroupShareLine>{groupShareLine}</NoteGroupShareLine> : null}
           <NoteDocumentTitle>{note.title}</NoteDocumentTitle>
           <NoteProperties>
-            <NoteProperty icon={CalendarDays} label="날짜">{formatNoteLongDate(note.noteDate ?? note.createdAt, "날짜 정보 없음")}</NoteProperty>
+            <NoteProperty icon={CalendarDays} label="날짜">{note.access === "write" ? formatNoteLongDate(note.noteDate) : formatNoteLongDate(note.noteDate ?? note.createdAt, "날짜 정보 없음")}</NoteProperty>
             <NoteProperty icon={UserRound} label="작성자">{authorName}</NoteProperty>
             <NoteProperty icon={Clock3} label="수정">{updatedLabel}</NoteProperty>
           </NoteProperties>

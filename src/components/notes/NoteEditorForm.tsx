@@ -195,6 +195,7 @@ export function NoteEditorForm(props: NoteEditorFormProps) {
   if (useStudentView()) {
     return (
       <div className={props.document ? "mx-auto w-full max-w-3xl px-5 py-8" : undefined}>
+        {props.document && !props.note ? <h1 className="sr-only">새 노트</h1> : null}
         <StudentViewWriteShape title="제목" body="본문을 입력하세요" saved={props.note} />
       </div>
     );
