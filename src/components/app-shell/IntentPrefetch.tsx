@@ -10,7 +10,7 @@
  */
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { intentPrefetchHref, isDocumentHref } from "./intent-prefetch";
@@ -19,6 +19,8 @@ const HOVER_MS = 60;
 /** 스크롤을 시작한 손가락은 이 안에 pointercancel이 온다. */
 const TOUCH_MS = 30;
 const SETTLE_MS = 1_000;
+/** 화면이 열리며 보내는 요청(기록·동기화)이 받아 둔 내용을 비우는 시간. 이 안에 비워지면 한 번 더 받는다. */
+const REWARM_WINDOW_MS = 6_000;
 const WARM_DOCUMENTS = 3;
 const WARM_EVENT = "portal:warm-links";
 const MENU_LINKS = "[data-warm-links] a[href]";
@@ -40,13 +42,14 @@ function isInView(link: Element): boolean {
 export function IntentPrefetch() {
   const router = useRouter();
   const pathname = usePathname();
+  const onInvalidate = useRef<() => void>(() => {});
 
   useEffect(() => {
     let timer: number | undefined;
     let waiting: string | null = null;
     const prefetch = (href: string) => {
       if (navigator.onLine === false || savesData()) return;
-      router.prefetch(href, { kind: "full" as PrefetchKind });
+      router.prefetch(href, { kind: "full" as PrefetchKind, onInvalidate: () => onInvalidate.current() });
     };
     const cancel = () => {
       window.clearTimeout(timer);
@@ -94,15 +97,29 @@ export function IntentPrefetch() {
   }, [router]);
 
   useEffect(() => {
-    const settle = window.setTimeout(() => {
+    let timer: number;
+    let rewarmed = false;
+    const openedAt = Date.now();
+    const warm = () => {
       if (document.visibilityState === "hidden") return;
       const documents = [...document.querySelectorAll("#main-content a[href]")].filter((link) => {
         const href = intentPrefetchHref(link, window.location);
         return href !== null && isDocumentHref(href) && isInView(link);
       });
       warmLinks([...documents.slice(0, WARM_DOCUMENTS), ...[...document.querySelectorAll(MENU_LINKS)].filter(isInView)]);
-    }, SETTLE_MS);
-    return () => window.clearTimeout(settle);
+    };
+    timer = window.setTimeout(warm, SETTLE_MS);
+    // 그 뒤의 주기 새로고침까지 따라 받지는 않는다(탭 하나가 30초마다 메뉴 전체를 받게 된다).
+    onInvalidate.current = () => {
+      if (rewarmed || Date.now() - openedAt > REWARM_WINDOW_MS) return;
+      rewarmed = true;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(warm, SETTLE_MS / 2);
+    };
+    return () => {
+      window.clearTimeout(timer);
+      onInvalidate.current = () => {};
+    };
   }, [pathname]);
 
   return null;

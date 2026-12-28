@@ -690,7 +690,7 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 ## 화면 미리 받기(2026-12-29)
 
 - 배경: 운영 요청은 국내에서도 먼 접속 지점(LAX)을 거쳐 왕복이 약 0.4초다. 서버 처리는 중앙값 15ms라, 화면마다 누른 뒤 남는 왕복 한 번이 지연의 대부분이었다. Link 기본 미리 받기는 `loading.tsx`까지만 받는다.
-- `IntentPrefetch`(`src/components/app-shell/IntentPrefetch.tsx`, 루트 layout)가 `router.prefetch(href, { kind: "full" })`로 내용까지 받는다. 시점은 화면이 자리 잡은 1초 뒤(보이는 메뉴와 목록 맨 위 글 3개), 마우스가 `data-warm-links` 메뉴 영역에 들어올 때, 모바일 메뉴 서랍을 열 때, 링크 위 60ms 머묾, 터치 30ms(스크롤이면 취소), 키보드 초점이다.
+- `IntentPrefetch`(`src/components/app-shell/IntentPrefetch.tsx`, 루트 layout)가 `router.prefetch(href, { kind: "full" })`로 내용까지 받는다. 시점은 화면이 자리 잡은 1초 뒤(보이는 메뉴와 목록 맨 위 글 3개, 화면이 열리며 보낸 action이 6초 안에 캐시를 비우면 한 번 더), 마우스가 `data-warm-links` 메뉴 영역에 들어올 때, 모바일 메뉴 서랍을 열 때, 링크 위 60ms 머묾, 터치 30ms(스크롤이면 취소), 키보드 초점이다.
 - 대상은 `/dashboard`·`/community` 아래 같은 창 링크다. 학생 홈 구역 이동처럼 서버를 거치지 않는 이동과 `data-progress-skip` 링크는 뺀다. 오프라인·데이터 절약 모드에서는 받지 않는다.
 - 받은 내용의 수명은 `next.config.ts`의 `experimental.staleTimes.static = 30`(Next 최솟값)이다. 뼈대도 30초 뒤에는 다시 받는다. server action의 `revalidatePath`와 `router.refresh()`는 수명과 관계없이 캐시를 비운다. 도착 뒤 옛 내용을 갈아 끼우는 방식은 입력 form이 옛 값으로 시작할 수 있어 쓰지 않는다.
 - 따라서 page 렌더에 열람·읽음 기록처럼 "실제로 봤다"를 뜻하는 쓰기를 두지 않는다. 그런 기록은 그려진 뒤 client effect에서 남긴다(`NoteViewRecorder`).
