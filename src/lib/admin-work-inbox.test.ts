@@ -66,8 +66,8 @@ test("처리할 일은 종류 순서로 한 목록이고, 개수는 서버가 �
       { id: "done", title: "답함", status: "ANSWERED", createdAt: null, updatedAt: null, studentId: "a", studentName: "a", studentEmail: "a@x" },
     ],
     diggingDays: [
-      { studentId: "a", dugOn: "2026-12-10", trackCount: 1, playlistCount: 0 },
-      { studentId: "a", dugOn: "2026-12-03", trackCount: 2, playlistCount: 0 },
+      { studentId: "a", dugOn: "2026-12-10", trackCount: 1, playlistCount: 0, nameCount: 0 },
+      { studentId: "a", dugOn: "2026-12-03", trackCount: 2, playlistCount: 0, nameCount: 0 },
     ],
     mentions: [{ id: "m", postId: "p", commentId: null, postTitle: "글", authorName: "b", excerpt: "", createdAt: new Date() }],
   });

@@ -474,6 +474,7 @@ export function AdminWorkQueueSection({
         const parts = [
           day.trackCount > 0 ? `트랙 ${day.trackCount}개` : null,
           day.playlistCount > 0 ? `플레이리스트 ${day.playlistCount}개` : null,
+          day.nameCount > 0 ? `아티스트·레이블 ${day.nameCount}개` : null,
         ].filter(Boolean).join(" · ");
         const dayLabel = formatDugOn(day.dugOn, referenceTime);
         return (

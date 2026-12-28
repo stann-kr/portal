@@ -652,3 +652,63 @@ test("트랙 삭제 되돌리기는 학생 본인만, 같은 id·만든 시각�
   assert.equal((await db.select().from(diggingTracks))[0].userId, "student-1");
   await assert.rejects(diggingActions.restoreDiggingTrack({ ...deleted, id: "bad id/../x" }));
 });
+
+test("아티스트·레이블은 본인과 관리자만 관리하고 다른 학생의 행을 읽거나 고치거나 지울 수 없다", async (context) => {
+  await setupDatabase(context, createSession("student-1", "student"));
+  const actions = await import("@/lib/actions/digging-names");
+  const input = { kind: "artist", name: "  Kerri   Chandler ", url: "https://example.com/music" } as const;
+  const created = await actions.createDiggingName("student-1", input);
+  assert.ok(created.ok);
+  const { id, updatedAt } = created.item;
+  assert.equal(created.item.name, "Kerri Chandler");
+  assert.equal(created.item.dugOn, (await import("@/lib/date-input")).toKstDateInputValue());
+  const edit = { ...input, name: "Other", expectedUpdatedAt: updatedAt.getTime() };
+  activeSession = createSession("student-2", "student");
+  await assert.rejects(actions.getDiggingNames("student-1"));
+  await assert.rejects(actions.createDiggingName("student-1", edit));
+  await assert.rejects(actions.updateDiggingName("student-1", id, edit));
+  await assert.rejects(actions.deleteDiggingName("student-1", id, edit.expectedUpdatedAt));
+  await assert.rejects(actions.restoreDiggingName("student-1", created.item));
+  assert.deepEqual(await actions.getDiggingNames("student-2"), []);
+  assert.equal((await actions.updateDiggingName("student-2", id, edit)).ok, false);
+  assert.equal((await actions.deleteDiggingName("student-2", id, edit.expectedUpdatedAt)).ok, false);
+  assert.ok((await actions.createDiggingName("student-2", input)).ok);
+  activeSession = createSession("admin-1", "admin");
+  assert.deepEqual(await actions.getDiggingNames("student-1"), [created.item]);
+  const changed = await actions.updateDiggingName("student-1", id, edit);
+  assert.ok(changed.ok);
+  assert.equal((await actions.updateDiggingName("student-1", id, edit)).ok, false);
+  assert.equal((await actions.deleteDiggingName("student-1", id, edit.expectedUpdatedAt)).ok, false);
+  const removed = await actions.deleteDiggingName("student-1", id, changed.item.updatedAt.getTime());
+  assert.ok(removed.ok);
+  assert.ok((await actions.restoreDiggingName("student-1", removed.item)).ok);
+  assert.equal((await actions.getDiggingNames("student-1"))[0]?.name, "Other");
+});
+
+test("아티스트·레이블은 https 링크와 이름을 검증하고 종류별 중복과 학생별 합산 100개 상한을 지킨다", async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  const actions = await import("@/lib/actions/digging-names");
+  const { diggingNames } = await import("@/db/schema");
+  const input = { kind: "label", name: "Rhythm Section" } as const;
+  for (const url of ["http://example.com", "https://u:p@example.com", "https://@example.com", "https://example.com:443", "https://example.com:80"]) {
+    assert.equal((await actions.createDiggingName("student-1", { ...input, url })).ok, false);
+  }
+  assert.equal((await actions.createDiggingName("student-1", { ...input, name: " " })).ok, false);
+  assert.ok((await actions.createDiggingName("student-1", input)).ok);
+  const duplicate = await actions.createDiggingName("student-1", { ...input, name: " rhythm  SECTION " });
+  assert.ok(!duplicate.ok);
+  assert.match(duplicate.error, /이미/);
+  const artist = await actions.createDiggingName("student-1", { ...input, kind: "artist" });
+  assert.ok(artist.ok);
+  assert.equal((await actions.updateDiggingName("student-1", artist.item.id, { ...input, expectedUpdatedAt: artist.item.updatedAt.getTime() })).ok, false);
+  for (let start = 2; start < 99; start += 8) {
+    await db.insert(diggingNames).values(Array.from({ length: Math.min(8, 99 - start) }, (_, i) => {
+      const name = String(start + i);
+      return { id: name, userId: "student-1", kind: "artist" as const, name, nameKey: name };
+    }));
+  }
+  const last = await Promise.all(["a", "b"].map((name) => actions.createDiggingName("student-1", { ...input, name })));
+  assert.equal(last.filter((result) => result.ok).length, 1);
+  assert.ok(last.some((result) => !result.ok && result.error.includes("100")));
+  assert.equal((await actions.getDiggingNames("student-1")).length, 100);
+});
