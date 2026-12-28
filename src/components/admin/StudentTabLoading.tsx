@@ -1,7 +1,7 @@
 "use client";
 
 import { useTabSearchParams } from "@/components/app-shell/tabs/tab-location";
-import { PendingTracks, PlaylistLayout } from "@/components/digging/DiggingLayout";
+import { PendingDiggingTabs, PendingTracks, PlaylistLayout } from "@/components/digging/DiggingLayout";
 import { NotesDatabaseLayout } from "@/components/notes/NotesDatabase";
 import { PendingThreads } from "@/components/qna/QnaLayout";
 import { SkeletonRegion } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ export function StudentTabContentLoading({ tab, search }: { tab: StudentDetailTa
       return (
         <div className={DIGGING_TAB_BODY}>
           <PendingDiggingDay />
+          <PendingDiggingTabs />
           <PlaylistLayout headingId="pending-playlist" />
           <PendingTracks readonly />
         </div>

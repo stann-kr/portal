@@ -191,6 +191,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 | `CreationConflictActions` | 같은 생성 초안의 payload 충돌에서 기존 문서 열기와 별도 문서 분리 선택 |
 | `RichTextContent` | 저장된 rich text의 공통 typography·embed 렌더 경계 |
 | `DocumentRecordFrame` | 노트·Q&A·게시물의 변경 이력과 휴지통 6화면 공통 틀(NoteHistory·NotesTrash 보드) |
+| `DiggingTabs` | 디깅의 `트랙 \| 아티스트 \| 레이블` 하위 구역 전환. `ui/tabs` 글자 키(좁은 화면 세 칸 균등·44px, 넓은 화면 왼쪽 정렬), 이름 옆 개수, 좌우·Home·End. 숨은 탭에 저장하지 못한 입력이 있으면 네모 표시(sr-only 문구). 좁은 화면 위쪽 막대 +는 지금 탭의 추가. 상위 탭이 있는 화면에서도 같은 모양 |
 | `DiggingBoard` | 날짜별 트랙 표(넓은 화면)와 카드 목록(좁은 화면: 제목과 조작, 아티스트와 링크, 선호도와 별점, 감상평 순이며 이름표 대신 placeholder), 바뀐 칸만 저장, 한 줄 프롬프트로 여는 인라인 추가, 컬럼 관리·기간 필터, 읽기 전용 모드(관리자, 별점 `role="img"`). `heading`(화면 h1·설명), `mobileTopBar`(위쪽 막대 트랙 추가), `mobileBack`(다른 화면에서 열었을 때 뒤로) |
 | `StarRating`·`CamelotPicker` | 1–5점 radio 묶음(같은 별 다시 누르면 지움, 채운 별은 글자색 면·빈 별은 윤곽만)과 카멜롯 키 선택. 별점 `size` sm(표 칸)·md(대화상자, 좁은 화면 누르는 곳 44×44)·touch(카드 44×44), 키 선택 `variant` |
 | `VideoPlayer`·`OriginalLink` | 과제 미디어 재생(구간 이동 요청)과 원본 새 창 열기 링크 |

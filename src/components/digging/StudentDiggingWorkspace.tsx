@@ -8,7 +8,7 @@
 
 import { useCallback, useMemo, useState, type ComponentProps } from "react";
 import { DiggingBoard, type DiggingBoardTrack } from "@/components/digging/DiggingBoard";
-import { NameSection } from "@/components/digging/NameSection";
+import { DiggingTabs } from "@/components/digging/DiggingTabs";
 import { PlaylistSection } from "@/components/digging/PlaylistSection";
 import type { DiggingTrackImportBoard, ImportedDiggingTrack } from "@/components/digging/PlaylistTrackImport";
 
@@ -21,7 +21,7 @@ export function StudentDiggingWorkspace({
   board,
 }: {
   studentId: string;
-  names: ComponentProps<typeof NameSection>["initialNames"];
+  names: ComponentProps<typeof DiggingTabs>["initialNames"];
   playlists: ComponentProps<typeof PlaylistSection>["initialPlaylists"];
   board: BoardProps;
 }) {
@@ -37,10 +37,14 @@ export function StudentDiggingWorkspace({
   );
 
   return (
-    <>
-      <PlaylistSection studentId={studentId} initialPlaylists={playlists} trackImport={trackImport} />
-      <NameSection key={studentId} studentId={studentId} initialNames={names} />
-      <DiggingBoard {...board} tracksState={tracksState} />
-    </>
+    <DiggingTabs key={studentId} studentId={studentId} initialNames={names} trackCount={tracks.length}
+      topBar={board.mobileTopBar ? { back: board.mobileBack } : undefined}>
+      {(active) => (
+        <>
+          <PlaylistSection studentId={studentId} initialPlaylists={playlists} trackImport={trackImport} />
+          <DiggingBoard {...board} mobileTopBar={active && board.mobileTopBar} tracksState={tracksState} />
+        </>
+      )}
+    </DiggingTabs>
   );
 }

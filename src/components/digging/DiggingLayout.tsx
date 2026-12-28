@@ -29,6 +29,22 @@ export function PendingTracks({ readonly = false }: { readonly?: boolean }) {
   );
 }
 
+/** 탭 줄의 뼈대. 글자는 정해져 있고 개수만 기다린다. */
+export function PendingDiggingTabs() {
+  return (
+    <div aria-hidden="true" className="flex h-11 w-full gap-0.5 md:w-auto md:self-start md:fine-hover:h-8">
+      {["트랙", "아티스트", "레이블"].map((label, index) => (
+        <span key={label} className={cn(
+          "inline-flex flex-1 items-center justify-center gap-1.5 bg-muted px-3 text-md text-secondary-foreground touch:min-h-11 md:flex-none md:text-ui",
+          index === 0 && "bg-foreground font-medium text-background",
+        )}>
+          {label} <SkeletonText className="w-[1ch]" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function PlaylistImportButton({ importId, name, importing = false, onRequest }: {
   importId?: string;
   name?: string;
@@ -60,8 +76,8 @@ export function DiggingLayout({ children }: { children?: ReactNode }) {
         />
         {children ?? (
           <>
+            <PendingDiggingTabs />
             <PlaylistLayout headingId="pending-playlist" canImport />
-            <SectionHeader title="아티스트 · 레이블" count={<SkeletonText className="w-[1ch]" />} />
             <PendingTracks />
           </>
         )}

@@ -28,7 +28,7 @@ import { getCurriculumByStudent } from "@/lib/actions/curriculum";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
 import { getConnectedLessonsForStudent, getLessonsByStudent, getSubscribedLessonsForStudent } from "@/lib/actions/lessons";
 import { getOrSeedColumns, getDiggingTracks } from "@/lib/actions/digging";
-import { NameSection } from "@/components/digging/NameSection";
+import { DiggingTabs } from "@/components/digging/DiggingTabs";
 import { getDiggingNames } from "@/lib/actions/digging-names";
 import { getDiggingPlaylists } from "@/lib/actions/digging-playlists";
 import { getStudentDiggingDays } from "@/lib/actions/digging-feedback";
@@ -97,21 +97,24 @@ async function DiggingTabContent({ actorId, studentId }: { actorId: string; stud
     <div className={DIGGING_TAB_BODY}>
       {/* 날짜별 피드백을 맨 위에 둔다(관리자 디깅 화면·알림이 이 날짜 줄로 바로 온다, 캔버스 FlowGaps1123 ④). */}
       <DiggingFeedbackPanel actorId={actorId} studentId={studentId} days={days} />
-      <PlaylistSection studentId={studentId} initialPlaylists={playlists} viewer="admin" />
-      <NameSection key={studentId} studentId={studentId} initialNames={names} />
-      <DiggingBoard
-        heading={<TrackHeading />}
-        initialColumns={columns.map((c: RawColumn) => ({
-          id: c.id,
-          name: c.name,
-          columnType: c.columnType as DiggingColumnType,
-          options: c.options,
-          isDefault: c.isDefault ?? false,
-          sortOrder: c.sortOrder ?? 0,
-        }))}
-        initialTracks={tracks}
-        readonly
-      />
+      <DiggingTabs key={studentId} studentId={studentId} initialNames={names} trackCount={tracks.length}>
+        <>
+            <PlaylistSection studentId={studentId} initialPlaylists={playlists} viewer="admin" />
+            <DiggingBoard
+              heading={<TrackHeading />}
+              initialColumns={columns.map((c: RawColumn) => ({
+                id: c.id,
+                name: c.name,
+                columnType: c.columnType as DiggingColumnType,
+                options: c.options,
+                isDefault: c.isDefault ?? false,
+                sortOrder: c.sortOrder ?? 0,
+              }))}
+              initialTracks={tracks}
+              readonly
+            />
+        </>
+      </DiggingTabs>
     </div>
   );
 }
