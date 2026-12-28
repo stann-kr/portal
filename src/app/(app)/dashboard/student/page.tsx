@@ -4,6 +4,7 @@
  * 모든 조회를 한 번에 병렬로 실행한 뒤 StudentPortalClient에 props 전달.
  */
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getAnnouncementSummaries } from "@/lib/actions/posts";
 import { getMyUnreadPushNotices } from "@/lib/actions/pushNotices";
@@ -95,8 +96,10 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
     keyOf: getUnifiedItemKey,
   });
 
+  const title = resolveMobileTopBar("student", { pathname: "/dashboard/student", searchParams: new URLSearchParams(portalSearchString(params)) }).title;
+
   return (
-    <>
+    <WorkPage role={session.user.role} actorId={studentId} pathname="/dashboard/student" title={title} skeleton={initialLocation.section === "today" ? "today" : initialLocation.view === "assignments" ? "student-assignments" : "calendar"} readAt={renderedAt} params={params}>
       {/* Stann이 만든 새 노트·일정이 캘린더·목록에 새로고침 없이 나타나게 한다. 입력 중(패널 편집)에는 건너뛴다. */}
       <RouteAutoRefresh />
       {/* 최근 노트가 바뀌면(Stann의 저장·새 노트) 알림 room으로 바로 다시 받는다. */}
@@ -124,6 +127,6 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
         lessonGroup={lessonGroup}
         referenceTime={referenceTime}
       />
-    </>
+    </WorkPage>
   );
 }

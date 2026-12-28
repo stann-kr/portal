@@ -5,15 +5,16 @@ import { resolvePortalLocation } from "@/lib/portal-location";
 import { createDocumentDraftKey, serializeFormDraft } from "@/lib/form-draft";
 import {
   browser, SlidePanel, SlidePanelDock, AdminPortalClient, navigationProgress, playerStore,
-  AssignmentDetailClient, AppSidebar, routerReplacements, routerPushes, routerRefreshes, settle, render,
+  AssignmentDetailClient, AppSidebar, StudentPortalClient, routerReplacements, routerPushes, routerRefreshes, settle, render,
   button, press, fill, bindPortalMocks, portalMocks,
 } from "./portal-interaction-fixture";
-import { preserveWorkspaceLocation } from "./portal-workspace-fixture";
+import { installWorkspaceViewport, preserveWorkspaceLocation } from "./portal-workspace-fixture";
 
 let {
-  issueFeedUrl, loadAllStudentsCalendar,
+  issueFeedUrl, loadAllStudentsCalendar, saveTaskSubmission,
 } = portalMocks;
 bindPortalMocks({
+  saveTaskSubmission: { get: () => saveTaskSubmission, set: (value) => { saveTaskSubmission = value; } },
   issueFeedUrl: { get: () => issueFeedUrl, set: (value) => { issueFeedUrl = value; } },
   loadAllStudentsCalendar: { get: () => loadAllStudentsCalendar, set: (value) => { loadAllStudentsCalendar = value; } },
 });
@@ -950,4 +951,116 @@ test("두 학생의 디깅 날짜 앵커는 각 작업 칸에 속한다", async 
   await render(context, <div>{screen(false, "work-1")}{screen(true, "work-2")}</div>);
   assert.equal(browser.document.querySelectorAll('[id="digging-day-2026-12-18"]').length, 0);
   assert.equal(browser.document.querySelectorAll('[data-work-anchor="digging-day-2026-12-18"]').length, 2);
+});
+
+test("학생이 홈·캘린더·과제를 오가면 서버 이동 없이 보던 달과 열린 패널이 남고 다른 탭의 구역은 그 탭을 고른다", async (context) => {
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  preserveWorkspaceLocation(context);
+  installWorkspaceViewport(context, 1200);
+  const actorId = "home-student", path = "/dashboard/student", now = new Date();
+  const event = { id: "practice", type: "EVENT" as const, subType: "PRACTICE", title: "리듬 연습", date: now, metadata: {},
+    space: { studentId: actorId, label: "학생" }, source: { kind: "PORTAL" as const, entity: "CALENDAR_EVENT" as const, label: "포탈" } };
+  const page = (search: string, readAt: number) => <RouteEntry key={search} route={{ kind: "page", actorId, pathname: path, search, title: "서버 제목", skeleton: "today", readAt,
+    body: <StudentPortalClient initialLocation={resolvePortalLocation("student", Object.fromEntries(new URLSearchParams(search)))} announcements={[]} unifiedItems={[event]} curriculumModules={[]}
+      assignments={[]} studentId={actorId} displayName="학생" spaceLabel="학생" externalCalendarConnection={{ connected: false }} referenceTime={now} /> }} />;
+  let served = page("section=workspace", 1);
+  const shell = () => <><navigationProgress.NavigationProgress /><AppSidebar role="student" displayName="학생" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
+    workTabsEnabled workDocumentsEnabled workSplitEnabled>{served}</AppSidebar></>;
+  browser.history.replaceState(null, "", `${path}?section=workspace`);
+  const root = await render(context, shell());
+  const surface = () => browser.document.querySelector(".work-tab-screen[data-work-active]");
+  const follow = async () => { await act(async () => root.render(shell())); await settle(); };
+  const menu = async (label: string) => {
+    const link = [...browser.document.querySelectorAll('aside nav a')].find((node) => node.textContent === label);
+    assert.ok(link instanceof browser.HTMLElement);
+    await act(async () => link.click()); await follow();
+  };
+  const pushes = routerPushes.length, replacements = routerReplacements.length;
+  const chip = surface()?.querySelector(".fc-daygrid-event");
+  assert.ok(chip instanceof browser.HTMLElement);
+  await act(async () => chip.click()); await settle();
+  await press("다음 달"); await follow();
+  const month = () => surface()?.querySelector("[data-calendar-title]")?.textContent;
+  const [moved, panel, original] = [month(), browser.document.querySelector("aside[data-slide-panel]"), surface()];
+  assert.ok(moved && panel);
+
+  await menu("홈");
+  assert.equal(surface(), original, "같은 본문을 그대로 쓴다");
+  assert.equal(surface()?.getAttribute("aria-label"), "홈");
+  assert.match(browser.document.title, /^홈/u);
+  assert.ok(panel.closest("[hidden]"));
+  await menu("과제");
+  assert.equal(surface()?.getAttribute("aria-label"), "과제");
+  assert.ok(panel.closest("[hidden]"), "과제에는 캘린더 패널이 보이지 않는다");
+  await menu("캘린더");
+  assert.equal(month(), moved);
+  assert.ok(panel.isConnected && !panel.closest("[hidden]"), "열어 둔 패널이 남는다");
+  await act(async () => { browser.history.replaceState(null, "", `${path}?section=today`); }); await follow();
+  assert.equal(surface()?.getAttribute("aria-label"), "홈", "뒤로 가 주소가 바뀌어도 탭이 따라간다");
+  assert.deepEqual([routerPushes.length, routerReplacements.length], [pushes, replacements]);
+
+  // 옆에 연 과제는 별도 탭이고, 일반 클릭은 그 탭을 고른다.
+  await press("과제 옆에 열기");
+  const tasks = `${path}?section=workspace&view=assignments`;
+  assert.equal(routerPushes.at(-1), tasks);
+  browser.history.replaceState(null, "", tasks);
+  served = page(new URLSearchParams(tasks.split("?")[1]).toString(), 2); await follow();
+  const labels = () => [...browser.document.querySelectorAll(".work-tab-screen:not([hidden])")].map((node) => node.getAttribute("aria-label"));
+  assert.deepEqual(labels(), ["홈", "과제"]);
+  await menu("홈");
+  assert.match(routerReplacements.at(-1) ?? "", /section=today/u);
+  assert.equal(original?.isConnected, true);
+});
+
+test("보지 않는 칸에서 끝난 분석 제출은 초점과 주소를 두고 열린 제출 상세를 새로 받으며 다시 제출되지 않는다", async (context) => {
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { MixAnalysisWriteForm } = await import("@/components/student-portal/MixAnalysisWriteForm");
+  preserveWorkspaceLocation(context);
+  installWorkspaceViewport(context, 1200);
+  const actorId = "analysis-student", analysis = "/dashboard/student/assignments/analysis/task", detail = "/dashboard/student/assignments/sent", guide = "/community";
+  const task = { id: "task", title: "믹스셋 분석", descriptionHtml: "", submissionFormat: "ANALYSIS", dueAt: null, closedAt: null, version: 1, submission: null,
+  } as unknown as React.ComponentProps<typeof MixAnalysisWriteForm>["task"];
+  const previous = saveTaskSubmission;
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof saveTaskSubmission>>>();
+  let submissions = 0;
+  saveTaskSubmission = async () => { submissions += 1; return pending.promise; };
+  context.after(() => { saveTaskSubmission = previous; });
+  let readAt = 0;
+  const screen = (path: string) => {
+    browser.history.replaceState(null, "", path);
+    const title = path === analysis ? "분석 쓰기" : path === detail ? "제출 상세" : "커뮤니티";
+    return <><navigationProgress.NavigationProgress /><AppSidebar role="student" displayName="학생" ownerId={actorId} canDeleteAccount={false} pendingPage={null} workTabsEnabled workDocumentsEnabled workSplitEnabled>
+      <RouteEntry key={path} route={{ kind: "page", actorId, pathname: path, title, skeleton: "post", readAt: ++readAt,
+        body: path === analysis ? <MixAnalysisWriteForm task={task} actorId={actorId} dueLabel="마감 없음" backHref="/dashboard/student" /> : <input aria-label={`${title} 입력`} /> }} />
+    </AppSidebar></>;
+  };
+  const show = async (path: string) => { await act(async () => root.render(screen(path))); await settle(); };
+  const root = await render(context, screen(guide));
+  const { deferPaneNavigation } = await import("@/components/app-shell/panes/pane-navigation");
+  for (const path of [detail, analysis]) {
+    await act(async () => { deferPaneNavigation("route", () => {}, undefined, new URL(path, browser.location.href).href, undefined, undefined, undefined, "foreground"); });
+    await show(path);
+  }
+  const form = browser.document.querySelector('form[aria-label="믹스셋 분석 분석 쓰기"]');
+  assert.ok(form instanceof browser.HTMLFormElement);
+  const link = form.querySelector('input[name="mediaUrl"]');
+  assert.ok(link instanceof browser.HTMLInputElement);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")?.set?.call(link, "https://youtu.be/dQw4w9WgXcQ");
+    link.dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+  await act(async () => form.requestSubmit()); await settle();
+  assert.equal(submissions, 1);
+  await show(detail);
+  const input = browser.document.querySelector('input[aria-label="제출 상세 입력"]');
+  assert.ok(input instanceof browser.HTMLElement);
+  await act(async () => input.focus());
+  const [refreshes, replacements] = [routerRefreshes, routerReplacements.length];
+  await act(async () => pending.resolve({ success: true, id: "sent" })); await settle();
+  assert.equal(browser.location.pathname, detail);
+  assert.equal(browser.document.activeElement, input);
+  assert.equal(routerReplacements.length, replacements);
+  assert.equal(routerRefreshes, refreshes + 1, "열려 있던 상세를 새로 받는다");
+  assert.equal(form.isConnected, false, "작성 탭은 닫혀 다시 제출할 수 없다");
+  assert.equal(browser.document.querySelector('[data-work-select][title="분석 쓰기"]'), null);
 });

@@ -7,7 +7,7 @@
  * 관리자에게는 머리줄에 "열람 학생 N명" 버튼(GuidePageViewers)을 편집 앞에 둔다.
  */
 import { notFound } from "next/navigation";
-import { RouteEntry } from "@/components/app-shell/tabs/RouteEntry";
+import { RouteEntry, WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { GuideReadingScreen, type GuideReadingData } from "@/components/guide/GuideReadingScreen";
 import { GuideClosedNotice } from "@/components/guide/GuideClosedNotice";
 import { formatNoteUpdated } from "@/components/notes/note-display";
@@ -32,7 +32,7 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
       isAdmin ? getGuidePageViewers(target) : null,
     ]);
     if (!page) {
-      if (await isGuideClosedForViewer()) return <GuideClosedNotice />;
+      if (await isGuideClosedForViewer()) return <><WorkRouteUnavailable revoked /><GuideClosedNotice /></>;
       notFound();
     }
     const updatedLabel = formatNoteUpdated(page.updatedAt, readAt);
@@ -59,7 +59,7 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
       },
     };
   } else if (await isGuideClosedForViewer()) {
-    return <GuideClosedNotice />;
+    return <><WorkRouteUnavailable revoked /><GuideClosedNotice /></>;
   }
 
   const data = { article, isAdmin };

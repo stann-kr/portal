@@ -4,6 +4,8 @@
  * 세션에서 studentId를 가져와 createPrivateNote에 바인딩 후 클라이언트 폼에 전달.
  */
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { getRequestNow } from "@/lib/request-time";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { createPrivateNote } from "@/lib/actions/privateNotes";
 import { getStudentLessonGroup } from "@/lib/actions/lessonGroups";
@@ -32,6 +34,7 @@ export default async function NewNotePage({
   const group = await getStudentLessonGroup(studentId);
 
   return (
+    <WorkPage role={session.user.role} actorId={studentId} pathname="/dashboard/student/notes/new" title="새 노트" skeleton="new-note" readAt={getRequestNow()} params={query}>
     <NoteFullForm
       action={boundAction}
       actorId={studentId}
@@ -45,5 +48,6 @@ export default async function NewNotePage({
       personalLabel="내 노트"
       defaultLocation={query.space === "group" ? "group" : "personal"}
     />
+    </WorkPage>
   );
 }

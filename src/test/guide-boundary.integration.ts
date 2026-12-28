@@ -143,10 +143,10 @@ test("가이드 쓰기는 관리자만, 읽기는 로그인한 사용자만 할 
   assert.equal(stale.ok, false);
 });
 
-test("가이드 작업 탭 등록은 관리자만 받고 서버 열람 판정을 그대로 거친다", async (context) => {
+test("가이드 작업 탭 등록은 역할별 스위치를 따르고 서버 열람 판정을 그대로 거친다", async (context) => {
   const db = await setupDatabase(context, createSession("admin-1", "admin"));
   const { GuidePageScreen } = await import("@/app/(app)/dashboard/guide/GuidePageScreen");
-  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  const { RouteEntry, WorkRouteUnavailable } = await import("@/components/app-shell/tabs/RouteEntry");
   const { GuideClosedNotice } = await import("@/components/guide/GuideClosedNotice");
   const { GuideReadingScreen } = await import("@/components/guide/GuideReadingScreen");
   const previous = Object.getOwnPropertyDescriptor(globalThis, "React");
@@ -165,9 +165,17 @@ test("가이드 작업 탭 등록은 관리자만 받고 서버 열람 판정을
 
   activeSession = createSession("student-new", "student");
   const closed = await GuidePageScreen({ pageId: "guide-1", session: activeSession });
-  assert.equal(closed.type, GuideClosedNotice);
+  const [signal, closedNotice] = closed.props.children;
+  assert.deepEqual([signal.type, signal.props.revoked, closedNotice.type], [WorkRouteUnavailable, true, GuideClosedNotice]);
   assert.equal(closed.props.route, undefined);
   activeSession = createSession("student-a", "student");
+  const flag = process.env.STUDENT_WORK_TABS_ENABLED;
+  context.after(() => { if (flag === undefined) delete process.env.STUDENT_WORK_TABS_ENABLED; else process.env.STUDENT_WORK_TABS_ENABLED = flag; });
+  delete process.env.STUDENT_WORK_TABS_ENABLED;
+  const tab = await GuidePageScreen({ pageId: "guide-1", session: activeSession });
+  assert.equal(tab.type, RouteEntry);
+  assert.equal(tab.props.route.data.article.viewers, null);
+  process.env.STUDENT_WORK_TABS_ENABLED = "0";
   const open = await GuidePageScreen({ pageId: "guide-1", session: activeSession });
   assert.equal(open.type, GuideReadingScreen);
   assert.equal(open.props.article.viewers, null);

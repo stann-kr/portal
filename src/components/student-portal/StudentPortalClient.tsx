@@ -9,14 +9,16 @@
 import type { StudentHomeLessonGroup } from "@/lib/lesson-group-rules";
 import type { StudentAssignmentSummary } from "@/lib/assignment-summary";
 import type { AssignmentTaskItem } from "@/lib/actions/assignmentTasks";
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { StandaloneWorkHomeContext } from "@/components/app-shell/tabs/RouteEntry";
+import { TabSection, useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import {
   upsertUnifiedItem,
   upsertUnifiedItems,
   getUnifiedItemKey,
   type UnifiedItem,
 } from "@/lib/utils/unifiedItemUtils";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { resolveMobileTopBar } from "@/components/app-shell/navigation";
 import { syncAndGetExternalItems } from "@/lib/actions/calendarSync";
 import { Button } from "@/components/ui/button";
@@ -32,7 +34,7 @@ import type { StudentPushNotice } from "@/lib/actions/pushNotices";
 import type { MentionInboxItem } from "@/lib/mention-records";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
-import type { PortalLocation, PortalSection, StudentDeepLink } from "@/lib/portal-location";
+import { resolvePortalLocation, type PortalLocation, type PortalSection, type StudentDeepLink } from "@/lib/portal-location";
 
 // ── 타입 ──────────────────────────────────────────────
 
@@ -122,6 +124,12 @@ export function StudentPortalClient({
   homeArrivals = [],
   referenceTime,
 }: StudentPortalClientProps) {
+  const tab = useTabLocation();
+  const standaloneHome = useContext(StandaloneWorkHomeContext);
+  // 작업 탭에서는 기기에 남은 구역이나 지금 브라우저 주소가 아니라 이 탭의 주소가 구역을 정한다.
+  const work = Boolean(tab) || standaloneHome;
+  const tabActive = tab?.active ?? true;
+  const tabVisible = tab?.visible ?? tabActive;
   const [createdItems, setCreatedItems] = useState<UnifiedItem[]>([]);
   const [externalItems, setExternalItems] = useState<UnifiedItem[]>([]);
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -146,7 +154,8 @@ export function StudentPortalClient({
   const requested = readInternal || readExternal ? visible : null;
 
   useEffect(() => {
-    if (!requested) return;
+    // 가려진 탭은 기간을 읽지 않고, 다시 보일 때 이어 읽는다.
+    if (!requested || !tabVisible) return;
     let cancelled = false;
     const query = { start: requested.start.toISOString(), end: requested.end.toISOString() };
     const read = async () => {
@@ -185,7 +194,7 @@ export function StudentPortalClient({
         : { range: requested, items: [], internal: false, external: false, failed: true });
     });
     return () => { cancelled = true; };
-  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision]);
+  }, [requested, readInternal, readExternal, initialUnifiedItems, externalItems, rangeRevision, tabVisible]);
 
   const items = useMemo(() => {
     let list = upsertUnifiedItems(initialUnifiedItems, externalItems);
@@ -241,60 +250,77 @@ export function StudentPortalClient({
 
   // iCal 구독이 없어도 관리자가 Google·iCloud 캘린더를 매핑했을 수 있으므로 항상 부른다(설정이 없으면 바로 끝난다).
   // 동기화가 포탈 레슨·일정을 바꿨으면 서버 목록을 다시 받는다.
-  const router = useRouter();
-  const routerRef = useRef(router);
+  const refresh = useTabRefresh();
+  const refreshRef = useRef(refresh);
   useEffect(() => {
-    routerRef.current = router;
-  }, [router]);
+    refreshRef.current = refresh;
+  }, [refresh]);
+  const lastSyncAt = useRef(0);
+  const syncedConnection = useRef<string | null>(null);
   // 창으로 돌아오면(focus·visible) 외부 변경을 다시 받는다. 서버 throttle(60초)에 맞춰 client도 60초에 한 번만 부른다.
   useEffect(() => {
+    if (!tabActive) return;
     let cancelled = false;
     let inFlight = false;
-    let lastStartedAt = 0;
     const run = () => {
       if (inFlight) return;
       inFlight = true;
-      lastStartedAt = Date.now();
+      lastSyncAt.current = Date.now();
       void syncAndGetExternalItems({}).then((result) => {
         if (cancelled) return;
         setExternalFailed(Boolean(result.failed));
         setExternalLimited(Boolean(result.truncated));
         setExternalItems((prev) => result.failed ? upsertUnifiedItems(prev, result.items) : result.items);
-        if (result.localChanged) routerRef.current.refresh();
+        if (result.localChanged) refreshRef.current();
       }).catch(() => { if (!cancelled) setExternalFailed(true); }).finally(() => {
         inFlight = false;
       });
     };
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
-      if (Date.now() - lastStartedAt < EXTERNAL_RESYNC_MIN_INTERVAL_MS) return;
+      if (Date.now() - lastSyncAt.current < EXTERNAL_RESYNC_MIN_INTERVAL_MS) return;
       run();
     };
-    run();
+    // 다른 탭에서 돌아온 것도 창 복귀와 같은 간격을 지킨다. 연결이 바뀌면 바로 받는다.
+    const connection = `${externalCalendarConnection.connected}:${externalCalendarConnection.provider}`;
+    if (syncedConnection.current !== connection) {
+      syncedConnection.current = connection;
+      run();
+    } else onReturn();
     window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onReturn);
     return () => {
       cancelled = true;
+      // 탭을 옮겨 버린 응답은 돌아왔을 때 다시 받는다.
+      if (inFlight) syncedConnection.current = null;
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [externalCalendarConnection.connected, externalCalendarConnection.provider]);
+  }, [externalCalendarConnection.connected, externalCalendarConnection.provider, tabActive]);
 
   // 홈·캘린더·과제는 서버를 거치지 않고 주소만 바꿔 옮기므로 브라우저 탭 제목도 여기서 맞춘다.
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? "";
   useEffect(() => {
-    if (pathname !== "/dashboard/student") return;
+    // 작업 탭의 제목은 셸이 활성 탭에 맞춘다.
+    if (tab || pathname !== "/dashboard/student") return;
     document.title = `${resolveMobileTopBar("student", { pathname, searchParams: new URLSearchParams(search) }).title} | Portal - Stann`;
-  }, [pathname, search]);
+  }, [pathname, search, tab]);
+
+  // 탭 주소에서 빠진 대상(날짜·구역을 옮김)은 처음 링크의 값으로 다시 열지 않는다.
+  const tabQuery = tab ? new URLSearchParams(tab.href.split("#", 1)[0]?.split("?")[1]) : null;
+  const linked = <T,>(key: string, value: T | null | undefined) => tabQuery && !tabQuery.has(key) ? null : value ?? null;
+  const tabSection = tabQuery ? resolvePortalLocation("student", { section: tabQuery.get("section") ?? undefined }).section
+    : standaloneHome ? "today" : undefined;
 
   return (
     <PortalShell
       items={SECTIONS}
       initialItem={initialLocation?.section ?? "today"}
-      storageKey={SECTION_STORAGE_KEY}
+      currentItem={tabSection}
+      storageKey={work ? undefined : SECTION_STORAGE_KEY}
       storageAliases={SECTION_ALIASES}
-      urlParamKey="section"
+      urlParamKey={work ? undefined : "section"}
       ariaLabel="학생 포탈"
     >
       {(activeSection) => (
@@ -319,11 +345,12 @@ export function StudentPortalClient({
             hidden={activeSection !== "workspace"}
             className="h-full"
           >
+            <TabSection shown={activeSection === "workspace"}>
             <CalendarSection
               initialLocation={initialLocation}
-              initialOpenTaskId={deepLink?.initialOpenTaskId ?? null}
+              initialOpenTaskId={linked("task", deepLink?.initialOpenTaskId)}
               initialCalendarDate={deepLink?.calendarDate ?? null}
-              initialCalendarItemKey={deepLink?.calendarItemKey ?? null}
+              initialCalendarItemKey={linked("item", deepLink?.calendarItemKey)}
               unifiedItems={items}
               curriculumModules={curriculumModules}
               assignments={assignments}
@@ -333,7 +360,7 @@ export function StudentPortalClient({
               spaceLabel={spaceLabel}
               workspaceRole="student"
               externalCalendarConnection={externalCalendarConnection}
-              isActive={activeSection === "workspace"}
+              isActive={activeSection === "workspace" && tabVisible}
               onVisibleRangeChange={showRange}
               scopeNotice={requested && result?.range !== requested ? (
                 <span role="status">이 기간의 일정을 읽고 있습니다.</span>
@@ -343,6 +370,7 @@ export function StudentPortalClient({
               onAddItem={addItem}
               onRemoveItem={removeItem}
             />
+            </TabSection>
           </div>
         </>
       )}

@@ -4,6 +4,8 @@
  */
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
+import { getRequestNow } from "@/lib/request-time";
 import { NewQnaForm } from "@/components/qna/NewQnaForm";
 import { safeReturnPath } from "@/lib/safe-return-path";
 
@@ -20,5 +22,9 @@ export default async function NewQnaPage({
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/dashboard/qna");
 
-  return <NewQnaForm actorId={session.user.id} returnTo={returnTo} />;
+  return (
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname="/dashboard/qna/new" title="새 질문" skeleton="new-question" readAt={getRequestNow()} params={query}>
+      <NewQnaForm actorId={session.user.id} returnTo={returnTo} />
+    </WorkPage>
+  );
 }

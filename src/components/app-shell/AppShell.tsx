@@ -35,7 +35,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   return (
     <PanelPreferencesProvider initial={initialPreferences}>
       <div className="flex min-h-[100dvh] flex-col bg-background text-foreground md:flex-row">
-        <Suspense fallback={<AppShellSkeleton role={loadingRole} />}>
+        <Suspense fallback={<AppShellSkeleton role={loadingRole} workTabsEnabled={isWorkTabsEnabled(loadingRole)} />}>
           <AuthenticatedShell>{children}</AuthenticatedShell>
         </Suspense>
       </div>
@@ -60,16 +60,19 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <LocalDraftAccountBoundary ownerId={ownerId} role={role} />
+      <LocalDraftAccountBoundary ownerId={ownerId} role={role} workTabsEnabled={isWorkTabsEnabled(role)} />
       <LiveAnnouncer />
       <AppSidebar
         role={role}
         workTabsEnabled={isWorkTabsEnabled(role)}
         workSplitEnabled={isWorkSplitEnabled(role)}
         workDocumentsEnabled={isWorkDocumentsEnabled(role)}
-        workMemosEnabled={isWorkMemosEnabled(role)}
-        adminWorkspaceEnabled={isAdminWorkspaceEnabled(role)}
-        noteEditingEnabled={role === "admin" && isNotePaneEditingEnabled()}
+        // 관리자 전용 기능은 학생 응답에 이름도 싣지 않는다.
+        {...(role === "admin" ? {
+          workMemosEnabled: isWorkMemosEnabled(role),
+          adminWorkspaceEnabled: isAdminWorkspaceEnabled(role),
+          noteEditingEnabled: isNotePaneEditingEnabled(),
+        } : {})}
         displayName={displayName}
         ownerId={ownerId}
         accountEmail={session.user.email ?? null}

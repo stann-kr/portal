@@ -1,5 +1,5 @@
-import { noteIdFromPath } from "../panes/resource-owners";
 import { resolvePortalLocation } from "@/lib/portal-location";
+import type { AppRole } from "../navigation";
 
 export const RETAINED_TAB_LIMIT = 6;
 export const OPEN_TAB_LIMIT = 8;
@@ -8,11 +8,51 @@ export type TabId = `work-${number}`;
 export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-picker" | "new-post" |
   `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
   `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}` |
+  `home:${string}` | "my-notes" | "digging" | "drafts" | "new-question" | `analysis:${string}` |
   `admin:${string}` | `student:${string}` | `archived-student:${string}` | `submission:${string}`;
 
-export function workResource(href: string, { documents = false, memos = false, admin = false } = {}): TabKey | null {
+export type WorkFlags = { role?: AppRole; documents?: boolean; memos?: boolean; admin?: boolean };
+
+/** 마지막 탭을 닫으면 돌아가는, 탭 없이도 보이는 첫 화면. */
+export const WORK_HOME: Readonly<Record<AppRole, { resource: TabKey; href: string; searches: readonly string[] }>> = {
+  admin: { resource: "admin:work", href: "/dashboard/admin", searches: ["", "?section=work"] },
+  student: { resource: "home:today", href: "/dashboard/student", searches: ["", "?section=today"] },
+};
+
+const STUDENT_SCREENS: Readonly<Record<string, TabKey>> = {
+  "/dashboard/student/notes": "my-notes",
+  "/dashboard/student/notes/new": "new-note:me",
+  "/dashboard/student/digging": "digging",
+  "/dashboard/drafts": "drafts",
+  "/dashboard/qna/new": "new-question",
+  "/community/new": "new-post",
+};
+
+/** 학생에게만 있는 화면과, 학생이 열 수 없어 탭으로도 만들지 않는 화면을 먼저 가른다. undefined면 공용 규칙을 따른다. */
+function studentResource(path: string, search?: string): TabKey | null | undefined {
+  if (path === "/dashboard/student") {
+    const query = new URLSearchParams(search);
+    const { section, view } = resolvePortalLocation("student", { section: query.get("section") ?? undefined, view: query.get("view") ?? undefined });
+    return section === "today" ? "home:today" : view === "assignments" || view === "curriculum" ? `home:${view}` : "home:calendar";
+  }
+  if (Object.hasOwn(STUDENT_SCREENS, path)) return STUDENT_SCREENS[path];
+  const submission = decodeSegment(/^\/dashboard\/student\/assignments\/([^/]+)$/u.exec(path)?.[1]);
+  if (submission) return `submission:${submission}`;
+  const analysis = decodeSegment(/^\/dashboard\/student\/assignments\/analysis\/([^/]+)$/u.exec(path)?.[1]);
+  if (analysis) return `analysis:${analysis}`;
+  // 관리자 화면, 지난 노트 저장본, 가이드 편집·이력·휴지통.
+  if (/^\/dashboard\/admin(?:\/|$)|^\/dashboard\/notes\/[^/]+\/snapshot$|^\/dashboard\/guide\/(?:trash$|[^/]+\/)/u.test(path)) return null;
+  return undefined;
+}
+
+export function workResource(href: string, { role = "admin", documents = false, memos = false, admin = false }: WorkFlags = {}): TabKey | null {
   const [pathname = "", search] = href.split("#", 1)[0]!.split("?");
   const path = pathname.replace(/\/$/u, "");
+  if (role === "student") {
+    const own = studentResource(path, search);
+    if (own !== undefined) return own;
+    admin = memos = false;
+  }
   if (admin) {
     if (path === "/dashboard/admin") {
       const section = resolvePortalLocation("admin", { section: new URLSearchParams(search).get("section") ?? undefined }).section;
@@ -52,8 +92,9 @@ export function workResource(href: string, { documents = false, memos = false, a
     const documentId = decodeSegment(record?.[2]);
     if (record && documentId) return `history:${record[1]}:${documentId}`;
   }
-  const noteId = noteIdFromPath(path);
-  if (noteId && noteId !== "trash" && !noteId.includes("/")) return `note:${noteId}`;
+  // 서버 page(WorkPage)도 부르므로 client 모듈의 경로 함수를 쓰지 않는다.
+  const noteId = decodeSegment(/^\/dashboard\/notes\/([^/]+)$/u.exec(path)?.[1]);
+  if (noteId && noteId !== "trash") return `note:${noteId}`;
   if (path === GUIDE_ROOT || /^\/dashboard\/guide\/(?!trash$)[^/]+$/u.test(path)) return "guide";
   if (path === "/community") return "community";
   if (path === "/dashboard/qna") return "qna";
@@ -74,6 +115,26 @@ function decodeSegment(segment: string | undefined): string | null {
     const value = decodeURIComponent(segment);
     return value.includes("/") ? null : value;
   } catch { return null; }
+}
+
+/** 학생 홈·캘린더·과제는 한 화면의 구역이다. 같은 탭에서 오갈 때는 본문을 다시 만들지 않는다. */
+export function sameHome(first: string | null | undefined, second: string | null | undefined): boolean {
+  return Boolean(first?.startsWith("home:") && second?.startsWith("home:"));
+}
+
+/** 같은 본문을 둔 채 탭의 구역(주소·제목·resource)만 옮긴다. 그 구역이 이미 열려 있으면 그 탭을 고른다. */
+export function moveHomeSection<T>(state: Tabs<T>, id: TabId, target: { resource: TabKey; href: string; title: string }, historyIndex?: number): Tabs<T> {
+  const tab = state.tabs.find((item) => item.id === id);
+  if (state.active !== id || !tab || tab.resource === target.resource || !sameHome(tab.resource, target.resource)) return state;
+  const open = state.tabs.find((item) => item.resource === target.resource);
+  if (open?.entry) {
+    const visit = state.visit + 1;
+    return { active: open.id, visit, tabs: state.tabs.map((item) => item === open
+      ? { ...open, href: target.href, visited: visit, history: tabHistory(open, target.href) } : item) };
+  }
+  // 아직 불러오지 않은 같은 구역 탭은 지금 본문이 대신한다.
+  return { ...state, tabs: state.tabs.filter((item) => item !== open).map((item) => item === tab
+    ? { ...tab, ...target, history: tabHistory(tab, target.href, historyIndex) } : item) };
 }
 
 export function isWorkNote(resource: TabKey) {

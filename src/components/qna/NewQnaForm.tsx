@@ -14,10 +14,10 @@ import { Input } from "@/components/ui/input";
 import { AttachmentField } from "@/components/qna/AttachmentField";
 import { CollabDraftStatus } from "@/components/editor/CollabDraftStatus";
 import { createQnaThread, type CreateThreadState } from "@/lib/actions/qna";
-import { useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
+import { useCollabDraftBusy, useCollabFormDraft } from "@/lib/collab/client/useCollabFormDraft";
 import { useEditorExtensions } from "@/components/editor/useEditorExtensions";
 import { isRichTextEmpty } from "@/lib/rich-text";
-import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useDocumentSaveShortcut } from "@/lib/hooks/useDocumentSaveShortcut";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { CreationConflictActions } from "@/components/editor/CreationConflictActions";
@@ -68,11 +68,12 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
   const contentInputRef = useRef<HTMLInputElement>(null);
   const handledThreadIdRef = useRef<string | null>(null);
   const router = useProgressRouter();
+  const finishDraft = useTabLocation()?.finishDraft;
   // 등록에 성공하면 상세 화면으로 넘어갈 때까지 계속 막아 두 번 등록하지 않게 한다.
   const isRedirecting = Boolean(state.thread?.id);
   const isFormBusy = isPending || isUploading || isRedirecting;
   // 등록에 성공한 뒤에는 이탈 막기를 풀어, 하드 이동(배포 버전 차이 등)에서 나가기 확인이 뜨거나 링크가 막히지 않게 한다.
-  useBusyNavigationGuard(isPending || isUploading);
+  useCollabDraftBusy(isPending || isUploading, draft.setParkingBlocked);
   // 작성본은 입력하는 대로 실시간 보관되므로 Cmd/Ctrl+S는 따로 할 일이 없다(브라우저 저장 창만 막는다).
   const handleSaveShortcut = useDocumentSaveShortcut({ disabled: !canSubmit, onSave: () => undefined });
 
@@ -81,8 +82,11 @@ function NewQnaFormContent({ actorId, returnTo }: { actorId: string; returnTo: s
     handledThreadIdRef.current = state.thread.id;
     // 등록한 작성본은 모든 기기에서 비운다(제출 뒤 바뀐 입력이 있으면 남긴다).
     draft.clearSubmitted();
-    router.replace(`/dashboard/qna/${state.thread.id}?returnTo=${encodeURIComponent(returnTo)}`);
-  }, [draft, returnTo, router, state.thread?.id]);
+    const href = `/dashboard/qna/${encodeURIComponent(state.thread.id)}?returnTo=${encodeURIComponent(returnTo)}`;
+    // 다른 칸을 보는 사이 등록이 끝나도 이 작업만 등록한 질문으로 바꾼다.
+    if (finishDraft) finishDraft(href, title.trim() || "1:1 질문");
+    else router.replace(href);
+  }, [draft, finishDraft, title, returnTo, router, state.thread?.id]);
 
   const hasOperationConflict = Boolean(
     state.operationConflict &&

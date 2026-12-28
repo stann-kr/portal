@@ -11,6 +11,7 @@
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useTabLocation, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { VideoPlayer, type PlaybackPositionReader } from "@/components/player/VideoPlayer";
@@ -195,8 +196,6 @@ export function MixAnalysisWriteForm({
       const submitted = toDraft(formRef.current);
       account.markSubmitted();
       draft.clear({ reason: "submitted", submittedData: submitted, submittedAliases: [submitted] });
-      router.replace(`/dashboard/student/assignments/${encodeURIComponent(result.id)}?returnTo=${encodeURIComponent(backHref)}`);
-      router.refresh();
     }
     if (result.changed) seen.followLatest();
     // 제출이 안 됐으면 다시 계정에 맞춘다.
@@ -204,6 +203,24 @@ export function MixAnalysisWriteForm({
     return result;
   }, {});
   useBusyNavigationGuard(isPending);
+  // 제출 중 이탈 보호가 풀린 뒤에 옮긴다. 작업 탭이 가려져 있으면 다시 볼 때 옮긴다.
+  const visible = useTabVisible();
+  const submittedId = state.success && !isPending ? state.id : undefined;
+  const movedTo = useRef<string | null>(null);
+  const finishDraft = useTabLocation()?.finishDraft;
+  const { title: taskTitle } = task;
+  useEffect(() => {
+    if (!submittedId || movedTo.current === submittedId || (!finishDraft && !visible)) return;
+    movedTo.current = submittedId;
+    const href = `/dashboard/student/assignments/${encodeURIComponent(submittedId)}?returnTo=${encodeURIComponent(backHref)}`;
+    // 작업 탭은 보는 칸의 초점과 주소를 두고 이 탭만 제출 상세로 바꾼다.
+    if (finishDraft) {
+      finishDraft(href, taskTitle);
+      return;
+    }
+    router.replace(href);
+    router.refresh();
+  }, [backHref, finishDraft, router, submittedId, taskTitle, visible]);
 
   // 링크가 재생 가능한 형식일 때만 플레이어를 띄운다(입력 중 글자마다 다시 만들지 않도록 정규화한 주소로 판단).
   const media = normalizeAssignmentMediaUrl(mediaUrl);
@@ -239,13 +256,14 @@ export function MixAnalysisWriteForm({
     }
     addEntry(formatAnalysisClock(seconds));
   };
+  const active = useTabLocation()?.active ?? true;
   const addNowRef = useRef(addNow);
   useEffect(() => {
     addNowRef.current = addNow;
   });
   const canAddNow = Boolean(playableUrl) && !playbackBlocked;
   useEffect(() => {
-    if (!canAddNow) return;
+    if (!canAddNow || !active) return;
     const handle = (event: KeyboardEvent) => {
       if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
       if (event.code !== ADD_NOW_SHORTCUT_CODE) return;
@@ -254,9 +272,11 @@ export function MixAnalysisWriteForm({
     };
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
-  }, [canAddNow]);
+  }, [active, canAddNow]);
 
-  const disabled = !draft.loaded || isPending;
+  // 제출이 끝나 상세로 옮기는 사이 다시 제출하지 않는다.
+  const locked = isPending || Boolean(state.success);
+  const disabled = !draft.loaded || locked;
   const showLinkInput = !playableUrl || editingLink;
   const analysisValue = JSON.stringify(toDraft(form).analysis);
 
@@ -275,7 +295,7 @@ export function MixAnalysisWriteForm({
         // Enter가 입력 한 줄에서 폼 전체를 제출하지 않도록 한다.
         onKeyDown: keepEnterFromSubmitting,
         onSubmit: (event) => {
-          if (!draft.loaded || !draft.canSubmit || isPending) {
+          if (!draft.loaded || !draft.canSubmit || locked) {
             event.preventDefault();
             return;
           }

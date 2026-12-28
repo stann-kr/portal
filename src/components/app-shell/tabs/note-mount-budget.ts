@@ -10,6 +10,8 @@ type EditorSlot = {
   foreground: boolean;
   lastUsed: number;
   admission: Admission;
+  /** 캘린더 상세 패널의 편집기. 같은 문서의 정식 탭에 자리를 넘기고, 감춰지면 먼저 내린다. */
+  yields?: boolean;
   save?: () => Promise<boolean>;
 };
 
@@ -29,8 +31,8 @@ export class NoteMountBudget {
     return this.slots.get(id)?.admission ?? "waiting";
   }
 
-  register(id: string, resource?: string) {
-    const slot: EditorSlot = { resource, foreground: false, lastUsed: 0, admission: "waiting" };
+  register(id: string, resource?: string, yields = false) {
+    const slot: EditorSlot = { resource, yields, foreground: false, lastUsed: 0, admission: "waiting" };
     this.slots.set(id, slot);
     return () => {
       if (this.slots.get(id) !== slot) return;
@@ -78,10 +80,18 @@ export class NoteMountBudget {
       for (;;) {
         const slots = [...this.slots.values()];
         const mounted = slots.filter((slot) => slot.admission === "mounted");
+        const hiddenPanel = mounted.find((slot) => slot.yields && !slot.foreground && slot.save && !failed.has(slot));
+        if (hiddenPanel) {
+          const released = await this.release(hiddenPanel, () => !hiddenPanel.foreground);
+          if (!released) failed.add(hiddenPanel);
+          continue;
+        }
         const available = mounted.length < LIVE_NOTE_LIMIT;
         const incoming = slots.find((slot) => {
           if (!slot.foreground || slot.admission === "mounted") return false;
-          if (slot.resource && mounted.some((owner) => owner.resource === slot.resource)) {
+          const owner = slot.resource ? mounted.find((item) => item.resource === slot.resource) : undefined;
+          if (owner?.yields && !slot.yields && slot.admission !== "blocked" && !failed.has(owner)) return true;
+          if (owner) {
             // A duplicate never evicts its owner, even when that editor is hidden.
             if (slot.admission !== "blocked") this.update(slot, "blocked");
             return false;
@@ -89,6 +99,13 @@ export class NoteMountBudget {
           return slot.admission !== "blocked" || available;
         });
         if (!incoming) return;
+        const panel = mounted.find((slot) => slot.yields && slot.resource && slot.resource === incoming.resource);
+        if (panel) {
+          // 저장 callback이 아직 등록되지 않았으면 setSave가 다시 부른다.
+          if (!panel.save) return;
+          if (!await this.release(panel, () => this.hasSlot(incoming) && incoming.foreground)) failed.add(panel);
+          continue;
+        }
         if (available) {
           this.update(incoming, "mounted");
           continue;
@@ -114,6 +131,14 @@ export class NoteMountBudget {
     }
   }
 
+  /** 저장·동기화를 확인한 편집기만 내린다. 기다리는 사이 사정이 바뀌었으면 그대로 둔다. */
+  private async release(slot: EditorSlot, wanted: () => boolean): Promise<boolean> {
+    const saved = await slot.save!().catch(() => false);
+    if (!this.hasSlot(slot) || !wanted()) return true;
+    if (saved) this.update(slot, "parked");
+    return saved;
+  }
+
   private hasSlot(slot: EditorSlot): boolean {
     return [...this.slots.values()].includes(slot);
   }
@@ -123,12 +148,12 @@ export const NoteMountBudgetContext = createContext<NoteMountBudget | null>(null
 
 const noSubscription = () => () => {};
 
-export function useWorkDraftBudget(key: string | null, foreground: boolean, save: () => Promise<boolean>) {
+export function useWorkDraftBudget(key: string | null, foreground: boolean, save: () => Promise<boolean>, yields = false) {
   const budget = useContext(NoteMountBudgetContext);
   const id = useId();
   const admission = useSyncExternalStore(budget?.subscribe ?? noSubscription,
     () => !budget || !key ? "mounted" : budget.read(id), () => !budget || !key ? "mounted" : "waiting");
-  useLayoutEffect(() => key ? budget?.register(id, key) : undefined, [budget, id, key]);
+  useLayoutEffect(() => key ? budget?.register(id, key, yields) : undefined, [budget, id, key, yields]);
   useLayoutEffect(() => { if (key) budget?.foreground(id, foreground); }, [budget, id, key, foreground]);
   useLayoutEffect(() => { if (key) budget?.setSave(id, save); }, [budget, id, key, save]);
   return { admission, retry: () => budget?.retry(id) };

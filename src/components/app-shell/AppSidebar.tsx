@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, ChevronLeft, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, Columns2, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
 import { communityHeaderActions, resolveCommunityBoardType } from "@/lib/community-location";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
 import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
@@ -23,6 +23,7 @@ import { warmLinks } from "./IntentPrefetch";
 import type { WorkMenuActions } from "./tabs/WorkTabBar";
 import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
+import { workResource, type WorkFlags } from "./tabs/tab-state";
 import { useOptionalPanelPreferences } from "./PanelPreferencesProvider";
 import { RailTooltip } from "./RailTooltip";
 import { writePanelPreference } from "./panel-preferences";
@@ -104,6 +105,47 @@ function handleWithinPageClick(event: React.MouseEvent<HTMLAnchorElement>, href:
   if (navigateWithinPage(href)) event.preventDefault();
 }
 
+/** 메뉴 목록 바로 아래 한 줄. 단축키나 탭 막대 없이도 두 번째 화면을 여는 선택기로 간다. */
+function WorkLaunchRow({ menu, isRail, iconClassName, className }: { menu?: WorkMenuActions | null; isRail: boolean; iconClassName: string; className: string }) {
+  const label = menu?.canSplit ? "나란히 보기" : "새 작업 탭";
+  return (
+    <RailTooltip enabled={isRail} label={label} className={isRail ? undefined : "w-full"}>
+      <button
+        type="button"
+        data-work-launch-row=""
+        aria-disabled={menu ? undefined : true}
+        onClick={() => menu?.beside()}
+        className={cn(
+          "flex shrink-0 items-center text-left text-muted-foreground transition-colors duration-[var(--duration-fast)] hover:bg-plate-hi hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+          !isRail && "w-full",
+          className,
+        )}
+      >
+        <Plus className={cn("shrink-0", iconClassName)} strokeWidth={1.6} aria-hidden="true" />
+        <span className={isRail ? "sr-only" : "flex-1 truncate"}>{label}</span>
+      </button>
+    </RailTooltip>
+  );
+}
+
+/** 메뉴 줄 끝의 작은 키. 링크 안이 아니라 옆에 두고, 마우스 기기에서는 줄에 올리거나 초점이 들어올 때만 보인다. */
+function WorkLaunchKey({ menu, label, href }: { menu?: WorkMenuActions | null; label: string; href: string }) {
+  const Icon = menu?.canSplit ? Columns2 : Plus;
+  const name = menu?.canSplit ? `${label} 옆에 열기` : `${label} 새 작업 탭으로 열기`;
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={name}
+      aria-disabled={menu ? undefined : true}
+      onClick={() => menu?.launch(href)}
+      className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring fine-hover:size-8 fine-hover:opacity-0 fine-hover:group-focus-within/nav:opacity-100 fine-hover:group-hover/nav:opacity-100"
+    >
+      <Icon className="size-4" strokeWidth={1.6} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** 메뉴 아이콘. 그 메뉴로 이동을 기다리는 동안 같은 자리에 회전 표시를 둔다. */
 function NavIcon({ Icon, className }: { Icon: LucideIcon; className: string }) {
   const { pending } = useLinkStatus();
@@ -115,6 +157,9 @@ function SidebarNav({
   id,
   pending,
   adminWorkspaceEnabled = false,
+  workTabsEnabled = false,
+  workFlags,
+  workMenu,
   role,
   variant,
   collapsed = false,
@@ -124,6 +169,9 @@ function SidebarNav({
 }: {
   id?: string;
   adminWorkspaceEnabled?: boolean;
+  workTabsEnabled?: boolean;
+  workFlags?: WorkFlags;
+  workMenu?: WorkMenuActions | null;
   role: AppRole;
   pending?: boolean;
   variant: "desktop" | "drawer";
@@ -171,12 +219,15 @@ function SidebarNav({
           );
         }
         const tooltipLabel = itemId === WORK_BADGE_NAV_ID && workBadge ? `${label} · ${workBadge.text}` : label;
-        return (
+        // 레일에는 자리가 없고, 지금 보는 메뉴를 그 옆에 또 열 일은 없다.
+        // 스위치에 따라 작업으로 열 수 없는 메뉴에도 두지 않는다.
+        const launchable = workTabsEnabled && !isRail && !active && (!workFlags || workResource(href, workFlags) !== null);
+        const link = (
           <RailTooltip
             key={itemId}
             enabled={isRail}
             label={tooltipLabel}
-            className={isRail ? undefined : "w-full"}
+            className={isRail ? undefined : launchable ? "min-w-0 flex-1" : "w-full"}
           >
             <Link
               prefetch={pending ? false : undefined}
@@ -191,7 +242,7 @@ function SidebarNav({
                 // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍·레일 메뉴도 같다.
                 active
                   ? "bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
-                  : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
+                  : launchable ? "text-secondary-foreground group-hover/nav:text-foreground" : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
               )}
             >
               <NavIcon Icon={Icon} className={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} />
@@ -213,7 +264,16 @@ function SidebarNav({
             </Link>
           </RailTooltip>
         );
+        return launchable ? (
+          <div key={itemId} className="group/nav flex w-full shrink-0 items-center hover:bg-plate-hi">
+            {link}
+            <WorkLaunchKey menu={pending ? null : workMenu} label={label} href={href} />
+          </div>
+        ) : link;
       })}
+      {workTabsEnabled ? <WorkLaunchRow menu={workMenu} isRail={isRail} iconClassName={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} className={isRail
+        ? "size-11 justify-center p-0"
+        : variant === "desktop" ? "h-11 gap-2.5 px-2 text-body fine-hover:h-8" : "h-11 gap-3 px-3 text-md"} /> : null}
     </nav>
   );
 }
@@ -410,6 +470,7 @@ export function AppSidebar({
   const search = useSearchParams()?.toString() ?? "";
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
+  const workFlags: WorkFlags = { role, documents: workDocumentsEnabled, memos: workMemosEnabled, admin: adminWorkspaceEnabled };
   const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
   const toggleNavRail = useCallback(() => {
     if (panelPreferences) {
@@ -440,6 +501,9 @@ export function AppSidebar({
       <DesktopSidebar
         role={role}
         adminWorkspaceEnabled={adminWorkspaceEnabled}
+        workTabsEnabled={workTabsEnabled}
+        workFlags={workFlags}
+        workMenu={workMenu}
         guideHidden={guideHidden}
         workCount={workCount}
         collapsed={navRail}
@@ -482,7 +546,7 @@ export function AppSidebar({
                 <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
+            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
             <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" workMenu={workMenu} />
           </Dialog.Content>
         </Dialog.Portal>
@@ -494,6 +558,8 @@ export function AppSidebar({
         actorId={ownerId}
         className={APP_CONTENT_CLASS}
         fallback={pendingPage}
+        role={role}
+        guideHidden={guideHidden}
         enabled={role === "admin"}
         noteEditingEnabled={noteEditingEnabled}
         workTabsEnabled={workTabsEnabled}
@@ -515,9 +581,12 @@ export function AppSidebar({
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, adminWorkspaceEnabled = false, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
+export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEnabled = false, workFlags, workMenu, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
   role: AppRole;
   adminWorkspaceEnabled?: boolean;
+  workTabsEnabled?: boolean;
+  workFlags?: WorkFlags;
+  workMenu?: WorkMenuActions | null;
   guideHidden?: boolean;
   workCount?: number | null;
   pending?: boolean;
@@ -560,7 +629,7 @@ export function DesktopSidebar({ role, adminWorkspaceEnabled = false, guideHidde
       <div className={cn("flex shrink-0 flex-col", collapsed ? "items-center" : "-mb-3")}>
         {create ?? <CreateMenuPlaceholder variant="sidebar" collapsed={collapsed} />}
       </div>
-      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );
