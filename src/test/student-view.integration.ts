@@ -32,6 +32,7 @@ type Actions = {
   items: typeof import("@/lib/actions/unifiedItems");
   calendar: typeof import("@/lib/actions/calendarSync");
   memos: typeof import("@/lib/actions/instructorMemos");
+  briefs: typeof import("@/lib/actions/today-lesson-briefs");
   choice: typeof import("@/lib/actions/studentView");
   r2: typeof import("@/lib/r2");
   token: typeof import("@/app/api/collab/token/route");
@@ -59,6 +60,7 @@ before(async () => {
     items: await import("@/lib/actions/unifiedItems"),
     calendar: await import("@/lib/actions/calendarSync"),
     memos: await import("@/lib/actions/instructorMemos"),
+    briefs: await import("@/lib/actions/today-lesson-briefs"),
     choice: await import("@/lib/actions/studentView"),
     r2: await import("@/lib/r2"),
     token: await import("@/app/api/collab/token/route"),
@@ -157,6 +159,7 @@ test("관리자는 주소·header·Referer 가운데 하나만 있어도 그 학
       assert.deepEqual([session.user.id, session.user.role, session.studentView], ["student-1", "student", true]);
       await assert.rejects(app.guard.requireAdmin(), /Admin only/);
       await assert.rejects(app.memos.getNoteMemoHead(NOTE), /Admin only/);
+      await assert.rejects(app.briefs.getTodayLessonBriefs(["student-1"], new Date()), /Admin only/);
       await assert.rejects(app.noteViews.getNoteViews([NOTE]), /Admin only/);
       await assert.rejects(app.notes.getPrivateNote(OTHER_NOTE), /Unauthorized/);
     });

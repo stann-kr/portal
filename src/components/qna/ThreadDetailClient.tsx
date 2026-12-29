@@ -108,6 +108,8 @@ interface ThreadDetailClientProps {
   backToWorkQueue?: boolean;
   /** 업무함에서 연 질문에 답한 뒤 다음 미답변 질문으로 이어 주는 줄. 그 밖에는 없다. */
   queueNext?: QueueNext;
+  /** 업무함 "답하기"로 연 답변 대기 질문이면 작업 탭에서도 답글 칸을 연 채로 시작한다. 초점은 옮기지 않는다. */
+  openReply?: boolean;
   /** 가이드 구간에서 시작한 질문이면 그 위치. */
   guideAnchor?: QnaGuideAnchorView | null;
 }
@@ -133,6 +135,7 @@ function ThreadDetailContent({
   returnTo,
   backToWorkQueue = false,
   queueNext,
+  openReply = false,
   guideAnchor,
 }: ThreadDetailClientProps) {
   // 같은 사람의 이 질문 답글 작성본은 기기와 관계없이 하나다(room `draft:qna-reply:<본인>:<질문>`).
@@ -141,6 +144,8 @@ function ThreadDetailContent({
   const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
   const replyRoom = { draftKind: "qna-reply" as const, ownerId: actorId, scope: threadId };
   const [replyRequested, setReplyRequested] = useState(() => Boolean(tab && hasCollabDraftToResume(actorId, formatCollabDocKey({ kind: "draft", ...replyRoom }))));
+  // 이미 열어 둔 작업 탭에 업무함에서 다시 들어와도 연다. 답한 뒤 상태가 바뀌어도 쓰던 칸은 닫지 않는다.
+  if (openReply && !replyRequested) setReplyRequested(true);
   const replyOpen = !tab || replyRequested;
   const studentView = useStudentView();
   const draft = useCollabFormDraft({
@@ -340,6 +345,7 @@ function ThreadDetailContent({
         back={<BackLink href={returnTo} busy={isReplyFormBusy}>{backToWorkQueue ? "업무함" : returnTo.startsWith("/dashboard/qna") ? "1:1 질문" : "이전 화면"}</BackLink>}
         titleRef={titleRef}
         title={title}
+        leadingKey={!isTrashed && Boolean(studentStatusAction)}
         actions={(
           <>
             {isTrashed ? null : studentStatusAction}
@@ -402,8 +408,10 @@ function ThreadDetailContent({
           </span>
         </p>
         </DiscussionMeta>
-        {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
       </DiscussionHead>
+
+      {/* 머리 설명(72ch) 밖에 두어 오른쪽 끝을 답글 칸과 맞춘다. */}
+      {guideAnchor ? <GuideAnchorNote anchor={guideAnchor} /> : null}
 
       <div className="flex flex-col items-start gap-1 empty:hidden">{lifecycle.feedback}</div>
 

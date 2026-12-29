@@ -13,6 +13,7 @@ import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { ADMIN_ASSIGNMENT_PICKER_HREF, ADMIN_ASSIGNMENTS_HREF } from "@/components/app-shell/navigation";
 import { PrepareOccurrencesButton } from "@/components/admin/assignments/PrepareOccurrencesButton";
 import { ActivityLayout, ActivitySection, SUBMISSION_ROW as ROW_CLASS } from "@/components/admin/ActivityLayout";
+import { WORK_ACTION_CLASS } from "@/components/admin-portal/WorkQueueLayout";
 import { AdminOpenTaskList } from "@/components/admin/assignments/AdminOpenTaskList";
 import {
   LedgerEmptyRow,
@@ -29,6 +30,7 @@ import { ADMIN_LIST_FILTER_COOKIES, resolveRememberedStudent } from "@/lib/admin
 import type { PortalStatusTone } from "@/lib/portal-status";
 import { getRequestNow } from "@/lib/request-time";
 import { assignmentTaskAnchorId, buildAdminStudentDetailHref } from "@/lib/student-space-routes";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "과제" };
 
@@ -100,7 +102,8 @@ export default async function AdminAssignmentsPage({
                     <RowTitle>{submission.title}</RowTitle>
                     <RowStudent>{label(submission.studentId)}</RowStudent>
                     <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:-ml-1.5 @max-[680px]:before:mr-1.5 @max-[680px]:before:content-['·']">{submitted ? `${submitted} 제출` : "제출일 미정"}</span>
-                    <span className="shrink-0 text-ui font-medium text-foreground @max-[680px]:sr-only">제출 보고 피드백 <span aria-hidden="true">→</span></span>
+                    {/* 줄 전체가 링크라 키는 모양만 업무함과 같다. */}
+                    <span className={cn(WORK_ACTION_CLASS, "@max-[680px]:sr-only")}>피드백 쓰기</span>
                   </Link>
                 </li>
               );

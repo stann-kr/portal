@@ -22,8 +22,9 @@ import { ALL_STUDENTS_SCOPE, resolveAdminScheduleStudent } from "@/lib/admin-sch
 import { getOpenQnaThreadsForWorkQueue } from "@/lib/actions/qna";
 import { getPendingFeedbackAssignments } from "@/lib/actions/assignments";
 import { getDayLessonNotes } from "@/lib/actions/lesson-notes";
+import { getTodayLessonBriefs } from "@/lib/actions/today-lesson-briefs";
 import { getAdminDiggingWaiting } from "@/lib/actions/digging-feedback";
-import { kstDayRange, workLessonRange } from "@/lib/admin-work-inbox";
+import { buildTodayLessons, kstDayRange, workLessonRange } from "@/lib/admin-work-inbox";
 import { AdminPortalClient, type AdminLateRoster } from "@/components/admin-portal/AdminPortalClient";
 import {
   firstSearchValue,
@@ -104,6 +105,15 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
     showQueue ? getMyUnreadMentions() : Promise.resolve([]),
     showQueue ? countMyUnreadMentions().catch(() => 0) : Promise.resolve(0),
   ]);
+  const queueLessons = [...portalLessons, ...connectedLessons];
+  // 오늘 개인 레슨 줄의 지난 메모·밀린 과제. 그 학생들만 한 번에 읽고, 읽지 못하면 업무함은 요약 없이 뜬다.
+  const briefStudentIds = showQueue
+    ? buildTodayLessons(queueLessons, students, lessonGroups)
+      .flatMap((row) => row.kind === "student" && row.at >= today.from && row.at < today.to ? [row.student.id] : [])
+    : [];
+  const lessonBriefs = briefStudentIds.length > 0
+    ? await getTodayLessonBriefs(briefStudentIds, referenceTime).catch(() => ({}))
+    : {};
   // iCal 구독 일정이 DB 다음 레슨보다 이르면 바꾼다. 기다리지 않는 promise로 넘겨 화면이 뜬 뒤 합친다.
   // 구독 원문을 읽지 못하면 DB 데이터 그대로 둔다. 업무함은 다음 레슨 외의 회차도 받는다.
   const lateRoster: Promise<AdminLateRoster> | undefined = subscribedNextLessons
@@ -146,7 +156,8 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       qnaThreads={qnaThreads}
       mentions={mentions}
       pendingAssignments={pendingAssignments}
-      queueLessons={[...portalLessons, ...connectedLessons]}
+      queueLessons={queueLessons}
+      lessonBriefs={lessonBriefs}
       dayNotes={dayNotes}
       diggingWaiting={diggingWaiting}
       mentionTotal={mentionTotal}

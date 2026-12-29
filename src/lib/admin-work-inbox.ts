@@ -30,6 +30,14 @@ export type TodayLessonRow =
   | { kind: "student"; id: string; at: Date; student: StudentRosterStat }
   | { kind: "group"; id: string; at: Date; group: { id: string; name: string }; members: StudentRosterStat[] };
 
+/** 오늘 개인 레슨 줄의 수업 준비 요약. 메모는 짧게 자른 평문만 담는다(관리자 화면 전용). */
+export type TodayLessonBrief = {
+  /** 오늘보다 앞선 가장 최근 날짜 메모. text는 그림만 있는 메모면 비어 있다. */
+  memo: { date: string; text: string } | null;
+  /** 마감이 지났는데 아직 안 낸 과제 수. */
+  overdueCount: number;
+};
+
 /**
  * 오늘 레슨 줄. 그룹 멤버 모두에게 같은 시각 레슨이 있으면 그룹 한 줄로 합친다(일정의 그룹레슨 블록과 같은 규칙).
  * 수강 중인 학생 목록에 없는 학생의 레슨은 뺀다. 시각 순서다.

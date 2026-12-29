@@ -314,17 +314,27 @@ async function loadTasksWithSubmissions(db: DrizzleDb, studentId: string, taskId
 }
 
 /**
- * 목록 순서: 마감 전 과제는 마감이 가까운 순, 그 뒤 마감 없는 과제, 마감이 지난 과제는 최근 순.
- * 아직 오지 않은 회차(다음 회차)도 마감 전 과제로 앞에 놓인다.
+ * 목록 순서(낼 과제 먼저): 아직 내지 않은 과제(제출 없음·닫히지 않음)를 먼저 두고
+ * 마감 지난 것(오래된 마감부터) → 마감 전(가까운 순, 아직 오지 않은 회차 포함) → 마감 없음 순으로 놓는다.
+ * 그 뒤 낸 것·닫힌 것은 최근 마감부터(마감 없으면 만든 때) 둔다.
  */
 function sortTasks(tasks: AssignmentTaskItem[], now: Date): AssignmentTaskItem[] {
   const nowTime = now.getTime();
-  const rank = (task: AssignmentTaskItem) => (task.dueAt === null ? 1 : task.dueAt.getTime() >= nowTime ? 0 : 2);
+  const rank = (task: AssignmentTaskItem) => {
+    if (task.submission !== null || task.closedAt !== null) return 3;
+    if (task.dueAt === null) return 2;
+    return task.dueAt.getTime() < nowTime ? 0 : 1;
+  };
   return [...tasks].sort((a, b) => {
-    const byRank = rank(a) - rank(b);
+    const rankA = rank(a);
+    const byRank = rankA - rank(b);
     if (byRank !== 0) return byRank;
-    if (a.dueAt && b.dueAt) {
-      return rank(a) === 0 ? a.dueAt.getTime() - b.dueAt.getTime() : b.dueAt.getTime() - a.dueAt.getTime();
+    if (rankA === 0 || rankA === 1) {
+      const byDue = a.dueAt!.getTime() - b.dueAt!.getTime();
+      if (byDue !== 0) return byDue;
+    } else if (rankA === 3) {
+      const byKey = (b.dueAt ?? b.createdAt).getTime() - (a.dueAt ?? a.createdAt).getTime();
+      if (byKey !== 0) return byKey;
     }
     return b.createdAt.getTime() - a.createdAt.getTime();
   });

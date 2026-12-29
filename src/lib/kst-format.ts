@@ -43,7 +43,17 @@ export function formatKst(
   return date ? getFormatter(options).format(date) : fallback;
 }
 
-/** 현재 KST 연도와 다를 때만 연도를 붙인 짧은 날짜(예: 10월 9일, 2025년 3월 2일). */
+const YEAR_OMIT_WINDOW_MS = 183 * 24 * 60 * 60 * 1000;
+
+/** 같은 KST 연도이거나 연도가 달라도 기준 시각과 183일 안쪽이면 연도를 생략한다. */
+export function shouldOmitKstYear(date: Date, referenceTime: Date): boolean {
+  if (getFormatter({ year: "numeric" }).format(date) === getFormatter({ year: "numeric" }).format(referenceTime)) {
+    return true;
+  }
+  return Math.abs(date.getTime() - referenceTime.getTime()) <= YEAR_OMIT_WINDOW_MS;
+}
+
+/** 같은 KST 연도이거나 기준 시각과 183일 안쪽이면 연도를 뺀 짧은 날짜(예: 10월 9일, 2025년 3월 2일). */
 export function formatKstShortDate(
   value: KstDateInput,
   fallback = "",
@@ -51,9 +61,8 @@ export function formatKstShortDate(
 ): string {
   const date = toValidDate(value);
   if (!date) return fallback;
-  const sameYear = getFormatter({ year: "numeric" }).format(date)
-    === getFormatter({ year: "numeric" }).format(referenceTime);
-  return getFormatter(sameYear
+  const omitYear = shouldOmitKstYear(date, referenceTime);
+  return getFormatter(omitYear
     ? { month: "short", day: "numeric" }
     : { year: "numeric", month: "short", day: "numeric" }).format(date);
 }
@@ -61,19 +70,21 @@ export function formatKstShortDate(
 const CLOCK_24H: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 /**
- * 캔버스 목록의 점 날짜(10.28, 10.28 (수) 19:00). 기준 시각과 연도가 다르면 앞에 연도를 붙인다.
+ * 캔버스 목록의 점 날짜(10.28, 10.28 (수) 19:00). 기준 시각과 연도가 다르고 183일을 넘으면 앞에 연도를 붙인다.
  * 학생 홈·관리자 업무함·학생 관리가 함께 쓴다.
  */
 export function formatKstDot(
   value: KstDateInput,
   { weekday = false, time = false, referenceTime }: { weekday?: boolean; time?: boolean; referenceTime?: Date } = {},
 ): string {
-  const [year, month, day] = formatKst(value, { year: "numeric", month: "2-digit", day: "2-digit" }).match(/\d+/gu) ?? [];
+  const date = toValidDate(value);
+  if (!date) return "";
+  const [year, month, day] = formatKst(date, { year: "numeric", month: "2-digit", day: "2-digit" }).match(/\d+/gu) ?? [];
   if (!year || !month || !day) return "";
-  const sameYear = !referenceTime || formatKst(referenceTime, { year: "numeric" }).includes(year);
-  let label = sameYear ? `${month}.${day}` : `${year}.${month}.${day}`;
-  if (weekday) label += ` (${formatKst(value, { weekday: "short" })})`;
-  if (time) label += ` ${formatKst(value, CLOCK_24H)}`;
+  const omitYear = !referenceTime || shouldOmitKstYear(date, referenceTime);
+  let label = omitYear ? `${month}.${day}` : `${year}.${month}.${day}`;
+  if (weekday) label += ` (${formatKst(date, { weekday: "short" })})`;
+  if (time) label += ` ${formatKst(date, CLOCK_24H)}`;
   return label;
 }
 
@@ -95,7 +106,7 @@ export function formatKstMonthDayTime(value: KstDateInput, fallback = ""): strin
   return `${day} ${formatKst(value, CLOCK_24H)}`;
 }
 
-/** 변경 이력 시각(Mono): "10.26 18:40", 다른 해는 "2025.10.26 18:40". */
+/** 변경 이력 시각(Mono): "10.26 18:40", 반년 넘게 떨어진 다른 해는 "2025.10.26 18:40". */
 export function formatRecordTime(value: KstDateInput, now: number): string {
   const date = toValidDate(value);
   if (!date) return "시각 없음";

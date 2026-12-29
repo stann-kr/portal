@@ -125,6 +125,11 @@ test("Stann 메뉴는 주소마다 자기 메뉴 하나만 켜고 상세 화면�
     ["/dashboard/admin/digging?student=s1", "digging"],
     ["/dashboard/qna?qnaStatus=OPEN", "qna"],
     ["/dashboard/qna/t1", "qna"],
+    // 질문 상세도 제출 상세처럼 들어온 곳의 메뉴를 켠다. 목록에서 열었거나 휴지통이면 1:1 질문이다.
+    [`/dashboard/qna/t1?from=work&returnTo=${encodeURIComponent("/dashboard/admin?section=work")}`, "work"],
+    [`/dashboard/qna/t1/history?returnTo=${encodeURIComponent("/dashboard/admin/students/s1?tab=qna")}`, "students"],
+    [`/dashboard/qna/t1?returnTo=${encodeURIComponent("/dashboard/qna?qnaStatus=OPEN")}`, "qna"],
+    [`/dashboard/qna/trash?returnTo=${encodeURIComponent("/dashboard/admin?section=work")}`, "qna"],
     ["/community/p1", "community"],
     ["/dashboard/admin/categories", "community"],
     ["/dashboard/guide/g1/edit", "guide"],

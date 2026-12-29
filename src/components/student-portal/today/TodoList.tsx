@@ -31,10 +31,9 @@ const ARRIVAL_DOT_CLASS: Record<StudentHomeArrivalKind, string> = {
   qnaAnswer: UNIFIED_ITEM_TYPE_DOT_CLASS.QNA,
 };
 
-function describeTask(entry: Extract<StudentTodoEntry, { kind: "task" }>, referenceTime: Date): string {
-  const label = TASK_TITLES[entry.status];
+function describeTaskDue(entry: Extract<StudentTodoEntry, { kind: "task" }>, referenceTime: Date): string {
   const dueAt = getAssignmentTaskDueAt(entry.item);
-  return dueAt ? `${label} · ${formatKstDot(dueAt, { weekday: true, time: true, referenceTime })} 마감` : `${label} · 마감 없음`;
+  return dueAt ? `${formatKstDot(dueAt, { weekday: true, time: true, referenceTime })} 마감` : "마감 없음";
 }
 
 function describeArrival(arrival: StudentHomeArrival, referenceTime: Date): string {
@@ -138,7 +137,11 @@ export function TodoList({
                     <UnifiedItemDot item={item} className="mt-2" />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="line-clamp-2 break-words text-md md:text-body">{item.title}</span>
-                      <span className="text-xs text-muted-foreground">{describeTask(entry, referenceTime)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        <span className={cn(entry.status === "taskOverdue" && "text-warning")}>{TASK_TITLES[entry.status]}</span>
+                        {" · "}
+                        {describeTaskDue(entry, referenceTime)}
+                      </span>
                     </span>
                   </Link>
                 </li>

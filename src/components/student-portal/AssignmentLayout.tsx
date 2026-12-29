@@ -66,7 +66,7 @@ export function ReceivedTasks({ empty, children }: { empty?: ReactNode; children
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col">
-      <SectionHeader title="받은 과제" titleId={headingId} action={empty ? null : <span className="text-muted-foreground">마감이 가까운 순</span>} />
+      <SectionHeader title="받은 과제" titleId={headingId} action={empty ? null : <span className="text-muted-foreground">낼 과제 먼저</span>} />
       {empty ? <p className="px-3.5 py-3 text-body text-muted-foreground">{empty}</p> : <ul className="rows-alt flex flex-col">{children}</ul>}
     </section>
   );

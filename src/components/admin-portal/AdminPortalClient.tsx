@@ -39,7 +39,7 @@ import { CalendarSection } from "@/components/student-portal/CalendarSection";
 import { expandGroupLessonItem, mergeGroupLessonItems } from "@/lib/group-lesson-items";
 import { StudentManagementSection } from "./StudentManagementSection";
 import { StudentFilterDropdown } from "./StudentFilterDropdown";
-import type { DayLessonNote, DiggingWaitingDay, TodayLessonEntry } from "@/lib/admin-work-inbox";
+import type { DayLessonNote, DiggingWaitingDay, TodayLessonBrief, TodayLessonEntry } from "@/lib/admin-work-inbox";
 import { AdminWorkQueueSection } from "./AdminWorkQueueSection";
 import { ExternalCalendarSyncKey, ExternalCalendarSyncResult, type ExternalCalendarSyncOutcome } from "./ExternalCalendarSyncKey";
 import type { MentionInboxItem } from "@/lib/mention-records";
@@ -87,6 +87,8 @@ export interface AdminPortalClientProps {
   queueLessons?: TodayLessonEntry[];
   /** 그날 개인·그룹 노트("수업 열기"가 열거나 고른다). */
   dayNotes?: DayLessonNote[];
+  /** 오늘 개인 레슨 학생의 지난 메모 한 줄과 밀린 과제 수(학생 id → 요약). */
+  lessonBriefs?: Readonly<Record<string, TodayLessonBrief>>;
   /** 피드백 전 디깅한 날과 전체 수(업무함 "디깅"). */
   diggingWaiting?: { days: DiggingWaitingDay[]; total: number };
   /** 읽지 않은 멘션 전체 수(목록은 최근 20건). */
@@ -123,6 +125,7 @@ export function AdminPortalClient({
   referenceTime,
   queueLessons = [],
   dayNotes = [],
+  lessonBriefs,
   diggingWaiting,
   mentionTotal = 0,
   lateRoster,
@@ -535,6 +538,7 @@ export function AdminPortalClient({
               referenceTime={referenceTime}
               queueLessons={late?.lessons ? [...queueLessons, ...late.lessons] : queueLessons}
               dayNotes={dayNotes}
+              lessonBriefs={lessonBriefs}
               diggingDays={diggingWaiting?.days}
               diggingTotal={diggingWaiting?.total}
               mentionTotal={mentionTotal}

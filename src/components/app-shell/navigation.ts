@@ -144,7 +144,7 @@ export function accountMenuLocation(role: AppRole, pathname: string): string | n
 
 /**
  * 현재 주소가 어느 메뉴에 속하는지 정한다. 메뉴마다 자기 화면만 켜고, 상세·작성·휴지통 화면은 부모 메뉴를 켠다
- * (과제 상세→과제, 질문→1:1 질문, 게시물·채널 관리→커뮤니티, 노트 문서→노트, 학생 상세→학생, 달력·주·일·전체 보기→캘린더).
+ * (과제 상세→과제, 질문→1:1 질문(Stann이 업무함·학생에서 열면 그 메뉴), 게시물·채널 관리→커뮤니티, 노트 문서→노트, 학생 상세→학생, 달력·주·일·전체 보기→캘린더).
  * `curriculumVisible`은 테스트가 두 상태를 모두 확인할 때만 넘긴다.
  */
 export function resolveActiveNavItem(
@@ -187,7 +187,11 @@ export function resolveActiveNavItem(
     if (pathname.startsWith(ADMIN_OPERATIONS_HREF) || pathname.startsWith(CALENDAR_SYNC_ADMIN_PATH)) return null;
   }
   if (underPath(pathname, GUIDE_HREF)) return "guide";
-  if (underPath(pathname, QNA_HREF)) return "qna";
+  if (underPath(pathname, QNA_HREF)) {
+    // 관리자가 연 질문 상세(이력 포함)도 제출 상세처럼 들어온 곳(학생·업무함·일정)의 메뉴를 켠다. 목록·휴지통과 그 밖은 1:1 질문이다.
+    const thread = role === "admin" && !["", "new", "trash"].includes(pathname.slice(QNA_HREF.length + 1).split("/")[0]);
+    return (thread ? adminOriginNavItem(searchParams.get("returnTo")) : null) ?? "qna";
+  }
   if (underPath(pathname, COMMUNITY_HREF)) return "community";
   return null;
 }

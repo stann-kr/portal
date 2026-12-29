@@ -222,7 +222,8 @@ function SidebarNav({
         const tooltipLabel = itemId === WORK_BADGE_NAV_ID && workBadge ? `${label} · ${workBadge.text}` : label;
         // 레일에는 자리가 없고, 지금 보는 메뉴를 그 옆에 또 열 일은 없다.
         // 스위치에 따라 작업으로 열 수 없는 메뉴에도 두지 않는다.
-        const launchable = workTabsEnabled && !isRail && !active && (!workFlags || workResource(href, workFlags) !== null);
+        const opensInWork = workTabsEnabled && !isRail && (!workFlags || workResource(href, workFlags) !== null);
+        const launchable = opensInWork && !active;
         const link = (
           <RailTooltip
             key={itemId}
@@ -257,6 +258,8 @@ function SidebarNav({
                     isRail
                       ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1 text-[11px] leading-none"
                       : "h-5 min-w-5 px-1.5 text-[11px]",
+                    // 지금 보는 메뉴에는 열기 키가 없다. 그 키 자리(WorkLaunchKey와 같은 폭)를 비워 배지가 늘 같은 곳에 있게 한다.
+                    variant === "desktop" && active && opensInWork && "mr-11 fine-hover:mr-8",
                   )}
                 >
                   {workBadge.text}

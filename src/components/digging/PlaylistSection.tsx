@@ -19,6 +19,7 @@ import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { withObjectParticle } from "@/lib/korean-particle";
 import { Input, FIELD_SURFACE_CLASS } from "@/components/ui/input";
 import { PlaylistImportButton, PlaylistLayout, PLAYLIST_ACTIONS, PLAYLIST_ROW, TEXT_ACTION_CLASS } from "./DiggingLayout";
+import { LEDGER_ADD_ROW_CLASS } from "@/components/student-portal/today/HomeSection";
 import { SoundCloudPlayer } from "@/components/player/SoundCloudPlayer";
 import { PlaylistTrackImport, type DiggingTrackImportBoard } from "@/components/digging/PlaylistTrackImport";
 import {
@@ -44,6 +45,8 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
 import { useMarkUnsaved } from "./unsaved-mark";
 import { cn } from "@/lib/utils";
+
+const PLAYLIST_PREVIEW_COUNT = 3;
 
 const PROVIDER_LABEL: Record<DiggingPlaylist["provider"], string> = {
   beatport: "Beatport",
@@ -107,11 +110,33 @@ interface PlaylistSectionProps {
 
 export function PlaylistSection({ studentId, initialPlaylists, viewer = "student", trackImport }: PlaylistSectionProps) {
   const headingId = useId();
+  const listId = `${headingId}-list`;
   const [playlists, setPlaylists] = useState<DiggingPlaylist[]>(initialPlaylists);
+  const [expanded, setExpanded] = useState(false);
+  // 새로 추가·수정·되돌린 줄은 목록을 접어도 사라지지 않게 남긴다.
+  const [pinnedIds, setPinnedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // 업무함·알림에서 날짜 자리(`#digging-day-날짜`)로 왔으면 그날 플레이리스트도 접지 않는다.
+  const [locationHash, setLocationHash] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => setLocationHash(window.location.hash.slice(1));
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  const pinPlaylist = (id: string) => {
+    setPinnedIds((current) => {
+      if (current.has(id)) return current;
+      const next = new Set(current);
+      next.add(id);
+      return next;
+    });
+  };
   // 열린 가져오기 칸에 붙여 넣은 글이 있으면 닫거나, 다른 줄을 열거나, 그 줄을 고치기 전에 묻는다.
   // value는 확인 뒤 열 가져오기 줄(null이면 닫기)과 열 수정 폼.
   const [importDirty, setImportDirty] = useState(false);
@@ -202,11 +227,24 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
             ? current
             : sortPlaylists([...current, result.playlist])
         ));
+        pinPlaylist(result.playlist.id);
       } catch {
         setMutationError("플레이리스트를 되돌리지 못했습니다. 다시 등록해 주세요.");
       }
     });
   };
+
+  const visiblePlaylists = expanded
+    ? playlists
+    : playlists.filter((playlist, index) => (
+        index < PLAYLIST_PREVIEW_COUNT
+        || pinnedIds.has(playlist.id)
+        || editingId === playlist.id
+        || playingId === playlist.id
+        || importingId === playlist.id
+        || locationHash === `digging-day-${playlist.dugOn}`
+      ));
+  const hiddenCount = playlists.length - visiblePlaylists.length;
 
   return (
     <PlaylistLayout
@@ -223,6 +261,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
           onCancel={closeAddForm}
           onCreated={(playlist) => {
             setPlaylists((current) => sortPlaylists([playlist, ...current]));
+            pinPlaylist(playlist.id);
             closeAddForm();
           }}
         />
@@ -237,149 +276,165 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
             : "아직 등록한 플레이리스트가 없습니다. Beatport·SoundCloud 플레이리스트 링크를 추가해 Stann과 함께 들어 보세요."}
         </p>
       ) : (
-        <ul className="rows-alt flex flex-col">
-          {playlists.map((playlist) => {
-            const name = diggingPlaylistDisplayTitle(playlist);
-            const playerId = `${headingId}-player-${playlist.id}`;
-            const playing = playingId === playlist.id;
-            const editing = editingId === playlist.id;
-            const importing = trackImport !== undefined && importingId === playlist.id;
-            const importId = `${headingId}-import-${playlist.id}`;
-            const importToggle = trackImport ? (
-              <PlaylistImportButton
-                importId={importId}
-                name={name}
-                importing={importing}
-                onRequest={(trigger) => requestImport(importing ? null : playlist.id, trigger)}
-              />
-            ) : null;
-            return (
-              <li key={playlist.id} className={PLAYLIST_ROW}>
-                {editing ? (
-                  <PlaylistEditForm
-                    closeRef={editClose}
-                    studentId={studentId}
-                    playlist={playlist}
-                    onCancel={() => { setEditingId(null); focusEditButton(playlist.id); }}
-                    onSaved={(saved) => {
-                      setPlaylists((current) => sortPlaylists(current.map((item) => (item.id === saved.id ? saved : item))));
-                      setEditingId(null);
-                      focusEditButton(playlist.id);
-                    }}
-                  />
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-start gap-3">
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PROVIDER_LABEL[playlist.provider]}
-                        </span>
-                        {playlist.provider === "beatport" ? (
+        <>
+          <ul id={listId} className="rows-alt flex flex-col">
+            {visiblePlaylists.map((playlist) => {
+              const name = diggingPlaylistDisplayTitle(playlist);
+              const playerId = `${headingId}-player-${playlist.id}`;
+              const playing = playingId === playlist.id;
+              const editing = editingId === playlist.id;
+              const importing = trackImport !== undefined && importingId === playlist.id;
+              const importId = `${headingId}-import-${playlist.id}`;
+              const importToggle = trackImport ? (
+                <PlaylistImportButton
+                  importId={importId}
+                  name={name}
+                  importing={importing}
+                  onRequest={(trigger) => requestImport(importing ? null : playlist.id, trigger)}
+                />
+              ) : null;
+              return (
+                <li key={playlist.id} className={PLAYLIST_ROW}>
+                  {editing ? (
+                    <PlaylistEditForm
+                      closeRef={editClose}
+                      studentId={studentId}
+                      playlist={playlist}
+                      onCancel={() => { setEditingId(null); focusEditButton(playlist.id); }}
+                      onSaved={(saved) => {
+                        setPlaylists((current) => sortPlaylists(current.map((item) => (item.id === saved.id ? saved : item))));
+                        pinPlaylist(saved.id);
+                        setEditingId(null);
+                        focusEditButton(playlist.id);
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-start gap-2 md:items-center md:gap-3">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {playlist.provider === "beatport" ? (
+                              <a
+                                href={playlist.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0"
+                              >
+                                <span className="break-words">{name}</span>
+                                <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
+                                <span className="sr-only">(새 탭에서 Beatport 열기)</span>
+                              </a>
+                            ) : (
+                              <p className="break-words text-body font-medium text-foreground">{name}</p>
+                            )}
+                            <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                              <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PROVIDER_LABEL[playlist.provider]}
+                            </span>
+                          </div>
+                          {playlist.note ? (
+                            <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p>
+                          ) : null}
+                        </div>
+                        <div className="flex shrink-0 items-center -mr-3 md:-mr-2">
+                          <button
+                            id={`${headingId}-edit-${playlist.id}`}
+                            type="button"
+                            aria-label={`‘${name}’ 수정`}
+                            onClick={(event) => startEdit(playlist.id, event.currentTarget)}
+                            disabled={isDeleting}
+                            className={ROW_ACTION_CLASS}
+                          >
+                            <Pencil className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`‘${name}’ 삭제`}
+                            onClick={() => removePlaylist(playlist, name)}
+                            disabled={isDeleting}
+                            className={cn(ROW_ACTION_CLASS, "hover:text-destructive")}
+                          >
+                            <Trash2 className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      {playlist.provider === "soundcloud" ? (
+                        <div className={PLAYLIST_ACTIONS}>
+                          <button
+                            type="button"
+                            aria-expanded={playing}
+                            aria-controls={playing ? playerId : undefined}
+                            onClick={() => setPlayingId(playing ? null : playlist.id)}
+                            className={TEXT_ACTION_CLASS}
+                          >
+                            {playing
+                              ? <Square className="size-3 fill-current" strokeWidth={1.6} aria-hidden="true" />
+                              : <Play className="size-3.5 fill-current" strokeWidth={1.6} aria-hidden="true" />}
+                            {playing ? "플레이어 닫기" : "재생"}
+                            <span className="sr-only">: {name}</span>
+                          </button>
                           <a
                             href={playlist.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+                            className={TEXT_ACTION_CLASS}
                           >
-                            <span className="break-words">{name}</span>
-                            <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
-                            <span className="sr-only">(새 탭에서 Beatport 열기)</span>
+                            <span>SoundCloud<span className="max-md:sr-only">에서 열기</span></span>
+                            <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
+                            <span className="sr-only">(새 탭)</span>
                           </a>
-                        ) : (
-                          <p className="break-words text-body font-medium text-foreground">{name}</p>
-                        )}
-                        {playlist.note ? (
-                          <p className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{playlist.note}</p>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center -mr-3 md:-mr-2">
-                        <button
-                          id={`${headingId}-edit-${playlist.id}`}
-                          type="button"
-                          aria-label={`‘${name}’ 수정`}
-                          onClick={(event) => startEdit(playlist.id, event.currentTarget)}
-                          disabled={isDeleting}
-                          className={ROW_ACTION_CLASS}
-                        >
-                          <Pencil className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`‘${name}’ 삭제`}
-                          onClick={() => removePlaylist(playlist, name)}
-                          disabled={isDeleting}
-                          className={cn(ROW_ACTION_CLASS, "hover:text-destructive")}
-                        >
-                          <Trash2 className="size-4 md:size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                        </button>
-                      </div>
+                          {importToggle}
+                        </div>
+                      ) : importToggle ? (
+                        <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
+                      ) : null}
                     </div>
-                    {playlist.provider === "soundcloud" ? (
-                      <div className={PLAYLIST_ACTIONS}>
-                        <button
-                          type="button"
-                          aria-expanded={playing}
-                          aria-controls={playing ? playerId : undefined}
-                          onClick={() => setPlayingId(playing ? null : playlist.id)}
-                          className={TEXT_ACTION_CLASS}
-                        >
-                          {playing
-                            ? <Square className="size-3 fill-current" strokeWidth={1.6} aria-hidden="true" />
-                            : <Play className="size-3.5 fill-current" strokeWidth={1.6} aria-hidden="true" />}
-                          {playing ? "플레이어 닫기" : "재생"}
-                          <span className="sr-only">: {name}</span>
-                        </button>
-                        <a
-                          href={playlist.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={TEXT_ACTION_CLASS}
-                        >
-                          <span>SoundCloud<span className="max-md:sr-only">에서 열기</span></span>
-                          <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
-                          <span className="sr-only">(새 탭)</span>
-                        </a>
-                        {importToggle}
-                      </div>
-                    ) : importToggle ? (
-                      <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
-                    ) : null}
-                  </div>
-                )}
-                {importing && !editing ? (
-                  <div id={importId}>
-                    <PlaylistTrackImport
-                      playlist={playlist}
-                      board={trackImport}
-                      onDirtyChange={setImportDirty}
-                      onRequestClose={() => requestImport(null, document.getElementById(`${importId}-toggle`))}
-                    />
-                    {importDiscard.isOpen ? (
-                      <DiscardConfirmPanel
-                        confirm={importDiscard}
-                        onConfirm={() => {
-                          // 다른 줄을 열면 이 패널은 확인 뒤 스스로 닫기 전에 사라지므로 여기서 닫는다.
-                          const next = importDiscard.value;
-                          importDiscard.close();
-                          setImportDirty(false);
-                          setImportingId(next?.importId ?? null);
-                          if (next?.editId) {
-                            switchEdit(next.editId, document.getElementById(`${headingId}-edit-${next.editId}`));
-                          }
-                        }}
+                  )}
+                  {importing && !editing ? (
+                    <div id={importId}>
+                      <PlaylistTrackImport
+                        playlist={playlist}
+                        board={trackImport}
+                        onDirtyChange={setImportDirty}
+                        onRequestClose={() => requestImport(null, document.getElementById(`${importId}-toggle`))}
                       />
-                    ) : null}
-                  </div>
-                ) : null}
-                {playlist.provider === "soundcloud" && playing ? (
-                  <div id={playerId}>
-                    <SoundCloudPlayer url={playlist.url} title={`${name} SoundCloud 플레이어`} variant="playlist" />
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                      {importDiscard.isOpen ? (
+                        <DiscardConfirmPanel
+                          confirm={importDiscard}
+                          onConfirm={() => {
+                            // 다른 줄을 열면 이 패널은 확인 뒤 스스로 닫기 전에 사라지므로 여기서 닫는다.
+                            const next = importDiscard.value;
+                            importDiscard.close();
+                            setImportDirty(false);
+                            setImportingId(next?.importId ?? null);
+                            if (next?.editId) {
+                              switchEdit(next.editId, document.getElementById(`${headingId}-edit-${next.editId}`));
+                            }
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {playlist.provider === "soundcloud" && playing ? (
+                    <div id={playerId}>
+                      <SoundCloudPlayer url={playlist.url} title={`${name} SoundCloud 플레이어`} variant="playlist" />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {playlists.length > PLAYLIST_PREVIEW_COUNT && (expanded || hiddenCount > 0) ? (
+            <button
+              type="button"
+              className={LEDGER_ADD_ROW_CLASS}
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? `처음 ${PLAYLIST_PREVIEW_COUNT}개만 보기` : `플레이리스트 ${hiddenCount}개 더 보기`}
+            </button>
+          ) : null}
+        </>
       )}
       <UndoToast ref={undoButtonRef} toast={undoToast} onUndo={undoDelete} onDismiss={() => setUndoToast(null)} />
     </PlaylistLayout>

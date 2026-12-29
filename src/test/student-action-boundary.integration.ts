@@ -216,6 +216,43 @@ test("피드백 삭제·조회는 과제 대상과 학생 ownership을 보존한
   assert.equal((await db.select().from(feedbacks)).length, 0);
 });
 
+test("오늘 레슨 요약은 관리자만 읽고, 학생마다 오늘 전 가장 최근 메모 한 줄과 밀린 과제 수를 준다", { concurrency: false }, async (context) => {
+  const { getTodayLessonBriefs } = await import("@/lib/actions/today-lesson-briefs");
+  const db = await setupDatabase(context, createSession("admin-1", "admin"));
+  await seedProfile(db, "admin-1", "admin");
+  for (const id of ["student-1", "student-2", "student-3"]) await seedProfile(db, id);
+  const memo = (studentId: string, memoDate: string | null, contentHtml: string) =>
+    ({ id: `${studentId}:${memoDate}`, studentId, memoDate, contentHtml, updatedById: "admin-1" });
+  await db.insert(instructorMemos).values([
+    memo("student-1", null, "<p>학생 전체 메모</p>"),
+    memo("student-1", "2026-12-16", "<p>더 오래된 메모</p>"),
+    memo("student-1", "2026-12-23", `<p>EQ <b>습관</b></p><p>${"가".repeat(300)}</p>`),
+    memo("student-1", "2026-12-29", ""),
+    memo("student-1", "2026-12-30", "<p>오늘 메모</p>"),
+    memo("student-2", "2026-11-02", "<p>둘째 학생</p>"),
+    memo("student-3", "2026-12-28", "<p>묻지 않은 학생</p>"),
+  ]);
+  const now = new Date("2026-12-30T01:00:00Z");
+  const past = new Date("2026-12-28T14:59:00Z");
+  const task = (id: string, dueAt: Date | null, closedAt: Date | null = null) =>
+    ({ id, studentId: "student-1", title: id, submissionFormat: "TEXT" as const, dueAt, closedAt });
+  await db.insert(assignmentTasks).values([
+    task("late", past), task("closed", past, now), task("submitted", past), task("later", new Date("2026-12-31T00:00:00Z")), task("no-due", null),
+  ]);
+  await db.insert(assignments).values({ id: "done", studentId: "student-1", taskId: "submitted", mediaUrl: "https://example.test/1" });
+
+  const briefs = await getTodayLessonBriefs(["student-1", "student-2"], now);
+  assert.deepEqual(Object.keys(briefs).sort(), ["student-1", "student-2"]);
+  assert.equal(briefs["student-1"]?.memo?.date, "2026-12-23");
+  assert.match(briefs["student-1"]?.memo?.text ?? "", /^EQ 습관 가+…$/u);
+  assert.equal(briefs["student-1"]?.memo?.text.length, 100);
+  assert.equal(briefs["student-1"]?.overdueCount, 1);
+  assert.deepEqual(briefs["student-2"], { memo: { date: "2026-11-02", text: "둘째 학생" }, overdueCount: 0 });
+
+  activeSession = createSession("student-1", "student");
+  await assert.rejects(getTodayLessonBriefs(["student-1"], now), /Admin only|Unauthorized/);
+});
+
 test("개인 노트의 날짜 메모는 같은 행을 쓰고 이전 메모 합치기는 관리자만 한다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("admin-1", "admin"));
   await seedProfile(db, "admin-1", "admin");
@@ -2728,4 +2765,34 @@ test("메모 날짜에서 선택 학생과 현재 그룹 노트만 KST·UTC 경�
     assert.equal(await getMemoDayNotes("picked", input, page), null);
   }
   await assert.rejects(getMemoDayNotes("archived", date), /Student not found/);
+});
+
+test("과제 목록은 낼 과제(마감 지남→마감 전→마감 없음)를 끝난 과제(제출·완료)보다 앞에 둔다", { concurrency: false }, async (context) => {
+  const db = await setupDatabase(context, createSession("student-1", "student"));
+  await seedProfile(db, "admin-1", "admin");
+  await seedProfile(db, "student-1");
+  const now = Date.now();
+  const hour = 60 * 60 * 1000;
+  const base = { studentId: "student-1", submissionFormat: "TEXT" as const, createdById: "admin-1" };
+  await db.insert(assignmentTasks).values([
+    { ...base, id: "submitted-future", title: "제출함", dueAt: new Date(now + 12 * hour), createdAt: new Date(now - 5 * hour) },
+    { ...base, id: "closed-recent", title: "닫힘", dueAt: new Date(now + 24 * hour), closedAt: new Date(now - hour), createdAt: new Date(now - 4 * hour) },
+    { ...base, id: "open-no-due", title: "마감없음", dueAt: null, createdAt: new Date(now - 3 * hour) },
+    { ...base, id: "open-future-far", title: "앞으로-멀리", dueAt: new Date(now + 48 * hour), createdAt: new Date(now - 2 * hour) },
+    { ...base, id: "open-future-near", title: "앞으로-가까이", dueAt: new Date(now + 6 * hour), createdAt: new Date(now - 2 * hour) },
+    { ...base, id: "open-overdue-new", title: "지남-최근", dueAt: new Date(now - 2 * hour), createdAt: new Date(now - 6 * hour) },
+    { ...base, id: "open-overdue-old", title: "지남-오래됨", dueAt: new Date(now - 48 * hour), createdAt: new Date(now - 72 * hour) },
+  ]);
+  await db.insert(assignments).values({ id: "sub-1", studentId: "student-1", taskId: "submitted-future", textHtml: "<p>완료</p>", submittedAt: new Date(now - hour) });
+
+  const listed = await assignmentTaskActions.getMyAssignmentTasks();
+  assert.deepEqual(listed.map((task) => task.id), [
+    "open-overdue-old",
+    "open-overdue-new",
+    "open-future-near",
+    "open-future-far",
+    "open-no-due",
+    "closed-recent",
+    "submitted-future",
+  ]);
 });

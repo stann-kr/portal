@@ -1114,12 +1114,13 @@ test("보이는 비활성 Q&A에서 답글 작성본을 열지 않고 질문 상
     return { success: true, currentRevision: 2 };
   };
   context.after(() => { changeQnaStatus = async () => ({ success: true, currentRevision: 2 }); });
-  const harness = await renderForm(context, (
+  const screen = (props: Partial<React.ComponentProps<typeof ThreadDetailClient>> = {}) => (
     <TabLocationContext.Provider value={{ tabId: "work-1", href, active: false, visible: true, isCurrent: () => false, rename: () => {} }}>
       <ThreadDetailClient actorId="admin-read-status" threadId="thread-read-status" title="질문" status="OPEN" version={1}
-        isAdmin replies={[]} deletedAt={null} studentName="학생" createdAt={null} returnTo="/dashboard/qna" />
+        isAdmin replies={[]} deletedAt={null} studentName="학생" createdAt={null} returnTo="/dashboard/qna" {...props} />
     </TabLocationContext.Provider>
-  ));
+  );
+  const harness = await renderForm(context, screen());
   const buttons = [...harness.container.querySelectorAll<HTMLButtonElement>("button")];
   assert.ok(buttons.some((button) => button.textContent === "답글 쓰기"));
   assert.equal(harness.container.querySelector("textarea"), null);
@@ -1128,6 +1129,14 @@ test("보이는 비활성 Q&A에서 답글 작성본을 열지 않고 질문 상
   await act(async () => status.click());
   assert.deepEqual(requests.map(([id, next, , revision]) => [id, next, revision]), [["thread-read-status", "ANSWERED", 1]]);
   assert.equal(harness.container.querySelector("textarea"), null);
+
+  // 업무함 "답하기"로 다시 들어오면 답글 칸이 열려 있고, 답해서 상태가 바뀌어도 닫히지 않는다. 초점은 옮기지 않는다.
+  const composer = () => harness.container.querySelector("form textarea");
+  await harness.rerender(screen({ openReply: true }));
+  assert.ok(composer());
+  assert.equal(document.activeElement === composer(), false);
+  await harness.rerender(screen({ status: "ANSWERED", version: 2 }));
+  assert.ok(composer());
 });
 
 test("Q&A 충돌 응답의 version만 채택하지 않고 서버 상태와 답변 초안을 함께 유지한다", { concurrency: false }, async (context) => {
