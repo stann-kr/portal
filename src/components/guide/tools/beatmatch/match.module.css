@@ -1,0 +1,23 @@
+.panel { width: 100%;
+  container-type: inline-size;
+  padding: 12px;
+  max-width: 560px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.panel button { min-height: 44px; min-width: 44px; }
+.actions, .display, .meter > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.actions > button, .display button { padding-inline: 12px; font-weight: 600; }
+.display { margin-block: 12px; }
+.display p { flex: 1 1 180px; line-height: 1.45; min-height: 3em; }
+.meter { background: var(--color-background); padding: 8px; font-size: 13px; }
+.meter b { width: 64px; }
+.meter svg { flex: 1; min-width: 0; height: 44px; }
+.controls { display: grid; grid-template-columns: minmax(0, 280px) 68px; justify-content: center; gap: 16px; margin-top: 12px; }
+.controls > div { display: flex; flex-direction: column; text-align: center; gap: 4px; }
+.controls label { flex: 1; }
+@container (max-width: 330px) {
+  .actions > button { padding-inline: 8px; }
+  .actions [role="radio"] { padding-inline: 8px; }
+}

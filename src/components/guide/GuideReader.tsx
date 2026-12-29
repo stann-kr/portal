@@ -4,21 +4,27 @@
  * 가이드 읽기 화면 본문. 질문이 걸린 블록 옆에 표시를 두고, 학생이 본문 구간을 고르면 "이 부분 질문"으로
  * 그 위치에 Q&A를 남긴다. 어느 질문을 보여 줄지는 서버가 이미 골랐다(학생 본인·관리자 전체).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import Link from "@/components/ui/app-link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
-import { CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { GUIDE_FIGURES_SELECTOR, GUIDE_REVEAL_EVENT, GuideFigureViewer } from "@/components/guide/GuideFigureViewer";
+import { GuideLessonFold } from "@/components/guide/GuideLessonFold";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
+import { GuideToolHost } from "@/components/guide/GuideToolHost";
+import { GuideNextPageContext } from "@/components/guide/guide-next-page";
+import { useGuideProgress } from "@/components/guide/guide-progress";
+import { GUIDE_TOOLS } from "@/components/guide/tools/registry";
 import { QnaStatusLabel } from "@/components/qna/qna-display";
 import { QnaSlideForm, type QnaGuideAnchorInput } from "@/components/qna/QnaSlideForm";
 import { SlidePanel } from "@/components/student-portal/SlidePanel";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import type { QnaStatus } from "@/db/schema";
 import { guidePagePath, normalizeGuideQuote } from "@/lib/guide-content";
-import { segmentGuideHtml } from "@/lib/guide-figures";
+import { splitGuideLesson } from "@/lib/guide-lesson";
 import { collectGuideQuoteSelection, type CollectedGuideQuote } from "@/lib/guide-note-quote-selection";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +38,10 @@ export type GuideReaderQuestion = {
 };
 
 type SelectionAnchor = { blockId: string; quote: string; top: number; left: number; noteQuote: CollectedGuideQuote | null };
+
+const TOOL_IDS: ReadonlySet<string> = new Set(Object.keys(GUIDE_TOOLS));
+const NO_MISSIONS: readonly string[] = [];
+const VIEW_OPTIONS = [{ value: "lesson", label: "레슨 보기" }, { value: "document", label: "문서 보기" }] as const;
 
 const BLOCK_SELECTOR = "[data-block-id]";
 
@@ -100,7 +110,21 @@ export function GuideReader({
     return { byBlock: grouped, moved: movedQuestions, pageLevel: pageQuestions };
   }, [blockIds, questions]);
 
-  const segments = useMemo(() => segmentGuideHtml(page.contentHtml), [page.contentHtml]);
+  const steps = useMemo(() => splitGuideLesson(page.contentHtml, TOOL_IDS), [page.contentHtml]);
+  const { view, missions, checks, setView, completeMission, toggleCheck } = useGuideProgress(actorId);
+  const nextPage = use(GuideNextPageContext);
+  const [stepIndex, setStepIndex] = useState(0);
+  const step = Math.min(stepIndex, steps.length - 1);
+  // 구역이 하나뿐인 쪽은 나눌 단계가 없어 늘 문서로 보인다.
+  const stepped = steps.length > 1;
+  const lesson = stepped && view === "lesson";
+  const lessonTopRef = useRef<HTMLDivElement>(null);
+  const goToStep = (next: number) => {
+    setSelection(null);
+    setOpenMarker(null);
+    setStepIndex(next);
+    lessonTopRef.current?.scrollIntoView({ block: "start" });
+  };
 
   // 질문이 걸린 블록에 옅은 면을 칠하고, 블록 옆 표시의 세로 위치를 잰다.
   const measure = useCallback(() => {
@@ -117,7 +141,9 @@ export function GuideReader({
       if (!block) continue;
       block.setAttribute("data-guide-has-question", "");
       // 그림은 화면에 고정되거나 숨은 탭에 있을 수 있어 묶음의 위치로 잰다.
-      const place = block.closest(GUIDE_FIGURES_SELECTOR) ?? block;
+      const place = block.closest(GUIDE_FIGURES_SELECTOR) ?? block.closest("[data-guide-fold]") ?? block;
+      // 지금 보지 않는 단계의 질문은 단계 버튼에 수로만 보인다.
+      if (place.closest("[data-guide-step][hidden]")) continue;
       tops[blockId] = Math.max(0, place.getBoundingClientRect().top - containerTop);
     }
     setMarkerTops(tops);
@@ -131,7 +157,31 @@ export function GuideReader({
     const observer = new ResizeObserver(() => measure());
     observer.observe(container);
     return () => observer.disconnect();
-  }, [visible, measure, page.contentHtml]);
+  }, [visible, measure, page.contentHtml, lesson, step]);
+
+  // 본문의 체크 항목은 읽는 사람이 이 기기에서 켜고 끈다. 저장된 글은 바뀌지 않는다.
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    for (const item of content.querySelectorAll<HTMLElement>('li[data-type="taskItem"][data-block-id]')) {
+      const checked = checks[item.dataset.blockId!] === true;
+      item.dataset.checked = String(checked);
+      const box = item.querySelector<HTMLElement>(":scope > label");
+      if (!box) continue;
+      box.setAttribute("role", "checkbox");
+      box.setAttribute("tabindex", "0");
+      box.setAttribute("aria-checked", String(checked));
+      box.setAttribute("aria-label", item.querySelector(":scope > div")?.textContent?.trim().slice(0, 120) || "연습 항목");
+    }
+  }, [checks, page.contentHtml, lesson]);
+  const toggleTaskItem = (target: EventTarget, fromKeyboard: boolean) => {
+    if (!(target instanceof Element) || target.closest("a, button, img")) return false;
+    if (fromKeyboard ? target.getAttribute("role") !== "checkbox" : window.getSelection()?.isCollapsed === false) return false;
+    const blockId = target.closest<HTMLElement>('li[data-type="taskItem"][data-block-id]')?.dataset.blockId;
+    if (!blockId) return false;
+    toggleCheck(blockId);
+    return true;
+  };
 
   // 주소의 #블록식별자(Q&A에서 돌아온 경우)로 그 블록을 보이고 잠시 표시한다.
   useEffect(() => {
@@ -151,9 +201,14 @@ export function GuideReader({
       if (!block) return;
       lastFocus.current = { html: page.contentHtml, hash: raw };
       block.dispatchEvent(new Event(GUIDE_REVEAL_EVENT, { bubbles: true }));
+      const stepElement = block.closest<HTMLElement>("[data-guide-step]");
+      if (stepElement) setStepIndex(Number(stepElement.dataset.guideStep));
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const figures = block.closest(GUIDE_FIGURES_SELECTOR);
-      (figures ?? block).scrollIntoView({ block: figures ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
+      const scroll = () => (figures ?? block).scrollIntoView({ block: figures ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
+      // 숨은 단계나 접힌 글 안이면 펼쳐진 다음 그림에서 옮긴다.
+      if (block.closest("[data-guide-step][hidden], [data-guide-fold] [hidden]")) window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
+      else scroll();
       clearHighlight.current?.();
       block.setAttribute("data-guide-focus", "");
       const timer = window.setTimeout(() => block.removeAttribute("data-guide-focus"), 2400);
@@ -244,14 +299,67 @@ export function GuideReader({
 
   return (
     <div className={GUIDE_READING_COLUMN}>
+      {stepped ? (
+        <div ref={lessonTopRef} className="flex scroll-mt-[calc(var(--app-topbar-height)+0.5rem)] flex-col gap-3 md:scroll-mt-4">
+          <ChoiceGroup variant="segment" label="보는 방식" labelHidden options={VIEW_OPTIONS} value={view} onChange={setView} />
+          {lesson ? (
+            <nav aria-label="레슨 단계" className="flex gap-0.5 overflow-x-auto @min-[748px]/guide:flex-wrap">
+              {steps.map((item, order) => {
+                const asked = item.blockIds.reduce((count, blockId) => count + (byBlock.get(blockId)?.length ?? 0), 0);
+                return (
+                  <button
+                    key={order}
+                    type="button"
+                    aria-current={order === step ? "step" : undefined}
+                    onClick={(event) => {
+                      event.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
+                      goToStep(order);
+                    }}
+                    className={cn(
+                      "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:min-h-8",
+                      order === step ? "bg-foreground font-medium text-background" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
+                    )}
+                  >
+                    {item.title}
+                    {asked > 0 ? <span className="tabular-nums">· 질문 {asked}</span> : null}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
+        </div>
+      ) : null}
       <div ref={containerRef} className={GUIDE_READING_CONTENT}>
         <div
           ref={contentRef}
-          className="[&_[data-guide-focus]]:outline-2 [&_[data-guide-focus]]:outline-offset-4 [&_[data-guide-focus]]:outline-ring [&_[data-guide-has-question]]:rounded-sm [&_[data-guide-has-question]]:bg-accent"
+          onClick={(event) => { toggleTaskItem(event.target, false); }}
+          onKeyDown={(event) => { if ((event.key === " " || event.key === "Enter") && toggleTaskItem(event.target, true)) event.preventDefault(); }}
+          className="[&_li[data-type=taskItem]]:cursor-pointer [&_label[role=checkbox]:focus-visible]:outline-2 [&_label[role=checkbox]:focus-visible]:outline-offset-2 [&_label[role=checkbox]:focus-visible]:outline-ring [&_[data-guide-focus]]:outline-2 [&_[data-guide-focus]]:outline-offset-4 [&_[data-guide-focus]]:outline-ring [&_[data-guide-has-question]]:rounded-sm [&_[data-guide-has-question]]:bg-accent"
         >
-          {segments.map((segment, order) => (
-            <div key={order} className={cn(order > 0 && "mt-6", segment.kind === "html" && "max-w-[712px]")}>
-              {segment.kind === "html" ? <RichTextContent html={segment.html} /> : <GuideFigureViewer segment={segment} />}
+          {steps.map((item, stepOrder) => (
+            <div key={stepOrder} data-guide-step={stepOrder} hidden={lesson && stepOrder !== step} className={cn(!lesson && stepOrder > 0 && "mt-8")}>
+              {item.parts.map((part, order) => (
+                <div key={order} className={cn(order > 0 && "mt-6", part.kind === "html" && "max-w-[712px]")}>
+                  {part.kind === "tool" ? (
+                    <GuideToolHost
+                      toolId={part.toolId}
+                      label={part.label}
+                      blockId={part.blockId}
+                      expanded={lesson && stepOrder === step}
+                      completed={missions[part.toolId] ?? NO_MISSIONS}
+                      onMission={completeMission}
+                    />
+                  ) : part.kind === "figures" ? <GuideFigureViewer segment={part} />
+                    : lesson && part.folds.length > 0 ? (
+                      <div className="flex flex-col gap-1">
+                        {part.introHtml ? <RichTextContent html={part.introHtml} className="mb-4" /> : null}
+                        {part.folds.map((fold, foldOrder) => (
+                          <GuideLessonFold key={foldOrder} fold={fold} defaultOpen={foldOrder === 0 && order === 0} />
+                        ))}
+                      </div>
+                    ) : <RichTextContent html={part.html} />}
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -340,6 +448,27 @@ export function GuideReader({
           </div>
         ) : null}
       </div>
+
+      {lesson ? (
+        <div className="flex max-w-[760px] flex-wrap items-center justify-between gap-2">
+          <Button type="button" variant="ghost" disabled={step === 0} onClick={() => goToStep(step - 1)}>
+            <ChevronLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
+            이전
+          </Button>
+          <span className="text-ui tabular-nums text-muted-foreground">{step + 1} / {steps.length}</span>
+          {step < steps.length - 1 ? (
+            <Button type="button" onClick={() => goToStep(step + 1)} className="max-w-full">
+              <span className="truncate">다음: {steps[step + 1]!.title}</span>
+              <ChevronRight className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            </Button>
+          ) : nextPage ? (
+            <Link href={guidePagePath(nextPage.id)} className={buttonClassName({ className: "max-w-full" })}>
+              <span className="truncate">다음 레슨: {nextPage.title}</span>
+              <ChevronRight className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            </Link>
+          ) : <span />}
+        </div>
+      ) : null}
 
       {notice ? (
         <p role="status" className="max-w-[760px] bg-muted px-3.5 py-2.5 text-ui text-foreground">{notice}</p>

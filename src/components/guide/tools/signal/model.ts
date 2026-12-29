@@ -1,0 +1,264 @@
+export type InputSource = "LINE" | "DIGITAL" | "PHONO";
+export type CrossfaderAssign = "A" | "THRU" | "B";
+export type CrossfaderPos = "A" | "CENTER" | "B";
+
+export type SignalStageId =
+  | "cdj"
+  | "input"
+  | "trim"
+  | "eq"
+  | "cue"
+  | "fader"
+  | "crossfader"
+  | "output";
+
+export type SignalState = {
+  cdjPlaying: boolean;
+  inputSource: InputSource;
+  connectedInput: InputSource;
+  trim: number; // 0..100
+  eqHigh: number; // 0..100
+  eqMid: number; // 0..100
+  eqLow: number; // 0..100
+  cueOn: boolean;
+  headphoneMix: number; // 0 (CUE) .. 100 (MASTER)
+  headphoneLevel: number; // 0..100
+  channelFader: number; // 0..100
+  crossfaderAssign: CrossfaderAssign;
+  crossfaderPos: CrossfaderPos;
+  masterLevel: number; // 0..100
+  boothLevel: number; // 0..100
+};
+
+export type SignalEvaluation = {
+  cdjActive: boolean;
+  inputMatched: boolean;
+  afterTrim: number;
+  afterEq: number;
+  channelMeter: number;
+  headphoneCueActive: boolean;
+  headphoneOut: number;
+  afterFader: number;
+  crossfaderPasses: boolean;
+  masterMeter: number;
+  masterOut: number;
+  boothOut: number;
+  stageActive: Record<SignalStageId, boolean>;
+};
+
+export type SignalStageInfo = {
+  id: SignalStageId;
+  label: string;
+  shortLabel: string;
+  summary: string;
+};
+
+export const SIGNAL_STAGES: readonly SignalStageInfo[] = [
+  {
+    id: "cdj",
+    label: "CDJ",
+    shortLabel: "CDJ",
+    summary: "USB의 곡을 재생해 믹서의 한 채널로 보냅니다.",
+  },
+  {
+    id: "input",
+    label: "입력 선택",
+    shortLabel: "입력",
+    summary: "그 채널이 어떤 입력을 들을지 고릅니다. CDJ의 AUDIO OUT 연결이면 LINE을 고릅니다.",
+  },
+  {
+    id: "trim",
+    label: "TRIM",
+    shortLabel: "TRIM",
+    summary: "들어온 소리의 크기를 맞춥니다. 내려가 있으면 채널 미터도 움직이지 않습니다.",
+  },
+  {
+    id: "eq",
+    label: "EQ",
+    shortLabel: "EQ",
+    summary: "음색을 다듬습니다. 모든 대역이 끝까지 내려가 있으면 소리가 지나가지 않습니다.",
+  },
+  {
+    id: "cue",
+    label: "CUE · 헤드폰",
+    shortLabel: "CUE",
+    summary: "채널 페이더를 올리기 전의 소리를 미터와 헤드폰으로 미리 확인합니다. 플로어에는 아직 나가지 않습니다.",
+  },
+  {
+    id: "fader",
+    label: "채널 페이더",
+    shortLabel: "페이더",
+    summary: "플로어로 내보낼 양을 정합니다. 내려 두면 헤드폰으로만 들을 수 있습니다.",
+  },
+  {
+    id: "crossfader",
+    label: "크로스페이더 할당",
+    shortLabel: "CF 할당",
+    summary: "크로스페이더를 거칠지 정합니다. THRU면 위치와 상관없이 통과합니다.",
+  },
+  {
+    id: "output",
+    label: "MASTER · BOOTH",
+    shortLabel: "출력",
+    summary: "플로어는 MASTER, 부스 스피커는 BOOTH에서 각각 크기를 조절합니다.",
+  },
+] as const;
+
+export const DEFAULT_SIGNAL_STATE: SignalState = {
+  cdjPlaying: true,
+  inputSource: "LINE",
+  connectedInput: "LINE",
+  trim: 75,
+  eqHigh: 50,
+  eqMid: 50,
+  eqLow: 50,
+  cueOn: true,
+  headphoneMix: 0,
+  headphoneLevel: 70,
+  channelFader: 80,
+  crossfaderAssign: "THRU",
+  crossfaderPos: "CENTER",
+  masterLevel: 75,
+  boothLevel: 60,
+};
+
+function clampPercent(value: number): number {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+export function evaluateSignal(state: SignalState): SignalEvaluation {
+  const cdjActive = state.cdjPlaying;
+  const inputMatched = cdjActive && state.inputSource === state.connectedInput;
+  const afterTrim = inputMatched ? clampPercent(state.trim) : 0;
+
+  const eqAverage = (clampPercent(state.eqHigh) + clampPercent(state.eqMid) + clampPercent(state.eqLow)) / 3;
+  // EQ 50% is flat (1.0x), 0% cuts that band, 100% boosts slightly up to 1.2x.
+  const eqFactor = eqAverage === 0 ? 0 : Math.min(1.2, eqAverage / 50);
+  const afterEq = afterTrim > 0 ? clampPercent(afterTrim * eqFactor) : 0;
+  const channelMeter = afterEq;
+
+  const afterFader = afterEq > 0 ? clampPercent((afterEq * clampPercent(state.channelFader)) / 100) : 0;
+
+  const crossfaderPasses =
+    state.crossfaderAssign === "THRU" ||
+    state.crossfaderPos === "CENTER" ||
+    state.crossfaderAssign === state.crossfaderPos;
+
+  const masterMeter = crossfaderPasses ? afterFader : 0;
+  const masterOut = masterMeter > 0 ? clampPercent((masterMeter * clampPercent(state.masterLevel)) / 100) : 0;
+  const boothOut = masterMeter > 0 ? clampPercent((masterMeter * clampPercent(state.boothLevel)) / 100) : 0;
+
+  const cueSignal = state.cueOn ? afterEq : 0;
+  const mixRatio = clampPercent(state.headphoneMix) / 100;
+  const headphoneSource = cueSignal * (1 - mixRatio) + masterMeter * mixRatio;
+  const headphoneOut = headphoneSource > 0 ? clampPercent((headphoneSource * clampPercent(state.headphoneLevel)) / 100) : 0;
+  const headphoneCueActive = cueSignal > 0 && state.headphoneLevel > 0 && mixRatio < 1;
+
+  return {
+    cdjActive,
+    inputMatched,
+    afterTrim,
+    afterEq,
+    channelMeter,
+    headphoneCueActive,
+    headphoneOut,
+    afterFader,
+    crossfaderPasses,
+    masterMeter,
+    masterOut,
+    boothOut,
+    stageActive: {
+      cdj: cdjActive,
+      input: inputMatched,
+      trim: afterTrim > 0,
+      eq: afterEq > 0,
+      cue: headphoneOut > 0,
+      fader: afterFader > 0,
+      crossfader: masterMeter > 0,
+      output: masterOut > 0 || boothOut > 0,
+    },
+  };
+}
+
+export function isHeadphoneOnlyCue(state: SignalState): boolean {
+  const result = evaluateSignal(state);
+  return state.channelFader === 0 && result.masterOut === 0 && result.headphoneCueActive && result.headphoneOut > 0;
+}
+
+export type SignalFault = {
+  id: string;
+  title: string;
+  symptom: string;
+  hint: string;
+  resolution: string;
+  target: "floor" | "headphone" | "booth";
+  patch: Partial<SignalState>;
+};
+
+export const SIGNAL_FAULTS: readonly SignalFault[] = [
+  {
+    id: "cdj-paused",
+    title: "고장 1",
+    symptom: "채널 미터가 움직이지 않고 헤드폰과 플로어 모두 조용합니다.",
+    hint: "흐름의 맨 앞, CDJ가 재생 중인지 확인합니다.",
+    resolution: "CDJ가 멈춰 있었습니다. 재생을 누르면 신호가 들어옵니다.",
+    target: "floor",
+    patch: { cdjPlaying: false },
+  },
+  {
+    id: "wrong-input",
+    title: "고장 2",
+    symptom: "CDJ는 재생 중인데 채널 미터가 움직이지 않습니다. CDJ는 AUDIO OUT(LINE)에 연결돼 있습니다.",
+    hint: "입력 선택이 연결된 단자와 같은지 확인합니다.",
+    resolution: "입력 선택이 PHONO에 있었습니다. LINE으로 맞추면 신호가 들어옵니다.",
+    target: "floor",
+    patch: { inputSource: "PHONO" },
+  },
+  {
+    id: "trim-zero",
+    title: "고장 3",
+    symptom: "CDJ 재생과 입력 선택(LINE)은 맞는데 채널 미터가 움직이지 않습니다.",
+    hint: "들어온 소리의 크기를 맞추는 노브를 확인합니다.",
+    resolution: "TRIM이 0으로 내려가 있었습니다. TRIM을 올리면 채널 미터가 움직입니다.",
+    target: "floor",
+    patch: { trim: 0 },
+  },
+  {
+    id: "fader-down",
+    title: "고장 4",
+    symptom: "채널 미터는 움직이고 헤드폰에서도 들리는데, 플로어와 부스 소리가 안 납니다.",
+    hint: "플로어로 내보내는 양을 정하는 페이더를 확인합니다.",
+    resolution: "채널 페이더가 내려가 있었습니다. 페이더를 올리면 플로어로 나갑니다.",
+    target: "floor",
+    patch: { channelFader: 0 },
+  },
+  {
+    id: "crossfader-mismatch",
+    title: "고장 5",
+    symptom: "채널 미터가 움직이고 채널 페이더도 올라가 있는데 마스터 미터가 움직이지 않습니다.",
+    hint: "크로스페이더 할당과 크로스페이더 위치를 함께 확인합니다.",
+    resolution: "크로스페이더 할당이 A인데 페이더가 B 쪽에 있었습니다. THRU로 두거나 위치를 맞추면 통과합니다.",
+    target: "floor",
+    patch: { crossfaderAssign: "A", crossfaderPos: "B" },
+  },
+  {
+    id: "master-down",
+    title: "고장 6",
+    symptom: "채널 미터와 마스터 미터가 모두 움직이는데 플로어(MASTER) 소리가 안 납니다.",
+    hint: "마지막 출력 볼륨을 확인합니다.",
+    resolution: "MASTER 볼륨이 내려가 있었습니다. MASTER를 올리면 플로어에 소리가 나갑니다.",
+    target: "floor",
+    patch: { masterLevel: 0 },
+  },
+] as const;
+
+export function createFaultState(fault: SignalFault): SignalState {
+  return { ...DEFAULT_SIGNAL_STATE, ...fault.patch };
+}
+
+export function isFaultSolved(fault: SignalFault, state: SignalState): boolean {
+  const result = evaluateSignal(state);
+  if (fault.target === "headphone") return result.headphoneOut > 0;
+  if (fault.target === "booth") return result.boothOut > 0;
+  return result.masterOut > 0;
+}
