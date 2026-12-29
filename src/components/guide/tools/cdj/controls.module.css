@@ -1,0 +1,46 @@
+.jog {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.jog:active { cursor: grabbing; }
+.jog:focus-visible, .fader input:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.jog svg { width: 100%; pointer-events: none; }
+.fader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fader input {
+  writing-mode: vertical-lr;
+  appearance: none;
+  width: 44px;
+  height: 0;
+  min-height: 96px;
+  flex: 1;
+  cursor: ns-resize;
+  touch-action: none;
+  background: transparent;
+}
+.fader input::-webkit-slider-runnable-track { width: 4px; background: var(--color-faint); }
+.fader input::-webkit-slider-thumb {
+  appearance: none;
+  width: 40px;
+  height: 20px;
+  margin-left: -18px;
+  background: var(--color-foreground);
+  border-block: 4px double var(--color-background);
+}
+.fader input::-moz-range-track { width: 4px; background: var(--color-faint); }
+.fader input::-moz-range-thumb { width: 40px; height: 20px; background: var(--color-foreground); border-radius: 0; }
