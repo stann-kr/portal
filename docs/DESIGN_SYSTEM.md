@@ -197,6 +197,7 @@ Token은 `src/app/globals.css`의 Tailwind theme layer에 정의한다. 화면 �
 | `DiggingTabs` | 디깅의 `트랙 \| 아티스트 \| 레이블` 하위 구역 전환. `ui/tabs` 글자 키(좁은 화면 세 칸 균등·44px, 넓은 화면 왼쪽 정렬), 이름 옆 개수, 좌우·Home·End. 숨은 탭에 저장하지 못한 입력이 있으면 네모 표시(sr-only 문구). 좁은 화면 위쪽 막대 +는 지금 탭의 추가. 상위 탭이 있는 화면에서도 같은 모양 |
 | `DiggingBoard` | 날짜별 트랙 표(넓은 화면)와 카드 목록(좁은 화면: 제목과 조작, 아티스트와 링크, 선호도와 별점, 감상평 순이며 이름표 대신 placeholder), 바뀐 칸만 저장, 한 줄 프롬프트로 여는 인라인 추가, 컬럼 관리·기간 필터, 읽기 전용 모드(관리자, 별점 `role="img"`). `heading`(화면 h1·설명), `mobileTopBar`(위쪽 막대 트랙 추가), `mobileBack`(다른 화면에서 열었을 때 뒤로) |
 | `StarRating`·`CamelotPicker` | 1–5점 radio 묶음(같은 별 다시 누르면 지움, 채운 별은 글자색 면·빈 별은 윤곽만)과 카멜롯 키 선택. 별점 `size` sm(표 칸)·md(대화상자, 좁은 화면 누르는 곳 44×44)·touch(카드 44×44), 키 선택 `variant` |
+| `GuideFigureViewer` | 가이드 장비 그림. 기종 탭(좌우·Home·End), 그림 위 번호 버튼, 누른 번호의 설명 칸과 이전·다음, 곁의 번호 표. 세로 그림은 넓은 화면에서 그림 왼쪽 고정·표 오른쪽, 가로 그림은 위에 고정·표 아래. 표의 줄을 눌러도 같은 번호가 골라진다. 그림 판은 다크에서도 흰 면 |
 | `VideoPlayer`·`OriginalLink` | 과제 미디어 재생(구간 이동 요청)과 원본 새 창 열기 링크 |
 | `AssignmentView`·`CurriculumView` | 과제 목록(행 = 상세 링크)과 커리큘럼 진도(주차 단위 완료, 현재 숨김), `pageHeader`로 화면 제목·여백을 직접 그린다 |
 | `ThreadList` | Q&A 목록. `variant="tabs"`(Q&A 화면 상태 탭)·`"chips"`(관리자 학생 상세) |

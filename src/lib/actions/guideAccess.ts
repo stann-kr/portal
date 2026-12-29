@@ -13,8 +13,8 @@ import {
   isGuideAccessSetting,
   listGuidePageViewers,
   readStudentGuideAccess,
+  writeGuideAccess,
   writeGuideAccessPage,
-  writeGuideAccessSetting,
   type GuideAccessSetting,
   type GuidePageViewer,
 } from "@/lib/guide-access";
@@ -30,9 +30,18 @@ export type StudentGuideAccessView = {
 
 export type GuideAccessWriteResult = { ok: true } | { ok: false; error: string };
 
+const MAX_CHANGED_PAGES = 500;
+
 function revalidateGuideAccess(studentId: string): void {
   revalidatePath("/dashboard/guide", "layout");
   revalidatePath(`/dashboard/admin/students/${studentId}`);
+}
+
+/** 받은 페이지 id 목록. 하나라도 모양이 다르면 null. */
+function parsePageIds(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > MAX_CHANGED_PAGES) return null;
+  const ids = value.map((id) => parseGuidePageId(id));
+  return ids.every((id): id is string => id !== null) ? [...new Set(ids)] : null;
 }
 
 export async function getStudentGuideAccess(studentId: string): Promise<StudentGuideAccessView> {
@@ -72,19 +81,29 @@ export async function getGuidePageViewers(pageId: string): Promise<GuidePageView
   };
 }
 
-/** 닫힘·전체·선택을 저장한다. */
-export async function setStudentGuideAccessSetting(
+/** 학생 상세에서 고른 값을 한 번에 저장한다. open·close는 저장된 값에서 바꾼 페이지만 담는다. */
+export async function saveStudentGuideAccess(
   studentId: string,
-  setting: GuideAccessSetting,
+  input: { setting: GuideAccessSetting; open: string[]; close: string[] },
 ): Promise<GuideAccessWriteResult> {
   const student = await requireStudentTarget(studentId);
-  if (!isGuideAccessSetting(setting)) return { ok: false, error: "열람 설정을 다시 골라 주세요." };
-  await writeGuideAccessSetting(createDbContext(), { studentId: student.id, setting, now: new Date() });
+  if (!isGuideAccessSetting(input?.setting)) return { ok: false, error: "열람 설정을 다시 골라 주세요." };
+  const open = parsePageIds(input.open);
+  const close = parsePageIds(input.close);
+  if (!open || !close || open.some((id) => close.includes(id))) return { ok: false, error: "페이지를 다시 골라 주세요." };
+  const context = createDbContext();
+  if (open.length > 0) {
+    const existing = new Set((await listGuidePageSummaries(context)).map((page) => page.id));
+    if (open.some((id) => !existing.has(id))) {
+      return { ok: false, error: "고른 페이지 중 없는 페이지가 있습니다. 이미 삭제되었을 수 있습니다." };
+    }
+  }
+  await writeGuideAccess(context, { studentId: student.id, setting: input.setting, open, close, now: new Date() });
   revalidateGuideAccess(student.id);
   return { ok: true };
 }
 
-/** "선택"에서 페이지 하나를 열거나 닫는다. */
+/** 가이드 페이지의 "열람 학생" 패널에서 "선택" 학생에게 그 페이지를 열거나 닫는다. */
 export async function setStudentGuideAccessPage(
   studentId: string,
   pageId: string,

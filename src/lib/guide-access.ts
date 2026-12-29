@@ -6,7 +6,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { DbContext } from "@/db/client";
 import { guideAccess, guideAccessPages, guidePages, type GuideAccessMode } from "@/db/schema";
-import { asDocumentReadDb } from "@/lib/document-lifecycle-atomic";
+import { asDocumentReadDb, documentEpochSeconds, executeDocumentStatementsAtomically, type DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 
 /** 관리자가 고르는 세 칸: 닫힘·전체·선택. */
 export type GuideAccessSetting = "CLOSED" | GuideAccessMode;
@@ -88,6 +88,40 @@ export async function writeGuideAccessPage(
   await db
     .delete(guideAccessPages)
     .where(and(eq(guideAccessPages.studentId, input.studentId), eq(guideAccessPages.guidePageId, input.pageId)));
+}
+
+/**
+ * 열람 방식과 바꾼 페이지를 한 번에 저장한다. 중간에 끊겨 방식만 바뀌거나 페이지 일부만 열리지 않는다.
+ * 바꾼 페이지만 받으므로 그사이 다른 화면에서 연 페이지는 그대로 남는다.
+ */
+export async function writeGuideAccess(
+  context: DbContext,
+  input: { studentId: string; setting: GuideAccessSetting; open: readonly string[]; close: readonly string[]; now: Date },
+): Promise<void> {
+  const now = documentEpochSeconds(input.now)!;
+  const statements: DocumentAtomicStatement[] = [
+    input.setting === "CLOSED"
+      ? { query: "DELETE FROM guide_access WHERE student_id = ?", params: [input.studentId] }
+      : {
+          query:
+            "INSERT INTO guide_access (student_id, mode, updated_at) VALUES (?, ?, ?) ON CONFLICT(student_id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at",
+          params: [input.studentId, input.setting, now],
+        },
+  ];
+  if (input.open.length > 0) {
+    statements.push({
+      query:
+        "INSERT INTO guide_access_pages (student_id, guide_page_id, created_at) SELECT ?, value, ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING",
+      params: [input.studentId, now, JSON.stringify(input.open)],
+    });
+  }
+  if (input.close.length > 0) {
+    statements.push({
+      query: "DELETE FROM guide_access_pages WHERE student_id = ? AND guide_page_id IN (SELECT value FROM json_each(?))",
+      params: [input.studentId, JSON.stringify(input.close)],
+    });
+  }
+  await executeDocumentStatementsAtomically(context, statements);
 }
 
 /** 가이드 페이지 하나를 기준으로 본 학생 한 명. openCount는 "선택"에서 고른(지금 있는) 페이지 수다. */

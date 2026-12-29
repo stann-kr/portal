@@ -492,131 +492,61 @@ function guidePages() {
   return [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }];
 }
 
-test("admin overview guide section saves each choice at once, in click order, and falls back to the saved value on failure", async (context) => {
-  const calls: string[] = [];
+test("admin overview guide section applies several choices only on 저장, keeps them on failure and on refresh, and can revert", async (context) => {
+  const calls: unknown[] = [];
   let failNext = false;
   mockGuideAccess(context, {
-    getStudentGuideAccess: async () => {
-      calls.push("read");
-      return { setting: "SELECTED", pageIds: ["guide-1"], pages: guidePages() };
-    },
-    setStudentGuideAccessSetting: async (studentId, setting) => {
-      calls.push(`setting:${studentId}:${setting}`);
-      return { ok: true };
-    },
-    setStudentGuideAccessPage: async (studentId, pageId, open) => {
-      calls.push(`page:${studentId}:${pageId}:${open}`);
+    saveStudentGuideAccess: async (studentId, input) => {
+      calls.push([studentId, input]);
       if (!failNext) return { ok: true };
       failNext = false;
-      return { ok: false, error: "가이드 페이지를 찾을 수 없습니다. 이미 삭제되었을 수 있습니다." };
+      return { ok: false, error: "가이드 열람 설정을 저장하지 못했습니다. 다시 시도해 주세요." };
     },
   });
-
-  const root = await render(context, <OverviewTab
-    studentId="student-1"
-    modules={[]}
-    lessons={[]}
-    guideAccess={{ setting: "CLOSED", pageIds: [], pages: guidePages() }}
-  />);
+  const overview = (guideAccess: Parameters<typeof OverviewTab>[0]["guideAccess"]) => <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={guideAccess} />;
+  const root = await render(context, overview({ setting: "CLOSED", pageIds: [], pages: guidePages() }));
   const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section, "the guide section sits in the overview");
   const text = () => section.textContent ?? "";
-  const group = section.querySelector('[role="radiogroup"]');
-  assert.equal(browser.document.getElementById(group?.getAttribute("aria-labelledby") ?? "")?.textContent, "가이드 열람");
+  const status = () => section.querySelector('[role="status"]')?.textContent ?? "";
   const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
   const boxes = () => [...section.querySelectorAll('input[type="checkbox"]')] as unknown as HTMLInputElement[];
   assert.deepEqual(checked(), ["닫힘"]);
-  assert.match(text(), /열람닫힘/u);
   assert.match(text(), /닫힘이면 학생 메뉴에 가이드가 보이지 않습니다\./u);
   assert.equal(boxes().length, 0, "the page list only opens for 선택");
-  assert.doesNotMatch(text(), /저장됨/u);
-
-  await press("전체");
-  await settle();
-  assert.deepEqual(calls, ["setting:student-1:ALL"]);
-  assert.match(text(), /열람전체 · 2개 페이지/u);
-  assert.match(text(), /나중에 만든 페이지도 함께 열립니다\./u);
-  assert.match(section.querySelector('[role="status"]')?.textContent ?? "", /저장됨/u);
+  assert.doesNotMatch(text(), /저장$/u, "nothing to save yet");
 
   await press("선택");
-  await settle();
-  assert.match(text(), /열람선택 · 2개 중 0개/u);
-  assert.match(text(), /고른 페이지가 없으면 학생에게는 닫힘과 같습니다\./u);
-  assert.equal(section.querySelector("legend")?.textContent, "열어 줄 페이지");
-  assert.deepEqual(boxes().map((box) => [box.parentElement?.textContent, box.checked]), [["장비 소개", false], ["음원 관리", false]]);
-
-  await act(async () => { boxes()[1].click(); });
-  await settle();
-  assert.deepEqual(calls.slice(1), ["setting:student-1:SELECTED", "page:student-1:guide-2:true"]);
-  assert.match(text(), /열람선택 · 2개 중 1개/u);
-  assert.doesNotMatch(text(), /닫힘과 같습니다/u);
-
-  // 저장이 실패하면 서버에 저장된 값을 다시 읽어 화면을 맞추고 이유를 알린다.
-  failNext = true;
-  await act(async () => { boxes()[1].click(); });
-  await settle();
-  assert.deepEqual(calls.slice(3), ["page:student-1:guide-2:false", "read"]);
-  assert.deepEqual(boxes().map((box) => box.checked), [true, false], "the screen follows what the server holds");
-  assert.match(section.querySelector('[role="alert"]')?.textContent ?? "", /가이드 페이지를 찾을 수 없습니다/u);
-  assert.doesNotMatch(section.querySelector('[role="status"]')?.textContent ?? "", /저장됨/u);
-  await act(async () => root.render(<OverviewTab studentId="student-1" modules={[]} lessons={[]}
-    guideAccess={{ setting: "ALL", pageIds: [], pages: guidePages().slice(0, 1) }} />));
-  assert.match(text(), /열람전체 · 1개 페이지/u);
-  assert.deepEqual(checked(), ["전체"]);
-});
-
-test("admin overview guide section keeps a failure and re-reads when the next choice is saved during the re-read", async (context) => {
-  const calls: string[] = [];
-  let holdNextRead = false;
-  let releaseRead: (() => void) | null = null;
-  const pages = guidePages();
-  // 서버: '선택'으로 바꾸는 저장은 실패해 닫힘이 남고, 페이지 체크 저장은 성공한다.
-  const serverPageIds = new Set<string>();
-  mockGuideAccess(context, {
-    getStudentGuideAccess: async () => {
-      calls.push("read");
-      if (holdNextRead) {
-        holdNextRead = false;
-        await new Promise<void>((resolve) => { releaseRead = resolve; });
-      }
-      return { setting: "CLOSED", pageIds: [...serverPageIds], pages };
-    },
-    setStudentGuideAccessSetting: async (studentId, setting) => {
-      calls.push(`setting:${studentId}:${setting}`);
-      return { ok: false, error: "가이드 열람 설정을 저장하지 못했습니다. 다시 시도해 주세요." };
-    },
-    setStudentGuideAccessPage: async (studentId, pageId, open) => {
-      calls.push(`page:${studentId}:${pageId}:${open}`);
-      if (open) serverPageIds.add(pageId);
-      else serverPageIds.delete(pageId);
-      return { ok: true };
-    },
-  });
-
-  const root = await render(context, <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />);
-  const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
-  assert.ok(section);
-  const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
-  const boxes = () => [...section.querySelectorAll('input[type="checkbox"]')] as unknown as HTMLInputElement[];
-
-  // '선택' 저장이 실패해 서버 값을 다시 읽는 동안, 화면에 먼저 나타난 페이지를 체크한다.
-  holdNextRead = true;
-  await press("선택");
-  await settle();
-  assert.deepEqual(calls, ["setting:student-1:SELECTED", "read"]);
-  await act(async () => root.render(<OverviewTab studentId="student-1" modules={[]} lessons={[]}
-    guideAccess={{ setting: "CLOSED", pageIds: [], pages }} />));
-  assert.deepEqual(checked(), ["선택"], "저장 중 받은 이전 서버 값으로 고른 항목을 덮지 않는다");
+  await press("모두 선택");
   await act(async () => { boxes()[0].click(); });
-  await settle();
-  assert.equal(section.querySelector('[role="status"]')?.textContent, "저장 중…");
+  assert.deepEqual(boxes().map((box) => [box.parentElement?.textContent, box.checked]), [["장비 소개", false], ["음원 관리", true]]);
+  assert.match(text(), /열람선택 · 2개 중 1개/u);
+  assert.equal(status(), "바꾼 항목 2개 · 아직 저장하지 않음");
+  assert.deepEqual(calls, [], "choosing does not save");
 
-  releaseRead!();
+  // 화면이 새 서버 값을 받아도 저장하지 않은 선택은 남는다.
+  await act(async () => root.render(overview({ setting: "CLOSED", pageIds: ["guide-1"], pages: guidePages() })));
+  assert.deepEqual([checked(), boxes().map((box) => box.checked)], [["선택"], [true, true]]);
+
+  failNext = true;
+  await press("저장");
   await settle();
-  assert.deepEqual(calls, ["setting:student-1:SELECTED", "read", "page:student-1:guide-1:true", "read"], "the later save ends with another re-read");
-  assert.deepEqual(checked(), ["닫힘"], "the screen follows what the server holds");
-  assert.match(section.querySelector('[role="alert"]')?.textContent ?? "", /가이드 열람 설정을 저장하지 못했습니다/u, "the first failure is still reported");
-  assert.doesNotMatch(section.querySelector('[role="status"]')?.textContent ?? "", /저장됨/u);
+  const request = ["student-1", { setting: "SELECTED", open: ["guide-2"], close: [] }];
+  assert.deepEqual(calls, [request]);
+  assert.match(section.querySelector('[role="alert"]')?.textContent ?? "", /저장하지 못했습니다/u);
+  assert.deepEqual(boxes().map((box) => box.checked), [true, true], "a failed save keeps the choices");
+
+  await press("저장");
+  await settle();
+  assert.deepEqual(calls, [request, request]);
+  assert.equal(status(), "저장됨");
+  assert.equal(section.querySelector('[role="alert"]'), null);
+
+  await press("모두 해제");
+  assert.match(text(), /고른 페이지가 없으면 학생에게는 닫힘과 같습니다\./u);
+  await press("되돌리기");
+  assert.deepEqual(boxes().map((box) => box.checked), [true, true]);
+  assert.equal(calls.length, 2);
 });
 
 test("guide page viewers panel opens selected students in click order, sends ALL and CLOSED students to the detail page, and follows the server on failure", async (context) => {

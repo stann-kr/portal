@@ -17,7 +17,7 @@ type ArticleData = {
 export function GuideArticle({ isAdmin, data, children }: { isAdmin: boolean; data?: ArticleData; children?: ReactNode }) {
   return (
     <article className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-col gap-3">
+      <header className="flex max-w-[760px] flex-col gap-3">
         <NoteDocumentTitle>{data?.title ?? <SkeletonText className="w-[60%]" />}</NoteDocumentTitle>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-ui text-muted-foreground">
@@ -46,7 +46,7 @@ export function GuideArticle({ isAdmin, data, children }: { isAdmin: boolean; da
       {data ? children : (
         <div className={GUIDE_READING_COLUMN}>
           <div className={GUIDE_READING_CONTENT}>
-            <div className="flex flex-col text-base leading-7">
+            <div className="flex max-w-[712px] flex-col text-base leading-7">
               <span><SkeletonText className="w-2/3" /></span>
               <span><SkeletonText className="w-4/5" /></span>
             </div>

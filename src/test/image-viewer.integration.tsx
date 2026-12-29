@@ -218,3 +218,31 @@ test("편집기(.ProseMirror) 안 이미지는 뷰어를 열지 않는다", { co
   assert.equal(isViewerImage(editorImage as unknown as Element, root as unknown as Element), false);
   assert.equal(isViewerImage(readImage as unknown as Element, root as unknown as Element), true);
 });
+
+test("가이드 그림: 번호를 누르면 표의 그 줄과 설명이 함께 바뀌고, 숨은 탭의 블록으로 오면 그 탭이 열린다", async (context) => {
+  const { GuideFigureViewer, GUIDE_REVEAL_EVENT } = await import("@/components/guide/GuideFigureViewer");
+  const figure = (label: string, id: string) => ({
+    src: `/${id}.png`, alt: `${label} · 번호`, label, caption: null, blockId: id, captionBlockId: null,
+    spots: { width: 760, height: 460, spots: [["1", 10, 10, 4], ["99", 20, 20, 4]] as const },
+  });
+  const container = await render(context, (
+    <GuideFigureViewer segment={{
+      kind: "figures",
+      figures: [figure("CDJ", "a"), figure("XDJ", "b")],
+      companionHtml: "<table><tbody><tr><th>번호</th><th>이름</th></tr><tr><td>1</td><td>USB</td></tr><tr><td>2</td><td>SOURCE</td></tr></tbody></table>",
+      parts: [{ key: "0:1", number: "1", name: "USB", text: "USB 슬롯" }, { key: "0:2", number: "2", name: "SOURCE", text: "소스" }],
+    }} />
+  ));
+  // 표에 없는 번호(99)는 누를 수 없다.
+  assert.equal(container.querySelectorAll('[data-figure-index="0"] button').length, 1);
+  await act(async () => (container.querySelector('button[aria-label="1번 USB"]') as unknown as HTMLElement).click());
+  assert.match(container.querySelector("[aria-live]")?.textContent ?? "", /USB 슬롯/u);
+  assert.equal(container.querySelector("tr[data-part-active]")?.textContent, "1USB");
+  const source = [...container.querySelectorAll("td")].find((cell) => cell.textContent === "SOURCE")!;
+  await act(async () => (source as unknown as HTMLElement).click());
+  assert.match(container.querySelector("[aria-live]")?.textContent ?? "", /CDJ 그림에는 없는 번호/u);
+  assert.equal(container.querySelector('[data-figure-index="1"]')?.hasAttribute("hidden"), true);
+  await act(async () => { container.querySelector('[data-block-id="b"]')!.dispatchEvent(new browser.Event(GUIDE_REVEAL_EVENT, { bubbles: true })); });
+  assert.equal(container.querySelector('[data-figure-index="1"]')?.hasAttribute("hidden"), false);
+  assert.equal(container.querySelectorAll('[role="tab"]')[1]?.getAttribute("aria-selected"), "true");
+});
