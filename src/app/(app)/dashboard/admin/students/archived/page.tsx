@@ -23,7 +23,7 @@ export default async function ArchivedStudentsPage() {
     id: student.id,
     name: student.displayName?.trim() || student.email,
     email: student.email,
-    // 올해면 "11.18", 다른 해면 연도까지(서버에서 만들어 hydration 차이를 피한다).
+    // "11.18", 반년 넘게 떨어진 다른 해면 연도까지(서버에서 만들어 hydration 차이를 피한다).
     archivedLabel: student.archivedAt ? formatKstDot(student.archivedAt, { referenceTime: now }) : "–",
   }));
 

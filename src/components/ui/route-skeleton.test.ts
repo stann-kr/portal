@@ -394,7 +394,7 @@ test("관리자 학생 상세는 계정 값과 탭 건수만 가리고 각 탭�
   assert.doesNotMatch(digging, /트랙 가져오기|트랙 추가/u);
   const tasks = await renderPending("student-detail", "admin", "tab=assignments");
   // "제출 기록"은 과제 없이 낸 제출이 있을 때만 보이므로 기다리는 화면에는 "낸 과제"만 둔다.
-  assert.match(tasks, /과제 내기[\s\S]*낸 과제[\s\S]*마감이 가까운 순/u);
+  assert.match(tasks, /과제 내기[\s\S]*낸 과제[\s\S]*낼 과제 먼저/u);
   assert.doesNotMatch(tasks, /제출 기록/u);
 });
 

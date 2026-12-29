@@ -3,7 +3,7 @@
  * @description 캘린더 화면의 날짜 key(YYYY-MM-DD, KST) 계산과 표시 문구. 시각 변환 규칙은 lib의 KST helper를 따른다.
  */
 import { toKstDateInputValue, toKstDateTimeInputValue } from "@/lib/date-input";
-import { formatKst } from "@/lib/kst-format";
+import { formatKst, shouldOmitKstYear } from "@/lib/kst-format";
 import { getNoteCalendarDateKey } from "@/lib/calendar-interaction";
 import { isUnifiedItemAllDay } from "@/lib/unified-item-views";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
@@ -112,12 +112,15 @@ export function formatLedgerDate(item: UnifiedItem, { withYear }: { withYear: bo
   return isUnifiedItemAllDay(item) ? date : `${date} ${formatItemTime(item)}`;
 }
 
-/** 상세의 시각: "10.26 (월) 14:00". 올해가 아니면 연도를 붙인다. */
-export function formatDetailMoment(value: Date, { allDay = false }: { allDay?: boolean } = {}): string {
+/** 상세의 시각: "10.26 (월) 14:00". 기준 시각과 연도가 다르고 183일을 넘으면 연도를 붙인다. */
+export function formatDetailMoment(
+  value: Date,
+  { allDay = false, referenceTime = new Date() }: { allDay?: boolean; referenceTime?: Date } = {},
+): string {
   const local = toKstDateTimeInputValue(value);
   const dateKey = local.slice(0, 10);
-  const sameYear = dateKey.slice(0, 4) === todayKey().slice(0, 4);
-  const day = `${(sameYear ? dateKey.slice(5) : dateKey).replaceAll("-", ".")} (${formatKst(dateKeyToDate(dateKey), { weekday: "short" })})`;
+  const omitYear = shouldOmitKstYear(value, referenceTime);
+  const day = `${(omitYear ? dateKey.slice(5) : dateKey).replaceAll("-", ".")} (${formatKst(dateKeyToDate(dateKey), { weekday: "short" })})`;
   return allDay ? day : `${day} ${local.slice(11)}`;
 }
 

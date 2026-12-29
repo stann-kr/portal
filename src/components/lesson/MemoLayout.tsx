@@ -89,8 +89,9 @@ export function MemoLayout({ date, today, data }: {
           {/* 오늘이면 빨간 램프(빨강은 오늘·지금·현재 위치에만). */}
           {date === today ? <span aria-hidden="true" className="mr-2 size-2 shrink-0 bg-highlight" /> : null}
           <span className="font-medium text-foreground">{formatMemoDate(date)}</span>
-          {date === today ? "\u00a0· 오늘" : null}
-          <span className="tabular-nums text-muted-foreground"><span className="max-md:hidden">&nbsp;· </span>레슨 {data?.lessonCount ?? count}명<span className="max-md:hidden"> · 메모 {data?.dayCount ?? count}</span></span>
+          {/* 구분점은 앞말에 붙여, 좁은 화면에서 줄이 나뉘어도 다음 줄이 점으로 시작하지 않는다. */}
+          <span>{date === today ? "\u00a0· 오늘" : null}<span className="text-muted-foreground">&nbsp;·&nbsp;</span></span>
+          <span className="tabular-nums text-muted-foreground">레슨 {data?.lessonCount ?? count}명<span className="max-md:hidden"> · 메모 {data?.dayCount ?? count}</span></span>
         </p>
         <div className="ml-auto flex shrink-0 items-center md:gap-1 md:touch:gap-2">
           <LayoutLink href={data?.href({ date: shiftMemoDateKey(date, -1) })} aria-label="전날" className={buttonClassName({ variant: "ghost", size: "icon" })}>

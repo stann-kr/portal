@@ -15,7 +15,7 @@ const ROW_VARIANT_CLASS = {
 } as const;
 
 function agendaRowClass(variant: keyof typeof ROW_VARIANT_CLASS) {
-  return cn("flex min-w-0 items-start gap-3 md:items-center", ROW_VARIANT_CLASS[variant]);
+  return cn("flex min-w-0 items-center gap-2.5 md:gap-3", ROW_VARIANT_CLASS[variant]);
 }
 
 export function UpcomingGroup({ headingId, title, children }: {
@@ -36,10 +36,7 @@ export function UpcomingGroup({ headingId, title, children }: {
 export function AgendaPlaceholder({ variant }: { variant: keyof typeof ROW_VARIANT_CLASS }) {
   const row = (
     <li className={agendaRowClass(variant)}>
-      <span className="flex w-12 shrink-0 flex-col gap-0.5 md:w-11">
-        <span className="text-xs leading-[22px] md:leading-4"><SkeletonText className="w-9" /></span>
-        <span className="text-xs md:hidden"><SkeletonText className="w-6" /></span>
-      </span>
+      <span className="w-11 shrink-0 text-xs leading-4"><SkeletonText className="w-9" /></span>
       <SkeletonText className="w-1/2" />
     </li>
   );
@@ -66,21 +63,18 @@ export function AgendaRow({
   const { item } = entry;
   const kind = describeAgendaKind(item);
   const title = item.title || "제목 없음";
-  // 좁은 화면(B 묶음 ⑥): 제목은 두 줄까지, 종류는 시각 아래로 옮겨 제목 폭을 넓힌다. 넓은 화면은 한 줄 그대로.
+  // 좁은 화면과 넓은 화면 모두 시각 · 점 · 제목 · 종류를 한 줄에 두고, 긴 제목은 말줄임한다.
   const className = agendaRowClass(variant);
   const content = (
     <>
-      <span className="flex w-12 shrink-0 flex-col gap-0.5 md:w-11">
-        <span className="font-mono text-xs leading-[22px] md:leading-4 tabular-nums text-muted-foreground">{when}</span>
-        <span className="truncate text-xs text-muted-foreground md:hidden">{kind}</span>
-      </span>
+      <span className="w-11 shrink-0 font-mono text-xs leading-4 tabular-nums text-muted-foreground">{when}</span>
       <span
-        className="mt-2 size-1.5 shrink-0 md:mt-0"
+        className="size-1.5 shrink-0"
         style={{ backgroundColor: getUnifiedItemColor(item) }}
         aria-hidden="true"
       />
-      <span className={cn("line-clamp-2 min-w-0 flex-1 md:line-clamp-none md:truncate", variant === "today" ? "text-md md:text-body" : "text-body")}>{title}</span>
-      <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground md:inline">{kind}</span>
+      <span className={cn("min-w-0 flex-1 truncate", variant === "today" ? "text-md md:text-body" : "text-body")}>{title}</span>
+      <span className="max-w-[6.5rem] shrink-0 truncate text-xs text-muted-foreground md:max-w-[9rem]">{kind}</span>
     </>
   );
 

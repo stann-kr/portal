@@ -371,6 +371,8 @@ function AddLessonForm({
  * 연결된 캘린더 일정은 앞으로의 레슨에 섞고 제목·출처를 함께 적는다(지울 수 없다).
  */
 const NO_CONNECTED_LESSONS: ConnectedLesson[] = [];
+/** 지난 레슨을 처음에 보이는 줄 수. 나머지는 펼쳐 본다(학생 메모가 첫 화면에 남게). */
+const PAST_LESSON_PREVIEW_COUNT = 3;
 
 function orderLessons(lessons: Lesson[], connected: ConnectedLesson[], now: number) {
   const dated = [
@@ -452,6 +454,9 @@ export function OverviewTab({
   const [editingModuleId, setEditingModuleId] = useState<string | null>(null);
   const [addingModule, setAddingModule] = useState(false);
   const [addingLesson, setAddingLesson] = useState(false);
+  const [showAllPast, setShowAllPast] = useState(false);
+  // 삭제를 누른 지난 레슨. 확인하는 동안 접어도 그 줄은 남기고, 취소하면 그 줄의 삭제 버튼으로 초점이 돌아갈 수 있다.
+  const [keptLessonId, setKeptLessonId] = useState<string | null>(null);
   const closeModuleEdit = (moduleId: string) => {
     setEditingModuleId(null);
     // 수정 form이 닫힌 뒤 같은 행의 수정 버튼으로 초점을 돌려준다.
@@ -475,6 +480,7 @@ export function OverviewTab({
 
   const requestDeleteLesson = (trigger: HTMLButtonElement, lessonId: string, time: number) => {
     setMutationError("");
+    setKeptLessonId(lessonId);
     startTransition(async () => {
       try {
         const next = await getLessonDeletion(lessonId, studentId, time);
@@ -501,6 +507,16 @@ export function OverviewTab({
 
   const completedCount = modules.filter((module) => module.isCompleted).length;
   const orderedLessons = orderLessons(lessons, connectedLessons, now);
+  const pastLessons = orderedLessons.filter((lesson) => lesson.past);
+  const olderPastIds = new Set(pastLessons.slice(PAST_LESSON_PREVIEW_COUNT).map((lesson) => lesson.id));
+  const hiddenPastCount = showAllPast ? 0 : [...olderPastIds].filter((id) => id !== keptLessonId).length;
+  const visibleLessons = hiddenPastCount === 0
+    ? orderedLessons
+    : orderedLessons.filter((lesson) => !olderPastIds.has(lesson.id) || lesson.id === keptLessonId);
+  const togglePastLessons = () => {
+    setShowAllPast(hiddenPastCount > 0);
+    if (!lessonDeletion && !isPending) setKeptLessonId(null);
+  };
   // 그룹레슨 줄: 멤버 모두 같은 시각인 포탈 레슨(캔버스 UxReview1120Lessons ⑤). 지우면 서버가 멤버 레슨을 함께 지운다.
   const groupLessonStarts = new Set(lessonGroup && lessonGroup.partners.length > 0 ? lessonGroup.sharedLessonStarts ?? [] : []);
   const scheduleHref = `/dashboard/admin?section=schedule&student=${encodeURIComponent(studentId)}`;
@@ -550,7 +566,7 @@ export function OverviewTab({
             <LedgerEmptyRow>등록된 레슨이 없습니다.</LedgerEmptyRow>
           ) : (
             <ul>
-              {orderedLessons.map((l) => {
+              {visibleLessons.map((l) => {
                 const lessonLabel = formatKst(l.scheduledAt, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
                 const groupLesson = !l.connected && lessonGroup !== null && groupLessonStarts.has(l.time);
                 return (
@@ -608,6 +624,11 @@ export function OverviewTab({
               })}
             </ul>
           )}
+          {olderPastIds.size > 0 ? (
+            <button type="button" className={LEDGER_ADD_ROW_CLASS} aria-expanded={hiddenPastCount === 0} onClick={togglePastLessons}>
+              {hiddenPastCount > 0 ? `지난 레슨 ${hiddenPastCount}개 더 보기` : `지난 레슨 최근 ${PAST_LESSON_PREVIEW_COUNT}개만 보기`}
+            </button>
+          ) : null}
 
           {addingLesson ? (
             <AddLessonForm

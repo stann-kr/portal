@@ -19,7 +19,8 @@ export const SUBMISSION_ROW = cn(
 export const DIGGING_ITEM = cn(PRESS_ROW_CLASS, "relative even:bg-row");
 export const DIGGING_ROW = cn(
   "px-3.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 md:h-13 md:flex-nowrap md:py-0",
+  // 가운데 칸(디깅 수)이 잘리지 않을 만큼 넓은 본문에서만 한 줄로 둔다.
+  "flex flex-wrap items-center gap-x-3 gap-y-0.5 py-3 @min-[800px]:h-13 @min-[800px]:flex-nowrap @min-[800px]:py-0",
 );
 
 const SECTIONS = {
@@ -48,7 +49,7 @@ export function ActivitySection({ id, count, children }: {
       {count === undefined ? (
         <ul>
           <SkeletonRows className={digging ? cn(DIGGING_ITEM, DIGGING_ROW) : SUBMISSION_ROW}>
-            <span className={digging ? "basis-full text-md md:flex-1 md:basis-auto" : "basis-full text-md @min-[680px]:flex-1 @min-[680px]:basis-auto"}>
+            <span className={digging ? "basis-full text-md @min-[800px]:flex-1 @min-[800px]:basis-auto" : "basis-full text-md @min-[680px]:flex-1 @min-[680px]:basis-auto"}>
               <SkeletonText className="w-48" />
             </span>
             <span className="text-ui"><SkeletonText className="w-20" /></span>
@@ -76,7 +77,7 @@ export function ActivityLayout({ kind, data, children }: {
   const metrics = assignments ? ["피드백 대기", "마감 지남", "아직 안 냄"] : ["피드백 전", "최근 7일 트랙", "디깅한 날"];
   const { students = [], selectedStudentId = null, compose } = data ?? {};
   return (
-    <PageFrame columnClassName={assignments ? "@container" : undefined}>
+    <PageFrame columnClassName="@container">
         <PageHeader
           title={assignments ? "과제" : "디깅"}
           className="max-md:sr-only"

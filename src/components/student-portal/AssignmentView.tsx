@@ -106,7 +106,7 @@ function assignmentDetailHref(id: string): string {
 
 /** 목록의 제출 시각(Mono): 월·일과 24시간 시각. */
 function formatSubmittedAt(date: Date | null): string {
-  // 캔버스 목록의 점 날짜 "10.23 21:40"(올해가 아니면 연도를 붙인다).
+  // 캔버스 목록의 점 날짜 "10.23 21:40"(반년 넘게 떨어진 다른 해면 연도를 붙인다).
   return date ? formatKstDot(date, { time: true, referenceTime: new Date() }) || "제출일 미정" : "제출일 미정";
 }
 
@@ -350,6 +350,7 @@ function TaskRow({
   opened,
   removed,
   highlighted,
+  isPrimary,
   onToggle,
   onDone,
 }: {
@@ -359,6 +360,8 @@ function TaskRow({
   removed: boolean;
   /** 딥링크로 연 과제: 2px 먹색 테두리(움직임 줄이기에서는 전환 없이). */
   highlighted: boolean;
+  /** 첫 번째 낼 과제만 주 버튼, 나머지 미제출 과제는 보조 키로 둔다. */
+  isPrimary: boolean;
   onToggle: (task: AssignmentTaskItem | null) => void;
   onDone: () => Promise<void>;
 }) {
@@ -444,7 +447,7 @@ function TaskRow({
         // 믹스셋 분석은 플레이어 옆에서 쓰는 전용 화면으로 간다(AnalysisWrite 보드).
         <Link
           href={analysisWriteHref(task.id)}
-          className={buttonClassName({ variant: submission ? "outline" : "default", className: "max-md:h-11" })}
+          className={buttonClassName({ variant: !isPrimary || submission ? "outline" : "default", className: "max-md:h-11" })}
         >
           {submission ? "분석 고치기" : draftSavedAt ? "이어 쓰기" : "분석 쓰기"}
         </Link>
@@ -452,7 +455,7 @@ function TaskRow({
         // 펼친 동안은 "접기"(outline)로 바꿔 폼 안의 주 버튼(제출·수정 저장)과 겹치지 않게 한다.
         <Button
           type="button"
-          variant={submission || open ? "outline" : "default"}
+          variant={!isPrimary || submission || open ? "outline" : "default"}
           className="max-md:h-11"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
@@ -636,6 +639,7 @@ export function AssignmentView({
   const freeAssignments = assignments.filter((assignment) => assignment.taskId === null);
   const waitingCount = freeAssignments.filter((assignment) => !isSubmissionSettled(assignment)).length;
   const unsubmittedTaskCount = tasks.filter((task) => task.submission === null && task.closedAt === null).length;
+  const primaryTaskId = tasks.find((task) => task.submission === null && task.closedAt === null)?.id ?? null;
   const summary = [
     tasks.length > 0 ? `받은 과제 ${tasks.length}개 · 미제출 ${unsubmittedTaskCount}개` : null,
     freeAssignments.length > 0 ? `자유 제출 ${freeAssignments.length}개 · ${getPortalStatus("feedbackWaiting").label} ${waitingCount}개` : null,
@@ -658,6 +662,7 @@ export function AssignmentView({
                 opened={opened?.id === task.id ? opened : null}
                 removed={task === missing}
                 highlighted={highlightTaskId === task.id}
+                isPrimary={task.id === primaryTaskId}
                 onToggle={setOpened}
                 onDone={refresh}
               />

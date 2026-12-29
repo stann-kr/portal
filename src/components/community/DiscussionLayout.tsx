@@ -41,12 +41,14 @@ function PendingAction({ label }: { label?: string }) {
 }
 
 /** 상세 머리: 돌아가기·제목·메타와 오른쪽 조작. 좁은 화면의 조작은 위쪽 막대 … 메뉴와 메타 줄이 맡는다. */
-export function DiscussionHead({ back, titleRef, title, children, actions }: {
+export function DiscussionHead({ back, titleRef, title, children, actions, leadingKey = false }: {
   back: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;
   title: ReactNode;
   children: ReactNode;
   actions: ReactNode;
+  /** 조작 줄의 첫 버튼이 면 있는 키면 true. 면 없는 버튼이면 안쪽 여백만큼 당겨, 줄이 제목 아래로 내려와도 글자가 제목 왼쪽 선에 맞는다. */
+  leadingKey?: boolean;
 }) {
   return (
     <PageHeader
@@ -54,7 +56,7 @@ export function DiscussionHead({ back, titleRef, title, children, actions }: {
       back={back}
       title={title}
       titleRef={titleRef}
-      className="max-md:[&>div>div]:w-full max-md:[&>div>div+div]:hidden"
+      className={cn("max-md:[&>div>div]:w-full max-md:[&>div>div+div]:hidden", !leadingKey && "md:[&>div>div+div]:-ml-2.5")}
       description={<div className="flex flex-col gap-1.5 text-ui text-muted-foreground">{children}</div>}
       actions={actions}
     />

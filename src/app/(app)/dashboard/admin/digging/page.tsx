@@ -5,6 +5,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
  * 피드백·확인 여부를 둔다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
  */
 import Link from "@/components/ui/app-link";
+import { Fragment } from "react";
 import { cookies } from "next/headers";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
@@ -29,13 +30,17 @@ export const metadata = { title: "디깅" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function counts(day: DiggingDay): string {
+/** 종류별 수. 좁은 화면에서는 항목 사이에서만 줄을 바꾼다("아티스트·레이블 3"은 나누지 않는다). */
+function counts(day: DiggingDay) {
   const parts = [
     day.trackCount > 0 ? `트랙 ${day.trackCount}` : null,
     day.playlistCount > 0 ? `플레이리스트 ${day.playlistCount}` : null,
     day.nameCount > 0 ? `아티스트·레이블 ${day.nameCount}` : null,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "피드백만 남음";
+  if (parts.length === 0) return "피드백만 남음";
+  return parts.map((part, index) => (
+    <Fragment key={part}>{index > 0 ? " " : null}<span className="whitespace-nowrap">{part}{index < parts.length - 1 ? " ·" : null}</span></Fragment>
+  ));
 }
 
 function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }) {
@@ -48,13 +53,13 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
     // 줄 색(줄무늬·hover)은 li가 정해 키가 그 줄의 판 톤을 물려받고, 링크는 키 자리만큼 오른쪽을 비워 상태 열이 줄마다 같은 자리에 온다.
     <li className={DIGGING_ITEM}>
       <Link href={href} className={cn(DIGGING_ROW, "pr-[120px]")}>
-        <span className="min-w-0 basis-full truncate text-md font-medium md:flex-1 md:basis-auto md:text-body">{dayLabel}</span>
-        <span className="truncate text-ui text-secondary-foreground max-md:shrink-0 max-md:max-w-[45%] md:order-first md:w-32 md:shrink-0">{studentLabel}</span>
-        <span className="label-ko min-w-0 flex-1 truncate text-muted-foreground max-md:-ml-1.5 max-md:before:mr-1.5 max-md:before:content-['·'] md:w-40 md:flex-none">{counts(day)}</span>
+        <span className="min-w-0 basis-full truncate text-md font-medium @min-[800px]:flex-1 @min-[800px]:basis-auto @min-[800px]:text-body">{dayLabel}</span>
+        <span className="truncate text-ui text-secondary-foreground @max-[800px]:shrink-0 @max-[800px]:self-baseline @max-[800px]:max-w-[45%] @min-[800px]:order-first @min-[800px]:w-32 @min-[800px]:shrink-0">{studentLabel}</span>
+        <span className="label-ko min-w-0 flex-1 text-muted-foreground @max-[800px]:-ml-1.5 @max-[800px]:self-baseline @max-[800px]:before:mr-1.5 @max-[800px]:before:content-['·'] @min-[800px]:w-64 @min-[800px]:flex-none">{counts(day)}</span>
         <span className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground max-md:basis-full md:w-28",
+          "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-ui text-secondary-foreground @max-[800px]:basis-full @min-[800px]:w-28",
           // 좁은 화면의 "피드백 전" 구역은 띠가 이미 상태를 말한다.
-          !done && !acked && "max-md:sr-only",
+          !done && !acked && "@max-[800px]:sr-only",
         )}>
           <span aria-hidden="true" className={cn("size-1.5 shrink-0", STATUS_TONE_DOT_CLASS_NAMES[done || acked ? "success" : "warning"])} />
           {done ? "피드백 남김" : acked ? "확인함" : "피드백 전"}

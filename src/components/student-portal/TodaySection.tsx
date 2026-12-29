@@ -38,6 +38,18 @@ type Post = {
   createdAt: Date | null;
 };
 
+/** 기준 시각 이후의 첫 포탈 레슨을 고른다. 외부 캘린더 일정은 subType이 LESSON이어도 제외한다. */
+export function selectNextStudentLesson(
+  unifiedItems: readonly UnifiedItem[],
+  referenceTime: Date,
+): UnifiedItem | null {
+  const now = referenceTime.getTime();
+  return unifiedItems
+    .filter((item) => item.type === "EVENT" && item.subType === "LESSON"
+      && item.source.kind === "PORTAL" && item.date.getTime() >= now)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
+}
+
 /** 다음 레슨이 그룹 멤버 모두 같은 시각이면 "그룹레슨 · 그룹 이름 · 이학생님과 함께", 아니면 null. */
 export function formatGroupLessonLabel(group: StudentHomeLessonGroup, lessonDate: Date): string | null {
   if (!group.sharedLessonStarts.includes(lessonDate.getTime())) return null;
@@ -99,12 +111,7 @@ export function TodaySection({
     returnTo: TODAY_PATH,
     returnFallback: TODAY_PATH,
   });
-  // 오늘 레슨은 이미 오늘 목록에 있으므로 요약에는 오늘 이후의 다음 레슨만 덧붙인다.
-  // 외부 캘린더 일정은 subType이 LESSON으로 들어오므로 포탈 레슨만 레슨으로 부른다.
-  const nextLesson = unifiedItems
-    .filter((item) => item.type === "EVENT" && item.subType === "LESSON"
-      && item.source.kind === "PORTAL" && toKstDayKey(item.date) > todayKey)
-    .sort((a, b) => +a.date - +b.date)[0] ?? null;
+  const nextLesson = selectNextStudentLesson(unifiedItems, referenceTime);
   const summaryParts = [
     agenda.length > 0 ? `오늘 항목 ${agenda.length}개` : "오늘은 예정된 항목이 없습니다",
     todoEntries.length > 0 ? `할 것 ${todoEntries.length}개` : null,
@@ -112,8 +119,16 @@ export function TodaySection({
   const nextLessonGroupLabel = nextLesson && lessonGroup
     ? formatGroupLessonLabel(lessonGroup, nextLesson.date)
     : null;
+  const isNextLessonToday = nextLesson !== null && toKstDayKey(nextLesson.date) === todayKey;
   const nextLessonLong = nextLesson
-    ? `${formatKst(nextLesson.date, { month: "long", day: "numeric", weekday: "short" })} ${formatHomeTime(nextLesson.date)}`
+    ? isNextLessonToday
+      ? `오늘 ${formatHomeTime(nextLesson.date)}`
+      : `${formatKst(nextLesson.date, { month: "long", day: "numeric", weekday: "short" })} ${formatHomeTime(nextLesson.date)}`
+    : null;
+  const nextLessonShort = nextLesson
+    ? isNextLessonToday
+      ? `오늘 ${formatHomeTime(nextLesson.date)}`
+      : formatKstDot(nextLesson.date, { weekday: true, time: true, referenceTime })
     : null;
 
   return (
@@ -140,12 +155,12 @@ export function TodaySection({
                 </span>
               ) : null}
             </p>
-            {nextLesson ? (
+            {nextLessonShort ? (
               <p className="mt-1 flex items-center gap-2 text-ui text-secondary-foreground md:hidden">
                 <span className="size-1.5 shrink-0 bg-event-lesson" aria-hidden="true" />
                 다음 레슨
                 <span className="font-mono text-xs text-foreground">
-                  {formatKstDot(nextLesson.date, { weekday: true, time: true, referenceTime })}
+                  {nextLessonShort}
                 </span>
                 {nextLessonGroupLabel ? <span className="min-w-0 truncate">· {nextLessonGroupLabel}</span> : null}
               </p>

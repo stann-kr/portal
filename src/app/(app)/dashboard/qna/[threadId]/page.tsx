@@ -107,6 +107,8 @@ export default async function QnaThreadPage({
           returnTo={returnTo}
           backToWorkQueue={returnTo === ADMIN_WORK_QUEUE_PATH}
           queueNext={queueNext}
+          // 업무함 "답하기"로 연 답변 대기 질문은 답글 칸을 바로 연다. 학생 시선이면 role이 학생이라 해당하지 않는다.
+          openReply={isAdmin && query.from === "work" && status === "OPEN" && !thread.deletedAt}
           guideAnchor={thread.guideAnchor}
         />
       </DiscussionFrame>

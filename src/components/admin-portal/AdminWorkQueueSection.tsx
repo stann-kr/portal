@@ -24,6 +24,7 @@ import {
   type DayLessonNote,
   type DiggingWaitingDay,
   type LessonNoteChoice,
+  type TodayLessonBrief,
   type TodayLessonEntry,
   type TodayLessonRow,
   type WorkItem,
@@ -164,6 +165,7 @@ export function AdminWorkQueueSection({
   pendingAssignments,
   queueLessons = [],
   dayNotes = [],
+  lessonBriefs,
   diggingDays = EMPTY_DIGGING_DAYS,
   diggingTotal = 0,
   referenceTime,
@@ -186,6 +188,8 @@ export function AdminWorkQueueSection({
   queueLessons?: TodayLessonEntry[];
   /** 그날 개인·그룹 노트("수업 열기"). */
   dayNotes?: DayLessonNote[];
+  /** 오늘 개인 레슨 학생의 지난 메모 한 줄과 밀린 과제 수(학생 id → 요약). 없으면 "개인 레슨"만 보인다. */
+  lessonBriefs?: Readonly<Record<string, TodayLessonBrief>>;
   /** 피드백 전 디깅한 날(오래된 날 먼저)과 전체 수. */
   diggingDays?: DiggingWaitingDay[];
   diggingTotal?: number;
@@ -539,6 +543,8 @@ export function AdminWorkQueueSection({
                 row={row}
                 primary={row.id === currentLessonId}
                 choices={lessonNoteChoices(row, dayNotes, lessonGroups)}
+                brief={row.kind === "student" ? lessonBriefs?.[row.student.id] : undefined}
+                referenceTime={referenceTime}
               />
             ))}
           </ul>
@@ -642,9 +648,16 @@ export function AdminWorkQueueSection({
 /**
  * 오늘 레슨 한 줄(캔버스 Simplify1216 ②): 시각 · 학생(그룹) · 설명 · 메모 · 수업 열기.
  * 수업 열기는 그날 노트가 없으면 날짜를 채운 작성 화면, 하나면 그 노트, 여럿이면 개인·그룹과 제목을 보여 주고 고르게 한다.
+ * 개인 레슨의 설명은 밀린 과제 수와 지난 메모 한 줄이고(둘 다 없으면 "개인 레슨"), 자리가 모자라면 메모가 먼저 줄어든다. 그룹은 멤버 이름이다.
  * 메모는 노트가 없는 날에도 쓰는 메모 보드를 그 학생·날짜로 연다(그룹은 날짜만).
  */
-function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; primary: boolean; choices: LessonNoteChoice[] }) {
+function TodayLessonItem({ row, primary, choices, brief, referenceTime }: {
+  row: TodayLessonRow;
+  primary: boolean;
+  choices: LessonNoteChoice[];
+  brief?: TodayLessonBrief;
+  referenceTime: Date;
+}) {
   const name = row.kind === "group" ? row.group.name : studentLabel(row.student);
   const clock = formatClock(row.at);
   const label = `${name} ${clock}`;
@@ -664,9 +677,20 @@ function TodayLessonItem({ row, primary, choices }: { row: TodayLessonRow; prima
       {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
       <span className={WORK_TEXT_CLASS}>
         <span className={WORK_NAME_CLASS}>{name}</span>
-        <span className={WORK_META_CLASS}>
-          {row.kind === "group" ? row.members.map(studentLabel).join(" · ") : "개인 레슨"}
-        </span>
+        {row.kind === "group" ? (
+          <span className={WORK_META_CLASS}>{row.members.map(studentLabel).join(" · ")}</span>
+        ) : (
+          // 좁은 화면은 밀린 과제와 메모를 줄로 나누고 메모를 두 줄까지 보인다. 한 줄이면 몇 글자만 남는다.
+          <span className={cn(WORK_META_CLASS, "flex max-md:flex-col")}>
+            {brief?.overdueCount ? <span className="shrink-0 whitespace-pre"><span className="text-warning">과제 {brief.overdueCount}개 밀림</span><span className="max-md:hidden"> · </span></span> : null}
+            {brief?.memo ? (
+              <span className="min-w-0 max-md:line-clamp-2 max-md:whitespace-normal md:truncate">
+                <span className="max-md:sr-only">지난 메모 </span>
+                {[formatKstDot(brief.memo.date, { referenceTime }), brief.memo.text].filter(Boolean).join(" · ")}
+              </span>
+            ) : <span className="min-w-0 truncate">개인 레슨</span>}
+          </span>
+        )}
       </span>
       <span className="flex shrink-0 items-center gap-1 md:gap-2">
         <Link

@@ -141,7 +141,7 @@ export function TasksHeader({ count, id = "tasks-heading" }: { count?: number; i
       id={id}
       title="낸 과제"
       count={count ?? <SkeletonText className="w-[1ch]" />}
-      aside={<span className={LEDGER_HEADER_NOTE_CLASS}>마감이 가까운 순</span>}
+      aside={<span className={LEDGER_HEADER_NOTE_CLASS}>낼 과제 먼저</span>}
     />
   );
 }
