@@ -34,6 +34,7 @@ import { formatDiggingDay } from "@/lib/digging-day";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
 import { diggingFeedbackAnchorId } from "@/lib/student-space-routes";
 import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
+import { TruncatedNote } from "@/components/ui/truncated-note";
 import { cn } from "@/lib/utils";
 
 const TEXTAREA_CLASS = cn(FIELD_SURFACE_CLASS, "w-full resize-y rounded-touch px-3 py-2.5 text-base md:rounded-md md:py-2 md:text-body");
@@ -104,10 +105,13 @@ export function DiggingFeedbackPanel({
   actorId,
   studentId,
   days,
+  truncated,
 }: {
   actorId: string;
   studentId: string;
   days: DiggingDay[];
+  /** 최근 366일보다 많아 잘렸는지. */
+  truncated: boolean;
 }) {
   const headingId = useId();
   const refresh = useTabRefresh();
@@ -211,6 +215,7 @@ export function DiggingFeedbackPanel({
           })}
         </ul>
       )}
+      {truncated ? <TruncatedNote>최근 디깅한 날 {days.length}일만 보입니다.</TruncatedNote> : null}
     </DiggingDays>
   );
 }

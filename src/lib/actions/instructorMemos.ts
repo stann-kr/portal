@@ -13,6 +13,7 @@ import { activeStudentProfileCondition } from "@/lib/student-status";
 import { findStudentTarget, requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
 import { dayNumberFromKey, kstTodayKey } from "@/lib/assignment-recurrence";
 import {
+  countDatedInstructorMemosForStudents,
   INSTRUCTOR_MEMO_MAX_HTML_LENGTH,
   listDatedInstructorMemos,
   listDatedInstructorMemosForStudents,
@@ -23,6 +24,7 @@ import {
   type InstructorMemoTarget,
 } from "@/lib/instructor-memo";
 import { plainTextToHtml } from "@/lib/assignment-submission";
+import { PAST_ROWS_STEP } from "@/lib/past-rows";
 import { savedNoteMemoDate, validNoteMemoDate } from "@/lib/note-memo-date";
 import { isRichTextEmpty } from "@/lib/rich-text";
 import { sanitizeHtml } from "@/lib/sanitize-html";
@@ -302,12 +304,14 @@ export type AdminMemoBoard = {
   memo: InstructorMemoSnapshot | null;
   /** 그 날짜에 남긴 모든 학생의 메모. */
   dayEntries: AdminMemoBoardEntry[];
-  /** 학생 상관없이 최근 날짜부터. */
+  /** 최근 날짜부터 `pastRows`줄. 학생을 골랐으면 그 학생의 메모만, 아니면 학생 상관없이. */
   recentEntries: AdminMemoBoardEntry[];
+  /** recentEntries가 고른 범위의 전체 메모 수. */
+  recentTotal: number;
+  pastRows: number;
 };
 
 const KST_DAY_MS = 24 * 60 * 60 * 1000;
-const RECENT_MEMO_LIMIT = 30;
 
 /**
  * 관리자 "메모" 화면(사이드바, 2026-11-27 사용자 요청 "날짜별 학생 메모 접근이 너무 깊다").
@@ -315,7 +319,7 @@ const RECENT_MEMO_LIMIT = 30;
  * 레슨은 DB(lessons)만 본다. 바깥 캘린더 구독은 느릴 수 있어 이 화면을 막지 않는다.
  */
 export async function getAdminMemoBoard(
-  input: { date?: string | null; studentId?: string | null; now: Date },
+  input: { date?: string | null; studentId?: string | null; pastRows?: number; now: Date },
 ): Promise<AdminMemoBoard> {
   await requireAdmin();
   const db = createDb();
@@ -323,9 +327,12 @@ export async function getAdminMemoBoard(
   const date = input.date && dayNumberFromKey(input.date) !== null ? input.date : today;
   const profiles = await listActiveStudentProfiles(db);
   const ids = profiles.map((profile) => profile.id);
+  const selectedStudentId = input.studentId && ids.includes(input.studentId) ? input.studentId : null;
+  const recentIds = selectedStudentId ? [selectedStudentId] : ids;
+  const pastRows = input.pastRows ?? PAST_ROWS_STEP;
   const dayStart = new Date(Date.parse(`${date}T00:00:00+09:00`));
   const dayEnd = new Date(dayStart.getTime() + KST_DAY_MS);
-  const [lessonRows, dayMemos, recentMemos] = await Promise.all([
+  const [lessonRows, dayMemos, recentMemos, recentTotal] = await Promise.all([
     ids.length === 0
       ? Promise.resolve([])
       : db
@@ -334,7 +341,8 @@ export async function getAdminMemoBoard(
         .where(and(gte(lessons.scheduledAt, dayStart), lt(lessons.scheduledAt, dayEnd)))
         .orderBy(asc(lessons.scheduledAt)),
     listDatedInstructorMemosForStudents(db, ids, { date }),
-    listDatedInstructorMemosForStudents(db, ids, { limit: RECENT_MEMO_LIMIT }),
+    listDatedInstructorMemosForStudents(db, recentIds, { limit: pastRows }),
+    countDatedInstructorMemosForStudents(db, recentIds),
   ]);
   const lessonAt = new Map<string, Date>();
   for (const row of lessonRows) if (!lessonAt.has(row.studentId)) lessonAt.set(row.studentId, row.scheduledAt);
@@ -351,7 +359,6 @@ export async function getAdminMemoBoard(
       if (a.lessonAt || b.lessonAt) return a.lessonAt ? -1 : 1;
       return a.label.localeCompare(b.label, "ko");
     });
-  const selectedStudentId = input.studentId && ids.includes(input.studentId) ? input.studentId : null;
   const memo = selectedStudentId
     ? toSnapshot(await readInstructorMemo(db, { studentId: selectedStudentId, noteId: null, memoDate: date }))
     : null;
@@ -369,5 +376,7 @@ export async function getAdminMemoBoard(
     memo,
     dayEntries: dayMemos.map(entry),
     recentEntries: recentMemos.map(entry),
+    recentTotal,
+    pastRows,
   };
 }

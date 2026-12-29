@@ -147,7 +147,7 @@ test("알림 보내기: 관리자만, 수강 중이고 가입한 학생에게, �
 
   // 받는 사람은 보낸 순간으로 고정한다: 나중에 가입한 학생은 세지 않는다.
   await db.update(profiles).set({ passwordHash: null }).where(eq(profiles.id, "student-invited"));
-  const [row] = (await noticeActions.listPushNotices()).filter((notice) => notice.id === result.noticeId);
+  const [row] = (await noticeActions.listPushNotices()).notices.filter((notice) => notice.id === result.noticeId);
   assert.equal(row?.recipientCount, 3);
   assert.equal(row?.readCount, 0);
 });
@@ -185,7 +185,7 @@ test("학생: 자기에게 온 알림만 보고 읽음으로 바꾸며, 관리�
     { id: "student-2", name: "박학생", pushOff: true },
     { id: "student-3", name: "이학생", pushOff: true },
   ], "공지 알림을 껐거나 기기가 없는 학생은 알림 꺼짐");
-  const [listed] = (await noticeActions.listPushNotices()).filter((notice) => notice.id === all.noticeId);
+  const [listed] = (await noticeActions.listPushNotices()).notices.filter((notice) => notice.id === all.noticeId);
   assert.equal(listed?.readCount, 1);
   assert.equal(listed?.recipientCount, 3);
 

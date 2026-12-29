@@ -26,7 +26,7 @@ export const DIGGING_ROW = cn(
 const SECTIONS = {
   "admin-pending-heading": ["피드백 대기", "오래된 제출 순"],
   "admin-open-heading": ["아직 안 낸 과제", "마감이 가까운 순"],
-  "admin-reviewed-heading": ["최근 확인한 제출", "최근 30일"],
+  "admin-past-heading": ["지난 과제", "최근 처리한 순"],
   "admin-digging-waiting-heading": ["피드백 전", "최근 디깅한 날 순"],
   "admin-digging-done-heading": ["피드백·확인한 날", null],
 } as const;
@@ -102,7 +102,7 @@ export function ActivityLayout({ kind, data, children }: {
           <>
             <ActivitySection id="admin-pending-heading" />
             <ActivitySection id="admin-open-heading" />
-            <ActivitySection id="admin-reviewed-heading" />
+            <ActivitySection id="admin-past-heading" />
           </>
         ) : (
           <>

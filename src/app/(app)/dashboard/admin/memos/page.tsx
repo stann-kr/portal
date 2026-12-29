@@ -10,6 +10,7 @@ import { MemoPage } from "@/components/lesson/MemoLayout";
 import { AdminMemoBoard } from "@/components/lesson/AdminMemoBoard";
 import { getAdminMemoBoard } from "@/lib/actions/instructorMemos";
 import { getActiveAuthSession } from "@/lib/auth-guard";
+import { parsePastRows } from "@/lib/past-rows";
 import { firstSearchValue } from "@/lib/portal-location";
 import { getRequestNow } from "@/lib/request-time";
 
@@ -18,7 +19,7 @@ export const metadata = { title: "메모" };
 export default async function AdminMemosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string | string[]; student?: string | string[] }>;
+  searchParams: Promise<{ date?: string | string[]; student?: string | string[]; past?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
@@ -28,6 +29,7 @@ export default async function AdminMemosPage({
   const board = await getAdminMemoBoard({
     date: firstSearchValue(params.date),
     studentId: firstSearchValue(params.student),
+    pastRows: parsePastRows(firstSearchValue(params.past)),
     now: new Date(getRequestNow()),
   });
 

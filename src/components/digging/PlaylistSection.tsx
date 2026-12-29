@@ -313,20 +313,7 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                       <div className="flex items-start gap-2 md:items-center md:gap-3">
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            {playlist.provider === "beatport" ? (
-                              <a
-                                href={playlist.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex min-h-11 max-w-full items-center gap-1.5 self-start text-body font-medium text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:fine-hover:min-h-0"
-                              >
-                                <span className="break-words">{name}</span>
-                                <span aria-hidden="true" className="shrink-0 text-muted-foreground">↗</span>
-                                <span className="sr-only">(새 탭에서 Beatport 열기)</span>
-                              </a>
-                            ) : (
-                              <p className="break-words text-body font-medium text-foreground">{name}</p>
-                            )}
+                            <p className="break-words text-body font-medium text-foreground">{name}</p>
                             <span className="shrink-0 font-mono text-xs text-muted-foreground">
                               <span className="sr-only">디깅한 날 </span>{formatDugOn(playlist.dugOn)} · {PROVIDER_LABEL[playlist.provider]}
                             </span>
@@ -357,8 +344,8 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                           </button>
                         </div>
                       </div>
-                      {playlist.provider === "soundcloud" ? (
-                        <div className={PLAYLIST_ACTIONS}>
+                      <div className={PLAYLIST_ACTIONS}>
+                        {playlist.provider === "soundcloud" ? (
                           <button
                             type="button"
                             aria-expanded={playing}
@@ -372,21 +359,19 @@ export function PlaylistSection({ studentId, initialPlaylists, viewer = "student
                             {playing ? "플레이어 닫기" : "재생"}
                             <span className="sr-only">: {name}</span>
                           </button>
-                          <a
-                            href={playlist.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={TEXT_ACTION_CLASS}
-                          >
-                            <span>SoundCloud<span className="max-md:sr-only">에서 열기</span></span>
-                            <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
-                            <span className="sr-only">(새 탭)</span>
-                          </a>
-                          {importToggle}
-                        </div>
-                      ) : importToggle ? (
-                        <div className={PLAYLIST_ACTIONS}>{importToggle}</div>
-                      ) : null}
+                        ) : null}
+                        <a
+                          href={playlist.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={TEXT_ACTION_CLASS}
+                        >
+                          <span>{PROVIDER_LABEL[playlist.provider]}<span className="max-md:sr-only">에서 열기</span></span>
+                          <ExternalLink className="size-3" strokeWidth={1.8} aria-hidden="true" />
+                          <span className="sr-only">: {name} (새 탭)</span>
+                        </a>
+                        {importToggle}
+                      </div>
                     </div>
                   )}
                   {importing && !editing ? (

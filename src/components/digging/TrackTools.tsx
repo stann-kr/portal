@@ -86,6 +86,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
     rangeTriggerRef.current?.focus();
   };
 
+  // 이름표는 칸을 감싸 잇는다. 감춘 화면에 같은 보드가 한 벌 더 있으면 id로 이은 이름표가 그쪽 칸에 붙는다.
   // 날짜 범위: 좁은 화면은 늘 펼친 두 칸, 넓은 화면은 관리자 보기에서 한 줄 입력·학생 보기에서 "기간" 버튼의 패널.
   const dateRange = (
     <div
@@ -109,7 +110,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           ),
       )}
     >
-      <label htmlFor="digging-date-from" className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         시작일
         <Input
           id="digging-date-from"
@@ -119,7 +120,7 @@ export function TrackTools({ heading, readonly = false, filters }: {
           className={cn("px-2 font-mono text-foreground max-md:font-sans", readonly && "md:h-9 md:w-36 md:px-2 md:text-xs")}
         />
       </label>
-      <label htmlFor="digging-date-to" className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         종료일
         <Input
           id="digging-date-to"

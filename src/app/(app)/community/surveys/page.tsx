@@ -16,12 +16,13 @@ export const metadata = { title: "설문" };
 export default async function SurveysPage() {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
-  const [categories, surveys] = await Promise.all([getCategories(), listSurveys()]);
+  const [categories, { surveys, truncated }] = await Promise.all([getCategories(), listSurveys()]);
   return (
     <SurveyListClient
       isAdmin={session.user.role === "admin"}
       categories={categories.map(({ id, slug, name }) => ({ id, slug, name }))}
       surveys={surveys}
+      truncated={truncated}
       now={getRequestNow()}
     />
   );

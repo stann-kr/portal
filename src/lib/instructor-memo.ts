@@ -3,7 +3,7 @@
  * @description 관리자 전용 수업 메모의 저장·이력 규칙. 학생과 함께 쓰는 노트와 다른 표에 두고,
  * 한 사람(Stann)이 쓰므로 공동 편집 대신 version 비교로 다른 기기의 덮어쓰기만 막는다.
  */
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { instructorMemoRevisions, instructorMemos } from "@/db/schema";
 
@@ -270,4 +270,18 @@ export async function listDatedInstructorMemosForStudents(
   return rows.flatMap((row) => (row.memoDate
     ? [{ studentId: row.studentId, memoDate: row.memoDate, contentHtml: row.contentHtml, updatedAt: row.updatedAt }]
     : []));
+}
+
+/** 위 목록의 전체 수(비워 저장한 날짜 제외). */
+export async function countDatedInstructorMemosForStudents(db: DrizzleDb, studentIds: readonly string[]): Promise<number> {
+  if (studentIds.length === 0) return 0;
+  const [row] = await db
+    .select({ value: count() })
+    .from(instructorMemos)
+    .where(and(
+      inArray(instructorMemos.studentId, [...studentIds]),
+      isNotNull(instructorMemos.memoDate),
+      sql`${instructorMemos.contentHtml} <> ''`,
+    ));
+  return row?.value ?? 0;
 }

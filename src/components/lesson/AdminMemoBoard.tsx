@@ -8,8 +8,10 @@ import { buildAdminMemoHref } from "@/components/app-shell/navigation";
 import { MemoDayNotes } from "./MemoDayNotes";
 import { InstructorMemoEditor } from "@/components/lesson/InstructorMemoEditor";
 import { formatMemoDate, memoExcerpt } from "@/components/lesson/DatedInstructorMemos";
-import { LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
+import { LEDGER_HEADER_LINK_CLASS, LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
 import type { AdminMemoBoard as AdminMemoBoardData, AdminMemoBoardEntry } from "@/lib/actions/instructorMemos";
+import { PastMoreLink } from "@/components/ui/past-more-link";
+import { PAST_ROWS_STEP } from "@/lib/past-rows";
 import { formatKstClock } from "@/lib/kst-format";
 import { buildAdminStudentDetailHref } from "@/lib/student-space-routes";
 
@@ -19,18 +21,19 @@ function EntryRow({
   entry,
   label,
   showDate,
-  today,
+  href,
   current,
 }: {
   entry: AdminMemoBoardEntry;
-  label: string;
+  /** 한 학생의 메모만 보이는 목록에서는 이름을 되풀이하지 않는다. */
+  label?: string;
   showDate: boolean;
-  today: string;
+  href: string;
   current: boolean;
 }) {
   return (
     <MemoEntry
-      href={buildAdminMemoHref({ date: entry.date, studentId: entry.studentId, today })}
+      href={href}
       current={current}
       date={showDate ? formatMemoDate(entry.date) : undefined}
       label={label}
@@ -42,18 +45,26 @@ function EntryRow({
 
 /**
  * 관리자 "메모" 화면 본문(캔버스 MemoNav1127 ①). 날짜를 먼저 고르고 그날 레슨 학생부터 한 번에 고른다.
+ * 학생을 고르면 오른쪽 목록은 그 학생의 지난 메모만 보이고, `?past=`만큼 펼친다(학생을 바꾸면 처음 줄 수로 돌아간다).
  * 날짜·학생은 주소(`?date=&student=`)에 둬 새로고침·뒤로가기가 같은 자리를 연다. 저장하면 목록과 점을 다시 받는다.
  */
 export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; actorId: string }) {
   const router = useProgressRouter();
-  const { date, today, students, selectedStudentId, memo, dayEntries, recentEntries } = board;
+  const { date, today, students, selectedStudentId, memo, dayEntries, recentEntries, recentTotal, pastRows } = board;
   const labels = new Map(students.map((student) => [student.id, student.label]));
   const label = (id: string) => labels.get(id) ?? "학생";
   const selected = selectedStudentId ? students.find((student) => student.id === selectedStudentId) ?? null : null;
   const lessonStudents = students.filter((student) => student.lessonAt);
   const otherStudents = students.filter((student) => !student.lessonAt);
-  const href = (next: { date?: string; studentId?: string | null }) =>
-    buildAdminMemoHref({ date: next.date ?? date, studentId: next.studentId === undefined ? selectedStudentId : next.studentId, today });
+  const href = (next: { date?: string; studentId?: string | null; pastRows?: number }) => {
+    const studentId = next.studentId === undefined ? selectedStudentId : next.studentId;
+    return buildAdminMemoHref({
+      date: next.date ?? date,
+      studentId,
+      today,
+      pastRows: next.pastRows ?? (studentId === selectedStudentId ? pastRows : undefined),
+    });
+  };
 
   const handleSaved = useCallback(() => router.refresh(), [router]);
 
@@ -105,7 +116,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
                   </Link>
                 </div>
                 <MemoDayNotes studentId={selected.id} date={date}
-                  returnTo={`/dashboard/admin/memos?date=${date}&student=${encodeURIComponent(selected.id)}`} />
+                  returnTo={href({})} />
                 <InstructorMemoEditor
                   key={`${selected.id}:${date}`}
                   scope={{ kind: "date", studentId: selected.id, date }}
@@ -134,7 +145,7 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
                     entry={entry}
                     label={label(entry.studentId)}
                     showDate={false}
-                    today={today}
+                    href={href({ date: entry.date, studentId: entry.studentId })}
                     current={entry.studentId === selectedStudentId}
                   />
                 ))}
@@ -142,6 +153,9 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
             )}
           </>
         ),
+        recentTitle: selected ? `${selected.label} 지난 메모` : "최근 메모",
+        recentCount: recentTotal,
+        recentAside: selected ? <Link href={href({ studentId: null })} className={LEDGER_HEADER_LINK_CLASS}>전체 학생 보기</Link> : null,
         recent: (
           <>
             {recentEntries.length === 0 ? (
@@ -152,14 +166,16 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
                   <EntryRow
                     key={`${entry.studentId}:${entry.date}`}
                     entry={entry}
-                    label={label(entry.studentId)}
+                    label={selected ? undefined : label(entry.studentId)}
                     showDate
-                    today={today}
+                    href={href({ date: entry.date, studentId: entry.studentId })}
                     current={entry.studentId === selectedStudentId && entry.date === date}
                   />
                 ))}
               </ul>
             )}
+            <PastMoreLink label="지난 메모" rows={pastRows} shown={recentEntries.length} total={recentTotal}
+              nextHref={href({ pastRows: pastRows + PAST_ROWS_STEP })} />
           </>
         ),
       }}

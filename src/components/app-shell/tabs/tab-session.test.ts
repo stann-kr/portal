@@ -63,6 +63,8 @@ test("쓰기 경계는 허용 query만 기록하고 페이지 원문과 제목 �
   assert.equal(restorableWorkRoute("/dashboard/admin/notes?q=secret&student=a&cursor=payload", flags)?.href, "/dashboard/admin/notes?student=a");
   assert.equal(restorableWorkRoute("/community?boardType=FEEDBACK&category=work-qa&q=secret&scope=all", flags)?.href, "/community?boardType=FEEDBACK&category=work-qa");
   assert.equal(restorableWorkRoute("/community/new?boardType=ANNOUNCEMENT&category=work-qa&returnTo=/login", flags)?.href, "/community/new?boardType=ANNOUNCEMENT&category=work-qa");
+  assert.equal(restorableWorkRoute("/dashboard/admin/assignments?past=90&student=a", flags)?.href, "/dashboard/admin/assignments?past=90&student=a");
+  for (const past of ["9000", "31", "x"]) assert.equal(restorableWorkRoute(`/dashboard/admin/digging?past=${past}`, flags)?.href, "/dashboard/admin/digging");
   assert.equal(restorableWorkRoute("/community?boardType=SECRET&category=%ED%95%99%EC%83%9D", flags)?.href, "/community");
   assert.equal(restorableWorkRoute("/dashboard/notes/a/snapshot?fromNote=b&returnTo=/login", flags)?.href, "/dashboard/notes/a/snapshot?fromNote=b");
   assert.equal(restorableWorkRoute("/dashboard/admin/memos/day/2026-12-18/a?fromNote=b", flags)?.href, "/dashboard/admin/memos/day/2026-12-18/a?fromNote=b");

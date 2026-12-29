@@ -15,10 +15,11 @@ import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { Bell, Hash, MessageSquare, Music2, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TruncatedNote } from "@/components/ui/truncated-note";
 import { CommunityNoticeButton, MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { getCategories } from "@/lib/actions/categories";
 import { getCommunityPostPage } from "@/lib/actions/posts";
-import { listPushNotices, type PushNoticeRow } from "@/lib/actions/pushNotices";
+import { listPushNotices, type PushNoticeList } from "@/lib/actions/pushNotices";
 import { PushNoticeComposer } from "@/components/community/PushNoticeComposer";
 import { AnnouncementList } from "@/components/community/AnnouncementList";
 import { MixsetFeedbackCard } from "@/components/community/MixsetFeedbackCard";
@@ -43,9 +44,9 @@ interface CommunityClientProps {
     nextCursor: string | null;
   };
   /** 서버가 `?q=`로 찾은 결과. 있으면 목록 대신 검색 결과를 보인다. */
-  search?: { query: string; scope: CommunitySearchScope; posts: Post[] } | null;
+  search?: { query: string; scope: CommunitySearchScope; posts: Post[]; truncated: boolean } | null;
   /** 관리자: 글 없이 보낸 알림(공지 탭에 섞는다). 학생에게는 빈 목록. */
-  initialNotices?: PushNoticeRow[];
+  initialNotices?: PushNoticeList;
 }
 
 /** 이어 읽은 페이지를 붙이되 이미 보이는 게시물은 다시 넣지 않는다. */
@@ -62,7 +63,9 @@ function listKey(boardType: CommunityBoardType, category: string): string | null
 
 // ─── 메인 컴포넌트 ────────────────────────────────
 
-export default function CommunityClient({ isAdmin, initial, search = null, initialNotices = [] }: CommunityClientProps) {
+const NO_NOTICES: PushNoticeList = { notices: [], truncated: false };
+
+export default function CommunityClient({ isAdmin, initial, search = null, initialNotices = NO_NOTICES }: CommunityClientProps) {
   const listCountId = useId();
   // 검색을 끝내고 게시판을 옮길 때도 위쪽 이동 막대를 켠다.
   const router = useProgressRouter();
@@ -87,7 +90,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const [notices, setNotices] = useState<PushNoticeRow[]>(initialNotices);
+  const [notices, setNotices] = useState<PushNoticeList>(initialNotices);
   const [composerOpen, setComposerOpen] = useState(false);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const loadedKeyRef = useRef(loadedKey);
@@ -305,6 +308,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                   ))}
                 </ul>
               ) : null}
+              {search.truncated ? <TruncatedNote>최근 {search.posts.length}개만 보입니다. 검색어를 더 넣어 주세요.</TruncatedNote> : null}
             </section>
           ) : awaitingList ? (
             <div role="status" aria-label="게시물을 불러오는 중"><PendingPosts board={activeTab} /></div>
@@ -334,11 +338,12 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
                   isAdmin={isAdmin}
                   returnTo={returnTo}
                   onChanged={refreshAnnouncements}
-                  notices={notices}
+                  notices={notices.notices}
                   hasMorePosts={Boolean(nextCursor)}
                   onNoticesChanged={refreshNotices}
                 />
               ) : null}
+              {activeTab === "ANNOUNCEMENT" && isAdmin && notices.truncated ? <TruncatedNote>보낸 알림은 최근 {notices.notices.length}개만 보입니다.</TruncatedNote> : null}
 
               {activeTab === "GENERAL" ? (
                 hasNoChannel ? (

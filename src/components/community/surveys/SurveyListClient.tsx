@@ -11,6 +11,7 @@ import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { COMMUNITY_SURVEYS_HREF, CommunityLayout } from "@/components/community/CommunityLayout";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TruncatedNote } from "@/components/ui/truncated-note";
 import type { SurveyListItem } from "@/lib/actions/surveys";
 import { formatKstMonthDayTime, formatKstShortDate } from "@/lib/kst-format";
 import { isSurveyAccepting, surveyStatusLabel } from "@/lib/survey";
@@ -26,10 +27,12 @@ function rowMeta(survey: SurveyListItem, isAdmin: boolean, now: number): string 
   return parts.join(" · ");
 }
 
-export function SurveyListClient({ isAdmin, categories, surveys, now }: {
+export function SurveyListClient({ isAdmin, categories, surveys, truncated, now }: {
   isAdmin: boolean;
   categories: { id: string; slug: string; name: string }[];
   surveys: SurveyListItem[];
+  /** 최근 100개보다 많아 잘렸는지. */
+  truncated: boolean;
   /** 서버가 읽은 시각. 마감 여부를 서버·브라우저가 같게 판단한다. */
   now: number;
 }) {
@@ -89,6 +92,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, now }: {
             })}
           </ul>
         )}
+        {truncated ? <TruncatedNote>최근 {surveys.length}개만 보입니다.</TruncatedNote> : null}
       </section>
     </CommunityLayout>
   );

@@ -279,13 +279,13 @@ export async function searchCommunityPosts(input: {
   const session = await requireAuth();
   if (!VALID_BOARD_TYPES.includes(input.boardType)) throw new Error("Invalid board type");
   const words = getCommunitySearchWords(input.query);
-  if (words.length === 0) return { posts: [] };
+  if (words.length === 0) return { posts: [], truncated: false };
   const filter = communitySearchFilter({
     scope: input.scope ?? "current",
     boardType: input.boardType,
     category: input.category?.trim() ?? "",
   });
-  if (filter.boardType === "GENERAL" && !filter.category) return { posts: [] };
+  if (filter.boardType === "GENERAL" && !filter.category) return { posts: [], truncated: false };
 
   const createdKey = sql<number>`coalesce(${posts.createdAt}, 0)`;
   const batchSize = 64;
@@ -311,20 +311,21 @@ export async function searchCommunityPosts(input: {
     .orderBy(desc(createdKey), desc(posts.id))
     .limit(batchSize);
   let cursor: { createdAt: number; id: string } | null = null;
-  while (matched.length < COMMUNITY_SEARCH_RESULT_LIMIT) {
+  // 상한보다 하나 더 찾아 실제로 잘렸는지 안다.
+  while (matched.length <= COMMUNITY_SEARCH_RESULT_LIMIT) {
     const rows = await readBatch(cursor);
     for (const { createdKey: rowCreatedKey, ...post } of rows) {
       void rowCreatedKey;
       if (!matchesCommunityPostSearch(post, words)) continue;
       // 목록 줄은 앞부분만 쓰므로 목록과 같은 길이로 줄여 보낸다.
       matched.push({ ...post, contentHtml: post.contentHtml.slice(0, COMMUNITY_PREVIEW_SOURCE_CHARS) });
-      if (matched.length >= COMMUNITY_SEARCH_RESULT_LIMIT) break;
+      if (matched.length > COMMUNITY_SEARCH_RESULT_LIMIT) break;
     }
     if (rows.length < batchSize) break;
     const last = rows[rows.length - 1]!;
     cursor = { createdAt: Number(last.createdKey), id: last.id };
   }
-  return { posts: matched };
+  return { posts: matched.slice(0, COMMUNITY_SEARCH_RESULT_LIMIT), truncated: matched.length > COMMUNITY_SEARCH_RESULT_LIMIT };
 }
 
 /** 게시물 수정 작업본 시드용 게시본 + lifecycle 표지(한 조회). 작성자·관리자만. 휴지통·없음은 null. */

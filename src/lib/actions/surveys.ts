@@ -390,18 +390,21 @@ export async function getSurveyResults(surveyId: string): Promise<SurveyResults 
 
 // ─── 목록(관리자·학생) ────────────────────────────────
 
-/** 설문 목록. 관리자는 모든 설문과 응답 수, 학생은 초안이 아닌 설문과 내 응답 여부. */
-export async function listSurveys(): Promise<SurveyListItem[]> {
+const SURVEY_LIST_LIMIT = 100;
+
+/** 설문 목록(최근 100개, 더 있으면 truncated). 관리자는 모든 설문과 응답 수, 학생은 초안이 아닌 설문과 내 응답 여부. */
+export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; truncated: boolean }> {
   const session = await requireAuth();
   const db = createDb();
   const isAdmin = session.user.role === "admin";
-  const rows = await db
+  const found = await db
     .select({ id: surveys.id, title: surveys.title, status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt })
     .from(surveys)
     .where(isAdmin ? undefined : ne(surveys.status, "DRAFT"))
     .orderBy(desc(surveys.createdAt), desc(surveys.id))
-    .limit(100);
-  if (rows.length === 0) return [];
+    .limit(SURVEY_LIST_LIMIT + 1);
+  const rows = found.slice(0, SURVEY_LIST_LIMIT);
+  if (rows.length === 0) return { surveys: [], truncated: false };
   const ids = rows.map((row) => row.id);
   const counts = new Map<string, number>();
   for (let start = 0; start < ids.length; start += 90) {
@@ -415,11 +418,14 @@ export async function listSurveys(): Promise<SurveyListItem[]> {
       .groupBy(surveyResponses.surveyId);
     for (const row of found) counts.set(row.surveyId, row.value);
   }
-  return rows.map((row) => ({
-    ...row,
-    responseCount: counts.get(row.id) ?? 0,
-    responded: !isAdmin && (counts.get(row.id) ?? 0) > 0,
-  }));
+  return {
+    surveys: rows.map((row) => ({
+      ...row,
+      responseCount: counts.get(row.id) ?? 0,
+      responded: !isAdmin && (counts.get(row.id) ?? 0) > 0,
+    })),
+    truncated: found.length > SURVEY_LIST_LIMIT,
+  };
 }
 
 // ─── 학생 ────────────────────────────────

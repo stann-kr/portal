@@ -383,7 +383,7 @@ test("날짜별 메모는 노트 없이 학생·날짜마다 하나이고, 학�
   assert.equal(rows.find((row) => row.memoDate === "2026-11-27")?.contentHtml, "<p>8마디 전환 연습</p>");
 });
 
-test("관리자 메모 화면은 그날 레슨 학생을 먼저, 그날·최근 메모를 학생 상관없이 모으고 관리자만 연다", { concurrency: false }, async (context) => {
+test("관리자 메모 화면은 그날 레슨 학생을 먼저, 그날 메모와 지난 메모(고른 학생만, 없으면 전체)를 모으고 관리자만 연다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("admin-1", "admin"));
   await seedProfile(db, "admin-1", "admin");
   await seedProfile(db, "student-a");
@@ -411,13 +411,17 @@ test("관리자 메모 화면은 그날 레슨 학생을 먼저, 그날·최근 
   assert.equal(board.selectedStudentId, "student-b");
   assert.equal(board.memo?.contentHtml, "<p>오늘 진도</p>");
   assert.deepEqual(board.dayEntries.map((entry) => entry.studentId), ["student-b"]);
-  assert.deepEqual(board.recentEntries.map((entry) => [entry.date, entry.studentId]), [["2026-11-27", "student-b"], ["2026-11-24", "student-a"]], "학생 메모는 섞지 않는다");
+  assert.deepEqual(board.recentEntries.map((entry) => [entry.date, entry.studentId]), [["2026-11-27", "student-b"]], "학생을 고르면 그 학생 메모만");
+  assert.equal(board.recentTotal, 1);
 
   // 잘못된 날짜는 오늘로, 학생이 아닌 대상은 고르지 않는다.
   const fallback = await memoActions.getAdminMemoBoard({ date: "2026-02-30", studentId: "admin-1", now });
   assert.equal(fallback.date, "2026-11-27");
   assert.equal(fallback.selectedStudentId, null);
   assert.equal(fallback.memo, null);
+  assert.deepEqual(fallback.recentEntries.map((entry) => [entry.date, entry.studentId]), [["2026-11-27", "student-b"], ["2026-11-24", "student-a"]], "학생을 안 고르면 전체, 날짜 없는 학생 메모는 섞지 않는다");
+  const first = await memoActions.getAdminMemoBoard({ pastRows: 1, now });
+  assert.deepEqual([first.recentEntries.length, first.recentTotal], [1, 2]);
   const other = await memoActions.getAdminMemoBoard({ date: "2026-11-24", studentId: "student-a", now });
   assert.equal(other.memo?.contentHtml, "<p>지난주</p>");
   assert.equal(other.students.every((student) => student.lessonAt === null), true);

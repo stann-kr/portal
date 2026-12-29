@@ -31,7 +31,7 @@ export function MemoEntry({ href, current, date, label, children }: {
   href?: string;
   current?: boolean;
   date?: ReactNode;
-  label: ReactNode;
+  label?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -44,7 +44,7 @@ export function MemoEntry({ href, current, date, label, children }: {
         {date ? (
           <span className="label-ko w-18 shrink-0 text-muted-foreground">{date}</span>
         ) : null}
-        <span className="max-w-[38%] shrink-0 truncate text-ui font-medium">{label}</span>
+        {label ? <span className="max-w-[38%] shrink-0 truncate text-ui font-medium">{label}</span> : null}
         <span className="line-clamp-2 min-w-0 break-words text-ui @min-[600px]:line-clamp-1 text-muted-foreground">{children}</span>
       </LayoutLink>
     </li>
@@ -79,6 +79,9 @@ export function MemoLayout({ date, today, data }: {
     editor: ReactNode;
     day: ReactNode;
     recent: ReactNode;
+    recentTitle: string;
+    recentCount: number;
+    recentAside: ReactNode;
   };
 }) {
   const count = <SkeletonText className="w-[1ch]" />;
@@ -132,7 +135,7 @@ export function MemoLayout({ date, today, data }: {
           {data ? data.day : <EntriesLoading />}
         </LedgerSection>
         <LedgerSection labelledBy="admin-memo-recent-heading">
-          <LedgerSectionHeader id="admin-memo-recent-heading" title="최근 메모" />
+          <LedgerSectionHeader id="admin-memo-recent-heading" title={data?.recentTitle ?? "최근 메모"} count={data?.recentCount ?? count} aside={data?.recentAside} />
           {data ? data.recent : <EntriesLoading recent />}
         </LedgerSection>
       </div>

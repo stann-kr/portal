@@ -2,7 +2,7 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 관리자 디깅(캔버스 FlowGaps1123 ②). 사이드바 "디깅"이 이 화면을 연다.
  * 수강 중인 학생 전체(또는 `?student=`로 고른 한 명)가 디깅한 날을 최근 순으로 보이고, 날마다 트랙·플레이리스트·아티스트·레이블 수와
- * 피드백·확인 여부를 둔다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
+ * 피드백·확인 여부를 둔다. 피드백 전과 끝난 날을 따로 읽고, 끝난 날은 `?past=`만큼 펼친다. 피드백 전인 날은 "확인"으로, 확인한 날은 "확인 취소"로 그 자리에서 바꾼다. 줄을 누르면 학생 상세 디깅 탭의 그 날짜 줄로 가서 바로 피드백을 남긴다.
  */
 import Link from "@/components/ui/app-link";
 import { Fragment } from "react";
@@ -19,7 +19,10 @@ import {
 import { getAdminDiggingOverview, type DiggingDay } from "@/lib/actions/digging-feedback";
 import { ADMIN_LIST_FILTER_COOKIES, resolveRememberedStudent } from "@/lib/admin-list-filter-memory";
 import { getActiveAuthSession } from "@/lib/auth-guard";
-import { toKstDateInputValue } from "@/lib/date-input";
+import { ADMIN_DIGGING_HREF } from "@/components/app-shell/navigation";
+import { PastMoreLink } from "@/components/ui/past-more-link";
+import { TruncatedNote } from "@/components/ui/truncated-note";
+import { adminListHref, parsePastRows, PAST_ROWS_STEP } from "@/lib/past-rows";
 import { firstSearchValue } from "@/lib/portal-location";
 import { STATUS_TONE_DOT_CLASS_NAMES } from "@/lib/portal-status";
 import { getRequestNow } from "@/lib/request-time";
@@ -27,8 +30,6 @@ import { buildAdminStudentDetailHref, diggingFeedbackAnchorId } from "@/lib/stud
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "디깅" };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 종류별 수. 좁은 화면에서는 항목 사이에서만 줄을 바꾼다("아티스트·레이블 3"은 나누지 않는다). */
 function counts(day: DiggingDay) {
@@ -81,49 +82,49 @@ function DayRow({ day, studentLabel }: { day: DiggingDay; studentLabel: string }
 export default async function AdminDiggingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ student?: string | string[] }>;
+  searchParams: Promise<{ student?: string | string[]; past?: string | string[] }>;
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
   if (session.user.role !== "admin") return redirectPage("/dashboard/student/digging");
 
   const params = await searchParams;
-  const { students, selectedStudentId, days } = await getAdminDiggingOverview({
+  const pastRows = parsePastRows(firstSearchValue(params.past));
+  const { students, selectedStudentId, waiting, done, totals } = await getAdminDiggingOverview({
+    pastRows,
     studentId: resolveRememberedStudent(firstSearchValue(params.student), (await cookies()).get(ADMIN_LIST_FILTER_COOKIES.digging)?.value),
-  });
+  }, new Date(getRequestNow()));
   const labels = new Map(students.map((student) => [student.id, student.label]));
   const label = (id: string) => labels.get(id) ?? "학생";
 
-  // 피드백도 확인도 없는 날만 기다린다. 확인한 날은 피드백 남긴 날과 함께 아래 목록에 둔다.
-  const waiting = days.filter((day) => day.feedback === null && day.ackedAt === null);
-  const done = days.filter((day) => day.feedback !== null || day.ackedAt !== null);
-  // 최근 7일(오늘 포함, KST 날짜) 동안 넣은 트랙 수.
-  const today = toKstDateInputValue(new Date(getRequestNow()));
-  const weekStart = toKstDateInputValue(new Date(Date.parse(`${today}T00:00:00+09:00`) - 6 * DAY_MS));
-  const weekTracks = days.filter((day) => day.dugOn >= weekStart).reduce((sum, day) => sum + day.trackCount, 0);
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/admin/digging"
       title="디깅" skeleton="digging-list" readAt={getRequestNow()} params={params}>
-    <ActivityLayout kind="digging" data={{ students, selectedStudentId, totals: [waiting.length, weekTracks, days.length] }}>
+    <ActivityLayout kind="digging" data={{ students, selectedStudentId, totals: [totals.waiting, totals.weekTracks, totals.waiting + totals.done] }}>
       <MobileTopBar title="디깅" />
       {/* 학생이 디깅을 기록하거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
       <RouteAutoRefresh />
-      <ActivitySection id="admin-digging-waiting-heading" count={waiting.length}>
+      <ActivitySection id="admin-digging-waiting-heading" count={totals.waiting}>
         {waiting.length === 0 ? (
           <LedgerEmptyRow>
-            {days.length === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남기거나 확인했습니다."}
+            {totals.done === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남기거나 확인했습니다."}
           </LedgerEmptyRow>
         ) : (
           <ul>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
         )}
+        {totals.waiting > waiting.length ? (
+          <TruncatedNote>최근 {waiting.length}건만 보입니다. 피드백을 남기거나 확인하면 남은 {totals.waiting - waiting.length}건이 이어서 보입니다.</TruncatedNote>
+        ) : null}
       </ActivitySection>
 
-      <ActivitySection id="admin-digging-done-heading" count={done.length}>
+      <ActivitySection id="admin-digging-done-heading" count={totals.done}>
         {done.length === 0 ? (
           <LedgerEmptyRow>아직 피드백을 남기거나 확인한 날이 없습니다.</LedgerEmptyRow>
         ) : (
           <ul>{done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
         )}
+        <PastMoreLink label="지난 디깅" unit="건" rows={pastRows} shown={done.length} total={totals.done}
+          nextHref={adminListHref(ADMIN_DIGGING_HREF, selectedStudentId, pastRows + PAST_ROWS_STEP)} />
       </ActivitySection>
     </ActivityLayout>
     </WorkPage>

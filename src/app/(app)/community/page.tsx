@@ -43,7 +43,7 @@ export default async function CommunityPage({
   const [page, search, notices] = await Promise.all([
     getCommunityPostPage({ boardType, category }),
     query ? searchCommunityPosts({ boardType, category, query, scope }) : Promise.resolve(null),
-    isAdmin ? listPushNotices() : Promise.resolve([]),
+    isAdmin ? listPushNotices() : Promise.resolve({ notices: [], truncated: false }),
   ]);
 
   return (
@@ -51,7 +51,7 @@ export default async function CommunityPage({
       <CommunityClient
         isAdmin={isAdmin}
         initial={{ boardType, category, categories, posts: page.posts, nextCursor: page.nextCursor }}
-        search={search ? { query, scope, posts: search.posts } : null}
+        search={search ? { query, scope, posts: search.posts, truncated: search.truncated } : null}
         initialNotices={notices}
       />
     </WorkPage>
