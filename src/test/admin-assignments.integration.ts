@@ -1,9 +1,10 @@
 /**
  * 관리자 전체 과제(캔버스 AdminAssignments)를 격리 D1(실제 D1 SQL)에서 확인한다.
- * 관리자만 읽는지, 수강 종료한 학생과 다른 학생 필터를 지키는지, 세 구역(피드백 대기·아직 안 냄·최근 확인)의
+ * 관리자만 읽는지, 수강 종료한 학생과 다른 학생 필터를 지키는지, 세 구역(피드백 대기·아직 안 냄·지난 과제)의
  * 상관 서브쿼리와 정렬이 D1에서 맞게 도는지 본다.
  */
 import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
 import { after, before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
 import { assignments, assignmentTasks, assignmentRecurrences, feedbacks, profiles } from "@/db/schema";
@@ -92,13 +93,17 @@ async function setupDatabase(context: TestContext): Promise<PortalTestDb> {
   return db;
 }
 
-test("전체 과제는 수강 중인 학생의 피드백 대기·아직 안 낸 과제·최근 확인한 제출을 순서대로 돌려준다", { concurrency: false }, async (context) => {
+test("전체 과제는 수강 중인 학생의 피드백 대기·아직 안 낸 과제·지난 과제를 순서대로 돌려준다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context);
   const submittedAt = at("2026-09-15T00:00:00Z");
   await db.insert(assignments).values([
     { id: "old-ack", studentId: "student-1", textHtml: "연습", submittedAt, reviewedAt: NOW },
     { id: "old-fb", studentId: "student-1", textHtml: "기록", submittedAt },
   ]);
+  await db.insert(assignmentTasks).values([
+    { id: "t-closed", studentId: "student-1", title: "닫은 과제", submissionFormat: "MIX", closedAt: at("2026-11-17T00:00:00Z") },
+  ]);
+  await db.update(assignmentTasks).set({ closedAt: NOW }).where(eq(assignmentTasks.id, "t-fb"));
   await db.insert(feedbacks).values({ id: "fb-old", assignmentId: "old-fb", content: "고쳤어요", createdAt: submittedAt, updatedAt: at("2026-11-19T00:00:00Z") });
   const overview = await actions.getAdminAssignmentsOverview({}, NOW);
 
@@ -112,8 +117,17 @@ test("전체 과제는 수강 중인 학생의 피드백 대기·아직 안 낸 
   ]);
   // 마감 지난 것 → 가까운 마감 → 마감 없음. 제출한 과제와 수강 종료한 학생 과제는 없다.
   assert.deepEqual(overview.open.map((row) => row.id), ["t-overdue", "t-soon", "t-nodue"]);
-  // 피드백이 있거나 확인한 제출 중 최근 30일, 최신순.
-  assert.deepEqual(overview.reviewed.map((row) => row.id), ["old-ack", "old-fb", "a-ack", "a-fb"]);
+  // 끝난 제출과 제출 없이 닫은 과제를 기간 제한 없이 최근 처리 순으로. 닫았어도 제출이 있으면 제출 줄 하나만.
+  const all = [["old-ack", "acknowledged"], ["old-fb", "feedback"], ["a-ack", "acknowledged"], ["t-closed", "closed"], ["a-fb", "feedback"], ["a-stale", "acknowledged"]];
+  assert.deepEqual(overview.past.map((row) => [row.id, row.kind]), all);
+  assert.deepEqual([overview.pastTotal, overview.openTotal, overview.overdueTotal], [6, 3, 1]);
+  const short = await actions.getAdminAssignmentsOverview({ pastRows: 2 }, NOW);
+  assert.deepEqual([short.past.map((row) => row.id), short.pastTotal], [["old-ack", "old-fb"], 6]);
+  // 확인한 뒤 학생이 고치면(reviewed_at이 비면) 피드백 대기에만 있다.
+  await db.update(assignments).set({ reviewedAt: null }).where(eq(assignments.id, "a-ack"));
+  const revised = await actions.getAdminAssignmentsOverview({}, NOW);
+  assert.ok(revised.pending.some((row) => row.id === "a-ack"));
+  assert.ok(revised.past.every((row) => row.id !== "a-ack"));
 });
 
 test("전체 과제의 학생 필터는 수강 중인 학생만 받고 모르는 값은 전체로 돌아간다", { concurrency: false }, async (context) => {
@@ -122,7 +136,7 @@ test("전체 과제의 학생 필터는 수강 중인 학생만 받고 모르는
   assert.equal(one.selectedStudentId, "student-2");
   assert.deepEqual(one.pending.map((row) => row.id), ["a-pending-new"]);
   assert.deepEqual(one.open.map((row) => row.id), ["t-soon", "t-nodue"]);
-  assert.deepEqual(one.reviewed.map((row) => row.id), ["a-ack"]);
+  assert.deepEqual(one.past.map((row) => row.id), ["a-ack"]);
 
   const archived = await actions.getAdminAssignmentsOverview({ studentId: "student-old" }, NOW);
   assert.equal(archived.selectedStudentId, null);

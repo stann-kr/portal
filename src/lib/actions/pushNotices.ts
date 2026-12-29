@@ -30,6 +30,9 @@ export type PushNoticeRow = {
   recipientCount: number;
 };
 
+/** 최근 보낸 알림. 상한(50개)보다 많으면 truncated다. */
+export type PushNoticeList = { notices: PushNoticeRow[]; truncated: boolean };
+
 export type PushNoticeSummary = {
   readers: { id: string; name: string; readAt: Date }[];
   unread: { id: string; name: string; pushOff: boolean }[];
@@ -152,15 +155,16 @@ export async function sendPushNotice(input: {
 }
 
 /** 관리자: 최근 보낸 알림과 읽은 수(수강 중인 학생만 센다). */
-export async function listPushNotices(): Promise<PushNoticeRow[]> {
+export async function listPushNotices(): Promise<PushNoticeList> {
   await requireAdmin();
   const db = createDb();
-  const notices = await db
+  const found = await db
     .select({ id: pushNotices.id, body: pushNotices.body, createdAt: pushNotices.createdAt })
     .from(pushNotices)
     .orderBy(desc(pushNotices.createdAt), desc(pushNotices.id))
-    .limit(LIST_LIMIT);
-  if (notices.length === 0) return [];
+    .limit(LIST_LIMIT + 1);
+  const notices = found.slice(0, LIST_LIMIT);
+  if (notices.length === 0) return { notices: [], truncated: false };
   const counts = new Map<string, { total: number; read: number }>();
   for (let start = 0; start < notices.length; start += ID_CHUNK) {
     const rows = await db
@@ -178,11 +182,12 @@ export async function listPushNotices(): Promise<PushNoticeRow[]> {
       .groupBy(pushNoticeRecipients.noticeId);
     for (const row of rows) counts.set(row.noticeId, { total: Number(row.total), read: Number(row.read) });
   }
-  return notices.map((notice) => ({
+  const rows = notices.map((notice) => ({
     ...notice,
     recipientCount: counts.get(notice.id)?.total ?? 0,
     readCount: counts.get(notice.id)?.read ?? 0,
   }));
+  return { notices: rows, truncated: found.length > LIST_LIMIT };
 }
 
 /** 관리자: 이 알림을 읽은 학생(읽은 순)과 아직 안 읽은 학생(이름순, 알림 꺼짐 표시). */

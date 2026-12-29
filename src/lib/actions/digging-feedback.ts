@@ -12,13 +12,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { createDb, type DrizzleDb } from "@/db/client";
 import { diggingDayAcks, diggingFeedbacks } from "@/db/schema";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
 import { findStudentTarget, requireAdmin, requireAuth, requireStudentOwnerOrAdmin, requireStudentTarget } from "@/lib/auth-guard";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { parseDiggingDate, parseDiggingFeedbackBody } from "@/lib/digging-contract";
+import { PAST_ROWS_STEP } from "@/lib/past-rows";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
@@ -32,8 +33,8 @@ import {
   queryDiggingDaysAwaitingFeedback,
 } from "@/lib/digging-waiting-query";
 
-/** 관리자 디깅 화면이 보이는 최대 줄 수(최근 디깅한 날부터). */
-const ADMIN_DIGGING_DAY_LIMIT = 200;
+/** 관리자 디깅의 "피드백 전"이 보이는 최대 줄 수(최근 디깅한 날부터). 전체 수는 따로 세고, 넘치면 화면이 알린다. */
+const ADMIN_DIGGING_WAITING_LIMIT = 200;
 /** 학생 한 명의 디깅한 날을 읽는 최대 수(학생 상세 디깅 탭). */
 const STUDENT_DIGGING_DAY_LIMIT = 366;
 
@@ -60,7 +61,12 @@ export type AdminDiggingStudent = { id: string; label: string };
 export type AdminDiggingOverview = {
   students: AdminDiggingStudent[];
   selectedStudentId: string | null;
-  days: DiggingDay[];
+  /** 피드백도 확인도 없는 날(최근 순, 앞 200줄). */
+  waiting: DiggingDay[];
+  /** 피드백을 남기거나 확인한 날(최근 순, `pastRows`줄). */
+  done: DiggingDay[];
+  /** 목록 상한과 관계없이 센 전체 수. weekTracks는 최근 7일(오늘 포함, KST 날짜)에 넣은 트랙 수다. */
+  totals: { waiting: number; done: number; weekTracks: number };
 };
 
 export type DiggingFeedbackResult =
@@ -82,20 +88,12 @@ type DayRow = {
 };
 
 /**
- * 학생들의 디깅한 날(최근 순). 학생 id 목록은 json 하나로 bind한다(D1 bind 100개 제한).
+ * 학생들의 디깅한 날 CTE(`g`)와 피드백(`fb`)·확인(`ack`) JOIN. 학생 id 목록은 json 하나로 bind한다(D1 bind 100개 제한).
  * 트랙 날짜는 디깅 보드와 같이 created_at의 KST 날짜다.
- * `waitingFirst`면 피드백 전인 날을 먼저 담아, 줄 수 제한 때문에 오래된 피드백 전 날이 빠지지 않게 한다
- * (관리자 디깅은 두 목록으로 나눠 보이므로 각 목록 안의 최근 순은 그대로다).
  */
-async function loadDiggingDays(
-  db: DrizzleDb,
-  studentIds: readonly string[],
-  limit: number,
-  { waitingFirst = false }: { waitingFirst?: boolean } = {},
-): Promise<DiggingDay[]> {
-  if (studentIds.length === 0) return [];
+function diggingDaysSql(studentIds: readonly string[], columns: SQL): SQL {
   const ids = JSON.stringify(studentIds);
-  const rows = await db.all<DayRow>(sql`
+  return sql`
     WITH days AS (
       SELECT * FROM (${sql.raw(DIGGING_DAY_ACTIVITY_SQL)})
       WHERE student_id IN (SELECT value FROM json_each(${ids}))
@@ -109,12 +107,29 @@ async function loadDiggingDays(
       FROM days
       GROUP BY student_id, dug_on
     )
-    SELECT g.student_id, g.dug_on, g.track_count, g.playlist_count, g.name_count, fb.body, fb.created_at, fb.updated_at,
-      CASE WHEN ${sql.raw(DIGGING_ACK_CURRENT_SQL)} THEN ack.acked_at END AS acked_at
+    SELECT ${columns}
     FROM grouped AS g
     LEFT JOIN digging_feedbacks AS fb ON fb.student_id = g.student_id AND fb.dug_on = g.dug_on
-    LEFT JOIN digging_day_acks AS ack ON ack.student_id = g.student_id AND ack.dug_on = g.dug_on
-    ORDER BY ${waitingFirst ? sql`(fb.student_id IS NULL AND NOT ${sql.raw(DIGGING_ACK_CURRENT_SQL)}) DESC, ` : sql``}g.dug_on DESC, g.student_id
+    LEFT JOIN digging_day_acks AS ack ON ack.student_id = g.student_id AND ack.dug_on = g.dug_on`;
+}
+
+/** 피드백도, 아직 유효한 확인도 없는 날(업무함의 처리할 일과 같은 조건). */
+const DAY_WAITING_SQL = sql.raw(`(fb.student_id IS NULL AND NOT ${DIGGING_ACK_CURRENT_SQL})`);
+
+/** 학생들의 디깅한 날(최근 순). `state`를 주면 피드백 전 또는 끝난 날만 읽는다. */
+async function loadDiggingDays(
+  db: DrizzleDb,
+  studentIds: readonly string[],
+  limit: number,
+  state?: "waiting" | "done",
+): Promise<DiggingDay[]> {
+  if (studentIds.length === 0) return [];
+  const filter = state === "waiting" ? sql`WHERE ${DAY_WAITING_SQL}` : state === "done" ? sql`WHERE NOT ${DAY_WAITING_SQL}` : sql``;
+  const rows = await db.all<DayRow>(sql`${diggingDaysSql(studentIds, sql`
+      g.student_id, g.dug_on, g.track_count, g.playlist_count, g.name_count, fb.body, fb.created_at, fb.updated_at,
+      CASE WHEN ${sql.raw(DIGGING_ACK_CURRENT_SQL)} THEN ack.acked_at END AS acked_at`)}
+    ${filter}
+    ORDER BY g.dug_on DESC, g.student_id
     LIMIT ${limit}`);
   return rows.map((row) => ({
     studentId: row.student_id,
@@ -134,8 +149,20 @@ async function loadDiggingDays(
   }));
 }
 
-/** 관리자 디깅 화면: 수강 중인 학생 전체(또는 고른 한 명)의 디깅한 날. */
-export async function getAdminDiggingOverview(input: { studentId?: string | null } = {}): Promise<AdminDiggingOverview> {
+/** 목록 상한과 관계없는 전체 수: 피드백 전 날·끝난 날·weekStart부터 넣은 트랙. */
+async function countDiggingDays(db: DrizzleDb, studentIds: readonly string[], weekStart: string): Promise<AdminDiggingOverview["totals"]> {
+  if (studentIds.length === 0) return { waiting: 0, done: 0, weekTracks: 0 };
+  const [row] = await db.all<{ total: number; waiting: number | null; week_tracks: number | null }>(diggingDaysSql(studentIds, sql`
+      count(*) AS total, sum(${DAY_WAITING_SQL}) AS waiting, sum(CASE WHEN g.dug_on >= ${weekStart} THEN g.track_count ELSE 0 END) AS week_tracks`));
+  const waiting = Number(row?.waiting ?? 0);
+  return { waiting, done: Number(row?.total ?? 0) - waiting, weekTracks: Number(row?.week_tracks ?? 0) };
+}
+
+/** 관리자 디깅 화면: 수강 중인 학생 전체(또는 고른 한 명)의 디깅한 날. 피드백 전과 끝난 날을 따로 읽어 한쪽이 많아도 다른 쪽이 잘리지 않는다. */
+export async function getAdminDiggingOverview(
+  input: { studentId?: string | null; pastRows?: number } = {},
+  now: Date = new Date(),
+): Promise<AdminDiggingOverview> {
   await requireAdmin();
   const db = createDb();
   const profiles = await listActiveStudentProfiles(db);
@@ -146,7 +173,13 @@ export async function getAdminDiggingOverview(input: { studentId?: string | null
     ? input.studentId
     : null;
   const ids = selectedStudentId ? [selectedStudentId] : students.map((student) => student.id);
-  return { students, selectedStudentId, days: await loadDiggingDays(db, ids, ADMIN_DIGGING_DAY_LIMIT, { waitingFirst: true }) };
+  const weekStart = toKstDateInputValue(new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000));
+  const [waiting, done, totals] = await Promise.all([
+    loadDiggingDays(db, ids, ADMIN_DIGGING_WAITING_LIMIT, "waiting"),
+    loadDiggingDays(db, ids, input.pastRows ?? PAST_ROWS_STEP, "done"),
+    countDiggingDays(db, ids, weekStart),
+  ]);
+  return { students, selectedStudentId, waiting, done, totals };
 }
 
 /** 업무함 "디깅": 피드백 전 디깅한 날(오래된 날 먼저, 최대 200줄)과 전체 수. */
@@ -157,10 +190,11 @@ export async function getAdminDiggingWaiting(): Promise<{ days: DiggingWaitingDa
   return { days, total };
 }
 
-/** 관리자 학생 상세 디깅 탭: 그 학생의 디깅한 날과 피드백. */
-export async function getStudentDiggingDays(studentId: string): Promise<DiggingDay[]> {
+/** 관리자 학생 상세 디깅 탭: 그 학생의 디깅한 날과 피드백(최근 366일). 더 오래된 날이 있으면 truncated다. */
+export async function getStudentDiggingDays(studentId: string): Promise<{ days: DiggingDay[]; truncated: boolean }> {
   await requireStudentTarget(studentId);
-  return loadDiggingDays(createDb(), [studentId], STUDENT_DIGGING_DAY_LIMIT);
+  const days = await loadDiggingDays(createDb(), [studentId], STUDENT_DIGGING_DAY_LIMIT + 1);
+  return { days: days.slice(0, STUDENT_DIGGING_DAY_LIMIT), truncated: days.length > STUDENT_DIGGING_DAY_LIMIT };
 }
 
 /** 학생 본인(또는 관리자)이 보는 디깅 피드백 목록(최근 날짜 순). */

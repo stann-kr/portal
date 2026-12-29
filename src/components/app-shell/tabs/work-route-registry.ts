@@ -1,5 +1,6 @@
 import { COMMUNITY_BOARD_TYPES } from "@/lib/community-location";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
+import { parsePastRows } from "@/lib/past-rows";
 import { parseCalendarDateParam } from "@/lib/portal-location";
 import type { AppRole } from "../navigation";
 import { workResource, type TabKey, type WorkFlags } from "./tab-state";
@@ -22,6 +23,8 @@ const oneOf = (...values: string[]): QueryCheck => (value) => values.includes(va
 const status = oneOf("ALL", "OPEN", "ANSWERED", "CLOSED");
 const source = { fromNote: isId, fromStudent: isId, fromGroup: isId };
 const student = { student: isId };
+/** 지난 줄 "더 보기"로 펼친 줄 수(30 단위, 상한 600). */
+const past = { past: (value: string) => String(parsePastRows(value)) === value };
 const board = { boardType: oneOf(...COMMUNITY_BOARD_TYPES), category: (value: string) => value.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value) };
 
 // Identity always comes from workResource, the same resolver used for navigation.
@@ -52,12 +55,12 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   route(/^\/dashboard\/admin\/students\/[^/]+\/notes$/u, "학생 노트", "none", "학생 접근 재확인"),
   route(/^\/dashboard\/admin\/students\/[^/]+$/u, "학생 상세", "form", "학생 접근 재확인; 조회 중 회차 생성 없음", { tab: oneOf("overview", "assignments", "digging", "qna"), dig: oneOf("artist", "label"), memoDate: date, qnaStatus: status }),
   route(/^\/dashboard\/admin\/assignments\/new$/u, "과제 대상 선택", "none", "열람만"),
-  route(/^\/dashboard\/admin\/assignments$/u, "과제", "form", "조회 중 회차 생성 없음", student),
+  route(/^\/dashboard\/admin\/assignments$/u, "과제", "form", "조회 중 회차 생성 없음", { ...student, ...past }),
   route(/^\/dashboard\/student\/assignments\/[^/]+$/u, "제출 상세", "form", "제출 및 학생 소유 확인", student),
   route(/^\/dashboard\/admin\/memos\/day\/\d{4}-\d\d-\d\d\/[^/]+$/u, "하루 메모", "form", "학생·날짜·출발 노트 확인", source),
-  route(/^\/dashboard\/admin\/memos$/u, "메모판", "form", "학생·날짜 확인", { date, ...student }),
+  route(/^\/dashboard\/admin\/memos$/u, "메모판", "form", "학생·날짜 확인", { date, ...student, ...past }),
   route(/^\/dashboard\/admin\/notes$/u, "전체 노트", "none", "조회만", student),
-  route(/^\/dashboard\/admin\/digging$/u, "디깅", "none", "조회만", student),
+  route(/^\/dashboard\/admin\/digging$/u, "디깅", "none", "조회만", { ...student, ...past }),
   route(/^\/dashboard\/admin\/operations$/u, "운영 도구", "form", "조회만"),
   route(/^\/dashboard\/admin\/categories$/u, "커뮤니티 채널", "form", "조회만"),
   route(/^\/dashboard\/admin\/calendar-sync$/u, "캘린더 동기화", "form", "조회만; 외부 인증은 복원 안 함"),

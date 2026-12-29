@@ -85,7 +85,7 @@ type RawQnaThread = Awaited<ReturnType<typeof getQnaThreadsByStudent>>[number];
 // ─── 탭별 콘텐츠 ───────────────────────────────────
 
 async function DiggingTabContent({ actorId, studentId }: { actorId: string; studentId: string }) {
-  const [columns, tracks, playlists, names, days] = await Promise.all([
+  const [columns, tracks, playlists, names, { days, truncated }] = await Promise.all([
     getOrSeedColumns(studentId),
     getDiggingTracks(studentId),
     getDiggingPlaylists(studentId),
@@ -96,7 +96,7 @@ async function DiggingTabContent({ actorId, studentId }: { actorId: string; stud
   return (
     <div className={DIGGING_TAB_BODY}>
       {/* 날짜별 피드백을 맨 위에 둔다(관리자 디깅 화면·알림이 이 날짜 줄로 바로 온다, 캔버스 FlowGaps1123 ④). */}
-      <DiggingFeedbackPanel actorId={actorId} studentId={studentId} days={days} />
+      <DiggingFeedbackPanel actorId={actorId} studentId={studentId} days={days} truncated={truncated} />
       <DiggingTabs key={studentId} studentId={studentId} initialNames={names} trackCount={tracks.length}>
         <>
             <PlaylistSection studentId={studentId} initialPlaylists={playlists} viewer="admin" />

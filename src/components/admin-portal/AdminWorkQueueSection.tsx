@@ -9,6 +9,7 @@ import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import { buildAdminMemoHref } from "@/components/app-shell/navigation";
 import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
 import { LEDGER_ADD_ROW_CLASS, LedgerEmptyRow } from "@/components/student-portal/today/HomeSection";
+import { TruncatedNote } from "@/components/ui/truncated-note";
 import { UndoToast, type UndoToastMessage } from "@/components/ui/undo-toast";
 import { setAssignmentReviewed } from "@/lib/actions/assignment-review";
 import { ackAllDiggingDays, ackDiggingDay, unackDiggingDay, unackDiggingDays, type DiggingDayRef } from "@/lib/actions/digging-feedback";
@@ -604,6 +605,9 @@ export function AdminWorkQueueSection({
                 {showAll ? `처음 ${WORK_PREVIEW_COUNT}건만 보기` : `나머지 ${hiddenCount}건 더 보기`}
               </button>
             ) : null}
+            {(kind === "all" || kind === "mention") && hiddenCount === 0 && counts.mention > visibleMentions.length
+              ? <TruncatedNote>멘션은 최근 {mentions.length}건만 보입니다. 열어 본 만큼 이전 멘션이 이어서 보입니다.</TruncatedNote>
+              : null}
           </>
         ),
         week: (

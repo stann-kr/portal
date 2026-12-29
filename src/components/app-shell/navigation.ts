@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CALENDAR_SYNC_ADMIN_PATH } from "@/lib/calendar-sync/google-oauth-result";
 import { isCurriculumVisible } from "@/lib/curriculum-visibility";
+import { pastRowsParam } from "@/lib/past-rows";
 
 export type AppRole = "admin" | "student";
 
@@ -26,7 +27,7 @@ export const ADMIN_OPERATIONS_HREF = "/dashboard/admin/operations";
 /** 관리자 전체 노트(학생 필터로 한 학생만 볼 수 있다). 사이드바 "노트"와 일정 머리줄 "전체 노트 보기"가 연다. */
 const ADMIN_NOTES_HREF = "/dashboard/admin/notes";
 
-/** 관리자 전체 과제(피드백 대기·아직 안 낸 과제·최근 확인한 제출, 학생 필터). 사이드바 "과제"와 업무함 "전체 과제"가 연다. */
+/** 관리자 전체 과제(피드백 대기·아직 안 낸 과제·지난 과제, 학생 필터). 사이드바 "과제"와 업무함 "전체 과제"가 연다. */
 export const ADMIN_ASSIGNMENTS_HREF = "/dashboard/admin/assignments";
 
 /** 관리자 디깅(학생들이 디깅한 날과 피드백 여부, 학생 필터). 사이드바 "디깅"이 연다(캔버스 FlowGaps1123 ②). */
@@ -36,10 +37,12 @@ export const ADMIN_DIGGING_HREF = "/dashboard/admin/digging";
 export const ADMIN_MEMOS_HREF = "/dashboard/admin/memos";
 
 /** 메모 화면 주소. 날짜가 오늘이면 주소에 남기지 않는다(새로고침하면 그날의 오늘로 연다). */
-export function buildAdminMemoHref({ date, studentId, today }: { date?: string; studentId?: string | null; today?: string }): string {
+export function buildAdminMemoHref({ date, studentId, today, pastRows }: { date?: string; studentId?: string | null; today?: string; pastRows?: number }): string {
   const params = new URLSearchParams();
   if (date && date !== today) params.set("date", date);
   if (studentId) params.set("student", studentId);
+  const past = pastRows ? pastRowsParam(pastRows) : null;
+  if (past) params.set("past", past);
   const query = params.toString();
   return query ? `${ADMIN_MEMOS_HREF}?${query}` : ADMIN_MEMOS_HREF;
 }
