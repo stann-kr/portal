@@ -9,6 +9,8 @@ export type GuideToolProps = {
   onMission?: (missionId: string) => void;
   /** 이미 해낸 과제(다시 열었을 때 표시용). */
   completed?: readonly string[];
+  /** 화면이 여럿인 도구에서 먼저 열 화면. */
+  initial?: string;
 };
 
 export type GuideToolMission = { id: string; text: string };
@@ -18,4 +20,5 @@ export type GuideTool = {
   title: string;
   missions: readonly GuideToolMission[];
   Component: ComponentType<GuideToolProps>;
+  initial?: string;
 };

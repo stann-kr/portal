@@ -51,7 +51,7 @@ function sectorAngles(num: CamelotNumber): { start: number; end: number; mid: nu
   return { start: mid - 14.2, end: mid + 14.2, mid };
 }
 
-export function KeysTool({ onMission, completed = [] }: GuideToolProps) {
+export function KeysTool({ onMission }: GuideToolProps) {
   const [baseKey, setBaseKey] = useState<CamelotKey>("8A");
   const [comparedKey, setComparedKey] = useState<CamelotKey>("8A");
   const [pickedFor8A, setPickedFor8A] = useState<CamelotKey[]>([]);
@@ -64,8 +64,6 @@ export function KeysTool({ onMission, completed = [] }: GuideToolProps) {
     [baseKey, comparedKey],
   );
 
-  const mission8ADone = completed.includes("pick-8a-three") || pickedFor8A.length >= 3;
-  const mission12ADone = completed.includes("next-after-12a") || found12Next;
 
   useEffect(() => {
     if (pickedFor8A.length >= 3) onMission?.("pick-8a-three");
@@ -291,16 +289,6 @@ export function KeysTool({ onMission, completed = [] }: GuideToolProps) {
             </p>
           </div>
         </div>
-      </div>
-
-      {/* 과제 진행 */}
-      <div className="flex flex-wrap gap-3 bg-row px-3 py-2 text-xs">
-        <span className={mission8ADone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {mission8ADone ? "■" : "□"} 8A와 어울리는 키 세 가지 고르기 ({Math.min(3, pickedFor8A.length)}/3)
-        </span>
-        <span className={mission12ADone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {mission12ADone ? "■" : "□"} 12A에서 다음 숫자(1A) 찾기
-        </span>
       </div>
     </div>
   );

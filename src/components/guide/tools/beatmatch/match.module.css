@@ -1,8 +1,7 @@
-.panel {
+.panel { width: 100%;
   container-type: inline-size;
   padding: 12px;
   max-width: 560px;
-  margin-inline: auto;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;

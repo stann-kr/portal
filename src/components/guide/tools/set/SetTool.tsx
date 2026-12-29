@@ -103,7 +103,7 @@ function EnergyCurve({ tracks, firstPeakIndex }: { tracks: readonly SetTrack[]; 
                 y={pt.y - (isPeak ? 4.5 : 3.5)}
                 width={isPeak ? 9 : 7}
                 height={isPeak ? 9 : 7}
-                fill={isPeak ? "var(--color-highlight)" : "var(--color-foreground)"}
+                fill="var(--color-foreground)"
               />
               <text
                 x={pt.x}
@@ -152,7 +152,7 @@ function writeSavedSet(role: SetRole, tracks: SetTrack[]) {
   storageListeners.forEach((listener) => listener());
 }
 
-export function SetTool({ onMission, completed = [] }: GuideToolProps) {
+export function SetTool({ onMission }: GuideToolProps) {
   const savedSet = useSyncExternalStore(subscribeSavedSet, getSavedSetSnapshot, () => SERVER_SNAPSHOT);
   const [fallbackRole, setFallbackRole] = useState<SetRole>("peak");
   const [fallbackTracks, setFallbackTracks] = useState<SetTrack[]>(() => createInitialTracks());
@@ -179,9 +179,6 @@ export function SetTool({ onMission, completed = [] }: GuideToolProps) {
 
   const evaluation = useMemo(() => evaluateSet(tracks, role), [tracks, role]);
 
-  const missionDurationDone = completed.includes("fit-30min") || evaluation.inTargetDuration;
-  const missionPeakDone = completed.includes("peak-after-mid") || evaluation.peakAfterMidpoint;
-  const missionOpeningDone = completed.includes("try-opening") || triedOpening || role === "opening";
 
   useEffect(() => {
     if (evaluation.inTargetDuration) onMission?.("fit-30min");
@@ -597,19 +594,6 @@ export function SetTool({ onMission, completed = [] }: GuideToolProps) {
           </div>
         </div>
       )}
-
-      {/* 과제 진행 */}
-      <div className="flex flex-wrap gap-3 bg-row px-3 py-2 text-xs">
-        <span className={missionDurationDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {missionDurationDone ? "■" : "□"} 28~32분 맞추기
-        </span>
-        <span className={missionPeakDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {missionPeakDone ? "■" : "□"} 가장 센 곡을 가운데보다 뒤에 두기
-        </span>
-        <span className={missionOpeningDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {missionOpeningDone ? "■" : "□"} 오프닝용으로 바꿔 보기
-        </span>
-      </div>
     </div>
   );
 }

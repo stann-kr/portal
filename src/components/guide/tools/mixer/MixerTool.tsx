@@ -51,15 +51,16 @@ function buildPolylinePoints(
     .join(" ");
 }
 
-export function MixerTool({ onMission }: GuideToolProps) {
-  const [mode, setMode] = useState<MixerMode>("fader");
-  const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState("fader"));
+export function MixerTool({ onMission, initial }: GuideToolProps) {
+  const initialMode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
+  const [mode, setMode] = useState<MixerMode>(initialMode);
+  const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState(initialMode));
   const [isPlaying, setIsPlaying] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
   const [trace, setTrace] = useState<TraceSample[]>([]);
   const [evaluation, setEvaluation] = useState<MixEvaluation | null>(null);
-  const [note, setNote] = useState<string>(MODE_GUIDANCE.fader);
+  const [note, setNote] = useState<string>(MODE_GUIDANCE[initialMode]);
 
   const mixerRef = useRef(mixer);
   const modeRef = useRef(mode);
@@ -93,7 +94,10 @@ export function MixerTool({ onMission }: GuideToolProps) {
   const meterARef = useRef<HTMLDivElement | null>(null);
   const meterBRef = useRef<HTMLDivElement | null>(null);
 
+  // 소리를 준비하는 동안 멈췄거나 다시 시작했으면 앞 시작은 버린다.
+  const runRef = useRef(0);
   const stopPlayback = useCallback(() => {
+    runRef.current += 1;
     if (schedulerRef.current !== null) {
       window.clearInterval(schedulerRef.current);
       schedulerRef.current = null;
@@ -186,7 +190,9 @@ export function MixerTool({ onMission }: GuideToolProps) {
         setNote(MODE_GUIDANCE[currentMode]);
       }
 
+      const run = runRef.current;
       const audio = await claimGuideAudio(stopRef.current);
+      if (run !== runRef.current) return;
       audioRef.current = audio;
       usingAudioClockRef.current = Boolean(audio);
       if (audio) {

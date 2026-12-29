@@ -6,6 +6,7 @@ import { RouteContentSlot } from "@/components/ui/route-content-slot";
 import { ROUTE_SKELETON_LABELS } from "@/components/ui/route-skeleton-kind";
 import { SkeletonRegion } from "@/components/ui/skeleton";
 import { GuideArticle } from "./GuideArticle";
+import { GuideNextPageContext } from "./guide-next-page";
 import { GuidePageNav, type GuideNavPage } from "./GuidePageNav";
 
 const GUIDE_ROOT = "/dashboard/guide";
@@ -30,16 +31,19 @@ export function isGuideEditPath(pathname: string): boolean {
 export function GuideShell({ pages, canManage, children }: { pages: readonly GuideNavPage[]; canManage: boolean; children: ReactNode }) {
   const pathname = useTabPathname() ?? GUIDE_ROOT;
   if (pages.length === 0 || isGuideEditPath(pathname)) return <>{children}</>;
+  const currentId = currentGuidePageId(pathname, pages);
+  const position = pages.findIndex((page) => page.id === currentId);
+  const next = position < 0 ? undefined : pages[position + 1];
   return (
     <GuideColumns
-      navigation={<GuidePageNav pages={pages} currentId={currentGuidePageId(pathname, pages)} canManage={canManage} />}
+      navigation={<GuidePageNav pages={pages} currentId={currentId} canManage={canManage} />}
       fallback={(
         <SkeletonRegion label={ROUTE_SKELETON_LABELS["guide-page"]}>
           <GuideArticle isAdmin={canManage} />
         </SkeletonRegion>
       )}
     >
-      {children}
+      <GuideNextPageContext value={next ?? null}>{children}</GuideNextPageContext>
     </GuideColumns>
   );
 }

@@ -49,23 +49,19 @@ const DBA_OPTIONS: readonly ChoiceOption<string>[] = SOUND_DBA_PRESETS.map((dba)
   label: `${dba} dBA`,
 }));
 
-export function NumbersTool({ onMission, completed = [] }: GuideToolProps) {
-  const [tab, setTab] = useState<NumbersTab>("tempo");
+export function NumbersTool({ onMission, initial }: GuideToolProps) {
+  const [tab, setTab] = useState<NumbersTab>(initial === "loop" || initial === "sound" ? initial : "tempo");
   const [bpm, setBpm] = useState<number>(124);
   const [range, setRange] = useState<TempoRangeKey>("10");
   const [extraBars, setExtraBars] = useState<number>(8);
   const [loopBeats, setLoopBeats] = useState<LoopBeats>(4);
   const [dba, setDba] = useState<number>(85);
 
-  const [checkedTempoMission, setCheckedTempoMission] = useState(false);
-  const [checkedLoopMission, setCheckedLoopMission] = useState(false);
 
   const tempoResult = useMemo(() => calcTempoRange(bpm, range), [bpm, range]);
   const loopResult = useMemo(() => calcLoopRepeats(extraBars, loopBeats), [extraBars, loopBeats]);
   const soundResult = useMemo(() => evaluateSoundExposure(dba), [dba]);
 
-  const tempoMissionDone = completed.includes("tempo-128-6") || checkedTempoMission;
-  const loopMissionDone = completed.includes("loop-8beat-16bar") || checkedLoopMission;
 
   const checkMissions = (
     nextTab: NumbersTab,
@@ -75,11 +71,9 @@ export function NumbersTool({ onMission, completed = [] }: GuideToolProps) {
     nextLoopBeats: LoopBeats,
   ) => {
     if (nextTab === "tempo" && nextBpm === 128 && nextRange === "6") {
-      setCheckedTempoMission(true);
       onMission?.("tempo-128-6");
     }
     if (nextTab === "loop" && nextExtraBars === 16 && nextLoopBeats === 8) {
-      setCheckedLoopMission(true);
       onMission?.("loop-8beat-16bar");
     }
   };
@@ -244,7 +238,7 @@ export function NumbersTool({ onMission, completed = [] }: GuideToolProps) {
 
             <div className="h-3 w-full bg-muted" aria-hidden="true">
               <div
-                className="h-full bg-highlight transition-[width] duration-[var(--duration-fast)] motion-reduce:transition-none"
+                className="h-full bg-foreground transition-[width] duration-[var(--duration-fast)] motion-reduce:transition-none"
                 style={{ width: `${Math.max(4, Math.round(soundResult.ratioOfEightHours * 100))}%` }}
               />
             </div>
@@ -264,16 +258,6 @@ export function NumbersTool({ onMission, completed = [] }: GuideToolProps) {
           </div>
         </div>
       )}
-
-      {/* 과제 진행 */}
-      <div className="flex flex-wrap gap-3 bg-row px-3 py-2 text-xs">
-        <span className={tempoMissionDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {tempoMissionDone ? "■" : "□"} 128 BPM ±6%의 폭 보기
-        </span>
-        <span className={loopMissionDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {loopMissionDone ? "■" : "□"} 8박 루프로 16마디 늘리기
-        </span>
-      </div>
     </div>
   );
 }

@@ -166,9 +166,9 @@ function scheduleSectionStep(
   }
 }
 
-export function RhythmTool({ onMission }: GuideToolProps) {
+export function RhythmTool({ onMission, initial }: GuideToolProps) {
   const bpmSliderId = useId();
-  const [screen, setScreen] = useState<RhythmScreen>("pattern");
+  const [screen, setScreen] = useState<RhythmScreen>(initial === "structure" ? "structure" : "pattern");
 
   // 화면 A 상태
   const [pattern, setPattern] = useState<DrumPattern>(createDefaultPattern);
@@ -234,7 +234,10 @@ export function RhythmTool({ onMission }: GuideToolProps) {
     lastVisualStepRef.current = -1;
   }, []);
 
+  // 소리를 준비하는 동안 멈췄거나 다시 시작했으면 앞 시작은 버린다.
+  const runRef = useRef(0);
   const stopAll = useCallback(() => {
+    runRef.current += 1;
     if (schedulerTimerRef.current !== null) {
       window.clearInterval(schedulerTimerRef.current);
       schedulerTimerRef.current = null;
@@ -289,7 +292,9 @@ export function RhythmTool({ onMission }: GuideToolProps) {
 
   const startPattern = useCallback(async () => {
     stopAll();
+    const run = runRef.current;
     const audio = await claimGuideAudio(stopRef.current);
+    if (run !== runRef.current) return;
     audioRef.current = audio;
     modePlayingRef.current = "pattern";
     setIsPatternPlaying(true);
@@ -423,7 +428,9 @@ export function RhythmTool({ onMission }: GuideToolProps) {
       setPhraseMissed(false);
       setCurrentPhraseBeat(0);
 
+      const run = runRef.current;
       const audio = await claimGuideAudio(stopRef.current);
+      if (run !== runRef.current) return;
       audioRef.current = audio;
       phraseUsingAudioClockRef.current = Boolean(audio);
       modePlayingRef.current = "structure";
@@ -559,6 +566,7 @@ export function RhythmTool({ onMission }: GuideToolProps) {
             variant="secondary"
             size="sm"
             aria-label="BPM 2 낮추기"
+            disabled={isPhrasePlaying}
             onClick={() => setBpm((value) => clampBpm(value - 2))}
           >
             -
@@ -572,6 +580,7 @@ export function RhythmTool({ onMission }: GuideToolProps) {
             value={bpm}
             onChange={(event) => setBpm(clampBpm(Number(event.target.value)))}
             aria-label="BPM 조절"
+            disabled={isPhrasePlaying}
             className="h-8 w-20 accent-foreground"
           />
           <Button
@@ -579,6 +588,7 @@ export function RhythmTool({ onMission }: GuideToolProps) {
             variant="secondary"
             size="sm"
             aria-label="BPM 2 높이기"
+            disabled={isPhrasePlaying}
             onClick={() => setBpm((value) => clampBpm(value + 2))}
           >
             +

@@ -412,6 +412,9 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 - 다이어그램 JSX는 export 원본(다른 사용자가 쓸 수 있는 문서)이라 실행 코드로 신뢰하지 않는다. esbuild로 문법 변환만 한 뒤 `node --permission -` child process에 stdin으로 넘겨 렌더한다. fs 읽기·쓰기·child_process·worker·addon이 막히고 env가 비어 있어 읽거나 내보낼 비밀값이 없다(Node permission model은 네트워크를 막지 않는다). 결과 SVG는 포탈 token 색으로 정리한 뒤 이미지로 넣는다.
 
 - 읽기 화면은 저장된 본문을 바꾸지 않고 `segmentGuideHtml`(`src/lib/guide-figures.ts`)로 나눠 그린다. 바로 이어지는 그림(설명이 "이름 · 설명"인 img + 같은 글의 문단)은 `GuideFigureViewer`의 기종 탭 하나가 되고, 번호 자리가 등록된 그림이면 같은 구역(다음 h2 전)의 첫 칸이 "번호"인 표까지 곁에 둔다. 번호 자리는 `src/lib/guide-figure-spots.ts`에 가이드 이미지 id별로 있다. 그림을 바꿔 올리면 id가 달라져 번호 버튼 없는 그림으로 보인다. 숨은 탭의 블록으로 이동하면(`#블록`) 그 탭이 열린다.
+- 레슨 보기·문서 보기는 같은 `splitGuideLesson`(`src/lib/guide-lesson.ts`) 결과를 그린다. h2마다 한 단계(첫 h2 앞 글은 첫 단계), `#tool-<id>` 링크 하나만 든 문단은 도구 자리, h3가 둘 이상인 글은 접는 글이다. 모르는 도구 id는 링크 글로 남긴다. 레슨 보기에서 보지 않는 단계도 `hidden`으로 DOM에 있어 질문 위치와 `#블록` 이동이 그대로 동작하고, 도구는 보이는 단계에서만 붙는다(떠나면 소리도 멈춘다).
+- 도구는 `src/components/guide/tools/<id>/`의 독립 client component이고 `tools/registry.ts`에서 필요할 때 내려받는다. 소리는 `tools/audio.ts`의 AudioContext 하나를 나눠 쓰며 한 번에 한 도구만 낸다. 재생을 준비하는 동안 멈췄거나 다시 시작한 요청은 버린다.
+- 보는 방식·해 본 과제·연습 체크는 `guide-progress:<profile id>` localStorage에만 둔다(`guide-progress.ts`).
 
 ### 학생별 가이드 열람 권한 (2026-11-13)
 

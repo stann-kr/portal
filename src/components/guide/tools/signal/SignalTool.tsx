@@ -166,7 +166,7 @@ function MeterBar({ label, level, active }: { label: string; level: number; acti
   );
 }
 
-export function SignalTool({ onMission, completed = [] }: GuideToolProps) {
+export function SignalTool({ onMission }: GuideToolProps) {
   const [mode, setMode] = useState<ToolMode>("flow");
   const [state, setState] = useState<SignalState>(DEFAULT_SIGNAL_STATE);
   const [selectedStage, setSelectedStage] = useState<SignalStageId>("cdj");
@@ -179,8 +179,6 @@ export function SignalTool({ onMission, completed = [] }: GuideToolProps) {
   const faultSolved = mode === "fault" && isFaultSolved(currentFault, state);
 
   const stageInfo = SIGNAL_STAGES.find((item) => item.id === selectedStage) ?? SIGNAL_STAGES[0];
-  const headphoneMissionDone = completed.includes("headphone-cue") || isHeadphoneOnlyCue(state);
-  const faultMissionDone = completed.includes("fix-two-faults") || solvedFaults.length >= 2;
 
   useEffect(() => {
     if (isHeadphoneOnlyCue(state)) {
@@ -555,16 +553,6 @@ export function SignalTool({ onMission, completed = [] }: GuideToolProps) {
             />
           </div>
         </div>
-      </div>
-
-      {/* 과제 진행 */}
-      <div className="flex flex-wrap gap-2 bg-row px-3 py-2 text-xs">
-        <span className={headphoneMissionDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {headphoneMissionDone ? "■" : "□"} 페이더를 내린 채 헤드폰으로만 듣기
-        </span>
-        <span className={faultMissionDone ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {faultMissionDone ? "■" : "□"} 고장 두 개 찾아 고치기 ({Math.min(2, solvedFaults.length)}/2)
-        </span>
       </div>
     </div>
   );
