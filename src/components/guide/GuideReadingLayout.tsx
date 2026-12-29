@@ -15,7 +15,7 @@ export function GuideQuestions({ showStudentNames, canAsk, onAsk, children }: {
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 pt-6">
+    <section aria-labelledby={headingId} className="flex max-w-[760px] flex-col gap-3 pt-6">
       <div className="band flex-wrap justify-between gap-2">
         <h2 id={headingId} className="text-ui font-semibold tracking-[0.02em] text-foreground">
           {showStudentNames ? "학생 질문" : "내 질문"}

@@ -10,6 +10,7 @@ import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
 import { CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
+import { GUIDE_FIGURES_SELECTOR, GUIDE_REVEAL_EVENT, GuideFigureViewer } from "@/components/guide/GuideFigureViewer";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
 import { QnaStatusLabel } from "@/components/qna/qna-display";
 import { QnaSlideForm, type QnaGuideAnchorInput } from "@/components/qna/QnaSlideForm";
@@ -17,6 +18,7 @@ import { SlidePanel } from "@/components/student-portal/SlidePanel";
 import { Button } from "@/components/ui/button";
 import type { QnaStatus } from "@/db/schema";
 import { guidePagePath, normalizeGuideQuote } from "@/lib/guide-content";
+import { segmentGuideHtml } from "@/lib/guide-figures";
 import { collectGuideQuoteSelection, type CollectedGuideQuote } from "@/lib/guide-note-quote-selection";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +100,8 @@ export function GuideReader({
     return { byBlock: grouped, moved: movedQuestions, pageLevel: pageQuestions };
   }, [blockIds, questions]);
 
+  const segments = useMemo(() => segmentGuideHtml(page.contentHtml), [page.contentHtml]);
+
   // 질문이 걸린 블록에 옅은 면을 칠하고, 블록 옆 표시의 세로 위치를 잰다.
   const measure = useCallback(() => {
     const container = containerRef.current;
@@ -112,7 +116,9 @@ export function GuideReader({
       const block = queryBlock(content, blockId);
       if (!block) continue;
       block.setAttribute("data-guide-has-question", "");
-      tops[blockId] = Math.max(0, block.getBoundingClientRect().top - containerTop);
+      // 그림은 화면에 고정되거나 숨은 탭에 있을 수 있어 묶음의 위치로 잰다.
+      const place = block.closest(GUIDE_FIGURES_SELECTOR) ?? block;
+      tops[blockId] = Math.max(0, place.getBoundingClientRect().top - containerTop);
     }
     setMarkerTops(tops);
   }, [byBlock]);
@@ -144,8 +150,10 @@ export function GuideReader({
       const block = queryBlock(content, blockId);
       if (!block) return;
       lastFocus.current = { html: page.contentHtml, hash: raw };
+      block.dispatchEvent(new Event(GUIDE_REVEAL_EVENT, { bubbles: true }));
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      block.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+      const figures = block.closest(GUIDE_FIGURES_SELECTOR);
+      (figures ?? block).scrollIntoView({ block: figures ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
       clearHighlight.current?.();
       block.setAttribute("data-guide-focus", "");
       const timer = window.setTimeout(() => block.removeAttribute("data-guide-focus"), 2400);
@@ -241,12 +249,16 @@ export function GuideReader({
           ref={contentRef}
           className="[&_[data-guide-focus]]:outline-2 [&_[data-guide-focus]]:outline-offset-4 [&_[data-guide-focus]]:outline-ring [&_[data-guide-has-question]]:rounded-sm [&_[data-guide-has-question]]:bg-accent"
         >
-          <RichTextContent html={page.contentHtml} />
+          {segments.map((segment, order) => (
+            <div key={order} className={cn(order > 0 && "mt-6", segment.kind === "html" && "max-w-[712px]")}>
+              {segment.kind === "html" ? <RichTextContent html={segment.html} /> : <GuideFigureViewer segment={segment} />}
+            </div>
+          ))}
         </div>
 
         {[...byBlock.entries()].map(([blockId, blockQuestions]) =>
           markerTops[blockId] === undefined ? null : (
-            <div key={blockId} className="absolute right-0 z-10" style={{ top: markerTops[blockId] }}>
+            <div key={blockId} className="absolute right-[max(0px,calc(100%-760px))] z-10" style={{ top: markerTops[blockId] }}>
               <button
                 type="button"
                 aria-expanded={openMarker === blockId}
@@ -330,7 +342,7 @@ export function GuideReader({
       </div>
 
       {notice ? (
-        <p role="status" className="bg-muted px-3.5 py-2.5 text-ui text-foreground">{notice}</p>
+        <p role="status" className="max-w-[760px] bg-muted px-3.5 py-2.5 text-ui text-foreground">{notice}</p>
       ) : null}
 
       <GuideQuestions
@@ -351,7 +363,7 @@ export function GuideReader({
       </GuideQuestions>
 
       {moved.length > 0 ? (
-        <section aria-labelledby={movedHeadingId} className="flex flex-col gap-3">
+        <section aria-labelledby={movedHeadingId} className="flex max-w-[760px] flex-col gap-3">
           <h2 id={movedHeadingId} className="text-base font-semibold text-foreground">위치가 바뀐 질문</h2>
           <p className="text-ui text-muted-foreground">가이드가 고쳐져 처음 질문한 문단이 지금 본문에 없습니다. 질문할 때 고른 글을 함께 보여 줍니다.</p>
           <QuestionList questions={moved} showStudentNames={showStudentNames} questionHref={questionHref} />

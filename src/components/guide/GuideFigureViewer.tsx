@@ -1,0 +1,224 @@
+"use client";
+
+/**
+ * 가이드 장비 그림 화면: 기종 탭 · 그림 · 누른 번호의 설명을 한자리에 둔다.
+ * 설명 표는 본문 그대로 곁에 두어(세로 그림은 오른쪽, 가로 그림은 아래) 질문 위치와 노트 인용이 그대로 동작한다.
+ * 그림은 표를 읽는 동안 화면에 남는다. 좁은 화면의 세로 그림만 고정하지 않고 바로 아래 설명 칸을 쓴다.
+ */
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { RichTextContent } from "@/components/editor/RichTextContent";
+import { ImageViewer } from "@/components/image-viewer/ImageViewer";
+import { Button } from "@/components/ui/button";
+import { guidePartKey, type GuideFigure, type GuidePart, type GuideSegment } from "@/lib/guide-figures";
+import { cn } from "@/lib/utils";
+
+/** 숨은 탭 안의 블록으로 이동할 때 GuideReader가 그 블록에서 보낸다. */
+export const GUIDE_REVEAL_EVENT = "portal:guide-reveal";
+export const GUIDE_FIGURES_SELECTOR = "[data-guide-figures]";
+
+function partOf(parts: readonly GuidePart[], number: string, table?: number): GuidePart | undefined {
+  return table === undefined
+    ? parts.find((part) => part.number === number)
+    : parts.find((part) => part.key === guidePartKey(table, number));
+}
+
+/** 이 그림에 있는 번호를 표 순서로. */
+function figureParts(figure: GuideFigure, parts: readonly GuidePart[]): GuidePart[] {
+  const keys = new Set(figure.spots?.spots.map(([number, , , , table]) => partOf(parts, number, table)?.key));
+  return parts.filter((part) => keys.has(part.key));
+}
+
+export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, { kind: "figures" }> }) {
+  const { figures, companionHtml, parts } = segment;
+  const id = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const companionRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [index, setIndex] = useState(0);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const figure = figures[index] ?? figures[0]!;
+  const here = figureParts(figure, parts);
+  const active = parts.find((part) => part.key === activeKey) ?? null;
+  const position = active ? here.findIndex((part) => part.key === active.key) : -1;
+  const portrait = figures.some((item) => item.spots && item.spots.height > item.spots.width);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const reveal = (event: Event) => {
+      const panel = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-figure-index]") : null;
+      if (panel) setIndex(Number(panel.dataset.figureIndex));
+    };
+    root.addEventListener(GUIDE_REVEAL_EVENT, reveal);
+    return () => root.removeEventListener(GUIDE_REVEAL_EVENT, reveal);
+  }, []);
+
+  /** 곁에 둔 번호 표의 줄과 설명을 순서로 짝짓는다(같은 HTML에서 읽었다). */
+  const rows = () => {
+    const tables = [...(companionRef.current?.querySelectorAll("table") ?? [])].filter(
+      (table) => table.querySelector("th, td")?.textContent?.trim() === "번호",
+    );
+    return tables.flatMap((table, order) =>
+      [...table.querySelectorAll("tr")].slice(1).map((row) => ({ row, key: guidePartKey(order, row.querySelector("td, th")?.textContent?.trim() ?? "") })));
+  };
+
+  useEffect(() => {
+    for (const { row, key } of rows()) row.toggleAttribute("data-part-active", key === activeKey);
+  }, [activeKey, companionHtml]);
+
+  const pickRow = (event: MouseEvent) => {
+    if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest("a, img")) return;
+    // 글을 골라 질문하거나 노트에 담는 중이면 번호를 바꾸지 않는다.
+    if (window.getSelection()?.isCollapsed === false) return;
+    const row = event.target.closest("tr");
+    const found = row ? rows().find((item) => item.row === row) : undefined;
+    if (found && parts.some((part) => part.key === found.key)) setActiveKey(found.key);
+  };
+
+  const moveTab = (event: KeyboardEvent, from: number) => {
+    const last = figures.length - 1;
+    const next = event.key === "ArrowRight" ? (from === last ? 0 : from + 1)
+      : event.key === "ArrowLeft" ? (from === 0 ? last : from - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (next === null) return;
+    event.preventDefault();
+    setIndex(next);
+    tabRefs.current[next]?.focus();
+  };
+
+  const step = (offset: number) => {
+    const next = position < 0 ? here[offset > 0 ? 0 : here.length - 1] : here[(position + offset + here.length) % here.length];
+    if (next) setActiveKey(next.key);
+  };
+
+  const tabbed = figures.length > 1;
+  return (
+    <div ref={rootRef} data-guide-figures="" className="@container min-w-0 scroll-mt-[var(--app-topbar-height)] md:scroll-mt-0">
+      <div className={cn("flex flex-col gap-4", portrait && companionHtml && "@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[680px]:items-start @min-[680px]:gap-6")}>
+        <div
+          className={cn(
+            "z-[5] flex min-w-0 flex-col gap-2 bg-background pb-2",
+            companionHtml && (portrait ? "@min-[680px]:[@media(min-height:640px)]:sticky @min-[680px]:top-0 @min-[680px]:pt-3" : "[@media(min-height:640px)]:sticky top-[var(--app-topbar-height)] pt-2 md:top-0 md:pt-3"),
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            {tabbed ? (
+              <div role="tablist" aria-label="기종" className="flex min-w-0 gap-0.5 overflow-x-auto md:flex-wrap">
+                {figures.map((item, order) => (
+                  <button
+                    key={order}
+                    ref={(element) => { tabRefs.current[order] = element; }}
+                    id={`${id}-tab-${order}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={order === index}
+                    aria-controls={`${id}-panel-${order}`}
+                    tabIndex={order === index ? 0 : -1}
+                    onClick={() => setIndex(order)}
+                    onKeyDown={(event) => moveTab(event, order)}
+                    className={cn(
+                      "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-3 text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:min-h-8",
+                      order === index ? "bg-foreground font-medium text-background" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ) : <span />}
+            <Button type="button" variant="ghost" size="icon" aria-label={`이미지 크게 보기: ${figure.alt}`} onClick={() => setZoom(index)}>
+              <Maximize2 className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+            </Button>
+          </div>
+
+          {figures.map((item, order) => (
+            <div
+              key={order}
+              id={`${id}-panel-${order}`}
+              role={tabbed ? "tabpanel" : undefined}
+              aria-labelledby={tabbed ? `${id}-tab-${order}` : undefined}
+              data-figure-index={order}
+              hidden={order !== index}
+            >
+              <div
+                className={cn("relative mx-auto bg-white", !item.spots && "w-full")}
+                style={item.spots ? {
+                  aspectRatio: `${item.spots.width} / ${item.spots.height}`,
+                  width: companionHtml
+                    ? `min(100%, calc((100dvh - ${portrait ? "15rem" : "31rem"}) * ${(item.spots.width / item.spots.height).toFixed(4)}))`
+                    : "100%",
+                  minWidth: "min(100%, 18rem)",
+                } : undefined}
+              >
+                {/* 가이드 이미지는 권한을 확인하는 /api 경로라 next/image 최적화를 쓰지 않는다. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.src} alt={item.alt} loading="lazy" data-block-id={item.blockId ?? undefined} className="block h-auto w-full" />
+                {item.spots?.spots.map(([number, x, y, size, table], spot) => {
+                  const part = partOf(parts, number, table);
+                  if (!part) return null;
+                  const pressed = part.key === activeKey;
+                  return (
+                    <button
+                      key={spot}
+                      type="button"
+                      aria-pressed={pressed}
+                      aria-label={`${number}번 ${part.name}`}
+                      title={part.name}
+                      onClick={() => setActiveKey(pressed ? null : part.key)}
+                      className={cn(
+                        "absolute flex aspect-square min-w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black",
+                        pressed ? "ring-[3px] ring-black ring-offset-2 ring-offset-white" : "hover:ring-2 hover:ring-black/60",
+                      )}
+                      style={{ left: `${x}%`, top: `${y}%`, width: `${size}%` }}
+                    />
+                  );
+                })}
+              </div>
+              {item.caption ? (
+                <p data-block-id={item.captionBlockId ?? undefined} className="pt-1.5 text-xs text-muted-foreground">{item.caption}</p>
+              ) : null}
+            </div>
+          ))}
+
+          {parts.length > 0 ? (
+            <div data-guide-control="" className="flex min-h-24 items-start gap-2 bg-muted px-3.5 py-2.5">
+              <div aria-live="polite" className="min-w-0 flex-1">
+                {active ? (
+                  <>
+                    <p className="text-ui font-semibold text-foreground">{active.number} {active.name}</p>
+                    <p className="max-h-[30dvh] overflow-y-auto text-ui text-secondary-foreground">{active.text}</p>
+                    {position < 0 ? <p className="text-xs text-muted-foreground">{figure.label} 그림에는 없는 번호입니다.</p> : null}
+                  </>
+                ) : (
+                  <p className="text-ui text-muted-foreground">그림의 번호나 표의 줄을 누르면 설명이 여기에 나옵니다.</p>
+                )}
+              </div>
+              <div className="flex shrink-0">
+                <Button type="button" variant="ghost" size="icon" aria-label="이전 번호" onClick={() => step(-1)}>
+                  <ChevronLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="다음 번호" onClick={() => step(1)}>
+                  <ChevronRight className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {companionHtml ? (
+          // 표의 줄은 그림 번호를 고르는 지름길이다. 키보드는 그림의 번호 버튼과 이전·다음 버튼을 쓴다.
+          <div
+            ref={companionRef}
+            onClick={pickRow}
+            className="min-w-0 [&_:is(td,th):first-child]:min-w-0! [&_:is(td,th):first-child]:whitespace-nowrap [&_tr[data-part-active]]:bg-accent"
+          >
+            <RichTextContent html={companionHtml} className={cn(portrait && "@min-[680px]:text-body @min-[680px]:leading-6 @min-[680px]:[&_:is(td,th)]:px-2!")} />
+          </div>
+        ) : null}
+      </div>
+      <ImageViewer images={figures.map(({ src, alt }) => ({ src, alt }))} index={zoom} onIndexChange={setZoom} />
+    </div>
+  );
+}

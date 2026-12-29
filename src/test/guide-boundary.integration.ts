@@ -331,7 +331,7 @@ test("선택으로 열린 학생은 고른 페이지만 보고, 닫힌 페이지
   assert.equal(asked.success, true);
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-a", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-a", { setting: "SELECTED", open: [], close: [] }), { ok: true });
   activeSession = createSession("student-a", "student");
   assert.equal(await guideActions.isGuideClosedForViewer(), true, "선택인데 고른 페이지가 없으면 닫힘과 같다");
 
@@ -366,7 +366,7 @@ test("선택으로 열린 학생에게는 본문에서 열리지 않은 페이�
   await db.update(guidePages).set({ contentHtml: linked }).where(eq(guidePages.id, "guide-1"));
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-a", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-a", { setting: "SELECTED", open: [], close: [] }), { ok: true });
   assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-a", "guide-1", true), { ok: true });
   assert.equal((await guideActions.getGuidePage("guide-1"))?.contentHtml, linked, "관리자는 본문 그대로");
 
@@ -394,7 +394,7 @@ test("주소창에서 붙여 넣은 포탈 전체 주소의 닫힌 가이드 페
   await db.update(guidePages).set({ contentHtml: linked }).where(eq(guidePages.id, "guide-1"));
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-a", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-a", { setting: "SELECTED", open: [], close: [] }), { ok: true });
   assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-a", "guide-1", true), { ok: true });
 
   activeSession = createSession("student-a", "student");
@@ -412,7 +412,7 @@ test("본문 기준 상대 주소·겹친 슬래시로 쓴 닫힌 가이드 페�
   await db.update(guidePages).set({ contentHtml: linked }).where(eq(guidePages.id, "guide-1"));
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-a", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-a", { setting: "SELECTED", open: [], close: [] }), { ok: true });
   assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-a", "guide-1", true), { ok: true });
 
   activeSession = createSession("student-a", "student");
@@ -425,36 +425,38 @@ test("본문 기준 상대 주소·겹친 슬래시로 쓴 닫힌 가이드 페�
 test("가이드 열람 설정은 관리자만 학생에게 하고, 닫아도 고른 페이지는 남으며 페이지를 지우면 함께 정리된다", { concurrency: false }, async (context) => {
   const db = await setupDatabase(context, createSession("student-a", "student"));
   await assert.rejects(guideAccessActions.getStudentGuideAccess("student-a"), /Admin only/);
-  await assert.rejects(guideAccessActions.setStudentGuideAccessSetting("student-a", "ALL"), /Admin only/);
+  await assert.rejects(guideAccessActions.saveStudentGuideAccess("student-a", { setting: "ALL", open: [], close: [] }), /Admin only/);
   await assert.rejects(guideAccessActions.setStudentGuideAccessPage("student-new", "guide-1", true), /Admin only/);
   assert.equal((await db.select().from(guideAccessPages)).length, 0);
 
   activeSession = createSession("admin-1", "admin");
-  await assert.rejects(guideAccessActions.setStudentGuideAccessSetting("admin-1", "ALL"), /Student not found/);
-  await assert.rejects(guideAccessActions.setStudentGuideAccessSetting("no-such-student", "ALL"), /Student not found/);
+  await assert.rejects(guideAccessActions.saveStudentGuideAccess("admin-1", { setting: "ALL", open: [], close: [] }), /Student not found/);
+  await assert.rejects(guideAccessActions.saveStudentGuideAccess("no-such-student", { setting: "ALL", open: [], close: [] }), /Student not found/);
   assert.deepEqual(await guideAccessActions.getStudentGuideAccess("student-new"), {
     setting: "CLOSED",
     pageIds: [],
     pages: [{ id: "guide-1", title: "장비 소개" }, { id: "guide-2", title: "음원 관리" }],
   });
-  const badSetting = await guideAccessActions.setStudentGuideAccessSetting("student-new", "EVERYONE" as never);
+  const badSetting = await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "EVERYONE" as never, open: [], close: [] });
   assert.equal(badSetting.ok, false);
   const missingPage = await guideAccessActions.setStudentGuideAccessPage("student-new", "no-such-page", true);
   assert.equal(missingPage.ok, false);
+  const missingInBatch = await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "SELECTED", open: ["guide-1", "no-such-page"], close: [] });
+  assert.equal(missingInBatch.ok, false);
+  assert.equal((await db.select().from(guideAccessPages)).length, 0, "한 페이지라도 없으면 아무것도 저장하지 않는다");
   assert.equal((await db.select().from(guideAccess)).filter((row) => row.studentId === "student-new").length, 0);
 
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-new", "SELECTED"), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-new", "guide-2", true), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-new", "guide-1", true), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-new", "guide-1", false), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-new", "CLOSED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "SELECTED", open: ["guide-1", "guide-2"], close: [] }), { ok: true });
+  assert.deepEqual((await guideAccessActions.getStudentGuideAccess("student-new")).pageIds.sort(), ["guide-1", "guide-2"]);
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "SELECTED", open: ["guide-2"], close: ["guide-1"] }), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "CLOSED", open: [], close: [] }), { ok: true });
   const closed = await guideAccessActions.getStudentGuideAccess("student-new");
   assert.deepEqual([closed.setting, closed.pageIds], ["CLOSED", ["guide-2"]], "닫아도 고른 페이지는 남는다");
   activeSession = createSession("student-new", "student");
   assert.deepEqual(await guideActions.getGuidePages(), []);
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-new", "ALL"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "ALL", open: [], close: [] }), { ok: true });
   activeSession = createSession("student-new", "student");
   assert.deepEqual((await guideActions.getGuidePages()).map((page) => page.id), ["guide-1", "guide-2"]);
 
@@ -519,9 +521,9 @@ test("가이드 페이지의 열람 학생 목록은 관리자만 받고, 학생
   await assert.rejects(guideAccessActions.getGuidePageViewers("guide-1"), /Admin only/, "학생은 다른 학생의 열람 설정을 받지 못한다");
 
   activeSession = createSession("admin-1", "admin");
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-b", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-b", { setting: "SELECTED", open: [], close: [] }), { ok: true });
   assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-b", "guide-2", true), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-new", "SELECTED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-new", { setting: "SELECTED", open: [], close: [] }), { ok: true });
 
   assert.deepEqual(await guideAccessActions.getGuidePageViewers("guide-1"), {
     pageId: "guide-1",
@@ -535,7 +537,7 @@ test("가이드 페이지의 열람 학생 목록은 관리자만 받고, 학생
 
   // 패널의 체크는 학생 상세와 같은 쓰기(setStudentGuideAccessPage)를 쓴다. 닫힘 학생은 패널에서 바뀌지 않는다.
   assert.deepEqual(await guideAccessActions.setStudentGuideAccessPage("student-b", "guide-1", true), { ok: true });
-  assert.deepEqual(await guideAccessActions.setStudentGuideAccessSetting("student-a", "CLOSED"), { ok: true });
+  assert.deepEqual(await guideAccessActions.saveStudentGuideAccess("student-a", { setting: "CLOSED", open: [], close: [] }), { ok: true });
   const after = await guideAccessActions.getGuidePageViewers("guide-1");
   assert.deepEqual(after?.students.map((row) => [row.studentId, row.setting, row.canView, row.openCount]), [
     ["student-new", "SELECTED", false, 0],

@@ -1,17 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import { AccountStatusRow } from "@/components/admin/OneTimeSecret";
 import { ACCOUNT_BODY_CLASS } from "@/components/admin/StudentAccountLayout";
+import { Button } from "@/components/ui/button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
-import {
-  getStudentGuideAccess,
-  setStudentGuideAccessPage,
-  setStudentGuideAccessSetting,
-  type GuideAccessWriteResult,
-  type StudentGuideAccessView,
-} from "@/lib/actions/guideAccess";
+import { saveStudentGuideAccess, type StudentGuideAccessView } from "@/lib/actions/guideAccess";
 import type { GuideAccessSetting } from "@/lib/guide-access";
 import { cn } from "@/lib/utils";
 
@@ -30,86 +25,86 @@ export function describeGuideAccess(setting: GuideAccessSetting, pageCount: numb
   return "닫힘";
 }
 
+/** 저장된 값과 다른 페이지. 화면 순서와 같게 목차 순서로 준다. */
+function changedPages(saved: StudentGuideAccessView, openIds: ReadonlySet<string>) {
+  const before = new Set(saved.pageIds);
+  const ids = saved.pages.map((page) => page.id);
+  return {
+    open: ids.filter((id) => openIds.has(id) && !before.has(id)),
+    close: ids.filter((id) => !openIds.has(id) && before.has(id)),
+  };
+}
+
 /**
  * 학생 상세 · 개요의 "가이드" 구획(GuideAccess 보드): 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지.
- * 세 칸 중 하나를 고르거나 페이지를 체크하면 바로 저장한다. 저장은 누른 순서대로 하나씩 보내고,
- * 하나라도 실패하면 서버에 저장된 값으로 화면을 되돌린다.
+ * 여러 페이지를 고른 뒤 "저장"으로 한 번에 적용한다. 저장하기 전에는 학생에게 바뀌는 것이 없다.
+ * 저장하지 못하면 고른 값을 그대로 두고 이유를 알린다.
  */
 export function GuideAccessControl({ studentId, studentName, initial }: { studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
+  const [saved, setSaved] = useState(initial);
   const [setting, setSetting] = useState<GuideAccessSetting>(initial.setting);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(initial.pageIds));
-  const [pages, setPages] = useState(initial.pages);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
-  // 저장 중 받은 값은 앞선 클릭의 응답일 수 있다. 마지막 클릭의 결과와 실패 시 다시 읽은 값을 지킨다.
-  const [source, setSource] = useState(initial);
-  if (initial !== source) {
-    setSource(initial);
-    if (status !== "saving") {
-      setSetting(initial.setting);
-      setOpenIds(new Set(initial.pageIds));
-      setPages(initial.pages);
-      setStatus("idle");
-      setError(null);
-    }
-  }
-  const queueRef = useRef<Promise<void>>(Promise.resolve());
-  const pendingRef = useRef(0);
-  const failedRef = useRef<string | null>(null);
+  const changes = changedPages(saved, openIds);
+  const changeCount = changes.open.length + changes.close.length + (setting === saved.setting ? 0 : 1);
 
-  const enqueue = (write: () => Promise<GuideAccessWriteResult>) => {
-    pendingRef.current += 1;
+  // 서버 값이 새로 오면 바탕만 바꾸고, 아직 저장하지 않은 선택은 그 위에 다시 얹는다. 저장 중에는 끝난 뒤에 맞춘다.
+  const [source, setSource] = useState(initial);
+  if (initial !== source && status !== "saving") {
+    setSource(initial);
+    const next = new Set(initial.pageIds);
+    for (const id of changes.open) next.add(id);
+    for (const id of changes.close) next.delete(id);
+    if (setting === saved.setting) setSetting(initial.setting);
+    setSaved(initial);
+    setOpenIds(next);
+  }
+  const pages = saved.pages;
+
+  /** 고르는 순간 앞선 저장 결과 표시는 지운다. */
+  const edit = (change: () => void) => {
+    change();
+    setStatus("idle");
+    setError(null);
+  };
+
+  const togglePage = (pageId: string, open: boolean) =>
+    edit(() =>
+      setOpenIds((current) => {
+        const next = new Set(current);
+        if (open) next.add(pageId);
+        else next.delete(pageId);
+        return next;
+      }),
+    );
+
+  const revert = () =>
+    edit(() => {
+      setSetting(saved.setting);
+      setOpenIds(new Set(saved.pageIds));
+    });
+
+  const save = async () => {
     setStatus("saving");
     setError(null);
-    queueRef.current = queueRef.current.then(async () => {
-      try {
-        const result = await write();
-        if (!result.ok) failedRef.current = result.error;
-      } catch {
-        failedRef.current = SAVE_ERROR;
-      }
-      pendingRef.current -= 1;
-      if (pendingRef.current > 0) return;
-      const failure = failedRef.current;
-      if (!failure) {
-        setStatus("saved");
-        return;
-      }
-      // 실패한 저장이 섞였으면 화면이 서버와 달라졌을 수 있다. 저장된 값을 다시 읽어 맞춘다.
-      let saved: StudentGuideAccessView | null = null;
-      try {
-        saved = await getStudentGuideAccess(studentId);
-      } catch {
-        saved = null;
-      }
-      // 다시 읽는 사이 새 저장을 보냈으면 실패 사유를 남겨 두고, 그 저장이 끝날 때 다시 읽고 함께 알린다.
-      if (pendingRef.current > 0) return;
-      failedRef.current = null;
-      if (saved) {
-        setSetting(saved.setting);
-        setOpenIds(new Set(saved.pageIds));
-        setPages(saved.pages);
-      }
-      setError(saved ? failure : `${failure} 화면을 새로고침해 저장된 값을 확인해 주세요.`);
+    let failure: string | null = null;
+    try {
+      const result = await saveStudentGuideAccess(studentId, { setting, ...changes });
+      if (!result.ok) failure = result.error;
+    } catch {
+      failure = SAVE_ERROR;
+    }
+    if (failure) {
+      setError(failure);
       setStatus("idle");
-    });
+      return;
+    }
+    setSaved({ setting, pageIds: pages.filter((page) => openIds.has(page.id)).map((page) => page.id), pages });
+    setStatus("saved");
   };
 
-  const changeSetting = (next: GuideAccessSetting) => {
-    setSetting(next);
-    enqueue(() => setStudentGuideAccessSetting(studentId, next));
-  };
-
-  const togglePage = (pageId: string, open: boolean) => {
-    setOpenIds((current) => {
-      const next = new Set(current);
-      if (open) next.add(pageId);
-      else next.delete(pageId);
-      return next;
-    });
-    enqueue(() => setStudentGuideAccessPage(studentId, pageId, open));
-  };
-
+  const saving = status === "saving";
   const openCount = pages.filter((page) => openIds.has(page.id)).length;
   const hint =
     setting === "CLOSED"
@@ -125,12 +120,20 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
   return (
     <div className={cn(ACCOUNT_BODY_CLASS, "gap-2")}>
       <AccountStatusRow label="열람">{describeGuideAccess(setting, pages.length, openCount)}</AccountStatusRow>
-      {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고르면 바로 저장됩니다.</p> : null}
-      <ChoiceGroup label="가이드 열람" labelHidden options={SETTING_OPTIONS} value={setting} onChange={changeSetting} variant="segment" />
+      {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고른 뒤 저장하세요.</p> : null}
+      <ChoiceGroup label="가이드 열람" labelHidden options={SETTING_OPTIONS} value={setting} onChange={(next) => edit(() => setSetting(next))} disabled={saving} variant="segment" />
       {hint ? <p className="text-ui text-muted-foreground">{hint}</p> : null}
       {setting === "SELECTED" && pages.length > 0 ? (
-        <fieldset className="flex min-w-0 flex-col">
+        <fieldset disabled={saving} className="flex min-w-0 flex-col">
           <legend className="pb-1 text-xs text-muted-foreground">열어 줄 페이지</legend>
+          <div className="-mx-2 flex pb-1">
+            <Button type="button" variant="ghost" size="sm" disabled={openCount === pages.length} onClick={() => edit(() => setOpenIds(new Set(pages.map((page) => page.id))))}>
+              모두 선택
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={openCount === 0} onClick={() => edit(() => setOpenIds(new Set()))}>
+              모두 해제
+            </Button>
+          </div>
           {pages.map((page) => {
             const checked = openIds.has(page.id);
             return (
@@ -153,14 +156,30 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
           })}
         </fieldset>
       ) : null}
-      <p role="status" className="flex min-h-[18px] items-center gap-1.5 text-xs text-muted-foreground">
-        {status === "saved" ? (
+      <div className="flex min-h-11 flex-wrap items-center gap-2 md:min-h-8">
+        <p role="status" className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+          {saving ? (
+            "저장 중…"
+          ) : changeCount > 0 ? (
+            `바꾼 항목 ${changeCount}개 · 아직 저장하지 않음`
+          ) : status === "saved" ? (
+            <>
+              <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+              저장됨
+            </>
+          ) : null}
+        </p>
+        {changeCount > 0 ? (
           <>
-            <Check className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-            저장됨
+            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={revert}>
+              되돌리기
+            </Button>
+            <Button type="button" size="sm" pending={saving} onClick={() => void save()}>
+              저장
+            </Button>
           </>
-        ) : status === "saving" ? "저장 중…" : null}
-      </p>
+        ) : null}
+      </div>
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
     </div>
   );

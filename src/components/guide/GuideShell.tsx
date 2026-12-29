@@ -49,7 +49,7 @@ export function GuideColumns({ navigation, children, fallback }: { navigation: R
     <div className="@container/guide px-5 pb-8 pt-5 md:px-[clamp(20px,4.5vw,64px)] md:pb-20 md:pt-14">
       <div className="flex max-w-[1120px] flex-col gap-5 @min-[748px]/guide:flex-row @min-[748px]/guide:gap-12 md:mx-auto">
         {navigation}
-        <RouteContentSlot className="flex min-w-0 max-w-[760px] flex-1 flex-col" fallback={fallback}>
+        <RouteContentSlot className="flex min-w-0 max-w-[872px] flex-1 flex-col" fallback={fallback}>
           {children}
         </RouteContentSlot>
       </div>

@@ -46,6 +46,8 @@ export function collectGuideQuoteSelection(content: Element, range: Range): Coll
   let blockId: string | null = null;
   for (const line of content.querySelectorAll(LINE_SELECTOR)) {
     if (!range.intersectsNode(line)) continue;
+    // 그림 화면의 숨은 탭과 표에서 되풀이한 설명 칸은 본문이 아니다.
+    if (line.closest("[hidden], [data-guide-control]")) continue;
     // 표 칸 안의 문단은 행(tr)이 한 줄로 읽는다. 다른 줄 안에 든 줄(예: 코드 안의 p)은 바깥 줄이 읽는다.
     const outer = line.parentElement?.closest(LINE_SELECTOR);
     if (outer && content.contains(outer)) continue;

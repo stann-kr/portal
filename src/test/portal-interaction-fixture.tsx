@@ -66,10 +66,10 @@ export let InviteSignup: typeof import("@/components/auth/InviteSignup").InviteS
 export let confirmActionModule: typeof import("@/components/ui/confirm-action");
 export let CalendarFeedControl: typeof import("@/components/admin/CalendarFeedControl").CalendarFeedControl;
 type GuideAccessActions = typeof import("@/lib/actions/guideAccess");
-export const guideAccessDefaults: Pick<GuideAccessActions, "getStudentGuideAccess" | "getGuidePageViewers" | "setStudentGuideAccessSetting" | "setStudentGuideAccessPage"> = {
+export const guideAccessDefaults: Pick<GuideAccessActions, "getStudentGuideAccess" | "getGuidePageViewers" | "saveStudentGuideAccess" | "setStudentGuideAccessPage"> = {
   getStudentGuideAccess: async () => ({ setting: "CLOSED", pageIds: [], pages: [] }),
   getGuidePageViewers: async () => null,
-  setStudentGuideAccessSetting: async () => ({ ok: true }),
+  saveStudentGuideAccess: async () => ({ ok: true }),
   setStudentGuideAccessPage: async () => ({ ok: true }),
 };
 export let ExternalCalendarConnection: typeof import("@/components/student-portal/ExternalCalendarConnection").ExternalCalendarConnection;
@@ -221,7 +221,7 @@ mock.module("@/lib/actions/calendarFeed", { namedExports: {
 mock.module("@/lib/actions/guideAccess", { namedExports: {
   getStudentGuideAccess: (...args: Parameters<GuideAccessActions["getStudentGuideAccess"]>) => portalMocks.guideAccessActions.getStudentGuideAccess(...args),
   getGuidePageViewers: (...args: Parameters<GuideAccessActions["getGuidePageViewers"]>) => portalMocks.guideAccessActions.getGuidePageViewers(...args),
-  setStudentGuideAccessSetting: (...args: Parameters<GuideAccessActions["setStudentGuideAccessSetting"]>) => portalMocks.guideAccessActions.setStudentGuideAccessSetting(...args),
+  saveStudentGuideAccess: (...args: Parameters<GuideAccessActions["saveStudentGuideAccess"]>) => portalMocks.guideAccessActions.saveStudentGuideAccess(...args),
   setStudentGuideAccessPage: (...args: Parameters<GuideAccessActions["setStudentGuideAccessPage"]>) => portalMocks.guideAccessActions.setStudentGuideAccessPage(...args),
 } });
 mock.module("@/lib/actions/password", { namedExports: { changeOwnPassword: (...args: Parameters<typeof portalMocks.changePassword>) => portalMocks.changePassword(...args) } });
