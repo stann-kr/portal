@@ -9,6 +9,7 @@ import {
 } from "./panel-preferences";
 
 type PanelPreferencesContextValue = PanelPreferences & {
+  setBoardsFolded: (folded: boolean) => void;
   setNavRail: (collapsed: boolean) => void;
   toggleNavRail: () => void;
   setToolsFolded: (folded: boolean) => void;
@@ -29,6 +30,11 @@ export function PanelPreferencesProvider({
   children?: ReactNode;
 }) {
   const [navRail, setNavRailState] = useState(initial.navRail);
+  const [boardsFolded, setBoardsFoldedState] = useState(initial.boardsFolded ?? false);
+  const setBoardsFolded = useCallback((folded: boolean) => {
+    setBoardsFoldedState(folded);
+    writePanelPreference("boardsFolded", folded);
+  }, []);
   const [toolsFolded, setToolsFoldedState] = useState(initial.toolsFolded);
   // 사용자가 메뉴 접기를 고른 적이 없으면 화면 폭을 따라 접고 편다. 한 번 고르면 그 선택만 따른다.
   const [navRailChosen, setNavRailChosen] = useState(initial.navRailSaved ?? true);
@@ -72,12 +78,14 @@ export function PanelPreferencesProvider({
 
   const value = useMemo<PanelPreferencesContextValue>(() => ({
     navRail,
+    boardsFolded,
+    setBoardsFolded,
     toolsFolded,
     setNavRail,
     toggleNavRail,
     setToolsFolded,
     toggleToolsFolded,
-  }), [navRail, toolsFolded, setNavRail, toggleNavRail, setToolsFolded, toggleToolsFolded]);
+  }), [navRail, boardsFolded, setBoardsFolded, toolsFolded, setNavRail, toggleNavRail, setToolsFolded, toggleToolsFolded]);
 
   return (
     <PanelPreferencesContext.Provider value={value}>
@@ -95,5 +103,5 @@ export function useOptionalPanelPreferences(): PanelPreferencesContextValue | nu
 export function usePanelPreferences(): PanelPreferences {
   const context = useContext(PanelPreferencesContext);
   if (!context) return DEFAULT_PANEL_PREFERENCES;
-  return { navRail: context.navRail, toolsFolded: context.toolsFolded };
+  return { boardsFolded: context.boardsFolded, navRail: context.navRail, toolsFolded: context.toolsFolded };
 }

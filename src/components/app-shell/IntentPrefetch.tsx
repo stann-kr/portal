@@ -80,6 +80,8 @@ export function IntentPrefetch() {
     };
     const onWarm = (event: Event) => {
       for (const link of (event as CustomEvent<Iterable<Element>>).detail) {
+        // 게시판마다 목록 전체를 한꺼번에 받지 않고 실제로 가리킨 링크만 받는다.
+        if (link.hasAttribute("data-intent-only")) continue;
         const href = intentPrefetchHref(link, window.location);
         if (href) prefetch(href);
       }
