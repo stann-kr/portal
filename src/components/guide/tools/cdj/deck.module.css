@@ -3,11 +3,22 @@
 .models button { min-height: 44px; background: var(--plate-key); font-size: clamp(11px, 3.5cqw, 14px); font-weight: 600; }
 .models button[aria-pressed=true] { color: var(--color-background); background: var(--color-foreground); }
 .help {
-  position: sticky; top: var(--guide-top); z-index: 5; display: grid; align-content: center;
-  min-height: 52px; padding: 6px 10px; background: var(--color-row);
-  font-size: 14px; line-height: 19px; word-break: keep-all;
+  --lines: 4;
+  position: sticky; top: var(--guide-top, 0px); z-index: 5;
+  padding: 6px 10px; background: var(--color-row); color: var(--color-foreground);
+  font-size: 14px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere;
 }
-.help small { font-size: 12px; }
+.feedback {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  height: calc(var(--lines) * 1lh); overflow-y: auto;
+}
+.feedback > div { min-width: 0; max-height: 100%; }
+.feedback strong, .feedback [role=status] { font-weight: 600; }
+.explanation { height: 3lh; overflow-y: auto; padding-top: 3px; border-top: 1px solid var(--hw-line); }
+@container (min-width: 480px) {
+  .help { --lines: 3; }
+  .explanation { height: 2.3lh; }
+}
 .deck { position: relative; background: var(--hw-body); color: var(--hw-ink); font-weight: 600; line-height: 1.1; }
 .bezel { background: var(--hw-display); }
 .key {
@@ -29,12 +40,12 @@
 /* 켜 둔 기능은 포털의 고른 버튼과 같고, 불빛이 뜻을 가진 버튼(루프·큐·재생)만 색 테두리를 쓴다. */
 .key[aria-pressed="true"] { background: var(--color-foreground); color: var(--color-background); }
 .round, .big, .knob { border-radius: 999px; }
-.lit { box-shadow: inset 0 0 0 2px var(--lamp); }
+.lit { border: 2px solid var(--lamp); }
 .pad { color: var(--hw-sub); font-size: 14px; }
-.pad.lit { background: var(--lamp); color: var(--hw-display); box-shadow: none; }
-.soft { background: transparent; box-shadow: inset 0 0 0 1px var(--hw-line); }
+.pad.lit { background: var(--lamp); color: var(--hw-display); border: 0; }
+.soft { background: transparent; border: 1px solid var(--hw-line); }
 .big { font-size: 16px; }
-.big.lit, .blink { box-shadow: inset 0 0 0 3px var(--lamp); }
+.big.lit, .blink { border: 3px solid var(--lamp); }
 .icon { width: 20px; height: 20px; }
 .big .icon { width: 28px; height: 28px; }
 .tempo { color: var(--hw-ink); }
@@ -44,7 +55,7 @@
 .tracks span { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
   .blink { animation: lamp 1s steps(2, end) infinite; }
-  @keyframes lamp { 50% { box-shadow: inset 0 0 0 3px var(--hw-line); } }
+  @keyframes lamp { 50% { border-color: var(--hw-line); } }
 }
 .pair, .pads, .loops, .find, .primary, .transport, .left, .right { display: flex; gap: 5px; }
 .pair { position: relative; flex: 2; }
@@ -72,7 +83,6 @@
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); }
 }
 @container (min-width: 640px) {
-  .help { min-height: 40px; }
   .deck { --u: calc(100cqw / 1000); height: calc(1200 * var(--u)); }
   .transport, .left, .right, .loops, .primary, .find { display: contents; }
   .part {
@@ -81,15 +91,21 @@
   }
   .key { font-size: clamp(10px, 1.55cqw, 12px); }
   .key, .pair, .direction, .memory { min-width: 44px; min-height: 44px; }
+  .pair { min-width: 93px; }
+  .memory { min-width: 185px; }
   .big { font-size: 15px; }
-  .vertical { flex-direction: column; }
+  .direction:has(> :nth-child(2)) { min-width: 91px; }
+  .vertical {
+    flex-direction: column; min-height: 191px;
+    top: min(calc(var(--y) * var(--u)), calc((var(--y) + var(--h)) * var(--u) - 191px));
+  }
   .tracks { grid-template-columns: repeat(3, 1fr); }
 }
 .more { min-height: 44px; color: var(--hw-ink); border-top: 1px solid var(--hw-line); font-size: 13px; }
 .primary > .key { min-width: 75px; }
 .memory, .direction { display: flex; gap: 3px; }
 .memory .key, .direction .key { position: static; flex: 1; width: auto; height: auto; font-size: 10px; }
-.knob { background: transparent; box-shadow: inset 0 0 0 1px var(--hw-line); font-size: 10px; }
+.knob { background: transparent; border: 1px solid var(--hw-line); font-size: 10px; }
 @container (width < 640px) {
   .extra { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .extra[data-open=false] { display: none; }
@@ -102,5 +118,19 @@
   .extra { display: contents; }
   .primary > .key { min-width: 0; }
 }
-.deck button, .deck input { scroll-margin-top: calc(var(--guide-top) + 68px); }
+/* 한 곳만 강조한다. 조그와 페이더는 조작 면 바깥의 테두리를 쓴다. */
+.container .deck [data-guide=true] {
+  animation: none;
+  background: var(--hw-display-loop); color: var(--hw-display);
+  outline: 2px solid var(--hw-display); outline-offset: -4px;
+  border-color: var(--hw-display-loop);
+}
+.container .deck .jog[data-guide=true] { border-radius: 50%; outline: 3px solid var(--hw-display-loop); outline-offset: 0; }
+.container .deck .tempo[data-guide=true] { background: var(--hw-key-hi); color: var(--hw-ink); outline-color: var(--hw-loop); outline-offset: 0; }
+.container .deck [data-guide=true]:has(> canvas) { background: var(--hw-display-key); outline-color: var(--hw-display-loop); outline-offset: -2px; }
+.container .deck [data-guide=true]:focus-visible, .container .deck [data-guide=true]:focus-within:not(button) {
+  outline: 3px solid var(--color-ring); outline-offset: 1px;
+}
+.deck button, .deck input { scroll-margin-top: calc(var(--guide-top, 0px) + 96px); }
+.help[data-explain=true] + .deck :is(button, input) { scroll-margin-top: calc(var(--guide-top, 0px) + 156px); }
 .deck .exit { font-size: 9px; }

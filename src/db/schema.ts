@@ -3,6 +3,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -2728,3 +2729,24 @@ export const diggingNames = sqliteTable(
     check("digging_names_dug_on_check", sql`length(${table.dugOn}) = 10`),
   ],
 );
+
+// 가이드 연습(0057). 오프라인에서 끝낸 순서도 보존하도록 시각은 밀리초로 남긴다.
+export const guidePracticeResults = sqliteTable("guide_practice_results", {
+  id: text("id").primaryKey(),
+  profileId: text("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  toolId: text("tool_id").notNull(),
+  level: text("level").notNull(),
+  passed: integer("passed", { mode: "boolean" }).notNull(),
+  seconds: real("seconds").notNull(),
+  detail: text("detail", { mode: "json" }).$type<Record<string, number>>().notNull(),
+  finishedAt: integer("finished_at").notNull(),
+}, (table) => [
+  index("guide_practice_recent_idx").on(table.profileId, table.toolId, table.level, table.finishedAt),
+]);
+
+export const guidePracticeMissions = sqliteTable("guide_practice_missions", {
+  profileId: text("profile_id").notNull().references(() => profiles.id, { onDelete: "cascade" }),
+  toolId: text("tool_id").notNull(),
+  missionId: text("mission_id").notNull(),
+  doneAt: integer("done_at").notNull(),
+}, (table) => [primaryKey({ columns: [table.profileId, table.toolId, table.missionId] })]);

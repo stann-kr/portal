@@ -55,6 +55,11 @@ function readTool(node: Node, toolIds: ReadonlySet<string>): Extract<GuideLesson
     : null;
 }
 
+/** 목차도 본문과 같은 최상위 문단만 실습으로 센다. */
+export function hasGuideTool(contentHtml: string, toolIds: ReadonlySet<string>): boolean {
+  return topNodes(contentHtml).some((node) => readTool(node, toolIds) !== null);
+}
+
 function foldHtml(segmentHtml: string): Extract<GuideLessonPart, { kind: "html" }> {
   const nodes = topNodes(segmentHtml);
   const starts = nodes.flatMap((node, index) => (tagOf(node) === "h3" ? [index] : []));

@@ -1,24 +1,29 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Hand } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { missionExplanation } from "@/lib/guide-lesson";
 import { GUIDE_REVEAL_EVENT } from "./GuideFigureViewer";
 import { GUIDE_TOOLS } from "./tools/registry";
-import type { GuideTool } from "./tools/types";
+import type { PracticeEntry } from "@/lib/guide-practice";
+import type { GuideTool, PracticeResult } from "./tools/types";
 
 /** 본문의 도구 자리. 레슨 보기는 바로 펼치고, 문서 보기는 누르면 그 자리에서 펼친다. */
-export function GuideToolHost({ toolId, label, blockId, expanded, completed, onMission, headings }: {
+export function GuideToolHost({ toolId, label, blockId, expanded, completed, onMission, headings, actorId, results, onResult }: {
+  actorId?: string;
+  results: readonly PracticeEntry[];
+  onResult: (toolId: string, result: PracticeResult) => boolean;
   toolId: string;
   headings: readonly string[];
   label: string;
   blockId: string | null;
   expanded: boolean;
   completed: readonly string[];
-  onMission: (toolId: string, missionId: string) => void;
+  /** 연습 기록을 Stann도 본다고 알릴 차례면 참. */
+  onMission: (toolId: string, missionId: string) => boolean;
 }) {
   const [opened, setOpened] = useState(false);
   const [tool, setTool] = useState<GuideTool | null>(null);
@@ -35,6 +40,16 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
     return () => { current = false; };
   }, [open, tool, failed, toolId]);
 
+  const history = useMemo(() => results.filter((row) => row.toolId === toolId), [results, toolId]);
+  const [showSharing, setShowSharing] = useState(false);
+  useEffect(() => {
+    if (!showSharing) return;
+    const timeout = window.setTimeout(() => setShowSharing(false), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [showSharing]);
+  const finish = useCallback((result: PracticeResult) => {
+    if (onResult(toolId, result)) setShowSharing(true);
+  }, [onResult, toolId]);
   const [notice, setNotice] = useState("");
   const [returnPoint, setReturnPoint] = useState<{ slot: HTMLElement; source: HTMLElement } | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -43,7 +58,7 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
   const report = useCallback((missionId: string) => {
     const mission = tool?.missions.find((item) => item.id === missionId);
     if (!mission || completed.includes(missionId)) return;
-    onMission(toolId, missionId);
+    if (onMission(toolId, missionId)) setShowSharing(true);
     setNotice(`해 봄 · ${mission.text}`);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setNotice(""), 2400);
@@ -95,7 +110,7 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
       </div>
       {tool ? (
         <>
-          {tool.missions.length > 0 ? <ul aria-label="과제" className="flex flex-wrap gap-x-5 gap-y-1.5">
+          {!tool.ownsMissionList && tool.missions.length > 0 ? <ul aria-label="과제" className="flex flex-wrap gap-x-5 gap-y-1.5">
             {tool.missions.map((mission) => {
               const done = completed.includes(mission.id);
               const title = missionExplanation(mission.id, headings);
@@ -115,8 +130,21 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
               );
             })}
           </ul> : null}
-          <tool.Component onMission={report} completed={completed} initial={tool.initial} />
+          <tool.Component
+            onMission={report}
+            completed={completed}
+            initial={tool.initial}
+            storageKey={actorId ? `guide-tool:${actorId}:${toolId}` : undefined}
+            onResult={finish}
+            results={history}
+            explainable={tool.missions.filter(({ id }) => missionExplanation(id, headings)).map(({ id }) => id)}
+            onExplain={(id, source) => {
+              const title = missionExplanation(id, headings);
+              if (title) showExplanation(title, source);
+            }}
+          />
           <div role="status" aria-live="polite" className="pointer-events-none sticky bottom-2 z-10 -mt-3 text-ui">
+            {showSharing && <span className="block bg-foreground px-3 py-2 text-background">연습 기록은 Stann도 봅니다.</span>}
             {notice && <span className="block bg-foreground px-3 py-2 text-background">{notice}</span>}
           </div>
           {returnPoint && createPortal(

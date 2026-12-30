@@ -1,179 +1,294 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { KEY_CLASS } from "@/components/ui/plate";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import type { GuideToolProps } from "../types";
-import { Jog, Tempo } from "../cdj/Jog";
-import { TrackPlayer, type PlayerState } from "../cdj/track-player";
-import { useTransport } from "../cdj/useTransport";
-import { drawStrip, loadWave } from "../cdj/wave";
-import { advance, close, grooveOf, inGroove, nextPair, PAIRS, phase, push, start, type Match, type Pair } from "./match";
+import { tempoStep } from "../cdj/deck";
+import { Jog } from "../cdj/Jog";
+import { Key } from "../cdj/Key";
+import { gapPct, HOLD, levels, LIMIT, nextPair, PAIRS, press, push, start, type Level, type Pair } from "./match";
+import { begin, best, firstLevel, launchText, outcome, passed, QUESTIONS, tick, type Round } from "./practice";
+import { goals, History, Meter, Summary, type Paint } from "./Display";
+import { useDecks } from "./useDecks";
 import hardware from "../hardware.module.css";
 import style from "./match.module.css";
 
-const choices = [
-  { value: "A", label: "A만" }, { value: "B", label: "B만" }, { value: "both", label: "함께 듣기" },
+const steps = [
+  { value: "phase", label: "박" }, { value: "tempo", label: "템포" },
+  { value: "both", label: "박 + 템포" }, { value: "ear", label: "귀로만" },
 ] as const;
+const listening = [
+  { value: "both", label: "함께 듣기" }, { value: "split", label: "헤드폰: B는 오른쪽" },
+] as const;
+const STEP = tempoStep(6);
 
-type Decks = readonly [TrackPlayer, TrackPlayer];
-
-export function Beatmatch({ onMission }: GuideToolProps) {
+export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps) {
+  const [selected, select] = useState<Level | null>(null);
+  const level = selected ?? firstLevel(results);
+  const history = results.filter(r => r.level === level);
+  const next = levels[levels.findIndex(item => item.id === level) + 1];
   const [pair, setPair] = useState<Pair>(PAIRS[0]!);
-  const state = useRef<Match | null>(null);
-  const decks = useRef<Decks | null>(null);
-  const waves = useRef<(Uint8Array | null)[]>([null, null]);
+  const [balance, setBalance] = useState(0.5);
+  const [split, setSplit] = useState(false);
+  const [hint, setHint] = useState(false);
+  const explained = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const indicator = useRef<SVGGElement>(null);
-  const meter = useRef<HTMLDivElement>(null);
-  const [loads, setLoads] = useState<readonly [PlayerState, PlayerState]>(["loading", "loading"]);
-  const [seen, setSeen] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [show, setShow] = useState(true);
-  const [listen, setListen] = useState<typeof choices[number]["value"]>("both");
-  const [tempo, setTempo] = useState(0);
-  const [tip, setTip] = useState("A는 나가는 곡입니다. B의 클랩이나 하이햇을 따라 두 킥의 간격을 들어 보세요.");
-  const [a, b] = [GUIDE_TRACKS[pair[0]]!, GUIDE_TRACKS[pair[1]]!];
+  const paint = useRef<Paint | null>(null);
+  const hands = useRef({ jog: false, turned: false, tempo: false, angle: 0 });
+  const round = useRef<Round | null>(null);
+  // 프레임마다 바뀌는 박은 파형에만 그린다. 조작이 달라질 때만 React에 알려 준다.
+  const [view, render] = useState<Round | null>(null);
+  const [finished, setFinished] = useState<{ round: Round; record: boolean } | null>(null);
+  const [pulses, setPulses] = useState("");
+  const quiz = level === "tempo";
+  const blind = level === "ear" && !view?.revealed;
+  const match = view?.match ?? start(pair, level);
+  const playing = match.mode === "play";
+  const preview = match.mode === "preview";
 
-  function paint() {
-    if (!meter.current) return;
-    const s = state.current;
-    const canvases = meter.current.querySelectorAll("canvas");
-    canvases.forEach((canvas, i) => drawStrip(canvas, waves.current[i] ?? null, s ? (i ? s.b : s.a) : 0,
-      (beat) => inGroove(pair[i]!, beat), i ? "top" : "bottom"));
-    const output = meter.current.querySelector("output");
-    if (!output) return;
-    const text = !s ? "시작해서 비교하세요."
-      : `${close(s) ? "두 박이 붙었습니다." : phase(s) > 0 ? "B가 앞섭니다." : "B가 뒤처집니다."}  ${Math.min(20, Math.floor(s.held))} / 20초`;
-    if (output.textContent !== text) output.textContent = text;
+  useEffect(() => {
+    if (!hint) return;
+    const timer = window.setTimeout(() => setHint(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, [hint]);
+
+  function award(r: Round, id: string) {
+    if (r.missions.has(id) || r.level === "tempo" || r.revealed) return;
+    r.missions.add(id);
+    // 과제 알림도 귀로만 맞추는 동안에는 힌트가 된다.
+    if (r.level !== "ear") onMission?.(id);
   }
-  const latestPaint = useRef(paint);
-  useEffect(() => { latestPaint.current = paint; });
 
-  useEffect(() => {
-    const own: Decks = [
-      new TrackPlayer((next) => setLoads(([, other]) => [next, other]), 0.7),
-      new TrackPlayer((next) => setLoads(([other]) => [other, next]), 0.7),
-    ];
-    decks.current = own;
-    // 화면에 처음 보일 때 곡을 받기 시작한다(숨은 단계에서는 받지 않는다).
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      setSeen(true);
-    });
-    if (root.current) observer.observe(root.current);
-    return () => { observer.disconnect(); own.forEach((deck) => deck.dispose()); };
-  }, []);
-  useEffect(() => {
-    if (!seen) return;
-    pair.forEach((track, i) => decks.current?.[i]?.load(track, grooveOf(track)));
-  }, [seen, pair]);
-  useEffect(() => {
-    let live = true;
-    waves.current = [null, null];
-    pair.forEach((track, i) => loadWave(GUIDE_TRACKS[track]!).then((wave) => {
-      if (!live) return;
-      waves.current[i] = wave;
-      latestPaint.current();
-    }, () => undefined));
-    return () => { live = false; };
-  }, [pair]);
-  // 멈추거나 곡을 바꾸면 화면도 처음 상태로 돌아간다.
-  useEffect(() => { latestPaint.current(); }, [show, running]);
+  function clear() {
+    round.current = null;
+    hands.current = { jog: false, turned: false, tempo: false, angle: 0 };
+    indicator.current?.removeAttribute("transform");
+    render(null);
+    setFinished(null);
+    setPulses("");
+    setHint(false);
+  }
 
-  const { wake, prime, silent } = useTransport({
-    frame(seconds, audio) {
-      if (!state.current || !decks.current) return false;
-      const prev = state.current;
-      // 두 곡이 모두 준비되면 함께 출발한다. 받지 못한 곡이 있으면 화면만 움직인다.
-      const waiting = decks.current.some((deck) => deck.state === "loading");
-      const s = state.current = advance(prev, waiting ? 0 : seconds);
-      if (audio) decks.current.forEach((deck, i) => {
-        const track = pair[i]!;
-        deck.sync(audio, {
-          on: !waiting && listen !== (i ? "A" : "B"), follow: false, loop: grooveOf(track), beat: inGroove(track, i ? s.b : s.a),
-          rate: i ? (1 + s.tempo / 100) * (1 + s.bend) : 1,
-        });
-      });
-      if (!prev.aligned && s.aligned) onMission?.("align");
-      if (prev.held < 20 && s.held >= 20) onMission?.("hold");
-      if (!prev.recovered && s.recovered) onMission?.("recover");
-      paint();
-      return true;
-    },
-    silence() { decks.current?.forEach((deck) => deck.stop()); },
-    interrupt() { state.current = null; setRunning(false); },
-  });
-  function toggle() {
-    if (running) {
-      state.current = null;
-      setRunning(false);
-      setTip("다시 시작하면 B의 출발 위치가 바뀝니다. 곡 바꾸기를 누르면 템포부터 새로 맞춥니다.");
-      return;
+  function finish(r: Round) {
+    if (round.current !== r) return;
+    engine.silence();
+    clear();
+    const { result, recordable } = outcome(r);
+    const record = Boolean(onResult && recordable && best([...history, result]) === result);
+    setFinished({ round: r, record });
+    if (!recordable) return;
+    if (r.level === "ear") {
+      if (result.passed) r.missions.add("ear-pass");
+      r.missions.forEach(id => onMission?.(id));
     }
-    if (loads.includes("failed")) pair.forEach((track, i) => decks.current?.[i]?.load(track, grooveOf(track)));
-    state.current = { ...start(pair, Math.random()), tempo };
-    setRunning(true);
-    setTip("B가 늦으면 바깥쪽을 시계 방향으로, 앞서면 반대로 돌립니다.");
-    wake();
+    onResult?.(result);
   }
-  function change() {
-    state.current = null;
-    setRunning(false);
-    setTempo(0);
-    setPair(nextPair(pair, Math.random()));
-    setTip("새 곡입니다. 시작하고 B가 빠른지 느린지부터 들어 보세요.");
+
+  const engine = useDecks(root, pair, round, balance, split, {
+    interrupt() { if (round.current && !round.current.feedback) clear(); },
+    update(r, seconds, delay) {
+      if (!r.ready) {
+        r.ready = true;
+        render({ ...r });
+      }
+      tick(r, seconds, hands.current.jog || hands.current.tempo);
+      const s = r.match;
+      if (r.level === "tempo") {
+        if (engine.silent || engine.failed) {
+          const counts = [s.a, s.b].map(beat => Math.floor(beat) % 4 + 1);
+          setPulses(`A · ${counts[0]}　 B · ${counts[1]}`);
+        }
+        return;
+      }
+      if (s.aligned) award(r, "align");
+      if (s.recovered) award(r, "recover");
+      if (s.held >= HOLD.both) award(r, "hold");
+      if (passed(r)) finish(r);
+      else paint.current?.(s, delay);
+    },
+  });
+
+  function choose(to: Level, tracks = pair) {
+    if (to === level && tracks === pair) return;
+    engine.silence();
+    clear();
+    select(to);
+    setPair(tracks);
   }
-  const angle = useRef(0);
+  function run(r: Round) {
+    round.current = r;
+    select(r.level);
+    setPair(r.pair);
+    setFinished(null);
+    setPulses("");
+    render({ ...r });
+    engine.play(r.pair);
+  }
+  function answer(faster: boolean) {
+    const r = round.current;
+    if (!r?.ready || r.feedback) return;
+    engine.beforePress(r);
+    engine.silence();
+    const gap = gapPct(r.match);
+    const right = faster === (gap > 0);
+    r.answered++;
+    if (right) r.correct++;
+    r.feedback = `${right ? "맞았습니다." : "틀렸습니다."} B가 ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? "빠릅니다." : "느립니다."}`;
+    if (r.answered === QUESTIONS) finish(r);
+    else render({ ...r });
+  }
+  function stop() {
+    const r = round.current;
+    if (!r) return;
+    if (r.ready && !r.feedback) engine.beforePress(r);
+    finish(r);
+  }
+  function nextQuestion() {
+    const r = round.current;
+    if (!r?.feedback) return;
+    const { pair, gap } = r.questions[r.answered];
+    run({ ...r, ready: false, cut: true, feedback: "", pair, match: start(pair, "tempo", gap) });
+  }
+
+  function key(action: "play" | "cue" | "release") {
+    const r = round.current;
+    if (!r?.ready || r.level === "tempo") return;
+    const delay = engine.beforePress(r);
+    if (round.current !== r) return;
+    const prev = r.match;
+    const s = r.match = press(prev, action, delay);
+    engine.sync(r);
+    if (s.mode === "play" && prev.mode !== "play") {
+      r.firstOffset ??= s.offset;
+      if (Math.abs(s.offset) <= LIMIT.launchPct + 1e-8) award(r, "launch");
+    }
+    render({ ...r });
+  }
+  useEffect(() => {
+    function play(e: KeyboardEvent) {
+      if (round.current?.match.mode === "preview" && e.code === "KeyP" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        key("play");
+      }
+    }
+    window.addEventListener("keydown", play);
+    return () => window.removeEventListener("keydown", play);
+  });
   function nudge(turns: number) {
-    if (!state.current) { setTip("시작하기를 누르고 B의 박을 움직여 보세요."); return; }
-    state.current = push(state.current, turns);
-    angle.current += 360 * turns;
-    indicator.current?.setAttribute("transform", `rotate(${angle.current} 120 120)`);
-    setTip("다시 앞서면 TEMPO를 위로, 계속 늦으면 아래로 조금 옮깁니다.");
+    const r = round.current;
+    if (r?.match.mode !== "play") return;
+    const h = hands.current;
+    if (!h.jog || !h.turned) r.nudges++;
+    h.turned = true;
+    r.match = push(r.match, turns);
+    h.angle += 360 * turns;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      indicator.current?.setAttribute("transform", `rotate(${h.angle} 120 120)`);
   }
-  const now = b.bpm * (1 + tempo / 100);
-  const status = loads.includes("failed") ? "곡을 불러오지 못했습니다. 멈췄다가 시작하면 다시 받습니다."
-    : silent ? "소리를 쓸 수 없습니다. 화면으로 박을 확인하세요."
-      : running && loads.includes("loading") ? "두 곡을 불러오는 중입니다. 다 받으면 바로 시작합니다." : tip;
-  return <div className={`${style.panel} ${hardware.hardware} bg-panel`} ref={root} onPointerUp={prime} onKeyUp={prime}>
-    <div className={style.actions}>
-      <button type="button" className="bg-primary text-primary-foreground" onClick={toggle}>{running ? "멈추기" : "시작하기"}</button>
-      <ChoiceGroup variant="segment" label="들을 곡" labelHidden options={choices} value={listen} onChange={setListen} />
+  function changeTempo(value: number) {
+    const r = round.current;
+    if (!r?.ready || r.level === "phase") return;
+    r.match = { ...r.match, tempo: Math.max(-6, Math.min(6, Number(value.toFixed(2)))), held: 0 };
+    render({ ...r });
+  }
+  function reveal() {
+    const r = round.current;
+    if (!r) return;
+    r.revealed = true;
+    render({ ...r });
+  }
+
+  const help = !view ? goals[level] : !view.ready ? "곡을 준비하고 있습니다."
+    : quiz ? view.feedback || `${view.answered + 1} / ${QUESTIONS}문제 · B가 더 빠른가요, 느린가요?`
+      : preview ? "누른 채 PLAY로 끌거나 P를 눌러 이어 가세요."
+        : !playing ? "A의 킥에 맞춰 PLAY를 누르세요. CUE를 누르는 동안 B가 들립니다."
+          : blind ? "두 킥이 붙으면 손을 떼고 들어 보세요." : launchText(match.offset);
+  const audioIssue = engine.failed || engine.silent;
+  const switchPair = () => choose(level, nextPair(pair, Math.random()));
+  return <div className={`${style.panel} ${hardware.hardware} bg-panel`} ref={root} onPointerUp={engine.prime} onKeyUp={engine.prime}>
+    <ChoiceGroup label="연습 단계" labelHidden variant="segment" options={steps} value={level} onChange={choose} />
+    <div className={style.row}>
+      <b>{levels.find(item => item.id === level)?.title}</b>
+      {view ? <Button type="button" variant="secondary" onClick={stop}>그만하기</Button>
+        : !finished && <Button type="button" onClick={() => run(begin(level, pair))}>시작하기</Button>}
     </div>
-    <div className={style.tracks}>
-      <dl>
-        <div><dt>A · 나가는 곡</dt><dd>{a.title}</dd></div>
-        <div><dt>B · 맞출 곡</dt><dd>{b.title}</dd></div>
-      </dl>
-      <Button type="button" variant="secondary" onClick={change}><Shuffle className="size-3.5" strokeWidth={1.6} aria-hidden="true" />곡 바꾸기</Button>
-    </div>
-    <div className={style.display}>
-      <p role="status">{status}</p>
-      <button type="button" className={KEY_CLASS} aria-expanded={show} onClick={() => setShow(!show)}>
-        {show ? "화면 가리기" : "화면으로 확인"}
-      </button>
-    </div>
-    {show && <div className={style.meter} ref={meter}>
-      <canvas role="img" aria-label="A 파형" />
-      <canvas role="img" aria-label="B 파형" />
-      <div><span>A {a.bpm.toFixed(2)} · B {now.toFixed(2)} BPM · {Math.abs(now - a.bpm) < 0.02 ? "같은 템포" : now > a.bpm ? "B가 빠름" : "B가 느림"}</span>
-        <output /></div>
-    </div>}
-    <div className={style.controls}>
-      <Jog label="B 조그 바깥쪽" mode="B" indicator={indicator} turn={nudge} />
-      <div>
-        <Tempo value={tempo} change={value => {
-          setTempo(value);
-          if (state.current) state.current = { ...state.current, tempo: value, held: 0 };
-          setTip("조그로 박을 붙이고 손을 뗍니다. 간격이 다시 벌어지는지 들어 보세요.");
-        }} />
-        <b>{tempo >= 0 ? "+" : ""}{tempo.toFixed(2)}%</b>
+    {finished ? <>
+      <Summary {...finished} />
+      <div className={style.buttons}>
+        <Button type="button" onClick={() => run(begin(level, pair))}>다시 하기</Button>
+        <Button type="button" variant="secondary" onClick={switchPair}>곡 바꾸기</Button>
+        {next && <Button type="button" variant="secondary" onClick={() => choose(next.id)}>다음 단계</Button>}
       </div>
-    </div>
+    </> : <>
+      {!quiz && <div className={style.row}>
+        <div className={style.tracks}>
+          <span>A · {GUIDE_TRACKS[pair[0]].title}</span>
+          <span>B · {GUIDE_TRACKS[pair[1]].title}</span>
+        </div>
+        {!view && <Button type="button" variant="secondary" onClick={switchPair}>곡 바꾸기</Button>}
+      </div>}
+      <div className={style.row}>
+        <p role="status">{help}</p>
+        {view && blind && <Button type="button" variant="secondary" onClick={reveal}>화면으로 확인</Button>}
+      </div>
+      {view?.revealed && <p role="status">화면을 확인해 이번 판은 기록하지 않습니다.</p>}
+      {audioIssue && view?.ready && <p role="status">
+        {engine.failed ? "곡을 받지 못했습니다." : "소리를 쓸 수 없습니다."} {blind ? "화면으로 확인해 보세요." : "화면으로 연습하세요."}
+      </p>}
+      {quiz ? view && <>
+        {audioIssue && !view.feedback && <b className={style.pulses}>{pulses}</b>}
+        <div className={style.buttons}>
+          {view.feedback ? <Button type="button" onClick={nextQuestion}>다음 문제</Button> : <>
+            <Button type="button" variant="secondary" disabled={!view.ready} onClick={() => answer(true)}>B가 빠릅니다</Button>
+            <Button type="button" variant="secondary" disabled={!view.ready} onClick={() => answer(false)}>B가 느립니다</Button>
+          </>}
+        </div>
+      </> : <>
+        {!blind && <Meter key={`${pair.join("-")}-${level}-${Boolean(view)}`} pair={pair} initial={match} paint={paint} goal={HOLD[level]} />}
+        <div className={style.controls}>
+          <fieldset disabled={!view?.ready} className={style.keys} aria-label="B 재생">
+            <Key name="CUE" down={() => key("cue")} up={() => key("release")} active={preview}
+              slide={{ to: "PLAY", press: () => key("play") }}>CUE</Key>
+            <Key name="PLAY" down={() => key("play")} up={() => {}} active={playing}>PLAY</Key>
+          </fieldset>
+          <fieldset disabled={!playing} className={style.wheel}>
+            <Jog label="B 조그 바깥쪽" mode="B" indicator={indicator} turn={nudge}
+              touch={() => { hands.current.jog = true; hands.current.turned = false; }}
+              lift={() => { hands.current.jog = false; }} />
+          </fieldset>
+          <fieldset className={style.tempo} disabled={level === "phase" || !view?.ready} aria-label="B 템포">
+            TEMPO
+            <Button type="button" variant="secondary" aria-label="템포 0.02% 내리기" onClick={() => changeTempo(match.tempo - STEP)}>−</Button>
+            <input type="range" min={-6} max={6} step={STEP} value={match.tempo} aria-label="TEMPO"
+              aria-valuetext={match.tempo.toFixed(2) + "%"} onChange={e => changeTempo(e.target.valueAsNumber)}
+              onPointerDown={e => {
+                if (level === "phase" || !view?.ready || e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                hands.current.tempo = true;
+              }}
+              onLostPointerCapture={() => { hands.current.tempo = false; }}
+              onDoubleClick={() => changeTempo(0)} />
+            <Button type="button" variant="secondary" aria-label="템포 0.02% 올리기" onClick={() => changeTempo(match.tempo + STEP)}>+</Button>
+            <b>{level === "phase" ? "고정" : `${match.tempo >= 0 ? "+" : ""}${match.tempo.toFixed(2)}%`}</b>
+          </fieldset>
+        </div>
+      </>}
+      <div className={style.listen}>
+        <ChoiceGroup label="듣는 방법" labelHidden variant="segment" options={listening} value={split ? "split" : "both"}
+          onChange={value => {
+            setSplit(value === "split");
+            setHint(value === "split" && !explained.current);
+            if (value === "split") explained.current = true;
+          }} />
+        <label>A<input type="range" aria-label="A와 B의 소리 비율" min={0} max={100} value={Math.round(balance * 100)}
+          aria-valuetext={`A ${Math.round((1 - balance) * 100)}%, B ${Math.round(balance * 100)}%`}
+          onChange={e => setBalance(e.target.valueAsNumber / 100)} />B</label>
+      </div>
+      {hint && <p role="status">이어폰을 끼면 양쪽이 나뉘어 들립니다.</p>}
+    </>}
+    {!view && <History results={history} />}
   </div>;
 }

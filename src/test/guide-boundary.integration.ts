@@ -3,6 +3,7 @@ import React from "react";
 import { COLLAB_EPOCH_FIELD } from "@/lib/collab/protocol";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
+import type { PracticeEntry } from "@/lib/guide-practice";
 import type { AuthSession } from "@/lib/auth-guard";
 import { guideAccess, guideAccessPages, guideAssets, guidePages, profiles, qnaGuideAnchors } from "@/db/schema";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -28,6 +29,8 @@ function requireActiveDb(): PortalTestDb {
   return activeDb;
 }
 
+let requestHeaders = new Headers();
+mock.module("next/headers", { namedExports: { headers: async () => requestHeaders } });
 mock.module("@/auth", {
   namedExports: {
     auth: async () => activeSession,
@@ -156,7 +159,18 @@ test("가이드 작업 탭 등록은 역할별 스위치를 따르고 서버 열
     else Reflect.deleteProperty(globalThis, "React");
   });
 
+  await db.update(guidePages).set({
+    contentHtml: '<p>본문 <a href="#tool-mixer">링크</a></p><p><a href="#tool-unknown">미등록</a></p><blockquote><p><a href="#tool-cdj">인용</a></p></blockquote>',
+  }).where(eq(guidePages.id, "guide-1"));
+  await db.update(guidePages).set({
+    contentHtml: '<h2>한 단계</h2><p> <a href="#tool-phrase"><strong>직접 해 보기</strong></a> </p>',
+  }).where(eq(guidePages.id, "guide-2"));
   const admin = await GuidePageScreen({ pageId: "guide-1", session: activeSession! });
+  assert.deepEqual(admin.props.route.pages, [
+    { id: "guide-1", title: "장비 소개", hasTool: false },
+    { id: "guide-2", title: "음원 관리", hasTool: true },
+  ]);
+  assert.ok((await guideActions.getGuidePages()).every((page) => !("candidate" in page || "contentHtml" in page)));
   assert.equal(admin.type, RouteEntry);
   assert.equal(admin.props.route.actorId, "admin-1");
   assert.equal(admin.props.route.data.article.reader.page.title, "장비 소개");
@@ -548,4 +562,57 @@ test("가이드 페이지의 열람 학생 목록은 관리자만 받고, 학생
   assert.equal(await guideAccessActions.getGuidePageViewers("no-such-page"), null);
   assert.equal(await guideAccessActions.getGuidePageViewers("../guide-1"), null);
   assert.equal((await db.select().from(guideAccess)).length, 2, "읽기는 아무것도 쓰지 않는다");
+});
+
+test("가이드 연습은 학생 본인만 쓰고 본인과 관리자만 읽는다. 학생 시선은 쓰지 않는다", async (context) => {
+  await setupDatabase(context, createSession("student-new", "student"));
+  const { getGuidePractice, saveGuidePractice } = await import("@/lib/actions/guidePractice");
+  const batch = {
+    missions: [{ toolId: "cdj", missionId: "bar", at: 0 }],
+    results: [{ id: operationId(), toolId: "beatmatch", level: "phase", passed: true, seconds: 12.5,
+      detail: { startOffsetPct: -4 }, at: Date.now() }],
+  };
+  assert.equal(await saveGuidePractice("student-a", batch), false);
+  assert.equal(await saveGuidePractice("student-new", batch), true, "가이드 열람 설정과 무관하다");
+  assert.deepEqual(await getGuidePractice("student-new"), batch);
+  activeSession = createSession("student-a", "student");
+  await assert.rejects(getGuidePractice("student-new"), /Unauthorized/u);
+  assert.deepEqual(await getGuidePractice("student-a"), { results: [], missions: [] });
+  activeSession = createSession("admin-1", "admin");
+  assert.deepEqual(await getGuidePractice("student-new"), batch);
+  assert.equal(await saveGuidePractice("admin-1", batch), false);
+  requestHeaders = new Headers({ "x-portal-student-view": "student-a" });
+  context.after(() => { requestHeaders = new Headers(); });
+  assert.equal(await (await import("@/lib/request-write-gate")).isReadOnlyRequest(), true);
+  assert.equal(await saveGuidePractice("student-a", batch), false);
+  assert.deepEqual(await getGuidePractice("student-a"), { results: [], missions: [] });
+});
+
+test("가이드 연습은 잘못된 값을 거부하고 재전송·오프라인 도착 순서와 무관하게 단계별 최근 30판과 최고 기록을 보존한다", async (context) => {
+  await setupDatabase(context, createSession("student-a", "student"));
+  const { getGuidePractice, saveGuidePractice } = await import("@/lib/actions/guidePractice");
+  const at = Date.now() - 1000;
+  const sample = { id: operationId(), toolId: "beatmatch", level: "phase", passed: true, seconds: 5, detail: {}, at };
+  const mission = { toolId: "cdj", missionId: "bar", at };
+  const invalid: Partial<PracticeEntry>[] = [
+    { toolId: "other" }, { toolId: "toString" }, { level: "loop" }, { seconds: -1 }, { seconds: 86401 },
+    { seconds: NaN }, { detail: { offset: Infinity } }, { detail: { offset: -1e9 } },
+    { detail: { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9 } }, { id: "bad" },
+  ];
+  for (const patch of invalid) {
+    assert.equal(await saveGuidePractice("student-a", { results: [{ ...sample, ...patch }], missions: [mission] }), false);
+  }
+  assert.equal(await saveGuidePractice("student-a", { results: [sample], missions: [{ ...mission, missionId: "other" }] }), false);
+  assert.deepEqual(await getGuidePractice("student-a"), { results: [], missions: [] });
+  const newer = Array.from({ length: 32 }, (_, i) => ({ ...sample, id: operationId(), at: at + i + 1, seconds: 10 + i }));
+  const other = { ...sample, id: operationId(), level: "ear" };
+  const failed = { ...sample, id: operationId(), seconds: 1, passed: false };
+  const batch = { results: [...newer, other, failed], missions: [mission] };
+  assert.ok(await saveGuidePractice("student-a", batch));
+  assert.ok(await saveGuidePractice("student-a", batch));
+  assert.ok(await saveGuidePractice("student-a", { results: [sample], missions: [] }));
+  const saved = await getGuidePractice("student-a");
+  assert.deepEqual(saved.missions, [mission]);
+  assert.deepEqual(saved.results.filter((r) => r.level === "phase"), [...newer.slice(2).reverse(), sample]);
+  assert.deepEqual(saved.results.filter((r) => r.level === "ear"), [other]);
 });

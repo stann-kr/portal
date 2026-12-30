@@ -2,7 +2,7 @@
  * 공용 가이드 페이지·질문 위치의 DB 읽기와 원자적 쓰기. 권한 검사는 호출하는 server action이 먼저 하고,
  * 여기서는 버전 조건·순서·연결 정리를 한 batch로 묶는다.
  */
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbContext } from "@/db/client";
 import {
   guidePageRevisions,
@@ -20,6 +20,7 @@ import {
   executeDocumentStatementsAtomically,
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
+import { hasGuideTool } from "@/lib/guide-lesson";
 import { stripGuideBlockIds } from "@/lib/guide-content";
 
 export type GuidePageSummary = {
@@ -84,6 +85,28 @@ export async function listGuidePageSummaries(context: DbContext): Promise<GuideP
     .from(guidePages)
     .where(isNull(guidePages.deletedAt))
     .orderBy(asc(guidePages.sortOrder), asc(guidePages.createdAt), asc(guidePages.id));
+}
+
+/** 목차만 실습 유무가 필요하다. 다른 목록 조회에는 본문을 읽는 비용을 더하지 않는다. */
+export async function listGuideNavigation(context: DbContext, toolIds: ReadonlySet<string>, allowed?: ReadonlySet<string>) {
+  const rows = await asDocumentReadDb(context)
+    .select({
+      id: guidePages.id,
+      title: guidePages.title,
+      sortOrder: guidePages.sortOrder,
+      updatedAt: guidePages.updatedAt,
+      // 문자 참조로 적은 링크도 parse5가 판정하도록 후보에 포함한다.
+      candidate: sql<string | null>`CASE WHEN instr(${guidePages.contentHtml}, '#tool-') OR instr(${guidePages.contentHtml}, '&')
+        THEN ${guidePages.contentHtml} END`,
+    })
+    .from(guidePages)
+    .where(and(isNull(guidePages.deletedAt), allowed
+      ? sql`${guidePages.id} IN (SELECT value FROM json_each(${JSON.stringify([...allowed])}))`
+      : undefined))
+    .orderBy(asc(guidePages.sortOrder), asc(guidePages.createdAt), asc(guidePages.id));
+  return rows.map(({ candidate, ...page }) => ({
+    ...page, hasTool: candidate !== null && hasGuideTool(candidate, toolIds),
+  }));
 }
 
 /**

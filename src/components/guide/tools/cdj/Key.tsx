@@ -2,11 +2,11 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import style from "./deck.module.css";
 
-export function Key({ name, children, down, up, hold, defer, slide, explain, active, className, style: position }: {
+export function Key({ name, children, down, up, hold, defer, slide, hint, guided, active, className, style: position }: {
   name: string; children: ReactNode; down: () => void; up?: () => void; hold?: () => void; defer?: boolean;
   /** 누른 채 다른 버튼 위로 끌면 그 버튼도 누른 것으로 친다(마우스는 두 버튼을 함께 누를 수 없다). */
   slide?: { to: string; press: () => void };
-  explain?: () => void; active?: boolean; className?: string; style?: CSSProperties;
+  hint?: string; guided?: boolean; active?: boolean; className?: string; style?: CSSProperties;
 }) {
   const held = useRef(false);
   const slid = useRef(false);
@@ -33,7 +33,7 @@ export function Key({ name, children, down, up, hold, defer, slide, explain, act
   }
   return <button type="button" aria-label={name} aria-pressed={active} style={position}
     className={position ? cn(style.part, style.key, className) : className}
-    onFocus={explain} onPointerEnter={explain}
+    data-hint={hint && name + " · " + hint} data-guide={guided || undefined}
     onClick={e => { if (!up) down(); else if (!e.detail && !held.current) { press(); release(); } }}
     onContextMenu={e => e.preventDefault()}
     onPointerDown={e => {

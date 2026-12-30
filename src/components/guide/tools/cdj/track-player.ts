@@ -4,6 +4,8 @@ import type { GuideAudio } from "../audio";
 type Loaded = { channels: Float32Array[]; sampleRate: number; start: number };
 export type PlayerState = "loading" | "ready" | "failed";
 export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null;
+  /** 두 덱을 같은 소리 시계에 맞출 때만 쓴다. */
+  mix?: { volume: number; pan: number; clock: number; bend: number };
   /** 빠르기를 바꿔도 음높이를 지킨다(MASTER TEMPO). */
   keyLock?: boolean;
   /** 음높이를 옮길 반음 수(KEY SHIFT). */
@@ -58,6 +60,9 @@ export class TrackPlayer {
   private waiting: Loaded | null = null;
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
+  private pan: StereoPannerNode | null = null;
+  private volume = 1;
+  private position = 0;
   private attaching = false;
   private abort: AbortController | null = null;
   private quiet = true;
@@ -95,16 +100,25 @@ export class TrackPlayer {
     this.node.port.postMessage({ channels, sampleRate }, channels.map((channel) => channel.buffer));
   }
 
-  private async attach({ context, output }: GuideAudio) {
+  get connected() { return this.node !== null; }
+
+  private async attach({ context, output }: GuideAudio, mix: Order["mix"]) {
     this.attaching = true;
     try {
       let ready = modules.get(context);
       if (!ready) modules.set(context, ready = context.audioWorklet.addModule(WORKLET));
       await ready;
       if (this.disposed) return;
+      const pan = mix && new StereoPannerNode(context, { pan: mix.pan });
       this.node = new AudioWorkletNode(context, "guide-deck", { numberOfInputs: 0, outputChannelCount: [2] });
-      this.gain = new GainNode(context, { gain: this.level });
-      this.node.connect(this.gain).connect(output);
+      this.volume = mix?.volume ?? 1;
+      this.gain = new GainNode(context, { gain: this.level * this.volume });
+      this.node.connect(this.gain);
+      if (pan) {
+        this.position = pan.pan.value;
+        this.pan = pan;
+        this.gain.connect(pan).connect(output);
+      } else this.gain.connect(output);
       this.hand();
     } catch {
       modules.delete(context);
@@ -117,15 +131,27 @@ export class TrackPlayer {
   /** 프레임마다 지금 위치(박)와 빠르기를 보낸다. */
   sync(audio: GuideAudio, order: Order) {
     if (!this.node) {
-      if (!this.attaching && this.state !== "failed") void this.attach(audio);
+      if (!this.attaching && this.state !== "failed") void this.attach(audio, order.mix);
       return;
     }
     if (this.state !== "ready") return;
+    const { mix } = order;
+    if (mix && this.gain && this.pan) {
+      if (this.volume !== mix.volume) {
+        this.volume = mix.volume;
+        this.gain.gain.setTargetAtTime(this.level * this.volume, audio.context.currentTime, 0.008);
+      }
+      if (this.position !== mix.pan) {
+        this.position = mix.pan;
+        this.pan.pan.setTargetAtTime(this.position, audio.context.currentTime, 0.008);
+      }
+    }
     const beat = 60 / GUIDE_TRACKS[this.track]!.bpm;
     const at = (value: number) => this.start + value * beat;
     this.quiet = !order.on;
     this.node.port.postMessage({
       on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat), keyLock: order.keyLock, keyShift: order.keyShift,
+      clock: mix?.clock, bend: mix?.bend,
       loop: order.loop && [at(order.loop.start), at(order.loop.end)],
     });
   }
@@ -143,6 +169,7 @@ export class TrackPlayer {
     this.waiting = null;
     this.node?.disconnect();
     this.gain?.disconnect();
+    this.pan?.disconnect();
     this.node = null;
   }
 }

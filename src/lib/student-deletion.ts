@@ -90,6 +90,8 @@ export const STUDENT_DELETION_RECORD_COLUMNS: readonly ProfileReference[] = [
   ["document_tombstones", "subject_id"],
   ["document_tombstones", "owner_id"],
   ["media_objects", "owner_id"],
+  ["guide_practice_results", "profile_id"],
+  ["guide_practice_missions", "profile_id"],
   ["guide_pages", "created_by_id"],
   ["guide_pages", "updated_by_id"],
   // 가이드 휴지통·이력(0039). 관리자만 쓰지만 profiles를 가리키는 칸이라 기록으로 분류한다.

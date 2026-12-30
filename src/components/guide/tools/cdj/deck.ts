@@ -73,6 +73,7 @@ export const initial: Deck = {
   message: "조그를 시계 방향으로 돌려 큐에서 벗어나 보세요.",
 };
 export type Action =
+  | { type: "clearSaved" }
   | { type: "reset" | "quantize" | "slip" | "range" | "memory" | "delete" | "erase" | "reverse" | "slipReverse" | "time" | "autoCue" }
   | { type: "shift" | "zoom" | "brake" | "releaseTime"; value: number }
   | { type: "endSlip"; kind: Slip["kind"] }
@@ -168,6 +169,12 @@ export function reduce(s: Deck, a: Action): Deck {
 
 function apply(s: Deck, a: Action): Deck {
   switch (a.type) {
+    case "clearSaved": {
+      const hot = { ...s.hot }, memories = { ...s.memories };
+      delete hot[s.track];
+      delete memories[s.track];
+      return { ...s, hot, memories, deleting: false, message: "이 곡의 핫큐와 메모리를 지웠습니다." };
+    }
     case "quantize": return { ...s, quantize: !s.quantize, message: s.quantize ? "누른 위치를 그대로 씁니다." : "큐와 루프, 점프를 가까운 박에 맞춥니다." };
     case "slip": return { ...(s.slip ? resume(s) : s), slip: !s.slip, message: s.slip ? "SLIP을 껐습니다." : "루프나 스크래치를 풀면 원래 흐르던 위치로 돌아갑니다." };
     case "endSlip": return s.background?.kind === a.kind ? resume(s) : s;

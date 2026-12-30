@@ -1,3 +1,5 @@
+import { GUIDE_TRACKS } from "@/lib/guide-tracks";
+
 export type MixerMode = "fader" | "eq-swap";
 export type ChannelId = "a" | "b";
 export type EqBand = "hi" | "mid" | "low";
@@ -23,9 +25,24 @@ export type TraceSample = {
   lowOverlap: boolean;
 };
 
-export const MIXER_BPM = 128;
 export const MIXER_BARS = 16;
 export const MIXER_TOTAL_BEATS = MIXER_BARS * 4; // 64
+/** A는 킥이 끝나거나 고음이 줄어드는 뒷부분, B는 킥이 이어지는 앞부분이다. */
+function pair(outgoing: string, a: number, incoming: string, b: number) {
+  const clip = (slug: string, start: number) => ({
+    track: GUIDE_TRACKS.findIndex((item) => item.slug === slug), start, end: start + MIXER_TOTAL_BEATS,
+  });
+  return [clip(outgoing, a), clip(incoming, b)] as const;
+}
+export const MIX_PAIRS = [
+  pair("shadow-of-solitude", 672, "astral-prologue", 32),
+  pair("eclipse-horizon", 640, "internal-frame", 0),
+  pair("ethereal-drift", 704, "eclipse-horizon", 32),
+  pair("frame-dragging", 768, "shadow-of-solitude", 0),
+  pair("eclipse-horizon", 640, "ethereal-drift", 0),
+  pair("shadow-of-solitude", 672, "frame-dragging", 128),
+];
+
 export const EQ_TWELVE = 0.5;
 
 export function clampUnit(value: number): number {
@@ -87,7 +104,7 @@ function lerp(from: number, to: number, t: number): number {
 export function sampleDemoState(mode: MixerMode, beat: number): MixerState {
   const b = Math.max(0, Math.min(MIXER_TOTAL_BEATS, beat));
   if (mode === "fader") {
-    // 5단계: 첫 8마디(0..32박) B 올리기, '8'(32박)부터 A 내리기
+    // 5단계: 첫 8마디(0..32박) B 올리기, 9마디 첫 박부터 A 내리기
     const faderB = b <= 32 ? lerp(0, 1, b / 32) : 1;
     const faderA = b < 32 ? lerp(1, 0.85, b / 32) : lerp(0.85, 0, (b - 32) / 32);
     return {
@@ -98,7 +115,7 @@ export function sampleDemoState(mode: MixerMode, beat: number): MixerState {
 
   // 6단계 저음 교체:
   // 0~16박(0~4마디): B LOW 0인 채로 B 페이더 올리기
-  // 32박('8' 첫 박): 1박 동안 A LOW 0, B LOW 12시로 교체
+  // 32박(9마디 첫 박): 1박 동안 A LOW 0, B LOW 12시로 교체
   // 36~56박(9~14마디): A MID·HI 조금 깎으며 A 페이더 내리기
   // 58~64박(끝나고): A EQ 12시로 되돌리기
   const faderB = b <= 16 ? lerp(0, 1, b / 16) : 1;
@@ -164,9 +181,9 @@ export function evaluateMixRun(
       ? "16마디 안에서 A 페이더를 닫고 B로 넘겼습니다."
       : "두 곡의 볼륨 변화를 귀로 확인하며 페이더를 움직였습니다.";
     const improve = !transitionCompleted
-      ? "끝 마디('16')까지 A 페이더를 끝까지 내리고 B를 올려 마무리해 보세요."
+      ? "17마디 첫 박까지 A 페이더를 끝까지 내리고 B를 올려 마무리해 보세요."
       : overlapBeats > 12
-        ? `두 페이더가 함께 올라간 구간이 ${Math.round(overlapBeats / 4)}마디 길었습니다. '8'부터 A를 조금 더 일찍 내려 보세요.`
+        ? `두 페이더가 함께 올라간 구간이 ${Math.round(overlapBeats / 4)}마디 길었습니다. 9마디 첫 박부터 A를 조금 더 일찍 내려 보세요.`
         : "다음에는 저음 교체 방식으로 옮겨 두 곡의 킥이 겹치지 않게 다뤄 보세요.";
     return { good, improve, transitionCompleted, overlapBeats, cleanBassSwap: false };
   }
@@ -179,9 +196,9 @@ export function evaluateMixRun(
       : "저음 노브와 페이더를 함께 움직여 보았습니다.";
 
   const improve = !transitionCompleted
-    ? "B 페이더를 올리고 끝 마디 전에 A 페이더를 끝까지 내려 넘김을 마무리해 보세요."
+    ? "B 페이더를 올리고 17마디 첫 박 전에 A 페이더를 끝까지 내려 넘김을 마무리해 보세요."
     : overlapBeats > 2
-      ? `저음이 ${overlapBeats}박 동안 겹쳤습니다. 프레이즈 첫 박('8')에 A LOW를 내리며 B LOW를 올려 보세요.`
+      ? `저음이 ${overlapBeats}박 동안 겹쳤습니다. 9마디 첫 박에 A LOW를 내리며 B LOW를 올려 보세요.`
       : !eqReset
         ? "나간 채널 A의 EQ를 12시로 돌려놓으면 다음 곡을 불러왔을 때 저음이 빠지지 않습니다."
         : "교체 타이밍과 마무리가 깔끔합니다. 한 박 교체와 4마디 교체를 번갈아 연습해 보세요.";

@@ -53,7 +53,7 @@ export function GuideReadingScreen({ article, isAdmin }: { article?: GuideReadin
         viewers: viewers ? <GuidePageViewers key={`viewers:${page.id}`} pageTitle={page.title} initial={viewers} /> : null,
         remove: <GuideDeleteButton key={`delete:${page.id}`} pageId={page.id} version={version} title={page.title} />,
       }}>
-        <GuideReader key={page.id} {...reader} />
+        <GuideReader key={`${reader.actorId}:${reader.readOnly ? "preview" : "normal"}:${page.id}`} {...reader} />
       </GuideArticle>
     </>
   );

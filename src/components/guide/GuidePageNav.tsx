@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Hand, Plus, Trash2 } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { reorderGuidePages } from "@/lib/actions/guide";
@@ -11,7 +11,11 @@ import { guidePagePath } from "@/lib/guide-content";
 import { cn } from "@/lib/utils";
 import { GuideNewPageButton } from "./GuideNewPageButton";
 
-export type GuideNavPage = { id: string; title: string };
+export type GuideNavPage = { id: string; title: string; hasTool?: boolean };
+
+function PracticeMark() {
+  return <Hand className="size-3.5 shrink-0" strokeWidth={1.6} role="img" aria-label="실습 있음" />;
+}
 
 const ORDER_BUTTON =
   "inline-flex size-11 shrink-0 fine-hover:size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
@@ -43,6 +47,8 @@ export function GuidePageNav({
     setOrder(pages);
   }, [pages]);
 
+  const hasPractice = order.some((page) => page.hasTool);
+  const current = order.find((item) => item.id === currentId);
   const move = (index: number, offset: -1 | 1) => {
     const target = index + offset;
     if (target < 0 || target >= order.length) return;
@@ -77,7 +83,10 @@ export function GuidePageNav({
         onClick={() => setExpanded((open) => !open)}
         className="flex min-h-11 w-full items-center justify-between rounded-md bg-muted px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
       >
-        <span className="truncate">{order.find((item) => item.id === currentId)?.title ?? "가이드 목차"}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{current?.title ?? "가이드 목차"}</span>
+          {current?.hasTool && <PracticeMark />}
+        </span>
         <ChevronDown className={cn("size-4", expanded && "rotate-180")} aria-hidden="true" />
       </button>
       <nav
@@ -88,7 +97,12 @@ export function GuidePageNav({
           expanded ? "flex" : "hidden",
         )}
       >
-        <p className="hidden px-2 text-xs font-medium tracking-[0.04em] text-muted-foreground @min-[748px]/guide:block">가이드</p>
+        <div className={cn("items-center justify-between px-2 text-xs text-muted-foreground @min-[748px]/guide:flex", hasPractice ? "flex" : "hidden")}>
+          <span className="hidden font-medium tracking-[0.04em] @min-[748px]/guide:block">가이드</span>
+          {hasPractice && (
+            <span className="inline-flex items-center gap-1"><Hand className="size-3.5" strokeWidth={1.6} aria-hidden="true" /> 실습 있음</span>
+          )}
+        </div>
         <ol className="flex flex-col gap-0.5" aria-busy={isPending}>
           {pending ? <SkeletonRows count={5} className="flex min-h-8 items-center px-2 text-ui touch:min-h-11" /> : null}
           {order.map((page, index) => (
@@ -98,14 +112,15 @@ export function GuidePageNav({
                 onClick={() => setExpanded(false)}
                 aria-current={page.id === currentId ? "page" : undefined}
                 className={cn(
-                  "min-h-11 min-w-0 flex-1 truncate px-2 py-1.5 text-ui leading-8 @min-[748px]/guide:fine-hover:min-h-0 @min-[748px]/guide:fine-hover:leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "flex min-h-11 min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-ui leading-8 @min-[748px]/guide:fine-hover:min-h-0 @min-[748px]/guide:fine-hover:leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   // 지금 읽는 페이지: 사이드바 현재 위치와 같은 키 톤 + 왼쪽 2px 빨강 막대.
                   page.id === currentId
                     ? "relative bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
                     : "press-row text-secondary-foreground hover:text-foreground",
                 )}
               >
-                {page.title}
+                <span className="truncate">{page.title}</span>
+                {page.hasTool && <PracticeMark />}
               </Link>
               {canManage ? (
                 <span className="flex shrink-0 items-center touch:gap-2">
