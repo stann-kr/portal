@@ -7,6 +7,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -179,6 +180,7 @@ function LineFeedbackForm({
     { onReset: () => { setContent(""); setOperationId(createCreationOperationId()); } },
   );
   const seen = useSeenBasis(submissionBasis, content !== "");
+  const push = useNotifyStudents();
   const [state, action, isPending] = useActionState<CreateFeedbackState, FormData>(async (previous, data) => {
     if (seen.basis) data.set(SUBMISSION_BASIS_FIELD, seen.basis);
     let result: CreateFeedbackState;
@@ -188,6 +190,7 @@ function LineFeedbackForm({
       return { error: "저장 결과를 확인하지 못했습니다. 피드백 목록을 확인한 뒤 다시 시도해 주세요." };
     }
     if (result.success) {
+      push.reset();
       const submitted = { content: String(data.get("content") ?? ""), operationId: String(data.get(CREATION_OPERATION_FIELD) ?? "") };
       draft.clear({ reason: "submitted", submittedData: submitted, submittedAliases: [{ content: submitted.content }] });
       setContent("");
@@ -221,6 +224,7 @@ function LineFeedbackForm({
       {/* createFeedback은 분:초(분은 60 이상 가능)나 정수 초를 받는다. */}
       <input type="hidden" name="timeMarker" value={formatTimestamp(seconds)} />
       <label htmlFor={inputId} className="sr-only">{clock} 메모에 남길 피드백</label>
+      <NotifyStudentsOption choice={push} disabled={isPending} />
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
         <Input
           id={inputId}

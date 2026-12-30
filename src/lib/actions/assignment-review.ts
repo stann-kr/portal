@@ -15,6 +15,7 @@ import { assignmentAwaitingReview, assignmentContentIs } from "@/lib/assignment-
 import { isStaleBasis, submissionBasis } from "@/lib/submission-basis";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 
 export type SetAssignmentReviewedResult =
   | { success: true; reviewedAt: Date | null }
@@ -32,6 +33,7 @@ export async function setAssignmentReviewed(
   assignmentId: string,
   reviewed: boolean,
   expectedBasis?: string,
+  pushMode?: string,
 ): Promise<SetAssignmentReviewedResult> {
   const session = await requireAdmin();
   if (typeof assignmentId !== "string" || !assignmentId) return { success: false, error: NOT_FOUND_ERROR };
@@ -77,11 +79,13 @@ export async function setAssignmentReviewed(
       revalidateReviewViews(assignmentId, assignment.studentId);
       return { success: false, error: "그 사이 학생이 제출을 고쳤습니다. 바뀐 제출을 확인한 뒤 다시 표시해 주세요." };
     }
-    await notifyPush(
-      { kind: "profiles", profileIds: [assignment.studentId] },
-      pushMessages.assignmentAcknowledged({ assignmentId, title: assignment.title }),
-      { excludeProfileId: session.user.id },
-    );
+    if (!isSilentPush(session, pushMode)) {
+      await notifyPush(
+        { kind: "profiles", profileIds: [assignment.studentId] },
+        pushMessages.assignmentAcknowledged({ assignmentId, title: assignment.title }),
+        { excludeProfileId: session.user.id },
+      );
+    }
     revalidateReviewViews(assignmentId, assignment.studentId);
     return { success: true, reviewedAt: updated[0]!.reviewedAt };
   }

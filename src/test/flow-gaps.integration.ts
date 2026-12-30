@@ -277,6 +277,10 @@ test("디깅 피드백은 관리자만 날짜마다 하나 남기고, 학생은 
   const latest = edited.ok ? edited.feedback!.updatedAt.getTime() : 0;
   assert.equal((await feedbackActions.deleteDiggingFeedback("student-1", { dugOn: "2026-11-23", expectedUpdatedAt: latest })).ok, true);
   assert.equal((await db.select().from(diggingFeedbacks)).length, 0);
+  assert.ok((await feedbackActions.saveDiggingFeedback("student-1", {
+    dugOn: "2026-11-23", body: "다시 남긴 피드백", expectedUpdatedAt: null, pushMode: "silent",
+  })).ok);
+  assert.equal(sent.length, 1, "다시 남긴 피드백은 무음으로 저장한다");
 });
 
 test("피드백 전이 상한을 넘어도 끝난 날이 나오고 전체 수를 센다", async (context) => {

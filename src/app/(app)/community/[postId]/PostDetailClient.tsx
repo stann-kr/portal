@@ -258,6 +258,7 @@ export function PostDetailClient({
 
   const backLabel = returnTo.startsWith("/community") ? "커뮤니티 목록으로" : "이전 화면으로";
   const canComment = !post.deletedAt && Boolean(currentUserId);
+  const hasCommentAudience = isAdmin && (post.authorId !== currentUserId || commentList.some((comment) => comment.authorRole === "student"));
 
   return (
     <article className={cn(POST_BODY, !canComment && "pb-8 md:pb-0")}>
@@ -420,6 +421,7 @@ export function PostDetailClient({
             contentHtml: post.contentHtml,
             version: post.version,
           }}
+          isAdmin={isAdmin}
           actorId={currentUserId}
           onCancel={() => setIsEditing(false)}
           onSaved={handleSaved}
@@ -435,6 +437,7 @@ export function PostDetailClient({
         postId={postId}
         actorId={currentUserId}
         comments={commentList}
+        hasCommentAudience={hasCommentAudience}
         isAdmin={isAdmin}
         trashed={Boolean(post.deletedAt)}
         canComment={canComment}
@@ -450,7 +453,9 @@ export function PostDetailClient({
         <StudentViewLock key={`${currentUserId}:${postId}`} className="max-md:mt-auto">
           <CommentForm
             ref={commentFormRef}
+            hasCommentAudience={hasCommentAudience}
             postId={postId}
+            isAdmin={isAdmin}
             actorId={currentUserId}
             onSaved={refreshComments}
             allowTimeMarker={Boolean(mixsetMedia)}

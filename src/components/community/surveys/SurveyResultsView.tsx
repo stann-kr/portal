@@ -6,6 +6,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/app-link";
 import { Lock } from "lucide-react";
@@ -29,6 +30,7 @@ const percent = (count: number, total: number) => (total ? Math.round((count / t
 export function SurveyResultsView({ results, now }: { results: SurveyResults; now: number }) {
   const router = useProgressRouter();
   const refresh = useTabRefresh();
+  const push = useNotifyStudents();
   const confirm = useConfirmAction<"open" | "delete">();
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,9 +50,12 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
           else router.push(COMMUNITY_SURVEYS_HREF);
           return;
         }
-        const result = await setSurveyStatus({ surveyId: results.id, version: results.version, status: kind === "open" ? "OPEN" : "CLOSED" });
+        const result = await setSurveyStatus({ surveyId: results.id, version: results.version, status: kind === "open" ? "OPEN" : "CLOSED", pushMode: push.mode });
         if (!result.success) setError(result.error);
-        else refresh();
+        else {
+          push.reset();
+          refresh();
+        }
       } catch {
         setError("결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인해 주세요.");
       } finally {
@@ -65,8 +70,8 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       {accepting ? (
         <Button type="button" variant="outline" pending={pending === "close"} disabled={busy} onClick={() => run("close")}>닫기</Button>
       ) : (
-        <Button type="button" pending={pending === "open"} disabled={busy} onClick={(event) => confirm.request(event.currentTarget, "open")} aria-expanded={confirm.value === "open"}>
-          {results.status === "DRAFT" ? "열기" : "다시 열기"}
+        <Button type="button" pending={pending === "open"} disabled={busy} onClick={(event) => { push.reset(); confirm.request(event.currentTarget, "open"); }} aria-expanded={confirm.value === "open"}>
+          {!results.hasOpened ? "열기" : "다시 열기"}
         </Button>
       )}
       <Link
@@ -90,10 +95,11 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
           <ConfirmPanel
             confirm={confirm}
             tone="neutral"
-            message={results.status === "DRAFT"
-              ? "설문을 열면 수강 중 학생이 응답할 수 있고, 학생에게 새 설문 알림이 갑니다. 응답이 생기면 질문은 바꿀 수 없습니다."
+            message={!results.hasOpened
+              ? "설문을 열면 수강 중 학생이 응답할 수 있습니다. 응답이 생기면 질문은 바꿀 수 없습니다."
               : "설문을 다시 열어 응답을 받습니다. 알림은 다시 보내지 않습니다."}
-            confirmLabel={results.status === "DRAFT" ? "열고 알리기" : "다시 열기"}
+            detail={!results.hasOpened && results.targetCount > 0 ? <NotifyStudentsOption choice={push} disabled={busy} /> : null}
+            confirmLabel={!results.hasOpened ? "열기" : "다시 열기"}
             pendingLabel="여는 중"
             pending={pending === "open"}
             onConfirm={() => run("open")}
@@ -122,7 +128,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       <p className="flex items-start gap-2 text-ui text-secondary-foreground">
         <Lock className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
         누가 응답했는지는 이 화면에 나오지 않습니다. 주관식 답과 다른 의견은 응답 순서와 관계없이 섞여 보입니다.
-        {results.status === "DRAFT" ? " 초안은 열기 전까지 학생에게 보이지 않습니다." : ""}
+        {!results.hasOpened ? " 초안은 열기 전까지 학생에게 보이지 않습니다." : ""}
       </p>
       {results.description ? <p className="whitespace-pre-wrap text-body text-foreground">{results.description}</p> : null}
 

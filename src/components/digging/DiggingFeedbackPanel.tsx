@@ -9,6 +9,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { DIGGING_DAY_ACTION, DIGGING_DAY_HEAD, DIGGING_DAY_ROW, DiggingDays } from "@/components/admin/StudentTabLayout";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
@@ -243,6 +244,7 @@ function DiggingFeedbackForm({
   );
   const [body, setBody] = useState(initialBody);
   const [error, setError] = useState<string | null>(null);
+  const push = useNotifyStudents();
   const [isPending, startTransition] = useTransition();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draft = useFormDraft<FeedbackDraft>(
@@ -307,11 +309,12 @@ function DiggingFeedbackForm({
         setError(null);
         startTransition(async () => {
           try {
-            const result = await saveDiggingFeedback(studentId, { dugOn: day.dugOn, ...submitted });
+            const result = await saveDiggingFeedback(studentId, { dugOn: day.dugOn, ...submitted, pushMode: push.mode });
             if (!result.ok) {
               setError(result.error);
               return;
             }
+            push.reset();
             draft.clear({ reason: "submitted", submittedData: submitted });
             onDone();
           } catch {
@@ -337,7 +340,7 @@ function DiggingFeedbackForm({
       {error ? <p id={`${formId}-error`} role="alert" className="text-ui text-destructive">{error}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={`${formId}-hint`} className="text-xs text-muted-foreground">
-          {day.feedback ? "고친 내용은 학생 화면에 바로 보입니다." : "남기면 학생에게 알림이 갑니다."}
+          {day.feedback ? "고친 내용은 학생 화면에 바로 보입니다." : <NotifyStudentsOption choice={push} disabled={isPending} />}
         </span>
         <span className="flex gap-2">
           <Button type="button" variant="ghost" onClick={cancel} disabled={isPending} className="max-md:h-11">취소</Button>

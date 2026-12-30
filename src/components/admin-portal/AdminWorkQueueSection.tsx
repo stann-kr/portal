@@ -5,6 +5,7 @@ import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, NotebookPen } from "lucide-react";
 import { WORK_ACTION_CLASS, WORK_META_CLASS, WORK_NAME_CLASS, WORK_PRIMARY_ACTION_CLASS, WORK_ROW_CLASS, WORK_TEXT_CLASS, WorkQueueLayout } from "./WorkQueueLayout";
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import { buildAdminMemoHref } from "@/components/app-shell/navigation";
 import { GroupLessonBadge } from "@/components/calendar/GroupLessonBadge";
@@ -155,6 +156,30 @@ function WorkText({ kind, name, tail, children }: {
         </span>
       </span>
     </>
+  );
+}
+
+/** 업무함에서 한 제출의 선택이 다른 학생에게 이어지지 않도록 행마다 따로 둔다. */
+function AssignmentActions({ label, href, setButton, onAck }: {
+  label: string;
+  href: string;
+  setButton: (node: HTMLButtonElement | null) => void;
+  onAck: (mode: string) => void;
+}) {
+  const push = useNotifyStudents();
+  return (
+    <span className="flex max-w-full flex-col items-end md:flex-row md:items-center md:gap-2">
+      <NotifyStudentsOption choice={push} />
+      <span className="flex flex-wrap items-center justify-end gap-1 md:gap-2">
+        <button ref={setButton} type="button" aria-label={`${label} 확인함으로 표시`} onClick={() => onAck(push.mode)} className={WORK_ACTION_CLASS}>
+          <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
+          확인
+        </button>
+        <Link href={href} aria-label={`${label} 피드백 쓰기`} className={WORK_ACTION_CLASS}>
+          피드백 쓰기
+        </Link>
+      </span>
+    </span>
   );
 }
 
@@ -343,10 +368,10 @@ export function AdminWorkQueueSection({
       () => fail(entry.undoErrorMessage),
     );
   };
-  const acknowledgeAssignment = (assignment: PendingFeedbackAssignment, title: string, ackableKeys: readonly string[]) => acknowledge({
+  const acknowledgeAssignment = (assignment: PendingFeedbackAssignment, title: string, ackableKeys: readonly string[], pushMode: string) => acknowledge({
     rowKey: feedbackKey(assignment.id),
     message: `'${title}'를 확인함으로 표시했습니다`,
-    ack: () => setReviewed(assignment.id, true, assignment.submissionBasis),
+    ack: () => setReviewed(assignment.id, true, assignment.submissionBasis, pushMode),
     unack: () => setReviewed(assignment.id, false),
     undoErrorMessage: "확인 취소를 저장하지 못했습니다. 과제 화면에서 다시 시도해 주세요.",
   }, ackableKeys);
@@ -438,21 +463,12 @@ export function AdminWorkQueueSection({
             <WorkText kind="피드백" name={name}>
               {title}{submitted ? ` · ${submitted} 제출` : ""}
             </WorkText>
-            <span className="flex shrink-0 items-center gap-1 md:gap-2">
-              <button
-                ref={(node) => setAckButton(item.id, node)}
-                type="button"
-                aria-label={`${name} ${title} 확인함으로 표시`}
-                onClick={() => acknowledgeAssignment(assignment, title, ackableKeys)}
-                className={WORK_ACTION_CLASS}
-              >
-                <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
-                확인
-              </button>
-              <Link href={buildAssignmentQueueHref(assignment.id, WORK_QUEUE_PATH)} aria-label={`${name} ${title} 피드백 쓰기`} className={WORK_ACTION_CLASS}>
-                피드백 쓰기
-              </Link>
-            </span>
+            <AssignmentActions
+              label={`${name} ${title}`}
+              href={buildAssignmentQueueHref(assignment.id, WORK_QUEUE_PATH)}
+              setButton={(node) => setAckButton(item.id, node)}
+              onAck={(mode) => acknowledgeAssignment(assignment, title, ackableKeys, mode)}
+            />
           </li>
         );
       }

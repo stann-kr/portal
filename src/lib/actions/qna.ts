@@ -60,6 +60,7 @@ import type { QnaGuideAnchorWrite } from "@/lib/qna-atomic";
 import { publicAuthorName } from "@/lib/public-author-name";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { withRestoreLock } from "@/lib/trash-restore";
 import { withQnaAttachmentKinds } from "@/lib/qna-attachment-kinds";
 import { editQnaReplyAtomically, readQnaReplyEditHistory, withQnaReplyEdits } from "@/lib/qna-reply-edit";
@@ -676,7 +677,7 @@ export async function createQnaReply(
     }
     return { error: lifecycleError(result.reason) };
   }
-  if (!result.replayed) await notifyQnaReply(session, threadId);
+  if (!result.replayed && !isSilentPush(session, formData.get("pushMode"))) await notifyQnaReply(session, threadId);
   revalidateQnaPaths(threadId);
   return {
     success: true,

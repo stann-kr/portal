@@ -100,6 +100,12 @@ test("설문 권한: 학생은 만들기·결과·남의 응답을 못 하고, �
   as("admin-1", "admin");
   await assert.rejects(actions.submitSurveyResponse({ surveyId, answers }), /Forbidden/u);
   await assert.rejects(actions.getSurveyForStudent(surveyId), /Forbidden/u);
+  const quiet = await actions.createSurvey({ survey: { title: "두 번째 설문", questions: QUESTIONS }, closesAt: "", operationId: crypto.randomUUID() });
+  assert.ok(quiet.success);
+  for (const [index, status] of ["OPEN", "CLOSED", "OPEN"].entries()) {
+    assert.ok((await actions.setSurveyStatus({ surveyId: quiet.surveyId, version: index + 1, status, pushMode: index === 0 ? "silent" : "send" })).success);
+  }
+  assert.equal(sent.length, 1, "처음 열 때 끈 푸시를 다시 열 때 보내지 않는다");
   const edit = await actions.getSurveyForEdit(surveyId);
   assert.equal((await actions.setSurveyStatus({ surveyId, version: edit!.version, status: "CLOSED" })).success, true);
 

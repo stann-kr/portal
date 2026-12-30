@@ -1,5 +1,7 @@
 "use client";
 
+import { mentionIdsInHtml } from "@/lib/mentions";
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
@@ -44,6 +46,7 @@ const FullEditor = dynamic(
 type PostEditFormProps = {
   post: { id: string; title: string; contentHtml: string; version: number };
   actorId: string;
+  isAdmin?: boolean;
   onCancel: () => void;
   onSaved: () => void;
   onBusyChange?: (isBusy: boolean) => void;
@@ -68,7 +71,8 @@ export function PostEditForm(props: PostEditFormProps) {
   return <PostEditFormContent key={`${props.actorId}:${props.post.id}`} {...props} />;
 }
 
-function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, mixsetLinkUrl: initialLinkUrl }: PostEditFormProps) {
+function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusyChange, mixsetLinkUrl: initialLinkUrl }: PostEditFormProps) {
+  const push = useNotifyStudents();
   const titleInputId = useId();
   const hasLinkField = typeof initialLinkUrl === "string";
   const getExtensions = useEditorExtensions();
@@ -148,6 +152,12 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
   const isSubmitBlocked = !canSubmit || isPending || isReverting || isEditorUploading;
   const isSubmitDisabled = isSubmitBlocked || !title.trim() || isRichTextEmpty(contentHtml);
 
+  const hasNewMention = useMemo(() => {
+    if (!isAdmin) return false;
+    const previous = new Set(mentionIdsInHtml(headView.contentHtml));
+    return mentionIdsInHtml(contentHtml).some((id) => id !== actorId && !previous.has(id));
+  }, [actorId, contentHtml, headView.contentHtml, isAdmin]);
+
   const submit = useCallback(async () => {
     if (isSubmitBlocked) return;
     // 본문·제목·링크·lifecycle은 작업본(doc)에서 같은 동기 구간에 읽고 재시도에서도 그대로 쓴다(복원 전 칸 + 새 lifecycle 조합 방지).
@@ -184,6 +194,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
         const head = headRef.current;
         const headLink = headLinkRef.current;
         const formData = new FormData();
+        if (isAdmin) formData.set("pushMode", push.mode);
         formData.set("title", title);
         formData.set("contentHtml", latestContentHtml);
         if (hasLinkField) formData.set(MIXSET_LINK_FIELD, linkUrl);
@@ -202,6 +213,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
         );
         const state = await updatePostContent(post.id, {}, formData);
         if (state.success) {
+          push.reset();
           if (state.post) {
             applyHead(
               { version: state.post.version, title: state.post.title, contentHtml: state.post.contentHtml },
@@ -248,7 +260,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
     } finally {
       setIsPending(false);
     }
-  }, [draft, hasLinkField, isSubmitBlocked, onSaved, post.id]);
+  }, [draft, hasLinkField, isAdmin, isSubmitBlocked, onSaved, post.id, push]);
 
   // 게시한 뒤에 고친 내용이 있는지(제목·링크·본문). 본문은 200ms 늦게 따라오는 작업본 HTML과 게시본을 같은 형태로 맞춰 비교한다.
   const canonicalHeadHtml = useMemo(
@@ -450,6 +462,7 @@ function PostEditFormContent({ actorId, post, onCancel, onSaved, onBusyChange, m
         ) : null}
         {/* 취소는 화면만 닫는다. 작업본은 다른 기기·다른 편집자와 함께 쓰므로 닫는다고 되돌리지 않는다.
             게시하지 않은 수정은 작업본에 남고, 버리려면 왼쪽 "게시된 글로 되돌리기"를 쓴다. */}
+        {hasNewMention ? <NotifyStudentsOption choice={push} disabled={isPending || isReverting} /> : null}
         <div className="ml-auto flex gap-2 max-md:w-full">
           <Button type="button" variant="outline" size="touch" onClick={onCancel} disabled={isPending || isReverting || isEditorUploading || revertConfirm.isOpen} className="md:h-9 md:rounded-md md:px-3.5 md:text-ui">
             취소

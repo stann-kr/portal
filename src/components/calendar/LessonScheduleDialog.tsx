@@ -1,5 +1,6 @@
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useRef, useState, useId } from "react";
 import {
   Dialog,
@@ -69,6 +70,7 @@ export function LessonScheduleDialog({
     groupTag: null,
   });
   const handledLessonRef = useRef<string | null>(null);
+  const push = useNotifyStudents();
   const [state, action, isPending] = useActionState<CreateLessonState, FormData>(
     async (previous, data) => {
       const targetId = studentChoices ? String(data.get("lessonStudentId") ?? "") : studentId;
@@ -112,6 +114,7 @@ export function LessonScheduleDialog({
   if (resetSource.open !== open || resetSource.defaultStart !== defaultStart) {
     setResetSource({ open, defaultStart });
     if (open) {
+      push.reset();
       setScheduledAt(defaultStart ?? "");
       setChosenStudentId("");
       setWithGroup(false);
@@ -213,6 +216,7 @@ export function LessonScheduleDialog({
             student={studentChoices ? chosenStudent?.label : spaceLabel}
             group={chosenGroup ?? (withGroup ? memberGroup : null)}
           />
+          <NotifyStudentsOption choice={push} disabled={isPending} />
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
             <Button
               type="button"

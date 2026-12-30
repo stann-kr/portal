@@ -10,6 +10,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
@@ -131,9 +132,12 @@ function NewPostFormContent({
   const [isUploading, setIsUploading] = useState(false);
   // 본문 이미지가 올라가는 동안에는 제출하지 않는다. 편집기는 계속 쓸 수 있다.
   const [isEditorUploading, setIsEditorUploading] = useState(false);
+  const push = useNotifyStudents();
   const [state, formAction, isPending] = useActionState<CreatePostState, FormData>(async (previous, data) => {
     try {
-      return await createPost(previous, data);
+      const result = await createPost(previous, data);
+      if (result.success) push.reset();
+      return result;
     } catch {
       return { error: "저장 결과를 확인하지 못했습니다. 작성 내용은 유지됩니다. 다시 시도해 주세요." };
     }
@@ -500,6 +504,7 @@ function NewPostFormContent({
           isFormBusy={isFormBusy}
           disabled={isSubmitDisabled}
           pending={isPending || isRedirecting}
+          option={isAdmin ? <NotifyStudentsOption choice={push} disabled={isFormBusy} /> : null}
           hint={isSubmitBlocked ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "게시")}
         >
           {isUploading || isEditorUploading ? "업로드 완료 대기…" : isPending || isRedirecting ? "게시 중…" : "게시하기"}

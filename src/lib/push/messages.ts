@@ -82,12 +82,12 @@ export const pushMessages = {
     };
   },
   /** analysis가 true면(믹스셋 분석 과제) 분석 쓰기 화면, 아니면 그 과제가 펼쳐진 과제 목록을 연다. */
-  assignmentAssigned(input: { taskId: string; title: string; dueAt: Date | null; analysis?: boolean }): PushMessage {
+  assignmentAssigned(input: { taskId: string; title: string; dueAt: Date | null; analysis?: boolean; changed?: boolean }): PushMessage {
     const due = input.dueAt ? ` 마감 ${formatKstMonthDayTime(input.dueAt)}` : "";
     return {
       category: "assignment",
-      title: "새 과제",
-      body: `${quoted(input.title, "새 과제")} 과제가 나왔습니다.${due}`,
+      title: input.changed ? "과제 변경" : "새 과제",
+      body: `${quoted(input.title, "새 과제")} 과제가 ${input.changed ? "바뀌었습니다" : "나왔습니다"}.${due}`,
       url: assignmentTaskHref(input.taskId, { analysis: input.analysis }),
       tag: `task:${input.taskId}`,
     };

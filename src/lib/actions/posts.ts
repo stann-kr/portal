@@ -79,6 +79,7 @@ import { publicAuthorName } from "@/lib/public-author-name";
 import { postReadCountSql } from "@/lib/post-read-count";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { withRestoreLock } from "@/lib/trash-restore";
 import { mentionExcerpt, mentionIdsInHtml } from "@/lib/mentions";
 import { reconcilePostMentions, resolveMentionTargets, syncMentionRecords } from "@/lib/mention-records";
@@ -92,10 +93,11 @@ async function recordPostMentions(
   contentHtml: string,
   targets: ReadonlyMap<string, string>,
   session: Awaited<ReturnType<typeof requireAuth>>,
+  silent: boolean,
 ): Promise<string[]> {
   try {
     const fresh = await syncMentionRecords(createDb(), { postId, commentId: null, authorId: session.user.id!, html: contentHtml, targets });
-    if (fresh.length > 0) {
+    if (!silent && fresh.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: fresh },
         pushMessages.mentioned({ postId, commentId: null, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
@@ -563,8 +565,9 @@ export async function createPost(
   }
 
   // 같은 작업 재전송이면 앞 요청이 남기지 못한 멘션만 더한다.
-  const mentioned = await recordPostMentions(result.postId, contentHtml, mentionTargets, session);
-  if (!result.replayed) {
+  const silent = isSilentPush(session, formData.get("pushMode"));
+  const mentioned = await recordPostMentions(result.postId, contentHtml, mentionTargets, session, silent);
+  if (!result.replayed && !silent) {
     // 공지는 학생에게, 그 밖의 커뮤니티 새 글은 글쓴이를 뺀 모든 계정에 알린다. 본문이 부른 사람은 멘션 알림 하나만 받는다.
     await notifyPush(
       boardType === "ANNOUNCEMENT" ? { kind: "role", role: "student" } : { kind: "everyone" },
@@ -740,7 +743,7 @@ export async function updatePostContent(
     };
   }
   // 고쳐서 새로 부른 사람에게만 알린다. 뺀 사람의 기록(홈 카드·업무함 줄)은 지운다.
-  await recordPostMentions(postId, contentHtml, mentionTargets, session);
+  await recordPostMentions(postId, contentHtml, mentionTargets, session, isSilentPush(session, formData.get("pushMode")));
   revalidatePostPaths(postId);
   return {
     success: true,
@@ -848,6 +851,7 @@ export async function restorePostRevision(
   operationIdValue: string,
   baseRevisionValue: number,
   revisionNumberValue: number,
+  pushMode?: string,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
@@ -911,7 +915,7 @@ export async function restorePostRevision(
     const [restored] = await createDb().select({ contentHtml: posts.contentHtml }).from(posts).where(eq(posts.id, postId)).limit(1);
     if (restored) {
       const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!).catch(() => new Map<string, string>());
-      await recordPostMentions(postId, restored.contentHtml, targets, session);
+      await recordPostMentions(postId, restored.contentHtml, targets, session, isSilentPush(session, pushMode));
     }
     revalidatePostPaths(postId);
   } else if (mayRestore) {

@@ -21,6 +21,7 @@ import { COMMENT_TIME_MARKER_FIELD, parseTimeMarkerRange } from "@/lib/community
 import { publicAuthorName } from "@/lib/public-author-name";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { runAfterResponse } from "@/lib/after-response";
 import { COMMENT_MENTIONS_FIELD, mentionExcerpt, parseMentionIdsField } from "@/lib/mentions";
 import { buildCommentMentionHtml, syncMentionRecords } from "@/lib/mention-records";
@@ -174,6 +175,7 @@ export async function createComment(
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
 
+  const silent = isSilentPush(session, formData.get("pushMode"));
   const rawContent = formData.get("content");
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
   if (!content) return { error: "댓글 내용을 입력해주세요." };
@@ -293,7 +295,7 @@ export async function createComment(
       }
       // 같은 작업 재전송: 앞 요청이 멘션 기록 전에 끝났으면 여기서 남기고 그 사람에게만 알린다.
       const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
-      if (mentioned.length > 0) {
+      if (!silent && mentioned.length > 0) {
         await notifyPush(
           { kind: "profiles", profileIds: mentioned },
           pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
@@ -304,7 +306,7 @@ export async function createComment(
       // 멘션 기록은 응답 전에 남긴다(불린 사람의 홈 카드·업무함 줄). 알림 받는 사람 조회는 응답 뒤로 미룬다.
       const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
       const replyTarget = root ? { rootId: root.id, rootAuthorId: root.authorId, replyToId } : null;
-      await runAfterResponse(() => notifyCommentAdded(db, postId, activePost, session, replyTarget, commentId, { ids: mentioned, contentHtml }));
+      if (!silent) await runAfterResponse(() => notifyCommentAdded(db, postId, activePost, session, replyTarget, commentId, { ids: mentioned, contentHtml }));
     }
   } catch {
     return { error: "댓글을 저장하지 못했습니다. 다시 시도해 주세요." };
@@ -357,7 +359,7 @@ const COMMENT_CHANGED_ERROR = "다른 곳에서 이 댓글이 먼저 바뀌었�
 export async function updateComment(
   commentId: string,
   postId: string,
-  input: { content: string; expectedHtml: string; mentionIds?: readonly string[] },
+  input: { content: string; expectedHtml: string; mentionIds?: readonly string[]; pushMode?: string },
 ): Promise<UpdateCommentResult> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAuth();
@@ -407,7 +409,7 @@ export async function updateComment(
   // 고쳐서 새로 부른 사람에게만 알린다. 뺀 사람의 줄은 지운다(홈 카드·업무함 줄도 사라진다).
   try {
     const mentioned = await syncMentionRecords(db, { postId, commentId, authorId: session.user.id!, html: contentHtml, targets: mentionTargets });
-    if (mentioned.length > 0) {
+    if (!isSilentPush(session, input.pushMode) && mentioned.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: mentioned },
         pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),

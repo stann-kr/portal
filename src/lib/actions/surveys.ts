@@ -23,6 +23,7 @@ import {
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { activeSignedUpStudent } from "@/lib/push-notice-audience";
 import { createSecureUuid } from "@/lib/secure-uuid";
 import {
@@ -66,6 +67,7 @@ export type SurveyEditData = {
 };
 
 export type SurveyResults = {
+  hasOpened: boolean;
   id: string;
   version: number;
   title: string;
@@ -284,6 +286,7 @@ export async function setSurveyStatus(input: {
   surveyId: unknown;
   version: unknown;
   status: unknown;
+  pushMode?: string;
 }): Promise<ActionResult<{ version: number }>> {
   const session = await requireAdmin();
   const survey = await findSurvey(input?.surveyId);
@@ -312,7 +315,7 @@ export async function setSurveyStatus(input: {
   } catch {
     return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
   }
-  if (firstOpen) {
+  if (firstOpen && !isSilentPush(session, input.pushMode)) {
     const students = await createDb().select({ id: profiles.id }).from(profiles).where(activeSignedUpStudent);
     if (students.length > 0) {
       await notifyPush(
@@ -395,6 +398,7 @@ export async function getSurveyResults(surveyId: string): Promise<SurveyResults 
     closesAt: survey.closesAt,
     responseCount,
     targetCount: target?.value ?? 0,
+    hasOpened: Boolean(survey.openedAt),
     questions: summarizeSurvey(questions, answers),
   };
 }

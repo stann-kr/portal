@@ -8,6 +8,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { cn } from "@/lib/utils";
 
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -175,6 +176,7 @@ function FeedbackForm({
     { onReset: () => { setTimeMarker(""); setContent(""); setOperationId(createCreationOperationId()); setShowResult(false); } },
   );
   const seen = useSeenBasis(submissionBasis, timeMarker !== "" || content !== "");
+  const push = useNotifyStudents();
   const [state, action, isPending] = useActionState<
     CreateFeedbackState,
     FormData
@@ -187,6 +189,7 @@ function FeedbackForm({
       return { error: "저장 결과를 확인하지 못했습니다. 피드백 목록을 확인한 뒤 다시 시도해 주세요." };
     }
     if (result.success) {
+      push.reset();
       const submittedData = { timeMarker: String(data.get("timeMarker") ?? ""), content: String(data.get("content") ?? "") };
       // 찍어 둔 시점으로 쓴 피드백이면 그 시점을 목록에서 뺀다.
       const submittedMarker = parseMarker(submittedData.timeMarker);
@@ -433,7 +436,8 @@ function FeedbackForm({
           />
         </div>
       </div>
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <NotifyStudentsOption choice={push} disabled={isPending} />
         <span aria-hidden="true" className="hidden font-mono text-xs text-muted-foreground md:inline">
           <kbd className="font-mono">{submitShortcut}</kbd> 추가
         </span>

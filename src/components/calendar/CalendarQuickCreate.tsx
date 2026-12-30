@@ -5,6 +5,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { X } from "lucide-react";
@@ -135,6 +136,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
   const [title, setTitle] = useState("");
   const [start, setStart] = useState(defaults.start);
   const [end, setEnd] = useState(defaults.end);
+  const push = useNotifyStudents();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sheet = useNarrowViewport();
@@ -278,6 +280,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
         focusCreatedChip(trimmed);
       } else {
         const formData = new FormData();
+        formData.set("pushMode", push.mode);
         formData.set("scheduledAt", start);
         if (chosenGroup) {
           const result = await createGroupLesson(chosenGroup.id, {}, formData);
@@ -285,6 +288,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
             setError(result.error ?? "그룹레슨을 예약하지 못했습니다.");
             return;
           }
+          push.reset();
           for (const item of createGroupLessonItems(result.lessons, chosenGroup)) onCreated(item);
           announce("그룹레슨을 예약했습니다.");
           onClose();
@@ -297,6 +301,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
           setError(result.error ?? "레슨을 예약하지 못했습니다.");
           return;
         }
+        push.reset();
         const created = createLessonUnifiedItem(
           { id: result.lesson.id, scheduledAt: new Date(result.lesson.scheduledAt) },
           { id: target.id, email: target.label, displayName: target.label },
@@ -491,6 +496,7 @@ export function CalendarQuickCreate({ selection, anchor, options, onCreated, onC
       {kind === "lesson" ? (
         <LessonRecipientSummary student={target?.label} group={chosenGroup ?? (lessonWithGroup ? memberGroup : null)} />
       ) : null}
+      {kind === "lesson" ? <NotifyStudentsOption choice={push} disabled={pending} /> : null}
       <div className="flex items-center justify-end gap-1.5 touch:gap-2">
         <Button type="button" variant="ghost" className="hidden h-[30px] px-2.5 text-xs md:inline-flex" onClick={onClose} disabled={pending}>
           취소

@@ -6,6 +6,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { BackLink } from "@/components/ui/page-frame";
 import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
@@ -176,12 +177,15 @@ function ThreadDetailContent({
   const handledReplyIdRef = useRef<string | null>(null);
   const refresh = useTabRefresh();
 
+  const push = useNotifyStudents();
   const [replyState, replyAction, isReplying] = useActionState<
     CreateReplyState,
     FormData
   >(async (previous, data) => {
     try {
-      return await createQnaReply(threadId, previous, data);
+      const result = await createQnaReply(threadId, previous, data);
+      if (result.success) push.reset();
+      return result;
     } catch {
       return { error: "저장 결과를 확인하지 못했습니다. 작성 내용은 유지됩니다. 다시 시도해 주세요." };
     }
@@ -555,6 +559,7 @@ function ThreadDetailContent({
             ) : null}
           </div>
 
+          {isAdmin ? <NotifyStudentsOption choice={push} disabled={isReplyFormBusy} /> : null}
           {/*
             넓은 화면: [본문][바닥 줄: 파일 첨부 · (도구·초안 상태·등록)] 세로 상자.
             좁은 화면: 바닥 줄을 풀어(contents) 한 grid에 놓는다. 1행 초안 상태, (첨부 칩), 마지막 행 클립·입력란·등록.
