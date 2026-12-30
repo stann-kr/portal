@@ -288,6 +288,9 @@ mock.module("@/lib/actions/posts", {
     getPostCollabSeed: (...args: Parameters<typeof loadPostSeed>) => loadPostSeed(...args),
   },
 });
+mock.module("@/lib/actions/surveys", { namedExports: {
+  getTrashedSurveys: async () => [], changeTrashedSurvey: async () => ({ success: true }),
+} });
 mock.module("@/lib/actions/categories", {
   namedExports: {
     getCategories: async () => [],
