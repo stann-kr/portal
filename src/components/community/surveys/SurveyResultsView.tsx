@@ -216,7 +216,7 @@ function QuestionResult({ number, question, people }: { number: number; question
           <span className="min-w-0 whitespace-pre-wrap break-words">{question.prompt}</span>
         </h2>
         <p className="text-xs text-muted-foreground">
-          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"} · 대상 {question.eligible}명 · 답 {question.answered}
+          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"}{question.showIf ? ` · 대상 ${question.eligible}명` : ""} · 답 {question.answered}
           {question.kind === "SCALE" && question.average !== null ? ` · 평균 ${question.average.toFixed(1)}` : ""}
         </p>
         {question.showIf ? (

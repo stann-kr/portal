@@ -303,6 +303,8 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   // 직접 입력을 골랐지만 아직 쓰지 않은 상태와, 다른 답을 골라 잠시 뺀 글.
   const otherOpen = isPendingOther(value);
   const [keptOther, setKeptOther] = useState("");
+  // 방금 직접 고른 때만 글칸으로 옮긴다. 보관본을 되살릴 때는 초점을 옮기지 않는다.
+  const [focusOther, setFocusOther] = useState(false);
   const help = question.help ? <p id={helpId} className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{question.help}</p> : null;
   const heading = (
     <span id={promptId} className="flex flex-wrap items-baseline gap-x-2 text-md font-medium text-foreground">
@@ -387,6 +389,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   };
   const toggleOther = (on: boolean) => {
     if (!on) setKeptOther(note);
+    setFocusOther(on);
     const next = multi ? choice : null;
     onChange(on ? { choice: next, note: note || keptOther } : next);
   };
@@ -440,6 +443,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
               <Textarea
                 aria-labelledby={`${promptId} ${id}-other`}
                 value={note}
+                autoFocus={focusOther}
                 onChange={(event) => onChange({ choice: multi ? choice : null, note: event.target.value })}
                 maxLength={SURVEY_LIMITS.note}
                 placeholder="직접 적어 주세요."
