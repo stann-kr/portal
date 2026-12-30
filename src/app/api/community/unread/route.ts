@@ -8,7 +8,7 @@ export async function GET() {
   const session = await getActiveAuthSession();
   if (!session?.user.id) return new Response(null, { status: 401, headers });
   try {
-    return Response.json(await queryCommunityUnread(createDb(), session.user.id), { headers });
+    return Response.json(await queryCommunityUnread(createDb(), session.user.id, session.studentView), { headers });
   } catch {
     return new Response(null, { status: 503, headers });
   }

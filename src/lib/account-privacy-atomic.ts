@@ -738,6 +738,7 @@ function accountDeletionStatements(input: {
     { query: "DELETE FROM community_mentions WHERE mentioned_id = ? OR author_id = ?", params: [actorId, actorId] },
     { query: "DELETE FROM push_notices WHERE author_id = ?", params: [actorId] },
     // 커뮤니티 설문(0048): 이 학생의 응답(답은 cascade)과, 관리자라면 만든 설문. FK cascade에 기대지 않고 명시적으로 지운다.
+    { query: "DELETE FROM survey_views WHERE profile_id = ?", params: [actorId] },
     { query: "DELETE FROM survey_responses WHERE student_id = ?", params: [actorId] },
     { query: "DELETE FROM surveys WHERE created_by_id = ?", params: [actorId] },
     { query: "DELETE FROM posts WHERE author_id = ?", params: [actorId] },

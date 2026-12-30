@@ -1,19 +1,21 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
 import { Bell, Plus, Settings2 } from "lucide-react";
 import { ActiveTabRow } from "@/components/ui/active-tab-row";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { DocumentSearchInput } from "@/components/ui/document-search-input";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
+import { ErrorText } from "@/components/ui/error-text";
 import { LayoutLink } from "@/components/ui/layout-link";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 import { BOARD_LINKS, COMMUNITY_SURVEYS_HREF, communityHref, COMMUNITY_BOARD_LABELS, communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
 import { cn } from "@/lib/utils";
-import { useCommunityBoardUnread } from "./CommunityUnread";
+import { useClearCommunityUnread, useCommunityBoardUnread } from "./CommunityUnread";
 import { PendingPosts } from "./CommunityPostRow";
 
 /** 게시판 줄의 현재 항목. 설문(SURVEY)은 게시물이 아니라 따로 있는 화면(`/community/surveys`)이다. */
@@ -73,6 +75,10 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
   children?: ReactNode;
 }) {
   const searchInputId = useId();
+  const clear = useClearCommunityUnread();
+  const studentView = useStudentView();
+  const [clearFailed, setClearFailed] = useState(false);
+  const showClear = data && !studentView && (activeTab === "FEEDBACK" || activeTab === "GENERAL");
   const unread = useCommunityBoardUnread(data ? data.requestedKey ?? activeTab : null);
   const { categories = [], activeCategory = "", requestedKey, trashHref, newPostHref } = data ?? {};
   const currentCat = categories.find((c) => c.slug === activeCategory);
@@ -126,7 +132,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               {COMMUNITY_BOARD_LABELS[tab]}{unread.has(tab) ? <UnreadDot /> : null}
             </BoardLink>
           ))}
-          <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>설문</BoardLink>
+          <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>설문{unread.has("SURVEY") ? <UnreadDot /> : null}</BoardLink>
           {!data || categories.length > 0 ? <span aria-hidden="true" className="w-3 shrink-0" /> : null}
           {!data ? <SkeletonText className="w-36 shrink-0" /> : null}
           {categories.map((cat) => (
@@ -149,7 +155,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
           action="/community"
           role="search"
           aria-label="게시물 검색"
-          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:ml-auto"
+          className="flex min-w-0 items-center gap-2 md:ml-auto"
         >
           <input type="hidden" name="boardType" value={activeTab} />
           {activeTab === "GENERAL" && activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
@@ -162,12 +168,27 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
             clearHref={communityHref(activeTab, activeCategory)}
             className="md:w-60"
           />
+          {showClear && clear ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0"
+              aria-label="믹스셋과 채널의 새 글 표시 모두 지우기"
+              onClick={async () => {
+                setClearFailed(false);
+                if (!await clear()) setClearFailed(true);
+              }}
+            >
+              모두 읽음
+            </Button>
+          ) : null}
           <span id={`${searchInputId}-scope`} className="sr-only">
             {activeTab === "GENERAL" && currentCat ? `# ${currentCat.name} 채널` : COMMUNITY_BOARD_LABELS[activeTab]}에서 띄어 쓴 단어를 제목·본문에서 모두 찾습니다. 입력한 뒤 Enter를 누르세요.
           </span>
         </SoftGetForm>}
         </div>
 
+        {showClear && clearFailed ? <ErrorText role="alert">새 글 표시를 지우지 못했습니다. 다시 시도해 주세요.</ErrorText> : null}
         {data ? children : surveys ? <PendingPosts board="GENERAL" /> : (
           <div className="flex flex-col">
             {query ? <p className="px-3.5 py-3 text-ui"><SkeletonText /></p> : null}

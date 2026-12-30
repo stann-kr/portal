@@ -2,19 +2,23 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabVisible } from "@/components/app-shell/tabs/tab-location";
+import { clearCommunityUnread } from "@/lib/actions/postReads";
 import type { UnreadPost } from "@/lib/community-unread";
 
 const UnreadContext = createContext<ReadonlyMap<string, UnreadPost>>(new Map());
+const ClearContext = createContext<(() => Promise<boolean>) | null>(null);
+const clearable = (row: UnreadPost) => row.boardType === "FEEDBACK" || row.boardType === "GENERAL";
 const RefreshContext = createContext<() => void>(() => {});
 
 export function CommunityUnreadProvider({ initial, children }: { initial: UnreadPost[]; children: ReactNode }) {
   const [rows, setRows] = useState(initial);
   const posts = useMemo(() => new Map(rows.map((row) => [row.postId, row])), [rows]);
   const request = useRef(0);
+  const clearing = useRef(false);
   const deferred = useRef(false);
   const refresh = useCallback(async () => {
     deferred.current = document.hidden;
-    if (document.hidden) return;
+    if (document.hidden || clearing.current) return;
     const id = ++request.current;
     try {
       const response = await fetch("/api/community/unread", { cache: "no-store" });
@@ -26,6 +30,26 @@ export function CommunityUnreadProvider({ initial, children }: { initial: Unread
       // 연결이 돌아오면 다음 진입·포커스에서 다시 받는다.
     }
   }, []);
+
+  const clear = useCallback(async () => {
+    const targets = rows.filter(clearable);
+    const readAt = targets[0]?.readAt;
+    if (clearing.current || !readAt) return false;
+    clearing.current = true;
+    ++request.current;
+    setRows(rows.filter((row) => !clearable(row)));
+    let saved = false;
+    try {
+      saved = await clearCommunityUnread(readAt, targets.map(({ postId, boundaryIds }) => ({ postId, boundaryIds: boundaryIds ?? "[]" })));
+      return saved;
+    } catch {
+      return false;
+    } finally {
+      if (!saved) setRows(rows);
+      clearing.current = false;
+      void refresh();
+    }
+  }, [rows, refresh]);
 
   useEffect(() => {
     let lastFocus = 0;
@@ -44,9 +68,15 @@ export function CommunityUnreadProvider({ initial, children }: { initial: Unread
 
   return (
     <RefreshContext.Provider value={refresh}>
-      <UnreadContext.Provider value={posts}>{children}</UnreadContext.Provider>
+      <ClearContext.Provider value={rows.some(clearable) ? clear : null}>
+        <UnreadContext.Provider value={posts}>{children}</UnreadContext.Provider>
+      </ClearContext.Provider>
     </RefreshContext.Provider>
   );
+}
+
+export function useClearCommunityUnread() {
+  return useContext(ClearContext);
 }
 
 export function useRefreshCommunityUnread() {
@@ -77,5 +107,5 @@ export function useUnreadBoardKeys() {
 export function UnreadLabel({ postId }: { postId: string }) {
   const post = useContext(UnreadContext).get(postId);
   if (!post) return null;
-  return <span className="mr-1.5 text-xs font-semibold text-foreground">{post.newPost ? "새 글" : `새 댓글 ${post.newComments}`}</span>;
+  return <span className="mr-1.5 text-xs font-semibold text-foreground">{post.boardType === "SURVEY" ? "새 설문" : post.newPost ? "새 글" : `새 댓글 ${post.newComments}`}</span>;
 }

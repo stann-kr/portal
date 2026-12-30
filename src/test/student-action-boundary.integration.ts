@@ -659,7 +659,8 @@ test("커뮤니티 새 글과 참여한 대화의 새 댓글은 사람별·게�
   const route = await import("@/app/api/community/unread/route");
   const response = await route.GET();
   assert.match(response.headers.get("Cache-Control") ?? "", /no-store/);
-  assert.deepEqual(await response.json(), await unread());
+  const stable = (rows: Awaited<ReturnType<typeof unread>>) => rows.map((row) => ({ ...row, readAt: 0 }));
+  assert.deepEqual(stable(await response.json()), stable(await unread()));
   const adminBefore = await queryCommunityUnread(db, admin);
   assert.ok(adminBefore.some((row) => row.postId === "before"));
   assert.ok(!adminBefore.some((row) => row.postId === "old"));
@@ -668,7 +669,7 @@ test("커뮤니티 새 글과 참여한 대화의 새 댓글은 사람별·게�
   }
   await postReadActions.recordCommunityPostView("mine", now - 50, []);
   assert.deepEqual(await unread(), []);
-  assert.deepEqual(await queryCommunityUnread(db, admin), adminBefore);
+  assert.deepEqual(stable(await queryCommunityUnread(db, admin)), stable(adminBefore));
   assert.equal((await db.select().from(portalSchema.communityPostViews)).length, 6);
   assert.deepEqual(await db.select().from(portalSchema.postReads), []);
   await db.insert(comments).values(comment("late", "mine", admin, 5));
@@ -680,6 +681,44 @@ test("커뮤니티 새 글과 참여한 대화의 새 댓글은 사람별·게�
   activeSession = createSession(admin, "admin");
   await postReadActions.recordCommunityPostView("before", now, []);
   assert.ok(!(await queryCommunityUnread(db, admin)).some((row) => row.postId === "before"));
+});
+
+test("모두 읽음은 본인의 믹스셋·채널만 지우고 공지·설문·뒤늦은 댓글과 실제 읽음 기록을 보존한다", async (context) => {
+  const me = "student-1";
+  const admin = "admin-1";
+  const db = await setupDatabase(context, createSession(me, "student"));
+  await seedProfile(db, me);
+  await seedProfile(db, admin, "admin");
+  const now = Math.floor(Date.now() / 1000);
+  const at = (offset: number) => new Date((now + offset) * 1000);
+  await db.update(profiles).set({ createdAt: at(-100) });
+  const post = (id: string, boardType: "ANNOUNCEMENT" | "GENERAL" | "FEEDBACK") =>
+    ({ id, boardType, authorId: admin, category: "general", title: id, contentHtml: id, createdAt: at(-30) });
+  await db.insert(posts).values([post("news", "ANNOUNCEMENT"), post("mix", "FEEDBACK"), post("channel", "GENERAL")]);
+  await db.insert(portalSchema.surveys).values({
+    id: "poll", requestId: "poll", title: "설문", status: "OPEN", createdById: admin, openedAt: at(-20), createdAt: at(-30), updatedAt: at(-20),
+  });
+  const comment = (id: string, postId: string, authorId: string, createdAt = at(-10)) => ({ id, postId, authorId, contentHtml: id, createdAt });
+  await db.insert(comments).values([comment("a", "news", me), comment("b", "news", admin), comment("c", "mix", me), comment("d", "mix", admin)]);
+  const unread = () => queryCommunityUnread(db, me);
+  const snapshot = await unread();
+  assert.equal(snapshot.length, 4);
+  const readAt = snapshot[0]!.readAt!;
+  const targets = snapshot.map(({ postId, boundaryIds }) => ({ postId, boundaryIds: boundaryIds! }));
+  await db.insert(posts).values({ ...post("later", "GENERAL"), createdAt: new Date(readAt * 1000) });
+  await db.insert(comments).values(comment("late", "mix", admin, new Date((readAt + 1) * 1000)));
+  assert.ok(await postReadActions.clearCommunityUnread(readAt, targets));
+  assert.deepEqual((await unread()).map(({ postId, newPost, newComments }) => [postId, newPost, newComments]).sort(), [
+    ["later", 1, 0], ["mix", 0, 1], ["news", 1, 1], ["survey:poll", 1, 0],
+  ]);
+  const views = await db.select().from(portalSchema.communityPostViews);
+  assert.deepEqual(views.map((row) => [row.postId, row.profileId]).sort(), [["channel", me], ["mix", me]]);
+  assert.deepEqual(await db.select().from(portalSchema.postReads), []);
+  activeSession = createSession(admin, "admin");
+  const adminRows = await queryCommunityUnread(db, admin);
+  assert.ok(await postReadActions.clearCommunityUnread(adminRows[0]!.readAt!, adminRows.map(({ postId, boundaryIds }) => ({ postId, boundaryIds: boundaryIds! }))));
+  assert.deepEqual((await queryCommunityUnread(db, admin)).map((row) => row.postId), ["news"]);
+  assert.deepEqual(await db.select().from(portalSchema.postReads), []);
 });
 
 test("게시물 읽음은 학생이 남의 글을 처음 연 때만 남고, 읽은 학생과 수는 관리자에게만 보인다", { concurrency: false }, async (context) => {

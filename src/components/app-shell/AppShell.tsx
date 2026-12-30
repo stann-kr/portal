@@ -66,7 +66,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   // 업무함 숫자는 Stann에게만 서버에서 센다. 세지 못해도 화면은 그대로 열고 숫자만 숨긴다.
   const [workCount, unread, channels] = await Promise.all([
     role === "admin" ? queryAdminWorkCount(createDb(), ownerId).catch(() => null) : null,
-    queryCommunityUnread(createDb(), ownerId).catch(() => []),
+    queryCommunityUnread(createDb(), ownerId, session.studentView).catch(() => []),
     getCategories().then((rows) => rows.map(({ slug, name }) => ({ slug, name }))).catch(() => []),
   ]);
   // 가이드가 열리지 않은 학생은 메뉴에서 가이드를 뺀다. 확인하지 못하면 숨긴다(열람 자체는 가이드 화면이 다시 판정한다).

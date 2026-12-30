@@ -6,7 +6,7 @@
 "use client";
 
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
-import { useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/app-link";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
@@ -20,6 +20,7 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
 import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
+import { ReadersPanel, ReadersToggle } from "@/components/community/PostReaders";
 import { SurveyEntryAnswers } from "./SurveyEntryAnswers";
 import { SurveyFrame } from "./SurveyFrame";
 
@@ -136,14 +137,35 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       </dl>
       {!results.hasOpened ? <p className="text-ui text-secondary-foreground">초안은 열기 전까지 학생에게 보이지 않습니다.</p> : null}
       {results.description ? <p className="whitespace-pre-wrap break-words text-body text-foreground">{results.description}</p> : null}
-      {results.unanswered?.length ? (
-        <details className="bg-panel px-3.5 text-ui text-secondary-foreground">
-          <summary className="cursor-pointer py-3">아직 답하지 않은 학생 {results.unanswered.length}명</summary>
-          <p className="break-words pb-3">{results.unanswered.join(" · ")}</p>
-        </details>
-      ) : null}
+      {results.readSummary ? <SurveyReaders summary={results.readSummary} total={results.targetCount} repeatable={results.repeatable} /> : null}
       <SurveyBreakdown key={String(results.repeatable)} results={results} />
     </SurveyFrame>
+  );
+}
+
+function SurveyReaders({ summary, total, repeatable }: {
+  summary: NonNullable<SurveyResults["readSummary"]>;
+  total: number;
+  repeatable: boolean;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const { count, names } = summary;
+  if (!names) return <p className="text-ui">읽음 <span className="font-mono">{count}/{total}</span></p>;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <ReadersToggle id={id} count={count} total={total} open={open} onToggle={() => setOpen((value) => !value)} />
+      {open ? (
+        <ReadersPanel
+          id={id}
+          className="w-full break-words"
+          readers={repeatable ? names.readers : names.readers.filter((reader) => reader.answered)}
+          pending={repeatable ? undefined : names.readers.filter((reader) => !reader.answered)}
+          unread={names.unread}
+          footnote="지금 수강 중인 학생이 처음 연 시각입니다. 이전 응답은 처음 답한 시각으로 표시합니다."
+        />
+      ) : null}
+    </div>
   );
 }
 

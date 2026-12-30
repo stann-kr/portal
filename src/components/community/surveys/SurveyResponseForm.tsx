@@ -9,14 +9,15 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { Check } from "lucide-react";
-import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
+import { useRefreshCommunityUnread } from "@/components/community/CommunityUnread";
+import { useTabRefresh, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { ErrorText } from "@/components/ui/error-text";
 import { Textarea } from "@/components/ui/textarea";
-import { getPublicSurveyResults, submitSurveyResponse, type PublicSurveyResults, type StudentSurvey } from "@/lib/actions/surveys";
+import { getPublicSurveyResults, recordSurveyView, submitSurveyResponse, type PublicSurveyResults, type StudentSurvey } from "@/lib/actions/surveys";
 import { createCreationOperationId, parseCreationOperationId } from "@/lib/creation-operation";
 import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
@@ -138,6 +139,20 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
   const formId = useId();
   const statusId = useId();
   const refresh = useTabRefresh();
+  const refreshUnread = useRefreshCommunityUnread();
+  const tabVisible = useTabVisible();
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (!tabVisible || viewed.current) return;
+    const record = () => {
+      if (document.hidden || viewed.current) return;
+      viewed.current = true;
+      void recordSurveyView(survey.id).then(refreshUnread).catch(() => { viewed.current = false; });
+    };
+    record();
+    document.addEventListener("visibilitychange", record);
+    return () => document.removeEventListener("visibilitychange", record);
+  }, [tabVisible, survey.id, refreshUnread]);
   const [entryKey, setEntryKey] = useState(createCreationOperationId);
   const [sentCount, setSentCount] = useState(0);
   const initial = survey.answers ?? {};
@@ -222,6 +237,7 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
           setError({ text: result.error });
           return;
         }
+        refreshUnread();
         if (survey.repeatable) {
           clear({ reason: "submitted", submittedData: { answers, entryKey } });
           lastSignature.current = "{}";
