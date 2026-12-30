@@ -16,3 +16,12 @@
   --hw-art: #2f7d55;
   --hw-disc: #e9d9a8;
 }
+.hardware {
+  --hw-mt: #ff544a;
+  --hw-display: #020304;
+  --hw-dim: #c5c8ce;
+  --hw-blue: #79c0ff;
+  --hw-plate: linear-gradient(#2a2b2e, #1d1e20 35%, #191a1c);
+  --hw-key: linear-gradient(#45474c, #303236 55%, #2a2b2f);
+  --hw-button: radial-gradient(circle at 50% 35%, #4a4c51, #2b2c30 62%, #232427);
+}

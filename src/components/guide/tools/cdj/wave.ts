@@ -108,7 +108,7 @@ export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: 
   triangle(c, x(s.cue), height - 12, 11, ORANGE);
   for (const [index, at] of Object.entries(hotCues(s))) pad(c, x(at), 0, Number(index), 13);
   // CDJ-3000: 멈춰 있고 큐에서 벗어나 있으면 위치 바가 빨갛다.
-  c.fillStyle = !s.playing && !atCue(s) ? "#ff2a20" : "#fff";
+  c.fillStyle = s.model === "CDJ-3000" && !s.playing && !atCue(s) ? "#ff2a20" : "#fff";
   c.fillRect(center - 1.5, top - 3, 3, height - top - 8);
 }
 
@@ -148,7 +148,7 @@ export function drawOverview(canvas: HTMLCanvasElement, wave: Uint8Array | null,
   c.fillRect(0, base + 1, now, 3);
   if (s.loop) { c.fillStyle = ORANGE; c.fillRect(x(s.loop.start), base + 1, Math.max(2, x(s.loop.end) - x(s.loop.start)), 3); }
   triangle(c, x(s.cue), 2, 9, ORANGE);
-  for (const [index, at] of Object.entries(hotCues(s))) pad(c, x(at), 0, Number(index), 11);
+  for (const [index, at] of Object.entries(hotCues(s))) pad(c, Math.max(6, Math.min(width - 6, x(at))), 0, Number(index), 11);
   c.fillStyle = RED;
   c.fillRect(now - 1.5, 8, 3, height - 8);
 }

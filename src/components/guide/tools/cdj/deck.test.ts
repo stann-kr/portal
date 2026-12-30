@@ -71,3 +71,20 @@ test("멈춘 상태에서 SEARCH를 누르고 있으면 이어서 감고, 떼면
   assert.equal(reduce(released, { type: "tick", value: 1 }).position, held.position);
   assert.ok(!atCue(released));
 });
+test("기종 전환과 마스터 템포는 재생과 위치를 보존하고 NXS2의 긴 누름은 처음 누른 자리를 쓴다", () => {
+  const s = run({ type: "jump", value: 1 }, { type: "cue" }, { type: "play" }, { type: "keylock" }, { type: "model", value: "CDJ-2000NXS2" });
+  assert.ok(s.playing && s.keyLock && s.position === 4 && s.cue === 4);
+  assert.deepEqual(reduce(s, { type: "holdLoop", button: "cutter", start: 1 }).loop, { start: 1, end: 9 });
+  assert.deepEqual(reduce(s, { type: "holdLoop", button: "in", start: 1 }).loop, { start: 1, end: 5 });
+});
+test("화면 루프는 박 수를 그대로 쓰고, 본체 점프 길이와 무관하게 이동한다", () => {
+  const loop = run({ type: "beats", value: 4 }, { type: "screenLoop", value: 0.25 }, { type: "jump", value: 1, beats: 1 });
+  assert.deepEqual(loop.loop, { start: 1, end: 1.25 });
+});
+test("전체 파형은 정지 중이거나 VINYL 윗면을 누른 상태에서만 이동한다", () => {
+  const seek = { type: "needle", value: 35 } as const, play = { type: "play" } as const, top = { type: "touch", top: true } as const;
+  assert.equal(run(seek).position, 35);
+  assert.equal(run(play, seek).position, 0);
+  assert.equal(run(play, top, seek).position, 35);
+  assert.equal(run(play, { type: "vinyl" }, top, seek).position, 0);
+});
