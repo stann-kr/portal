@@ -20,6 +20,11 @@ export const profiles = sqliteTable("profiles", {
   email: text("email").unique().notNull(),
   passwordHash: text("password_hash"),
   displayName: text("display_name"),
+  /**
+   * 커뮤니티에서 실명 대신 보이는 닉네임(디제이명, 0051). null이면 아직 고르지 않아 접속할 때 묻고,
+   * 빈 글이면 실명을 그대로 쓰기로 한 것이다. 실명(display_name)은 본인과 관리자 화면에만 남는다.
+   */
+  nickname: text("nickname"),
   role: text("role").default("student").notNull(),
   createdAt: integer("created_at", { mode: "timestamp" }).default(
     sql`(strftime('%s', 'now'))`,
@@ -1471,6 +1476,27 @@ export const postReads = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.postId, table.studentId] }),
     index("post_reads_student_idx").on(table.studentId),
+  ],
+);
+
+/**
+ * 커뮤니티 게시물을 마지막으로 본 시각(0051). 학생과 관리자 모두 사람마다 게시물당 한 줄이고 볼 때마다 갱신한다.
+ * 사이드바와 목록의 "새 글·새 댓글" 표시에만 쓴다. 누가 처음 읽었는지는 post_reads가 따로 갖는다.
+ */
+export const communityPostViews = sqliteTable(
+  "community_post_views",
+  {
+    postId: text("post_id")
+      .references(() => posts.id, { onDelete: "cascade" })
+      .notNull(),
+    profileId: text("profile_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    lastViewedAt: integer("last_viewed_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.profileId] }),
+    index("community_post_views_profile_idx").on(table.profileId),
   ],
 );
 
