@@ -29,13 +29,20 @@ import {
   SURVEY_LIMITS,
   SURVEY_QUESTION_KIND_LABELS,
   SURVEY_QUESTION_KINDS,
+  surveyConditionLabels,
+  type SurveyCondition,
   type SurveyQuestionInput,
   type SurveyQuestionKind,
 } from "@/lib/survey";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
-type DraftQuestion = SurveyQuestionInput & { key: string };
+type DraftCondition = { sourceKey: string; optionKeys: string[]; other: boolean };
+type DraftQuestion = Omit<SurveyQuestionInput, "showIf"> & {
+  key: string;
+  optionKeys: string[];
+  condition?: DraftCondition;
+};
 type Values = { showNames: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
 
 const LABEL = "flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui";
@@ -49,42 +56,86 @@ let keySerial = 0;
 const newKey = () => `q${Date.now().toString(36)}${(keySerial += 1)}`;
 
 function blankQuestion(kind: SurveyQuestionKind = "SINGLE"): DraftQuestion {
-  return { key: newKey(), kind, prompt: "", required: false, options: kind === "SINGLE" || kind === "MULTI" ? ["", ""] : [], scaleMinLabel: "", scaleMaxLabel: "", help: "", otherLabel: "" };
+  const options = choiceKind(kind) ? ["", ""] : [];
+  return { key: newKey(), optionKeys: options.map(newKey), kind, prompt: "", required: false, options, scaleMinLabel: "", scaleMaxLabel: "", help: "", otherLabel: "" };
 }
 
 /** 보관본의 질문을 읽는다. 모양이 다르면 그 칸은 비운다. */
 function readQuestions(value: unknown): DraftQuestion[] | null {
   if (!Array.isArray(value)) return null;
-  return value.map((item) => {
+  const questions: DraftQuestion[] = value.map((item) => {
     const raw = (item ?? {}) as Record<string, unknown>;
     const kind = SURVEY_QUESTION_KINDS.find((candidate) => candidate === raw.kind) ?? "SINGLE";
     const text = (field: unknown) => (typeof field === "string" ? field : "");
+    const options = Array.isArray(raw.options) ? raw.options.map(text) : [];
     return {
       key: newKey(),
+      optionKeys: options.map(newKey),
       kind,
       prompt: text(raw.prompt),
       required: raw.required === true,
-      options: Array.isArray(raw.options) ? raw.options.map(text) : [],
+      options,
       scaleMinLabel: text(raw.scaleMinLabel),
       scaleMaxLabel: text(raw.scaleMaxLabel),
       help: text(raw.help),
       otherLabel: text(raw.otherLabel),
     };
   });
+  for (const [index, question] of questions.entries()) {
+    const condition = value[index]?.showIf;
+    if (condition == null) continue;
+    // 순서가 뒤집힌 보관본도 복원한다. 사라진 기준은 빈 키로 남겨 오류를 표시한다.
+    const source = Number.isInteger(condition.question) ? questions[condition.question] : undefined;
+    question.condition = {
+      sourceKey: source?.key ?? "",
+      optionKeys: source?.optionKeys.filter((_, i) => Array.isArray(condition.options) && condition.options.includes(i)) ?? [],
+      other: condition.other === true,
+    };
+  }
+  return questions;
 }
 
 const choiceKind = (kind: SurveyQuestionKind) => kind === "SINGLE" || kind === "MULTI";
 /** 화면 key를 뺀 저장·비교용 질문. */
-const withoutKey = (question: DraftQuestion): SurveyQuestionInput => ({
-  kind: question.kind,
-  prompt: question.prompt,
-  required: question.required,
-  options: question.options,
-  scaleMinLabel: question.scaleMinLabel,
-  scaleMaxLabel: question.scaleMaxLabel,
-  help: question.help,
-  otherLabel: question.otherLabel,
-});
+function serializeQuestions(questions: DraftQuestion[], submitting = false): SurveyQuestionInput[] {
+  return questions.map((question) => {
+    const { condition } = question;
+    let showIf: SurveyCondition | null = null;
+    if (condition) {
+      const position = questions.findIndex((item) => item.key === condition.sourceKey);
+      const source = questions[position];
+      // 서버는 빈 선택지를 빼므로 제출할 때만 같은 방식으로 순번을 맞춘다.
+      const keys = source?.optionKeys.filter((_, i) => !submitting || source.options[i]?.trim()) ?? [];
+      showIf = {
+        question: position,
+        options: keys.flatMap((key, i) => condition.optionKeys.includes(key) ? [i] : []),
+        other: condition.other,
+      };
+    }
+    return {
+      showIf,
+      kind: question.kind,
+      prompt: question.prompt,
+      required: question.required,
+      options: question.options,
+      scaleMinLabel: question.scaleMinLabel,
+      scaleMaxLabel: question.scaleMaxLabel,
+      help: question.help,
+      otherLabel: question.otherLabel,
+    };
+  });
+}
+
+function conditionError(questions: SurveyQuestionInput[], index: number) {
+  const condition = questions[index]?.showIf;
+  if (!condition) return null;
+  const source = questions[condition.question];
+  if (!source || condition.question >= index || !choiceKind(source.kind)) return "앞에 있는 고르기 질문을 기준으로 골라 주세요.";
+  if (condition.other && !source.otherLabel.trim()) return "조건에 쓰인 직접 입력을 다시 추가하거나 조건을 고쳐 주세요.";
+  if (!condition.other && !condition.options.length) return "보이는 조건에 쓸 선택지를 하나 이상 골라 주세요.";
+  if (condition.options.some((option) => !source.options[option]?.trim())) return "조건에 쓰인 선택지의 내용을 적어 주세요.";
+  return null;
+}
 
 export function SurveyEditorForm({ actorId, survey }: {
   actorId: string;
@@ -110,7 +161,7 @@ export function SurveyEditorForm({ actorId, survey }: {
     title: survey?.title ?? "",
     description: survey?.description ?? "",
     closesAt: survey?.closesAt ?? "",
-    questions: survey ? survey.questions.map((question) => ({ ...question, key: newKey() })) : [blankQuestion()],
+    questions: survey ? readQuestions(survey.questions)! : [blankQuestion()],
   };
   const [values, setValues] = useState<Values>(initial);
   const [operationId, setOperationId] = useState(createCreationOperationId);
@@ -123,7 +174,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   // ─── local draft ───
   const restoredRef = useRef(0);
   const [restoreCount, setRestoreCount] = useState(0);
-  const draft = useFormDraft<Values & { operationId?: string; baseVersion?: number }>(
+  const draft = useFormDraft<Omit<Values, "questions"> & { questions: SurveyQuestionInput[]; operationId?: string; baseVersion?: number }>(
     createDocumentDraftKey("community-post", actorId, survey ? `survey:${survey.id}` : "survey:new"),
     (saved) => {
       const questions = readQuestions(saved.questions);
@@ -150,11 +201,13 @@ export function SurveyEditorForm({ actorId, survey }: {
     },
   );
   const { loaded, save, clear } = draft;
-  const snapshot = { ...values, ...(survey ? { baseVersion } : { operationId }) };
-  const signature = JSON.stringify({ ...snapshot, questions: values.questions.map(withoutKey) });
-  const initialSignature = useRef(JSON.stringify({ ...initial, ...(survey ? { baseVersion: survey.version } : {}), questions: initial.questions.map(withoutKey) }));
+  const questions = serializeQuestions(values.questions);
+  const errors = questions.map((_, i) => conditionError(questions, i));
+  const snapshot = { ...values, questions, ...(survey ? { baseVersion } : { operationId }) };
+  const signature = JSON.stringify(snapshot);
+  const initialSignature = useRef(JSON.stringify({ ...initial, ...(survey ? { baseVersion: survey.version } : {}), questions: serializeQuestions(initial.questions) }));
   // 만들기: 작성 정보(operationId)를 뺀 내용이 처음 빈 양식 그대로인지 비교한다(선택지·필수·종류만 바꿔도 쓴 것으로 본다).
-  const content = JSON.stringify({ ...values, questions: values.questions.map(withoutKey) });
+  const content = JSON.stringify({ ...values, questions });
   const initialContent = useRef(content);
   const lastSignature = useRef(signature);
   const snapshotRef = useRef(snapshot);
@@ -187,14 +240,14 @@ export function SurveyEditorForm({ actorId, survey }: {
     });
 
   const submit = () => {
-    if (!draft.loaded || !draft.canSubmit || stale || pending) return;
+    if (!draft.loaded || !draft.canSubmit || stale || pending || errors.some(Boolean)) return;
     draft.flush();
     setError(null);
     const payload = {
       showNames: values.showNames,
       title: values.title,
       description: values.description,
-      questions: values.questions.map(withoutKey),
+      questions: serializeQuestions(values.questions, true),
     };
     startTransition(async () => {
       try {
@@ -291,7 +344,18 @@ export function SurveyEditorForm({ actorId, survey }: {
             <QuestionCard
               key={question.key}
               index={index}
-              count={values.questions.length}
+              questions={values.questions}
+              savedQuestions={questions}
+              error={errors[index] ?? null}
+              locked={locked}
+              onFollow={(optionKey) => {
+                const next = [...values.questions];
+                next.splice(index + 1, 0, {
+                  ...blankQuestion("TEXT"),
+                  condition: { sourceKey: question.key, optionKeys: optionKey ? [optionKey] : [], other: !optionKey },
+                });
+                update({ questions: next });
+              }}
               question={question}
               disabled={disabled || locked}
               extrasDisabled={disabled}
@@ -348,7 +412,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         >
           취소
         </Link>
-        <Button type="submit" size="touch" pending={pending} disabled={disabled || stale || !draft.canSubmit} className="flex-[2] md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
+        <Button type="submit" size="touch" pending={pending} disabled={disabled || stale || !draft.canSubmit || errors.some(Boolean)} className="flex-[2] md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
           {creating ? "초안으로 저장" : "저장"}
         </Button>
       </div>
@@ -356,9 +420,13 @@ export function SurveyEditorForm({ actorId, survey }: {
   );
 }
 
-function QuestionCard({ index, count, question, disabled, extrasDisabled, onChange, onMove, onRemove }: {
+function QuestionCard({ index, questions, savedQuestions, error, locked, onFollow, question, disabled, extrasDisabled, onChange, onMove, onRemove }: {
   index: number;
-  count: number;
+  questions: DraftQuestion[];
+  savedQuestions: SurveyQuestionInput[];
+  error: string | null;
+  locked: boolean;
+  onFollow: (optionKey: string | null) => void;
   question: DraftQuestion;
   disabled: boolean;
   /** 예시와 직접 입력 칸은 응답이 생긴 뒤에도 고친다. */
@@ -369,6 +437,21 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
 }) {
   const id = useId();
   const number = index + 1;
+  const count = questions.length;
+  const condition = savedQuestions[index]!.showIf;
+  const otherLocked = locked && savedQuestions.some((item) => item.showIf?.question === index && item.showIf.other);
+  const follow = (key: string | null, label: string) => locked ? null : (
+    <Button
+      type="button"
+      variant="ghost"
+      className="shrink-0 px-1 text-xs text-secondary-foreground"
+      aria-label={`질문 ${number} ${label} 이 답에 이어 묻기`}
+      disabled={disabled || count >= SURVEY_LIMITS.questions}
+      onClick={() => onFollow(key)}
+    >
+      이 답에 이어 묻기
+    </Button>
+  );
   // 이름을 지우고 다시 쓰는 동안에도 칸이 사라지지 않는다.
   const [otherOpen, setOther] = useState(false);
   const other = otherOpen || question.otherLabel !== "";
@@ -386,7 +469,7 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
             const kind = event.target.value as SurveyQuestionKind;
             onChange({
               kind,
-              options: choiceKind(kind) ? (question.options.length >= 2 ? question.options : ["", ""]) : question.options,
+              ...(choiceKind(kind) && !question.options.length ? { options: ["", ""], optionKeys: [newKey(), newKey()] } : {}),
             });
           }}
         >
@@ -406,6 +489,12 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
           <RowIconAction kind="delete" aria-label={`질문 ${number} 지우기`} disabled={disabled || count === 1} onClick={onRemove} />
         </RowActions>
       </div>
+      {condition && !error ? (
+        <p className="break-words text-ui text-secondary-foreground">
+          {condition.question + 1}번에서 {surveyConditionLabels(savedQuestions[condition.question]!, condition)} 고르면 보임
+        </p>
+      ) : null}
+      {error ? <ErrorText role="alert">{error}</ErrorText> : null}
       <label className="sr-only" htmlFor={`${id}-prompt`}>질문 {number}</label>
       <Textarea
         id={`${id}-prompt`}
@@ -429,18 +518,20 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
         />
       </label>
       {choiceKind(question.kind) ? (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="mb-2 text-ui text-secondary-foreground">선택지 ({question.kind === "SINGLE" ? "하나만 고름" : "여러 개 고름"})</legend>
           {question.options.map((option, optionIndex) => (
-            <div key={optionIndex} className="flex items-center gap-2">
+            <div key={question.optionKeys[optionIndex]} className="flex items-center gap-2">
               <span aria-hidden="true" className={cn("size-3 shrink-0 border border-faint", question.kind === "SINGLE" && "rounded-full")} />
               <Input
                 aria-label={`질문 ${number} 선택지 ${optionIndex + 1}`}
+                className="min-w-0"
                 value={option}
                 maxLength={SURVEY_LIMITS.option}
                 disabled={disabled}
                 onChange={(event) => onChange({ options: question.options.map((item, itemIndex) => (itemIndex === optionIndex ? event.target.value : item)) })}
               />
+              {follow(question.optionKeys[optionIndex]!, `선택지 ${optionIndex + 1}`)}
               <Button
                 type="button"
                 variant="ghost"
@@ -448,7 +539,10 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
                 className="size-11 shrink-0 md:fine-hover:size-8"
                 aria-label={`질문 ${number} 선택지 ${optionIndex + 1} 지우기`}
                 disabled={disabled || question.options.length <= 2}
-                onClick={() => onChange({ options: question.options.filter((_, itemIndex) => itemIndex !== optionIndex) })}
+                onClick={() => onChange({
+                  options: question.options.filter((_, itemIndex) => itemIndex !== optionIndex),
+                  optionKeys: question.optionKeys.filter((_, itemIndex) => itemIndex !== optionIndex),
+                })}
               >
                 <X className="size-4 md:fine-hover:size-3.5" strokeWidth={1.6} aria-hidden="true" />
               </Button>
@@ -459,6 +553,7 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
               <span aria-hidden="true" className={cn("size-3 shrink-0 border border-faint", question.kind === "SINGLE" && "rounded-full")} />
               <Input
                 aria-label={`질문 ${number} 직접 입력 선택지 이름`}
+                className="min-w-0"
                 value={question.otherLabel}
                 maxLength={SURVEY_LIMITS.option}
                 disabled={extrasDisabled}
@@ -466,27 +561,29 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
                 onChange={(event) => onChange({ otherLabel: event.target.value })}
                 onBlur={() => { if (!question.otherLabel.trim()) onChange({ otherLabel: OTHER_LABEL }); }}
               />
-              <span className="shrink-0 text-xs text-muted-foreground">학생이 직접 씀</span>
+              {follow(null, "직접 입력")}
+              <span className="sr-only md:not-sr-only md:shrink-0 md:text-xs md:text-muted-foreground">학생이 직접 씀</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="size-11 shrink-0 md:fine-hover:size-8"
                 aria-label={`질문 ${number} 직접 입력 선택지 지우기`}
-                disabled={extrasDisabled}
+                disabled={extrasDisabled || otherLocked}
                 onClick={() => { setOther(false); onChange({ otherLabel: "" }); }}
               >
                 <X className="size-4 md:fine-hover:size-3.5" strokeWidth={1.6} aria-hidden="true" />
               </Button>
             </div>
           ) : null}
+          {otherLocked ? <p className="text-ui text-secondary-foreground">다른 질문의 조건에 쓰인 직접 입력은 지울 수 없습니다.</p> : null}
           <div className="flex flex-wrap gap-x-2">
             <Button
               type="button"
               variant="ghost"
               className="gap-1.5"
               disabled={disabled || question.options.length >= SURVEY_LIMITS.options}
-              onClick={() => onChange({ options: [...question.options, ""] })}
+              onClick={() => onChange({ options: [...question.options, ""], optionKeys: [...question.optionKeys, newKey()] })}
             >
               <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />선택지 추가
             </Button>
@@ -511,6 +608,84 @@ function QuestionCard({ index, count, question, disabled, extrasDisabled, onChan
       ) : (
         <p className="text-ui text-muted-foreground">학생이 여러 줄 글로 답합니다.</p>
       )}
+      {!locked ? (
+        <ConditionEditor
+          previous={questions.slice(0, index)}
+          number={number}
+          condition={question.condition}
+          disabled={disabled}
+          onChange={(condition) => onChange({ condition })}
+        />
+      ) : null}
     </li>
+  );
+}
+
+function ConditionEditor({ previous, number, condition, disabled, onChange }: {
+  previous: DraftQuestion[];
+  number: number;
+  condition?: DraftCondition;
+  disabled: boolean;
+  onChange: (condition?: DraftCondition) => void;
+}) {
+  const choices = previous.filter((item) => choiceKind(item.kind));
+  const select = (sourceKey: string) => onChange({ sourceKey, optionKeys: [], other: false });
+  if (!condition) {
+    const last = choices.at(-1);
+    return last ? (
+      <Button type="button" variant="ghost" className="self-start" aria-label={`질문 ${number} 조건 추가`} disabled={disabled} onClick={() => select(last.key)}>
+        조건 추가
+      </Button>
+    ) : null;
+  }
+  const source = choices.find((item) => item.key === condition.sourceKey);
+  return (
+    <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-2 border-t border-faint pt-2 text-ui">
+      <legend className="sr-only">질문 {number} 보이는 조건</legend>
+      <div className="flex items-center justify-between">
+        <span className="font-medium text-secondary-foreground">보이는 조건</span>
+        <Button type="button" variant="ghost" aria-label={`질문 ${number} 조건 지우기`} onClick={() => onChange()}>조건 지우기</Button>
+      </div>
+      <label className="flex min-w-0 items-center gap-2">
+        질문
+        <NativeSelect
+          className="h-11 min-w-0 flex-1 truncate px-2.5 text-base md:h-9 md:text-ui"
+          value={source ? previous.indexOf(source) : ""}
+          onChange={(event) => select(previous[Number(event.target.value)]!.key)}
+          aria-label={`질문 ${number}의 기준 질문`}
+        >
+          {!source ? <option value="" disabled>질문을 골라 주세요</option> : null}
+          {previous.map((item, i) => choiceKind(item.kind) ? (
+            <option key={item.key} value={i}>{i + 1}. {item.prompt || "제목 없음"}</option>
+          ) : null)}
+        </NativeSelect>
+        에서
+      </label>
+      {source ? (
+        <div className="flex flex-wrap gap-x-4">
+          {source.optionKeys.map((key, i) => (
+            <label key={key} className="flex min-h-11 min-w-0 items-center gap-2 md:min-h-9">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-foreground"
+                checked={condition.optionKeys.includes(key)}
+                onChange={(event) => onChange({
+                  ...condition,
+                  optionKeys: event.target.checked ? [...condition.optionKeys, key] : condition.optionKeys.filter((item) => item !== key),
+                })}
+              />
+              <span className="min-w-0 break-words">{source.options[i] || `선택지 ${i + 1}`}</span>
+            </label>
+          ))}
+          {source.otherLabel || condition.other ? (
+            <label className="flex min-h-11 min-w-0 items-center gap-2 md:min-h-9">
+              <input type="checkbox" className="size-4 shrink-0 accent-foreground" checked={condition.other} onChange={(event) => onChange({ ...condition, other: event.target.checked })} />
+              <span className="min-w-0 break-words">{source.otherLabel || "삭제된 직접 입력"}</span>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="text-secondary-foreground">체크한 답 중 하나라도 고르면 보입니다.</p>
+    </fieldset>
   );
 }
