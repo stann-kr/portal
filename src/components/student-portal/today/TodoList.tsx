@@ -11,6 +11,7 @@ import { assignmentTaskHref, buildHomeArrivalHref, homeArrivalKey } from "@/lib/
 import { getAssignmentTaskDueAt, type StudentTodoEntry, type StudentTodoStatus } from "@/lib/student-today";
 import type { StudentHomeArrival, StudentHomeArrivalKind } from "@/lib/student-home-arrivals";
 import { UnifiedItemDot, UNIFIED_ITEM_TYPE_DOT_CLASS } from "@/components/ui/unified-item-type";
+import { COMMUNITY_SURVEYS_HREF } from "@/lib/community-location";
 import { cn } from "@/lib/utils";
 import { TODO_ROW_CLASS } from "./HomeSection";
 
@@ -127,6 +128,22 @@ export function TodoList({
       {entries.length === 0 ? empty : (
         <ul>
           {entries.map((entry) => {
+            if (entry.kind === "survey") {
+              const { id, title, closesAt } = entry.survey;
+              return (
+                <li key={`survey-${id}`}>
+                  <Link href={`${COMMUNITY_SURVEYS_HREF}/${encodeURIComponent(id)}`} className={TODO_ROW_CLASS} data-todo-kind="survey">
+                    <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 bg-secondary-foreground" />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="line-clamp-2 break-words text-md md:text-body">{title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        답할 설문{closesAt ? ` · ${formatKstDot(closesAt, { weekday: true, time: true, referenceTime })} 마감` : ""}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            }
             if (entry.kind === "task") {
               const { item } = entry;
               // 낼 과제는 그 과제가 펼쳐진 과제 화면(분석 과제는 분석 쓰기 화면)으로 보낸다.
