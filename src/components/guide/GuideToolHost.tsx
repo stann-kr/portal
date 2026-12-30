@@ -22,7 +22,8 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
   blockId: string | null;
   expanded: boolean;
   completed: readonly string[];
-  onMission: (toolId: string, missionId: string) => void;
+  /** 연습 기록을 Stann도 본다고 알릴 차례면 참. */
+  onMission: (toolId: string, missionId: string) => boolean;
 }) {
   const [opened, setOpened] = useState(false);
   const [tool, setTool] = useState<GuideTool | null>(null);
@@ -57,7 +58,7 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
   const report = useCallback((missionId: string) => {
     const mission = tool?.missions.find((item) => item.id === missionId);
     if (!mission || completed.includes(missionId)) return;
-    onMission(toolId, missionId);
+    if (onMission(toolId, missionId)) setShowSharing(true);
     setNotice(`해 봄 · ${mission.text}`);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setNotice(""), 2400);

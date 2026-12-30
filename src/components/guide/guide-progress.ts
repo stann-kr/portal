@@ -142,16 +142,18 @@ export function useGuideProgress(actorId: string, isAdmin: boolean, readOnly: bo
     ...current, lastSteps: { ...current.lastSteps, [pageId]: title },
   })), [update]);
   const completeMission = useCallback((toolId: string, missionId: string) => {
-    if (readOnly) return;
+    if (readOnly) return false;
+    const notify = !isAdmin && !parseGuideProgress(readRaw(key)).notified;
     update((current) => {
       const done = current.missions[toolId] ?? [];
       if (done.includes(missionId)) return current;
       const pending = pendingOf(current);
-      return { ...current, missions: { ...current.missions, [toolId]: [...done, missionId] },
+      return { ...current, notified: current.notified || notify, missions: { ...current.missions, [toolId]: [...done, missionId] },
         pending: { ...pending, missions: [...pending.missions, { toolId, missionId, at: Date.now() }] } };
     });
     void sync();
-  }, [readOnly, sync, update]);
+    return notify;
+  }, [isAdmin, key, readOnly, sync, update]);
   const recordResult = useCallback((toolId: string, result: PracticeResult) => {
     if (readOnly) return false;
     const row = { ...result, toolId, at: Date.now(), id: createSecureUuid() };
