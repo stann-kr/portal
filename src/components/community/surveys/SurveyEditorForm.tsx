@@ -3,7 +3,7 @@
  * @description 관리자 설문 만들기·고치기. 제목·설명·마감(선택)과 질문 목록(하나 고르기·여러 개 고르기·주관식·척도 1~5, 질문별 필수).
  * 글이 긴 form이라 쓰던 내용을 이 기기에 보관하고(local draft) 저장 중에는 이동을 막는다(AGENTS.md 불변식).
  * 만들기는 operationId로 재전송을 한 번만 저장한다. 고치기 보관본은 시작한 version을 함께 두고, 그 사이 바뀌었으면 저장을 막는다.
- * 응답이 생긴 설문은 질문 구조를 잠그고 제목·설명·마감과 질문별 예시·직접 입력만 고친다(서버도 거부한다).
+ * 응답이 생긴 설문은 질문 구조를 잠그고 제목·설명·마감·이름 표시와 질문별 예시·직접 입력만 고친다(서버도 거부한다).
  */
 "use client";
 
@@ -15,6 +15,7 @@ import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { RowActions, RowIconAction } from "@/components/admin/RowActions";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -35,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
 type DraftQuestion = SurveyQuestionInput & { key: string };
-type Values = { title: string; description: string; closesAt: string; questions: DraftQuestion[] };
+type Values = { showNames: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
 
 const LABEL = "flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui";
 const STALE_EDIT_DRAFT =
@@ -91,6 +92,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   survey?: {
     id: string;
     version: number;
+    showNames: boolean;
     title: string;
     description: string;
     closesAt: string;
@@ -104,6 +106,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   const creating = !survey;
   const locked = Boolean(survey && survey.responseCount > 0);
   const initial: Values = {
+    showNames: survey?.showNames ?? true,
     title: survey?.title ?? "",
     description: survey?.description ?? "",
     closesAt: survey?.closesAt ?? "",
@@ -132,6 +135,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         if (savedOperation) setOperationId(savedOperation);
       }
       setValues({
+        showNames: typeof saved.showNames === "boolean" ? saved.showNames : initial.showNames,
         title: typeof saved.title === "string" ? saved.title : "",
         description: typeof saved.description === "string" ? saved.description : "",
         closesAt: typeof saved.closesAt === "string" ? saved.closesAt : "",
@@ -187,6 +191,7 @@ export function SurveyEditorForm({ actorId, survey }: {
     draft.flush();
     setError(null);
     const payload = {
+      showNames: values.showNames,
       title: values.title,
       description: values.description,
       questions: values.questions.map(withoutKey),
@@ -247,6 +252,21 @@ export function SurveyEditorForm({ actorId, survey }: {
             placeholder="무엇을 왜 묻는지 적어 두면 답하기 쉽습니다."
           />
         </label>
+        <div className="flex flex-col gap-2">
+          <ChoiceGroup
+            label="답을 볼 때"
+            variant="segment"
+            options={[{ value: "named", label: "이름과 함께" }, { value: "anonymous", label: "익명" }]}
+            value={values.showNames ? "named" : "anonymous"}
+            onChange={(value) => update({ showNames: value === "named" })}
+            disabled={disabled}
+          />
+          {survey && survey.showNames !== values.showNames ? (
+            <p role="status" className="text-ui text-secondary-foreground">
+              {values.showNames ? "먼저 받은 답은 계속 이름 없이 보입니다." : "이미 이름과 함께 받은 답은 계속 이름이 보입니다."}
+            </p>
+          ) : null}
+        </div>
         <label className={cn(LABEL, "md:max-w-xs")}>
           마감 (선택, 비우면 직접 닫을 때까지)
           <Input
@@ -263,7 +283,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         <h2 className="text-ui font-semibold text-secondary-foreground">질문 <span className="font-mono text-xs font-normal text-muted-foreground">{values.questions.length}</span></h2>
         {locked ? (
           <p className="bg-panel px-3.5 py-3 text-ui text-secondary-foreground">
-            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
+            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감·이름 표시와 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
           </p>
         ) : null}
         <ol className="flex flex-col gap-3">

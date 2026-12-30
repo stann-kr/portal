@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { Check } from "lucide-react";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -54,12 +55,76 @@ const isEmpty = (value: SurveyAnswerValue | undefined) => {
   return !note.trim() && (choice === null || choice === "" || (Array.isArray(choice) && choice.length === 0));
 };
 
-export function SurveyResponseForm({ actorId, survey }: { actorId: string; survey: StudentSurvey }) {
+function ResponseNotice({ survey, statusId, previouslyNamed }: {
+  survey: StudentSurvey;
+  statusId: string;
+  previouslyNamed: boolean | null;
+}) {
+  const editable = survey.accepting;
+  return (
+    <div id={statusId} className="flex flex-col gap-2 bg-panel px-3.5 py-3 text-ui md:px-4 text-secondary-foreground">
+      {survey.description ? <p className="whitespace-pre-wrap text-body text-foreground">{survey.description}</p> : null}
+      <p>
+        {editable
+          ? survey.closesAt ? `${formatKstMonthDayTime(survey.closesAt)}에 마감합니다. ` : "Stann이 닫을 때까지 응답을 받습니다. "
+          : "마감된 설문입니다. "}
+        {survey.showNames
+          ? "이 설문은 Stann이 이름과 함께 봅니다. 다른 레슨생에게는 보이지 않습니다."
+          : "Stann의 결과 화면에는 이름이 나오지 않습니다."}{editable ? " 응답은 마감 전까지 고칠 수 있습니다." : ""}
+      </p>
+      {previouslyNamed !== null && previouslyNamed !== survey.showNames ? (
+        <p className="font-medium text-foreground">
+          {survey.showNames
+            ? editable ? "전에 낸 답은 이름 없이 저장돼 있습니다. 다시 보내면 이름과 함께 보입니다." : "전에 낸 답은 이름 없이 저장돼 있습니다."
+            : editable ? "전에 낸 답은 이름과 함께 저장돼 있습니다. 다시 보내면 이름 없이 보입니다." : "전에 낸 답은 이름과 함께 저장돼 있습니다."}
+        </p>
+      ) : null}
+      {previouslyNamed !== null ? (
+        <p className="flex items-center gap-1.5 text-foreground">
+          <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          응답함
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type ResponseProps = { actorId: string; survey: StudentSurvey };
+
+export function SurveyResponseForm(props: ResponseProps) {
+  const id = useId();
+  const { survey } = props;
+  // 학생 시선에서는 기기에 보관된 답을 읽거나 쓰는 hook도 열지 않는다.
+  if (!useStudentView()) return <StudentResponse {...props} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <ResponseNotice survey={survey} statusId={id} previouslyNamed={survey.previouslyNamed} />
+      <p className="text-ui text-secondary-foreground">학생 시선에서는 응답 여부와 답을 숨깁니다.</p>
+      <ol className="flex flex-col gap-3">
+        {survey.questions.map((question, index) => (
+          <QuestionField
+            key={question.id}
+            fieldId={`${id}-${question.id}`}
+            number={index + 1}
+            question={question}
+            value={survey.answers?.[question.id]}
+            disabled
+            invalid={false}
+            errorText={null}
+            onChange={() => undefined}
+          />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function StudentResponse({ actorId, survey }: ResponseProps) {
   const formId = useId();
   const statusId = useId();
   const initial = survey.answers ?? {};
   const [answers, setAnswers] = useState<Answers>(initial);
-  const [submittedAt, setSubmittedAt] = useState<Date | null>(survey.submittedAt);
+  const [previouslyNamed, setPreviouslyNamed] = useState(survey.previouslyNamed);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; questionId?: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -118,14 +183,14 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
     const sending = answers;
     startTransition(async () => {
       try {
-        const result = await submitSurveyResponse({ surveyId: survey.id, answers: sending });
+        const result = await submitSurveyResponse({ surveyId: survey.id, answers: sending, named: survey.showNames });
         if (!result.success) {
           setError({ text: result.error });
           return;
         }
         clear({ reason: "submitted", submittedData: { answers: sending } });
         initialSignature.current = JSON.stringify(sending);
-        setSubmittedAt((current) => current ?? new Date());
+        setPreviouslyNamed(survey.showNames);
         setMessage(result.updated ? "응답을 고쳤습니다." : "응답을 보냈습니다. 마감 전까지 고칠 수 있습니다.");
       } catch {
         setError({ text: "보낸 결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인한 뒤 다시 시도해 주세요." });
@@ -145,21 +210,7 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
         submit();
       }}
     >
-      <div id={statusId} className="flex flex-col gap-2 bg-panel px-3.5 py-3 text-ui md:px-4 text-secondary-foreground">
-        {survey.description ? <p className="whitespace-pre-wrap text-body text-foreground">{survey.description}</p> : null}
-        <p>
-          {editable
-            ? survey.closesAt ? `${formatKstMonthDayTime(survey.closesAt)}에 마감합니다. ` : "Stann이 닫을 때까지 응답을 받습니다. "
-            : "마감된 설문입니다. "}
-          Stann의 결과 화면에는 이름이 나오지 않습니다.{editable ? " 응답은 마감 전까지 고칠 수 있습니다." : ""}
-        </p>
-        {submittedAt ? (
-          <p className="flex items-center gap-1.5 text-foreground">
-            <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            응답함
-          </p>
-        ) : null}
-      </div>
+      <ResponseNotice survey={survey} statusId={statusId} previouslyNamed={previouslyNamed} />
 
       <ol className="flex flex-col gap-3">
         {survey.questions.map((question, index) => (
@@ -181,7 +232,12 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
       <p role="status" className={cn("text-ui text-foreground", !message && "sr-only")}>{message}</p>
       {editable ? <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={pending} quiet /> : null}
 
-      <div className="sticky bottom-0 -mx-5 flex gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:justify-end md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+      <div className="sticky bottom-0 -mx-5 flex flex-wrap items-center gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:justify-end md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+        {editable ? (
+          <span className="basis-full text-ui text-secondary-foreground md:mr-auto md:basis-auto">
+            {survey.showNames ? "이름과 함께 보냅니다." : "익명으로 보냅니다."}
+          </span>
+        ) : null}
         <Link
           href={COMMUNITY_SURVEYS_HREF}
           aria-disabled={pending}
@@ -195,7 +251,7 @@ export function SurveyResponseForm({ actorId, survey }: { actorId: string; surve
         </Link>
         {editable ? (
           <Button type="submit" size="touch" pending={pending} disabled={disabled || !draft.canSubmit} className="flex-[2] md:h-9 md:flex-none md:rounded-md md:px-4 md:text-ui">
-            {submittedAt ? "응답 고치기" : "응답 보내기"}
+            {previouslyNamed !== null ? "응답 고치기" : "응답 보내기"}
           </Button>
         ) : null}
       </div>

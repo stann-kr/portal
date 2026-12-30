@@ -7,6 +7,7 @@
 
 import Link from "@/components/ui/app-link";
 import { ClipboardList, Plus } from "lucide-react";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { COMMUNITY_SURVEYS_HREF, CommunityLayout } from "@/components/community/CommunityLayout";
 import { buttonClassName } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
   now: number;
 }) {
   const newHref = `${COMMUNITY_SURVEYS_HREF}/new`;
+  const viewingStudent = useStudentView() !== null;
   return (
     <CommunityLayout
       isAdmin={isAdmin}
@@ -57,7 +59,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
     >
       <section aria-label="설문" className="flex flex-col gap-3">
         {isAdmin ? null : (
-          <p className="px-3.5 text-ui text-secondary-foreground">Stann이 레슨에 대해 묻는 설문입니다. Stann의 결과 화면에는 이름이 나오지 않습니다.</p>
+          <p className="px-3.5 text-ui text-secondary-foreground">Stann이 레슨에 대해 묻는 설문입니다.</p>
         )}
         {surveys.length === 0 ? (
           <EmptyState
@@ -79,9 +81,9 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
                         {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" /> : null}
                         <span className="line-clamp-2 min-w-0 break-words">{survey.title}</span>
                       </span>
-                      <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)}</span>
+                      <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)} · {survey.showNames ? "이름 표시" : "익명"}</span>
                     </span>
-                    {isAdmin ? null : (
+                    {isAdmin || viewingStudent ? null : (
                       <span className={cn("shrink-0 text-ui", waiting ? "font-medium text-foreground" : "text-muted-foreground")}>
                         {survey.responded ? "응답함" : accepting ? "아직 응답 안 함" : "응답 안 함"}
                       </span>
