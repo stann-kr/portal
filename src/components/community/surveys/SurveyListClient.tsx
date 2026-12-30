@@ -10,6 +10,7 @@ import { ClipboardList, Plus } from "lucide-react";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { COMMUNITY_SURVEYS_HREF, CommunityLayout } from "@/components/community/CommunityLayout";
+import { UnreadLabel } from "@/components/community/CommunityUnread";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TruncatedNote } from "@/components/ui/truncated-note";
@@ -24,7 +25,7 @@ function rowMeta(survey: SurveyListItem, isAdmin: boolean, now: number): string 
   const parts = [surveyStatusLabel(survey.status, survey.closesAt, now)];
   if (survey.closesAt && isSurveyAccepting(survey.status, survey.closesAt, now)) parts.push(`${formatKstMonthDayTime(survey.closesAt)} 마감`);
   if (survey.repeatable) parts.push("여러 번");
-  if (isAdmin && survey.status !== "DRAFT") parts.push(`응답 ${survey.responseCount}`);
+  if (isAdmin && survey.status !== "DRAFT") parts.push(`응답 ${survey.responseCount}`, `읽음 ${survey.readCount}`);
   parts.push(formatKstShortDate(survey.createdAt));
   return parts.join(" · ");
 }
@@ -80,7 +81,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex min-w-0 items-center gap-2 text-md font-medium">
                         {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" /> : null}
-                        <span className="line-clamp-2 min-w-0 break-words">{survey.title}</span>
+                        <span className="line-clamp-2 min-w-0 break-words">{!isAdmin && accepting ? <UnreadLabel postId={`survey:${survey.id}`} /> : null}{survey.title}</span>
                       </span>
                       <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)} · {survey.publicResults ? "모두에게 공개" : "Stann만 보기"}</span>
                     </span>

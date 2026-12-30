@@ -12,7 +12,7 @@ import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
-import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys } from "@/db/schema";
+import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys, surveyViews } from "@/db/schema";
 import { requireAdmin, requireAuth, type AuthSession } from "@/lib/auth-guard";
 import { parseCreationOperationId } from "@/lib/creation-operation";
 import { parseKstDateTimeInput } from "@/lib/date-input";
@@ -21,7 +21,7 @@ import {
   executeDocumentStatementsAtomically,
   type DocumentAtomicStatement,
 } from "@/lib/document-lifecycle-atomic";
-import { groupDisplayName } from "@/lib/public-author-name";
+import { communityAuthorName, groupDisplayName } from "@/lib/public-author-name";
 import { notifyPush } from "@/lib/push/notify";
 import { isSilentPush } from "@/lib/push/silent";
 import { activeSignedUpStudent } from "@/lib/push-notice-audience";
@@ -56,6 +56,7 @@ export type SurveyListItem = {
   /** 관리자: 응답 수. 학생: 내가 보낸 횟수. */
   responseCount: number;
   responded: boolean;
+  readCount?: number;
 };
 
 export type SurveyEditData = {
@@ -87,7 +88,13 @@ export type SurveyResults = {
   people: { name: string; submittedAt: Date; answers: Record<string, SurveyAnswerValue> }[];
   anonymousCount: number;
   respondentCount: number | null;
-  unanswered: string[] | null;
+  readSummary: {
+    count: number;
+    names: {
+      readers: { id: string; name: string; at: Date; answered: boolean }[];
+      unread: { id: string; name: string }[];
+    } | null;
+  } | null;
   questions: SurveyQuestionResult[];
 };
 
@@ -446,8 +453,11 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
   const db = createDb();
   const [questions, students, rows] = await Promise.all([
     loadQuestions(survey.id),
-    forStudents ? [] : db.select({ id: profiles.id, displayName: profiles.displayName, nickname: profiles.nickname })
-      .from(profiles).where(activeSignedUpStudent),
+    forStudents ? [] : db.select({ id: profiles.id, name: communityAuthorName(true), at: surveyViews.firstViewedAt })
+      .from(profiles)
+      .leftJoin(surveyViews, and(eq(surveyViews.profileId, profiles.id), eq(surveyViews.surveyId, survey.id)))
+      .where(activeSignedUpStudent)
+      .orderBy(asc(surveyViews.firstViewedAt), asc(profiles.id)),
     db.select({
       responseId: surveyResponses.id,
       named: surveyResponses.named,
@@ -484,6 +494,8 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
     const kind = questionId && kinds.get(questionId);
     if (kind && value !== null) person.answers[questionId] = parseStoredSurveyAnswer(kind, value);
   }
+  const readers = students.flatMap(({ id, name, at }) =>
+    at ? [{ id, name: name ?? "이름 없음", at, answered: respondents.has(id) }] : []);
   return {
     id: survey.id,
     version: survey.version,
@@ -499,9 +511,15 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
     anonymousCount: anonymous.size,
     respondentCount: anonymous.size === 0 ? respondents.size : null,
     people: survey.repeatable ? [...people.values()] : [...people.values()].sort((a, b) => a.name.localeCompare(b.name, "ko")),
-    unanswered: !forStudents && !survey.repeatable && anonymous.size === 0
-      ? students.filter((student) => !respondents.has(student.id)).map(surveyName).sort((a, b) => a.localeCompare(b, "ko"))
-      : null,
+    // 익명 답이 하나라도 있으면 읽은 학생과 안 읽은 학생 모두 서버에서 감춘다.
+    readSummary: forStudents || survey.status === "DRAFT" ? null : {
+      count: readers.length,
+      names: anonymous.size ? null : {
+        readers,
+        unread: students.filter(({ at }) => !at).map(({ id, name }) => ({ id, name: name ?? "이름 없음" }))
+          .sort((a, b) => a.name.localeCompare(b.name, "ko")),
+      },
+    },
     questions: summarizeSurvey(questions, answers, new Set(people.keys()), [...people.keys(), ...anonymous]),
   };
 }
@@ -516,7 +534,14 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
   const db = createDb();
   const isAdmin = session.user.role === "admin";
   const found = await db
-    .select({ id: surveys.id, title: surveys.title, publicResults: surveys.publicResults, repeatable: surveys.repeatable, status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt })
+    .select({
+      ...(isAdmin ? { readCount: sql<number>`(
+        SELECT count(*) FROM survey_views AS v JOIN profiles ON profiles.id = v.profile_id
+        WHERE v.survey_id = "surveys"."id" AND ${activeSignedUpStudent}
+      )`.mapWith(Number) } : {}),
+      id: surveys.id, title: surveys.title, publicResults: surveys.publicResults, repeatable: surveys.repeatable,
+      status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt,
+    })
     .from(surveys)
     .where(isAdmin ? undefined : ne(surveys.status, "DRAFT"))
     .orderBy(desc(surveys.createdAt), desc(surveys.id))
@@ -548,6 +573,17 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
 }
 
 // ─── 학생 ────────────────────────────────
+
+/** 미리 받기와 분리해 학생 화면이 실제로 보일 때만 호출한다. */
+export async function recordSurveyView(surveyId: string): Promise<void> {
+  if (await isReadOnlyRequest()) return;
+  const { user, studentView } = await requireAuth();
+  if (studentView || user.role !== "student" || !user.id || typeof surveyId !== "string" || !surveyId) return;
+  await createDb().run(sql`
+    INSERT OR IGNORE INTO survey_views (survey_id, profile_id, first_viewed_at)
+    SELECT id, ${user.id}, ${seconds(Date.now())} FROM surveys WHERE id = ${surveyId} AND status <> 'DRAFT'
+  `);
+}
 
 /** 학생: 응답 화면. 초안은 없는 것으로 본다. 내 응답만 함께 읽는다. */
 export async function getSurveyForStudent(surveyId: string): Promise<StudentSurvey | null> {
@@ -649,6 +685,10 @@ export async function submitSurveyResponse(input: { surveyId: unknown; answers: 
         seconds(now)],
     },
     DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
+    {
+      query: "INSERT OR IGNORE INTO survey_views (survey_id, profile_id, first_viewed_at) VALUES (?, ?, ?)",
+      params: [survey.id, studentId, seconds(now)],
+    },
     ...(!survey.repeatable ? [{ query: `DELETE FROM survey_answers WHERE response_id = ${responseOf}`, params: keyParams }] : []),
     ...[...parsed.value].map(([questionId, value]) => ({
       query: `INSERT INTO survey_answers (response_id, question_id, value)

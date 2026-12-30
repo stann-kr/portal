@@ -2639,6 +2639,20 @@ export const surveyQuestions = sqliteTable(
   ],
 );
 
+/** 학생이 초안이 아닌 설문을 처음 열어 본 시각. */
+export const surveyViews = sqliteTable(
+  "survey_views",
+  {
+    surveyId: text("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
+    profileId: text("profile_id").references(() => profiles.id, { onDelete: "cascade" }).notNull(),
+    firstViewedAt: integer("first_viewed_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.surveyId, table.profileId] }),
+    index("survey_views_profile_idx").on(table.profileId),
+  ],
+);
+
 /**
  * 학생의 응답. 한 번 설문은 빈 entryKey로 고치고, 여러 번 설문은 요청마다 한 줄을 남긴다.
  * 마지막 제출 때 이름 표시 안내를 본 응답(named)만 관리자에게 이름과 함께 보인다.

@@ -351,6 +351,10 @@ test("계정 삭제는 owned/cross-resource payload와 media를 한 transaction�
       ('delete-own-post', 'other-student', 1767225600);
     INSERT INTO private_notes (id, student_id, author_id, title, content_html, created_at, updated_at, version)
     VALUES ('other-note', 'other-student', 'other-student', 'Other', '<p>Other</p>', 1767225600, 1767225600, 1);
+    INSERT INTO surveys (id, request_id, title, status, created_by_id, created_at, updated_at)
+    VALUES ('survey', 'survey-request', 'Survey', 'OPEN', 'admin-owner', 1767225600, 1767225600);
+    INSERT INTO survey_views (survey_id, profile_id, first_viewed_at)
+    VALUES ('survey', 'delete-student', 1767225600), ('survey', 'other-student', 1767225600);
     INSERT INTO community_post_views (post_id, profile_id, last_viewed_at)
     VALUES ('delete-other-post', 'delete-student', 1767225600),
       ('delete-other-post', 'other-student', 1767225600);
@@ -570,6 +574,7 @@ test("계정 삭제는 owned/cross-resource payload와 media를 한 transaction�
   assert.equal(countRows(sqlite, "SELECT count(*) AS value FROM post_reads"), 0);
   assert.equal(countRows(sqlite, "SELECT count(*) AS value FROM community_post_views WHERE profile_id = 'delete-student'"), 0);
   assert.equal(countRows(sqlite, "SELECT count(*) AS value FROM community_post_views WHERE profile_id = 'other-student'"), 1);
+  assert.deepEqual(sqlite.prepare("SELECT profile_id FROM survey_views").all(), [{ profile_id: "other-student" }]);
   // 지운 학생이 노트를 연 기록(0044)은 남는 노트에 붙은 것까지 사라지고, 다른 학생 기록은 남는다.
   assert.equal(countRows(sqlite, "SELECT count(*) AS value FROM note_views WHERE student_id = 'delete-student'"), 0);
   assert.equal(countRows(sqlite, "SELECT count(*) AS value FROM note_views WHERE student_id = 'other-student'"), 1);

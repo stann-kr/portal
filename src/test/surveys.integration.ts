@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+import { eq, sql } from "drizzle-orm";
 import { before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
 import { d1DrizzleFor } from "@/db/d1-drizzle";
-import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys } from "@/db/schema";
+import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys, surveyViews } from "@/db/schema";
+import { queryCommunityUnread } from "@/lib/community-unread";
 import type { PushMessage } from "@/lib/push/messages";
 import type { PushAudience } from "@/lib/push/notify";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -290,7 +292,7 @@ test("먼저 받은 익명 답은 설정을 바꿔도 익명이고, 다시 낼 �
   const after = await actions.getSurveyResults(surveyId);
   assert.equal(after?.people[0]?.name, "김학생");
   assert.deepEqual(after?.people[0]?.answers, edited);
-  assert.deepEqual(after?.unanswered, ["박학생"]);
+  assert.deepEqual(after?.readSummary?.names?.unread.map(({ name }) => name), ["박학생"]);
   assert.equal((await db.select().from(surveyResponses))[0]?.named, true);
   assert.equal((await db.select().from(surveys))[0]?.showNames, true);
 });
@@ -306,7 +308,7 @@ test("화면 안내와 다른 설정은 저장 직전 바뀌어도 거부하고 
   assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: true, answers })).success);
   const shared = await actions.getPublicSurveyResults(surveyId);
   assert.equal(shared?.people[0]?.name, "김학생");
-  assert.doesNotMatch(JSON.stringify(shared), /박학생|student-|unanswered|@/u);
+  assert.doesNotMatch(JSON.stringify(shared), /박학생|student-|readSummary|unanswered|@/u);
   activeDb = d1DrizzleFor(new Proxy(db.$client, {
     get(target, property) {
       if (property === "batch") return async (queries: Parameters<typeof target.batch>[0]) => {
@@ -340,7 +342,7 @@ test("이름 없는 응답이 섞이면 미응답자도 감추고 이름 있는 
   as("admin-1", "admin");
   const result = await actions.getSurveyResults(surveyId);
   assert.ok(result);
-  assert.equal(result.unanswered, null);
+  assert.deepEqual(result.readSummary, { count: 2, names: null });
   assert.doesNotMatch(JSON.stringify(result), /김학생|박학생|student-/u);
   assert.deepEqual(result.people.map((person) => person.name), ["디제이 (최학생)"]);
   assert.equal(result.people[0]?.answers[questions[3]!.id], "공개 글");
@@ -467,7 +469,7 @@ test("여러 번 설문은 같은 요청을 한 번만 저장하고 새 응답�
   const shared = await actions.getPublicSurveyResults(surveyId);
   assert.ok(shared);
   assert.deepEqual(shared.people.map((entry) => [entry.name, entry.answers[id]]), [["활동명", "둘째 글"], ["활동명", "첫 글"]]);
-  assert.doesNotMatch(JSON.stringify(shared), /김학생|박학생|student-|@|unanswered|studentId|email|targetCount/u);
+  assert.doesNotMatch(JSON.stringify(shared), /김학생|박학생|student-|@|readSummary|unanswered|studentId|email|targetCount/u);
   assert.equal(shared.questions[0]?.answered, 2);
   activeSession.studentView = true;
   assert.equal(await actions.getPublicSurveyResults(surveyId), null);
@@ -481,7 +483,7 @@ test("여러 번 설문은 같은 요청을 한 번만 저장하고 새 응답�
   assert.deepEqual((await actions.getSurveyForStudent(surveyId))?.history, []);
   as("admin-1", "admin");
   const results = await actions.getSurveyResults(surveyId);
-  assert.deepEqual([results?.responseCount, results?.respondentCount, results?.unanswered], [2, 1, null]);
+  assert.deepEqual([results?.responseCount, results?.respondentCount, results?.readSummary?.count], [2, 1, 1]);
   assert.deepEqual(results?.people.map((item) => item.answers[id]), ["둘째 글", "첫 글"]);
   const closed = await actions.setSurveyStatus({ surveyId, version: results!.version, status: "CLOSED" });
   assert.ok(closed.success);
@@ -553,7 +555,7 @@ test("여러 번 설문은 첫 답과 설정 변경의 경합을 막고 이전 �
   as("admin-1", "admin");
   const results = await actions.getSurveyResults(surveyId);
   assert.ok(results);
-  assert.deepEqual([results.people, results.unanswered, results.respondentCount, results.anonymousCount], [[], null, null, 2]);
+  assert.deepEqual([results.people, results.readSummary?.names, results.respondentCount, results.anonymousCount], [[], null, null, 2]);
   const question = results.questions[0]!;
   assert.ok(question.kind === "TEXT");
   assert.deepEqual(question.texts.sort(), ["둘", "하나"]);
@@ -567,5 +569,87 @@ test("여러 번 설문은 첫 답과 설정 변경의 경합을 막고 이전 �
   assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [question.id]: "공개" }, entryKey: crypto.randomUUID() })).success);
   as("admin-1", "admin");
   const mixed = await actions.getSurveyResults(surveyId);
-  assert.deepEqual([mixed?.people.length, mixed?.respondentCount, mixed?.unanswered], [1, null, null]);
+  assert.deepEqual([mixed?.people.length, mixed?.respondentCount, mixed?.readSummary?.names], [1, null, null]);
+});
+
+test("설문 읽음은 학생 본인이 열 때만 한 번 남고 새 설문은 닫거나 읽으면 빠진다", async (context) => {
+  const { db, surveyId, questions } = await setup(context);
+  const unread = (id = "student-1", preview = false) => queryCommunityUnread(db, id, preview);
+  const views = () => db.select().from(surveyViews);
+  assert.deepEqual(await unread("admin-1"), []);
+  assert.deepEqual(await unread("student-1", true), []);
+  await actions.recordSurveyView(surveyId);
+  const draft = await actions.createSurvey({ survey: { title: "초안", questions: QUESTIONS }, closesAt: "", operationId: crypto.randomUUID() });
+  assert.ok(draft.success);
+  assert.equal((await actions.getSurveyResults(draft.surveyId))?.readSummary, null);
+  as("student-1");
+  activeSession.studentView = true;
+  await actions.recordSurveyView(surveyId);
+  as("student-1");
+  await actions.recordSurveyView(draft.surveyId);
+  await actions.getSurveyForStudent(surveyId);
+  assert.deepEqual(await views(), []);
+  assert.deepEqual((await unread()).map((row) => row.postId), [`survey:${surveyId}`]);
+  await actions.recordSurveyView(surveyId);
+  const first = await views();
+  assert.deepEqual(first.map((row) => row.profileId), ["student-1"]);
+  await actions.recordSurveyView(surveyId);
+  assert.deepEqual(await views(), first);
+  assert.deepEqual(await unread(), []);
+  assert.equal((await unread("student-2")).length, 1);
+  assert.ok((await actions.listSurveys()).surveys.every((row) => !("readCount" in row)));
+
+  as("admin-1", "admin");
+  await db.update(profiles).set({ nickname: "뮤직" }).where(eq(profiles.id, "student-1"));
+  const summary = (await actions.getSurveyResults(surveyId))?.readSummary;
+  assert.deepEqual(summary?.names?.readers.map(({ name, answered }) => [name, answered]), [["뮤직 (김학생)", false]]);
+  assert.deepEqual(summary?.names?.unread.map(({ name }) => name), ["박학생"]);
+  assert.equal((await actions.listSurveys()).surveys.find((row) => row.id === surveyId)?.readCount, 1);
+  assert.ok((await actions.setSurveyStatus({ surveyId, version: 2, status: "CLOSED" })).success);
+  assert.deepEqual(await unread("student-2"), []);
+  assert.ok((await actions.setSurveyStatus({ surveyId, version: 3, status: "OPEN" })).success);
+  assert.deepEqual(await unread(), []);
+  assert.equal((await unread("student-2")).length, 1);
+  as("student-2");
+  const answers = { [questions[0]!.id]: 1, [questions[2]!.id]: 4 };
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers })).success);
+  assert.deepEqual(await unread("student-2"), []);
+  assert.equal((await views()).length, 2);
+});
+
+test("마감 시각이 지났거나 처음 연 지 90일이 지난 설문은 새 소식에서 제외한다", async (context) => {
+  const { db, surveyId } = await setup(context);
+  const set = (values: Partial<typeof surveys.$inferInsert>) => db.update(surveys).set(values).where(eq(surveys.id, surveyId));
+  await set({ closesAt: new Date(Date.now() - 1000) });
+  assert.deepEqual(await queryCommunityUnread(db, "student-1"), []);
+  await set({ closesAt: null, openedAt: new Date(Date.now() - 91 * 86400000) });
+  assert.deepEqual(await queryCommunityUnread(db, "student-1"), []);
+  as("student-1");
+  await actions.recordSurveyView(surveyId);
+  assert.equal((await db.select().from(surveyViews)).length, 1);
+});
+
+test("0055는 이름 있는 첫 제출만 채우고 학생·설문 삭제에 연동한다", async (context) => {
+  const { db, surveyId } = await setup(context, QUESTIONS, true);
+  await db.insert(surveyResponses).values(([["student-1", true, 2000], ["student-1", true, 1000], ["student-2", false, 3000]] as const).map(
+    ([studentId, named, at]) => ({
+      id: crypto.randomUUID(), surveyId, studentId, named, entryKey: crypto.randomUUID(),
+      submittedAt: new Date(at), updatedAt: new Date(5000),
+    }),
+  ));
+  await db.run(sql`DROP TABLE survey_views`);
+  const migration = await readFile("drizzle/0055_survey_views.sql", "utf8");
+  for (const statement of migration.split("--> statement-breakpoint")) await db.run(sql.raw(statement.trim()));
+  assert.deepEqual(await db.select().from(surveyViews), [{ surveyId, profileId: "student-1", firstViewedAt: new Date(1000) }]);
+  as("student-2");
+  await actions.recordSurveyView(surveyId);
+  as("admin-1", "admin");
+  const results = await actions.getSurveyResults(surveyId);
+  assert.deepEqual(results?.readSummary, { count: 2, names: null });
+  assert.doesNotMatch(JSON.stringify(results), /박학생|student-2/u);
+  // 계정은 삭제 절차 밖에서 직접 지울 수 없어 프로필 외래키를 검사한다.
+  const keys = await db.all<{ table: string; on_delete: string }>(sql`PRAGMA foreign_key_list(survey_views)`);
+  assert.ok(keys.some((key) => key.table === "profiles" && key.on_delete === "CASCADE"));
+  await db.delete(surveys).where(eq(surveys.id, surveyId));
+  assert.deepEqual(await db.select().from(surveyViews), []);
 });

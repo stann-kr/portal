@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { archive, ORIGIN, portalRequest, seedLogin, setWorkerEnv, throughProxy, type PortalRequest } from "@/test/portal-request";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { sql } from "drizzle-orm";
-import { assignmentRecurrences, assignmentTasks, posts, privateNotes, pushNotices, pushNoticeRecipients } from "@/db/schema";
+import { assignmentRecurrences, assignmentTasks, posts, privateNotes, pushNotices, pushNoticeRecipients, surveys } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { PRIVATE_NOTE_BASE_REVISION_FIELD } from "@/lib/private-note-continuity";
 import { STUDENT_VIEW_HEADER, STUDENT_VIEW_URL_HEADER, STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
@@ -177,6 +177,11 @@ test("관리자는 주소·header·Referer 가운데 하나만 있어도 그 학
 
 test("보기 전용 요청은 화면 열기·기록·저장·직접 쓰기 모두 0건이고, 동시에 처리한 관리자 저장은 성공한다", { concurrency: false }, async (context) => {
   const { db, admin, outside, thread } = await createWorld(context);
+  await db.insert(surveys).values({
+    id: "survey-1", requestId: "survey-1", title: "설문", status: "OPEN", createdById: "admin-1",
+    openedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
+  });
+  const { recordSurveyView } = await import("@/lib/actions/surveys");
   const before = await dump(db);
   const view = portalRequest(viewing(admin), async () => {
     // 열기: 회차 만들기·기본 열 만들기·원격 동기화는 건너뛰고 있는 행만 읽는다.
@@ -190,6 +195,8 @@ test("보기 전용 요청은 화면 열기·기록·저장·직접 쓰기 모�
     // 자동 기록은 조용히 아무것도 하지 않는다.
     await app.noteViews.recordNoteView(NOTE);
     await app.postReads.recordPostRead("post-1");
+    await recordSurveyView("survey-1");
+    assert.equal(await app.postReads.clearCommunityUnread(Math.floor(Date.now() / 1000), [{ postId: "post-1", boundaryIds: "[]" }]), false);
     await app.postReads.recordCommunityPostView("post-1", Math.floor(Date.now() / 1000), []);
     await app.notices.markPushNoticeRead("notice-1");
     assert.equal(await app.home.markMyHomeArrivalSeen("qna", thread, new Date()), false);

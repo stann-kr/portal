@@ -24,20 +24,29 @@ export function PostReadersToggle({
   open: boolean;
   onToggle: () => void;
 }) {
-  const total = summary.readers.length + summary.unread.length;
+  return <ReadersToggle id={POST_READERS_PANEL_ID} count={summary.readers.length} total={summary.readers.length + summary.unread.length} open={open} onToggle={onToggle} />;
+}
+
+export function ReadersToggle({ id, count, total, open, onToggle }: {
+  id: string;
+  count: number;
+  total: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      aria-controls={POST_READERS_PANEL_ID}
-      aria-label={`읽은 학생 ${summary.readers.length}명, 전체 ${total}명`}
+      aria-controls={id}
+      aria-label={`읽은 학생 ${count}명, 전체 ${total}명`}
       className={cn(
         "-mx-1.5 inline-flex h-6 items-center gap-1 touch:min-h-11 touch:min-w-11 rounded-md px-1.5 text-ui text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         open && "bg-muted",
       )}
     >
-      읽음 <span className="font-mono">{summary.readers.length}/{total}</span>
+      읽음 <span className="font-mono">{count}/{total}</span>
       <ChevronDown className={cn("size-3", open && "rotate-180")} strokeWidth={1.8} aria-hidden="true" />
     </button>
   );
@@ -65,6 +74,26 @@ function UnreadNames({ unread }: { unread: UnreadRow[] }) {
   );
 }
 
+function ReaderGroup({ label, readers }: { label: string; readers: ReaderRow[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h2 className="label-ko text-foreground">
+        {label} <span className="font-mono font-normal text-muted-foreground">{readers.length}</span>
+      </h2>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6">
+        {readers.map((reader) => (
+          <li key={reader.id} className="flex h-8 items-center justify-between gap-3 text-ui">
+            <span className="min-w-0 truncate">{reader.name}</span>
+            <span className="shrink-0 font-mono text-xs text-muted-foreground">
+              {formatKstMonthDayTime(reader.at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * 읽은 학생·안 읽은 학생 칸. 게시물 상세와 글 없는 알림(공지 탭) 모두 쓴다.
  * actions는 칸 아래 줄(다시 알리기·지우기), footnote는 마지막 안내 문장이다.
@@ -72,6 +101,7 @@ function UnreadNames({ unread }: { unread: UnreadRow[] }) {
 export function ReadersPanel({
   id,
   readers,
+  pending,
   unread,
   actions,
   footnote,
@@ -79,6 +109,7 @@ export function ReadersPanel({
 }: {
   id?: string;
   readers: ReaderRow[];
+  pending?: ReaderRow[];
   unread: UnreadRow[];
   actions?: ReactNode;
   footnote: string;
@@ -90,25 +121,11 @@ export function ReadersPanel({
       aria-label="읽은 학생"
       className={cn("flex flex-col gap-3 bg-panel p-3.5 md:p-4", className)}
     >
-      {readers.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <h2 className="label-ko text-foreground">
-            읽은 학생 <span className="font-mono font-normal text-muted-foreground">{readers.length}</span>
-          </h2>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6">
-            {readers.map((reader) => (
-              <li key={reader.id} className="flex h-8 items-center justify-between gap-3 text-ui">
-                <span className="min-w-0 truncate">{reader.name}</span>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {formatKstMonthDayTime(reader.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
+      {readers.length ? <ReaderGroup label={pending ? "읽고 답함" : "읽은 학생"} readers={readers} /> : null}
+      {pending?.length ? <ReaderGroup label="읽고 아직 답하지 않음" readers={pending} /> : null}
+      {!readers.length && !pending?.length ? (
         <p className="text-ui text-secondary-foreground">아직 읽은 학생이 없습니다.</p>
-      )}
+      ) : null}
       {unread.length > 0 ? (
         <p className="text-ui text-secondary-foreground">
           <span className="font-semibold">

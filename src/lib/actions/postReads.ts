@@ -13,6 +13,7 @@ import { pushMessages } from "@/lib/push/messages";
 import { findPushOffStudentIds, PUSH_REMINDER_COOLDOWN_SECONDS } from "@/lib/push-notice-audience";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
 import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
+import { unreadPostsSql } from "@/lib/community-unread";
 import { publicAuthorName } from "@/lib/public-author-name";
 
 /**
@@ -59,6 +60,37 @@ export async function recordCommunityPostView(postId: string, readAt: number, bo
     RETURNING last_viewed_at
   `);
   return rows[0]?.last_viewed_at;
+}
+
+/** 받은 믹스셋·채널 표시만 지운다. 실제 열람 기록(post_reads)은 건드리지 않는다. */
+export async function clearCommunityUnread(readAt: number, targets: { postId: string; boundaryIds: string }[]) {
+  if (await isReadOnlyRequest()) return false;
+  const { user, studentView } = await requireAuth();
+  if (studentView || !user.id || !Number.isSafeInteger(readAt) || readAt <= 0 || readAt > Math.floor(Date.now() / 1000)
+    || !Array.isArray(targets) || !targets.length
+    || targets.some((row) => typeof row?.postId !== "string" || typeof row.boundaryIds !== "string")) return false;
+
+  // 같은 초에 뒤늦게 달린 댓글이 있으면 그 초를 다시 센다. 경계 댓글이 없으면 기다리지 않는다.
+  const remaining = (readAt + 1) * 1000 - Date.now();
+  if (remaining > 0 && targets.some((row) => row.boundaryIds !== "[]")) {
+    await new Promise((resolve) => setTimeout(resolve, remaining));
+  }
+  await createDb().run(sql`
+    WITH unread AS (${unreadPostsSql(user.id, readAt, Math.floor(Date.now() / 1000))}),
+      received AS (
+        SELECT value ->> 'postId' AS id, value ->> 'boundaryIds' AS ids FROM json_each(${JSON.stringify(targets)})
+      )
+    INSERT INTO community_post_views (post_id, profile_id, last_viewed_at)
+    SELECT u.postId, ${user.id}, ${readAt} + CASE
+      WHEN r.ids <> '[]' AND unixepoch() > ${readAt} AND NOT EXISTS (
+        SELECT value FROM json_each(u.boundaryIds) EXCEPT SELECT value FROM json_each(r.ids)
+      ) THEN 1 ELSE 0 END
+    FROM unread AS u JOIN received AS r ON r.id = u.postId
+    WHERE u.boardType IN ('FEEDBACK', 'GENERAL')
+    ON CONFLICT(post_id, profile_id) DO UPDATE SET
+      last_viewed_at = max(community_post_views.last_viewed_at, excluded.last_viewed_at)
+  `);
+  return true;
 }
 
 export type PostReader = { id: string; name: string; firstReadAt: Date };
