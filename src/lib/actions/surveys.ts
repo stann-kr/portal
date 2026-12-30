@@ -494,8 +494,12 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
     const kind = questionId && kinds.get(questionId);
     if (kind && value !== null) person.answers[questionId] = parseStoredSurveyAnswer(kind, value);
   }
-  const readers = students.flatMap(({ id, name, at }) =>
-    at ? [{ id, name: name ?? "이름 없음", at, answered: respondents.has(id) }] : []);
+  // 이름을 남기고 답한 학생은 열람 기록이 없어도(배포 사이의 이전 버전 등) 읽은 것으로 본다.
+  const answeredAt = new Map(rows.flatMap((row) => row.named && row.studentId ? [[row.studentId, row.submittedAt] as const] : []));
+  const readers = students.flatMap(({ id, name, at: viewedAt }) => {
+    const at = viewedAt ?? answeredAt.get(id);
+    return at ? [{ id, name: name ?? "이름 없음", at, answered: respondents.has(id) }] : [];
+  });
   return {
     id: survey.id,
     version: survey.version,
@@ -516,7 +520,7 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
       count: readers.length,
       names: anonymous.size ? null : {
         readers,
-        unread: students.filter(({ at }) => !at).map(({ id, name }) => ({ id, name: name ?? "이름 없음" }))
+        unread: students.filter(({ id, at }) => !at && !answeredAt.has(id)).map(({ id, name }) => ({ id, name: name ?? "이름 없음" }))
           .sort((a, b) => a.name.localeCompare(b.name, "ko")),
       },
     },
@@ -536,8 +540,9 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
   const found = await db
     .select({
       ...(isAdmin ? { readCount: sql<number>`(
-        SELECT count(*) FROM survey_views AS v JOIN profiles ON profiles.id = v.profile_id
-        WHERE v.survey_id = "surveys"."id" AND ${activeSignedUpStudent}
+        SELECT count(*) FROM profiles WHERE ${activeSignedUpStudent} AND (
+          EXISTS (SELECT 1 FROM survey_views AS v WHERE v.survey_id = "surveys"."id" AND v.profile_id = profiles.id)
+          OR (EXISTS (SELECT 1 FROM survey_responses AS r WHERE r.survey_id = "surveys"."id" AND r.student_id = profiles.id AND r.named = 1)))
       )`.mapWith(Number) } : {}),
       id: surveys.id, title: surveys.title, publicResults: surveys.publicResults, repeatable: surveys.repeatable,
       status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt,

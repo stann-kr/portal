@@ -793,4 +793,5 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 
 - `profiles.nickname`(`0051`): null은 아직 고르지 않음, 빈 글은 실명 사용. 커뮤니티 이름은 `communityAuthorName(isAdmin)`, 멘션 표식은 읽을 때 `displayMentions`가 지금 이름으로 바꾼다. `session.user.name`은 실명이고 활동명은 `session.user.nickname`이다.
 - `community_post_views`(`0051`): 사람마다 게시물을 마지막으로 본 시각. `queryCommunityUnread`가 새 글(90일 안)과 새 댓글을 세고, `GET /api/community/unread`가 본인 것만 준다. `post_reads`(처음 읽은 시각)와 뜻이 다르다.
+- `survey_views`(`0055`): 학생이 설문을 처음 연 시각. 새 설문 표시와 결과의 읽음에 쓴다. `모두 읽음`은 `community_post_views`만 고치고 `post_reads`는 만들지 않는다.
 - 저장별 알림: `pushMode=silent`는 관리자 session일 때만 푸시를 건너뛴다(`src/lib/push/silent.ts`).

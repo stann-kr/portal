@@ -49,6 +49,8 @@ export async function queryCommunityUnread(db: DrizzleDb, profileId: string, stu
     WHERE me.id = ${profileId} AND me.role = 'student' AND ${studentView ? 1 : 0} = 0
       AND NOT EXISTS (
         SELECT 1 FROM survey_views AS v WHERE v.survey_id = s.id AND v.profile_id = me.id
+      ) AND NOT EXISTS (
+        SELECT 1 FROM survey_responses AS r WHERE r.survey_id = s.id AND r.student_id = me.id
       )
   `);
 }
