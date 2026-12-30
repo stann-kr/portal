@@ -2575,13 +2575,14 @@ export const postReminders = sqliteTable("post_reminders", {
 });
 
 /**
- * 커뮤니티 익명 설문(0048, 2026-12-22 사용자 결정). 관리자만 만들고 열고 닫으며, 수강 중 학생이 한 번 응답한다.
+ * 커뮤니티 설문(0048, 0052). 관리자만 만들고 열고 닫으며, 수강 중 학생이 한 번 응답한다.
  * 상태: DRAFT(학생에게 안 보임) → OPEN(응답 받음) → CLOSED(마감). closes_at이 지나도 마감으로 본다.
  * request_id는 같은 만들기 요청(두 번 누름·재시도)을 하나로 만든다. opened_at은 처음 연 시각(새 설문 알림은 한 번만).
  */
 export const surveys = sqliteTable(
   "surveys",
   {
+    showNames: integer("show_names", { mode: "boolean" }).default(false).notNull(),
     id: text("id").primaryKey(),
     requestId: text("request_id").notNull(),
     title: text("title").notNull(),
@@ -2636,12 +2637,13 @@ export const surveyQuestions = sqliteTable(
 );
 
 /**
- * 학생의 응답. 학생마다 설문당 한 줄이고 마감 전까지 고칠 수 있다. 응답한 학생은 DB에만 남고
- * 관리자 화면·결과 데이터에는 나가지 않는다(서버가 집계해 보낸다, "화면에서만 숨김").
+ * 학생의 응답. 학생마다 설문당 한 줄이고 마감 전까지 고칠 수 있다.
+ * 마지막 제출 때 이름 표시 안내를 본 응답(named)만 관리자에게 이름과 함께 보인다.
  */
 export const surveyResponses = sqliteTable(
   "survey_responses",
   {
+    named: integer("named", { mode: "boolean" }).default(false).notNull(),
     id: text("id").primaryKey(),
     surveyId: text("survey_id")
       .references(() => surveys.id, { onDelete: "cascade" })

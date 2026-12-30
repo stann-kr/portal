@@ -1,7 +1,5 @@
 /**
- * 커뮤니티 익명 설문(0048)의 입력 규칙·답 검증·집계. 서버 action과 화면이 같은 규칙을 쓴다.
- * 익명 수준은 "화면에서만 숨김"(2026-12-22 사용자 결정): DB에는 응답한 학생이 남지만
- * 관리자에게 가는 결과에는 학생을 알 수 있는 값(id·이름·응답 시각)을 넣지 않는다.
+ * 커뮤니티 설문의 입력 규칙·답 검증·집계. 익명 답은 질문 사이에 연결할 수 없도록 서버에서 섞는다.
  */
 
 import { sha256 } from "@noble/hashes/sha256";
@@ -48,6 +46,7 @@ export type SurveyQuestionInput = {
 };
 
 export type SurveyInput = {
+  showNames?: boolean;
   title: string;
   description: string;
   questions: SurveyQuestionInput[];
@@ -109,7 +108,7 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
     }
     questions.push({ kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel, help, otherLabel });
   }
-  return { ok: true, value: { title, description, questions } };
+  return { ok: true, value: { title, description, questions, showNames: typeof input.showNames === "boolean" ? input.showNames : undefined } };
 }
 
 /** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */
@@ -240,11 +239,12 @@ export type SurveyQuestionResult =
 /**
  * 질문별 집계. 들어오는 답에는 응답 id만 있고(학생 id 없음), 주관식 원문은 응답 시각과 무관하게 질문마다 다른 순서로 섞는다
  * (질문 id와 응답 id를 함께 hash한 순서). 줄 위치로 한 사람의 답을 질문 사이에 이어 볼 수 없고, 새로 고쳐도 순서는 같다.
- * 응답 id는 결과에 넣지 않는다.
+ * 이름 있는 응답은 합계에는 포함하고 글은 사람별 데이터에서만 보낸다. 응답 id는 결과에 넣지 않는다.
  */
 export function summarizeSurvey(
   questions: readonly SurveyQuestion[],
   answers: readonly { responseId: string; questionId: string; value: string }[],
+  namedIds: ReadonlySet<string> = new Set(),
 ): SurveyQuestionResult[] {
   const byQuestion = new Map<string, { responseId: string; value: string }[]>();
   for (const answer of answers) {
@@ -256,6 +256,7 @@ export function summarizeSurvey(
     const rows = byQuestion.get(question.id) ?? [];
     const base = { id: question.id, prompt: question.prompt, required: question.required, answered: rows.length };
     const shuffled = (items: readonly { responseId: string; value: string }[]) => items
+      .filter((row) => !namedIds.has(row.responseId))
       .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))
       .sort((first, second) => (first.order < second.order ? -1 : first.order > second.order ? 1 : 0))
       .map((row) => row.value);

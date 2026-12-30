@@ -168,7 +168,8 @@ export const authConfig = {
       }
       const legacyPath = legacyRouteRedirectPath({ isLoggedIn, role: auth?.user?.role, pathname: nextUrl.pathname, search: nextUrl.search });
       if (legacyPath) return Response.redirect(new URL(legacyPath, nextUrl), 307);
-      const homePath = roleHomeRedirectPath({ isLoggedIn, role: auth?.user?.role, pathname: nextUrl.pathname });
+      // 로그인 직후 주소가 아직 /dashboard일 때 보낸 저장(server action POST)은 넘기지 않는다. 넘기면 GET이 되어 저장이 사라진다.
+      const homePath = request.method === "POST" ? null : roleHomeRedirectPath({ isLoggedIn, role: auth?.user?.role, pathname: nextUrl.pathname });
       if (homePath) {
         const target = new URL(homePath, nextUrl);
         // 알림·바로 열기 주소의 query(?task 등)는 그대로 넘긴다.
