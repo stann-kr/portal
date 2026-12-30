@@ -48,10 +48,10 @@ export function Beatmatch({ onMission }: GuideToolProps) {
       const prev = state.current;
       const s = state.current = advance(prev, seconds);
       if (audio) {
-        audioA.current ??= new Player();
-        audioB.current ??= new Player();
-        audioA.current.sync(audio, "A", s.a, reference / 60, listen === "B");
-        audioB.current.sync(audio, "B", s.b, bpm(s) * (1 + s.bend) / 60, listen === "A");
+        audioA.current ??= new Player("A");
+        audioB.current ??= new Player("B");
+        audioA.current.sync(audio, s.a, reference / 60, listen === "B");
+        audioB.current.sync(audio, s.b, bpm(s) * (1 + s.bend) / 60, listen === "A");
       }
       if (!prev.aligned && s.aligned) onMission?.("align");
       if (prev.held < 20 && s.held >= 20) onMission?.("hold");

@@ -12,6 +12,9 @@ export async function claimGuideAudio(stop: () => void): Promise<GuideAudio | nu
   if (stopCurrent && stopCurrent !== stop) stopCurrent();
   stopCurrent = stop;
   try {
+    // iPhone의 무음 스위치가 켜져 있어도 음악 앱처럼 소리가 나게 한다(지원하는 브라우저만).
+    const device = navigator as Navigator & { audioSession?: { type: string } };
+    if (device.audioSession) device.audioSession.type = "playback";
     if (!shared) {
       const context = new AudioContext();
       const limiter = context.createDynamicsCompressor();

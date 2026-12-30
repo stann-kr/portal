@@ -96,7 +96,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
   const tabbed = figures.length > 1;
   return (
     <div ref={rootRef} data-guide-figures="" className="@container min-w-0 scroll-mt-[var(--app-topbar-height)] md:scroll-mt-0">
-      <div className={cn("flex flex-col gap-4", portrait && companionHtml && "@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[680px]:items-start @min-[680px]:gap-6")}>
+      <div className={cn("flex flex-col gap-4", portrait && companionHtml && "@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] @min-[680px]:items-start @min-[680px]:gap-6")}>
         <div
           className={cn(
             "z-[5] flex min-w-0 flex-col gap-2 bg-background pb-2",
@@ -147,7 +147,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
                 style={item.spots ? {
                   aspectRatio: `${item.spots.width} / ${item.spots.height}`,
                   width: companionHtml
-                    ? `min(100%, calc((100dvh - ${portrait ? "15rem" : "31rem"}) * ${(item.spots.width / item.spots.height).toFixed(4)}))`
+                    ? `min(100%, calc((100dvh - ${portrait ? "11rem" : "31rem"}) * ${(item.spots.width / item.spots.height).toFixed(4)}))`
                     : "100%",
                   minWidth: "min(100%, 18rem)",
                 } : undefined}

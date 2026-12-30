@@ -537,6 +537,26 @@ export async function getGuideAssetStorage(): Promise<GuideAssetObjectStorage> {
   };
 }
 
+/** CDJ 연습 도구의 곡. 운영자가 직접 올려 둔 `guide-tracks/<slug>.m4a`를 읽기만 한다. */
+export async function getGuideTrackObject(
+  objectKey: string,
+): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
+  if (!/^guide-tracks\/[a-z-]+\.m4a$/u.test(objectKey)) throw new Error("가이드 곡 R2 object key가 올바르지 않습니다.");
+  const bucket = await getR2BucketBinding();
+  if (bucket) {
+    const object = await bucket.get(objectKey);
+    return object?.body ? { body: object.body, size: object.size } : null;
+  }
+  const { client, sdk } = await createR2Client();
+  try {
+    const result = await client.send(new sdk.GetObjectCommand({ Bucket: BUCKET_NAME, Key: objectKey }));
+    return result.Body ? { body: toWebReadableStream(result.Body), size: result.ContentLength ?? 0 } : null;
+  } catch (error: unknown) {
+    if (isNotFoundStorageError(error)) return null;
+    throw error;
+  }
+}
+
 /** 오디오 파형 JSON은 오디오 final object 옆 `<audio key>.peaks.json`에 둔다(DB 변경 없음). */
 export function audioPeaksObjectKey(audioObjectKey: string): string {
   assertManagedFinalObjectKey(audioObjectKey);

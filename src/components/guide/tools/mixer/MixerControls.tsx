@@ -2,6 +2,7 @@
 
 import { forwardRef, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
+import style from "./mixer.module.css";
 import { EQ_TWELVE, clampUnit, formatEqLabel } from "./logic";
 
 type EqKnobProps = {
@@ -24,7 +25,6 @@ export function EqKnob({
   const dragRef = useRef<{ startY: number; startValue: number } | null>(null);
   const angle = -135 + clampUnit(value) * 270;
   const valueText = formatEqLabel(value);
-  const isAtTwelve = Math.abs(value - EQ_TWELVE) <= 0.03;
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
@@ -70,8 +70,8 @@ export function EqKnob({
   };
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <span className="font-mono text-[11px] font-medium text-secondary-foreground">{label}</span>
+    <div className={cn(style.knob, warn && style.warn)}>
+      <span className={style.name}>{label}</span>
       <button
         type="button"
         role="slider"
@@ -86,42 +86,28 @@ export function EqKnob({
         onPointerCancel={handlePointerEnd}
         onDoubleClick={handleDoubleClick}
         onKeyDown={handleKeyDown}
-        className={cn(
-          "relative flex size-11 touch-none select-none items-center justify-center rounded-full transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-          warn ? "bg-warning-muted" : "bg-muted hover:bg-plate-key-hi",
-        )}
+        className={style.turn}
       >
-        {/* 12시 기준 눈금 */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            "absolute top-0.5 h-1.5 w-0.5",
-            isAtTwelve ? "bg-foreground" : "bg-faint",
-          )}
-        />
-        {/* 회전 노브 몸체 */}
-        <span
-          aria-hidden="true"
-          style={{ transform: `rotate(${angle}deg)` }}
-          className={cn(
-            "relative flex size-8 items-start justify-center rounded-full border",
-            warn
-              ? "border-warning-border bg-background"
-              : "border-border bg-background",
-          )}
-        >
-          <span
-            className={cn(
-              "mt-1 h-3 w-0.5",
-              warn ? "bg-warning" : "bg-foreground",
-            )}
-          />
-        </span>
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          {TICKS.map((tick) => (
+            <path key={tick} d="M40 3.5v5.5" transform={`rotate(${-135 + tick * 27} 40 40)`} stroke="currentColor" strokeWidth={tick % 5 ? 1.4 : 2.4} opacity={tick % 5 ? 0.6 : 1} />
+          ))}
+          <circle cx="40" cy="41.5" r="28" fill="var(--hw-void)" />
+          <circle cx="40" cy="40" r="27" fill="var(--hw-body)" stroke="var(--hw-edge)" />
+          <g transform={`rotate(${angle} 40 40)`}>
+            {RIDGES.map((ridge) => <path key={ridge} d="M40 13.6v4.6" transform={`rotate(${ridge * 15} 40 40)`} stroke="var(--hw-edge)" strokeWidth="1.8" />)}
+            <circle cx="40" cy="40" r="20.5" fill="var(--hw-face)" stroke="var(--hw-rim)" strokeWidth=".8" />
+            <path d="M40 13.5v17" stroke="var(--hw-light)" strokeWidth="3.2" />
+          </g>
+        </svg>
       </button>
-      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{valueText}</span>
+      <span className={style.value}>{valueText}</span>
     </div>
   );
 }
+
+const TICKS = Array.from({ length: 11 }, (_, i) => i);
+const RIDGES = Array.from({ length: 24 }, (_, i) => i);
 
 type ChannelFaderProps = {
   channelLabel: string;
@@ -186,8 +172,8 @@ export function ChannelFader({
   const percent = Math.round(clampUnit(value) * 100);
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <span className="font-mono text-[11px] text-secondary-foreground">페이더</span>
+    <div className={style.fader}>
+      <span className={style.name}>페이더</span>
       <div
         ref={trackRef}
         role="slider"
@@ -202,26 +188,11 @@ export function ChannelFader({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
-        className="relative flex h-32 w-11 touch-none select-none items-center justify-center bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={style.slot}
       >
-        {/* 중앙 레일 */}
-        <span aria-hidden="true" className="h-28 w-0.5 bg-faint" />
-        {/* 채워진 높이 */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-2 w-1 bg-foreground/40"
-          style={{ height: `${clampUnit(value) * 112}px` }}
-        />
-        {/* 페이더 손잡이 */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute flex h-5 w-9 items-center justify-center bg-primary"
-          style={{ bottom: `calc(${clampUnit(value) * 100}% - ${clampUnit(value) * 20}px)` }}
-        >
-          <span className="h-0.5 w-5 bg-primary-foreground" />
-        </span>
+        <span aria-hidden="true" className={style.cap} style={{ bottom: `calc(${clampUnit(value)} * (100% - 30px))` }} />
       </div>
-      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{percent}%</span>
+      <span className={style.value}>{percent}%</span>
     </div>
   );
 }
@@ -231,16 +202,13 @@ export const LevelMeter = forwardRef<HTMLDivElement, { label: string }>(function
   ref,
 ) {
   return (
-    <div className="flex flex-col items-center gap-1.5" aria-label={label}>
-      <span className="font-mono text-[11px] text-muted-foreground">미터</span>
-      <div className="relative h-32 w-3 bg-muted" aria-hidden="true">
-        <div
-          ref={ref}
-          className="absolute inset-x-0 bottom-0 h-full origin-bottom bg-foreground"
-          style={{ transform: "scaleY(0.05)" }}
-        />
+    <div className={style.meter} aria-label={label}>
+      <span className={style.name}>미터</span>
+      <div className={style.leds} aria-hidden="true">
+        {/* 크기만큼 가린 막을 줄여 아래부터 켜진 칸이 보이게 한다. */}
+        <div ref={ref} className={style.lit} style={{ clipPath: "inset(95% 0 0 0)" }} />
       </div>
-      <span className="font-mono text-[11px] text-muted-foreground">PRE</span>
+      <span className={style.value}>PRE</span>
     </div>
   );
 });

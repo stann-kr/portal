@@ -1,3 +1,4 @@
+/* 장비 부품은 라이트·다크와 상관없이 실물 색을 쓴다. */
 .jog {
   display: block;
   width: 100%;
@@ -12,13 +13,14 @@
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
-.jog svg { width: 100%; pointer-events: none; }
+.jog svg { display: block; width: 100%; pointer-events: none; }
 .fader {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  font-size: 12px;
+  gap: 2px;
+  height: 100%;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -31,16 +33,27 @@
   flex: 1;
   cursor: ns-resize;
   touch-action: none;
-  background: transparent;
+  /* 가운데 홈과 양쪽 눈금 */
+  background:
+    linear-gradient(#0a0b0c, #0a0b0c) center / 6px 100% no-repeat,
+    linear-gradient(#fff, #fff) center / 40px 1px no-repeat,
+    repeating-linear-gradient(to bottom, #7d8086 0 1px, transparent 1px calc((100% - 1px) / 12)) center / 28px 100% no-repeat;
 }
-.fader input::-webkit-slider-runnable-track { width: 4px; background: var(--color-faint); }
+.fader input::-webkit-slider-runnable-track { width: 44px; background: transparent; }
 .fader input::-webkit-slider-thumb {
   appearance: none;
-  width: 40px;
-  height: 20px;
-  margin-left: -18px;
-  background: var(--color-foreground);
-  border-block: 4px double var(--color-background);
+  width: 42px;
+  height: 26px;
+  margin-left: 1px;
+  border: 1px solid #0a0b0c;
+  border-radius: 3px;
+  background: linear-gradient(#5a5c61, #37393d 44%, #f2f2f3 44% 56%, #2c2e31 56%, #1f2023);
 }
-.fader input::-moz-range-track { width: 4px; background: var(--color-faint); }
-.fader input::-moz-range-thumb { width: 40px; height: 20px; background: var(--color-foreground); border-radius: 0; }
+.fader input::-moz-range-track { width: 44px; background: transparent; }
+.fader input::-moz-range-thumb {
+  width: 42px;
+  height: 26px;
+  border: 1px solid #0a0b0c;
+  border-radius: 3px;
+  background: linear-gradient(#5a5c61, #37393d 44%, #f2f2f3 44% 56%, #2c2e31 56%, #1f2023);
+}

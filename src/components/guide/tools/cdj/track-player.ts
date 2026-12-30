@@ -1,0 +1,121 @@
+import { GUIDE_TRACKS } from "@/lib/guide-tracks";
+import type { GuideAudio } from "../audio";
+
+type Loaded = { channels: Float32Array[]; sampleRate: number; start: number };
+export type PlayerState = "loading" | "ready" | "failed";
+export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null };
+
+const WORKLET = "/guide-tracks/deck-worklet.js";
+const modules = new WeakMap<BaseAudioContext, Promise<void>>();
+
+async function decode(slug: string, signal: AbortSignal): Promise<Loaded> {
+  const response = await fetch(`/api/guide-tracks/${slug}`, { signal });
+  if (!response.ok) throw new Error(`guide track ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  // 휴대폰은 곡 하나가 차지하는 메모리를 줄이려고 32kHz로 푼다.
+  const rate = window.matchMedia("(pointer: coarse)").matches ? 32000 : 44100;
+  const buffer = await new OfflineAudioContext(2, 1, rate).decodeAudioData(bytes);
+  const channels = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => {
+    const copy = new Float32Array(buffer.length);
+    buffer.copyFromChannel(copy, i);
+    return copy;
+  });
+  // 브라우저마다 AAC 앞 공백을 다르게 남기므로 첫 소리를 직접 찾아 첫 박으로 삼는다.
+  const [left, right = left] = channels as [Float32Array, Float32Array?];
+  let first = 0;
+  while (first < left.length && Math.abs(left[first]! + right[first]!) < 0.04) first += 1;
+  return { channels, sampleRate: rate, start: first / rate + 0.006 };
+}
+
+/** 곡 하나를 받아 두고, 소리가 허용되면 재생기로 넘긴다. */
+export class TrackPlayer {
+  state: PlayerState = "loading";
+  private track = -1;
+  private start = 0;
+  private waiting: Loaded | null = null;
+  private node: AudioWorkletNode | null = null;
+  private attaching = false;
+  private abort: AbortController | null = null;
+  private quiet = true;
+  private disposed = false;
+
+  constructor(private readonly onState: (state: PlayerState) => void) {}
+
+  private set(state: PlayerState) {
+    this.state = state;
+    if (!this.disposed) this.onState(state);
+  }
+
+  load(track: number) {
+    if (track === this.track && this.state !== "failed") return;
+    this.track = track;
+    this.abort?.abort();
+    const abort = this.abort = new AbortController();
+    this.waiting = null;
+    this.stop();
+    this.set("loading");
+    decode(GUIDE_TRACKS[track]!.slug, abort.signal).then((loaded) => {
+      if (abort.signal.aborted) return;
+      this.start = loaded.start;
+      this.waiting = loaded;
+      this.hand();
+      this.set("ready");
+    }, () => { if (!abort.signal.aborted) this.set("failed"); });
+  }
+
+  private hand() {
+    if (!this.node || !this.waiting) return;
+    const { channels, sampleRate } = this.waiting;
+    this.waiting = null;
+    this.node.port.postMessage({ channels, sampleRate }, channels.map((channel) => channel.buffer));
+  }
+
+  private async attach({ context, output }: GuideAudio) {
+    this.attaching = true;
+    try {
+      let ready = modules.get(context);
+      if (!ready) modules.set(context, ready = context.audioWorklet.addModule(WORKLET));
+      await ready;
+      if (this.disposed) return;
+      this.node = new AudioWorkletNode(context, "guide-deck", { numberOfInputs: 0, outputChannelCount: [2] });
+      this.node.connect(output);
+      this.hand();
+    } catch {
+      modules.delete(context);
+      if (!this.disposed) this.set("failed");
+    } finally {
+      this.attaching = false;
+    }
+  }
+
+  /** 프레임마다 지금 위치(박)와 빠르기를 보낸다. */
+  sync(audio: GuideAudio, order: Order) {
+    if (!this.node) {
+      if (!this.attaching && this.state !== "failed") void this.attach(audio);
+      return;
+    }
+    if (this.state !== "ready") return;
+    const beat = 60 / GUIDE_TRACKS[this.track]!.bpm;
+    const at = (value: number) => this.start + value * beat;
+    this.quiet = !order.on;
+    this.node.port.postMessage({
+      on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat),
+      loop: order.loop && [at(order.loop.start), at(order.loop.end)],
+    });
+  }
+
+  stop() {
+    if (this.quiet) return;
+    this.quiet = true;
+    this.node?.port.postMessage({ on: false, follow: false, rate: 0, at: 0, loop: null });
+  }
+
+  dispose() {
+    this.stop();
+    this.disposed = true;
+    this.abort?.abort();
+    this.waiting = null;
+    this.node?.disconnect();
+    this.node = null;
+  }
+}

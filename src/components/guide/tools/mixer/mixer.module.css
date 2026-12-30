@@ -1,0 +1,58 @@
+/* DJM 계열 믹서의 채널 두 줄. 장비 부품은 라이트·다크와 상관없이 실물 색을 쓴다. */
+.mixer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 10px;
+  background: linear-gradient(#2a2b2e, #1d1e20 30%, #191a1c);
+  box-shadow: inset 0 0 0 1px #46484d, inset 0 2px 0 #55575d;
+  color: #d9dadd;
+  font-variant-numeric: tabular-nums;
+}
+.channel { display: grid; grid-template-columns: auto auto; justify-content: space-evenly; min-width: 0; padding: 12px 4px 14px; }
+.channel + .channel { border-left: 1px solid #0b0c0d; box-shadow: inset 1px 0 0 #3a3c40; }
+.title { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.title b { font-size: 14px; font-weight: 600; color: #fff; }
+.title span { font-size: 12px; color: #b4b6bb; }
+.eq { display: grid; justify-items: center; gap: 4px; }
+.level { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.knob, .fader, .meter { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.name { font-size: 11px; font-weight: 600; color: #d9dadd; }
+.value { font-size: 11px; color: #b4b6bb; }
+.knob .value { margin-top: -9px; }
+.turn { width: 60px; height: 60px; border-radius: 50%; color: #c9cbd0; cursor: ns-resize; touch-action: none; user-select: none; }
+.turn svg { display: block; width: 100%; }
+.turn:focus-visible, .slot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.warn .turn { box-shadow: 0 0 0 3px #f0a640; }
+.warn .name { color: #ffc46b; }
+.slot {
+  position: relative;
+  width: 48px;
+  height: 168px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  background:
+    linear-gradient(#070808, #070808) center / 6px 100% no-repeat,
+    repeating-linear-gradient(to bottom, #7d8086 0 1px, transparent 1px calc((100% - 31px) / 10)) center 15px / 34px calc(100% - 30px) no-repeat;
+}
+.cap {
+  position: absolute;
+  left: 4px;
+  width: 40px;
+  height: 30px;
+  border: 1px solid #0a0b0c;
+  border-radius: 3px;
+  background: linear-gradient(#5a5c61, #37393d 45%, #f2f2f3 45% 55%, #2c2e31 55%, #1f2023);
+  box-shadow: 0 3px 4px #0008;
+  pointer-events: none;
+}
+/* 아래부터 초록 · 주황 · 빨강인 실물 미터 */
+.leds { position: relative; width: 12px; height: 168px; background: #070808; --cut: repeating-linear-gradient(to top, transparent 0 9px, #070808 9px 12px); }
+.leds::before, .lit { content: ""; position: absolute; inset: 0; background: var(--cut), linear-gradient(to top, #b7d433 0 64%, #f6a63c 64% 86%, #f0524f 86%); }
+.leds::before { opacity: .16; }
+@container (min-width: 560px) {
+  .channel { padding: 14px 20px 18px; }
+  .level { gap: 14px; }
+  .turn { width: 68px; height: 68px; }
+  .slot, .leds { height: 210px; }
+}

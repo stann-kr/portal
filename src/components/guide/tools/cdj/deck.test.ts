@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { atCue, initial, reduce, speed, type Action } from "./deck";
+import { atCue, hotCues, initial, reduce, speed, type Action } from "./deck";
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial);
 test("흰 바 미리듣기와 PLAY 이어 재생, 재생 중 CUE", () => {
@@ -16,7 +16,7 @@ test("빨간 바에서만 새 큐 설정, 4박 루프도 통째로 이동", () =
   const red = run({ type: "jump", value: 1 });
   assert.ok(!atCue(red));
   assert.equal(reduce(red, { type: "cue" }).cue, 4);
-  const loop = run({ type: "four" }, { type: "size", value: 16 }, { type: "jump", value: 1 });
+  const loop = run({ type: "beats", value: 4 }, { type: "size", value: 16 }, { type: "jump", value: 1 });
   assert.deepEqual(loop.loop, { start: 16, end: 20 });
   assert.ok(reduce({ ...loop, playing: true }, { type: "tick", value: 3 }).position < 20);
 });
@@ -26,10 +26,10 @@ test("SEARCH 미세 이동과 조그, TRACK SEARCH 두 번", () => {
   assert.ok(reduce(step, { type: "turn", value: 1 }).position > 90);
   const back = { type: "track", value: -1 } as const;
   assert.equal(run(back).track, initial.track);
-  assert.equal(run(back, { type: "track", value: 0 }, back).track, initial.track - 1);
+  assert.equal(run(back, { type: "track", value: 0 }, back).track, 5);
 });
 test("정지 조그 한 바퀴, VINYL 윗면 정지, CDJ 임시 가속", () => {
-  assert.equal(run({ type: "turn", value: 1 }).position, 3.9);
+  assert.equal(run({ type: "turn", value: 1 }).position, 4.14);
   const touch = { type: "touch", top: true } as const;
   assert.equal(speed(run({ type: "play" }, touch)), 0);
   const push = run({ type: "vinyl" }, { type: "play" }, touch, { type: "turn", value: 0.1 });
@@ -43,4 +43,24 @@ test("CDJ 모드의 PLAY 정지와 CUE 정지, 조그 검색 후 보통 속도",
   const search = run(play, { type: "search", value: 1 });
   assert.ok(speed(search) > 1);
   assert.equal(speed(reduce(search, { type: "turn", value: 0.1 })), 1);
+});
+test("곡 끝까지 가도 CUE와 PLAY로 다시 시작", () => {
+  const play = { type: "play" } as const, cue = { type: "cue" } as const, tick = { type: "tick", value: 999 } as const;
+  const end = run(play, tick);
+  assert.ok(!end.playing);
+  assert.equal(reduce(end, cue).position, 0);
+  assert.ok(reduce(reduce(end, play), { type: "tick", value: 1 }).playing);
+  // 조그로 끝까지 감아도 큐는 재생할 자리가 남고, 미리듣기는 손을 뗀 뒤 멈춰 있는다.
+  const last = run({ type: "lock" }, { type: "turn", value: 99 }, cue);
+  const preview = reduce(reduce(last, cue), tick);
+  assert.ok(!preview.playing && !preview.preview && atCue(preview));
+  assert.ok(!reduce(preview, { type: "release" }).playing);
+});
+test("루프 절반·두 배와 RELOOP, 핫큐는 곡마다 따로", () => {
+  const four = { type: "beats", value: 4 } as const, exit = { type: "exit" } as const;
+  assert.deepEqual(run(four, four).loop, { start: 0, end: 2 });
+  assert.deepEqual(run(four, exit, exit).loop, { start: 0, end: 4 });
+  const saved = run({ type: "jump", value: 1 }, { type: "hot", value: 0 }, { type: "cue" }, { type: "jump", value: 1 }, { type: "hot", value: 0 });
+  assert.ok(saved.playing && saved.position === 4);
+  assert.deepEqual(hotCues(reduce(saved, { type: "load", value: 2 })), {});
 });
