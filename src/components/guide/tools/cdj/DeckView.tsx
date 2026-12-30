@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import { cn } from "@/lib/utils";
 import type { GuideToolProps } from "../types";
-import { atCue, bps, hotCues, inBreak, initial, PADS, reduce, speed, type Action } from "./deck";
+import { atCue, bps, hotCues, inBreak, initial, PADS, rangeLabel, reduce, speed, type Action } from "./deck";
+import { beatLabel, layout, models, place } from "./models";
+import { Key } from "./Key";
 import { Jog, Tempo } from "./Jog";
 import { Screen, draw } from "./Screen";
 import { TrackPlayer, type PlayerState } from "./track-player";
@@ -13,55 +15,10 @@ import { HOT_COLORS, loadWave } from "./wave";
 import hardware from "../hardware.module.css";
 import style from "./deck.module.css";
 
-import { beatLabel, layout, models, place } from "./models";
-
-function Key({ name, children, down, up, hold, slide, explain, active, className, style: position }: {
-  name: string; children: ReactNode; down: () => void; up?: () => void; hold?: () => () => void;
-  /** 누른 채 다른 버튼 위로 끌면 그 버튼도 누른 것으로 친다(마우스는 두 버튼을 함께 누를 수 없다). */
-  slide?: { to: string; press: () => void };
-  explain: () => void; active?: boolean; className?: string; style: CSSProperties;
-}) {
-  const held = useRef(false);
-  const slid = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  function press() {
-    if (held.current) return;
-    held.current = true;
-    slid.current = false;
-    if (hold) timer.current = window.setTimeout(hold(), 1000);
-    down();
-  }
-  function release() { if (held.current) { held.current = false; window.clearTimeout(timer.current); up?.(); } }
-  return <button type="button" aria-label={name} aria-pressed={active} style={position}
-    className={cn(style.part, style.key, className)}
-    onFocus={explain} onPointerEnter={explain}
-    onClick={e => { if (!up) down(); else if (!e.detail && !held.current) { press(); release(); } }}
-    onContextMenu={e => e.preventDefault()}
-    onPointerDown={e => {
-      if (!up || e.button !== 0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      e.preventDefault();
-      press();
-    }}
-    onPointerMove={e => {
-      if (!slide || !held.current || slid.current) return;
-      if (document.elementFromPoint(e.clientX, e.clientY)?.closest("button")?.getAttribute("aria-label") === slide.to) { slid.current = true; slide.press(); }
-    }}
-    onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
-    onKeyDown={e => {
-      if (up && (e.key === " " || e.key === "Enter")) {
-        e.preventDefault();
-        if (!e.repeat) press();
-      }
-    }}
-    onKeyUp={e => { if (e.key === " " || e.key === "Enter") { if (up) e.preventDefault(); release(); } }}
-    onBlur={release}>{children}</button>;
-}
-
 export function DeckView({ onMission }: GuideToolProps) {
   const current = useRef(initial);
   const [deck, render] = useState(initial);
+  const [more, setMore] = useState(false);
   const [help, setHelp] = useState("");
   const [state, setState] = useState<PlayerState>("loading");
   const root = useRef<HTMLDivElement>(null);
@@ -88,7 +45,7 @@ export function DeckView({ onMission }: GuideToolProps) {
     if (!reduced.current || !s.playing || s.scratch) indicator.current?.setAttribute("transform", `rotate(${s.position / (bps(s) * 1.8) * 360} 120 120)`);
   }
   const latestPaint = useRef(paint);
-  useEffect(() => { latestPaint.current = paint; });
+  useEffect(() => { latestPaint.current = paint; paint(); });
 
   // 화면에 처음 보일 때 곡을 받기 시작한다(숨은 단계에서는 받지 않는다).
   useEffect(() => {
@@ -102,7 +59,7 @@ export function DeckView({ onMission }: GuideToolProps) {
     });
     seen.observe(element);
     const resized = new ResizeObserver(() => latestPaint.current());
-    if (screen.current) resized.observe(screen.current);
+    screen.current?.querySelectorAll("canvas").forEach(element => resized.observe(element));
     return () => { seen.disconnect(); resized.disconnect(); own.dispose(); };
   }, []);
   useEffect(() => {
@@ -124,16 +81,16 @@ export function DeckView({ onMission }: GuideToolProps) {
       const waiting = player.current?.state === "loading";
       const s = current.current = reduce(prev, { type: "tick", value: waiting ? 0 : seconds });
       paint();
-      if (s.playing !== prev.playing || s.message !== prev.message) render(s);
+      if (s.playing !== prev.playing || s.message !== prev.message || s.adjust?.edge !== prev.adjust?.edge || (!s.playing && atCue(prev) !== atCue(s))) render(s);
       scrub.current = Math.max(0, scrub.current - seconds);
       const rate = speed(s);
-      const follow = s.scratch || (rate === 0 && scrub.current > 0) || (scrub.current > 0 && (s.search !== 0 || s.lock));
+      const follow = (s.scratch && !s.motor) || (rate === 0 && scrub.current > 0) || (scrub.current > 0 && (s.search !== 0 || s.lock));
       if (audio) player.current?.sync(audio, {
-        keyLock: s.keyLock,
+        keyLock: s.keyLock, keyShift: s.keyShift,
         on: follow || s.stutter || rate !== 0, follow, beat: s.position, rate: s.stutter && !follow ? 1 : rate,
         loop: s.stutter ? { start: s.position, end: s.position + 0.1 } : s.loop,
       });
-      return s.playing || s.search !== 0 || s.backWindow > 0 || s.stutter || scrub.current > 0;
+      return s.playing || !!s.adjust || !!s.background || !!s.motor || s.search !== 0 || s.backWindow > 0 || s.stutter || scrub.current > 0;
     },
     silence() { player.current?.stop(); scrub.current = 0; },
     interrupt() {
@@ -149,7 +106,7 @@ export function DeckView({ onMission }: GuideToolProps) {
     const s = current.current = reduce(prev, action);
     if (action.type === "screenLoop" && s.loop) award("screen-loop");
     if (action.type === "exit" && prev.loop) award("loop-exit");
-    if (action.type === "cue" && !prev.playing && !atCue(prev)) {
+    if (action.type === "cue" && !prev.playing && !atCue(prev) && s.cue !== prev.cue) {
       award("new-cue");
       if (Math.abs(s.cue - prev.cue - 4) < 0.00001) award("bar");
     }
@@ -159,7 +116,7 @@ export function DeckView({ onMission }: GuideToolProps) {
     if (action.type === "cue" || action.type === "release" || action.type === "play" || action.type === "hot") scrub.current = 0;
     if (s.track !== prev.track || (state === "failed" && s.playing)) player.current?.load(s.track);
     // 손을 떼는 순간에도 부른다. 휴대폰은 그때 소리를 허용한다.
-    if (s.playing || s.search || s.stutter || scrub.current || s.backWindow) wake();
+    if (s.playing || s.adjust || s.background || s.motor || s.search || s.stutter || scrub.current || s.backWindow) wake();
     setHelp("");
     render(s);
     paint();
@@ -182,15 +139,17 @@ export function DeckView({ onMission }: GuideToolProps) {
   const red = !deck.playing && !atCue(deck);
   const saved = hotCues(deck);
   // up이 null이면 실물처럼 누르는 순간 움직인다. CUE를 누른 채 다른 손가락으로 PLAY를 눌러도 듣는다.
-  type KeyOptions = { hold?: "in" | "cutter"; face?: ReactNode; active?: boolean; up?: Action | null; slide?: { to: string; action: Action }; className?: string; lamp?: string };
+  type KeyOptions = { hold?: "in" | "cutter" | "time"; face?: ReactNode; active?: boolean; up?: Action | null; slide?: { to: string; action: Action }; className?: string; lamp?: string };
   function key(name: string, hint: string, action: Action, spot: Parameters<typeof place>[0], { hold, face = name, active, up, slide, className, lamp }: KeyOptions = {}) {
     return <Key key={name} name={name} explain={() => setHelp(name + " · " + hint)} active={active} slide={slide && { to: slide.to, press: () => act(slide.action) }}
-      hold={hold ? () => {
-        const start = current.current.position;
-        return () => act({ type: "holdLoop", button: hold, start });
-      } : undefined}
-      style={place(spot, lamp)} className={className}
+      hold={hold && (() => act(hold === "time" ? { type: "autoCue" } : { type: "holdLoop", button: hold }))}
+      defer={hold === "time"} style={place(spot, lamp)} className={className}
       down={() => act(action)} up={up === undefined ? undefined : () => { if (up) act(up); }}>{face}</Key>;
+  }
+  function speedKey(type: "brake" | "releaseTime", label: string, value: number, spot: typeof m.brake) {
+    return <Key name={"VINYL SPEED ADJUST " + label} className={style.knob} style={place(spot)} active={value > 0}
+      explain={() => setHelp("누를 때마다 0.5초씩 늘리고 2초 다음은 즉시로 돌아갑니다.")}
+      down={() => act({ type, value: (value + 0.5) % 2.5 })}>{label}<br/>{value}s</Key>;
   }
   const note = state === "failed" ? "곡을 불러오지 못했습니다. PLAY를 누르면 다시 받습니다."
     : silent ? "소리를 쓸 수 없어 화면만 움직입니다." : state === "loading" && deck.playing ? "곡을 불러오는 중입니다. 다 받으면 바로 재생합니다." : null;
@@ -213,33 +172,34 @@ export function DeckView({ onMission }: GuideToolProps) {
             { up: null, face: <Arrow d="M3 5l9 7-9 7zM15.5 5v14M20 5v14" />, className: cn(style.big, deck.playing ? style.lit : style.blink), lamp: "var(--hw-play)" })}
         </div>
         <div className={cn(style.part, style.jog)} style={place(m.jog)}>
-          <Jog label="조그" indicator={indicator} mode={deck.vinyl ? "VINYL" : "CDJ"}
+          <Jog label="조그" indicator={indicator} mode={deck.scratch ? "TOUCH" : deck.vinyl ? "VINYL" : "CDJ"}
+            status={deck.reverse ? "REV" : deck.background ? "SLIP" : deck.loop ? Number((deck.loop.end - deck.loop.start).toFixed(2)) + " BT" : deck.playing ? "PLAY" : "CUE"}
             hint={() => setHelp("조그 · 윗면은 정지, 가장자리는 속도 조절, 멈췄을 때는 위치 이동입니다.")}
             turn={value => act({ type: "turn", value })} touch={top => act({ type: "touch", top })} lift={() => act({ type: "lift" })} />
         </div>
         <div className={style.right}>
           {key("MASTER TEMPO", "템포를 바꿔도 원래 키를 유지합니다.", { type: "keylock" }, m.mt, { active: deck.keyLock, face: <>MASTER<br/>TEMPO</>, lamp: "var(--hw-mt)" })}
           <div className={cn(style.part, style.tempo)} style={place(m.tempo)}>
-            <Tempo value={deck.tempo} change={value => act({ type: "tempo", value })} hint={() => setHelp("TEMPO · 아래로 내리면 빨라집니다. 두 번 누르면 0으로 돌아갑니다.")} />
+            <Tempo value={deck.fader} range={deck.range} change={value => act({ type: "tempo", value })} hint={() => setHelp("TEMPO · 아래로 내리면 빨라집니다. 두 번 누르면 0으로 돌아갑니다.")} />
           </div>
         </div>
       </div>
-      <div className={style.loops}>
+      <div className={style.loops} key={deck.model + deck.track}>
         {key(modern ? "LOOP IN/CUE" : nexus ? "IN/CUE" : "IN/4BEAT", modern ? "루프 시작을 잡습니다." : "1초 넘게 누르면 4박을 반복합니다.", { type: "in" }, m.in,
-          { face: modern ? "IN" : nexus ? <>IN<br/>CUE</> : <>IN<br/>4BEAT</>, up: null, hold: !modern && !deck.loop ? "in" : undefined, className: cn(style.round, style.lit), lamp: "var(--hw-loop)" })}
-        {key("LOOP OUT", "반복할 끝을 잡습니다.", { type: "out" }, m.out, { face: "OUT", className: cn(style.round, style.lit), lamp: "var(--hw-loop)" })}
-        {m.four && key("4 BEAT LOOP", "4박을 반복하거나 반복 길이를 절반으로 줄입니다.", { type: "beats", value: 4 }, m.four, { face: deck.loop ? "1/2X" : "4", className: style.round, lamp: "var(--hw-loop)" })}
-        {m.eight && key("8 BEAT LOOP", "8박을 반복하거나 반복 길이를 두 배로 늘립니다.", { type: "beats", value: 8 }, m.eight, { face: deck.loop ? "2X" : "8", className: style.round, lamp: "var(--hw-loop)" })}
+          { face: modern ? "IN" : nexus ? <>IN<br/>CUE</> : <>IN<br/>4BEAT</>, up: null, hold: !modern && !deck.loop ? "in" : undefined, className: cn(style.round, deck.adjust?.edge !== "out" && style.lit), active: deck.adjust?.edge === "in", lamp: "var(--hw-loop)" })}
+        {key("LOOP OUT", "반복할 끝을 잡습니다.", { type: "out" }, m.out, { face: "OUT", className: cn(style.round, deck.adjust?.edge !== "in" && style.lit), active: deck.adjust?.edge === "out", lamp: "var(--hw-loop)" })}
+        {m.four && key("4 BEAT LOOP", "4박을 반복하거나 반복 길이를 절반으로 줄입니다.", { type: "beats", value: 4 }, m.four, { face: deck.loop ? "1/2X" : <>4<br/>BEAT</>, className: style.round, lamp: "var(--hw-loop)" })}
+        {m.eight && key("8 BEAT LOOP", "8박을 반복하거나 반복 길이를 두 배로 늘립니다.", { type: "beats", value: 8 }, m.eight, { face: deck.loop ? "2X" : <>8<br/>BEAT</>, className: style.round, lamp: "var(--hw-loop)" })}
         {m.cutter && key("LOOP 4/8BEAT", "짧게 누르면 4박, 1초 넘게 누르면 8박입니다.", { type: "beats", value: 4 }, m.cutter,
-          { face: deck.loop ? "1/2X" : "4/8", up: null, hold: !deck.loop ? "cutter" : undefined, className: style.round, lamp: "var(--hw-loop)" })}
-        {key("RELOOP/EXIT", "반복을 풀거나 방금 쓴 루프로 돌아갑니다.", { type: "exit" }, m.exit, { face: "EXIT", className: cn(style.round, deck.loop && style.lit), lamp: "var(--hw-loop)" })}
+          { face: deck.loop ? "1/2X" : <>4/8<br/>BEAT</>, up: null, hold: !deck.loop ? "cutter" : undefined, className: style.round, lamp: "var(--hw-loop)" })}
+        {key("RELOOP/EXIT", "반복을 풀거나 방금 쓴 루프로 돌아갑니다.", { type: "exit" }, m.exit, { face: <>RELOOP<br/>EXIT</>, className: cn(style.round, style.exit, deck.loop && style.lit), lamp: "var(--hw-loop)" })}
       </div>
       <div className={style.primary}>
+        {key("QUANTIZE", "큐와 루프, 점프를 가까운 박에 맞춥니다.", { type: "quantize" }, m.quantize, { active: deck.quantize, lamp: "var(--hw-mt)" })}
         {m.jumps && <div className={cn(style.part, style.pair)} style={place(m.jumps)} data-title={"BEAT JUMP · " + beatLabel(deck.jump)}>
           {key("BEAT JUMP 뒤로", "고른 박만큼 되돌립니다.", { type: "jump", value: -1 }, m.jumps, { face: "◀" })}
           {key("BEAT JUMP 앞으로", "고른 박만큼 건너뜁니다.", { type: "jump", value: 1 }, m.jumps, { face: "▶" })}
         </div>}
-        {m.reset && key("TEMPO RESET", "원래 속도로 돌립니다.", { type: "tempo", value: 0 }, m.reset, { face: "RESET", className: deck.tempo === 0 ? style.lit : undefined, lamp: "var(--hw-play)" })}
       </div>
       <div className={style.find}>
         <div className={cn(style.part, style.pair)} style={place(m.tracks)} data-title="TRACK SEARCH">
@@ -252,11 +212,36 @@ export function DeckView({ onMission }: GuideToolProps) {
         </div>
         {key("SEARCH 고정", "조그만으로 빠르게 이동하는 연습용 기능입니다.", { type: "lock" }, [20, 20, 106, 60], { face: <>SEARCH<br/>고정</>, active: deck.lock, className: style.soft })}
       </div>
+      <button type="button" className={style.more} aria-expanded={more} onClick={() => setMore(!more)}>더 보기 {more ? "−" : "+"}</button>
+      <div className={style.extra} data-open={more}>
       {m.pads && <div className={cn(style.part, style.pads, nexus && style.vertical)} style={place(m.pads)}>
         {[...PADS].map((pad, i) => (!nexus || Math.floor(i / 4) * 4 === deck.bank) && key("핫큐 " + pad, saved[i] === undefined ? "지금 자리를 저장합니다." : "저장한 자리부터 재생합니다.", { type: "hot", value: i },
-          m.pads!, { up: null, face: pad, className: cn(style.pad, saved[i] !== undefined && style.lit), lamp: HOT_COLORS[i] }))}
+          m.pads!, { up: { type: "endSlip", kind: "hot" }, face: pad, className: cn(style.pad, saved[i] !== undefined && style.lit), lamp: HOT_COLORS[i] }))}
       </div>}
       {m.bank && key("HOT CUE BANK", "핫큐 네 개씩 번갈아 봅니다.", { type: "bank" }, m.bank, { face: deck.bank ? "E–H" : "A–D", active: !!deck.bank })}
+      {m.erase && key("CALL/DELETE", "누른 뒤 핫큐를 지우거나 CDJ-3000의 본체 점프 길이를 바꿉니다.", { type: "erase" }, m.erase,
+        { face: <>CALL<br/>DELETE</>, active: deck.deleting, lamp: "var(--hw-mt)" })}
+      <div className={cn(style.part, style.memory, !m.memory && style.smallOnly)} style={place(m.memory ?? m.screen)}>
+        {([-1, 1] as const).map(d => key("CUE/LOOP CALL " + (d < 0 ? "이전" : "다음"), "저장한 큐로 이동하고, 루프 재생 중에는 길이를 조절합니다.", { type: "call", value: d }, m.screen,
+          { face: deck.loop && deck.playing ? (d < 0 ? "1/2X" : "2X") : <>CALL<br/>{d < 0 ? "◀" : "▶"}</> }))}
+        {key("DELETE", "불러온 메모리 큐를 지웁니다.", { type: "delete" }, m.screen, { face: "DEL" })}
+        {key("MEMORY", "큐나 루프를 저장합니다.", { type: "memory" }, m.screen, { face: "MEM" })}
+      </div>
+      {key("SLIP", "잠깐 조작하는 동안에도 원래 곡이 흘러갑니다.", { type: "slip" }, m.slip ?? m.screen,
+        { active: deck.slip, lamp: "var(--hw-mt)", className: m.slip ? undefined : style.smallOnly })}
+      <div className={cn(style.part, style.direction)} style={place(m.direction)}>
+        {key("DIRECTION REV", "재생 방향을 뒤집습니다.", { type: "reverse" }, m.direction, { face: deck.reverse ? "FWD" : "REV", active: deck.reverse, lamp: "var(--hw-mt)" })}
+        {m.slip && key("SLIP REV", "누르는 동안만 거꾸로 재생합니다.", { type: "slipReverse" }, m.direction,
+          { up: { type: "endSlip", kind: "reverse" }, face: <>SLIP<br/>REV</>, active: deck.background?.kind === "reverse", lamp: "var(--hw-mt)" })}
+      </div>
+      {key("TEMPO RANGE", "페이더 범위를 바꿉니다.", { type: "range" }, m.range, { face: <>TEMPO<br/>{rangeLabel(deck.range)}</> })}
+        {m.reset && key("TEMPO RESET", "원래 속도로 돌립니다.", { type: "reset" }, m.reset, { face: "RESET", active: deck.reset, lamp: "var(--hw-play)" })}
+      {key("TIME MODE/AUTO CUE", "시간 표시를 바꾸고, 1초 넘게 누르면 자동 큐를 켜거나 끕니다.", { type: "time" }, m.time,
+        { face: <>TIME<br/>AUTO CUE</>, active: deck.autoCue, up: null, hold: "time", lamp: "var(--hw-mt)" })}
+      {speedKey("brake", nexus ? "TOUCH" : "TOUCH / REL", deck.brake, m.brake)}
+      {m.release && speedKey("releaseTime", "RELEASE", deck.release, m.release)}
+      {key("ZOOM", "한 번씩 누르면 파형을 확대하고 마지막에는 축소합니다.", { type: "zoom", value: deck.zoom >= 4 ? 0.5 : deck.zoom * 2 }, m.zoom, { face: <>ZOOM<br/>{deck.zoom}×</>, className: style.knob })}
+      </div>
     </div>
     <div className={style.tracks} role="group" aria-label="곡 고르기">
       {GUIDE_TRACKS.map((track, i) => <button key={track.slug} type="button" aria-pressed={i === deck.track} onClick={() => act({ type: "load", value: i })}

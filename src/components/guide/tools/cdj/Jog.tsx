@@ -1,11 +1,13 @@
 "use client";
 
 import { useId, useRef, type Ref } from "react";
+import { tempoStep } from "./deck";
 import hardware from "../hardware.module.css";
 import style from "./controls.module.css";
 
-export function Jog({ label, indicator, turn, touch, lift, hint, mode }: {
+export function Jog({ label, indicator, turn, touch, lift, hint, mode, status }: {
   label: string;
+  status?: string;
   indicator: Ref<SVGGElement>;
   turn: (turns: number) => void;
   touch?: (top: boolean) => void;
@@ -48,7 +50,7 @@ export function Jog({ label, indicator, turn, touch, lift, hint, mode }: {
       }}
       onKeyUp={e => { if (e.key === "Enter" || e.key === " ") lift?.(); }}
       onBlur={() => { if (!drag.current) lift?.(); }}>
-      <Platter indicator={indicator} mode={mode} />
+      <Platter indicator={indicator} mode={mode} status={status} />
     </button>
   );
 }
@@ -57,7 +59,7 @@ const dimples = Array.from({ length: 36 }, (_, i) => i * 10);
 const grooves = Array.from({ length: 9 }, (_, i) => 52 + i * 5.2);
 
 /** 플래터: 도는 부분(바깥 홈·가운데 바늘)만 돌고, 빛은 제자리에 있다. */
-function Platter({ indicator, mode }: { indicator: Ref<SVGGElement>; mode: string }) {
+function Platter({ indicator, mode, status }: { status?: string; indicator: Ref<SVGGElement>; mode: string }) {
   const id = "jog" + useId().replace(/\W/g, "");
   const url = (name: string) => `url(#${id}${name})`;
   return (
@@ -93,15 +95,16 @@ function Platter({ indicator, mode }: { indicator: Ref<SVGGElement>; mode: strin
       <circle cx="120" cy="120" r="94.5" fill={url("sheen")} pointerEvents="none" />
       <circle cx="120" cy="120" r="44" fill="none" stroke="var(--hw-line)" strokeWidth=".8" />
       <circle cx="120" cy="120" r="30" fill="var(--hw-void)" />
-      <text x="120" y="124" textAnchor="middle" fontSize={mode.length > 2 ? 12.5 : 22} fontWeight="600" fill="var(--hw-ink)">{mode}</text>
+      {status && <text x="120" y="134" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--hw-loop)">{status}</text>}
+      <text x="120" y={status ? 118 : 124} textAnchor="middle" fontSize={mode.length > 2 ? 12.5 : 22} fontWeight="600" fill="var(--hw-ink)">{mode}</text>
     </svg>
   );
 }
 
-export function Tempo({ value, change, hint }: { value: number; change: (v: number) => void; hint?: () => void }) {
+export function Tempo({ value, change, hint, range = 6 }: { value: number; range?: number; change: (v: number) => void; hint?: () => void }) {
   return <label className={style.fader} onPointerEnter={hint} onFocus={hint} onDoubleClick={() => change(0)}>
     TEMPO<span>−</span>
-    <input type="range" aria-label="TEMPO" aria-valuetext={value.toFixed(2) + "%"} min="-6" max="6" step="0.02"
+    <input type="range" aria-label="TEMPO" aria-valuetext={value.toFixed(2) + "%"} min={-range} max={range} step={tempoStep(range)}
       value={value} onChange={e => change(e.target.valueAsNumber)} />
     <span>+</span>
   </label>;

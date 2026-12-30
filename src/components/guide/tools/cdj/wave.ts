@@ -89,7 +89,7 @@ export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: 
   const view = prepare(canvas);
   if (!view) return;
   const { c, width, height } = view;
-  const beat = width < 480 ? 30 : 42;
+  const beat = (width < 480 ? 30 : 42) * s.zoom;
   const center = width / 2, top = 15, middle = top + (height - top - 14) / 2, reach = middle - top - (height > 110 ? 8 : 0);
   const x = (at: number) => center + (at - s.position) * beat;
   const beats = trackOf(s).beats;
@@ -106,7 +106,7 @@ export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: 
     c.fillRect(x(i) - w / 2, height - 21, w, 7);
   }
   triangle(c, x(s.cue), height - 12, 11, ORANGE);
-  for (const [index, at] of Object.entries(hotCues(s))) pad(c, x(at), 0, Number(index), 13);
+  for (const [index, at] of Object.entries(hotCues(s))) pad(c, x(at.start), 0, Number(index), 13);
   // CDJ-3000: 멈춰 있고 큐에서 벗어나 있으면 위치 바가 빨갛다.
   c.fillStyle = s.model === "CDJ-3000" && !s.playing && !atCue(s) ? "#ff2a20" : "#fff";
   c.fillRect(center - 1.5, top - 3, 3, height - top - 8);
@@ -148,7 +148,12 @@ export function drawOverview(canvas: HTMLCanvasElement, wave: Uint8Array | null,
   c.fillRect(0, base + 1, now, 3);
   if (s.loop) { c.fillStyle = ORANGE; c.fillRect(x(s.loop.start), base + 1, Math.max(2, x(s.loop.end) - x(s.loop.start)), 3); }
   triangle(c, x(s.cue), 2, 9, ORANGE);
-  for (const [index, at] of Object.entries(hotCues(s))) pad(c, Math.max(6, Math.min(width - 6, x(at))), 0, Number(index), 11);
-  c.fillStyle = RED;
+  for (const [index, at] of Object.entries(hotCues(s))) pad(c, Math.max(6, Math.min(width - 6, x(at.start))), 0, Number(index), 11);
+  for (const point of s.memories[s.track] ?? []) triangle(c, x(point.start), 1, 7, "#fff");
+  if (s.background) {
+    c.fillStyle = "#fff";
+    c.fillRect(x(s.background.position) - 1, 8, 2, height - 8);
+  }
+  c.fillStyle = s.background ? ORANGE : RED;
   c.fillRect(now - 1.5, 8, 3, height - 8);
 }
