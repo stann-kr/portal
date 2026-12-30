@@ -23,6 +23,7 @@ const ROW = "flex items-center gap-3 px-3.5 py-3.5 text-foreground transition-co
 function rowMeta(survey: SurveyListItem, isAdmin: boolean, now: number): string {
   const parts = [surveyStatusLabel(survey.status, survey.closesAt, now)];
   if (survey.closesAt && isSurveyAccepting(survey.status, survey.closesAt, now)) parts.push(`${formatKstMonthDayTime(survey.closesAt)} 마감`);
+  if (survey.repeatable) parts.push("여러 번");
   if (isAdmin && survey.status !== "DRAFT") parts.push(`응답 ${survey.responseCount}`);
   parts.push(formatKstShortDate(survey.createdAt));
   return parts.join(" · ");
@@ -72,7 +73,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
           <ul className="rows-alt flex flex-col">
             {surveys.map((survey) => {
               const accepting = isSurveyAccepting(survey.status, survey.closesAt, now);
-              const waiting = !isAdmin && accepting && !survey.responded;
+              const waiting = !isAdmin && accepting && !survey.repeatable && !survey.responded;
               return (
                 <li key={survey.id}>
                   <Link href={`${COMMUNITY_SURVEYS_HREF}/${survey.id}`} className={ROW}>
@@ -81,11 +82,11 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
                         {accepting ? <span aria-hidden="true" className="size-1.5 shrink-0 bg-foreground" /> : null}
                         <span className="line-clamp-2 min-w-0 break-words">{survey.title}</span>
                       </span>
-                      <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)} · {survey.showNames ? "이름 표시" : "익명"}</span>
+                      <span className="text-xs text-muted-foreground">{rowMeta(survey, isAdmin, now)} · {survey.publicResults ? "모두에게 공개" : "Stann만 보기"}</span>
                     </span>
-                    {isAdmin || viewingStudent ? null : (
+                    {isAdmin || viewingStudent || (survey.repeatable && !survey.responseCount) ? null : (
                       <span className={cn("shrink-0 text-ui", waiting ? "font-medium text-foreground" : "text-muted-foreground")}>
-                        {survey.responded ? "응답함" : accepting ? "아직 응답 안 함" : "응답 안 함"}
+                        {survey.repeatable ? `${survey.responseCount}번 보냄` : survey.responded ? "응답함" : accepting ? "아직 응답 안 함" : "응답 안 함"}
                       </span>
                     )}
                   </Link>
