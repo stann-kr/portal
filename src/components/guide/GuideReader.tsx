@@ -442,6 +442,7 @@ export function GuideReader({
                   {part.kind === "tool" ? (
                     <GuideToolHost
                       toolId={part.toolId}
+                      headings={item.headings}
                       label={part.label}
                       blockId={part.blockId}
                       expanded={lesson && stepOrder === step}

@@ -16,7 +16,7 @@ export type GuideLessonPart =
   | { kind: "tool"; toolId: string; label: string; blockId: string | null }
   /** folds가 비어 있지 않으면 introHtml + folds가 html과 같은 글이다. */
   | { kind: "html"; html: string; introHtml: string; folds: GuideFold[] };
-export type GuideLessonStep = { title: string; parts: GuideLessonPart[]; blockIds: string[] };
+export type GuideLessonStep = { title: string; parts: GuideLessonPart[]; blockIds: string[]; headings: string[] };
 
 const isElement = (node: Node): node is Element => defaultTreeAdapter.isElementNode(node);
 const tagOf = (node: Node) => (isElement(node) ? defaultTreeAdapter.getTagName(node) : null);
@@ -95,6 +95,23 @@ export function splitGuideLesson(contentHtml: string, toolIds: ReadonlySet<strin
       } else run.push(node);
     }
     flush();
-    return { title, parts, blockIds };
+    return { title, parts, blockIds, headings: stepNodes.filter((node) => tagOf(node) === "h3").map(cleanText) };
   });
+}
+
+const explanations: Record<string, string> = {
+  "new-cue": "큐를 잡는 순서",
+  continue: "현재 위치 바의 색과 CUE",
+  bar: "한 마디 옮기기",
+  break: "SEARCH와 TRACK SEARCH",
+  "tempo-128-6": "템포 범위와 최소 조절 폭",
+  "fix-two-faults": "소리가 안 날 때",
+  recover: "자주 하는 실수",
+  "eq-reset-12": "자주 하는 실수",
+};
+
+/** 같은 단계 안에서 원고의 소제목이 하나로 정해질 때만 연결한다. */
+export function missionExplanation(mission: string, headings: readonly string[]) {
+  const title = explanations[mission];
+  return title && headings.filter((heading) => heading === title).length === 1 ? title : null;
 }

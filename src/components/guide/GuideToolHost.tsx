@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Hand } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { missionExplanation } from "@/lib/guide-lesson";
+import { GUIDE_REVEAL_EVENT } from "./GuideFigureViewer";
 import { GUIDE_TOOLS } from "./tools/registry";
 import type { GuideTool } from "./tools/types";
 
 /** 본문의 도구 자리. 레슨 보기는 바로 펼치고, 문서 보기는 누르면 그 자리에서 펼친다. */
-export function GuideToolHost({ toolId, label, blockId, expanded, completed, onMission }: {
+export function GuideToolHost({ toolId, label, blockId, expanded, completed, onMission, headings }: {
   toolId: string;
+  headings: readonly string[];
   label: string;
   blockId: string | null;
   expanded: boolean;
@@ -31,7 +35,44 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
     return () => { current = false; };
   }, [open, tool, failed, toolId]);
 
-  const report = useCallback((missionId: string) => onMission(toolId, missionId), [onMission, toolId]);
+  const [notice, setNotice] = useState("");
+  const [returnPoint, setReturnPoint] = useState<{ slot: HTMLElement; source: HTMLElement } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => () => returnPoint?.slot.remove(), [returnPoint]);
+  const report = useCallback((missionId: string) => {
+    const mission = tool?.missions.find((item) => item.id === missionId);
+    if (!mission || completed.includes(missionId)) return;
+    onMission(toolId, missionId);
+    setNotice(`해 봄 · ${mission.text}`);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setNotice(""), 2400);
+  }, [completed, onMission, tool, toolId]);
+
+  const showExplanation = (title: string, source: HTMLElement) => {
+    const step = source.closest("[data-guide-step]");
+    const heading = Array.from(step?.querySelectorAll<HTMLElement>("h3") ?? []).find(
+      (item) => item.textContent.trim().replace(/\s+/gu, " ") === title,
+    );
+    if (!heading) return;
+    heading.dispatchEvent(new Event(GUIDE_REVEAL_EVENT, { bubbles: true }));
+    const slot = document.createElement("div");
+    slot.dataset.guideControl = "";
+    const fold = heading.closest("[data-guide-fold]");
+    if (fold) fold.lastElementChild?.append(slot);
+    else {
+      let end: Element = heading;
+      while (end.nextElementSibling && !end.nextElementSibling.matches("h2,h3")) end = end.nextElementSibling;
+      end.after(slot);
+    }
+    setReturnPoint({ slot, source });
+    requestAnimationFrame(() => {
+      const target = heading.querySelector("button") ?? heading;
+      target.tabIndex = target === heading ? -1 : 0;
+      target.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+    });
+  };
 
   if (!open) {
     return (
@@ -44,7 +85,7 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
     );
   }
   return (
-    <section aria-label={tool?.title ?? label} data-block-id={blockId ?? undefined} className="flex min-w-0 flex-col gap-3">
+    <section aria-label={tool?.title ?? label} data-block-id={blockId ?? undefined} className="flex min-w-0 scroll-mt-[var(--guide-top)] flex-col gap-3">
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Hand className="size-4" strokeWidth={1.6} aria-hidden="true" />
@@ -57,17 +98,35 @@ export function GuideToolHost({ toolId, label, blockId, expanded, completed, onM
           {tool.missions.length > 0 ? <ul aria-label="과제" className="flex flex-wrap gap-x-5 gap-y-1.5">
             {tool.missions.map((mission) => {
               const done = completed.includes(mission.id);
+              const title = missionExplanation(mission.id, headings);
               return (
                 <li key={mission.id} className={cn("flex items-start gap-1.5 text-ui", done ? "text-foreground" : "text-secondary-foreground")}>
-                  <span className={cn("mt-[3px] inline-flex size-4 shrink-0 items-center justify-center", done ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                  <span className={cn(title && "touch:mt-3.5", "mt-[3px] inline-flex size-4 shrink-0 items-center justify-center", done ? "bg-primary text-primary-foreground" : "bg-muted")}>
                     {done ? <Check className="size-3" strokeWidth={2.4} aria-hidden="true" /> : null}
                   </span>
-                  <span>{mission.text}{done ? <span className="sr-only"> (해 봄)</span> : null}</span>
+                  <span>{title ? (
+                    <button type="button" className="text-left underline underline-offset-4 touch:min-h-11"
+                      aria-label={`${mission.text} · ${title} 설명 보기`}
+                      onClick={(event) => showExplanation(title, event.currentTarget)}>
+                      {mission.text}
+                    </button>
+                  ) : mission.text}{done ? <span className="sr-only"> (해 봄)</span> : null}</span>
                 </li>
               );
             })}
           </ul> : null}
           <tool.Component onMission={report} completed={completed} initial={tool.initial} />
+          <div role="status" aria-live="polite" className="pointer-events-none sticky bottom-2 z-10 -mt-3 text-ui">
+            {notice && <span className="block bg-foreground px-3 py-2 text-background">{notice}</span>}
+          </div>
+          {returnPoint && createPortal(
+            <Button type="button" variant="secondary" className="mt-3" onClick={() => {
+              returnPoint.source.focus({ preventScroll: true });
+              returnPoint.source.closest("section")?.scrollIntoView({ block: "start" });
+              setReturnPoint(null);
+            }}>실습으로 돌아가기</Button>,
+            returnPoint.slot,
+          )}
         </>
       ) : failed ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 bg-muted px-3.5 py-2.5 text-ui text-foreground">

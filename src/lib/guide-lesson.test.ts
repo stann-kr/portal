@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sanitizeHtml } from "@/lib/sanitize-html";
-import { splitGuideLesson } from "@/lib/guide-lesson";
+import { missionExplanation, splitGuideLesson } from "@/lib/guide-lesson";
 
 const tools = new Set(["cdj"]);
 
@@ -23,4 +23,11 @@ test("h3가 둘 이상이면 접는 글로 나누고 합치면 원문과 같은 
   assert.ok(part.kind === "html");
   assert.equal(part.introHtml, "<h2>구역</h2><p>앞</p>");
   assert.deepEqual(part.folds.map((fold) => [fold.title, fold.bodyHtml]), [["하나", "<p>가</p>"], ["둘", "<p>나</p>"]]);
+});
+
+test("과제 설명은 같은 단계에 같은 제목이 딱 하나 있을 때만 연결한다", () => {
+  const [step] = splitGuideLesson("<h2>조작</h2><h3>한 <strong>마디</strong> 옮기기</h3><h2>다음</h2><h3>큐를 잡는 순서</h3>", tools);
+  assert.equal(missionExplanation("bar", step.headings), "한 마디 옮기기");
+  assert.equal(missionExplanation("new-cue", step.headings), null);
+  assert.equal(missionExplanation("bar", [...step.headings, ...step.headings]), null);
 });
