@@ -5,6 +5,8 @@
  */
 "use client";
 
+import { Check } from "lucide-react";
+import { WORK_ACTION_CLASS } from "@/components/admin-portal/WorkQueueLayout";
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/app-link";
@@ -15,10 +17,10 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorText } from "@/components/ui/error-text";
-import { deleteSurvey, setSurveyStatus, type PublicSurveyResults, type SurveyResults } from "@/lib/actions/surveys";
+import { deleteSurvey, setSurveyResponseAck, setSurveyStatus, type PublicSurveyResults, type SurveyResults } from "@/lib/actions/surveys";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
+import { activeSurveyQuestions, SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 import { ReadersPanel, ReadersToggle } from "@/components/community/PostReaders";
 import { SurveyEntryAnswers } from "./SurveyEntryAnswers";
@@ -97,7 +99,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             confirm={confirm}
             tone="neutral"
             message={!results.hasOpened
-              ? "설문을 열면 수강 중 학생이 응답할 수 있습니다. 응답이 생기면 질문은 바꿀 수 없습니다."
+              ? "설문을 열면 수강 중 학생이 응답할 수 있습니다."
               : "설문을 다시 열어 응답을 받습니다. 알림은 다시 보내지 않습니다."}
             detail={!results.hasOpened && results.targetCount > 0 ? <NotifyStudentsOption choice={push} disabled={busy} /> : null}
             confirmLabel={!results.hasOpened ? "열기" : "다시 열기"}
@@ -109,7 +111,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
         {confirm.isOpen && confirm.value === "delete" ? (
           <ConfirmPanel
             confirm={confirm}
-            message={`설문과 응답 ${results.responseCount}개를 지웁니다. 되돌릴 수 없습니다.`}
+            message={`설문과 응답 ${results.responseCount}개를 휴지통으로 옮깁니다.`}
             confirmLabel="설문 지우기"
             pendingLabel="지우는 중"
             pending={pending === "delete"}
@@ -170,6 +172,11 @@ function SurveyReaders({ summary, total, repeatable }: {
 }
 
 export function SurveyBreakdown({ results }: { results: PublicSurveyResults & { anonymousCount?: number } }) {
+  const current = activeSurveyQuestions(results.questions);
+  const archived = results.questions.filter((question) => question.removedAt);
+  const renderQuestion = (question: SurveyQuestionResult, index: number) => (
+    <QuestionResult key={question.id} number={index + 1} question={question} people={results.people} responseCount={results.repeatable ? results.responseCount : null} />
+  );
   const [view, setView] = useState<"questions" | "people">(results.repeatable ? "people" : "questions");
   return (
     <>
@@ -188,11 +195,15 @@ export function SurveyBreakdown({ results }: { results: PublicSurveyResults & { 
       {view === "people" && results.people.length ? (
         <PeopleResults results={results} />
       ) : (
-        <ol className="flex flex-col gap-3">
-          {results.questions.map((question, index) => (
-            <QuestionResult key={question.id} number={index + 1} question={question} people={results.people} responseCount={results.repeatable ? results.responseCount : null} />
-          ))}
-        </ol>
+        <>
+          <ol className="flex flex-col gap-3">{current.map(renderQuestion)}</ol>
+          {archived.length ? (
+            <details>
+              <summary className="cursor-pointer py-3 text-ui font-medium text-secondary-foreground">지운 질문 {archived.length}개</summary>
+              <ol className="flex flex-col gap-3">{archived.map((item, index) => renderQuestion(item, current.length + index))}</ol>
+            </details>
+          ) : null}
+        </>
       )}
       {results.questions.length === 0 ? <EmptyState title="질문이 없습니다" description="고치기에서 질문을 넣어 주세요." /> : null}
     </>
@@ -233,11 +244,14 @@ type Person = SurveyResults["people"][number];
 
 function answerParts(question: SurveyQuestionResult, person: Person) {
   const value = person.answers[question.id];
-  const { choice, note } = splitSurveyAnswer(value);
+  const { choice, note, removedOther } = splitSurveyAnswer(value);
   const picks: number[] = Array.isArray(choice) ? [...choice] : typeof choice === "number" ? [choice] : [];
-  if ((question.kind === "SINGLE" || question.kind === "MULTI") && question.otherLabel && note
+  if (removedOther && "options" in question) {
+    const option = question.options.find((item) => item.index < -1 && item.label === removedOther);
+    if (option) picks.push(option.index);
+  } else if ((question.kind === "SINGLE" || question.kind === "MULTI") && question.otherLabel && note
     && (question.kind === "MULTI" || choice === null)) {
-    picks.push(question.options.length - 1);
+    picks.push(-1);
   }
   return { name: person.name, picks, text: typeof value === "string" ? value : note };
 }
@@ -290,8 +304,8 @@ function QuestionResult({ number, question, people, responseCount }: { responseC
         </ul>
       ) : (
         <ul className="flex flex-col gap-3" aria-label={`${number}번 질문 선택지별 답`}>
-          {question.options.map((option, index) => (
-            <Bar key={index} label={option.label} names={namesFor(index)} count={option.count} unit={unit} total={responseCount ?? question.answered} />
+          {question.options.map((option) => (
+            <Bar key={option.index} label={option.removed ? `${option.label} · 지운 선택지` : option.label} names={namesFor(option.index)} count={option.count} unit={unit} total={responseCount ?? question.answered} />
           ))}
         </ul>
       )}
@@ -318,9 +332,41 @@ function TextAnswers({ texts }: { texts: readonly { name: string; text: string }
   );
 }
 
+function ResponseAck({ person }: { person: Person }) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useTabRefresh();
+  const { responseId, acked, submittedAt } = person;
+  if (!responseId) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" aria-pressed={acked} className={WORK_ACTION_CLASS} disabled={pending}
+        aria-label={`${person.name} ${formatKstMonthDayTime(submittedAt)} 응답 ${acked ? "확인 취소" : "확인함으로 표시"}`}
+        onClick={() => {
+          setError(null);
+          startTransition(async () => {
+            try {
+              const result = await setSurveyResponseAck(responseId, submittedAt.getTime(), !acked);
+              if (result.success) refresh();
+              else setError(result.error);
+            } catch {
+              setError("확인 표시를 저장하지 못했습니다. 다시 시도해 주세요.");
+            }
+          });
+        }}>
+        <Check className="size-[13px]" strokeWidth={1.8} aria-hidden="true" />
+        {acked ? "확인함" : "확인"}
+      </button>
+      {error ? <ErrorText role="alert">{error}</ErrorText> : null}
+    </div>
+  );
+}
+
 function PeopleResults({ results }: { results: PublicSurveyResults & { anonymousCount?: number } }) {
   const [selected, setSelected] = useState(0);
   const { people, questions, anonymousCount } = results;
+  const [onlyUnacked, setOnlyUnacked] = useState(false);
+  const unacked = people.filter((person) => !person.acked);
   const active = people[selected] ?? people[0]!;
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -328,14 +374,31 @@ function PeopleResults({ results }: { results: PublicSurveyResults & { anonymous
         <p className="text-ui text-secondary-foreground">이름 없이 받은 답 {anonymousCount}개는 질문별에서만 볼 수 있습니다.</p>
       ) : null}
       {results.repeatable ? (
-        <ol className="flex flex-col gap-3">
-          {people.map((person, index) => (
-            <li key={index} className="min-w-0 bg-panel px-3.5 pt-3.5 md:px-4">
-              <h2 className="break-words text-md font-medium text-foreground">{person.name}</h2>
-              <SurveyEntryAnswers entry={person} questions={questions} />
-            </li>
-          ))}
-        </ol>
+        <>
+          {people[0]?.responseId ? (
+            <label className="flex min-h-11 items-center gap-2 self-start text-ui text-secondary-foreground">
+              <input className="size-4 accent-foreground" type="checkbox" checked={onlyUnacked} onChange={(event) => setOnlyUnacked(event.target.checked)} />
+              확인 안 한 답만 {unacked.length}
+            </label>
+          ) : null}
+          {onlyUnacked && !unacked.length ? <p role="status" className="text-ui text-muted-foreground">모두 확인했습니다.</p> : null}
+          <ol className="flex flex-col gap-3">
+            {(onlyUnacked ? unacked : people).map((person, index) => (
+              <li key={person.responseId ?? index} className="min-w-0 bg-panel px-3.5 pt-3.5 md:px-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className={person.acked ? "break-words text-ui text-muted-foreground" : "break-words text-md font-medium text-foreground"}>{person.name}</h2>
+                  <ResponseAck person={person} />
+                </div>
+                {person.acked ? (
+                  <details>
+                    <summary className="cursor-pointer py-3 text-ui text-secondary-foreground">{formatKstMonthDayTime(person.submittedAt)} 제출 · 답 보기</summary>
+                    <SurveyEntryAnswers entry={person} questions={questions} />
+                  </details>
+                ) : <SurveyEntryAnswers entry={person} questions={questions} />}
+              </li>
+            ))}
+          </ol>
+        </>
       ) : (
         <>
           <div className="hidden gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
@@ -349,19 +412,23 @@ function PeopleResults({ results }: { results: PublicSurveyResults & { anonymous
                   className="h-auto min-h-10 justify-start whitespace-normal break-all py-2 text-left"
                   onClick={() => setSelected(index)}
                 >
-                  {person.name}
+                  {person.name}{person.acked ? " · 확인함" : ""}
                 </Button>
               ))}
             </div>
             <section className="min-w-0 bg-panel p-4">
-              <h2 className="break-words text-md font-medium text-foreground">{active.name}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="break-words text-md font-medium text-foreground">{active.name}</h2>
+                <ResponseAck key={active.responseId} person={active} />
+              </div>
               <SurveyEntryAnswers entry={active} questions={questions} />
             </section>
           </div>
           <div className="flex flex-col gap-px md:hidden">
             {people.map((person, index) => (
               <details key={index} className="min-w-0 bg-panel px-3.5">
-                <summary className="cursor-pointer break-words py-3.5 text-md font-medium text-foreground">{person.name}</summary>
+                <summary className="cursor-pointer break-words py-3.5 text-md font-medium text-foreground">{person.name}{person.acked ? " · 확인함" : ""}</summary>
+                <ResponseAck person={person} />
                 <SurveyEntryAnswers entry={person} questions={questions} />
               </details>
             ))}

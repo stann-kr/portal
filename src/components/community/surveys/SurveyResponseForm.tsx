@@ -23,7 +23,7 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, visibleSurveyQuestions, widenSurveyChoice, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, surveyOptionOrder, visibleSurveyQuestions, widenSurveyChoice, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 import { SurveyBreakdown } from "./SurveyResultsView";
@@ -47,8 +47,8 @@ function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answ
     const value = widenSurveyChoice(question.kind, savedChoice);
     let choice: number | number[] | null = null;
     if (question.kind === "MULTI" && Array.isArray(value)) {
-      choice = value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < question.options.length);
-    } else if (question.kind === "SINGLE" && Number.isInteger(value) && (value as number) >= 0 && (value as number) < question.options.length) {
+      choice = value.filter((item): item is number => Number.isInteger(item) && surveyOptionOrder(question).includes(item));
+    } else if (question.kind === "SINGLE" && Number.isInteger(value) && surveyOptionOrder(question).includes(value as number)) {
       choice = value as number;
     } else if (question.kind === "SCALE" && SCALE_VALUES.some((scale) => scale === value)) choice = value as number;
     if (question.otherLabel && isPendingOther(raw[question.id])) answers[question.id] = { choice, note };
@@ -96,7 +96,7 @@ function ResponseNotice({ survey, statusId, previouslyNamed }: {
           전에 낸 답은 이름 없이 저장돼 있습니다.{editable ? " 다시 보내면 이름과 함께 보입니다." : ""}
         </p>
       ) : null}
-      {previouslyNamed !== null ? (
+      {previouslyNamed !== null && !survey.questions.some((q) => q.isNew) ? (
         <p className="flex items-center gap-1.5 text-foreground">
           <Check className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
           응답함
@@ -158,6 +158,13 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
   const [sentCount, setSentCount] = useState(0);
   const initial = survey.answers ?? {};
   const [answers, setAnswers] = useState<Answers>(initial);
+  const [version, setVersion] = useState(survey.version);
+  if (version !== survey.version) {
+    // 새 질문을 불러올 때도 쓰던 글과 여전히 유효한 선택을 유지한다.
+    setVersion(survey.version);
+    setAnswers(readAnswers(survey.questions, answers));
+    setSentCount(0);
+  }
   const visible = visibleFields(survey.questions, answers);
   const [announcement, setAnnouncement] = useState("");
   const [previouslyNamed, setPreviouslyNamed] = useState(survey.previouslyNamed);
@@ -233,8 +240,9 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
     const sending = Object.fromEntries(visible.filter(({ id }) => id in answers).map(({ id }) => [id, answers[id]]));
     startTransition(async () => {
       try {
-        const result = await submitSurveyResponse({ surveyId: survey.id, answers: sending, publicResults: survey.publicResults, entryKey: survey.repeatable ? entryKey : undefined });
+        const result = await submitSurveyResponse({ surveyId: survey.id, version: survey.version, answers: sending, publicResults: survey.publicResults, entryKey: survey.repeatable ? entryKey : undefined });
         if (!result.success) {
+          if (result.refreshQuestions) refresh();
           setError({ text: result.error });
           return;
         }
@@ -273,6 +281,9 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
         submit();
       }}
     >
+      {!sentCount && survey.questions.some((q) => q.isNew) ? (
+        <p role="status" className="text-body font-medium text-foreground">새 질문이 생겼습니다. 답을 더해 주세요.</p>
+      ) : null}
       <ResponseNotice survey={survey} statusId={statusId} previouslyNamed={previouslyNamed} />
 
       <p role="status" className="sr-only">
@@ -285,7 +296,7 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
               key={question.id}
               fieldId={`${formId}-${question.id}`}
               number={index + 1}
-              question={question}
+              question={sentCount ? { ...question, isNew: false, needsReselection: false } : question}
               value={answers[question.id]}
               disabled={disabled}
               invalid={error?.questionId === question.id}
@@ -400,6 +411,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   const heading = (
     <span id={promptId} className="flex flex-wrap items-baseline gap-x-2 text-md font-medium text-foreground">
       <span className="font-mono text-xs text-muted-foreground">{number}</span>
+      {question.isNew ? <span className="text-ui font-semibold">새 질문</span> : null}
       <span className="min-w-0 whitespace-pre-wrap break-words">{question.prompt}</span>
       <span className="text-xs font-normal text-muted-foreground">{question.required ? "필수" : "선택"}</span>
     </span>
@@ -496,10 +508,11 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
         <legend className="mb-2">{heading}{multi ? <span className="sr-only"> (여러 개 고를 수 있음)</span> : null}</legend>
         {help ? <div className="-mt-1 mb-1">{help}</div> : null}
         {multi ? <p aria-hidden="true" className="-mt-1 mb-1 text-xs text-muted-foreground">여러 개 고를 수 있습니다.</p> : null}
-        {question.options.map((option, index) => (
+        {question.needsReselection && (multi || !chosen.size) ? <p className="text-ui text-secondary-foreground">전에 고른 선택지가 지워졌습니다. 다시 골라 주세요.</p> : null}
+        {surveyOptionOrder(question).map((index, position) => (
           <label key={index} className={OPTION_ROW}>
             <input
-              id={index === 0 ? fieldId : undefined}
+              id={position === 0 ? fieldId : undefined}
               type={multi ? "checkbox" : "radio"}
               name={fieldId}
               checked={chosen.has(index)}
@@ -515,7 +528,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
                 choose([...next].sort((first, second) => first - second));
               }}
             />
-            <span className="min-w-0 break-words">{option}</span>
+            <span className="min-w-0 break-words">{question.options[position]}</span>
           </label>
         ))}
         {otherLabel ? (

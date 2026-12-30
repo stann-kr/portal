@@ -2582,6 +2582,7 @@ export const postReminders = sqliteTable("post_reminders", {
 export const surveys = sqliteTable(
   "surveys",
   {
+    deletedAt: integer("deleted_at", { mode: "timestamp" }),
     publicResults: integer("public_results", { mode: "boolean" }).default(false).notNull(),
     repeatable: integer("repeatable", { mode: "boolean" }).default(false).notNull(),
     showNames: integer("show_names", { mode: "boolean" }).default(false).notNull(),
@@ -2610,7 +2611,7 @@ export const surveys = sqliteTable(
 
 /**
  * 설문 질문. kind: SINGLE(하나 고르기)·MULTI(여러 개 고르기)·TEXT(여러 줄 글)·SCALE(1~5).
- * options는 선택지 이름의 JSON 배열(고르기 질문만), 답은 선택지 순번으로 남긴다. 응답이 생기면 질문 구조는 바꾸지 않는다.
+ * options는 선택지 이름의 JSON 배열(고르기 질문만), 답은 선택지 순번으로 남긴다. 응답 뒤에도 저장 순번은 유지한다.
  */
 export const surveyQuestions = sqliteTable(
   "survey_questions",
@@ -2631,6 +2632,9 @@ export const surveyQuestions = sqliteTable(
     /** 고르기 질문의 마지막 "직접 입력" 선택지 이름. 없으면 그 선택지를 두지 않는다. 쓴 글은 답의 note에 남는다. */
     otherLabel: text("other_label"),
     showIf: text("show_if"),
+    optionView: text("option_view"),
+    removedAt: integer("removed_at", { mode: "timestamp" }),
+    addedAt: integer("added_at", { mode: "timestamp" }),
   },
   (table) => [
     uniqueIndex("survey_questions_position_unique").on(table.surveyId, table.position),
@@ -2660,6 +2664,7 @@ export const surveyViews = sqliteTable(
 export const surveyResponses = sqliteTable(
   "survey_responses",
   {
+    ackedAt: integer("acked_at", { mode: "timestamp" }),
     entryKey: text("entry_key").default("").notNull(),
     named: integer("named", { mode: "boolean" }).default(false).notNull(),
     id: text("id").primaryKey(),

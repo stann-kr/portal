@@ -44,7 +44,7 @@ export async function queryCommunityUnread(db: DrizzleDb, profileId: string, stu
     UNION ALL
     SELECT 'survey:' || s.id, 'SURVEY', '', 1, 0, ${now}, '[]'
     FROM profiles AS me
-    JOIN surveys AS s ON s.status = 'OPEN' AND s.opened_at BETWEEN ${cutoff} AND ${now}
+    JOIN surveys AS s ON s.deleted_at IS NULL AND s.status = 'OPEN' AND s.opened_at BETWEEN ${cutoff} AND ${now}
       AND (s.closes_at IS NULL OR s.closes_at > ${now})
     WHERE me.id = ${profileId} AND me.role = 'student' AND ${studentView ? 1 : 0} = 0
       AND NOT EXISTS (

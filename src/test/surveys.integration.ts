@@ -11,7 +11,7 @@ import type { PushAudience } from "@/lib/push/notify";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
 /**
- * 커뮤니티 설문의 권한·응답 횟수·질문 잠금과 결과 공개 범위를 격리 D1에서 확인한다.
+ * 커뮤니티 설문의 권한·응답 횟수·질문 편집과 결과 공개 범위를 격리 D1에서 확인한다.
  */
 type PortalTestDb = IsolatedPortalD1["db"];
 
@@ -120,7 +120,7 @@ test("설문 권한: 학생은 만들기·결과·남의 응답을 못 하고, �
   assert.deepEqual((await db.select({ studentId: surveyResponses.studentId }).from(surveyResponses)).map((row) => row.studentId), ["student-1"]);
 });
 
-test("한 학생 한 응답: 다시 내면 답을 바꾸고, 결과에는 학생 id·이름·응답 id·시각이 없으며, 응답 뒤 질문 구조는 잠긴다", { concurrency: false }, async (context) => {
+test("한 학생 한 응답: 다시 내면 답을 바꾸고, 결과에는 학생 id·이름·응답 id·시각이 없으며, 응답 뒤에도 질문을 추가할 수 있다", { concurrency: false }, async (context) => {
   const { db, surveyId, questions } = await setup(context);
   const [single, multi, scale, text] = questions;
 
@@ -154,14 +154,10 @@ test("한 학생 한 응답: 다시 내면 답을 바꾸고, 결과에는 학생
   ]);
   assert.equal(JSON.stringify(await actions.listSurveys()).includes("student-"), false);
 
-  // 응답이 생긴 뒤: 질문 구조를 바꾸면 거부하고, 제목·마감만 고치는 것은 허용한다.
-  const edit = await actions.getSurveyForEdit(surveyId);
-  const same = edit!.questions.map((question) => ({ ...question, id: undefined }));
-  const changed = await actions.updateSurvey({ surveyId, version: edit!.version, closesAt: "", survey: { title: "12월 레슨 설문", questions: [...same, { kind: "TEXT", prompt: "추가 질문" }] } });
-  assert.equal(changed.success, false);
-  assert.match(changed.success ? "" : changed.error, /질문과 선택지는 바꿀 수 없습니다/u);
-  const renamed = await actions.updateSurvey({ surveyId, version: edit!.version, closesAt: "", survey: { title: "12월 레슨 설문(수정)", questions: same } });
-  assert.equal(renamed.success, true);
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  const changed = await actions.updateSurvey({ surveyId, version: edit.version, closesAt: "",
+    survey: { title: "12월 레슨 설문(수정)", questions: [...edit.questions, { kind: "TEXT", prompt: "추가 질문" }] } });
+  assert.ok(changed.success);
   assert.equal((await actions.getSurveyForEdit(surveyId))?.questions[0]?.id, single!.id, "질문은 그대로");
 });
 
@@ -246,6 +242,16 @@ test("예시와 직접 입력 선택지는 응답이 생긴 뒤에도 더할 수
   assert.ok(first?.kind === "SINGLE" && second?.kind === "MULTI");
   assert.deepEqual([first.options.map((option) => option.count), first.notes], [[0, 1, 0, 1], ["그때그때 다름"]]);
   assert.deepEqual([second.options.map((option) => option.count), second.notes], [[1, 0, 0, 1], ["녹음"]]);
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  assert.ok((await actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: {
+    ...edit, questions: edit.questions.map((item) => ({ ...item, otherLabel: "" })),
+  } })).success);
+  const removed = (await actions.getSurveyResults(surveyId))!.questions[0];
+  assert.ok(removed?.kind === "SINGLE" && removed.options.at(-1)?.removed);
+  as("student-2");
+  const mine = (await actions.getSurveyForStudent(surveyId))!;
+  assert.ok(mine.questions[0]?.needsReselection);
+  assert.deepEqual(mine.answers, { [multi!.id]: [0], [scale!.id]: 5 });
 });
 
 test("응답 뒤 하나 고르기를 여러 개로 넓히면 받은 답이 남고, 옛 화면의 답도 받으며, 되돌릴 수는 없다", { concurrency: false }, async (context) => {
@@ -302,6 +308,7 @@ test("먼저 받은 익명 답은 설정을 바꿔도 익명이고, 다시 낼 �
   assert.ok(before);
   assert.deepEqual(before.people, []);
   assert.equal(before.anonymousCount, 1);
+  assert.ok(!(await actions.setSurveyResponseAck(response!.id, response!.updatedAt.getTime(), true)).success);
   for (const hidden of ["student-1", "김학생", response!.id, "submittedAt"]) {
     assert.ok(!JSON.stringify(before).includes(hidden));
   }
@@ -323,6 +330,19 @@ test("먼저 받은 익명 답은 설정을 바꿔도 익명이고, 다시 낼 �
   assert.deepEqual(after?.readSummary?.names?.unread.map(({ name }) => name), ["박학생"]);
   assert.equal((await db.select().from(surveyResponses))[0]?.named, true);
   assert.equal((await db.select().from(surveys))[0]?.showNames, true);
+  const person = after!.people[0]!;
+  const ack = (on: boolean) => actions.setSurveyResponseAck(person.responseId!, person.submittedAt.getTime(), on);
+  assert.ok((await ack(true)).success);
+  assert.equal((await actions.getSurveyResults(surveyId))?.people[0]?.acked, true);
+  assert.ok((await ack(false)).success);
+  assert.equal((await actions.getSurveyResults(surveyId))?.people[0]?.acked, false);
+  assert.ok((await ack(true)).success);
+  as("student-1");
+  assert.doesNotMatch(JSON.stringify(await actions.getSurveyForStudent(surveyId)), /acked|responseId/u);
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers })).success);
+  as("admin-1", "admin");
+  assert.ok(!(await ack(true)).success);
+  assert.equal((await actions.getSurveyResults(surveyId))?.people[0]?.acked, false);
 });
 
 test("화면 안내와 다른 설정은 저장 직전 바뀌어도 거부하고 이전 답을 보존한다", async (context) => {
@@ -513,15 +533,24 @@ test("여러 번 설문은 같은 요청을 한 번만 저장하고 새 응답�
   const results = await actions.getSurveyResults(surveyId);
   assert.deepEqual([results?.responseCount, results?.respondentCount, results?.readSummary?.count], [2, 1, 1]);
   assert.deepEqual(results?.people.map((item) => item.answers[id]), ["둘째 글", "첫 글"]);
+  const latest = results!.people[0]!;
+  assert.ok((await actions.setSurveyResponseAck(latest.responseId!, latest.submittedAt.getTime(), true)).success);
+  assert.deepEqual((await actions.getSurveyResults(surveyId))?.people.map((person) => person.acked), [true, false]);
   const closed = await actions.setSurveyStatus({ surveyId, version: results!.version, status: "CLOSED" });
   assert.ok(closed.success);
   as("student-2");
   assert.equal((await actions.getPublicSurveyResults(surveyId))?.responseCount, 2);
+  const published = JSON.stringify(await actions.getPublicSurveyResults(surveyId));
+  assert.doesNotMatch(published, /acked|responseId/u);
+  assert.ok(!published.includes(latest.responseId!));
   await changeVisibility(surveyId, false);
   as("student-2");
   assert.equal(await actions.getPublicSurveyResults(surveyId), null);
   as("admin-1", "admin");
   assert.ok((await actions.deleteSurvey({ surveyId, version: closed.version + 1 })).success);
+  const [trash] = await actions.getTrashedSurveys();
+  assert.equal(trash?.responseCount, 2);
+  assert.ok((await actions.changeTrashedSurvey(surveyId, trash!.version, "purge")).success);
   assert.deepEqual([await db.select().from(surveyResponses), await db.select().from(surveyAnswers)], [[], []]);
 });
 
@@ -680,4 +709,146 @@ test("0055는 이름 있는 첫 제출만 채우고 학생·설문 삭제에 연
   assert.ok(keys.some((key) => key.table === "profiles" && key.on_delete === "CASCADE"));
   await db.delete(surveys).where(eq(surveys.id, surveyId));
   assert.deepEqual(await db.select().from(surveyViews), []);
+});
+
+test("선택지를 옮기고 고치고 더하고 지워도 답과 조건은 원래 선택지를 가리킨다", async (context) => {
+  const { db, surveyId, questions } = await setup(context, [QUESTIONS[0], QUESTIONS[3]]);
+  const id = questions[0]!.id;
+  const send = (pick: number) => actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [id]: pick } });
+  as("student-1");
+  assert.ok((await send(1)).success);
+  as("student-2");
+  assert.ok((await send(0)).success);
+  as("admin-1", "admin");
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  assert.deepEqual(edit.questions[0]?.optionCounts, [1, 1, 0]);
+  const moved = { ...edit.questions[0], required: false, options: ["길어요", "보통", "알맞아요"], optionIndices: [2, null, 1], removedOptions: [0] };
+  const save = (optionIndices: unknown) => actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: {
+    ...edit, questions: [questions[1], { ...moved, optionIndices }, { kind: "TEXT", prompt: "왜요?", showIf: { question: 1, options: [2], other: false } }],
+  } });
+  assert.ok(!(await save([2, 2, 1])).success);
+  assert.ok(!(await save([2, null, null])).success);
+  assert.ok((await save(moved.optionIndices)).success);
+  const [row] = await db.select().from(surveyQuestions).where(eq(surveyQuestions.id, id));
+  assert.deepEqual(JSON.parse(row!.options!), ["짧다", "알맞아요", "길어요", "보통"]);
+  const result = (await actions.getSurveyResults(surveyId))!;
+  const choice = result.questions[1];
+  assert.ok(choice?.kind === "SINGLE");
+  assert.deepEqual(choice.options.map((item) => [item.label, item.count, !!item.removed]),
+    [["길어요", 0, false], ["보통", 0, false], ["알맞아요", 1, false], ["짧다", 1, true]]);
+  assert.equal(result.questions[2]?.eligible, 1);
+  const again = (await actions.getSurveyForEdit(surveyId))!;
+  assert.deepEqual(again.questions[1]?.optionIndices, [2, 3, 1]);
+  assert.ok((await actions.updateSurvey({ surveyId, survey: again, version: again.version, closesAt: "" })).success);
+  as("student-2");
+  const mine = (await actions.getSurveyForStudent(surveyId))!;
+  assert.ok(mine.questions[1]?.needsReselection);
+  assert.ok(!JSON.stringify(mine).includes("짧다"));
+  assert.ok(!(await send(0)).success);
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [questions[1]!.id]: "다른 답만 수정" } })).success);
+  as("admin-1", "admin");
+  assert.equal((await actions.getSurveyResults(surveyId))?.people.find((person) => person.name === "박학생")?.answers[id], 0);
+  as("student-2");
+  assert.ok((await send(3)).success);
+  as("admin-1", "admin");
+  const next = (await actions.getSurveyResults(surveyId))!.questions[1];
+  assert.ok(next?.kind === "SINGLE" && next.options.length === 3);
+});
+
+test("지운 질문의 기제출 답은 남고 옛 화면의 답만 버린다. 새 질문 표시는 먼저 낸 사람이 다시 보낼 때 사라진다", async (context) => {
+  const { db, surveyId, questions } = await setup(context);
+  const [single, multi, scale, text] = questions;
+  const send = (answers: object) => actions.submitSurveyResponse({ surveyId, publicResults: false, answers });
+  as("student-1");
+  assert.ok((await send({ [single!.id]: 0, [scale!.id]: 3, [text!.id]: "기존 글" })).success);
+  as("admin-1", "admin");
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  assert.equal(edit.questions[3]?.answerCount, 1);
+  assert.ok((await actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: {
+    ...edit, removedQuestionIds: [multi!.id, text!.id], questions: [single, scale, { kind: "TEXT", prompt: "추가", required: true }],
+  } })).success);
+  assert.equal(sent.length, 1);
+  assert.equal((await db.select().from(surveyQuestions)).length, 4);
+  as("student-2");
+  assert.ok(!(await actions.listSurveys()).surveys[0]?.hasNewQuestions);
+  assert.ok(!(await actions.getSurveyForStudent(surveyId))?.questions.some((q) => q.isNew));
+  as("student-1");
+  const mine = (await actions.getSurveyForStudent(surveyId))!;
+  assert.ok((await actions.listSurveys()).surveys[0]?.hasNewQuestions);
+  assert.deepEqual(mine.questions.map((item) => item.isNew), [false, false, true]);
+  assert.ok(!JSON.stringify(mine).includes(text!.id));
+  const old = { [single!.id]: 2, [scale!.id]: 4, [text!.id]: "덮어쓰기", [multi!.id]: [1] };
+  const missing = await send(old);
+  assert.ok(!missing.success && missing.error.includes("3번"));
+  const next = { ...old, [mine.questions[2]!.id]: "새 답" };
+  assert.ok(!(await send({ ...next, unknown: "다른 설문" })).success);
+  assert.ok((await send(next)).success);
+  assert.ok(!(await actions.listSurveys()).surveys[0]?.hasNewQuestions);
+  assert.ok(!(await actions.getSurveyForStudent(surveyId))?.questions.some((q) => q.isNew));
+  as("admin-1", "admin");
+  const result = (await actions.getSurveyResults(surveyId))!;
+  assert.ok(result.questions.at(-1)?.removedAt);
+  assert.equal(result.questions.at(-1)?.answered, 1);
+  assert.equal(result.people[0]?.answers[text!.id], "기존 글");
+  assert.equal(result.people[0]?.answers[single!.id], 2);
+  await markLegacyResponses();
+  as("student-1");
+  assert.ok((await send(next)).success);
+  as("admin-1", "admin");
+  const anonymous = (await actions.getSurveyResults(surveyId))!;
+  assert.ok(!JSON.stringify(anonymous.people).includes("기존 글"));
+  const archived = anonymous.questions.at(-1);
+  assert.ok(archived?.kind === "TEXT" && archived.texts.includes("기존 글"));
+});
+
+test("응답 뒤 종류·조건·기준 삭제와 남의 질문 ID를 거부하며 원본을 유지한다", async (context) => {
+  const { surveyId, questions } = await setup(context, CONDITIONAL);
+  as("student-1");
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [questions[0]!.id]: 1 } })).success);
+  as("admin-1", "admin");
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  const foreign = await actions.createSurvey({ survey: { title: "별도", questions: QUESTIONS }, closesAt: "", operationId: crypto.randomUUID() });
+  assert.ok(foreign.success);
+  const other = (await actions.getSurveyForEdit(foreign.surveyId))!.questions[0]!;
+  const save = async (list: unknown[], removedQuestionIds: string[] = []) => {
+    const result = await actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: { title: "바뀜", questions: list, removedQuestionIds } });
+    assert.ok(!result.success);
+    assert.deepEqual(await actions.getSurveyForEdit(surveyId), edit);
+  };
+  const [first, second, ...rest] = edit.questions;
+  await save([first, { ...second, kind: "SINGLE" }, ...rest]);
+  await save([first, { ...second, showIf: null }, ...rest]);
+  await save([second, ...rest], [first!.id]);
+  await save([{ ...first, options: ["하나", "둘", "셋"], optionIndices: [null, 1, 2], removedOptions: [0] }, second, ...rest]);
+  await save([other, second, ...rest], [first!.id]);
+  await save([first, second, rest[0]]);
+});
+
+test("휴지통 설문은 목록·새 소식·직접 조회·제출에서 빠지고 되돌리면 마감 상태로 답이 남는다", async (context) => {
+  const { db, surveyId, questions } = await setup(context);
+  await changeVisibility(surveyId, true);
+  as("student-1");
+  const send = () => actions.submitSurveyResponse({ surveyId, publicResults: true, answers: { [questions[0]!.id]: 1, [questions[2]!.id]: 5 } });
+  assert.ok((await send()).success);
+  as("admin-1", "admin");
+  const edit = (await actions.getSurveyForEdit(surveyId))!;
+  assert.ok((await actions.deleteSurvey({ surveyId, version: edit.version })).success);
+  assert.equal((await actions.listSurveys()).surveys.length, 0);
+  assert.equal(await actions.getSurveyForEdit(surveyId), null);
+  assert.equal(await actions.getSurveyResults(surveyId), null);
+  as("student-1");
+  assert.equal((await actions.listSurveys()).surveys.length, 0);
+  assert.equal(await actions.getSurveyForStudent(surveyId), null);
+  assert.equal(await actions.getPublicSurveyResults(surveyId), null);
+  assert.ok(!(await send()).success);
+  as("student-2");
+  assert.deepEqual(await queryCommunityUnread(db, "student-2"), []);
+  await actions.recordSurveyView(surveyId);
+  assert.equal((await db.select().from(surveyViews)).length, 1);
+  as("admin-1", "admin");
+  const [trash] = await actions.getTrashedSurveys();
+  assert.ok((await actions.changeTrashedSurvey(surveyId, trash!.version, "restore")).success);
+  const result = (await actions.getSurveyResults(surveyId))!;
+  assert.deepEqual([result.status, result.responseCount, result.people[0]?.answers[questions[2]!.id]], ["CLOSED", 1, 5]);
+  assert.ok(!(await actions.changeTrashedSurvey(surveyId, trash!.version, "purge")).success);
 });
