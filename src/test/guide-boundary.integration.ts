@@ -159,7 +159,18 @@ test("가이드 작업 탭 등록은 역할별 스위치를 따르고 서버 열
     else Reflect.deleteProperty(globalThis, "React");
   });
 
+  await db.update(guidePages).set({
+    contentHtml: '<p>본문 <a href="#tool-mixer">링크</a></p><p><a href="#tool-unknown">미등록</a></p><blockquote><p><a href="#tool-cdj">인용</a></p></blockquote>',
+  }).where(eq(guidePages.id, "guide-1"));
+  await db.update(guidePages).set({
+    contentHtml: '<h2>한 단계</h2><p> <a href="#tool-phrase"><strong>직접 해 보기</strong></a> </p>',
+  }).where(eq(guidePages.id, "guide-2"));
   const admin = await GuidePageScreen({ pageId: "guide-1", session: activeSession! });
+  assert.deepEqual(admin.props.route.pages, [
+    { id: "guide-1", title: "장비 소개", hasTool: false },
+    { id: "guide-2", title: "음원 관리", hasTool: true },
+  ]);
+  assert.ok((await guideActions.getGuidePages()).every((page) => !("candidate" in page || "contentHtml" in page)));
   assert.equal(admin.type, RouteEntry);
   assert.equal(admin.props.route.actorId, "admin-1");
   assert.equal(admin.props.route.data.article.reader.page.title, "장비 소개");

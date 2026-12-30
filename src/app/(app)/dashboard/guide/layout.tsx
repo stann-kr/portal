@@ -15,7 +15,7 @@ export default async function GuideLayout({ children }: { children: React.ReactN
   if (!session.studentView && isWorkTabsEnabled(session.user.role)) return <>{children}</>;
   const pages = await getGuidePages();
   return (
-    <GuideShell pages={pages.map(({ id, title }) => ({ id, title }))} canManage={session.user.role === "admin"}>
+    <GuideShell pages={pages.map(({ id, title, hasTool }) => ({ id, title, hasTool }))} canManage={session.user.role === "admin"}>
       {children}
     </GuideShell>
   );

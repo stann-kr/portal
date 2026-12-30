@@ -78,126 +78,29 @@ export function isClapOnTwoFour(pattern: DrumPattern, mutes: DrumMutes): boolean
   return !mutes.clap && pattern.clap[4] && pattern.clap[12];
 }
 
-export type TrackSectionId = "intro" | "main1" | "break" | "main2" | "outro";
-
-export type TrackSection = {
-  id: TrackSectionId;
-  label: string;
-  startBar: number; // 1-indexed (1, 33, 97, 129, 193)
-  endBar: number; // 1-indexed inclusive (32, 96, 128, 192, 224)
-  bars: number;
-  targetBar: number; // 변화가 오는 마디(1-indexed)
-  previewStartBar: number; // 그 앞 8마디 시작(1-indexed)
-  description: string;
-  changeHint: string;
-};
-
-export const TOTAL_TRACK_BARS = 224;
-
-export const TRACK_SECTIONS: readonly TrackSection[] = [
-  {
-    id: "intro",
-    label: "인트로",
-    startBar: 1,
-    endBar: 32,
-    bars: 32,
-    targetBar: 9,
-    previewStartBar: 1,
-    description: "킥과 하이햇 위주로 소리가 하나씩 들어옵니다. 앞 곡과 섞는 구간입니다.",
-    changeHint: "1마디부터 8마디를 세고 9마디 첫 박('8')에 클랩과 오픈 하이햇이 들어옵니다.",
-  },
-  {
-    id: "main1",
-    label: "메인 1",
-    startBar: 33,
-    endBar: 96,
-    bars: 64,
-    targetBar: 33,
-    previewStartBar: 25,
-    description: "베이스와 주요 소리가 모두 나옵니다. 곡을 들려주며 다음 곡을 준비합니다.",
-    changeHint: "25마디부터 8마디를 세고 33마디 첫 박('8')에 베이스와 신스가 들어옵니다.",
-  },
-  {
-    id: "break",
-    label: "브레이크",
-    startBar: 97,
-    endBar: 128,
-    bars: 32,
-    targetBar: 97,
-    previewStartBar: 89,
-    description: "킥이 빠지고 긴장이 쌓입니다. 다음 곡의 박을 맞춰 두고 기다립니다.",
-    changeHint: "89마디부터 8마디를 세고 97마디 첫 박('8')에 킥이 빠집니다.",
-  },
-  {
-    id: "main2",
-    label: "메인 2",
-    startBar: 129,
-    endBar: 192,
-    bars: 64,
-    targetBar: 129,
-    previewStartBar: 121,
-    description: "브레이크 뒤 킥이 다시 돌아오는 지점(드롭)에서 에너지가 가장 높아집니다.",
-    changeHint: "121마디부터 8마디를 세고 129마디 첫 박('8')에 킥과 베이스가 돌아옵니다.",
-  },
-  {
-    id: "outro",
-    label: "아웃트로",
-    startBar: 193,
-    endBar: 224,
-    bars: 32,
-    targetBar: 193,
-    previewStartBar: 185,
-    description: "소리가 하나씩 빠집니다. 193마디 첫 박에 다음 곡을 시작하면 32마디를 겹칠 수 있습니다.",
-    changeHint: "185마디부터 8마디를 세고 193마디 첫 박('8')에 베이스가 빠지며 아웃트로가 시작됩니다.",
-  },
-];
-
 export const PHRASE_LEAD_BARS = 8;
-export const PHRASE_TARGET_BEAT = PHRASE_LEAD_BARS * 4; // 32 (0-indexed beat where '8' lands)
+export const PHRASE_TARGET_BEAT = PHRASE_LEAD_BARS * 4;
 export const PHRASE_TOTAL_BEATS = (PHRASE_LEAD_BARS + 2) * 4; // 40 beats (8 lead bars + 2 follow-through bars)
 export const PHRASE_HIT_TOLERANCE_BEATS = 0.75;
 
 export type PhraseCountDisplay = {
   main: string;
-  barIndex: number; // 0..9
+  barIndex: number;
   beatInBar: number; // 1..4
   isChangeBeat: boolean;
 };
 
-/**
- * 레슨의 프레이즈 세는 법:
- * 첫 쿵은 0으로 흘려보내고 "(쿵)-2-3-4, 1-2-3-4 ... 7-2-3-4, 8"로 셉니다.
- */
-export function formatPhraseCount(beatIndex: number): PhraseCountDisplay {
+export type CountMode = "one" | "zero";
+
+/** 두 방식 모두 32박마다 같은 자리에서 바뀐다. 0부터 셀 때 첫 쿵만 흘려보낸다. */
+export function formatPhraseCount(beatIndex: number, mode: CountMode = "one"): PhraseCountDisplay {
   const safe = Math.max(0, Math.floor(beatIndex));
   const barIndex = Math.floor(safe / 4);
   const beatInBar = (safe % 4) + 1;
-  const isChangeBeat = safe === PHRASE_TARGET_BEAT;
-
-  if (barIndex === 0) {
-    return {
-      main: beatInBar === 1 ? "쿵" : String(beatInBar),
-      barIndex,
-      beatInBar,
-      isChangeBeat,
-    };
-  }
-  if (barIndex <= 8) {
-    return {
-      main: beatInBar === 1 ? String(barIndex) : String(beatInBar),
-      barIndex,
-      beatInBar,
-      isChangeBeat,
-    };
-  }
-  // 8 이후 다음 마디는 새 프레이즈의 1-2-3-4로 이어 갑니다.
-  const afterBar = barIndex - 8;
-  return {
-    main: beatInBar === 1 ? String(afterBar) : String(beatInBar),
-    barIndex,
-    beatInBar,
-    isChangeBeat,
-  };
+  const isChangeBeat = safe > 0 && safe % PHRASE_TARGET_BEAT === 0;
+  const first = mode === "one" ? barIndex % PHRASE_LEAD_BARS + 1
+    : barIndex === 0 ? "쿵" : (barIndex - 1) % PHRASE_LEAD_BARS + 1;
+  return { main: String(beatInBar === 1 ? first : beatInBar), barIndex, beatInBar, isChangeBeat };
 }
 
 export type PhraseHitResult = {
@@ -207,7 +110,9 @@ export type PhraseHitResult = {
   message: string;
 };
 
-export function evaluatePhraseHit(actualBeat: number): PhraseHitResult {
+export function evaluatePhraseHit(actualBeat: number, mode: CountMode = "one"): PhraseHitResult {
+  const target = mode === "one" ? "새로운 ‘1’" : "‘8’";
+  const before = mode === "one" ? "8-2-3-4" : "7-2-3-4";
   const diffBeats = actualBeat - PHRASE_TARGET_BEAT;
   const roundedDiff = Math.round(diffBeats * 2) / 2;
   const absDiff = Math.abs(diffBeats);
@@ -218,7 +123,7 @@ export function evaluatePhraseHit(actualBeat: number): PhraseHitResult {
       hit: true,
       diffBeats,
       roundedDiff: 0,
-      message: "정확한 첫 박입니다. '8'에 맞춰 새 프레이즈를 짚었습니다.",
+      message: `정확한 첫 박입니다. ${target}에 맞춰 새 프레이즈를 짚었습니다.`,
     };
   }
 
@@ -241,7 +146,7 @@ export function evaluatePhraseHit(actualBeat: number): PhraseHitResult {
     roundedDiff,
     message:
       diffBeats < 0
-        ? `${amount}박 일렀습니다. '7-2-3-4' 다음 '8'에 눌러 보세요.`
-        : `${amount}박 늦었습니다. '8'이 오는 순간을 다시 듣고 도전합니다.`,
+        ? `${amount}박 일렀습니다. ‘${before}’ 다음 ${target}에 눌러 보세요.`
+        : `${amount}박 늦었습니다. ${target}이 오는 순간을 다시 듣고 도전합니다.`,
   };
 }

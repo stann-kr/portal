@@ -6,6 +6,7 @@
  */
 "use server";
 
+import { GUIDE_TOOLS } from "@/components/guide/tools/registry";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
 import {
   abortCollabRestore,
@@ -40,7 +41,7 @@ import {
   createGuidePageRecord,
   findGuidePage,
   listGuidePageRevisions,
-  listGuidePageSummaries,
+  listGuideNavigation,
   listGuideQuestionAnchors,
   listTrashedGuidePages,
   purgeGuidePageRecord,
@@ -121,14 +122,15 @@ function viewerAccess(session: AuthSession): Promise<GuideViewerAccess> {
   return resolveGuideViewerAccess(createDbContext(), viewerOf(session));
 }
 
-/** 사이드 목록용 페이지 제목·순서. 학생은 열린 페이지만 받는다. */
+const toolIds = new Set(Object.keys(GUIDE_TOOLS));
+
+/** 사이드 목록용 페이지 제목·순서·실습 유무. 학생은 열린 페이지만 받는다. */
 export async function getGuidePages() {
   const session = await requireAuth();
   const context = createDbContext();
   const access = await resolveGuideViewerAccess(context, viewerOf(session));
   if (access.kind === "closed") return [];
-  const pages = await listGuidePageSummaries(context);
-  return access.kind === "all" ? pages : pages.filter((page) => access.pageIds.has(page.id));
+  return listGuideNavigation(context, toolIds, access.kind === "selected" ? access.pageIds : undefined);
 }
 
 /** 보는 사람에게 가이드가 닫혀 있는지(열린 페이지가 하나도 없음). 닫힌 학생에게는 안내만 보인다. */
@@ -258,7 +260,7 @@ export async function updateGuidePage(
 export type GuideMutationState = { ok: true } | { ok: false; error: string };
 
 export async function reorderGuidePages(baseIds: string[], orderedIds: string[]): Promise<
-  { ok: true } | { ok: false; error: string; pages?: { id: string; title: string }[] }
+  { ok: true } | { ok: false; error: string; pages?: { id: string; title: string; hasTool: boolean }[] }
 > {
   await requireAdmin();
   if (![baseIds, orderedIds].every((ids) => Array.isArray(ids) && ids.length <= 500 &&
@@ -269,9 +271,9 @@ export async function reorderGuidePages(baseIds: string[], orderedIds: string[])
   const result = await reorderGuidePageRecords(context, baseIds, orderedIds);
   if (!result.ok) {
     if (result.reason === "INTERNAL") return { ok: false, error: failureMessage(result.reason) };
-    const pages = await listGuidePageSummaries(context);
+    const pages = await listGuideNavigation(context, toolIds);
     return { ok: false, error: "다른 화면에서 목차가 바뀌었습니다. 새 순서를 확인하고 다시 정렬해 주세요.",
-      pages: pages.map(({ id, title }) => ({ id, title })) };
+      pages: pages.map(({ id, title, hasTool }) => ({ id, title, hasTool })) };
   }
   revalidateGuide();
   return { ok: true };

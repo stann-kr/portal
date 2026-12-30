@@ -70,7 +70,7 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
   if (tabsEnabled) {
     return <RouteEntry route={{
       kind: "guide", pathname: index ? "/dashboard/guide" : guidePagePath(target!),
-      actorId: session.user.id, readAt, pages: pages.map(({ id, title }) => ({ id, title })), data,
+      actorId: session.user.id, readAt, pages: pages.map(({ id, title, hasTool }) => ({ id, title, hasTool })), data,
     }} />;
   }
   return <GuideReadingScreen {...data} />;

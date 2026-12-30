@@ -1,9 +1,9 @@
-import { playBass, playClap, playHat, playKick, type GuideAudio } from "../audio";
+import type { GuideAudio } from "../audio";
 import { eqValueToDb, type ChannelId, type ChannelState, type MixerState } from "./logic";
 
 type ChannelStrip = {
   input: GainNode;
-  lowKill: BiquadFilterNode;
+  lowKill: BiquadFilterNode[];
   low: BiquadFilterNode;
   mid: BiquadFilterNode;
   hi: BiquadFilterNode;
@@ -14,13 +14,16 @@ type ChannelStrip = {
 
 function createChannelStrip(context: AudioContext, destination: AudioNode): ChannelStrip {
   const input = context.createGain();
-  input.gain.value = 0.9;
+  // 두 입력의 피크가 1로 겹쳐도 공용 볼륨(0.6) 뒤 0.336. EQ를 올릴 여유를 남긴다.
+  input.gain.value = 0.28;
 
-  // LOW 노브를 끝까지 내릴 때 저음을 완전히 깎는 보조 하이패스
-  const lowKill = context.createBiquadFilter();
-  lowKill.type = "highpass";
-  lowKill.frequency.value = 20;
-  lowKill.Q.value = 0.7;
+  // LOW 최소에서 320Hz 하이패스 두 단과 -36dB 셸프를 함께 쓴다.
+  const lowKill = [context.createBiquadFilter(), context.createBiquadFilter()];
+  for (const filter of lowKill) {
+    filter.type = "highpass";
+    filter.frequency.value = 20;
+    filter.Q.value = -3; // Web Audio highpass의 Q는 dB 단위다.
+  }
 
   const low = context.createBiquadFilter();
   low.type = "lowshelf";
@@ -41,10 +44,11 @@ function createChannelStrip(context: AudioContext, destination: AudioNode): Chan
   analyser.smoothingTimeConstant = 0.72;
 
   const fader = context.createGain();
-  fader.gain.value = 1;
+  fader.gain.value = 0;
 
   input
-    .connect(lowKill)
+    .connect(lowKill[0]!)
+    .connect(lowKill[1]!)
     .connect(low)
     .connect(mid)
     .connect(hi)
@@ -70,36 +74,8 @@ function applyChannelParams(strip: ChannelStrip, state: ChannelState, time: numb
   strip.mid.gain.setTargetAtTime(eqValueToDb(state.eq.mid), time, 0.015);
   strip.low.gain.setTargetAtTime(eqValueToDb(state.eq.low), time, 0.015);
 
-  const killFreq = state.eq.low < 0.18 ? 20 + ((0.18 - state.eq.low) / 0.18) * 230 : 20;
-  strip.lowKill.frequency.setTargetAtTime(killFreq, time, 0.015);
-}
-
-function playTrackBChord(context: AudioContext, output: AudioNode, time: number, freq: number): void {
-  const osc = context.createOscillator();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(freq, time);
-  const filter = context.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.setValueAtTime(1450, time);
-  filter.Q.value = 1.4;
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(0.24, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.19);
-  osc.connect(filter).connect(gain).connect(output);
-  osc.start(time);
-  osc.stop(time + 0.21);
-}
-
-function playTrackBKick(context: AudioContext, output: AudioNode, time: number): void {
-  const osc = context.createOscillator();
-  osc.frequency.setValueAtTime(132, time);
-  osc.frequency.exponentialRampToValueAtTime(42, time + 0.1);
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(0.92, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.3);
-  osc.connect(gain).connect(output);
-  osc.start(time);
-  osc.stop(time + 0.32);
+  const killFreq = 20 + Math.max(0, 1 - state.eq.low / 0.18) * 300;
+  for (const filter of strip.lowKill) filter.frequency.setTargetAtTime(killFreq, time, 0.015);
 }
 
 export class MixerAudioEngine {
@@ -120,35 +96,8 @@ export class MixerAudioEngine {
     applyChannelParams(this.b, state.b, now);
   }
 
-  /** A와 B의 서로 다른 테크노 루프를 같은 16분음표 격자로 예약합니다. */
-  scheduleStep(stepIndex: number, time: number): void {
-    const step = stepIndex % 16;
-
-    // 채널 A: 단단한 4/4 킥 + 55Hz 롤링 서브베이스 + 2·4 클랩 + 16칸 하이햇
-    if (step === 0 || step === 4 || step === 8 || step === 12) {
-      playKick(this.context, this.a.input, time, 0.95);
-    }
-    if (step === 4 || step === 12) {
-      playClap(this.context, this.a.input, time, 0.42);
-    }
-    if (step === 2 || step === 6 || step === 10 || step === 14) {
-      playBass(this.context, this.a.input, time, step === 14 ? 65.4 : 55, 0.16, 0.5);
-    }
-    playHat(this.context, this.a.input, time, step % 2 === 0 ? 0.14 : 0.08, false);
-
-    // 채널 B: 낮은 킥 + 82Hz/98Hz 펄스 베이스 + 엇박 오픈 하이햇 + 중역 신스 스탭
-    if (step === 0 || step === 4 || step === 8 || step === 12) {
-      playTrackBKick(this.context, this.b.input, time);
-    }
-    if (step === 3 || step === 7 || step === 11 || step === 15) {
-      playBass(this.context, this.b.input, time, step === 15 ? 98 : 82.4, 0.14, 0.44);
-    }
-    if (step === 2 || step === 6 || step === 10 || step === 14) {
-      playHat(this.context, this.b.input, time, 0.28, true);
-    }
-    if (step === 2 || step === 10 || step === 14) {
-      playTrackBChord(this.context, this.b.input, time, step === 14 ? 392 : 329.6);
-    }
+  get inputs() {
+    return [this.a.input, this.b.input] as const;
   }
 
   /** pre-fader 채널 미터 크기(0~1)를 읽습니다. */
