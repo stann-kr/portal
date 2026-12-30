@@ -355,7 +355,7 @@ export function GuideReader({
   };
 
   return (
-    <div className={cn(GUIDE_READING_COLUMN, "guide-reader")}>
+    <div className={cn(GUIDE_READING_COLUMN, "guide-reader")} data-view={lesson ? "lesson" : undefined}>
       {stepped || selection ? (
         <div ref={lessonTopRef} data-guide-bar="" className="sticky top-[var(--guide-bar-top)] z-20 flex min-h-12 items-center justify-between gap-2 bg-background md:fine-hover:min-h-8">
           {selecting && selection && (canAsk || selection.noteQuote) ? (

@@ -192,3 +192,18 @@ test("저장된 설문과 내용이 다른 같은 요청은 새 초안을 성공
   assert.equal((await actions.createSurvey({ ...input, closesAt: "2099-12-01T12:00" })).success, false);
   assert.equal((await actions.getSurveyForEdit(created.surveyId))?.questions[0]?.prompt, QUESTIONS[0]!.prompt);
 });
+
+test("다른 의견: 고른 답에 덧붙이거나 의견만으로 필수 질문에 답하고, 결과에는 선택 수와 의견이 따로 모인다", { concurrency: false }, async (context) => {
+  const { surveyId, questions } = await setup(context);
+  const [single, , scale] = questions;
+  as("student-1");
+  const noted = { [single!.id]: { choice: 1, note: "가끔은 더 길게" }, [scale!.id]: { choice: null, note: "아직 모르겠어요" } };
+  assert.equal((await actions.submitSurveyResponse({ surveyId, answers: noted })).success, true);
+  assert.deepEqual((await actions.getSurveyForStudent(surveyId))?.answers, noted);
+  as("student-2");
+  assert.equal((await actions.submitSurveyResponse({ surveyId, answers: { [single!.id]: { choice: null, note: "  " }, [scale!.id]: 3 } })).success, false, "빈 의견은 답이 아니다");
+  as("admin-1", "admin");
+  const [first, , third] = (await actions.getSurveyResults(surveyId))!.questions;
+  assert.ok(first?.kind === "SINGLE" && third?.kind === "SCALE");
+  assert.deepEqual([first.options.map((option) => option.count), first.notes, third.counts, third.notes], [[0, 1, 0], ["가끔은 더 길게"], [0, 0, 0, 0, 0], ["아직 모르겠어요"]]);
+});
