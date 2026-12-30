@@ -4,6 +4,7 @@
 
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
+import { withObjectParticle } from "@/lib/korean-particle";
 
 export const SURVEY_QUESTION_KINDS = ["SINGLE", "MULTI", "TEXT", "SCALE"] as const;
 export type SurveyQuestionKind = (typeof SURVEY_QUESTION_KINDS)[number];
@@ -31,7 +32,10 @@ export const SURVEY_LIMITS = {
 
 export const SCALE_VALUES = [1, 2, 3, 4, 5] as const;
 
+export type SurveyCondition = { question: number; options: number[]; other: boolean };
+
 export type SurveyQuestionInput = {
+  showIf?: SurveyCondition | null;
   kind: SurveyQuestionKind;
   prompt: string;
   required: boolean;
@@ -61,6 +65,26 @@ const oneLine = (value: unknown) => (typeof value === "string" ? value.replace(/
 const multiLine = (value: unknown) =>
   typeof value === "string" ? value.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim() : "";
 const length = (value: string) => [...value].length;
+
+/** 순서를 정규화해 같은 선택지 조합은 구조 잠금에서도 같게 본다. */
+export function parseSurveyCondition(value: unknown, previous: readonly SurveyQuestionInput[]): SurveyCondition | null {
+  if (!value || typeof value !== "object") return null;
+  const { question, options, other } = value as Partial<SurveyCondition>;
+  if (typeof question !== "number" || !Number.isInteger(question) || !Array.isArray(options) || typeof other !== "boolean") return null;
+  const source = previous[question];
+  if (!source || (source.kind !== "SINGLE" && source.kind !== "MULTI")) return null;
+  if (other && !source.otherLabel) return null;
+  if ((!other && !options.length) || options.length > source.options.length || new Set(options).size !== options.length) return null;
+  if (options.some((option) => !Number.isInteger(option) || option < 0 || option >= source.options.length)) return null;
+  return { question, options: [...options].sort((a, b) => a - b), other };
+}
+
+export function surveyConditionLabels(source: SurveyQuestionInput, condition: SurveyCondition): string {
+  const labels = condition.options.map((option) => source.options[option]);
+  if (condition.other) labels.push(source.otherLabel);
+  const last = labels.at(-1) ?? "";
+  return labels.map((label) => `‘${label}’`).join(" 또는 ") + withObjectParticle(last).slice(last.length);
+}
 
 /** 만들기·고치기 입력을 다듬고 검사한다. 빈 선택지 줄은 버린다. */
 export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
@@ -106,12 +130,20 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
     if (length(scaleMinLabel) > SURVEY_LIMITS.scaleLabel || length(scaleMaxLabel) > SURVEY_LIMITS.scaleLabel) {
       return { ok: false, error: `${at}의 척도 이름은 ${SURVEY_LIMITS.scaleLabel}자까지 쓸 수 있습니다.` };
     }
-    questions.push({ kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel, help, otherLabel });
+    const showIf = parseSurveyCondition(question.showIf, questions);
+    if (question.showIf != null && !showIf) {
+      const condition = question.showIf as Partial<SurveyCondition>;
+      if (condition.other === true && typeof condition.question === "number" && !questions[condition.question]?.otherLabel) {
+        return { ok: false, error: `${at}의 조건에 쓰인 직접 입력은 지울 수 없습니다.` };
+      }
+      return { ok: false, error: `${at}의 보이는 조건을 확인해 주세요. 앞의 고르기 질문과 선택지를 골라 주세요.` };
+    }
+    questions.push({ showIf, kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel, help, otherLabel });
   }
   return { ok: true, value: { title, description, questions, showNames: typeof input.showNames === "boolean" ? input.showNames : undefined } };
 }
 
-/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */
+/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수·보이는 조건). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */
 export function surveyStructureSignature(questions: readonly SurveyQuestionInput[]): string {
   return JSON.stringify(questions.map((question) => [
     question.kind,
@@ -120,6 +152,7 @@ export function surveyStructureSignature(questions: readonly SurveyQuestionInput
     question.options,
     question.scaleMinLabel,
     question.scaleMaxLabel,
+    question.showIf ?? null,
   ]));
 }
 
@@ -153,6 +186,29 @@ export function splitSurveyAnswer(value: unknown): { choice: unknown; note: stri
 /** 의견이 없으면 고른 것만 남긴다(의견 칸이 생기기 전과 같은 값). */
 export const joinSurveyAnswer = (choice: SurveyChoice, note: string): SurveyAnswerValue => (note ? { choice, note } : choice);
 
+/** 앞에서부터 한 번만 판정한다. 숨은 질문의 보관된 답은 다음 조건을 열지 않는다. */
+export function visibleSurveyQuestions<T extends Pick<SurveyQuestion, "id" | "kind" | "showIf">>(
+  questions: readonly T[],
+  answers: Record<string, unknown>,
+  // 학생이 직접 입력을 고르고 아직 글을 쓰지 않은 동안에도 이어지는 질문을 보여 준다.
+  pendingOther?: ReadonlySet<string>,
+): T[] {
+  const visible = new Set<T>();
+  for (const question of questions) {
+    const condition = question.showIf;
+    if (condition) {
+      const source = questions[condition.question];
+      if (!source || !visible.has(source)) continue;
+      const { choice, note } = splitSurveyAnswer(answers[source.id]);
+      const picked = source.kind === "MULTI" ? (Array.isArray(choice) ? choice : []) : [choice];
+      const other = (source.kind === "MULTI" || choice === null || choice === "") && (note.trim() || pendingOther?.has(source.id));
+      if (!(condition.other && other) && !condition.options.some((option) => picked.includes(option))) continue;
+    }
+    visible.add(question);
+  }
+  return [...visible];
+}
+
 export const SURVEY_QUESTIONS_CHANGED_ERROR =
   "설문의 질문이 그 사이 바뀌었습니다. 쓴 답은 이 화면에 남아 있으니 필요한 글을 복사해 두고, 화면을 새로 고친 뒤 다시 답해 주세요.";
 
@@ -167,7 +223,7 @@ export function normalizeSurveyAnswers(
     return { ok: false, error: SURVEY_QUESTIONS_CHANGED_ERROR };
   }
   const stored = new Map<string, string>();
-  for (const [index, question] of questions.entries()) {
+  for (const [index, question] of visibleSurveyQuestions(questions, answers).entries()) {
     const answer = answers[question.id];
     const { choice: value, note: rawNote } = question.kind === "TEXT" ? { choice: answer, note: "" } : splitSurveyAnswer(answer);
     const at = `${index + 1}번 질문`;
@@ -231,10 +287,14 @@ export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string)
   return Number.isInteger(number) ? number : null;
 }
 
-export type SurveyQuestionResult =
+export type SurveyQuestionResult = {
+  showIf: SurveyCondition | null;
+  conditionLabels: string;
+  eligible: number;
+} & (
   | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[]; otherLabel: string; notes: string[] }
   | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null; notes: string[] }
-  | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] };
+  | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] });
 
 /**
  * 질문별 집계. 들어오는 답에는 응답 id만 있고(학생 id 없음), 주관식 원문은 응답 시각과 무관하게 질문마다 다른 순서로 섞는다
@@ -245,16 +305,37 @@ export function summarizeSurvey(
   questions: readonly SurveyQuestion[],
   answers: readonly { responseId: string; questionId: string; value: string }[],
   namedIds: ReadonlySet<string> = new Set(),
+  responseIds: Iterable<string> = new Set(answers.map((answer) => answer.responseId)),
 ): SurveyQuestionResult[] {
+  // 빈 응답도 대상에 포함한다. 익명 응답의 묶음은 이 함수 안에서만 쓴다.
+  const byResponse = new Map<string, Map<string, string>>();
+  for (const id of responseIds) byResponse.set(id, new Map());
+  for (const answer of answers) byResponse.get(answer.responseId)?.set(answer.questionId, answer.value);
   const byQuestion = new Map<string, { responseId: string; value: string }[]>();
-  for (const answer of answers) {
-    const list = byQuestion.get(answer.questionId) ?? [];
-    list.push(answer);
-    byQuestion.set(answer.questionId, list);
+  const eligible = new Map<string, number>();
+  for (const [responseId, stored] of byResponse) {
+    const parsed: Record<string, SurveyAnswerValue> = {};
+    for (const question of questions) {
+      const value = stored.get(question.id);
+      if (value !== undefined) parsed[question.id] = parseStoredSurveyAnswer(question.kind, value);
+    }
+    for (const { id } of visibleSurveyQuestions(questions, parsed)) {
+      eligible.set(id, (eligible.get(id) ?? 0) + 1);
+      const value = stored.get(id);
+      if (value === undefined) continue;
+      const list = byQuestion.get(id) ?? [];
+      list.push({ responseId, value });
+      byQuestion.set(id, list);
+    }
   }
   return questions.map((question) => {
     const rows = byQuestion.get(question.id) ?? [];
-    const base = { id: question.id, prompt: question.prompt, required: question.required, answered: rows.length };
+    const showIf = question.showIf ?? null;
+    const base = {
+      id: question.id, prompt: question.prompt, required: question.required, answered: rows.length,
+      showIf, eligible: eligible.get(question.id) ?? 0,
+      conditionLabels: showIf ? surveyConditionLabels(questions[showIf.question]!, showIf) : "",
+    };
     const shuffled = (items: readonly { responseId: string; value: string }[]) => items
       .filter((row) => !namedIds.has(row.responseId))
       .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))

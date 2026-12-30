@@ -105,7 +105,7 @@ OpenNext → Cloudflare Worker
 | `/dashboard/admin/categories` | 자유 게시판 채널 추가·수정·삭제. 게시물이 참조하는 주소 식별자(slug)는 생성 뒤 바꾸지 않고 이름·설명·정렬 순서만 수정한다. 관리자 커뮤니티 section과 `/community`에서 진입 |
 | `/dashboard/qna/**` | Q&A 목록·작성·상세·불변 event 이력·휴지통 |
 | `/community/**` | 커뮤니티 목록·작성·상세 |
-| `/community/surveys/**` | 익명 설문(FR-051). 목록은 게시판 줄의 "설문", 관리자는 `new`·`[id]`(결과·열기·닫기·지우기)·`[id]/edit`, 학생은 `[id]` 응답. 데이터 `0048_community_surveys`(`surveys`·`survey_questions`·`survey_answers`·`survey_responses`), action `src/lib/actions/surveys.ts`, 규칙·집계 `src/lib/survey.ts`. 질문의 예시(`help`)와 직접 입력 선택지 이름(`other_label`)은 `0050`이고, 직접 쓴 글은 답의 `note`에 남아 구조 잠금 대상이 아니다. 이름 공개는 `surveys.show_names`와 제출 시점의 `survey_responses.named`(`0052`)로 정하며, named가 아닌 응답은 이름·학생 id·응답 묶음을 서버 응답에 넣지 않는다. 네 화면 모두 작업 탭이고(목록·설문·만들기·고치기가 각각 한 작업) 만들기·고치기는 관리자만 탭이 된다 |
+| `/community/surveys/**` | 익명 설문(FR-051). 목록은 게시판 줄의 "설문", 관리자는 `new`·`[id]`(결과·열기·닫기·지우기)·`[id]/edit`, 학생은 `[id]` 응답. 데이터 `0048_community_surveys`(`surveys`·`survey_questions`·`survey_answers`·`survey_responses`), action `src/lib/actions/surveys.ts`, 규칙·집계 `src/lib/survey.ts`. 질문의 예시(`help`)와 직접 입력 선택지 이름(`other_label`)은 `0050`이고, 직접 쓴 글은 답의 `note`에 남아 구조 잠금 대상이 아니다. 이름 공개는 `surveys.show_names`와 제출 시점의 `survey_responses.named`(`0052`)로 정하며, named가 아닌 응답은 이름·학생 id·응답 묶음을 서버 응답에 넣지 않는다. 조건부 질문은 `survey_questions.show_if`(`0053`, 앞 질문 순서와 선택지)로 두고 학생 화면·저장·결과가 `visibleSurveyQuestions` 하나로 판정한다. 네 화면 모두 작업 탭이고(목록·설문·만들기·고치기가 각각 한 작업) 만들기·고치기는 관리자만 탭이 된다 |
 | `/dashboard/calendar` | 공유 캘린더 |
 | `/api/calendar/feed` | raw 계정 ID를 URL에 넣지 않는 opaque v2 token `.ics` feed |
 | `/api/calendar/[studentId]` | session과 기존 v1 서명 token 호환 `.ics` feed |

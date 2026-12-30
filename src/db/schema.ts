@@ -2628,6 +2628,7 @@ export const surveyQuestions = sqliteTable(
     help: text("help").default("").notNull(),
     /** 고르기 질문의 마지막 "직접 입력" 선택지 이름. 없으면 그 선택지를 두지 않는다. 쓴 글은 답의 note에 남는다. */
     otherLabel: text("other_label"),
+    showIf: text("show_if"),
   },
   (table) => [
     uniqueIndex("survey_questions_position_unique").on(table.surveyId, table.position),
