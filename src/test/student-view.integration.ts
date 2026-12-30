@@ -190,6 +190,7 @@ test("보기 전용 요청은 화면 열기·기록·저장·직접 쓰기 모�
     // 자동 기록은 조용히 아무것도 하지 않는다.
     await app.noteViews.recordNoteView(NOTE);
     await app.postReads.recordPostRead("post-1");
+    await app.postReads.recordCommunityPostView("post-1", Math.floor(Date.now() / 1000), []);
     await app.notices.markPushNoticeRead("notice-1");
     assert.equal(await app.home.markMyHomeArrivalSeen("qna", thread, new Date()), false);
     // 누른 저장은 이유를 돌려준다.

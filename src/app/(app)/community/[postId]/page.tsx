@@ -6,7 +6,7 @@
 import { DiscussionFrame } from "@/components/community/DiscussionLayout";
 import Link from "@/components/ui/app-link";
 import { getPostIncludingTrash } from "@/lib/actions/posts";
-import { getCommentsByPost } from "@/lib/actions/comments";
+import { getPostCommentSnapshot } from "@/lib/actions/comments";
 import { getCategories } from "@/lib/actions/categories";
 import { getPostReadSummary } from "@/lib/actions/postReads";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
@@ -44,13 +44,13 @@ export default async function PostDetailPage({
   // 멘션 후보(수강 중 학생·Stann, 나는 빼고)는 글 고치기·댓글·답글 입력의 @ 목록에 쓴다.
   const [post, comments, categories, readSummary, mentionCandidates, unreadMentionCount] = await Promise.all([
     missingWhenAccessDenied(getPostIncludingTrash(postId)),
-    missingWhenAccessDenied(getCommentsByPost(postId)),
+    missingWhenAccessDenied(getPostCommentSnapshot(postId)),
     getCategories(),
     isAdmin ? getPostReadSummary(postId) : Promise.resolve(null),
     getMentionCandidates(),
     countMyUnreadPostMentions(postId),
   ]);
-  const commentList = comments ?? [];
+  const commentList = comments?.comments ?? [];
 
   if (!post) {
     return (
@@ -78,6 +78,7 @@ export default async function PostDetailPage({
           channelName={channelName}
           channels={categories.map((category) => ({ slug: category.slug, name: category.name }))}
           initialCommentList={commentList}
+          commentsReadAt={comments?.readAt}
           currentUserId={currentUserId}
           isAdmin={isAdmin}
           returnTo={returnTo}

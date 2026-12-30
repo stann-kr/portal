@@ -42,6 +42,10 @@ function requestedMentionIds(value: unknown): string[] {
  * 게시물별 댓글 목록 조회 (작성 순서 오름차순, 작성자 정보 포함).
  */
 export async function getCommentsByPost(postId: string) {
+  return (await getPostCommentSnapshot(postId)).comments;
+}
+
+export async function getPostCommentSnapshot(postId: string) {
   const session = await requireAuth();
   const db = createDb();
   const [post] = await db
@@ -49,9 +53,10 @@ export async function getCommentsByPost(postId: string) {
     .from(posts)
     .where(eq(posts.id, postId))
     .limit(1);
-  if (!post) return [];
+  if (!post) return { comments: [], readAt: 0 };
   if (post.deletedAt) assertOwnerOrAdmin(session, post.authorId);
-  return db
+  const readAt = Math.floor(Date.now() / 1000);
+  const rows = await db
     .select({
       id: comments.id,
       postId: comments.postId,
@@ -69,6 +74,7 @@ export async function getCommentsByPost(postId: string) {
     .leftJoin(profiles, eq(comments.authorId, profiles.id))
     .where(eq(comments.postId, postId))
     .orderBy(asc(comments.createdAt));
+  return { comments: rows, readAt: Math.max(readAt, (rows.at(-1)?.createdAt?.getTime() ?? 0) / 1000) };
 }
 
 // ───────────────────────────────────────────────

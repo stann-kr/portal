@@ -8,9 +8,11 @@
 "use client";
 
 import { BackLink } from "@/components/ui/page-frame";
+import { useStudentView } from "@/components/student-view/StudentViewContext";
+import { useRefreshCommunityUnread } from "@/components/community/CommunityUnread";
 import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { DiscussionHead, DiscussionMeta, POST_ACTION_LABEL, POST_BODY } from "@/components/community/DiscussionLayout";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { useTabRefresh, useTabVisible } from "@/components/app-shell/tabs/tab-location";
 import { BookOpen, ChevronDown, FolderInput, History, PencilLine, Trash2 } from "lucide-react";
@@ -34,7 +36,7 @@ import type { WaveformMarkerInput } from "@/components/player/waveform";
 import { PostEditForm } from "@/components/community/PostEditForm";
 import { PostTrashActions } from "@/components/community/PostTrashActions";
 import { PostReadersPanel, PostReadersToggle } from "@/components/community/PostReaders";
-import { recordPostRead, type PostReadSummary } from "@/lib/actions/postReads";
+import { recordCommunityPostView, recordPostRead, type PostReadSummary } from "@/lib/actions/postReads";
 import { markMyPostMentionsRead } from "@/lib/actions/mentions";
 import { ADMIN_TRASHED_DETAIL_NOTE } from "@/lib/trash-restore";
 import { COMMUNITY_BOARD_LABELS, communityAuthorName, communityPreview } from "@/components/community/CommunityPostRow";
@@ -55,6 +57,7 @@ interface PostDetailClientProps {
   /** 옮길 수 있는 채널(자유 게시판 글을 고칠 수 있는 사람에게만 쓴다). */
   channels?: readonly PostChannelOption[];
   initialCommentList: Comment[];
+  commentsReadAt?: number;
   currentUserId: string | null;
   isAdmin: boolean;
   returnTo: string;
@@ -64,12 +67,18 @@ interface PostDetailClientProps {
   unreadMentionCount?: number;
 }
 
+function subscribeVisibility(change: () => void) {
+  document.addEventListener("visibilitychange", change);
+  return () => document.removeEventListener("visibilitychange", change);
+}
+
 export function PostDetailClient({
   postId,
   post,
   channelName = null,
   channels = [],
   initialCommentList,
+  commentsReadAt,
   currentUserId,
   isAdmin,
   returnTo,
@@ -83,7 +92,11 @@ export function PostDetailClient({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteOperation = useRef<{ key: string; id: string } | null>(null);
   const refresh = useTabRefresh();
-  const visible = useTabVisible();
+  const foreground = useSyncExternalStore(subscribeVisibility, () => !document.hidden, () => false);
+  const studentView = useStudentView();
+  const visible = useTabVisible() && foreground && !studentView;
+  const refreshUnread = useRefreshCommunityUnread();
+  const viewed = useRef<{ postId: string; comments: Comment[] } | null>(null);
   const readPost = useRef<string | null>(null);
   const mentionedList = useRef<Comment[] | null>(null);
   const postDeleteConfirm = useConfirmAction();
@@ -103,6 +116,23 @@ export function PostDetailClient({
     readPost.current = postId;
     recordPostRead(postId).catch(() => undefined);
   }, [postId, recordsRead, visible]);
+  useEffect(() => {
+    if (!visible || !currentUserId || post.deletedAt || !commentsReadAt) return;
+    // 창 복귀로 같은 목록을 다시 받아도 기록·숫자 조회를 반복하지 않는다.
+    const previous = viewed.current;
+    if (previous?.postId === postId && previous.comments.length === commentList.length &&
+      commentList.every((comment, index) => comment.id === previous.comments[index]?.id)) return;
+    const snapshot = { postId, comments: commentList };
+    viewed.current = snapshot;
+    const boundaryIds = commentList.filter((comment) =>
+      comment.authorId !== currentUserId && comment.createdAt?.getTime() === commentsReadAt * 1000,
+    ).map((comment) => comment.id);
+    void recordCommunityPostView(postId, commentsReadAt, boundaryIds).then((through) => {
+      if (through !== undefined) refreshUnread();
+    }).catch(() => {
+      if (viewed.current === snapshot) viewed.current = null;
+    });
+  }, [commentList, commentsReadAt, currentUserId, post.deletedAt, postId, refreshUnread, visible]);
   // 이 글·댓글이 나를 불렀으면 열면서 읽음으로 남긴다(홈 카드 "보기"·알림을 눌러 연 경우, 업무함 줄).
   useEffect(() => {
     // 가려진 탭이 새로 받은 멘션은 그 탭을 다시 볼 때 남긴다. 같은 응답으로는 한 번만 부른다.

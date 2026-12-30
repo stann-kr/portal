@@ -7,6 +7,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { UnreadLabel } from "./CommunityUnread";
 import Link from "@/components/ui/app-link";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Megaphone, Pin } from "lucide-react";
@@ -153,7 +154,7 @@ export function AnnouncementList({
                     strokeWidth={1.4}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-2.5">
-                    <span className="line-clamp-2 break-words text-md font-medium md:flex-1">{post.title}</span>
+                    <span className="line-clamp-2 break-words text-md font-medium md:flex-1"><UnreadLabel postId={post.id} />{post.title}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>
                   </span>
                 </div>
@@ -175,7 +176,7 @@ export function AnnouncementList({
           }
 
           return (
-            <AnnouncementRow key={post.id} href={detailHref} title={post.title} meta={meta} pinButton={pinButton} />
+            <AnnouncementRow key={post.id} href={detailHref} title={<><UnreadLabel postId={post.id} />{post.title}</>} meta={meta} pinButton={pinButton} />
           );
         })}
       </ul>
