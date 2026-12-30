@@ -83,7 +83,7 @@ export function NicknameProvider({ ownerId, nickname, children }: {
         <DialogContent dismissible={!pending}>
           <DialogHeader>
             <DialogTitle>활동명</DialogTitle>
-            <DialogDescription>커뮤니티에서 다른 레슨생에게 이 이름으로 보입니다. Stann에게는 실명도 함께 보입니다.</DialogDescription>
+            <DialogDescription>커뮤니티에서 다른 레슨생에게 이 이름으로 보입니다.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(event) => { event.preventDefault(); if (value.trim() && !pending) save(value); }}>
             <label htmlFor={id} className="text-ui font-medium">활동명(DJ 이름) · 1~20자</label>
