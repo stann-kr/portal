@@ -7,6 +7,7 @@
 @import "../components/student-view/student-view.css";
 @import "../components/ui/skeleton.css";
 @import "../components/player/player.css";
+@import "../components/push/guide.css";
 @import "../components/student-portal/unified-calendar.css";
 
 /* 화면이 넓어도 주 입력 장치가 터치라면 행 동작과 터치 영역을 그대로 둔다. */

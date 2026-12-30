@@ -1,3 +1,4 @@
+import { NotificationLink } from "@/components/push/NotificationLink";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { getAllStudentsItemsWindow } from "@/lib/unified-items-query";
@@ -139,6 +140,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
     <WorkPage feature="admin" role={session.user.role} actorId={adminId} pathname="/dashboard/admin" params={params}
       activeStudentIds={students.map((student) => student.id)}
       title={titles[initialLocation.section]} skeleton={skeletons[initialLocation.section]} readAt={referenceTime.getTime()}>
+    <NotificationLink />
     <AdminPortalClient
       initialLocation={initialLocation}
       initialStudentId={initialStudentId}

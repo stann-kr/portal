@@ -4,7 +4,8 @@ import { base64UrlDecode } from "@/lib/push/web-push-crypto";
  * 이 브라우저의 웹 푸시 가능 여부.
  * needs-install: iPhone·iPad Safari 탭(홈 화면에 추가한 앱에서만 푸시를 받는다).
  */
-export type PushSupport = "supported" | "needs-install" | "unsupported";
+export type PushSupport = "supported" | "needs-install" | "in-app" | "unsupported";
+export type PushPlatform = "iphone" | "android" | "computer";
 
 type NavigatorLike = Pick<Navigator, "userAgent" | "maxTouchPoints"> & { standalone?: boolean; serviceWorker?: unknown };
 type WindowLike = { matchMedia?: (query: string) => { matches: boolean }; PushManager?: unknown; Notification?: unknown };
@@ -16,15 +17,26 @@ function appleMobileContext(nav: NavigatorLike, win: WindowLike) {
   return { isAppleMobile, standalone };
 }
 
-export function detectPushSupport(nav: NavigatorLike, win: WindowLike): PushSupport {
+export function detectPushPlatform(nav: NavigatorLike, win: WindowLike): PushPlatform {
+  if (appleMobileContext(nav, win).isAppleMobile) return "iphone";
+  return /Android/iu.test(nav.userAgent) ? "android" : "computer";
+}
+
+export function readPushPlatform(): PushPlatform {
+  return detectPushPlatform(window.navigator, window);
+}
+
+export function detectPushSupport(nav: NavigatorLike, win: WindowLike, checkInApp = true): PushSupport {
   const { isAppleMobile, standalone } = appleMobileContext(nav, win);
+  // 일반 브라우저로 열어도 남는 모호한 WebView 표시는 근거로 삼지 않는다.
+  if (checkInApp && !standalone && /\b(?:KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line)\b/iu.test(nav.userAgent)) return "in-app";
   if (isAppleMobile && !standalone) return "needs-install";
   const hasApis = Boolean(nav.serviceWorker) && Boolean(win.PushManager) && Boolean(win.Notification);
   return hasApis ? "supported" : "unsupported";
 }
 
-export function readPushSupport(): PushSupport {
-  return detectPushSupport(window.navigator as NavigatorLike, window as unknown as WindowLike);
+export function readPushSupport(checkInApp = true): PushSupport {
+  return detectPushSupport(window.navigator as NavigatorLike, window as unknown as WindowLike, checkInApp);
 }
 
 /** iPhone·iPad 홈 화면에 추가한 앱으로 열었는지. 이 앱의 알림 권한은 사이트 설정이 아니라 기기 설정에서 바꾼다. */
@@ -85,10 +97,22 @@ export function readPushOwner(): string | null {
   }
 }
 
+const OWNER_CHANGED = "portal:push-owner-changed";
+
+export function subscribePushOwner(onChange: () => void) {
+  window.addEventListener(OWNER_CHANGED, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(OWNER_CHANGED, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 export function writePushOwner(ownerId: string | null): void {
   try {
     if (ownerId) window.localStorage.setItem(OWNER_STORAGE_KEY, ownerId);
     else window.localStorage.removeItem(OWNER_STORAGE_KEY);
+    window.dispatchEvent(new Event(OWNER_CHANGED));
   } catch {
     // 저장소를 쓸 수 없으면 주인 확인 없이 해제 쪽으로 동작한다(readPushOwner가 null).
   }

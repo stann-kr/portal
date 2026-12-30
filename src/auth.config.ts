@@ -16,6 +16,16 @@ export const AUTH_SESSION_MAX_AGE_SECONDS = 28 * 24 * 60 * 60;
 /** 임시 비밀번호로 로그인한 사용자가 포탈을 쓰기 전에 새 비밀번호를 정하는 화면. */
 export const PASSWORD_CHANGE_PATH = "/account/password";
 
+/** 필수 비밀번호 설정을 거칠 때는 알림 안내 표시만 전달한다. 돌아갈 경로는 고정한다. */
+export function notificationQuery(callbackUrl: unknown): string {
+  if (typeof callbackUrl !== "string") return "";
+  try {
+    const url = new URL(callbackUrl, "https://portal.invalid");
+    return /^\/dashboard(?:\/(?:student|admin))?\/?$/u.test(url.pathname) && url.searchParams.get("notifications") === "1"
+      ? "?notifications=1" : "";
+  } catch { return ""; }
+}
+
 type CoarseAuthorizationInput = {
   isLoggedIn: boolean;
   pathname: string;
@@ -157,7 +167,7 @@ export const authConfig = {
           pathname: nextUrl.pathname,
         })
       ) {
-        return Response.redirect(new URL(PASSWORD_CHANGE_PATH, nextUrl));
+        return Response.redirect(new URL(PASSWORD_CHANGE_PATH + notificationQuery(nextUrl.href), nextUrl));
       }
       const view = { method: request.method, headers: request.headers, pathname: nextUrl.pathname, search: nextUrl.search };
       const studentView = auth?.user?.role === "admin" &&
