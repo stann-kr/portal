@@ -13,6 +13,7 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
 import { COMMUNITY_BOARD_LABELS, communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
 import { cn } from "@/lib/utils";
+import { useCommunityBoardUnread } from "./CommunityUnread";
 import { PendingPosts } from "./CommunityPostRow";
 
 /** 채널이 아닌 게시판. 자유 게시판은 채널(#)로 바로 고른다. */
@@ -51,6 +52,10 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
   );
 }
 
+function UnreadDot() {
+  return <span role="img" aria-label="새 소식 있음" className="ml-1.5 size-1.5 shrink-0 rounded-full bg-current" />;
+}
+
 function communityHref(boardType: CommunityBoardType, category: string): string {
   const params = new URLSearchParams({ boardType });
   if (boardType === "GENERAL" && category) params.set("category", category);
@@ -77,6 +82,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
   children?: ReactNode;
 }) {
   const searchInputId = useId();
+  const unread = useCommunityBoardUnread(data ? data.requestedKey ?? activeTab : null);
   const { categories = [], activeCategory = "", requestedKey, trashHref, newPostHref } = data ?? {};
   const currentCat = categories.find((c) => c.slug === activeCategory);
   const surveys = activeTab === "SURVEY";
@@ -126,7 +132,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               active={tab === activeTab}
               onSelect={select(tab)}
             >
-              {COMMUNITY_BOARD_LABELS[tab]}
+              {COMMUNITY_BOARD_LABELS[tab]}{unread.has(tab) ? <UnreadDot /> : null}
             </BoardLink>
           ))}
           <BoardLink href={COMMUNITY_SURVEYS_HREF} active={surveys}>설문</BoardLink>
@@ -139,7 +145,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
               active={activeTab === "GENERAL" && cat.slug === activeCategory}
               onSelect={select("GENERAL", cat.slug)}
             >
-              <span aria-hidden="true" className="mr-0.5 opacity-60">#</span>{cat.name}
+              <span aria-hidden="true" className="mr-0.5 opacity-60">#</span>{cat.name}{unread.has(`#${cat.slug}`) ? <UnreadDot /> : null}
             </BoardLink>
           ))}
           {data && categories.length === 0 && activeTab === "GENERAL" ? (

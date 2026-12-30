@@ -113,7 +113,7 @@ test("/dashboard 시작 주소는 화면을 그리기 전에 역할별 첫 화�
 
   const authorized = authConfig.callbacks!.authorized! as unknown as (input: {
     auth: { user: { role?: string; passwordChangeRequired?: boolean } } | null;
-    request: { nextUrl: URL; headers: Headers };
+    request: { method?: string; nextUrl: URL; headers: Headers };
   }) => unknown;
   const admin = await authorized({
     auth: { user: { role: "admin" } },
@@ -122,6 +122,10 @@ test("/dashboard 시작 주소는 화면을 그리기 전에 역할별 첫 화�
   assert.ok(admin instanceof Response);
   assert.equal(admin.headers.get("location"), "https://portal.example/dashboard/admin?task=t1");
   // 임시 비밀번호 session은 새 비밀번호 화면이 먼저다.
+  assert.equal(await authorized({
+    auth: { user: { role: "student" } },
+    request: { method: "POST", nextUrl: new URL("https://portal.example/dashboard"), headers: new Headers() },
+  }), true, "저장 요청은 홈으로 넘기지 않는다");
   const pending = await authorized({
     auth: { user: { role: "student", passwordChangeRequired: true } },
     request: { nextUrl: new URL("https://portal.example/dashboard"), headers: new Headers() },

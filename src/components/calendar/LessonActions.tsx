@@ -1,5 +1,6 @@
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export function LessonActions({
   const [isDeleting, startDelete] = useTransition();
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   const inputId = `lesson-reschedule-${item.id}`;
+  const push = useNotifyStudents();
   const [state, saveAction, isSaving] = useActionState<CreateLessonState, FormData>(
     async (previous, data) => {
       try {
@@ -51,6 +53,7 @@ export function LessonActions({
           ? await moveLesson(item.id, studentId, String(data.get("scheduledAt") ?? ""))
           : await rescheduleLesson(item.id, studentId, previous, data);
         if (result.lesson) {
+          push.reset();
           setMode("view");
           setNotice("레슨 시간을 변경했습니다.");
           onUpdated(group
@@ -143,6 +146,7 @@ export function LessonActions({
               className="font-mono md:h-8 md:px-2.5 md:text-xs"
             />
           </label>
+          {!student ? <NotifyStudentsOption choice={push} disabled={isSaving} /> : null}
           <div className="flex justify-end gap-1.5">
             <Button type="button" variant="ghost" className={smallButton} onClick={() => setMode("view")} disabled={isSaving}>
               취소
@@ -161,6 +165,7 @@ export function LessonActions({
           onClick={() => {
             setScheduledAt(toKstDateTimeInputValue(item.date));
             setNotice(null);
+            push.reset();
             setMode("reschedule");
           }}
         >

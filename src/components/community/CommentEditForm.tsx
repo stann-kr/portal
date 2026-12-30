@@ -8,6 +8,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { DraftStatus } from "@/components/editor/DraftStatus";
@@ -37,6 +38,7 @@ function readDraftMentions(value: unknown): PickedMention[] {
 
 export function CommentEditForm({
   actorId,
+  isAdmin,
   postId,
   comment,
   label,
@@ -46,6 +48,7 @@ export function CommentEditForm({
   className,
 }: {
   actorId: string;
+  isAdmin?: boolean;
   postId: string;
   comment: { id: string; contentHtml: string };
   /** 화면 읽기용 이름(예: "Stann 댓글"). */
@@ -63,6 +66,9 @@ export function CommentEditForm({
   const [content, setContent] = useState(initialText);
   const [mentions, setMentions] = useState<PickedMention[]>(initial.mentions);
   const [error, setError] = useState<string | null>(null);
+  const push = useNotifyStudents();
+  const hasNewMention = isAdmin && activeMentionIds(content, mentions).some((id) =>
+    id !== actorId && !initial.mentions.some((mention) => mention.id === id));
   const [isPending, startTransition] = useTransition();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draft = useFormDraft<EditDraft>(
@@ -141,7 +147,7 @@ export function CommentEditForm({
         setError(null);
         startTransition(async () => {
           try {
-            const result = await updateComment(comment.id, postId, submitted);
+            const result = await updateComment(comment.id, postId, isAdmin ? { ...submitted, pushMode: push.mode } : submitted);
             if ("error" in result) {
               setError(result.error);
               if (result.changed) {
@@ -151,6 +157,7 @@ export function CommentEditForm({
               return;
             }
             draft.clear({ reason: "submitted", submittedData: submittedDraft });
+            push.reset();
             onSaved();
           } catch {
             setError("댓글을 고치지 못했습니다. 다시 시도해 주세요.");
@@ -196,7 +203,8 @@ export function CommentEditForm({
           댓글은 {new Intl.NumberFormat("ko-KR").format(COMMENT_MAX_LENGTH)}자까지 쓸 수 있습니다.
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {hasNewMention ? <NotifyStudentsOption choice={push} disabled={isPending} /> : null}
         <Button type="button" variant="ghost" size="sm" onClick={cancel} disabled={isPending} className="max-md:h-11">취소</Button>
         <Button type="submit" size="sm" pending={isPending} disabled={!draft.loaded || !draft.canSubmit || changed || !content.trim() || tooLong} className="max-md:h-11">
           저장

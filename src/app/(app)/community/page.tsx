@@ -49,6 +49,7 @@ export default async function CommunityPage({
   return (
     <WorkPage role={session.user.role} actorId={session.user.id} pathname="/community" title="커뮤니티" skeleton="community" readAt={readAt} params={params}>
       <CommunityClient
+        key={session.user.nickname ?? ""}
         isAdmin={isAdmin}
         initial={{ boardType, category, categories, posts: page.posts, nextCursor: page.nextCursor }}
         search={search ? { query, scope, posts: search.posts, truncated: search.truncated } : null}

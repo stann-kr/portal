@@ -18,6 +18,7 @@ const PROFILE: ActiveSessionProfile = {
   id: "student-1",
   email: "student@example.com",
   displayName: "Student",
+  nickname: "DJ Student",
   role: "student",
   credentialFingerprint: credentialFingerprint("$2a$10$current-password-hash"),
   passwordChangeRequired: false,
@@ -111,7 +112,7 @@ test("session 갱신이 확인한 profile은 감싼 호출에만 넘어가고, �
   const verified = await captureVerifiedSessionProfile(() => sessionRequest(async () => PROFILE, fingerprint));
   assert.equal(((await verified.result.json()) as { user: { id: string } }).user.id, PROFILE.id);
   // 지문·임시 비밀번호 여부는 넘기지 않는다.
-  assert.deepEqual(verified.profile, { id: PROFILE.id, email: PROFILE.email, displayName: PROFILE.displayName, role: PROFILE.role });
+  assert.deepEqual(verified.profile, { id: PROFILE.id, email: PROFILE.email, displayName: PROFILE.displayName, nickname: PROFILE.nickname, role: PROFILE.role });
 
   const rejected = [
     () => sessionRequest(async () => null, fingerprint),

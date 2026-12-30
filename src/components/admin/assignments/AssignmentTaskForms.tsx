@@ -12,6 +12,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -442,11 +443,13 @@ export function AssignmentTaskForm({
       if (savedOperationId) setOperationId(savedOperationId);
     },
   });
+  const push = useNotifyStudents(!task);
   const { state, action, isPending } = useSubmitAction(
     (previous, data) => (task
       ? updateAssignmentTask(studentId, task.id, previous, data)
       : createAssignmentTask(studentId, previous, data)),
     () => {
+      push.reset();
       draft.clear({ reason: "submitted" });
       onDone();
     },
@@ -531,6 +534,7 @@ export function AssignmentTaskForm({
       {staleDraft ? <ErrorText role="alert">{STALE_EDIT_DRAFT}</ErrorText> : state.error ? <ErrorText role="alert">{state.error}</ErrorText> : null}
       <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={isPending} quiet />
       {task ? null : <AssignmentRecipients studentId={studentId} options={studentOptions} group={lessonGroup} selected={alsoStudentIds} />}
+      <NotifyStudentsOption choice={push} disabled={isPending} />
       <FormActions isPending={isPending} submitDisabled={staleDraft} submitLabel={task ? "저장" : alsoStudentIds.length > 0 ? `${alsoStudentIds.length + 1}명에게 과제 내기` : "과제 내기"} onCancel={cancel} />
     </form>
   );

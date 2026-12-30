@@ -20,6 +20,11 @@ export const profiles = sqliteTable("profiles", {
   email: text("email").unique().notNull(),
   passwordHash: text("password_hash"),
   displayName: text("display_name"),
+  /**
+   * 커뮤니티에서 실명 대신 보이는 닉네임(디제이명, 0051). null이면 아직 고르지 않아 접속할 때 묻고,
+   * 빈 글이면 실명을 그대로 쓰기로 한 것이다. 실명(display_name)은 본인과 관리자 화면에만 남는다.
+   */
+  nickname: text("nickname"),
   role: text("role").default("student").notNull(),
   createdAt: integer("created_at", { mode: "timestamp" }).default(
     sql`(strftime('%s', 'now'))`,
@@ -1475,6 +1480,27 @@ export const postReads = sqliteTable(
 );
 
 /**
+ * 커뮤니티 게시물을 마지막으로 본 시각(0051). 학생과 관리자 모두 사람마다 게시물당 한 줄이고 볼 때마다 갱신한다.
+ * 사이드바와 목록의 "새 글·새 댓글" 표시에만 쓴다. 누가 처음 읽었는지는 post_reads가 따로 갖는다.
+ */
+export const communityPostViews = sqliteTable(
+  "community_post_views",
+  {
+    postId: text("post_id")
+      .references(() => posts.id, { onDelete: "cascade" })
+      .notNull(),
+    profileId: text("profile_id")
+      .references(() => profiles.id, { onDelete: "cascade" })
+      .notNull(),
+    lastViewedAt: integer("last_viewed_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.profileId] }),
+    index("community_post_views_profile_idx").on(table.profileId),
+  ],
+);
+
+/**
  * 학생이 노트 문서를 마지막으로 연 시각(0044). 학생마다 노트당 한 줄이고 열 때마다 갱신한다(1분 안에 다시 열면 그대로).
  * 관리자만 읽는다(2026-11-27 사용자 요청 "일반 노트도 최근 열람 시간 … 나만 볼 수 있게"). 관리자가 연 것은 남기지 않는다.
  * 노트 영구 삭제와 계정 삭제 때 함께 지워진다.
@@ -2549,13 +2575,14 @@ export const postReminders = sqliteTable("post_reminders", {
 });
 
 /**
- * 커뮤니티 익명 설문(0048, 2026-12-22 사용자 결정). 관리자만 만들고 열고 닫으며, 수강 중 학생이 한 번 응답한다.
+ * 커뮤니티 설문(0048, 0052). 관리자만 만들고 열고 닫으며, 수강 중 학생이 한 번 응답한다.
  * 상태: DRAFT(학생에게 안 보임) → OPEN(응답 받음) → CLOSED(마감). closes_at이 지나도 마감으로 본다.
  * request_id는 같은 만들기 요청(두 번 누름·재시도)을 하나로 만든다. opened_at은 처음 연 시각(새 설문 알림은 한 번만).
  */
 export const surveys = sqliteTable(
   "surveys",
   {
+    showNames: integer("show_names", { mode: "boolean" }).default(false).notNull(),
     id: text("id").primaryKey(),
     requestId: text("request_id").notNull(),
     title: text("title").notNull(),
@@ -2610,12 +2637,13 @@ export const surveyQuestions = sqliteTable(
 );
 
 /**
- * 학생의 응답. 학생마다 설문당 한 줄이고 마감 전까지 고칠 수 있다. 응답한 학생은 DB에만 남고
- * 관리자 화면·결과 데이터에는 나가지 않는다(서버가 집계해 보낸다, "화면에서만 숨김").
+ * 학생의 응답. 학생마다 설문당 한 줄이고 마감 전까지 고칠 수 있다.
+ * 마지막 제출 때 이름 표시 안내를 본 응답(named)만 관리자에게 이름과 함께 보인다.
  */
 export const surveyResponses = sqliteTable(
   "survey_responses",
   {
+    named: integer("named", { mode: "boolean" }).default(false).notNull(),
     id: text("id").primaryKey(),
     surveyId: text("survey_id")
       .references(() => surveys.id, { onDelete: "cascade" })

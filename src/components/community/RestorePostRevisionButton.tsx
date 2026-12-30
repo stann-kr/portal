@@ -1,5 +1,6 @@
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useRef, useState, useTransition } from "react";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button } from "@/components/ui/button";
@@ -10,14 +11,17 @@ import { restorePostRevision } from "@/lib/actions/posts";
 import { createCreationOperationId } from "@/lib/creation-operation";
 
 export function RestorePostRevisionButton({
+  canNotify,
   postId,
   baseRevision,
   revisionNumber,
 }: {
+  canNotify?: boolean;
   postId: string;
   baseRevision: number;
   revisionNumber: number;
 }) {
+  const push = useNotifyStudents();
   const refresh = useTabRefresh();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -40,12 +44,14 @@ export function RestorePostRevisionButton({
           operationId,
           baseRevision,
           revisionNumber,
+          canNotify ? push.mode : undefined,
         );
         if (!result.success) {
           setError(result.error ?? "게시물 버전을 복원하지 못했습니다.");
           return;
         }
         setError(null);
+        push.reset();
         refresh();
       } catch {
         setError("게시물 버전을 복원하지 못했습니다. 다시 시도해 주세요.");
@@ -68,7 +74,7 @@ export function RestorePostRevisionButton({
         )}
         disabled={isPending || isCurrent}
         aria-expanded={isCurrent ? undefined : restoreConfirm.isOpen}
-        onClick={(event) => restoreConfirm.request(event.currentTarget)}
+        onClick={(event) => { push.reset(); restoreConfirm.request(event.currentTarget); }}
       >
         {isCurrent ? "현재 버전" : "이 버전 복원"}
       </Button>
@@ -76,6 +82,7 @@ export function RestorePostRevisionButton({
         <ConfirmPanel
           confirm={restoreConfirm}
           message={`${revisionNumber}번 내용을 새 현재 버전으로 복원할까요? 기존 이력은 유지됩니다.`}
+          detail={canNotify ? <NotifyStudentsOption choice={push} disabled={isPending} /> : null}
           confirmLabel="복원 확인"
           tone="neutral"
           pendingLabel="복원 중..."

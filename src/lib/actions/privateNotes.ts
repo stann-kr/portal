@@ -33,6 +33,7 @@ import {
   readLessonGroupMemberIds,
   readStudentLessonGroup,
 } from "@/lib/lesson-groups";
+import { groupDisplayName } from "@/lib/public-author-name";
 import { readNoteAccess } from "@/lib/note-access";
 import {
   canManageNoteLifecycle,
@@ -261,7 +262,7 @@ export async function getStudentGroupNotes(
     .select({
       group: { id: lessonGroups.id, name: lessonGroups.name },
       note: noteListSelection(options.fullContent === true),
-      authorName: profiles.displayName,
+      authorName: groupDisplayName(session.user.role === "admin"),
     })
     .from(lessonGroupMembers)
     .innerJoin(lessonGroups, eq(lessonGroups.id, lessonGroupMembers.groupId))
@@ -414,7 +415,7 @@ async function getPrivateNoteRecord(noteId: string, includeTrash: boolean) {
       noteDate: privateNotes.noteDate,
       createdAt: privateNotes.createdAt,
       updatedAt: privateNotes.updatedAt,
-      authorName: profiles.displayName,
+      authorName: groupDisplayName(session.user.role === "admin"),
       authorRole: profiles.role,
     })
     .from(privateNotes)
@@ -436,7 +437,7 @@ async function getPrivateNoteRecord(noteId: string, includeTrash: boolean) {
     Boolean(note.groupId) && access === "write",
   );
   // 그룹 노트는 문서 머리 안내 줄에 쓸 그룹 이름·멤버 이름을 함께 준다(볼 권한이 확인된 뒤에만 읽는다).
-  const found = note.groupId ? await readLessonGroupById(createDbContext(), note.groupId, { includeDissolved: true }) : null;
+  const found = note.groupId ? await readLessonGroupById(createDbContext(), note.groupId, { includeDissolved: true, isAdmin: session.user.role === "admin" }) : null;
   const group = found ? { id: found.id, name: found.name, members: found.members } : null;
   return { ...note, access, canManageLifecycle, group };
 }
@@ -449,7 +450,7 @@ async function getPrivateNoteRecord(noteId: string, includeTrash: boolean) {
 export async function getTrashedPrivateNotes(targetStudentId: string) {
   const session = await requireAuth();
   await requireStudentOwnerOrAdmin(session, targetStudentId);
-  const group = await readStudentLessonGroup(createDbContext(), targetStudentId);
+  const group = await readStudentLessonGroup(createDbContext(), targetStudentId, session.user.role === "admin");
   const db = createDb();
   const notes = await db
     .select({
@@ -461,7 +462,7 @@ export async function getTrashedPrivateNotes(targetStudentId: string) {
       version: privateNotes.version,
       deletedAt: privateNotes.deletedAt,
       authorId: privateNotes.authorId,
-      authorName: profiles.displayName,
+      authorName: groupDisplayName(session.user.role === "admin"),
       groupId: privateNotes.groupId,
       studentReadOnly: privateNotes.studentReadOnly,
     })
@@ -498,7 +499,7 @@ export async function getTrashedPrivateNotes(targetStudentId: string) {
 export async function getTrashedGroupNotes(groupId: string) {
   await requireAdmin();
   if (typeof groupId !== "string" || !groupId) return null;
-  const group = await readLessonGroupById(createDbContext(), groupId, { includeDissolved: true });
+  const group = await readLessonGroupById(createDbContext(), groupId, { includeDissolved: true, isAdmin: true });
   if (!group) return null;
   const notes = await createDb()
     .select({
@@ -535,17 +536,18 @@ const revisionListColumns = {
   changeType: privateNoteRevisions.changeType,
   title: privateNoteRevisions.title,
   restoredFromRevision: privateNoteRevisions.restoredFromRevision,
-  actorName: profiles.displayName,
   contributorIds: privateNoteRevisions.contributorIds,
   createdAt: privateNoteRevisions.createdAt,
 };
 
 /** 이력 화면의 첫 조회. 목록에 필요한 칸만 읽고, 펼치는 버전의 본문은 별도로 권한을 확인해 읽는다. */
 export async function getPrivateNoteHistory(noteId: string) {
-  const note = await readNoteHeader(await requireAuth(), noteId);
+  const session = await requireAuth();
+  const note = await readNoteHeader(session, noteId);
+  const isAdmin = session.user.role === "admin";
   if (!note) return null;
   const rows = await createDb()
-    .select(revisionListColumns)
+    .select({ ...revisionListColumns, actorName: groupDisplayName(isAdmin) })
     .from(privateNoteRevisions)
     .leftJoin(profiles, eq(privateNoteRevisions.actorId, profiles.id))
     .where(eq(privateNoteRevisions.noteId, noteId))
@@ -556,7 +558,7 @@ export async function getPrivateNoteHistory(noteId: string) {
     canRestore: !note.deletedAt && note.access === "write",
     deleted: Boolean(note.deletedAt),
     studentId: note.groupId ? undefined : note.studentId,
-    revisions: await withRevisionActorNames(rows),
+    revisions: await withRevisionActorNames(rows, isAdmin),
   };
 }
 
@@ -572,14 +574,14 @@ export async function getPrivateNoteRevisionContent(noteId: string, revisionNumb
   return revision?.contentHtml ?? null;
 }
 
-async function withRevisionActorNames<T extends { id: string; contributorIds: string | null; actorName: string | null }>(rows: T[]) {
+async function withRevisionActorNames<T extends { id: string; contributorIds: string | null; actorName: string | null }>(rows: T[], isAdmin: boolean) {
   // 공동 편집 버전은 저장 담당 대신 room이 기록한 실제 편집자 이름을 보인다(0036 이후 버전만, 그 전 버전은 저장한 사람).
   const contributorsOf = new Map(rows.map((row) => [row.id, parseRevisionContributorIds(row.contributorIds)]));
   const ids = [...new Set([...contributorsOf.values()].flat())];
   const names = new Map<string, string | null>();
   if (ids.length > 0) {
     const people = await createDb()
-      .select({ id: profiles.id, displayName: profiles.displayName })
+      .select({ id: profiles.id, displayName: groupDisplayName(isAdmin) })
       .from(profiles)
       .where(sql`${profiles.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`);
     for (const person of people) names.set(person.id, person.displayName);

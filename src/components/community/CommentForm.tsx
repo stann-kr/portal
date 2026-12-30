@@ -1,5 +1,6 @@
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { type ChangeEvent, type Ref, useActionState, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,8 @@ const ORPHAN_REPLY_MESSAGE = "원 댓글이 삭제되어 답글을 달 수 없�
 export function CommentForm({
   postId,
   actorId,
+  isAdmin,
+  hasCommentAudience,
   onSaved,
   className,
   allowTimeMarker: allowTimeMarkerProp = false,
@@ -78,6 +81,8 @@ export function CommentForm({
 }: {
   postId: string;
   actorId: string;
+  isAdmin?: boolean;
+  hasCommentAudience?: boolean;
   /** 저장된 댓글 ID와 함께 부른다. */
   onSaved: (commentId: string) => void;
   /** 좁은 화면 아래 고정 막대처럼 놓일 자리의 모양 */
@@ -150,6 +155,7 @@ export function CommentForm({
     },
     { onReset: () => { positionReadGeneration.current += 1; setContent(""); setMentions([]); setPasteCut(false); setTimeMarker(""); setTimeError(null); setOperationId(createCreationOperationId()); setShowResult(false); } },
   );
+  const push = useNotifyStudents();
   const [state, action, pending] = useActionState<CreateCommentState, FormData>(async (previous, data) => {
     let result: CreateCommentState;
     try {
@@ -159,6 +165,7 @@ export function CommentForm({
     }
     if (result.replyRootMissing) onRootMissing?.();
     if (result.success && result.commentId) {
+      push.reset();
       const submittedContent = String(data.get("content") ?? "");
       const submittedTimeMarker = String(data.get(COMMENT_TIME_MARKER_FIELD) ?? "");
       const submittedDraft = submittedDraftRef.current;
@@ -189,14 +196,14 @@ export function CommentForm({
   // 원 댓글의 "답글"로 바꾸면(이름 없음) 앞서 넣은 "@이름 "만 있던 입력을 비운다.
   // 부를 수 있는 사람이면 후보 목록의 이름으로 넣는다(서버가 같은 이름의 "@이름" 자리를 멘션으로 바꾼다).
   const mentionCandidate = mention ? mentionCandidates?.find((candidate) => candidate.id === mention.id) ?? null : null;
-  const mentionText = mention ? replyMention(mentionCandidate?.name ?? mention.name) : null;
+  const mentionText = mention ? replyMention(mentionCandidate?.mentionName ?? mentionCandidate?.name ?? mention.name) : null;
   const [appliedMention, setAppliedMention] = useState<string | null>(null);
   if (draft.loaded && mentionText !== appliedMention) {
     setAppliedMention(mentionText);
     if (content === "" || content === appliedMention) {
       setContent(mentionText ?? "");
       // 부를 수 있는 사람(후보)일 때만 멘션으로 넣는다. 나 자신·수강을 마친 학생은 글자로만 남는다.
-      setMentions(mentionCandidate ? [{ id: mentionCandidate.id, name: mentionCandidate.name }] : []);
+      setMentions(mentionCandidate ? [{ id: mentionCandidate.id, name: mentionCandidate.mentionName ?? mentionCandidate.name }] : []);
     }
   }
   const untouchedMention = appliedMention !== null && content === appliedMention;
@@ -563,6 +570,7 @@ export function CommentForm({
           </Button>
         </div>
       )}
+      {isAdmin && !orphan && (hasCommentAudience || mentionIds.length > 0) ? <NotifyStudentsOption choice={push} disabled={pending} /> : null}
       {/* 글자 수 줄은 한도에 가까워졌을 때만 보인다. 첫 안내가 읽히도록 자리는 늘 두고, 평소에는 간격을 만들지 않게 감춘다. */}
       <p
         id={lengthId}

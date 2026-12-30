@@ -22,6 +22,7 @@ export function rememberVerifiedSessionProfile(profile: ActiveProfile): void {
     id: profile.id,
     email: profile.email,
     displayName: profile.displayName,
+    nickname: profile.nickname,
     role: profile.role,
   };
 }

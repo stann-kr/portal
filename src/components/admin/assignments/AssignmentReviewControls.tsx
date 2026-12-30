@@ -7,6 +7,7 @@
  */
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { ArrowRight, Check } from "lucide-react";
@@ -43,17 +44,19 @@ export function AssignmentReviewStatusRow({
   const router = useProgressRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const push = useNotifyStudents();
   const status = getSubmissionReviewStatus({ feedbackCount, reviewedAt });
 
   const change = (reviewed: boolean) => {
     setError(null);
     startTransition(async () => {
       try {
-        const result = await setAssignmentReviewed(assignmentId, reviewed, submissionBasis);
+        const result = await setAssignmentReviewed(assignmentId, reviewed, submissionBasis, reviewed ? push.mode : undefined);
         if (!result.success) {
           setError(result.error);
           return;
         }
+        push.reset();
         router.refresh();
       } catch {
         setError(reviewed ? "확인함으로 표시하지 못했습니다. 다시 시도해 주세요." : "확인을 취소하지 못했습니다. 다시 시도해 주세요.");
@@ -91,6 +94,7 @@ export function AssignmentReviewStatusRow({
               <StatusDot className="bg-item-note" />
               피드백 대기
             </span>
+            <NotifyStudentsOption choice={push} disabled={isPending} />
             <Button
               type="button"
               variant="outline"

@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { act, createRef } from "react";
 import { defaultCommunityBoardType } from "@/components/community/default-board";
 import {
-  browser, VideoPlayer, type PlaybackController, PostDetailClient, PushNoticeCards, playerStore,
+  AppSidebar, browser, VideoPlayer, type PlaybackController, PostDetailClient, PushNoticeCards, playerStore,
   PersistentPlayerHost, MixsetFeedbackCard, CommentForm, AssignmentDetailClient, CommunityClient,
-  routerRefreshes, postReadCalls, remindCalls, noticeReadCalls, settle, render, button, press, fill,
+  routerRefreshes, postReadCalls, postViewCalls, remindCalls, noticeReadCalls, settle, render, button, press, fill,
   inputValue, bindPortalMocks, portalMocks,
 } from "./portal-interaction-fixture";
 
@@ -216,6 +216,65 @@ test("준비 전에 멈춘 플레이어는 준비가 끝나도 예약된 재생�
   assert.equal(plays, 0, "멈춘 뒤에는 widget READY가 와도 재생하지 않는다");
 });
 
+test("접힌 레일과 휴대폰 메뉴는 99건 넘는 새 소식과 창 복귀 후 0건을 함께 반영한다", async (context) => {
+  const { CommunityUnreadProvider } = await import("@/components/community/CommunityUnread");
+  const initial = Array.from({ length: 101 }, (_, i) => ({
+    postId: String(i), boardType: "GENERAL" as const, category: "general", newPost: 1, newComments: 0,
+  }));
+  const previousUrl = browser.location.href;
+  context.after(() => browser.history.replaceState({}, "", previousUrl));
+  browser.history.replaceState({}, "", "/dashboard/student");
+  const get = context.mock.method(globalThis, "fetch", async () => Response.json([]));
+  await render(context, <CommunityUnreadProvider initial={initial}>
+    <AppSidebar role="student" displayName="학생" ownerId="badge" initialNavRail canDeleteAccount={false} pendingPage={null}>
+      <h1>홈</h1>
+    </AppSidebar>
+  </CommunityUnreadProvider>);
+  const badge = () => browser.document.querySelector('a[href="/community"] [aria-label="새 글·댓글 101건"]');
+  assert.equal(badge()?.textContent, "99+");
+  assert.ok(browser.document.querySelector('[aria-label="메뉴 열기, 새 커뮤니티 소식 있음"]'));
+  await act(async () => {
+    browser.dispatchEvent(new browser.Event("focus"));
+    browser.document.dispatchEvent(new browser.Event("visibilitychange"));
+  });
+  await settle();
+  assert.equal(get.mock.callCount(), 1);
+  assert.equal(badge(), null);
+  assert.ok(browser.document.querySelector('[aria-label="메뉴 열기"]'));
+});
+
+test("커뮤니티는 숨은 작업 탭을 읽지 않고 나란히 보이는 칸의 새 댓글까지 기록해 목록을 갱신한다", async (context) => {
+  const { TabLocationContext } = await import("@/components/app-shell/tabs/tab-location");
+  const { CommunityUnreadProvider, UnreadLabel } = await import("@/components/community/CommunityUnread");
+  const post = mixsetPost("split", { mediaUrl: null, mediaObjectId: null }, "GENERAL");
+  const initial = [{ postId: post.id, boardType: post.boardType, category: post.category, newPost: 0, newComments: 1 }];
+  const calls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    return Response.json([]);
+  });
+  postViewCalls.length = 0;
+  const pane = (visible: boolean, readAt: number) => (
+    <CommunityUnreadProvider initial={initial}>
+      <UnreadLabel postId={post.id} />
+      <TabLocationContext.Provider value={{ tabId: "work-1", href: "/community/split", active: false, visible, isCurrent: () => false, rename: () => {} }}>
+        <PostDetailClient postId={post.id} post={post} initialCommentList={[mixsetComment(String(readAt), post.id, "댓글", null)]}
+          commentsReadAt={readAt} currentUserId="student-1" isAdmin={false} returnTo="/community" />
+      </TabLocationContext.Provider>
+    </CommunityUnreadProvider>
+  );
+  const root = await render(context, pane(false, 1));
+  assert.deepEqual(postViewCalls, []);
+  assert.match(browser.document.body.textContent ?? "", /새 댓글 1/u);
+  await act(async () => root.render(pane(true, 2)));
+  await settle();
+  assert.doesNotMatch(browser.document.body.textContent ?? "", /새 댓글 1/u);
+  await act(async () => root.render(pane(true, 3)));
+  await settle();
+  assert.deepEqual(postViewCalls, [2, 3]);
+  assert.deepEqual(calls, ["/api/community/unread", "/api/community/unread"]);
+});
+
 test("post readers: a student opening someone else's post records a read, the admin sees who read it", async (context) => {
   postReadCalls.length = 0;
   const post = {
@@ -227,6 +286,7 @@ test("post readers: a student opening someone else's post records a read, the ad
   const root = await render(context, <PostDetailClient postId={post.id} post={post} initialCommentList={[]} currentUserId="student-1" isAdmin={false} returnTo="/community" />);
   await settle();
   assert.deepEqual(postReadCalls, ["read-post"]);
+  assert.doesNotMatch(browser.document.body.textContent, /학생에게 알림 보내기/u);
   assert.equal(browser.document.querySelector('[aria-controls="post-readers"]'), null, "학생에게는 읽음 표시가 없다");
 
   await act(async () => root.render(<div />));
@@ -244,6 +304,7 @@ test("post readers: a student opening someone else's post records a read, the ad
   await act(async () => root.render(<PostDetailClient postId={post.id} post={post} initialCommentList={[]} currentUserId="admin-1" isAdmin readSummary={summary} returnTo="/community" />));
   await settle();
   assert.deepEqual(postReadCalls, ["read-post"], "관리자가 연 것은 남기지 않는다");
+  assert.match(browser.document.body.textContent, /학생에게 알림 보내기/u);
   const toggle = browser.document.querySelector('[aria-controls="post-readers"]') as InstanceType<typeof browser.HTMLButtonElement> | null;
   assert.ok(toggle);
   assert.equal(toggle.textContent?.replace(/\s+/gu, " ").trim(), "읽음 1/2");

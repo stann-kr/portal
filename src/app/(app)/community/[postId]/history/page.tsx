@@ -1,3 +1,4 @@
+import { mentionIdsInHtml } from "@/lib/mentions";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound } from "next/navigation";
 import { redirectPage } from "@/components/student-view/redirect-page";
@@ -55,6 +56,7 @@ export default async function PostHistoryPage({
   const returnTo = safeReturnPath(query.returnTo, "/community");
   const postHref = `/community/${postId}?returnTo=${encodeURIComponent(returnTo)}`;
   const canRestore = !post.deletedAt;
+  const currentMentions = new Set(mentionIdsInHtml(post.contentHtml));
   const now = getRequestNow();
 
   const body = (
@@ -86,6 +88,7 @@ export default async function PostHistoryPage({
               }
               action={canRestore ? (
                 <RestorePostRevisionButton
+                  canNotify={session.user.role === "admin" && mentionIdsInHtml(revision.contentHtml).some((id) => id !== session.user.id && !currentMentions.has(id))}
                   postId={post.id}
                   baseRevision={post.version}
                   revisionNumber={revision.revisionNumber}

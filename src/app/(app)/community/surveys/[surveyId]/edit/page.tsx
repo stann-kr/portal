@@ -1,6 +1,6 @@
 /**
  * @file src/app/(app)/community/surveys/[surveyId]/edit/page.tsx
- * @description 관리자 설문 고치기. 응답이 있으면 질문 구조는 잠기고 제목·설명·마감만 고친다.
+ * @description 관리자 설문 고치기. 응답이 있으면 질문 구조는 잠기고 이름 표시 설정은 계속 고칠 수 있다.
  */
 export const dynamic = "force-dynamic";
 
@@ -32,6 +32,7 @@ export default async function EditSurveyPage({ params }: { params: Promise<{ sur
           id: survey.id,
           version: survey.version,
           title: survey.title,
+          showNames: survey.showNames,
           description: survey.description,
           closesAt: survey.closesAt ? toKstDateTimeInputValue(survey.closesAt) : "",
           questions: survey.questions,

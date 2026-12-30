@@ -58,6 +58,7 @@ import {
 import { ensureRecurringAssignmentTasks } from "@/lib/assignment-task-generation";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { deleteSubmittedAssignmentDraft, loadTaskDraftTimes } from "@/lib/assignment-draft-store";
 import { freeSubmissionDraftKey } from "@/lib/assignment-drafts";
 import {
@@ -542,7 +543,9 @@ export async function createAssignmentTask(
   if (!also.ok) return { error: also.error };
   const db = readDb(createDbContext());
   // 학생마다 id는 같은 작성 정보(operationId)와 학생 id로 정해진다. 재전송은 학생별로 멱등이다.
-  return createForEachStudent([studentId, ...also.ids], (targetId) => createTaskForStudent(db, session, targetId, operationId, content.value, due.value), "과제");
+  const silent = isSilentPush(session, formData.get("pushMode"));
+  return createForEachStudent([studentId, ...also.ids], (targetId) =>
+    createTaskForStudent(db, session, targetId, operationId, content.value, due.value, silent), "과제");
 }
 
 async function createTaskForStudent(
@@ -552,6 +555,7 @@ async function createTaskForStudent(
   operationId: string,
   content: TaskContent,
   dueAt: Date | null,
+  silent: boolean,
 ): Promise<AssignmentTaskActionState> {
   const id = deriveCreationResourceId(operationId, JSON.stringify(["assignment-task", session.user.id, studentId]));
   try {
@@ -573,7 +577,7 @@ async function createTaskForStudent(
       if (!same) {
         return { error: "이 과제는 수정 전 내용으로 이미 저장되었습니다. 목록을 확인한 뒤 새 과제로 다시 내 주세요." };
       }
-    } else {
+    } else if (!silent) {
       await notifyPush(
         { kind: "profiles", profileIds: [studentId] },
         pushMessages.assignmentAssigned({
@@ -631,6 +635,16 @@ export async function updateAssignmentTask(
       return { error: "다른 곳에서 이 과제를 먼저 고쳤습니다. 새로고침한 뒤 다시 고쳐 주세요." };
     }
     return { error: "학생이 이미 제출한 과제는 제출 형식을 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다." };
+  }
+  // 기존 수정 화면은 알리지 않았다. 새 화면에서 보내기를 고른 경우에만 알린다.
+  if (formData.get("pushMode") === "send") {
+    await notifyPush(
+      { kind: "profiles", profileIds: [studentId] },
+      pushMessages.assignmentAssigned({
+        taskId, title: content.value.title, dueAt: due.value,
+        analysis: content.value.submissionFormat === "ANALYSIS", changed: true,
+      }),
+    );
   }
   revalidateAssignmentViews(studentId);
   return { success: true, id: taskId };

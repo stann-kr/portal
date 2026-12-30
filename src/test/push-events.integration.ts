@@ -368,3 +368,39 @@ test("커뮤니티: 새 글은 글쓴이를 뺀 모든 계정에, 댓글은 글�
     ["새 댓글", { kind: "profiles", profileIds: ["admin-1"] }],
   ], "다른 묶음의 댓글을 가리켜도 그 작성자는 일반 '새 댓글'만 받는다");
 });
+
+test("관리자 저장의 무음은 과제·제출 확인·피드백·레슨·답변을 저장하고 푸시만 생략한다", { concurrency: false }, async (context) => {
+  const db = await setup(context);
+  activeSession = createSession("admin-1", "admin");
+  const fields = { title: "연습", submissionFormat: "TEXT", pushMode: "silent" };
+  const task = await taskActions.createAssignmentTask("student-1", {}, form({ ...fields, [CREATION_OPERATION_FIELD]: crypto.randomUUID() }));
+  assert.ok(task.id);
+  const edit = (version: string, mode?: string) => taskActions.updateAssignmentTask("student-1", task.id!, {}, form({
+    title: `연습 ${version}`, submissionFormat: "TEXT", version, ...(mode ? { pushMode: mode } : {}),
+  }));
+  assert.ok((await edit("1", "silent")).success);
+  assert.ok((await edit("2")).success, "이전 수정 화면은 계속 알리지 않는다");
+  await db.insert(assignments).values({ id: "sub", studentId: "student-1", taskId: task.id, textHtml: "<p>제출</p>" });
+  assert.ok((await reviewActions.setAssignmentReviewed("sub", true, undefined, "silent")).success);
+  assert.ok((await feedbackActions.createFeedback("sub", {}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), content: "좋습니다", pushMode: "silent",
+  }))).success);
+  const lesson = await lessonActions.createLesson("student-1", {}, form({ scheduledAt: "2026-11-10T14:00", pushMode: "silent" }));
+  assert.ok(lesson.lesson);
+  assert.ok((await lessonActions.rescheduleLesson(lesson.lesson.id, "student-1", {}, form({ scheduledAt: "2026-11-11T15:00", pushMode: "silent" }))).success);
+  assert.equal(sent.length, 0);
+
+  assert.ok((await edit("3", "send")).success);
+  assert.equal(sent[0]?.message.title, "과제 변경");
+  activeSession = createSession("student-1", "student");
+  const question = await qnaActions.createQnaThread({}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), title: "연습 질문", contentHtml: "<p>질문</p>",
+  }));
+  assert.ok(question.thread);
+  activeSession = createSession("admin-1", "admin");
+  sent = [];
+  assert.ok((await qnaActions.createQnaReply(question.thread.id, {}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), contentHtml: "<p>답변</p>", pushMode: "silent",
+  }))).success);
+  assert.equal(sent.length, 0);
+});

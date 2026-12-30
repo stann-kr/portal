@@ -21,6 +21,8 @@ export type ThreadComment = {
   id: string;
   authorId: string;
   contentHtml: string;
+  editHtml?: string;
+  replyName?: string | null;
   createdAt: Date | null;
   /** 작성자가 고친 시각. 있으면 "수정됨"을 보인다. */
   updatedAt?: Date | null;
@@ -55,6 +57,7 @@ export function CommentThreads({
   postId,
   actorId,
   comments,
+  hasCommentAudience,
   isAdmin,
   trashed,
   canComment,
@@ -67,6 +70,7 @@ export function CommentThreads({
   postId: string;
   actorId: string | null;
   comments: ThreadComment[];
+  hasCommentAudience?: boolean;
   isAdmin: boolean;
   /** 휴지통에 있는 게시물: 댓글은 읽기만 한다. */
   trashed: boolean;
@@ -182,9 +186,10 @@ export function CommentThreads({
   const editForm = (comment: ThreadComment, label: string) => actorId !== null ? (
     <StudentViewLock key={comment.id}>
       <CommentEditForm
+        isAdmin={isAdmin}
         actorId={actorId}
         postId={postId}
-        comment={comment}
+        comment={{ id: comment.id, contentHtml: comment.editHtml ?? comment.contentHtml }}
         label={label}
         onCancel={closeEdit}
         onChanged={onSaved}
@@ -306,7 +311,7 @@ export function CommentThreads({
                 ) : (
                   <>
                     <RichTextContent html={reply.contentHtml} viewerId={actorId} className="min-w-0 text-md leading-6 md:text-body" />
-                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, { id: reply.authorId, name }, rootName, name, "답글") : null}
+                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, { id: reply.authorId, name: reply.replyName ?? name }, rootName, name, "답글") : null}
                   </>
                 )}
               </div>
@@ -328,7 +333,9 @@ export function CommentThreads({
       <StudentViewLock key={`${actorId}:${postId}:${rootId}`}>
         <CommentForm
           postId={postId}
+          isAdmin={isAdmin}
           actorId={actorId}
+          hasCommentAudience={hasCommentAudience}
           parentId={rootId}
           replyToId={replyTarget.sourceId !== rootId ? replyTarget.sourceId : undefined}
           replyLabel={replyTarget.label}

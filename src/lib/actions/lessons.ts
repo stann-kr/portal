@@ -37,6 +37,7 @@ import { queryConnectedLessonsForStudent, querySubscribedLessonsForStudent, type
 import { fetchExternalItemsForUser } from "@/lib/external-items";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 
 // ───────────────────────────────────────────────
 // 조회
@@ -117,7 +118,7 @@ export async function createLesson(
   if (formData.get(LESSON_WITH_GROUP_FIELD) === "1") {
     const groupId = await readStudentLessonGroupId(createDbContext(), studentId);
     if (!groupId) return { error: GROUP_CHANGED_ERROR };
-    const created = await insertGroupLessons(session.user.id, groupId, parsed.value, studentId);
+    const created = await insertGroupLessons(session.user.id, groupId, parsed.value, isSilentPush(session, formData.get("pushMode")), studentId);
     if ("error" in created) return { error: created.error };
     const own = created.lessons.find((lesson) => lesson.studentId === studentId);
     if (!own) return { error: GROUP_CHANGED_ERROR };
@@ -131,11 +132,13 @@ export async function createLesson(
     studentId,
     scheduledAt: parsed.value,
   });
-  await notifyPush(
-    { kind: "profiles", profileIds: [studentId] },
-    pushMessages.lessonScheduled({ lessonId: id, scheduledAt: parsed.value, changed: false }),
-    { excludeProfileId: session.user.id },
-  );
+  if (!isSilentPush(session, formData.get("pushMode"))) {
+    await notifyPush(
+      { kind: "profiles", profileIds: [studentId] },
+      pushMessages.lessonScheduled({ lessonId: id, scheduledAt: parsed.value, changed: false }),
+      { excludeProfileId: session.user.id },
+    );
+  }
 
   // 연결된 원격 캘린더에 best-effort로 보낸다(실패해도 레슨 생성은 성공).
   await schedulePushStudentCalendarChanges(studentId);
@@ -161,7 +164,7 @@ export async function createGroupLesson(
   const parsed = parseLessonScheduleInput(formData);
   if (!parsed.ok) return { error: parsed.error };
   const created = typeof groupId === "string" && groupId
-    ? await insertGroupLessons(session.user.id, groupId, parsed.value)
+    ? await insertGroupLessons(session.user.id, groupId, parsed.value, isSilentPush(session, formData.get("pushMode")))
     : { error: GROUP_NOT_FOUND_ERROR };
   if ("error" in created) return { error: created.error };
   return { success: true, lessons: created.lessons };
@@ -175,6 +178,7 @@ async function insertGroupLessons(
   actorId: string | undefined,
   groupId: string,
   scheduledAtValue: Date,
+  silent: boolean,
   /** 한 학생 화면에서 "그룹 전체"로 만들 때의 그 학생. 그 사이 그룹에서 빠졌으면 나머지 멤버의 레슨도 만들지 않는다. */
   requiredStudentId?: string,
 ): Promise<{ lessons: (ScheduledLesson & { studentId: string })[] } | { error: string }> {
@@ -205,11 +209,13 @@ async function insertGroupLessons(
     throw error;
   }
   for (const lesson of created) {
-    await notifyPush(
-      { kind: "profiles", profileIds: [lesson.studentId] },
-      pushMessages.lessonScheduled({ lessonId: lesson.id, scheduledAt: scheduledAtValue, changed: false }),
-      { excludeProfileId: actorId },
-    );
+    if (!silent) {
+      await notifyPush(
+        { kind: "profiles", profileIds: [lesson.studentId] },
+        pushMessages.lessonScheduled({ lessonId: lesson.id, scheduledAt: scheduledAtValue, changed: false }),
+        { excludeProfileId: actorId },
+      );
+    }
     await schedulePushStudentCalendarChanges(lesson.studentId);
     revalidateLessonPaths(lesson.studentId);
   }
@@ -239,6 +245,7 @@ async function writeLessonSchedule(
   const parsed = parseLessonScheduleInput(formData);
   if (!parsed.ok) return { error: parsed.error };
 
+  const silent = isSilentPush(actor, formData.get("pushMode"));
   const movedByAdmin = actor.user.role === "admin";
   // 관리자가 그룹레슨을 옮기면 멤버 모두의 같은 시각 레슨을 함께, 학생은 본인 레슨만 옮긴다(2026-11-15 사용자 결정).
   const group = movedByAdmin ? await readGroupLessonTargets(createDbContext(), studentId, lessonId) : null;
@@ -260,11 +267,13 @@ async function writeLessonSchedule(
       throw error;
     }
     for (const target of group.targets) {
-      await notifyPush(
-        { kind: "profiles", profileIds: [target.studentId] },
-        pushMessages.lessonScheduled({ lessonId: target.lessonId, scheduledAt: parsed.value, changed: true }),
-        { excludeProfileId: actor.user.id },
-      );
+      if (!silent) {
+        await notifyPush(
+          { kind: "profiles", profileIds: [target.studentId] },
+          pushMessages.lessonScheduled({ lessonId: target.lessonId, scheduledAt: parsed.value, changed: true }),
+          { excludeProfileId: actor.user.id },
+        );
+      }
       await schedulePushStudentCalendarChanges(target.studentId);
       revalidateLessonPaths(target.studentId);
     }
@@ -279,18 +288,20 @@ async function writeLessonSchedule(
     .returning({ id: lessons.id });
   if (updated.length === 0) return { error: "레슨을 찾을 수 없습니다. 목록을 새로고침해 주세요." };
   // 관리자가 옮기면 학생에게, 학생이 옮기면 관리자에게 알린다.
-  await notifyPush(
-    movedByAdmin ? { kind: "profiles", profileIds: [studentId] } : { kind: "role", role: "admin" },
-    pushMessages.lessonScheduled({
-      lessonId,
-      scheduledAt: parsed.value,
-      changed: true,
-      toAdmin: !movedByAdmin,
-      studentId,
-      studentName: actor.user.name ?? null,
-    }),
-    { excludeProfileId: actor.user.id },
-  );
+  if (!silent) {
+    await notifyPush(
+      movedByAdmin ? { kind: "profiles", profileIds: [studentId] } : { kind: "role", role: "admin" },
+      pushMessages.lessonScheduled({
+        lessonId,
+        scheduledAt: parsed.value,
+        changed: true,
+        toAdmin: !movedByAdmin,
+        studentId,
+        studentName: actor.user.name ?? null,
+      }),
+      { excludeProfileId: actor.user.id },
+    );
+  }
 
   await schedulePushStudentCalendarChanges(studentId);
   revalidateLessonPaths(studentId);

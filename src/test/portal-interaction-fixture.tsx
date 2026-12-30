@@ -173,7 +173,9 @@ mock.module("@/lib/actions/noteViews", { namedExports: {
   getNoteViews: async () => ({}),
 } });
 export const postReadCalls: string[] = [];
+export const postViewCalls: number[] = [];
 mock.module("@/lib/actions/postReads", { namedExports: {
+  recordCommunityPostView: async (_postId: string, readAt: number) => { postViewCalls.push(readAt); return readAt; },
   recordPostRead: async (postId: string) => { postReadCalls.push(postId); },
   getPostReadSummary: async () => null,
   remindPostUnread: async (postId: string) => {

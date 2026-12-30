@@ -1,6 +1,6 @@
 /**
  * 커뮤니티 게시물 읽음 기록(0034 `post_reads`). 학생이 게시물을 처음 연 때를 한 번 남기고,
- * 관리자만 누가 언제 읽었는지 본다(2026-11-23 사용자 결정). 글쓴이·관리자가 연 것은 남기지 않는다.
+ * 관리자만 누가 언제 읽었는지 본다. 개인별 새 소식(0051)은 글쓴이·관리자도 별도로 기록한다.
  */
 "use server";
 
@@ -32,6 +32,33 @@ export async function recordPostRead(postId: string): Promise<void> {
     SELECT id, ${studentId}, ${now} FROM posts
     WHERE id = ${postId} AND deleted_at IS NULL AND author_id <> ${studentId}
   `);
+}
+
+/**
+ * 마지막으로 받은 댓글 목록의 경계 초를 남긴다. 같은 초의 댓글은 기본적으로 다시 센다.
+ * 그 초가 끝났고 남이 쓴 댓글을 모두 화면에 받았을 때만 다음 초부터 센다.
+ */
+export async function recordCommunityPostView(postId: string, readAt: number, boundaryIds: string[]) {
+  if (await isReadOnlyRequest()) return;
+  const { user } = await requireAuth();
+  if (!user.id || typeof postId !== "string" || !postId || !Number.isSafeInteger(readAt) ||
+    readAt <= 0 || readAt > Math.floor(Date.now() / 1000) || !Array.isArray(boundaryIds)) return;
+  // 경계 초의 댓글을 실제로 화면에 보낸 드문 경우만 그 초가 끝나기를 기다려 한 번에 기록한다.
+  const remaining = (readAt + 1) * 1000 - Date.now();
+  if (boundaryIds.length && remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+  const rows = await createDb().all<{ last_viewed_at: number }>(sql`
+    INSERT INTO community_post_views (post_id, profile_id, last_viewed_at)
+    SELECT p.id, ${user.id}, ${readAt} + CASE
+      WHEN ${boundaryIds.length} > 0 AND unixepoch() > ${readAt} AND NOT EXISTS (
+        SELECT 1 FROM comments AS c WHERE c.post_id = p.id AND c.created_at = ${readAt}
+          AND c.author_id <> ${user.id} AND c.id NOT IN (SELECT value FROM json_each(${JSON.stringify(boundaryIds)}))
+      ) THEN 1 ELSE 0 END
+    FROM posts AS p WHERE p.id = ${postId} AND p.deleted_at IS NULL
+    ON CONFLICT(post_id, profile_id) DO UPDATE SET
+      last_viewed_at = max(community_post_views.last_viewed_at, excluded.last_viewed_at)
+    RETURNING last_viewed_at
+  `);
+  return rows[0]?.last_viewed_at;
 }
 
 export type PostReader = { id: string; name: string; firstReadAt: Date };

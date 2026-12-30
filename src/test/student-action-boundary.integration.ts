@@ -3,6 +3,7 @@ import { FEEDBACK_CONTENT_MAX_LENGTH } from "@/lib/feedback-content";
 import { after, before, mock, test, type TestContext } from "node:test";
 import { count, eq, inArray } from "drizzle-orm";
 import { drizzle, type AnyD1Database } from "drizzle-orm/d1";
+import { queryCommunityUnread } from "@/lib/community-unread";
 import * as portalSchema from "@/db/schema";
 import * as bcrypt from "bcryptjs";
 import { credentialFingerprint } from "@/lib/credential-fingerprint";
@@ -619,6 +620,66 @@ test("커뮤니티 목록은 keyset으로 겹침 없이 이어 읽고 미리보�
   assert.deepEqual(feedback.posts.map((post) => post.id), ["mix-old-pinned", "mix-new"], "고정 게시물이 먼저 온다");
   await assert.rejects(postActions.getCommunityPostPage({ boardType: "GENERAL", category: "general", cursor: "invalid!" }), /Invalid community cursor/u);
   assert.deepEqual(await postActions.getCommunityPostPage({ boardType: "GENERAL", category: "" }), { posts: [], nextCursor: null });
+});
+
+test("커뮤니티 새 글과 참여한 대화의 새 댓글은 사람별·게시물별로 세고 받은 댓글까지만 지운다", { concurrency: false }, async (context) => {
+  const me = "student-1";
+  const other = "student-2";
+  const admin = "admin-1";
+  const db = await setupDatabase(context, createSession(me, "student"));
+  await seedProfile(db, me);
+  await seedProfile(db, other);
+  await seedProfile(db, admin, "admin");
+  const now = Math.floor(Date.now() / 1000);
+  const ago = (seconds: number) => new Date((now - seconds) * 1000);
+  await db.update(profiles).set({ createdAt: ago(86400) }).where(eq(profiles.id, me));
+  await db.update(profiles).set({ createdAt: ago(100 * 86400) }).where(eq(profiles.id, admin));
+  const post = (id: string, authorId = other) => ({ id, authorId, category: "general", title: id, contentHtml: id, createdAt: ago(100) });
+  await db.insert(posts).values([
+    { ...post("news", admin), boardType: "ANNOUNCEMENT" }, post("mine", me),
+    { ...post("thread"), boardType: "FEEDBACK" }, post("strangers"), post("both"),
+    post("seen"), post("self", me), post("trash", me),
+    { ...post("before"), createdAt: ago(2 * 86400) }, { ...post("old"), createdAt: ago(91 * 86400) },
+  ]);
+  const comment = (id: string, postId: string, authorId = other, seconds = 10) =>
+    ({ id, postId, authorId, contentHtml: id, createdAt: ago(seconds) });
+  await db.insert(comments).values([
+    comment("a", "mine"), comment("b", "mine", admin), comment("self", "self", me),
+    comment("root", "thread", me, 50), { ...comment("reply", "thread", admin), parentId: "root" },
+    comment("stranger", "strangers", admin), comment("old", "seen", admin, 40), comment("joined", "seen", me, 60),
+    comment("trashed", "trash"), comment("join", "both", me, 50), comment("new", "both", admin),
+  ]);
+  await db.update(posts).set({ deletedAt: ago(1), deletedById: me, version: 2 }).where(eq(posts.id, "trash"));
+  await db.insert(portalSchema.communityPostViews).values(["thread", "strangers", "seen"].map((postId) =>
+    ({ postId, profileId: me, lastViewedAt: ago(20) })));
+  const unread = () => queryCommunityUnread(db, me);
+  assert.deepEqual((await unread()).map(({ postId, newPost, newComments }) => [postId, newPost, newComments]).sort(), [
+    ["both", 1, 1], ["mine", 0, 2], ["news", 1, 0], ["thread", 0, 1],
+  ]);
+  const route = await import("@/app/api/community/unread/route");
+  const response = await route.GET();
+  assert.match(response.headers.get("Cache-Control") ?? "", /no-store/);
+  assert.deepEqual(await response.json(), await unread());
+  const adminBefore = await queryCommunityUnread(db, admin);
+  assert.ok(adminBefore.some((row) => row.postId === "before"));
+  assert.ok(!adminBefore.some((row) => row.postId === "old"));
+  for (const id of ["both", "mine", "news", "thread", "trash", "missing"]) {
+    await postReadActions.recordCommunityPostView(id, now - 5, []);
+  }
+  await postReadActions.recordCommunityPostView("mine", now - 50, []);
+  assert.deepEqual(await unread(), []);
+  assert.deepEqual(await queryCommunityUnread(db, admin), adminBefore);
+  assert.equal((await db.select().from(portalSchema.communityPostViews)).length, 6);
+  assert.deepEqual(await db.select().from(portalSchema.postReads), []);
+  await db.insert(comments).values(comment("late", "mine", admin, 5));
+  assert.equal((await unread())[0]?.newComments, 1, "같은 초에 목록을 받은 뒤 달린 댓글");
+  await postReadActions.recordCommunityPostView("mine", now - 5, ["a"]);
+  assert.equal((await unread())[0]?.newComments, 1, "화면에 없던 같은 초의 댓글은 지우지 않는다");
+  await postReadActions.recordCommunityPostView("mine", now - 5, ["late"]);
+  assert.deepEqual(await unread(), []);
+  activeSession = createSession(admin, "admin");
+  await postReadActions.recordCommunityPostView("before", now, []);
+  assert.ok(!(await queryCommunityUnread(db, admin)).some((row) => row.postId === "before"));
 });
 
 test("게시물 읽음은 학생이 남의 글을 처음 연 때만 남고, 읽은 학생과 수는 관리자에게만 보인다", { concurrency: false }, async (context) => {
@@ -2129,13 +2190,14 @@ test("session gate는 같은 호출의 JWT 갱신이 확인한 profile을 다시
   context.after(() => { authRefresh = null; });
   const guard = await import("@/lib/auth-guard");
   const { rememberVerifiedSessionProfile } = await import("@/lib/verified-session-profile");
-  const verified = { id: "student-1", email: "current@example.com", displayName: "현재 이름", role: "student" as const };
+  const verified = { id: "student-1", email: "current@example.com", displayName: "현재 이름", nickname: "Orbit", role: "student" as const };
 
   // DB에 profile이 없으므로, 통과한다면 갱신이 넘긴 profile을 쓴 것이다(다시 읽지 않았다).
   authRefresh = () => rememberVerifiedSessionProfile(verified);
   // session(token)의 role·이름이 오래돼도 확인한 profile이 권한 원본이다.
   activeSession = { ...createSession("student-1", "admin"), user: { ...createSession("student-1", "admin").user, name: "옛 이름" } };
   const session = await guard.requireAuth();
+  assert.equal(session.user.nickname, "Orbit");
   assert.deepEqual(
     { id: session.user.id, role: session.user.role, name: session.user.name, email: session.user.email },
     { id: "student-1", role: "student", name: "현재 이름", email: "current@example.com" },

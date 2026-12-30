@@ -3,6 +3,7 @@
  * @description 커뮤니티 목록의 게시물 한 줄(캔버스 Community·MobileCommunity 보드).
  * 제목, 본문 첫 줄 미리보기, 작성자·날짜·댓글 수. 줄 전체가 상세로 가는 링크다.
  */
+import { UnreadLabel } from "./CommunityUnread";
 import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
 import { LayoutLink } from "@/components/ui/layout-link";
@@ -120,7 +121,7 @@ export function CommunityPostRow({ post, returnTo }: { post: CommunityPostSummar
         href={`/community/${post.id}?returnTo=${encodeURIComponent(returnTo)}`}
         className={POST_ROW}
       >
-        <span className="line-clamp-2 break-words text-md font-medium">{post.title}</span>
+        <span className="line-clamp-2 break-words text-md font-medium"><UnreadLabel postId={post.id} />{post.title}</span>
         {preview ? <span className="truncate text-ui text-secondary-foreground">{preview}</span> : null}
         <span className="text-xs text-muted-foreground">{meta}</span>
       </Link>

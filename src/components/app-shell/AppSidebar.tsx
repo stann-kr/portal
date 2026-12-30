@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityUnreadCount } from "@/components/community/CommunityUnread";
 import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
 import { PortalWordmark } from "@/components/brand/PortalWordmark";
@@ -184,6 +185,8 @@ function SidebarNav({
   const location = useLayoutLocation(role);
   const activeId = resolveActiveNavItem(role, location);
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
+  const unreadCount = useCommunityUnreadCount();
+  const communityBadge = formatWorkBadge(unreadCount);
   const isRail = variant === "desktop" && collapsed;
   const navRef = useRef<HTMLElement>(null);
   // 서랍을 연 사람은 곧 메뉴를 고른다. 터치에는 머무는 동작이 없어 열릴 때 한꺼번에 미리 받는다.
@@ -219,7 +222,9 @@ function SidebarNav({
             </span>
           );
         }
-        const tooltipLabel = itemId === WORK_BADGE_NAV_ID && workBadge ? `${label} · ${workBadge.text}` : label;
+        const badge = itemId === WORK_BADGE_NAV_ID ? workBadge : itemId === "community" && communityBadge
+          ? { text: communityBadge.text, label: `새 글·댓글 ${unreadCount}건` } : null;
+        const tooltipLabel = badge ? `${label} · ${badge.text}` : label;
         // 레일에는 자리가 없고, 지금 보는 메뉴를 그 옆에 또 열 일은 없다.
         // 스위치에 따라 작업으로 열 수 없는 메뉴에도 두지 않는다.
         const opensInWork = workTabsEnabled && !isRail && (!workFlags || workResource(href, workFlags) !== null);
@@ -249,10 +254,10 @@ function SidebarNav({
             >
               <NavIcon Icon={Icon} className={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} />
               <span className={isRail ? "sr-only" : "flex-1 truncate"}>{label}</span>
-              {itemId === WORK_BADGE_NAV_ID && workBadge ? (
+              {badge ? (
                 <span
                   role="img"
-                  aria-label={workBadge.label}
+                  aria-label={badge.label}
                   className={cn(
                     "inline-flex shrink-0 items-center justify-center rounded-full bg-foreground font-mono font-normal text-background",
                     isRail
@@ -262,7 +267,7 @@ function SidebarNav({
                     variant === "desktop" && active && opensInWork && "mr-11 fine-hover:mr-8",
                   )}
                 >
-                  {workBadge.text}
+                  {badge.text}
                 </span>
               ) : null}
             </Link>
@@ -649,6 +654,7 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
   create?: ReactNode;
 }) {
   // Publishing document actions only updates this subscriber, so the form cannot render itself in a loop.
+  const hasUnread = useCommunityUnreadCount() > 0;
   const registered = useSyncExternalStore(store.subscribe, store.read, emptyTopBarStore.read);
   const override = preferredOverride ?? registered;
   const location = useLayoutLocation(role);
@@ -686,7 +692,8 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
           <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />
         </LayoutLink>
       ) : (
-        <Dialog.Trigger className={TOPBAR_BUTTON} aria-label="메뉴 열기">
+        <Dialog.Trigger className={cn(TOPBAR_BUTTON, "relative")} aria-label={hasUnread ? "메뉴 열기, 새 커뮤니티 소식 있음" : "메뉴 열기"}>
+          {hasUnread ? <span aria-hidden="true" className="absolute right-2 top-2 size-1.5 rounded-full bg-foreground" /> : null}
           <Menu className="size-5" strokeWidth={1.6} aria-hidden="true" />
         </Dialog.Trigger>
       )}

@@ -3,9 +3,10 @@
 import { useRef, useState } from "react";
 import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AlertCircle, Bell, CalendarSync, Ellipsis, Eye, FileText, KeyRound, LogOut, Pin, Plus, SlidersVertical, Trash2, X } from "lucide-react";
+import { AlertCircle, Bell, CalendarSync, Ellipsis, Eye, FileText, KeyRound, LogOut, Pin, Plus, SlidersVertical, Trash2, UserRound, X } from "lucide-react";
 import { AccountDeletionControl } from "@/components/auth/AccountDeletionControl";
 import { LocalDraftManager, type AccountDialogHandle } from "@/components/auth/LocalDraftManager";
+import { useOpenNickname } from "@/components/auth/NicknameProvider";
 import { PasswordChangeControl } from "@/components/auth/PasswordChangeControl";
 import { useLogoutSubmit } from "@/components/auth/useLogoutSubmit";
 import { NotificationSettingsControl } from "@/components/push/NotificationSettingsControl";
@@ -19,7 +20,7 @@ import { ADMIN_OPERATIONS_HREF } from "./navigation";
 import { RailTooltip } from "./RailTooltip";
 import type { WorkMenuActions } from "./tabs/WorkTabBar";
 
-type MenuChoice = "studentView" | "calendar" | "drafts" | "notifications" | "password" | "delete" | "logout";
+type MenuChoice = "nickname" | "studentView" | "calendar" | "drafts" | "notifications" | "password" | "delete" | "logout";
 
 // 데스크톱 36px 행, 메뉴 서랍(좁은 화면)에서는 누르는 곳 44px.
 const ITEM_CLASS =
@@ -69,6 +70,7 @@ export function AccountMenu({
   const studentViewRef = useRef<StudentViewPickerHandle>(null);
   // 학생 시선 탭: 학생에게 보이는 항목은 그대로 두되 누를 수 없고, 로그아웃은 실제로 로그인한 관리자를 끝낸다.
   const view = useStudentView();
+  const openNickname = useOpenNickname();
   // 다른 탭의 서버 초안 저장을 잠그고 폐기 요청을 먼저 보낸 뒤(최대 3초) 로컬 초안을 지우고 로그아웃한다.
   // 기다리는 동안 한 번만 보내고(pending), 실패하면 다시 고를 수 있게 풀고 오류를 보인다.
   const logout = useLogoutSubmit(view?.adminId ?? ownerId);
@@ -101,6 +103,7 @@ export function AccountMenu({
     if (choice === "calendar") calendarRef.current?.open();
     if (choice === "drafts") draftsRef.current?.open();
     if (choice === "notifications") notificationsRef.current?.open();
+    if (choice === "nickname") openNickname?.();
     if (choice === "password") passwordRef.current?.open();
     if (choice === "delete") deleteRef.current?.open();
     if (choice === "logout") logout.start();
@@ -200,6 +203,12 @@ export function AccountMenu({
               <Bell className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               알림 설정
             </DropdownMenu.Item>
+            {!isAdmin && openNickname ? (
+              <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("nickname")}>
+                <UserRound className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
+                닉네임
+              </DropdownMenu.Item>
+            ) : null}
             <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("password")}>
               <KeyRound className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
               비밀번호 변경

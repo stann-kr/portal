@@ -212,6 +212,14 @@ test("그룹레슨: 관리자 예약·이동·삭제는 멤버 모두, 학생 �
   assert.deepEqual(confirmed?.names, ["김학생", "이학생"]);
   await lessonActions.deleteLesson(lessonA, "student-a", confirmed!);
   assert.deepEqual(await lessonTimes(), [["student-c", "2099-11-20T10:00:00.000Z"]]);
+
+  pushed.length = 0;
+  const silent = await lessonActions.createGroupLesson(groupId, {}, form({ scheduledAt: "2099-11-21T18:00", pushMode: "silent" }));
+  const first = silent.lessons?.[0];
+  assert.ok(first);
+  assert.ok((await lessonActions.rescheduleLesson(first.id, first.studentId, {}, form({ scheduledAt: "2099-11-22T18:00", pushMode: "silent" }))).success);
+  assert.equal((await lessonTimes()).filter(([, at]) => at === "2099-11-22T09:00:00.000Z").length, 2);
+  assert.equal(pushed.length, 0);
 });
 
 test("학생 한 명 화면: 레슨의 그룹 전체는 그 학생의 지금 그룹으로 만들고, 그룹 표시는 멤버 모두 같은 시각인 레슨에만 붙는다", { concurrency: false }, async (context) => {

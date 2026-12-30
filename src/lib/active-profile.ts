@@ -9,6 +9,7 @@ export type ActiveProfile = {
   id: string;
   email: string;
   displayName: string | null;
+  nickname?: string | null;
   role: UserRole;
 };
 
@@ -59,7 +60,7 @@ export function parseActiveProfile(row: unknown): ActiveProfile | null {
     return null;
   }
 
-  return { id, email, displayName, role };
+  return { id, email, displayName, role, nickname: typeof row.nickname === "string" ? row.nickname : null };
 }
 
 export function parseActiveLoginProfile(

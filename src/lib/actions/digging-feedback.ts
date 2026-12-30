@@ -22,6 +22,7 @@ import { parseDiggingDate, parseDiggingFeedbackBody } from "@/lib/digging-contra
 import { PAST_ROWS_STEP } from "@/lib/past-rows";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { getUnifiedItemSpaceLabel } from "@/lib/unified-item-normalization";
 import type { DiggingWaitingDay } from "@/lib/admin-work-inbox";
 import {
@@ -219,9 +220,10 @@ export async function getDiggingFeedbacks(studentId: string): Promise<DiggingFee
  */
 export async function saveDiggingFeedback(
   studentId: string,
-  input: { dugOn: string; body: string; expectedUpdatedAt: number | null },
+  input: { dugOn: string; body: string; expectedUpdatedAt: number | null; pushMode?: string },
 ): Promise<DiggingFeedbackResult> {
   await requireStudentTarget(studentId);
+  const session = await requireAuth();
   const dugOn = parseDiggingDate(input?.dugOn, toKstDateInputValue());
   if (!dugOn.ok) return dugOn;
   const body = parseDiggingFeedbackBody(input?.body);
@@ -237,7 +239,9 @@ export async function saveDiggingFeedback(
       .onConflictDoNothing()
       .returning({ dugOn: diggingFeedbacks.dugOn, body: diggingFeedbacks.body, createdAt: diggingFeedbacks.createdAt, updatedAt: diggingFeedbacks.updatedAt });
     if (!saved) return { ok: false, error: CONFLICT_MESSAGE };
-    await notifyPush({ kind: "profiles", profileIds: [studentId] }, pushMessages.diggingFeedbackAdded({ dugOn: dugOn.value }));
+    if (!isSilentPush(session, input.pushMode)) {
+      await notifyPush({ kind: "profiles", profileIds: [studentId] }, pushMessages.diggingFeedbackAdded({ dugOn: dugOn.value }));
+    }
   } else {
     if (typeof expected !== "number" || !Number.isFinite(expected)) return { ok: false, error: CONFLICT_MESSAGE };
     const expectedSeconds = Math.floor(expected / 1000);
