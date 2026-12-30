@@ -1,9 +1,14 @@
 /** 보기 전환 때 화면 위에 걸쳐 있던 원문 블록을 기준으로 삼는다. */
 export function readingAnchor(content: HTMLElement, top: number) {
-  const blocks = content.querySelectorAll<HTMLElement>("[data-guide-step]:not([hidden]) [data-block-id]");
+  // 단계 시작 위로 앞 장의 마지막 줄이 살짝 남아도 새 제목을 우선한다.
+  const steps = Array.from(content.querySelectorAll<HTMLElement>("[data-guide-step]:not([hidden])"));
+  const current = steps.find((item) => item.getBoundingClientRect().bottom > top + 112) ?? steps.at(-1);
+  if (!current) return null;
+  const blocks = current.querySelectorAll<HTMLElement>("[data-block-id]");
   for (const block of blocks) {
     const bounds = block.getBoundingClientRect();
     if (!bounds.height || bounds.bottom <= top || block.closest("[hidden]")) continue;
+    if (block.closest("[data-figure-index]") && block.closest("[data-guide-figures]")!.getBoundingClientRect().top < top - 20) continue;
     if (block.matches("table, ul, ol, li, tr, td, th") && block.querySelector("[data-block-id]")) continue;
     const step = Number(block.closest<HTMLElement>("[data-guide-step]")?.dataset.guideStep);
     return { id: block.dataset.blockId!, top: bounds.top, step };
