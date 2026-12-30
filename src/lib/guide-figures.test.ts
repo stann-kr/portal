@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIDE_FIGURE_SPOTS } from "./guide-figure-spots";
-import { segmentGuideHtml } from "./guide-figures";
+import { guideTableKind, segmentGuideHtml } from "./guide-figures";
 
 const spotAsset = Object.keys(GUIDE_FIGURE_SPOTS)[0]!;
 const figure = (src: string, name: string, id: string) =>
@@ -29,4 +29,10 @@ test("가이드 그림: 이름표가 없는 캡처 사진과 그림이 없는 �
   const html = '<p>글</p><img src="/api/guide-assets/x" alt="Beatport 화면"><img src="/api/guide-assets/y" alt="레이블 화면"><ol><li>목록</li></ol>';
   assert.deepEqual(segmentGuideHtml(html), [{ kind: "html", html }]);
   assert.deepEqual(segmentGuideHtml(""), []);
+});
+
+test("번호 설명과 넓은 기종 비교표만 읽기 배치를 바꾼다", () => {
+  assert.equal(guideTableKind(["번호", "이름", "기능"]), "parts");
+  assert.equal(guideTableKind(["찾을 것", "CDJ-3000", "CDJ-2000NXS2", "XDJ-RX3"]), "comparison");
+  assert.equal(guideTableKind(["조작", "VINYL", "CDJ"]), "plain");
 });

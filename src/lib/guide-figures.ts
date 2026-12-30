@@ -139,3 +139,9 @@ export function segmentGuideHtml(contentHtml: string): GuideSegment[] {
   flush();
   return segments;
 }
+
+/** 저장 HTML은 손대지 않고 읽기 화면의 표에만 적용한다. */
+export function guideTableKind(headers: readonly string[]) {
+  if (headers.length === 3 && headers[0] === "번호") return "parts";
+  return headers.length >= 4 ? "comparison" : "plain";
+}

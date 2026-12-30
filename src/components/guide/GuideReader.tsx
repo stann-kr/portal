@@ -11,6 +11,7 @@ import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./G
 import { ChevronLeft, ChevronRight, CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { GUIDE_FIGURES_SELECTOR, GUIDE_REVEAL_EVENT, GuideFigureViewer } from "@/components/guide/GuideFigureViewer";
+import { enhanceGuideTables } from "./guide-tables";
 import { GuideLessonFold } from "@/components/guide/GuideLessonFold";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
 import { GuideToolHost } from "@/components/guide/GuideToolHost";
@@ -125,6 +126,10 @@ export function GuideReader({
     setStepIndex(next);
     lessonTopRef.current?.scrollIntoView({ block: "start" });
   };
+
+  useLayoutEffect(() => {
+    if (contentRef.current) return enhanceGuideTables(contentRef.current);
+  }, [page.contentHtml, lesson]);
 
   // 질문이 걸린 블록에 옅은 면을 칠하고, 블록 옆 표시의 세로 위치를 잰다.
   const measure = useCallback(() => {

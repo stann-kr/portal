@@ -1,0 +1,42 @@
+.frame { position: relative; max-width: 100%; }
+.frame[data-more]::after {
+  content: "→";
+  position: absolute;
+  top: 4px;
+  right: 0;
+  padding: 0 6px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  pointer-events: none;
+}
+.compare { overflow-x: auto; }
+.compare table tr:first-child > * { white-space: nowrap; }
+.compare table tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-sidebar);
+  max-width: 35cqw;
+}
+@container guide (width < 680px) {
+  table.parts, .parts :is(thead, tbody, tfoot) { display: block; }
+  .parts tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .parts tr:nth-child(even):not([data-part-active]) { background: var(--color-row); }
+  table.parts tr > :is(td, th) {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    font-weight: 600;
+  }
+  table.parts tr > :last-child {
+    grid-column: 1 / -1;
+    font-weight: 400;
+  }
+  .parts tr:has(th) { background: var(--color-sidebar); }
+}
