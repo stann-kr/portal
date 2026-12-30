@@ -111,11 +111,13 @@ export function Summary({ round, record }: { round: Round; record: boolean }) {
     {round.feedback && <p>{round.feedback}</p>}
     <dl>
       <div><dt>걸린 시간</dt><dd>{seconds(result.seconds)}</dd></div>
-      <div><dt>평균 박 차이</dt><dd>{round.measured ? `${drift(result)} · ${feel(driftPct)}` : "—"}</dd></div>
-      <div><dt>{quiz && "마지막 "}템포 차이</dt><dd>{tempoGapPct.toFixed(2)}%</dd></div>
+      {!quiz && <>
+        <div><dt>평균 박 차이</dt><dd>{round.measured ? `${drift(result)} · ${feel(driftPct)}` : "—"}</dd></div>
+        <div><dt>템포 차이</dt><dd>{tempoGapPct.toFixed(2)}%</dd></div>
+      </>}
     </dl>
     {!quiz && launched && <p>첫 출발 · {launchText(round.firstOffset!)}</p>}
-    <Trace round={round} />
+    {!quiz && <Trace round={round} />}
     <p className={style.advice}>{advice(result, round.match, launched)}</p>
   </div>;
 }
