@@ -1,115 +1,106 @@
-/* CDJ-3000 본체. 부품 자리는 DeckView의 좌표이고 --u가 좌표 한 칸의 크기다. 실물 색이라 라이트·다크가 같다. */
-.container { container-type: inline-size; width: 100%; max-width: 760px; }
-/* 터치 태블릿에서도 패드와 루프를 축소하지 않고 휴대폰용 배치를 사용한다. */
-@media (pointer: coarse) {
-  .container { max-width: 480px; margin-inline: auto; }
-}
+.container { container-type: inline-size; width: 100%; max-width: 760px; margin-inline: auto; }
+.models { display: grid; grid-template-columns: .83fr 1.1fr 1.07fr; gap: 2px; }
+.models button { min-height: 44px; background: var(--plate-key); font-size: clamp(11px, 3.5cqw, 14px); font-weight: 600; }
+.models button[aria-pressed=true] { color: var(--color-background); background: var(--color-foreground); }
 .help {
-  position: sticky;
-  top: var(--guide-top);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  padding: 7px 12px;
-  background: var(--color-row);
-  font-size: 14px;
-  line-height: 19px;
-  word-break: keep-all;
+  position: sticky; top: var(--guide-top); z-index: 5; display: grid; align-content: center;
+  min-height: 52px; padding: 6px 10px; background: var(--color-row);
+  font-size: 14px; line-height: 19px; word-break: keep-all;
 }
-.deck {
-  --u: calc(100cqw / 390);
-  position: relative;
-  height: calc(746 * var(--u) + var(--pad-extra, 0px));
-  border-radius: calc(12 * var(--u));
-  background: linear-gradient(#2a2b2e, #1d1e20 30%, #191a1c);
-  box-shadow: inset 0 0 0 1px #46484d, inset 0 2px 0 #55575d;
-  color: #d9dadd;
-  font-weight: 600;
-  line-height: 1.1;
-}
-.part {
-  position: absolute;
-  left: calc(var(--cx) * var(--u));
-  top: calc(var(--cy) * var(--u));
-  width: calc(var(--cw) * var(--u));
-  height: calc(var(--ch) * var(--u));
-}
-.bezel { padding: 4px; border-radius: 4px; background: #070808; box-shadow: 0 0 0 1px #47494e; }
-.caption { overflow: hidden; font-size: 10.5px; color: #b4b6bb; text-align: center; white-space: nowrap; letter-spacing: .02em; }
+.help small { font-size: 12px; }
+.deck { position: relative; background: var(--hw-body); color: var(--hw-ink); font-weight: 600; line-height: 1.1; }
+.bezel { background: var(--hw-display); }
 .key {
-  --lamp: #e9eaec;
+  --lamp: var(--hw-line);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #0b0c0d;
-  border-radius: 4px;
-  background: linear-gradient(#45474c, #303236 55%, #2a2b2f);
-  box-shadow: inset 0 1px 0 #6a6c72, 0 2px 0 #0b0c0d;
-  color: #eceded;
+  background: var(--hw-key);
+  color: var(--hw-ink);
   font-size: 12px;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-touch-callout: none;
 }
-.key:active { box-shadow: inset 0 1px 3px #000; transform: translateY(1px); }
-.key:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.key[aria-pressed="true"] { color: #fff; box-shadow: inset 0 0 0 2px var(--lamp), 0 2px 0 #0b0c0d; }
-.round { border-radius: 999px; }
-.lit { box-shadow: inset 0 0 0 2.5px var(--lamp), 0 2px 0 #0b0c0d; }
-.pad { background: #26272a; color: #a9abb0; font-size: 14px; }
-.pad.lit { background: var(--lamp); color: #0b0c0d; box-shadow: inset 0 1px 0 #fff8, 0 2px 0 #0b0c0d; }
-/* 실물 버튼이 아닌 연습용 조작은 평평하게 둔다. */
-.soft { background: #1d1e20; box-shadow: inset 0 0 0 1px #5b5e64; }
-.big {
-  border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #4a4c51, #2b2c30 62%, #232427);
-  box-shadow: 0 0 0 3px #0b0c0d, inset 0 0 0 5px #55585d;
-  font-size: 16px;
-}
-.big.lit { box-shadow: 0 0 0 3px #0b0c0d, inset 0 0 0 5px var(--lamp), 0 0 14px color-mix(in srgb, var(--lamp) 45%, transparent); }
-.blink { box-shadow: 0 0 0 3px #0b0c0d, inset 0 0 0 5px var(--lamp); }
+@media (hover: hover) and (pointer: fine) { .key:hover { background: var(--hw-key-hi); } }
+.key:active { background: var(--hw-key-hi); }
+.key:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+/* 켜 둔 기능은 포털의 고른 버튼과 같고, 불빛이 뜻을 가진 버튼(루프·큐·재생)만 색 테두리를 쓴다. */
+.key[aria-pressed="true"] { background: var(--color-foreground); color: var(--color-background); }
+.round, .big, .knob { border-radius: 999px; }
+.lit { box-shadow: inset 0 0 0 2px var(--lamp); }
+.pad { color: var(--hw-sub); font-size: 14px; }
+.pad.lit { background: var(--lamp); color: var(--hw-display); box-shadow: none; }
+.soft { background: transparent; box-shadow: inset 0 0 0 1px var(--hw-line); }
+.big { font-size: 16px; }
+.big.lit, .blink { box-shadow: inset 0 0 0 3px var(--lamp); }
 .icon { width: 20px; height: 20px; }
 .big .icon { width: 28px; height: 28px; }
-.tempo { color: #d9dadd; }
+.tempo { color: var(--hw-ink); }
 .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 8px; }
 .tracks button { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 7px 10px; text-align: left; font-size: 13px; }
 .tracks b { font-weight: 600; }
 .tracks span { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
   .blink { animation: lamp 1s steps(2, end) infinite; }
-  @keyframes lamp { 50% { box-shadow: 0 0 0 3px #0b0c0d, inset 0 0 0 5px #55585d; } }
+  @keyframes lamp { 50% { box-shadow: inset 0 0 0 3px var(--hw-line); } }
 }
-/* 작은 덱에서는 패드만 두 줄로 놓고 그 아래 부품 전체를 같은 거리만큼 내린다. */
-.pads { display: contents; }
-@container (width < 600px) {
-  .deck { --pad-extra: max(0px, calc(44px - 34 * var(--u))); }
-  .deck > .part:not(.bezel) { top: calc(var(--cy) * var(--u) + var(--pad-extra)); }
-  .pads {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 3px;
-    position: absolute;
-    inset-inline: calc(8 * var(--u));
-    top: calc(264 * var(--u));
-  }
-  .pad { position: static; width: 100%; height: max(44px, calc(34 * var(--u))); }
-  .key:not(.big) { min-height: 44px; }
+.pair, .pads, .loops, .find, .primary, .transport, .left, .right { display: flex; gap: 5px; }
+.pair { position: relative; flex: 2; }
+.pair::before {
+  content: attr(data-title); position: absolute; bottom: calc(100% + 4px); width: 100%;
+  color: var(--hw-sub); text-align: center; font-size: 10px; white-space: nowrap;
 }
-@container (width < 390px) {
-  .deck { --pad-extra: calc(91px - 34 * var(--u)); }
-  .pads { grid-template-columns: repeat(4, 1fr); }
+.pair .key, .pads .key { position: static; width: auto; height: auto; flex: 1; }
+@container (width < 640px) {
+  .deck { padding: 7px; display: grid; gap: 9px; }
+  .bezel { height: 256px; }
+  .transport { align-items: center; justify-content: space-between; }
+  .left, .right { flex-direction: column; align-items: center; gap: 8px; }
+  .left { width: 20%; }
+  .right { width: 17%; }
+  .jog { flex: 1; max-width: 276px; }
+  .tempo { height: clamp(144px, 43cqw, 210px); }
+  .key { min-width: 44px; min-height: 44px; font-size: 11px; }
+  .left .key, .right .key { width: 100%; }
+  .right .key { font-size: 10px; }
+  .big { aspect-ratio: 1; max-width: 80px; font-size: 14px; }
+  .loops .key, .find > .key, .primary > .key { flex: 1; }
+  .primary:has(.pair), .find { margin-top: 15px; }
+  .primary:empty { display: none; }
+  .pads { display: grid; grid-template-columns: repeat(4, 1fr); }
 }
-@container (min-width: 600px) {
+@container (min-width: 640px) {
   .help { min-height: 40px; }
-  .deck { --u: calc(100cqw / 1000); height: calc(1100 * var(--u)); }
+  .deck { --u: calc(100cqw / 1000); height: calc(1200 * var(--u)); }
+  .transport, .left, .right, .loops, .primary, .find { display: contents; }
   .part {
-    left: calc(var(--x) * var(--u));
-    top: calc(var(--y) * var(--u));
-    width: calc(var(--w) * var(--u));
-    height: calc(var(--h) * var(--u));
+    position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u));
   }
+  .key { font-size: clamp(10px, 1.55cqw, 12px); }
+  .key, .pair, .direction, .memory { min-width: 44px; min-height: 44px; }
+  .big { font-size: 15px; }
+  .vertical { flex-direction: column; }
   .tracks { grid-template-columns: repeat(3, 1fr); }
 }
+.more { min-height: 44px; color: var(--hw-ink); border-top: 1px solid var(--hw-line); font-size: 13px; }
+.primary > .key { min-width: 75px; }
+.memory, .direction { display: flex; gap: 3px; }
+.memory .key, .direction .key { position: static; flex: 1; width: auto; height: auto; font-size: 10px; }
+.knob { background: transparent; box-shadow: inset 0 0 0 1px var(--hw-line); font-size: 10px; }
+@container (width < 640px) {
+  .extra { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .extra[data-open=false] { display: none; }
+  .pads, .memory { grid-column: 1 / -1; }
+  .direction { grid-column: span 2; }
+  .knob { border-radius: 0; }
+}
+@container (min-width: 640px) {
+  .more, .smallOnly { display: none; }
+  .extra { display: contents; }
+  .primary > .key { min-width: 0; }
+}
+.deck button, .deck input { scroll-margin-top: calc(var(--guide-top) + 68px); }
+.deck .exit { font-size: 9px; }

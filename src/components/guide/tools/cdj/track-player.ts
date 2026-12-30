@@ -3,12 +3,30 @@ import type { GuideAudio } from "../audio";
 
 type Loaded = { channels: Float32Array[]; sampleRate: number; start: number };
 export type PlayerState = "loading" | "ready" | "failed";
-export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null };
+export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null;
+  /** 빠르기를 바꿔도 음높이를 지킨다(MASTER TEMPO). */
+  keyLock?: boolean;
+  /** 음높이를 옮길 반음 수(KEY SHIFT). */
+  keyShift?: number };
 
 const WORKLET = "/guide-tracks/deck-worklet.js";
 const modules = new WeakMap<BaseAudioContext, Promise<void>>();
 
-async function decode(slug: string, signal: AbortSignal): Promise<Loaded> {
+type Range = { start: number; end: number };
+
+/** 곡은 한 번에 하나씩 푼다. 두 덱을 함께 열어도 휴대폰 메모리가 겹쳐 늘지 않는다. */
+let turn: Promise<unknown> = Promise.resolve();
+function decode(track: number, range: Range | undefined, signal: AbortSignal): Promise<Loaded> {
+  const run = turn.then(() => {
+    signal.throwIfAborted();
+    return read(track, range, signal);
+  });
+  turn = run.catch(() => undefined);
+  return run;
+}
+
+async function read(track: number, range: Range | undefined, signal: AbortSignal): Promise<Loaded> {
+  const { slug, bpm } = GUIDE_TRACKS[track]!;
   const response = await fetch(`/api/guide-tracks/${slug}`, { signal });
   if (!response.ok) throw new Error(`guide track ${response.status}`);
   const bytes = await response.arrayBuffer();
@@ -24,7 +42,12 @@ async function decode(slug: string, signal: AbortSignal): Promise<Loaded> {
   const [left, right = left] = channels as [Float32Array, Float32Array?];
   let first = 0;
   while (first < left.length && Math.abs(left[first]! + right[first]!) < 0.04) first += 1;
-  return { channels, sampleRate: rate, start: first / rate + 0.006 };
+  const start = first / rate + 0.006;
+  if (!range) return { channels, sampleRate: rate, start };
+  // 되풀이할 구간과 앞뒤 한 박만 남긴다.
+  const from = Math.max(0, Math.floor((start + (range.start - 1) * 60 / bpm) * rate));
+  const to = Math.ceil((start + (range.end + 1) * 60 / bpm) * rate);
+  return { channels: channels.map((channel) => channel.slice(from, to)), sampleRate: rate, start: start - from / rate };
 }
 
 /** 곡 하나를 받아 두고, 소리가 허용되면 재생기로 넘긴다. */
@@ -34,19 +57,21 @@ export class TrackPlayer {
   private start = 0;
   private waiting: Loaded | null = null;
   private node: AudioWorkletNode | null = null;
+  private gain: GainNode | null = null;
   private attaching = false;
   private abort: AbortController | null = null;
   private quiet = true;
   private disposed = false;
 
-  constructor(private readonly onState: (state: PlayerState) => void) {}
+  constructor(private readonly onState: (state: PlayerState) => void, private readonly level = 1) {}
 
   private set(state: PlayerState) {
     this.state = state;
     if (!this.disposed) this.onState(state);
   }
 
-  load(track: number) {
+  /** range(박)를 주면 그 구간만 들고 있는다. */
+  load(track: number, range?: Range) {
     if (track === this.track && this.state !== "failed") return;
     this.track = track;
     this.abort?.abort();
@@ -54,7 +79,7 @@ export class TrackPlayer {
     this.waiting = null;
     this.stop();
     this.set("loading");
-    decode(GUIDE_TRACKS[track]!.slug, abort.signal).then((loaded) => {
+    decode(track, range, abort.signal).then((loaded) => {
       if (abort.signal.aborted) return;
       this.start = loaded.start;
       this.waiting = loaded;
@@ -78,7 +103,8 @@ export class TrackPlayer {
       await ready;
       if (this.disposed) return;
       this.node = new AudioWorkletNode(context, "guide-deck", { numberOfInputs: 0, outputChannelCount: [2] });
-      this.node.connect(output);
+      this.gain = new GainNode(context, { gain: this.level });
+      this.node.connect(this.gain).connect(output);
       this.hand();
     } catch {
       modules.delete(context);
@@ -99,7 +125,7 @@ export class TrackPlayer {
     const at = (value: number) => this.start + value * beat;
     this.quiet = !order.on;
     this.node.port.postMessage({
-      on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat),
+      on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat), keyLock: order.keyLock, keyShift: order.keyShift,
       loop: order.loop && [at(order.loop.start), at(order.loop.end)],
     });
   }
@@ -116,6 +142,7 @@ export class TrackPlayer {
     this.abort?.abort();
     this.waiting = null;
     this.node?.disconnect();
+    this.gain?.disconnect();
     this.node = null;
   }
 }

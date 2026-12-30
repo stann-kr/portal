@@ -27,6 +27,7 @@ export const SURVEY_LIMITS = {
   option: 100,
   scaleLabel: 30,
   textAnswer: 2000,
+  note: 1000,
 } as const;
 
 export const SCALE_VALUES = [1, 2, 3, 4, 5] as const;
@@ -122,8 +123,24 @@ export function surveyStatusLabel(status: SurveyStatus, closesAt: Date | null, n
   return isSurveyAccepting(status, closesAt, now) ? "응답 받는 중" : "마감됨";
 }
 
+type SurveyChoice = number | number[] | null;
+/** 고르기·척도 답에 덧붙인 다른 의견. 고른 것 없이 의견만 적을 수도 있다. */
+export type SurveyNotedAnswer = { choice: SurveyChoice; note: string };
+
 /** 화면의 답 값: 하나 고르기는 선택지 순번, 여러 개는 순번 목록, 척도는 1~5, 주관식은 글. 비었으면 답하지 않은 것이다. */
-export type SurveyAnswerValue = number | number[] | string | null;
+export type SurveyAnswerValue = SurveyChoice | string | SurveyNotedAnswer;
+
+/** 고르기·척도 답을 고른 것과 다른 의견으로 나눈다. */
+export function splitSurveyAnswer(value: unknown): { choice: unknown; note: string } {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const { choice, note } = value as Record<string, unknown>;
+    return { choice: choice ?? null, note: typeof note === "string" ? note : "" };
+  }
+  return { choice: value ?? null, note: "" };
+}
+
+/** 의견이 없으면 고른 것만 남긴다(의견 칸이 생기기 전과 같은 값). */
+export const joinSurveyAnswer = (choice: SurveyChoice, note: string): SurveyAnswerValue => (note ? { choice, note } : choice);
 
 export const SURVEY_QUESTIONS_CHANGED_ERROR =
   "설문의 질문이 그 사이 바뀌었습니다. 쓴 답은 이 화면에 남아 있으니 필요한 글을 복사해 두고, 화면을 새로 고친 뒤 다시 답해 주세요.";
@@ -140,8 +157,11 @@ export function normalizeSurveyAnswers(
   }
   const stored = new Map<string, string>();
   for (const [index, question] of questions.entries()) {
-    const value = answers[question.id];
+    const answer = answers[question.id];
+    const { choice: value, note: rawNote } = question.kind === "TEXT" ? { choice: answer, note: "" } : splitSurveyAnswer(answer);
     const at = `${index + 1}번 질문`;
+    const note = multiLine(rawNote);
+    if (length(note) > SURVEY_LIMITS.note) return { ok: false, error: `${at}의 다른 의견은 ${SURVEY_LIMITS.note}자까지 쓸 수 있습니다.` };
     let text: string | null = null;
     if (question.kind === "TEXT") {
       const body = multiLine(value);
@@ -167,6 +187,7 @@ export function normalizeSurveyAnswers(
       const unique = [...new Set(list as number[])].sort((first, second) => first - second);
       text = unique.length ? JSON.stringify(unique) : null;
     }
+    if (note) text = JSON.stringify({ choice: text === null ? null : JSON.parse(text), note });
     if (text === null) {
       if (question.required) return { ok: false, error: `${at}은 꼭 답해야 합니다.` };
       continue;
@@ -179,6 +200,14 @@ export function normalizeSurveyAnswers(
 /** 저장된 답 문자열을 화면 값으로 되돌린다(학생 본인의 응답 고치기). */
 export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string): SurveyAnswerValue {
   if (kind === "TEXT") return value;
+  if (value.startsWith("{")) {
+    try {
+      const { choice, note } = splitSurveyAnswer(JSON.parse(value));
+      return joinSurveyAnswer(choice === null ? null : parseStoredSurveyAnswer(kind, JSON.stringify(choice)) as SurveyChoice, note);
+    } catch {
+      return null;
+    }
+  }
   if (kind === "MULTI") {
     try {
       const list: unknown = JSON.parse(value);
@@ -192,8 +221,8 @@ export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string)
 }
 
 export type SurveyQuestionResult =
-  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[] }
-  | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null }
+  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[]; notes: string[] }
+  | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null; notes: string[] }
   | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] };
 
 /**
@@ -214,18 +243,17 @@ export function summarizeSurvey(
   return questions.map((question) => {
     const rows = byQuestion.get(question.id) ?? [];
     const base = { id: question.id, prompt: question.prompt, required: question.required, answered: rows.length };
-    if (question.kind === "TEXT") {
-      const texts = rows
-        .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))
-        .sort((first, second) => (first.order < second.order ? -1 : first.order > second.order ? 1 : 0))
-        .map((row) => row.value);
-      return { ...base, kind: "TEXT", texts };
-    }
+    const shuffled = (items: readonly { responseId: string; value: string }[]) => items
+      .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))
+      .sort((first, second) => (first.order < second.order ? -1 : first.order > second.order ? 1 : 0))
+      .map((row) => row.value);
+    if (question.kind === "TEXT") return { ...base, kind: "TEXT", texts: shuffled(rows) };
+    const parsed = rows.map((row) => ({ responseId: row.responseId, ...splitSurveyAnswer(parseStoredSurveyAnswer(question.kind, row.value)) }));
+    const notes = shuffled(parsed.filter((row) => row.note).map((row) => ({ responseId: row.responseId, value: row.note })));
     if (question.kind === "SCALE") {
       const counts = SCALE_VALUES.map(() => 0);
       let sum = 0;
-      for (const row of rows) {
-        const value = parseStoredSurveyAnswer("SCALE", row.value);
+      for (const { choice: value } of parsed) {
         if (typeof value === "number" && value >= 1 && value <= 5) {
           counts[value - 1]! += 1;
           sum += value;
@@ -239,16 +267,16 @@ export function summarizeSurvey(
         maxLabel: question.scaleMaxLabel,
         counts,
         average: total ? Math.round((sum / total) * 10) / 10 : null,
+        notes,
       };
     }
     const options = question.options.map((label) => ({ label, count: 0 }));
-    for (const row of rows) {
-      const value = parseStoredSurveyAnswer(question.kind, row.value);
+    for (const { choice: value } of parsed) {
       for (const index of Array.isArray(value) ? value : typeof value === "number" ? [value] : []) {
         if (options[index]) options[index]!.count += 1;
       }
     }
-    return { ...base, kind: question.kind, options };
+    return { ...base, kind: question.kind, options, notes };
   });
 }
 

@@ -119,7 +119,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       </dl>
       <p className="flex items-start gap-2 text-ui text-secondary-foreground">
         <Lock className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-        누가 응답했는지는 이 화면에 나오지 않습니다. 주관식 답은 응답 순서와 관계없이 섞여 보입니다.
+        누가 응답했는지는 이 화면에 나오지 않습니다. 주관식 답과 다른 의견은 응답 순서와 관계없이 섞여 보입니다.
         {results.status === "DRAFT" ? " 초안은 열기 전까지 학생에게 보이지 않습니다." : ""}
       </p>
       {results.description ? <p className="whitespace-pre-wrap text-body text-foreground">{results.description}</p> : null}
@@ -172,13 +172,7 @@ function QuestionResult({ number, question }: { number: number; question: Survey
         </p>
       </div>
       {question.kind === "TEXT" ? (
-        question.texts.length ? (
-          <ul className="rows-alt flex flex-col bg-background">
-            {question.texts.map((text, index) => (
-              <li key={index} className="whitespace-pre-wrap break-words px-3.5 py-3 text-body text-foreground even:bg-row">{text}</li>
-            ))}
-          </ul>
-        ) : <p className="text-ui text-muted-foreground">아직 답이 없습니다.</p>
+        question.texts.length ? <TextAnswers texts={question.texts} /> : <p className="text-ui text-muted-foreground">아직 답이 없습니다.</p>
       ) : question.kind === "SCALE" ? (
         <ul className="flex flex-col gap-3" aria-label={`${number}번 질문 척도 분포`}>
           {question.counts.map((count, index) => (
@@ -197,6 +191,22 @@ function QuestionResult({ number, question }: { number: number; question: Survey
           ))}
         </ul>
       )}
+      {question.kind !== "TEXT" && question.notes.length ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-ui font-medium text-foreground">다른 의견 <span className="font-mono text-xs font-normal text-muted-foreground">{question.notes.length}</span></h3>
+          <TextAnswers texts={question.notes} />
+        </div>
+      ) : null}
     </li>
+  );
+}
+
+function TextAnswers({ texts }: { texts: readonly string[] }) {
+  return (
+    <ul className="rows-alt flex flex-col bg-background">
+      {texts.map((text, index) => (
+        <li key={index} className="whitespace-pre-wrap break-words px-3.5 py-3 text-body text-foreground even:bg-row">{text}</li>
+      ))}
+    </ul>
   );
 }

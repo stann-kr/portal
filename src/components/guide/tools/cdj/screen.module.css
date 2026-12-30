@@ -1,49 +1,79 @@
-/* CDJ-3000 화면. 글자는 본체 크기와 따로 정해 좁은 화면에서도 읽힌다. */
 .screen {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  background: #000;
-  color: #fff;
-  text-align: left;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  display: flex; flex-direction: column; height: 100%; background: var(--hw-display);
+  color: var(--hw-display-ink); text-align: left; line-height: 1.2; font-variant-numeric: tabular-nums;
 }
-.head { display: flex; align-items: center; gap: 9px; background: #1a1a1b; padding-right: 10px; }
-.source { display: grid; justify-items: center; gap: 1px; padding: 5px 9px; background: #1d3263; font-size: 10px; font-weight: 500; }
-.source svg { height: 15px; }
-.art { width: 28px; height: 28px; flex: none; }
+.head, .row, .one { display: flex; align-items: center; gap: 3px; }
+.head { background: var(--hw-display-bar); padding-left: 4px; }
 .title { flex: 1; min-width: 0; }
 .title b, .title span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.title b { font-size: 14px; font-weight: 500; }
-.title span { font-size: 11px; color: #b9bbc0; }
-.part { font-size: 12px; font-weight: 600; color: #6fb1ff; }
-.state { min-width: 44px; text-align: right; font-size: 11px; font-weight: 600; color: #e9eaec; }
-.zoom { display: block; width: 100%; flex: 1; min-height: 0; }
-.info { display: flex; justify-content: space-between; align-items: end; gap: 8px; padding: 3px 10px; border-top: 1px solid #333; }
-.info small { display: block; font-size: 10px; font-weight: 500; color: #d3d4d7; white-space: nowrap; }
-.info em { font-style: normal; background: #ff4a1c; color: #000; padding-inline: 4px; }
-.info b { font-size: 18px; font-weight: 500; white-space: nowrap; }
-.info i { font-style: normal; font-size: .62em; color: inherit; }
-.time b { font-size: 27px; line-height: 1; }
+.title b { font-size: 13px; font-weight: 500; }
+.title span { font-size: 10px; color: var(--hw-display-sub); }
+.part { font-size: 11px; color: var(--hw-display-sub); }
+.state { font-size: 10px; padding-right: 4px; }
+.center { position: relative; flex: 1; min-height: 0; }
+.zoom, .overview canvas { display: block; width: 100%; height: 100%; }
+.info { display: flex; justify-content: space-between; align-items: end; gap: 4px; padding: 3px 5px; border-top: 1px solid var(--hw-display-key); }
+.info small { display: block; font-size: 10px; font-weight: 500; color: var(--hw-display-sub); white-space: nowrap; }
+.info em { font-style: normal; background: var(--hw-display-loop); color: var(--hw-display); padding-inline: 3px; }
+.info strong { color: var(--hw-display-mark); }
+.info b { font-size: 17px; font-weight: 500; white-space: nowrap; }
+.info i { font-style: normal; font-size: .62em; }
+.time b { font-size: 24px; line-height: 1; }
 .player { display: none; }
-.bpm { border: 1px solid #f47b20; padding: 1px 7px 0; }
-.bpm b { color: #f47b20; font-size: 22px; line-height: 1.05; }
-.overview { display: block; width: calc(100% - 20px); height: 42px; margin: 2px 10px 6px; }
-@container (min-width: 600px) {
-  .head { gap: 12px; }
-  .source { padding: 7px 14px; font-size: 11px; }
-  .source svg { height: 18px; }
-  .art { width: 34px; height: 34px; }
-  .title b { font-size: 17px; }
-  .title span { font-size: 13px; }
-  .state, .part { font-size: 13px; }
-  .info { padding: 5px 16px; }
-  .info small { font-size: 11px; }
-  .info b { font-size: 24px; }
-  .time b { font-size: 38px; }
-  .bpm b { font-size: 30px; }
-  .player { display: block; border: 1px solid #fff; padding: 1px 8px 0; text-align: center; }
-  .overview { width: calc(100% - 32px); height: 54px; margin: 3px 16px 9px; }
+.bpm { border: 1px solid var(--hw-display-loop); padding: 1px 5px 0; }
+.bpm b { color: var(--hw-display-loop); font-size: 21px; line-height: 1.05; }
+.overview { position: relative; height: 44px; margin: 0 6px 4px; }
+.overview input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: crosshair; }
+.overview:focus-within, .screen button:focus-visible { outline: 2px solid var(--hw-display-ink); outline-offset: -2px; }
+.screen button {
+  min-width: 44px; min-height: 44px; font-size: 11px; color: var(--hw-display-ink);
+  background: var(--hw-display-key); border: 1px solid var(--hw-display-line); touch-action: manipulation;
+}
+.screen button:active, .screen button[aria-pressed=true] { background: var(--hw-display-loop); color: var(--hw-display); }
+.head button { width: 50px; padding-inline: 3px; font-size: 10px; }
+.screen[data-model="XDJ-1000MK2"] .head button { width: 64px; }
+.screen[data-model="CDJ-2000NXS2"] .bpm { border-color: var(--hw-display-line); }
+.screen[data-model="CDJ-2000NXS2"] .bpm b { color: var(--hw-display-ink); }
+.one { position: absolute; top: 0; inset-inline: 0; justify-content: space-between; pointer-events: none; }
+.one span { font-size: 10px; background: var(--hw-display); }
+.one button { pointer-events: auto; }
+.panel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; justify-content: center;
+  background: var(--hw-display); z-index: 1;
+}
+.screen[data-model="XDJ-1000MK2"] .center:has(.panel) + .info { visibility: hidden; }
+.screen[data-model="XDJ-1000MK2"] .panel { bottom: -43px; }
+.row button { flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+@container (min-width: 640px) {
+  .title b { font-size: 15px; }
+  .title span, .state { font-size: 12px; }
+  .info { padding-inline: 8px; }
+  .info b { font-size: 20px; }
+  .time b { font-size: 30px; }
+  .bpm b { font-size: 24px; }
+  .player { display: block; border: 1px solid var(--hw-display-ink); padding-inline: 4px; }
+  .head button { width: 59px; padding-inline: 8px; font-size: 11px; }
+}
+.panel small { color: var(--hw-display-loop); font-size: 10px; }
+.flags { position: absolute; bottom: 0; left: 4px; display: flex; gap: 5px; font-size: 10px; color: var(--hw-display-sub); }
+.flags span { background: var(--hw-display); }
+.xdj { display: none; }
+@container (min-width: 640px) {
+  .xdj { position: absolute; right: 0; top: 0; display: grid; grid-template-columns: repeat(2, 48px); gap: 2px; }
+  .xdj button { font-size: 10px; }
+  .xdj button:first-child { position: absolute; right: calc(var(--w, 620) * var(--u) - 52px); top: 24px; }
+  .xdj + .zoom { width: calc(100% - 150px); margin-left: 48px; }
+  .screen[data-model="XDJ-1000MK2"] .panel { bottom: -50px; }
+}
+.screen .grid button { font-size: 13px; }
+.screen[data-model="CDJ-3000"] .grid { grid-template-columns: repeat(5, 1fr); }
+.screen[data-model="CDJ-3000"] .grid:not([aria-label]) button:last-child {
+  grid-column: 5; grid-row: 1 / 3; color: var(--hw-display-sub);
+}
+@container (width < 302px) {
+  .grid { grid-template-columns: repeat(4, 1fr); }
+  .center:has(.panel) + .info { visibility: hidden; }
+  .center .panel { bottom: -43px; }
+  .screen[data-model="XDJ-1000MK2"] .panel { justify-content: start; overflow-y: auto; }
 }

@@ -19,7 +19,7 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SCALE_VALUES, SURVEY_LIMITS, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
@@ -33,19 +33,26 @@ function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answ
   const raw = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>;
   const answers: Answers = {};
   for (const question of questions) {
-    const value = raw[question.id];
-    if (question.kind === "TEXT" && typeof value === "string") answers[question.id] = value;
-    else if (question.kind === "MULTI" && Array.isArray(value)) {
-      answers[question.id] = value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < question.options.length);
+    if (question.kind === "TEXT") {
+      if (typeof raw[question.id] === "string") answers[question.id] = raw[question.id] as string;
+      continue;
+    }
+    const { choice: value, note } = splitSurveyAnswer(raw[question.id]);
+    let choice: number | number[] | null = null;
+    if (question.kind === "MULTI" && Array.isArray(value)) {
+      choice = value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < question.options.length);
     } else if (question.kind === "SINGLE" && Number.isInteger(value) && (value as number) >= 0 && (value as number) < question.options.length) {
-      answers[question.id] = value as number;
-    } else if (question.kind === "SCALE" && SCALE_VALUES.some((scale) => scale === value)) answers[question.id] = value as number;
+      choice = value as number;
+    } else if (question.kind === "SCALE" && SCALE_VALUES.some((scale) => scale === value)) choice = value as number;
+    if (choice !== null || note) answers[question.id] = joinSurveyAnswer(choice, note);
   }
   return answers;
 }
 
-const isEmpty = (value: SurveyAnswerValue | undefined) =>
-  value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+const isEmpty = (value: SurveyAnswerValue | undefined) => {
+  const { choice, note } = splitSurveyAnswer(value);
+  return !note.trim() && (choice === null || choice === "" || (Array.isArray(choice) && choice.length === 0));
+};
 
 export function SurveyResponseForm({ actorId, survey }: { actorId: string; survey: StudentSurvey }) {
   const formId = useId();
@@ -237,8 +244,14 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
     );
   }
 
+  const { choice, note } = splitSurveyAnswer(value) as { choice: number | number[] | null; note: string };
+  const choose = (next: number | number[] | null) => onChange(joinSurveyAnswer(next, note));
+  // 의견만으로도 답이 되므로, 의견을 적었으면 필수 질문도 고른 것을 지울 수 있다.
+  const clearable = (!question.required || note.trim() !== "") && !disabled;
+  const noteField = <NoteField note={note} disabled={disabled} questionLabelId={promptId} onChange={(next) => onChange(joinSurveyAnswer(choice, next))} />;
+
   if (question.kind === "SCALE") {
-    const selected = typeof value === "number" ? String(value) : "";
+    const selected = typeof choice === "number" ? String(choice) : "";
     return (
       <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
         {heading}
@@ -255,7 +268,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
           options={SCALE_VALUES.map((scale) => ({ value: String(scale), label: String(scale) }))}
           value={selected}
           disabled={disabled}
-          onChange={(next) => onChange(Number(next))}
+          onChange={(next) => choose(Number(next))}
         />
         {question.scaleMinLabel || question.scaleMaxLabel ? (
           <p aria-hidden="true" className="flex justify-between gap-4 text-xs text-muted-foreground">
@@ -264,16 +277,17 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
           </p>
         ) : null}
         </div>
-        {selected && !question.required && !disabled ? (
-          <Button type="button" variant="ghost" className="self-start text-secondary-foreground" onClick={() => onChange(null)}>선택 지우기</Button>
+        {selected && clearable ? (
+          <Button type="button" variant="ghost" className="self-start text-secondary-foreground" onClick={() => choose(null)}>선택 지우기</Button>
         ) : null}
+        {noteField}
         {error}
       </li>
     );
   }
 
   const multi = question.kind === "MULTI";
-  const chosen = new Set(Array.isArray(value) ? value : typeof value === "number" ? [value] : []);
+  const chosen = new Set(Array.isArray(choice) ? choice : typeof choice === "number" ? [choice] : []);
   return (
     <li className="bg-panel p-3.5 md:p-4">
       <fieldset
@@ -294,23 +308,51 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
               className="size-4 shrink-0 accent-foreground"
               onChange={(event) => {
                 if (!multi) {
-                  onChange(index);
+                  choose(index);
                   return;
                 }
                 const next = new Set(chosen);
                 if (event.target.checked) next.add(index);
                 else next.delete(index);
-                onChange([...next].sort((first, second) => first - second));
+                choose([...next].sort((first, second) => first - second));
               }}
             />
             <span className="min-w-0 break-words">{option}</span>
           </label>
         ))}
-        {!multi && chosen.size > 0 && !question.required && !disabled ? (
-          <Button type="button" variant="ghost" className="mt-1 self-start text-secondary-foreground" onClick={() => onChange(null)}>선택 지우기</Button>
+        {!multi && chosen.size > 0 && clearable ? (
+          <Button type="button" variant="ghost" className="mt-1 self-start text-secondary-foreground" onClick={() => choose(null)}>선택 지우기</Button>
         ) : null}
+        <div className="mt-2">{noteField}</div>
         {error}
       </fieldset>
     </li>
+  );
+}
+
+/** 고를 것이 마땅치 않거나 덧붙일 말이 있을 때 여는 칸. 적은 글이 있으면 늘 보인다. */
+function NoteField({ note, disabled, questionLabelId, onChange }: { note: string; disabled: boolean; questionLabelId: string; onChange: (note: string) => void }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  if (!open && !note) {
+    return disabled ? null : (
+      <Button type="button" variant="ghost" className="self-start text-secondary-foreground" aria-expanded={false} onClick={() => setOpen(true)}>다른 의견 쓰기</Button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label id={`${id}-label`} htmlFor={id} className="text-ui text-secondary-foreground">다른 의견</label>
+      <Textarea
+        id={id}
+        aria-labelledby={`${questionLabelId} ${id}-label`}
+        value={note}
+        onChange={(event) => { setOpen(true); onChange(event.target.value); }}
+        maxLength={SURVEY_LIMITS.note}
+        placeholder="맞는 답이 없으면 의견만 적어도 됩니다."
+        autoFocus={open && !note}
+        autoResize={{ minRows: 2, maxRows: 10 }}
+        disabled={disabled}
+      />
+    </div>
   );
 }
