@@ -3,7 +3,11 @@ import type { GuideAudio } from "../audio";
 
 type Loaded = { channels: Float32Array[]; sampleRate: number; start: number };
 export type PlayerState = "loading" | "ready" | "failed";
-export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null };
+export type Order = { on: boolean; follow: boolean; beat: number; rate: number; loop: { start: number; end: number } | null;
+  /** 빠르기를 바꿔도 음높이를 지킨다(MASTER TEMPO). */
+  keyLock?: boolean;
+  /** 음높이를 옮길 반음 수(KEY SHIFT). */
+  keyShift?: number };
 
 const WORKLET = "/guide-tracks/deck-worklet.js";
 const modules = new WeakMap<BaseAudioContext, Promise<void>>();
@@ -121,7 +125,7 @@ export class TrackPlayer {
     const at = (value: number) => this.start + value * beat;
     this.quiet = !order.on;
     this.node.port.postMessage({
-      on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat),
+      on: order.on, follow: order.follow, rate: order.rate, at: at(order.beat), keyLock: order.keyLock, keyShift: order.keyShift,
       loop: order.loop && [at(order.loop.start), at(order.loop.end)],
     });
   }

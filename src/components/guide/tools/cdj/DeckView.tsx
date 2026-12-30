@@ -39,7 +39,8 @@ function Key({ name, children, down, up, slide, explain, active, className, styl
   explain: () => void; active?: boolean; className?: string; style: CSSProperties;
 }) {
   const held = useRef(false);
-  function press() { if (!held.current) { held.current = true; down(); } }
+  const slid = useRef(false);
+  function press() { if (!held.current) { held.current = true; slid.current = false; down(); } }
   function release() { if (held.current) { held.current = false; up?.(); } }
   return <button type="button" aria-label={name} aria-pressed={active} style={position}
     className={cn(style.part, style.key, className)}
@@ -53,8 +54,8 @@ function Key({ name, children, down, up, slide, explain, active, className, styl
       press();
     }}
     onPointerMove={e => {
-      if (!slide || !held.current) return;
-      if (document.elementFromPoint(e.clientX, e.clientY)?.closest("button")?.getAttribute("aria-label") === slide.to) slide.press();
+      if (!slide || !held.current || slid.current) return;
+      if (document.elementFromPoint(e.clientX, e.clientY)?.closest("button")?.getAttribute("aria-label") === slide.to) { slid.current = true; slide.press(); }
     }}
     onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
     onKeyDown={e => {
@@ -181,13 +182,12 @@ export function DeckView({ onMission }: GuideToolProps) {
     return () => window.removeEventListener("keydown", play);
   });
 
-  function carryOn() { if (current.current.preview) act({ type: "play" }); }
   const red = !deck.playing && !atCue(deck);
   const saved = hotCues(deck);
   // up이 null이면 실물처럼 누르는 순간 움직인다. CUE를 누른 채 다른 손가락으로 PLAY를 눌러도 듣는다.
-  type KeyOptions = { face?: ReactNode; active?: boolean; up?: Action | null; slide?: { to: string; press: () => void }; className?: string; lamp?: string };
+  type KeyOptions = { face?: ReactNode; active?: boolean; up?: Action | null; slide?: { to: string; action: Action }; className?: string; lamp?: string };
   function key(name: string, hint: string, action: Action, spot: Spot, { face = name, active, up, slide, className, lamp }: KeyOptions = {}) {
-    return <Key key={name} name={name} explain={() => setHelp(name + " · " + hint)} active={active} slide={slide}
+    return <Key key={name} name={name} explain={() => setHelp(name + " · " + hint)} active={active} slide={slide && { to: slide.to, press: () => act(slide.action) }}
       style={place(spot, lamp ? { "--lamp": lamp } : undefined)} className={className}
       down={() => act(action)} up={up === undefined ? undefined : () => { if (up) act(up); }}>{face}</Key>;
   }
@@ -223,7 +223,7 @@ export function DeckView({ onMission }: GuideToolProps) {
       {key("TRACK SEARCH 앞으로", "다음 곡을 불러옵니다.", { type: "track", value: 1 }, [[94, 840, 58, 38], [86, 692, 73, 44]], { face: <Arrow d="M5 5l11 7-11 7zM19 5v14" />, up: { type: "track", value: 0 } })}
 
       {key("CUE", "흰 바에서는 누르는 동안 미리 듣고, 빨간 바에서는 새 큐를 잡습니다. 누른 채 PLAY로 끌면 이어 갑니다.", { type: "cue" }, [[58, 892, 88, 88], [12, 356, 82, 82]],
-        { up: { type: "release" }, slide: { to: "PLAY/PAUSE", press: carryOn }, className: cn(style.big, red ? style.blink : (!deck.playing || deck.preview) && style.lit), lamp: "var(--hw-cue)" })}
+        { up: { type: "release" }, slide: { to: "PLAY/PAUSE", action: { type: "play" } }, className: cn(style.big, red ? style.blink : (!deck.playing || deck.preview) && style.lit), lamp: "var(--hw-cue)" })}
       {key("PLAY/PAUSE", "재생하거나 멈춥니다.", { type: "play" }, [[58, 990, 88, 88], [12, 445, 82, 82]],
         { up: null, face: <Arrow d="M3 5l9 7-9 7zM15.5 5v14M20 5v14" />, className: cn(style.big, deck.playing ? style.lit : style.blink), lamp: "var(--hw-play)" })}
 

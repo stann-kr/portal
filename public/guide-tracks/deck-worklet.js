@@ -2,6 +2,9 @@
  * CDJ 연습 도구의 재생기. 곡 전체를 들고 앞뒤 어느 방향, 어떤 빠르기로도 읽는다.
  * 화면이 프레임마다 위치와 빠르기를 보내고, 루프와 이음새(딸깍 소리 방지)는 여기서 맞춘다.
  */
+/** 마스터 템포의 조각이 겹치는 시간(초)과 앞 조각에 맞는 자리를 찾는 폭(초). */
+const HOP = 0.04, SEEK = 0.01;
+
 class GuideDeck extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -11,6 +14,7 @@ class GuideDeck extends AudioWorkletProcessor {
     this.gain = 0;
     this.jump = null;
     this.trim = 0;
+    this.grains = null;
     this.order = { on: false, follow: false, at: 0, rate: 0, loop: null };
     this.port.onmessage = ({ data }) => {
       if (data.channels) {
@@ -29,6 +33,7 @@ class GuideDeck extends AudioWorkletProcessor {
         this.velocity = data.follow ? 0 : data.rate;
         this.jump = null;
         this.trim = 0;
+        this.grains = null;
         return;
       }
       if (data.follow) {
@@ -53,15 +58,57 @@ class GuideDeck extends AudioWorkletProcessor {
     return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
   }
 
+  /** 이어 듣던 소리(from)와 가장 비슷하게 이어지는 자리를 want 근처에서 찾는다. */
+  align(want, from) {
+    const data = this.channels[0], rate = this.sourceRate;
+    const a = Math.round(want * rate), b = Math.round(from * rate), reach = Math.round(SEEK * rate), size = Math.round(0.012 * rate);
+    if (Math.min(a, b) - reach < 0 || Math.max(a, b) + reach + size >= data.length) return want;
+    let best = 0, top = -Infinity;
+    const score = (offset) => {
+      let sum = 0, power = 1e-6;
+      for (let i = 0; i < size; i += 4) {
+        const value = data[a + offset + i];
+        sum += value * data[b + i];
+        power += value * value;
+      }
+      const result = sum / Math.sqrt(power);
+      if (result > top) { top = result; best = offset; }
+    };
+    for (let offset = -reach; offset <= reach; offset += 6) score(offset);
+    const near = best;
+    for (let offset = near - 5; offset <= near + 5; offset += 1) score(offset);
+    return want + best / rate;
+  }
+
+  /**
+   * 마스터 템포: 원래 음높이로 읽는 짧은 조각을 겹쳐 이어 붙이고, 조각의 출발점만 재생 위치를 따라가게 한다.
+   * 조각은 [지금, 사라지는 것]이고 at이 null이면 재생 위치를 그대로 읽는다.
+   */
+  stretch(pitch, loop) {
+    const wrap = (at) => loop && this.at < loop[1] && at >= loop[1] ? at - (loop[1] - loop[0])
+      : loop && this.at >= loop[0] && at < loop[0] ? at + (loop[1] - loop[0]) : at;
+    if (!this.grains) this.grains = { now: { at: null }, old: null, age: HOP };
+    const g = this.grains;
+    if (g.age >= HOP) {
+      const want = wrap(this.at + (this.velocity - pitch) * HOP);
+      g.old = g.now;
+      g.now = { at: this.align(want, g.old.at === null ? this.at : g.old.at) };
+      g.age = 0;
+    }
+    return g;
+  }
+
   process(_inputs, [output]) {
     if (!this.channels) return true;
-    const { on, follow, rate, loop } = this.order;
+    const { on, follow, rate, loop, keyLock = false, keyShift = 0 } = this.order;
+    const shift = 2 ** (keyShift / 12);
     const fade = 1 / (0.003 * sampleRate);
     for (let i = 0; i < output[0].length; i += 1) {
       if (this.gain === 0 && this.jump !== null) {
         this.at = this.jump;
         this.velocity = rate;
         this.jump = null;
+        this.grains = null;
       }
       if (follow) {
         const pull = Math.max(-16, Math.min(16, (this.order.at - this.at) / 0.03));
@@ -69,9 +116,25 @@ class GuideDeck extends AudioWorkletProcessor {
       } else this.velocity += (rate + this.trim - this.velocity) * 0.01;
       const audible = on && this.jump === null && (!follow || Math.abs(this.velocity) > 0.03);
       this.gain = audible ? Math.min(1, this.gain + fade) : Math.max(0, this.gain - fade);
+      // 손으로 돌리거나 빨리 감는 동안에는 실물처럼 소리의 높낮이가 함께 변한다.
+      const pitch = (keyLock ? 1 : this.velocity) * shift;
+      const held = !follow && this.velocity > 0.4 && this.velocity < 2.1 && Math.abs(pitch - this.velocity) > 0.0002;
+      const grains = held ? this.stretch(pitch, loop) : this.grains = null;
       if (this.gain > 0) {
+        const mix = grains ? 0.5 - 0.5 * Math.cos(Math.PI * grains.age / HOP) : 1;
         for (let c = 0; c < output.length; c += 1) {
-          output[c][i] = this.gain * this.read(this.channels[c] || this.channels[0], this.at * this.sourceRate);
+          const channel = this.channels[c] || this.channels[0];
+          const at = (grain) => this.read(channel, (grain.at === null ? this.at : grain.at) * this.sourceRate);
+          output[c][i] = this.gain * (grains ? mix * at(grains.now) + (1 - mix) * at(grains.old) : this.read(channel, this.at * this.sourceRate));
+        }
+      }
+      if (grains) {
+        grains.age += 1 / sampleRate;
+        for (const grain of [grains.now, grains.old]) {
+          if (grain.at === null) continue;
+          const before = grain.at;
+          grain.at += pitch / sampleRate;
+          if (loop && before < loop[1] && grain.at >= loop[1]) grain.at -= loop[1] - loop[0];
         }
       }
       if (on) this.at += this.velocity / sampleRate;
