@@ -4,13 +4,14 @@
  */
 export const dynamic = "force-dynamic";
 
-import { notFound } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getSurveyForEdit } from "@/lib/actions/surveys";
 import { toKstDateTimeInputValue } from "@/lib/date-input";
 import { SurveyEditorForm } from "@/components/community/surveys/SurveyEditorForm";
-import { SurveyFrame } from "@/components/community/surveys/SurveyFrame";
+import { getRequestNow } from "@/lib/request-time";
+import { SurveyFrame, SurveyMissing } from "@/components/community/surveys/SurveyFrame";
 
 export const metadata = { title: "설문 고치기" };
 
@@ -20,8 +21,10 @@ export default async function EditSurveyPage({ params }: { params: Promise<{ sur
   const { surveyId } = await params;
   if (session.user.role !== "admin") return redirectPage(`/community/surveys/${encodeURIComponent(surveyId)}`);
   const survey = await getSurveyForEdit(surveyId);
-  if (!survey) notFound();
+  if (!survey) return <SurveyMissing />;
   return (
+    <WorkPage feature="documents" role={session.user.role} actorId={session.user.id} pathname={`/community/surveys/${encodeURIComponent(surveyId)}/edit`}
+      title="설문 고치기" skeleton="survey" readAt={getRequestNow()}>
     <SurveyFrame title="설문 고치기" backHref={`/community/surveys/${survey.id}`} backLabel="설문으로">
       <SurveyEditorForm
         actorId={session.user.id}
@@ -36,5 +39,6 @@ export default async function EditSurveyPage({ params }: { params: Promise<{ sur
         }}
       />
     </SurveyFrame>
+    </WorkPage>
   );
 }

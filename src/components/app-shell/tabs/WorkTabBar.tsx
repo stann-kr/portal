@@ -15,6 +15,7 @@ export type WorkTabLabel = { id: string; title: string; resource: string; pinned
 const ADMIN_LAUNCHERS = [
   { title: "가이드", href: "/dashboard/guide" },
   { title: "커뮤니티", href: "/community" },
+  { title: "설문", href: "/community/surveys" },
   { title: "1:1 질문", href: "/dashboard/qna" },
   { title: "새 노트", href: "/dashboard/admin/notes/new" },
   { title: "새 게시물", href: "/community/new" },
@@ -32,6 +33,7 @@ const ADMIN_LAUNCHERS = [
 // 학생 메뉴와 같은 이름·주소를 쓴다. 관리자 화면 이름은 학생 목록에 없다.
 const studentLaunchers = (guideHidden: boolean) => [
   ...visibleNavItems("student", { guideHidden }).map(({ label, href }) => ({ title: label, href })),
+  { title: "설문", href: "/community/surveys" },
   { title: "새 노트", href: "/dashboard/student/notes/new" },
   { title: "새 질문", href: "/dashboard/qna/new" },
   { title: "새 게시물", href: "/community/new" },

@@ -22,10 +22,6 @@ const NON_WORK_ROUTES = {
   "/login": "인증",
   "/lesson": "공개 레슨 안내",
   "/privacy": "공개 개인정보 안내",
-  "/community/surveys": "커뮤니티 설문 목록(작업 탭 밖)",
-  "/community/surveys/new": "관리자 설문 만들기(작업 탭 밖)",
-  "/community/surveys/[surveyId]": "설문 결과·응답(작업 탭 밖)",
-  "/community/surveys/[surveyId]/edit": "관리자 설문 고치기(작업 탭 밖)",
 } as const;
 
 function pages(dir: string, prefix = ""): string[] {
@@ -48,12 +44,13 @@ test("현재 모든 page 파일은 관리자 작업 등록표 또는 명시적 �
 });
 
 test("학생 등록표는 학생이 여는 화면만 받고 관리자 화면은 서버가 준 스위치와 관계없이 거부한다", () => {
-  const closed = ["/dashboard/guide/trash", "/dashboard/guide/[pageId]/edit", "/dashboard/guide/[pageId]/history", "/dashboard/notes/[noteId]/snapshot"];
+  const closed = ["/dashboard/guide/trash", "/dashboard/guide/[pageId]/edit", "/dashboard/guide/[pageId]/history", "/dashboard/notes/[noteId]/snapshot",
+    "/community/surveys/new", "/community/surveys/[surveyId]/edit"];
   const aliases = ["/dashboard/student/assignments", "/dashboard/student/curriculum"];
   for (const path of pages("src/app")) {
     const sample = path.replace(/\[date\]/gu, "2026-12-18").replace(/\[[^\]]+\]/gu, "fixture-id") + (path.endsWith("/snapshot") ? "?fromNote=source-id" : "");
     const student = /^\/(?:community|dashboard\/(?:student|notes|guide|qna|drafts))(?:\/|$)/u.test(path) &&
-      !path.startsWith("/community/surveys") && !closed.includes(path) && !aliases.includes(path);
+      !closed.includes(path) && !aliases.includes(path);
     const route = restorableWorkRoute(sample, { role: "student", documents: true, memos: true, admin: true });
     assert.equal(Boolean(route), student, path);
   }

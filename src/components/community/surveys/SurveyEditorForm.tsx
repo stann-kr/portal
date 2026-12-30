@@ -3,7 +3,7 @@
  * @description 관리자 설문 만들기·고치기. 제목·설명·마감(선택)과 질문 목록(하나 고르기·여러 개 고르기·주관식·척도 1~5, 질문별 필수).
  * 글이 긴 form이라 쓰던 내용을 이 기기에 보관하고(local draft) 저장 중에는 이동을 막는다(AGENTS.md 불변식).
  * 만들기는 operationId로 재전송을 한 번만 저장한다. 고치기 보관본은 시작한 version을 함께 두고, 그 사이 바뀌었으면 저장을 막는다.
- * 응답이 생긴 설문은 질문 구조를 잠그고 제목·설명·마감만 고친다(서버도 거부한다).
+ * 응답이 생긴 설문은 질문 구조를 잠그고 제목·설명·마감과 질문별 예시·직접 입력만 고친다(서버도 거부한다).
  */
 "use client";
 
@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { RowActions, RowIconAction } from "@/components/admin/RowActions";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -40,11 +41,14 @@ const LABEL = "flex flex-col gap-1.5 text-body font-medium text-secondary-foregr
 const STALE_EDIT_DRAFT =
   "이 기기에 남아 있던 고치던 내용을 되살렸습니다. 그 사이 다른 곳에서 설문이 바뀌어 이대로는 저장할 수 없습니다. 필요한 내용을 복사해 두고 '보관본 버리기'를 눌러 주세요.";
 
+/** 직접 입력 선택지의 처음 이름. */
+const OTHER_LABEL = "기타";
+
 let keySerial = 0;
 const newKey = () => `q${Date.now().toString(36)}${(keySerial += 1)}`;
 
 function blankQuestion(kind: SurveyQuestionKind = "SINGLE"): DraftQuestion {
-  return { key: newKey(), kind, prompt: "", required: false, options: kind === "SINGLE" || kind === "MULTI" ? ["", ""] : [], scaleMinLabel: "", scaleMaxLabel: "" };
+  return { key: newKey(), kind, prompt: "", required: false, options: kind === "SINGLE" || kind === "MULTI" ? ["", ""] : [], scaleMinLabel: "", scaleMaxLabel: "", help: "", otherLabel: "" };
 }
 
 /** 보관본의 질문을 읽는다. 모양이 다르면 그 칸은 비운다. */
@@ -62,6 +66,8 @@ function readQuestions(value: unknown): DraftQuestion[] | null {
       options: Array.isArray(raw.options) ? raw.options.map(text) : [],
       scaleMinLabel: text(raw.scaleMinLabel),
       scaleMaxLabel: text(raw.scaleMaxLabel),
+      help: text(raw.help),
+      otherLabel: text(raw.otherLabel),
     };
   });
 }
@@ -75,6 +81,8 @@ const withoutKey = (question: DraftQuestion): SurveyQuestionInput => ({
   options: question.options,
   scaleMinLabel: question.scaleMinLabel,
   scaleMaxLabel: question.scaleMaxLabel,
+  help: question.help,
+  otherLabel: question.otherLabel,
 });
 
 export function SurveyEditorForm({ actorId, survey }: {
@@ -91,6 +99,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   };
 }) {
   const router = useProgressRouter();
+  const finishDraft = useTabLocation()?.finishDraft;
   const formId = useId();
   const creating = !survey;
   const locked = Boolean(survey && survey.responseCount > 0);
@@ -126,8 +135,12 @@ export function SurveyEditorForm({ actorId, survey }: {
         title: typeof saved.title === "string" ? saved.title : "",
         description: typeof saved.description === "string" ? saved.description : "",
         closesAt: typeof saved.closesAt === "string" ? saved.closesAt : "",
-        // 잠긴 설문의 질문은 보관본이 아니라 지금 값을 쓴다(바꿀 수 없다).
-        questions: locked || !questions?.length ? initial.questions : questions,
+        // 잠긴 설문의 질문은 지금 값을 쓰고, 고칠 수 있는 예시와 직접 입력만 보관본에서 되살린다.
+        questions: !questions?.length ? initial.questions : !locked ? questions
+          : initial.questions.map((question, index) => {
+            const kept = questions[index];
+            return kept && kept.prompt === question.prompt ? { ...question, help: kept.help, otherLabel: kept.otherLabel } : question;
+          }),
       });
       setRestoreCount((count) => count + 1);
     },
@@ -188,7 +201,9 @@ export function SurveyEditorForm({ actorId, survey }: {
           return;
         }
         clear({ reason: "submitted" });
-        router.push(`${COMMUNITY_SURVEYS_HREF}/${survey ? survey.id : (result as { surveyId: string }).surveyId}`);
+        const href = `${COMMUNITY_SURVEYS_HREF}/${survey ? survey.id : (result as { surveyId: string }).surveyId}`;
+        if (finishDraft) finishDraft(href, values.title.trim() || "설문");
+        else router.push(href);
       } catch {
         setError("저장 결과를 확인하지 못했습니다. 설문 목록을 새로 고쳐 확인한 뒤 다시 시도해 주세요.");
       }
@@ -248,7 +263,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         <h2 className="text-ui font-semibold text-secondary-foreground">질문 <span className="font-mono text-xs font-normal text-muted-foreground">{values.questions.length}</span></h2>
         {locked ? (
           <p className="bg-panel px-3.5 py-3 text-ui text-secondary-foreground">
-            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다.
+            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
           </p>
         ) : null}
         <ol className="flex flex-col gap-3">
@@ -259,6 +274,7 @@ export function SurveyEditorForm({ actorId, survey }: {
               count={values.questions.length}
               question={question}
               disabled={disabled || locked}
+              extrasDisabled={disabled}
               onChange={(next) => updateQuestion(question.key, next)}
               onMove={(delta) => moveQuestion(index, delta)}
               onRemove={() => update({ questions: values.questions.filter((item) => item.key !== question.key) })}
@@ -320,17 +336,22 @@ export function SurveyEditorForm({ actorId, survey }: {
   );
 }
 
-function QuestionCard({ index, count, question, disabled, onChange, onMove, onRemove }: {
+function QuestionCard({ index, count, question, disabled, extrasDisabled, onChange, onMove, onRemove }: {
   index: number;
   count: number;
   question: DraftQuestion;
   disabled: boolean;
+  /** 예시와 직접 입력 칸은 응답이 생긴 뒤에도 고친다. */
+  extrasDisabled: boolean;
   onChange: (next: Partial<DraftQuestion>) => void;
   onMove: (delta: number) => void;
   onRemove: () => void;
 }) {
   const id = useId();
   const number = index + 1;
+  // 이름을 지우고 다시 쓰는 동안에도 칸이 사라지지 않는다.
+  const [otherOpen, setOther] = useState(false);
+  const other = otherOpen || question.otherLabel !== "";
   return (
     <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4" aria-labelledby={`${id}-title`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -375,8 +396,20 @@ function QuestionCard({ index, count, question, disabled, onChange, onMove, onRe
         disabled={disabled}
         placeholder="무엇을 물을까요?"
       />
+      <label className={LABEL}>
+        예시·설명 (선택)
+        <Textarea
+          value={question.help}
+          onChange={(event) => onChange({ help: event.target.value })}
+          maxLength={SURVEY_LIMITS.help}
+          autoResize={{ minRows: 1, maxRows: 5 }}
+          disabled={extrasDisabled}
+          className="font-normal"
+          placeholder="질문 아래에 작게 보입니다. 예: 단톡방, 같이 연습하기"
+        />
+      </label>
       {choiceKind(question.kind) ? (
-        <fieldset className="flex flex-col gap-2" disabled={disabled}>
+        <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-ui text-secondary-foreground">선택지 ({question.kind === "SINGLE" ? "하나만 고름" : "여러 개 고름"})</legend>
           {question.options.map((option, optionIndex) => (
             <div key={optionIndex} className="flex items-center gap-2">
@@ -385,6 +418,7 @@ function QuestionCard({ index, count, question, disabled, onChange, onMove, onRe
                 aria-label={`질문 ${number} 선택지 ${optionIndex + 1}`}
                 value={option}
                 maxLength={SURVEY_LIMITS.option}
+                disabled={disabled}
                 onChange={(event) => onChange({ options: question.options.map((item, itemIndex) => (itemIndex === optionIndex ? event.target.value : item)) })}
               />
               <Button
@@ -393,22 +427,55 @@ function QuestionCard({ index, count, question, disabled, onChange, onMove, onRe
                 size="icon"
                 className="size-11 shrink-0 md:fine-hover:size-8"
                 aria-label={`질문 ${number} 선택지 ${optionIndex + 1} 지우기`}
-                disabled={question.options.length <= 2}
+                disabled={disabled || question.options.length <= 2}
                 onClick={() => onChange({ options: question.options.filter((_, itemIndex) => itemIndex !== optionIndex) })}
               >
                 <X className="size-4 md:fine-hover:size-3.5" strokeWidth={1.6} aria-hidden="true" />
               </Button>
             </div>
           ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className="gap-1.5 self-start"
-            disabled={question.options.length >= SURVEY_LIMITS.options}
-            onClick={() => onChange({ options: [...question.options, ""] })}
-          >
-            <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />선택지 추가
-          </Button>
+          {other ? (
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className={cn("size-3 shrink-0 border border-faint", question.kind === "SINGLE" && "rounded-full")} />
+              <Input
+                aria-label={`질문 ${number} 직접 입력 선택지 이름`}
+                value={question.otherLabel}
+                maxLength={SURVEY_LIMITS.option}
+                disabled={extrasDisabled}
+                placeholder="기타"
+                onChange={(event) => onChange({ otherLabel: event.target.value })}
+                onBlur={() => { if (!question.otherLabel.trim()) onChange({ otherLabel: OTHER_LABEL }); }}
+              />
+              <span className="shrink-0 text-xs text-muted-foreground">학생이 직접 씀</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 md:fine-hover:size-8"
+                aria-label={`질문 ${number} 직접 입력 선택지 지우기`}
+                disabled={extrasDisabled}
+                onClick={() => { setOther(false); onChange({ otherLabel: "" }); }}
+              >
+                <X className="size-4 md:fine-hover:size-3.5" strokeWidth={1.6} aria-hidden="true" />
+              </Button>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-x-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="gap-1.5"
+              disabled={disabled || question.options.length >= SURVEY_LIMITS.options}
+              onClick={() => onChange({ options: [...question.options, ""] })}
+            >
+              <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />선택지 추가
+            </Button>
+            {other ? null : (
+              <Button type="button" variant="ghost" className="gap-1.5" disabled={extrasDisabled} onClick={() => { setOther(true); onChange({ otherLabel: OTHER_LABEL }); }}>
+                <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />직접 입력 추가
+              </Button>
+            )}
+          </div>
         </fieldset>
       ) : question.kind === "SCALE" ? (
         <div className="grid gap-3 sm:grid-cols-2">

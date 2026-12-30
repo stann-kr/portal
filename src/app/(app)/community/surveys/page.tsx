@@ -4,6 +4,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getCategories } from "@/lib/actions/categories";
@@ -17,13 +18,16 @@ export default async function SurveysPage() {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
   const [categories, { surveys, truncated }] = await Promise.all([getCategories(), listSurveys()]);
+  const now = getRequestNow();
   return (
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname="/community/surveys" title="설문" skeleton="surveys" readAt={now}>
     <SurveyListClient
       isAdmin={session.user.role === "admin"}
       categories={categories.map(({ id, slug, name }) => ({ id, slug, name }))}
       surveys={surveys}
       truncated={truncated}
-      now={getRequestNow()}
+      now={now}
     />
+    </WorkPage>
   );
 }

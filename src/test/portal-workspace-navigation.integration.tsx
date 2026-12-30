@@ -783,7 +783,7 @@ test("학생도 메뉴 옆 키와 ‘나란히 보기’로 탭 없는 홈에서
   const picker = browser.document.querySelector(".work-picker");
   assert.match(picker?.textContent ?? "", /옆에 열 작업/u);
   const names = [...picker?.querySelectorAll('[role="group"] button') ?? []].map((node) => node.textContent);
-  assert.deepEqual(names, ["캘린더 열기", "과제 열기", "디깅 열기", "노트 열기", "1:1 질문 열기", "커뮤니티 열기", "가이드 열기", "새 노트 열기", "새 질문 열기", "새 게시물 열기"]);
+  assert.deepEqual(names, ["캘린더 열기", "과제 열기", "디깅 열기", "노트 열기", "1:1 질문 열기", "커뮤니티 열기", "가이드 열기", "설문 열기", "새 노트 열기", "새 질문 열기", "새 게시물 열기"]);
   assert.doesNotMatch(browser.document.body.innerHTML, /dashboard\/admin|업무함|운영 도구|메모/u);
   await press("작업 선택 닫기");
   await press("커뮤니티 옆에 열기"); await settle();

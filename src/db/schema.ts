@@ -2597,6 +2597,10 @@ export const surveyQuestions = sqliteTable(
     options: text("options"),
     scaleMinLabel: text("scale_min_label"),
     scaleMaxLabel: text("scale_max_label"),
+    /** 질문 아래에 보이는 예시·설명. 답의 뜻을 바꾸지 않아 응답이 생긴 뒤에도 고친다. */
+    help: text("help").default("").notNull(),
+    /** 고르기 질문의 마지막 "직접 입력" 선택지 이름. 없으면 그 선택지를 두지 않는다. 쓴 글은 답의 note에 남는다. */
+    otherLabel: text("other_label"),
   },
   (table) => [
     uniqueIndex("survey_questions_position_unique").on(table.surveyId, table.position),

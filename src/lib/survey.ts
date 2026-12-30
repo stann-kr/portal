@@ -28,6 +28,7 @@ export const SURVEY_LIMITS = {
   scaleLabel: 30,
   textAnswer: 2000,
   note: 1000,
+  help: 500,
 } as const;
 
 export const SCALE_VALUES = [1, 2, 3, 4, 5] as const;
@@ -40,6 +41,10 @@ export type SurveyQuestionInput = {
   options: string[];
   scaleMinLabel: string;
   scaleMaxLabel: string;
+  /** 질문 아래에 보이는 예시·설명. */
+  help: string;
+  /** 고르기 질문의 마지막 "직접 입력" 선택지 이름. 비었으면 두지 않는다. */
+  otherLabel: string;
 };
 
 export type SurveyInput = {
@@ -90,17 +95,24 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
       }
       if (new Set(options).size !== options.length) return { ok: false, error: `${at}에 같은 선택지가 두 번 있습니다.` };
     }
+    const help = multiLine(question.help);
+    if (length(help) > SURVEY_LIMITS.help) return { ok: false, error: `${at}의 예시는 ${SURVEY_LIMITS.help}자까지 쓸 수 있습니다.` };
+    const otherLabel = choice ? oneLine(question.otherLabel) : "";
+    if (length(otherLabel) > SURVEY_LIMITS.option) {
+      return { ok: false, error: `${at}의 직접 입력 이름은 ${SURVEY_LIMITS.option}자까지 쓸 수 있습니다.` };
+    }
+    if (otherLabel && options.includes(otherLabel)) return { ok: false, error: `${at}에 같은 선택지가 두 번 있습니다.` };
     const scaleMinLabel = kind === "SCALE" ? oneLine(question.scaleMinLabel) : "";
     const scaleMaxLabel = kind === "SCALE" ? oneLine(question.scaleMaxLabel) : "";
     if (length(scaleMinLabel) > SURVEY_LIMITS.scaleLabel || length(scaleMaxLabel) > SURVEY_LIMITS.scaleLabel) {
       return { ok: false, error: `${at}의 척도 이름은 ${SURVEY_LIMITS.scaleLabel}자까지 쓸 수 있습니다.` };
     }
-    questions.push({ kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel });
+    questions.push({ kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel, help, otherLabel });
   }
   return { ok: true, value: { title, description, questions } };
 }
 
-/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. */
+/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */
 export function surveyStructureSignature(questions: readonly SurveyQuestionInput[]): string {
   return JSON.stringify(questions.map((question) => [
     question.kind,
@@ -221,7 +233,7 @@ export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string)
 }
 
 export type SurveyQuestionResult =
-  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[]; notes: string[] }
+  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[]; otherLabel: string; notes: string[] }
   | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null; notes: string[] }
   | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] };
 
@@ -276,7 +288,10 @@ export function summarizeSurvey(
         if (options[index]) options[index]!.count += 1;
       }
     }
-    return { ...base, kind: question.kind, options, notes };
+    // 하나 고르기에서 고른 것에 덧붙인 의견은 직접 입력을 고른 것으로 세지 않는다.
+    const { otherLabel } = question;
+    if (otherLabel) options.push({ label: otherLabel, count: parsed.filter((row) => row.note && (question.kind === "MULTI" || row.choice === null)).length });
+    return { ...base, kind: question.kind, options, otherLabel, notes };
   });
 }
 
