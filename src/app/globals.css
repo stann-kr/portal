@@ -621,7 +621,7 @@
 }
 
 /* 글이 짧은 단계로 넘어가도 단계 줄이 늘 같은 높이에서 멈추도록 한 화면을 채운다. */
-.guide-reader[data-view="lesson"] { min-height: calc(100dvh - var(--guide-bar-top) - 2rem); }
+.guide-reader[data-view="lesson"] { min-height: calc(100dvh - var(--guide-bar-top) - 1rem); }
 
 .guide-reader [data-guide-step] :is(h3, tr) { scroll-margin-top: var(--guide-top); }
 

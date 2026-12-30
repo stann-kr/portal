@@ -1218,18 +1218,31 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
   }, [activePath, activeTitle]);
   const scrolls = useRef(new Map<TabId, { window: number; pane: number }>());
   // 같은 탭에서 본문이 바뀌면(다음 레슨 등) 앞 본문에서 보던 높이와 초점을 물려받지 않는다.
-  // 새 본문을 불러오는 동안에는 활성 탭이 비므로, 탭마다 본문 번호를 따로 견준다.
-  const bodies = useRef(new Map<TabId, number>());
+  // 새 본문을 불러오는 동안에는 활성 탭이 비므로 탭마다 따로 견준다. 가이드는 모든 쪽이 한 작업이라 쪽 번호도 함께 본다.
+  const bodies = useRef(new Map<TabId, string>());
   useLayoutEffect(() => {
-    const seen = new Map(workspace.state.tabs.map((tab) => [tab.id, tab.bodyVersion ?? 0]));
-    for (const [id, version] of seen) {
-      if ((bodies.current.get(id) ?? version) === version) continue;
+    const seen = bodies.current;
+    const next = new Map<TabId, string>();
+    for (const tab of workspace.state.tabs) {
+      // 대기로 보낸 작업은 돌아왔을 때 보던 자리를 이어야 하므로 마지막 본문을 그대로 둔다.
+      if (!tab.entry && seen.has(tab.id)) {
+        next.set(tab.id, seen.get(tab.id)!);
+        continue;
+      }
+      const page = tab.entry?.kind === "guide" ? tab.entry.data.article?.reader.page.id : undefined;
+      next.set(tab.id, `${tab.bodyVersion ?? 0}:${page ?? ""}`);
+    }
+    for (const [id, body] of next) {
+      if ((seen.get(id) ?? body) === body) continue;
       scrolls.current.delete(id);
       splitScrolls.current.delete(id);
       lastFocus.current.delete(id);
+      // 미리 받아 둔 쪽은 불러오는 화면 없이 바로 바뀌어, 활성 탭이 그대로여도 여기서 맨 위로 올린다.
+      if (pair?.includes(id)) document.getElementById(`${surfaceId}-${id}`)?.scrollTo(0, 0);
+      else if (id === active) window.scrollTo(0, 0);
     }
-    bodies.current = seen;
-  }, [workspace.state.tabs]);
+    bodies.current = next;
+  }, [active, pair, surfaceId, workspace.state.tabs]);
   useLayoutEffect(() => {
     const sameBody = currentId.current === active && previousVersion.current === activeVersion;
     const barChanged = previousBar.current !== workspace.showWorkTabs;
