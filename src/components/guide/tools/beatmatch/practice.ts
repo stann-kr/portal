@@ -124,7 +124,7 @@ export function advice(result: PracticeResult, match: Match, launched: boolean) 
   if (!launched) return "A의 킥을 네 번 세고 다음 킥에 PLAY를 누르세요.";
   if (Math.abs(bpm(match) - match.reference) >= LIMIT.tempoBpm) {
     const delta = (match.reference - bpm(match)) / match.base * 100;
-    return `TEMPO를 ${Math.abs(delta).toFixed(2)}% 더 ${delta > 0 ? "올린" : "내린"} 뒤 조그로 박을 붙여 보세요.`;
+    return `TEMPO 값을 ${Math.abs(delta).toFixed(2)}% 더 ${delta > 0 ? "높인" : "낮춘"} 뒤 조그로 박을 붙여 보세요.`;
   }
   if (Math.abs(startOffsetPct) > LIMIT.launchPct && Math.abs(startOffsetPct) >= driftPct) {
     return `첫 출발이 한 박의 ${Math.abs(startOffsetPct).toFixed(0)}% ${startOffsetPct > 0 ? "빨랐습니다. 조금 늦게" : "늦었습니다. 조금 일찍"} 눌러 보세요.`;

@@ -98,7 +98,7 @@ test("손을 떼고 단계별 시간을 채워야 통과한다. 화면을 본 �
       assert.ok(!outcome(r).recordable);
     }
     assert.match(advice(result, r.match, true), /평균 차이/);
-    assert.match(advice(result, { ...r.match, tempo: 0 }, true), /1.47% 더 올린/);
+    assert.match(advice(result, { ...r.match, tempo: 0 }, true), /1.47% 더 높인/);
     assert.match(advice({ ...result, detail: { ...result.detail, startOffsetPct: 20 } }, r.match, true), /조금 늦게/);
     const better = { ...result, detail: { ...result.detail, driftPct: 2 } };
     assert.equal(best([result, better, { ...result, seconds: 1, passed: false }]), better);
