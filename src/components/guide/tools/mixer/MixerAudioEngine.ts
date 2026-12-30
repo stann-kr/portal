@@ -12,10 +12,12 @@ type ChannelStrip = {
   meterBuffer: Uint8Array<ArrayBuffer>;
 };
 
+const INPUT = 0.6;
+
 function createChannelStrip(context: AudioContext, destination: AudioNode): ChannelStrip {
   const input = context.createGain();
-  // 두 입력의 피크가 1로 겹쳐도 공용 볼륨(0.6) 뒤 0.336. EQ를 올릴 여유를 남긴다.
-  input.gain.value = 0.28;
+  // 두 입력의 피크가 1로 겹쳐도 공용 볼륨(0.6) 뒤 0.72. 다른 연습 도구와 비슷한 크기로 들린다.
+  input.gain.value = INPUT;
 
   // LOW 최소에서 320Hz 하이패스 두 단과 -36dB 셸프를 함께 쓴다.
   const lowKill = [context.createBiquadFilter(), context.createBiquadFilter()];
@@ -109,7 +111,7 @@ export class MixerAudioEngine {
       const normalized = Math.abs(strip.meterBuffer[index] - 128) / 128;
       if (normalized > peak) peak = normalized;
     }
-    return Math.min(1, peak * 1.8);
+    return Math.min(1, peak / INPUT * 0.8);
   }
 
   dispose(): void {

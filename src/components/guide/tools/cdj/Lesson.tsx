@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { GuideToolProps } from "../types";
@@ -68,27 +68,40 @@ export function useLesson({ completed, onMission, onResult }: GuideToolProps) {
 export function MissionList({ lesson, onExplain, explainable }: Pick<GuideToolProps, "onExplain" | "explainable"> & {
   lesson: ReturnType<typeof useLesson>;
 }) {
-  const { level, list, round, mission, choose } = lesson;
+  const { level, list, round, mission, active, choose } = lesson;
+  // 덱이 바로 보이도록 지금 과제 한 줄만 두고 나머지는 접는다.
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const explain = (m: typeof active) => onExplain && explainable?.includes(m.id) && <Button type="button" size="sm" variant="ghost" className="min-h-11 px-2 underline underline-offset-4"
+    aria-label={m.text + " 설명 보기"} onClick={event => onExplain(m.id, event.currentTarget)}>설명 보기</Button>;
   return <>
     <div role="group" aria-label="과제 묶음" className="grid grid-cols-4 gap-0.5">
       {levels.map(l => <Button type="button" key={l.id} className="min-h-11 px-1" variant={l.id === level ? "default" : "secondary"}
         aria-pressed={l.id === level} onClick={() => choose(l.id)}>{l.title}</Button>)}
     </div>
-    <ul aria-label="과제" className="my-1 divide-y divide-border text-ui">
+    <div className="my-1 flex items-center gap-1 text-ui">
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}
+        className="flex min-h-11 flex-1 items-center gap-2 px-2 text-left focus-visible:outline-2 focus-visible:outline-ring">
+        <ChevronDown className={cn("size-4 shrink-0", open && "rotate-180")} strokeWidth={1.6} aria-hidden="true" />
+        <span className="shrink-0 text-secondary-foreground tabular-nums">과제 {list.filter(m => round.done.includes(m.id)).length}/{list.length} 완료</span>
+        {!open && <span className="font-semibold text-foreground">{active.text}</span>}
+      </button>
+      {!open && explain(active)}
+    </div>
+    <ul id={listId} hidden={!open} aria-label="과제" className="mb-1 divide-y divide-border text-ui">
       {list.map(m => {
         const complete = round.done.includes(m.id);
         const selected = mission === m.id;
         return <li key={m.id} className={cn("flex items-center gap-1", selected && "bg-row")}>
           <button type="button" className={cn("flex min-h-11 flex-1 items-center gap-2 px-2 text-left focus-visible:outline-2 focus-visible:outline-ring",
             selected ? "font-semibold text-foreground" : "text-secondary-foreground")}
-            aria-current={selected ? "step" : undefined} onClick={() => choose(level, m.id)}>
+            aria-current={selected ? "step" : undefined} onClick={() => { choose(level, m.id); setOpen(false); }}>
             <span className={cn("inline-flex size-4 shrink-0 items-center justify-center", complete ? "bg-primary text-primary-foreground" : "bg-muted")}>
               {complete && <Check className="size-3" strokeWidth={2.4} aria-hidden="true" />}
             </span>
             <span>{m.text}{complete && <span className="sr-only"> (해 봄)</span>}</span>
           </button>
-          {onExplain && explainable?.includes(m.id) && <Button type="button" size="sm" variant="ghost" className="min-h-11 px-2 underline underline-offset-4"
-            aria-label={m.text + " 설명 보기"} onClick={event => onExplain(m.id, event.currentTarget)}>설명 보기</Button>}
+          {explain(m)}
         </li>;
       })}
     </ul>
