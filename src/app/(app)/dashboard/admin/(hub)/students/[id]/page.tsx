@@ -40,6 +40,8 @@ import { AdminAssignmentsPanel } from "@/components/admin/assignments/AdminAssig
 import { getLessonGroups, getStudentGroupLessonStarts, getStudentLessonGroup } from "@/lib/actions/lessonGroups";
 import { getStudentCalendarFeedIssuedAt } from "@/lib/actions/calendarFeed";
 import { getCalendarSyncTargetState, type CalendarSyncTargetState } from "@/lib/actions/calendarSync";
+import { getGuidePractice } from "@/lib/actions/guidePractice";
+import type { GuidePractice } from "@/lib/guide-practice";
 import { getStudentGuideAccess, type StudentGuideAccessView } from "@/lib/actions/guideAccess";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getSubmissionReviewStatus } from "@/lib/assignment-submission";
@@ -270,7 +272,7 @@ export default async function StudentDetailPage({
     ? getSubscribedLessonsForStudent(studentId).catch(() => [])
     : undefined;
   // Overview 탭 데이터는 미리 병렬 fetch
-  const [modules, lessons, calendarFeedIssuedAt, accountState, studentMemo, connectedLessons, lessonNoteIds, guideAccess, calendarSync] = await (activeTab === "overview"
+  const [modules, lessons, calendarFeedIssuedAt, accountState, studentMemo, connectedLessons, lessonNoteIds, guideAccess, guidePractice, calendarSync] = await (activeTab === "overview"
     ? Promise.all([
         // 커리큘럼이 숨겨져 있으면 읽지 않는다(src/lib/curriculum-visibility.ts).
         isCurriculumVisible() ? getCurriculumByStudent(studentId) : Promise.resolve([]),
@@ -281,10 +283,11 @@ export default async function StudentDetailPage({
         getConnectedLessonsForStudent(studentId),
         getLessonNoteIdsForStudent(studentId),
         getStudentGuideAccess(studentId),
+        getGuidePractice(studentId).catch(() => null),
         // 캘린더 구역(IA-01): 이 학생의 동기화 매핑과 레슨 캘린더 가져오기 상태. 못 읽으면 구역이 열릴 때 다시 읽는다.
         getCalendarSyncTargetState({ kind: "student", id: studentId }).catch(() => undefined),
       ])
-    : Promise.resolve([[], [], null, { kind: "active" }, null, [], {}, undefined, undefined] as [
+    : Promise.resolve([[], [], null, { kind: "active" }, null, [], {}, undefined, undefined, undefined] as [
         Awaited<ReturnType<typeof getCurriculumByStudent>>,
         Awaited<ReturnType<typeof getLessonsByStudent>>,
         Date | null,
@@ -293,6 +296,7 @@ export default async function StudentDetailPage({
         Awaited<ReturnType<typeof getConnectedLessonsForStudent>>,
         Record<string, string>,
         StudentGuideAccessView | undefined,
+        GuidePractice | null | undefined,
         CalendarSyncTargetState | null | undefined,
       ]));
   // 만료·지난 레슨 판단은 서버 시각 하나로 정해 화면 hydration과 어긋나지 않게 한다.
@@ -400,6 +404,7 @@ export default async function StudentDetailPage({
           memos={memos}
           account={account}
           guideAccess={guideAccess}
+          guidePractice={guidePractice}
           studentName={name}
           deletion={deletion}
           referenceTime={referenceTime}

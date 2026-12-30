@@ -33,6 +33,8 @@ import {
 } from "@/lib/actions/lessons";
 import { StudentCalendarSection } from "@/components/admin/calendar-sync/StudentCalendarSection";
 import type { CalendarSyncTargetState } from "@/lib/actions/calendarSync";
+import { GuidePracticeSummary } from "./GuidePracticeSummary";
+import type { GuidePractice } from "@/lib/guide-practice";
 import { GuideAccessControl } from "@/components/admin/GuideAccessControl";
 import { StudentInviteControl } from "@/components/admin/StudentInviteControl";
 import { StudentPasswordResetControl } from "@/components/admin/StudentPasswordResetControl";
@@ -103,6 +105,7 @@ interface OverviewTabProps {
     | { kind: "invite"; expiresAt: Date; expired: boolean };
   /** 이 학생의 가이드 열람 설정과 가이드 페이지 목록. 없으면 "가이드" 구획을 그리지 않는다. */
   guideAccess?: StudentGuideAccessView;
+  guidePractice?: GuidePractice | null;
   /** 확인 문구에 쓰는 학생 이름(없으면 이메일). 있으면 계정 구역 맨 아래에 '수강 종료'를 둔다. */
   studentName?: string;
   /** 가입 전 학생의 삭제 상태(StudentArchive 5번). 없으면 가입한 학생처럼 수강 종료만 둔다. */
@@ -405,6 +408,7 @@ export function OverviewTab({
   memos,
   account = { kind: "active" },
   guideAccess,
+  guidePractice,
   studentName,
   deletion = { kind: "signed-up" },
   referenceTime,
@@ -783,6 +787,12 @@ export function OverviewTab({
           <LedgerSection labelledBy={`${overviewId}-guide-access-heading`}>
             <LedgerSectionHeader id={`${overviewId}-guide-access-heading`} title="가이드 열람" />
             <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
+          </LedgerSection>
+        ) : null}
+        {guidePractice !== undefined ? (
+          <LedgerSection labelledBy={`${overviewId}-guide-practice-heading`}>
+            <LedgerSectionHeader id={`${overviewId}-guide-practice-heading`} title="가이드 연습" />
+            <GuidePracticeSummary practice={guidePractice} referenceTime={referenceTime} />
           </LedgerSection>
         ) : null}
       </AccountColumn>

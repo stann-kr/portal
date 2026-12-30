@@ -14,6 +14,7 @@ import { GUIDE_FIGURES_SELECTOR, GUIDE_REVEAL_EVENT, GuideFigureViewer } from "@
 import { enhanceGuideTables } from "./guide-tables";
 import { GuideLessonFold } from "@/components/guide/GuideLessonFold";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
+import type { GuidePractice } from "@/lib/guide-practice";
 import { GuideToolHost } from "@/components/guide/GuideToolHost";
 import { GuideNextPageContext } from "@/components/guide/guide-next-page";
 import { readingAnchor, revealCurrentStep, scrollGuide } from "./guide-position";
@@ -64,6 +65,8 @@ export function GuideReader({
   canAsk,
   canQuote = false,
   isAdmin = false,
+  readOnly = false,
+  practice,
   showStudentNames,
   actorId,
 }: {
@@ -75,6 +78,8 @@ export function GuideReader({
   /** 고른 글을 학생 노트에 인용으로 담는다(학생·관리자). */
   canQuote?: boolean;
   isAdmin?: boolean;
+  readOnly?: boolean;
+  practice?: GuidePractice;
   showStudentNames: boolean;
   actorId: string;
 }) {
@@ -113,7 +118,8 @@ export function GuideReader({
   }, [blockIds, questions]);
 
   const steps = useMemo(() => splitGuideLesson(page.contentHtml, TOOL_IDS), [page.contentHtml]);
-  const { view, missions, checks, lastSteps, rememberStep, setView, completeMission, toggleCheck } = useGuideProgress(actorId);
+  const { view, missions, checks, lastSteps, rememberStep, setView, completeMission, recordResult, results, toggleCheck } =
+    useGuideProgress(actorId, isAdmin, readOnly, practice);
   const nextPage = use(GuideNextPageContext);
   const [stepIndex, setStepIndex] = useState(0);
   const step = Math.min(stepIndex, steps.length - 1);
@@ -448,6 +454,9 @@ export function GuideReader({
                       expanded={lesson && stepOrder === step}
                       completed={missions[part.toolId] ?? NO_MISSIONS}
                       onMission={completeMission}
+                      actorId={readOnly ? undefined : actorId}
+                      results={results}
+                      onResult={recordResult}
                     />
                   ) : part.kind === "figures" ? <GuideFigureViewer segment={part} />
                     : lesson && part.folds.length > 0 ? (

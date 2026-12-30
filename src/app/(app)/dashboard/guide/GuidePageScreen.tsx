@@ -12,6 +12,7 @@ import { GuideReadingScreen, type GuideReadingData } from "@/components/guide/Gu
 import { GuideClosedNotice } from "@/components/guide/GuideClosedNotice";
 import { formatNoteUpdated } from "@/components/notes/note-display";
 import { getGuidePage, getGuidePages, getGuideQuestions, isGuideClosedForViewer } from "@/lib/actions/guide";
+import { getGuidePractice } from "@/lib/actions/guidePractice";
 import { getGuidePageViewers } from "@/lib/actions/guideAccess";
 import type { AuthSession } from "@/lib/auth-guard";
 import { guidePagePath, listGuideBlockIds } from "@/lib/guide-content";
@@ -26,10 +27,11 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
   const target = index ? pages[0]?.id : pageId;
   let article: GuideReadingData | undefined;
   if (target) {
-    const [page, questions, viewers] = await Promise.all([
+    const [page, questions, viewers, practice] = await Promise.all([
       getGuidePage(target),
       getGuideQuestions(target),
       isAdmin ? getGuidePageViewers(target) : null,
+      isAdmin ? undefined : getGuidePractice(session.user.id).catch(() => undefined),
     ]);
     if (!page) {
       if (await isGuideClosedForViewer()) return <><WorkRouteUnavailable revoked /><GuideClosedNotice /></>;
@@ -54,6 +56,8 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
         canAsk: !isAdmin,
         canQuote: true,
         isAdmin,
+        readOnly: Boolean(session.studentView),
+        practice,
         showStudentNames: isAdmin,
         actorId: session.user.id,
       },

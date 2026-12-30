@@ -503,10 +503,25 @@ test("admin overview guide section applies several choices only on 저장, keeps
       return { ok: false, error: "가이드 열람 설정을 저장하지 못했습니다. 다시 시도해 주세요." };
     },
   });
-  const overview = (guideAccess: Parameters<typeof OverviewTab>[0]["guideAccess"]) => <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={guideAccess} />;
+  const practice = {
+    results: [0, 1, 2].map((i) => ({
+      id: String(i), toolId: "beatmatch", level: "phase", at: Date.UTC(2026, 11, 30, 16) - i,
+      passed: i === 1, seconds: 5 + i, detail: { startOffsetPct: 3 },
+    })),
+    missions: [{ toolId: "rhythm", missionId: "kick-only", at: 1 }],
+  };
+  const overview = (guideAccess: Parameters<typeof OverviewTab>[0]["guideAccess"]) =>
+    <OverviewTab studentId="student-1" modules={[]} lessons={[]} guideAccess={guideAccess} guidePractice={practice} />;
   const root = await render(context, overview({ setting: "CLOSED", pageIds: [], pages: guidePages() }));
   const section = browser.document.querySelector('[aria-labelledby$="-guide-access-heading"]');
   assert.ok(section, "the guide section sits in the overview");
+  const history = browser.document.querySelector('[aria-labelledby$="-guide-practice-heading"] details');
+  assert.ok(history && !history.hasAttribute("open"));
+  assert.match(history.querySelector("summary")?.textContent ?? "", /12\.31 · 비트매칭 1\/4단계 통과 · CDJ 0\/4묶음 완료/u);
+  assert.match(history.textContent, /최근 3회 · 최고 6초/u);
+  assert.match(history.textContent, /3\.0%만큼 빨랐습니다/u);
+  assert.match(history.textContent, /클랩으로 2·4박 찾기/u);
+  assert.doesNotMatch(history.textContent, /킥만 남기고 들어 보기|beatmatch/u);
   const text = () => section.textContent ?? "";
   const status = () => section.querySelector('[role="status"]')?.textContent ?? "";
   const checked = () => [...section.querySelectorAll('[role="radio"]')].filter((radio) => radio.getAttribute("aria-checked") === "true").map((radio) => radio.textContent);
