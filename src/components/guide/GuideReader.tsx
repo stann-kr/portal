@@ -8,7 +8,7 @@ import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState
 import Link from "@/components/ui/app-link";
 import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { GUIDE_READING_COLUMN, GUIDE_READING_CONTENT, GuideQuestions } from "./GuideReadingLayout";
-import { ChevronLeft, ChevronRight, CircleHelp, FilePlus2, MessageCircleQuestion, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, FilePlus2, Hand, MessageCircleQuestion, X } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { GUIDE_FIGURES_SELECTOR, GUIDE_REVEAL_EVENT, GuideFigureViewer } from "@/components/guide/GuideFigureViewer";
 import { enhanceGuideTables } from "./guide-tables";
@@ -421,6 +421,7 @@ export function GuideReader({
                   )}
                 >
                   {item.title}
+                  {item.parts.some((part) => part.kind === "tool") && <Hand className="size-3.5 shrink-0" strokeWidth={1.6} role="img" aria-label="실습 있음" />}
                   {asked > 0 ? <span className="tabular-nums">· 질문 {asked}</span> : null}
                 </button>
               );

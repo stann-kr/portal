@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import {
-  TOTAL_TRACK_BARS,
-  TRACK_SECTIONS,
+  PHRASE_TARGET_BEAT,
+  PHRASE_TOTAL_BEATS,
   clampBpm,
   createDefaultMutes,
   createDefaultPattern,
@@ -35,20 +37,46 @@ test("드럼 패턴: 기본 16칸·토글·킥 단독·클랩 2·4박 판별", (
   assert.equal(clampBpm(155), 140);
 });
 
-test("트랙 구조와 프레이즈 세는 법: 224마디 합계·0부터 8까지·오차 판정", () => {
-  const total = TRACK_SECTIONS.reduce((sum, section) => sum + section.bars, 0);
-  assert.equal(total, TOTAL_TRACK_BARS);
-  assert.deepEqual(TRACK_SECTIONS.map((s) => s.startBar), [1, 33, 97, 129, 193]);
+test("실제 곡의 문제는 앞 8마디와 뒤 2마디가 있고 16박 평균으로 확인되는 변화만 낸다", () => {
+  assert.equal(GUIDE_TRACKS.length, 6);
+  for (const track of GUIDE_TRACKS) {
+    const wave = readFileSync(`public/guide-tracks/${track.slug}.wave`);
+    assert.equal(wave.length, track.beats * 16 * 3);
+    assert.ok(track.sections.length);
+    let last = 0;
+    for (const { start, end, change } of track.sections) {
+      const where = `${track.slug} · ${start}박`;
+      assert.ok(start >= last && start < end && end <= track.beats, where);
+      assert.equal(start % 16, 0, where);
+      assert.ok(start >= PHRASE_TARGET_BEAT && start - PHRASE_TARGET_BEAT + PHRASE_TOTAL_BEATS <= end, where);
+      last = end;
 
-  assert.equal(formatPhraseCount(0).main, "쿵");
-  assert.equal(formatPhraseCount(1).main, "2");
-  assert.equal(formatPhraseCount(4).main, "1");
-  assert.equal(formatPhraseCount(28).main, "7");
-  assert.equal(formatPhraseCount(32).main, "8");
-  assert.equal(formatPhraseCount(32).isChangeBeat, true);
+      const low = change.startsWith("킥");
+      const mean = (beat: number) => {
+        let sum = 0;
+        for (let i = 0; i < 256; i++) sum += wave[(beat * 16 + i) * 3 + (low ? 0 : 2)]!;
+        return sum / 256;
+      };
+      const delta = mean(start) - mean(start - 16);
+      assert.ok((change.endsWith("빠집니다") ? -delta : delta) >= (low ? 95 : 25), where);
+    }
+  }
+});
 
-  assert.equal(evaluatePhraseHit(32).hit, true);
-  assert.equal(evaluatePhraseHit(31.5).hit, true);
-  assert.equal(evaluatePhraseHit(29.5).hit, false);
-  assert.equal(evaluatePhraseHit(34).roundedDiff, 2);
+test("프레이즈 세는 법은 달라도 바뀌는 박과 판정 폭은 같다", () => {
+  const positions = [0, 1, 4, 28, 29, 30, 31, 32, 36, 64];
+  assert.deepEqual(positions.map((pos) => formatPhraseCount(pos).main),
+    ["1", "2", "2", "8", "2", "3", "4", "1", "2", "1"]);
+  assert.deepEqual(positions.map((pos) => formatPhraseCount(pos, "zero").main),
+    ["쿵", "2", "1", "7", "2", "3", "4", "8", "1", "8"]);
+  for (const mode of ["one", "zero"] as const) {
+    assert.deepEqual(positions.filter((pos) => formatPhraseCount(pos, mode).isChangeBeat), [32, 64]);
+    assert.equal(evaluatePhraseHit(32, mode).hit, true);
+    assert.equal(evaluatePhraseHit(31.5, mode).hit, true);
+    assert.equal(evaluatePhraseHit(29.5, mode).hit, false);
+    assert.equal(evaluatePhraseHit(34, mode).roundedDiff, 2);
+    assert.equal(evaluatePhraseHit(31.25, mode).hit, true);
+    assert.equal(evaluatePhraseHit(32.75, mode).hit, true);
+    assert.equal(evaluatePhraseHit(32.76, mode).hit, false);
+  }
 });
