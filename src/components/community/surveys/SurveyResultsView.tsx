@@ -18,7 +18,7 @@ import { ErrorText } from "@/components/ui/error-text";
 import { deleteSurvey, setSurveyStatus, type SurveyResults } from "@/lib/actions/surveys";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
+import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, visibleSurveyQuestions, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 import { SurveyFrame } from "./SurveyFrame";
 
@@ -216,9 +216,14 @@ function QuestionResult({ number, question, people }: { number: number; question
           <span className="min-w-0 whitespace-pre-wrap break-words">{question.prompt}</span>
         </h2>
         <p className="text-xs text-muted-foreground">
-          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"} · 답 {question.answered}
+          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"} · 대상 {question.eligible}명 · 답 {question.answered}
           {question.kind === "SCALE" && question.average !== null ? ` · 평균 ${question.average.toFixed(1)}` : ""}
         </p>
+        {question.showIf ? (
+          <p className="break-words text-ui text-secondary-foreground">
+            {question.showIf.question + 1}번에서 {question.conditionLabels} 고른 사람에게만
+          </p>
+        ) : null}
       </div>
       {question.kind === "TEXT" ? (
         texts.length ? <TextAnswers texts={texts} /> : <p className="text-ui text-muted-foreground">아직 답이 없습니다.</p>
@@ -310,7 +315,7 @@ function PersonAnswers({ person, questions }: { person: Person; questions: Surve
     <>
       <p className="text-ui text-secondary-foreground">{formatKstMonthDayTime(person.submittedAt)} 제출</p>
       <ol className="flex flex-col gap-4 break-words py-4">
-        {questions.map((question, index) => {
+        {visibleSurveyQuestions(questions, person.answers).map((question, index) => {
           const { picks, text } = answerParts(question, person);
           const labels = picks.map((pick) => {
             if (question.kind === "SCALE") {

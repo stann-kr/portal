@@ -20,7 +20,7 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, visibleSurveyQuestions, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
@@ -45,9 +45,20 @@ function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answ
     } else if (question.kind === "SINGLE" && Number.isInteger(value) && (value as number) >= 0 && (value as number) < question.options.length) {
       choice = value as number;
     } else if (question.kind === "SCALE" && SCALE_VALUES.some((scale) => scale === value)) choice = value as number;
-    if (choice !== null || note) answers[question.id] = joinSurveyAnswer(choice, note);
+    if (question.otherLabel && isPendingOther(raw[question.id])) answers[question.id] = { choice, note };
+    else if (choice !== null || note) answers[question.id] = joinSurveyAnswer(choice, note);
   }
   return answers;
+}
+
+// 빈 직접 입력을 고른 순간만 보관본에 빈 note 객체를 둔다. 선택을 풀면 일반 답으로 돌아간다.
+function isPendingOther(value: unknown) {
+  return value !== null && typeof value === "object" && "note" in value && typeof value.note === "string" && !value.note.trim();
+}
+
+function visibleFields(questions: SurveyQuestion[], answers: Answers) {
+  const pending = new Set(questions.filter((item) => item.otherLabel && isPendingOther(answers[item.id])).map((item) => item.id));
+  return visibleSurveyQuestions(questions, answers, pending);
 }
 
 const isEmpty = (value: SurveyAnswerValue | undefined) => {
@@ -101,7 +112,7 @@ export function SurveyResponseForm(props: ResponseProps) {
       <ResponseNotice survey={survey} statusId={id} previouslyNamed={survey.previouslyNamed} />
       <p className="text-ui text-secondary-foreground">학생 시선에서는 응답 여부와 답을 숨깁니다.</p>
       <ol className="flex flex-col gap-3">
-        {survey.questions.map((question, index) => (
+        {visibleSurveyQuestions(survey.questions, {}).map((question, index) => (
           <QuestionField
             key={question.id}
             fieldId={`${id}-${question.id}`}
@@ -124,6 +135,8 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
   const statusId = useId();
   const initial = survey.answers ?? {};
   const [answers, setAnswers] = useState<Answers>(initial);
+  const visible = visibleFields(survey.questions, answers);
+  const [announcement, setAnnouncement] = useState("");
   const [previouslyNamed, setPreviouslyNamed] = useState(survey.previouslyNamed);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; questionId?: string } | null>(null);
@@ -159,7 +172,14 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
   }, [answers, clear, editable, loaded, restoreCount, save, signature]);
 
   const setAnswer = (questionId: string, value: SurveyAnswerValue) => {
-    setAnswers((current) => ({ ...current, [questionId]: value }));
+    const next = { ...answers, [questionId]: value };
+    const fields = visibleFields(survey.questions, next);
+    if (fields.some((field, i) => visible[i] !== field) || fields.length !== visible.length) {
+      const added = fields.flatMap((field, i) => visible.includes(field) ? [] : [`${i + 1}번`]);
+      setAnnouncement(added.length ? `${added.join(", ")} 질문이 나타났습니다.` : "");
+      setError(null);
+    }
+    setAnswers(next);
     setMessage(null);
     if (error?.questionId === questionId) setError(null);
   };
@@ -171,16 +191,19 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
   const submit = () => {
     if (!editable || pending || !draft.loaded || !draft.canSubmit) return;
     // 필수 질문을 비웠으면 보내기 전에 그 질문으로 초점을 옮긴다.
-    const missing = survey.questions.findIndex((question) => question.required && isEmpty(answers[question.id]));
+    const needsOther = (question: SurveyQuestion) => isPendingOther(answers[question.id])
+      && survey.questions.some((item) => item.showIf?.other && survey.questions[item.showIf.question] === question);
+    const missing = visible.findIndex((question) => needsOther(question) || (question.required && isEmpty(answers[question.id])));
     if (missing >= 0) {
-      const question = survey.questions[missing]!;
-      setError({ text: `${missing + 1}번 질문은 꼭 답해야 합니다.`, questionId: question.id });
+      const question = visible[missing]!;
+      const text = needsOther(question) ? `${missing + 1}번 질문에서 직접 입력을 골랐습니다. 내용을 적어 주세요.` : `${missing + 1}번 질문은 꼭 답해야 합니다.`;
+      setError({ text, questionId: question.id });
       return;
     }
     draft.flush();
     setError(null);
     setMessage(null);
-    const sending = answers;
+    const sending = Object.fromEntries(visible.filter(({ id }) => id in answers).map(({ id }) => [id, answers[id]]));
     startTransition(async () => {
       try {
         const result = await submitSurveyResponse({ surveyId: survey.id, answers: sending, named: survey.showNames });
@@ -188,8 +211,8 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
           setError({ text: result.error });
           return;
         }
-        clear({ reason: "submitted", submittedData: { answers: sending } });
-        initialSignature.current = JSON.stringify(sending);
+        clear({ reason: "submitted", submittedData: { answers } });
+        initialSignature.current = JSON.stringify(answers);
         setPreviouslyNamed(survey.showNames);
         setMessage(result.updated ? "응답을 고쳤습니다." : "응답을 보냈습니다. 마감 전까지 고칠 수 있습니다.");
       } catch {
@@ -212,8 +235,11 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
     >
       <ResponseNotice survey={survey} statusId={statusId} previouslyNamed={previouslyNamed} />
 
+      <p role="status" className="sr-only">
+        <span key={visible.map((field) => field.id).join(",")}>{announcement}</span>
+      </p>
       <ol className="flex flex-col gap-3">
-        {survey.questions.map((question, index) => (
+        {visible.map((question, index) => (
           <QuestionField
             key={question.id}
             fieldId={`${formId}-${question.id}`}
@@ -275,7 +301,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   const helpId = `${id}-help`;
   const describedBy = [question.help ? helpId : "", errorText ? errorId : ""].filter(Boolean).join(" ") || undefined;
   // 직접 입력을 골랐지만 아직 쓰지 않은 상태와, 다른 답을 골라 잠시 뺀 글.
-  const [otherOpen, setOtherOpen] = useState(false);
+  const otherOpen = isPendingOther(value);
   const [keptOther, setKeptOther] = useState("");
   const help = question.help ? <p id={helpId} className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{question.help}</p> : null;
   const heading = (
@@ -308,7 +334,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   }
 
   const { choice, note } = splitSurveyAnswer(value) as { choice: number | number[] | null; note: string };
-  const choose = (next: number | number[] | null) => onChange(joinSurveyAnswer(next, note));
+  const choose = (next: number | number[] | null) => onChange(otherOpen ? { choice: next, note } : joinSurveyAnswer(next, note));
   // 의견만으로도 답이 되므로, 의견을 적었으면 필수 질문도 고른 것을 지울 수 있다.
   const clearable = (!question.required || note.trim() !== "") && !disabled;
   const noteField = <NoteField note={note} disabled={disabled} questionLabelId={promptId} onChange={(next) => onChange(joinSurveyAnswer(choice, next))} />;
@@ -357,13 +383,12 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   const pickOption = (next: number | number[] | null) => {
     if (!otherLabel || multi) { choose(next); return; }
     if (otherOn) setKeptOther(note);
-    setOtherOpen(false);
     onChange(next);
   };
   const toggleOther = (on: boolean) => {
-    setOtherOpen(on);
     if (!on) setKeptOther(note);
-    onChange(joinSurveyAnswer(multi ? choice : null, on ? note || keptOther : ""));
+    const next = multi ? choice : null;
+    onChange(on ? { choice: next, note: note || keptOther } : next);
   };
   const chosen = new Set(Array.isArray(choice) ? choice : typeof choice === "number" ? [choice] : []);
   return (
@@ -415,10 +440,9 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
               <Textarea
                 aria-labelledby={`${promptId} ${id}-other`}
                 value={note}
-                onChange={(event) => { setOtherOpen(true); onChange(joinSurveyAnswer(multi ? choice : null, event.target.value)); }}
+                onChange={(event) => onChange({ choice: multi ? choice : null, note: event.target.value })}
                 maxLength={SURVEY_LIMITS.note}
                 placeholder="직접 적어 주세요."
-                autoFocus={otherOpen && !note}
                 autoResize={{ minRows: 1, maxRows: 8 }}
                 disabled={disabled}
               />

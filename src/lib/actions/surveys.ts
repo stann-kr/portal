@@ -31,6 +31,7 @@ import {
   normalizeSurveyInput,
   parseStoredSurveyAnswer,
   parseSurveyOptions,
+  parseSurveyCondition,
   summarizeSurvey,
   surveyStructureSignature,
   SURVEY_QUESTIONS_CHANGED_ERROR,
@@ -124,17 +125,26 @@ async function loadQuestions(surveyId: string): Promise<SurveyQuestion[]> {
     .from(surveyQuestions)
     .where(eq(surveyQuestions.surveyId, surveyId))
     .orderBy(asc(surveyQuestions.position));
-  return rows.map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    prompt: row.prompt,
-    required: row.required,
-    options: parseSurveyOptions(row.options),
-    scaleMinLabel: row.scaleMinLabel ?? "",
-    scaleMaxLabel: row.scaleMaxLabel ?? "",
-    help: row.help,
-    otherLabel: row.otherLabel ?? "",
-  }));
+  const questions: SurveyQuestion[] = [];
+  for (const row of rows) {
+    let condition: unknown = null;
+    if (row.showIf) {
+      try { condition = JSON.parse(row.showIf); } catch { /* 손상된 조건은 항상 보인다. */ }
+    }
+    questions.push({
+      showIf: parseSurveyCondition(condition, questions),
+      id: row.id,
+      kind: row.kind,
+      prompt: row.prompt,
+      required: row.required,
+      options: parseSurveyOptions(row.options),
+      scaleMinLabel: row.scaleMinLabel ?? "",
+      scaleMaxLabel: row.scaleMaxLabel ?? "",
+      help: row.help,
+      otherLabel: row.otherLabel ?? "",
+    });
+  }
+  return questions;
 }
 
 async function countResponses(surveyId: string): Promise<number> {
@@ -150,8 +160,8 @@ async function findSurvey(surveyId: unknown) {
 
 function questionInsertStatements(surveyId: string, questions: SurveyInput["questions"]): DocumentAtomicStatement[] {
   return questions.map((question, position) => ({
-    query: `INSERT INTO survey_questions (id, survey_id, position, kind, prompt, required, options, scale_min_label, scale_max_label, help, other_label)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    query: `INSERT INTO survey_questions (id, survey_id, position, kind, prompt, required, options, scale_min_label, scale_max_label, help, other_label, show_if)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       createSecureUuid(),
       surveyId,
@@ -164,6 +174,7 @@ function questionInsertStatements(surveyId: string, questions: SurveyInput["ques
       question.kind === "SCALE" ? question.scaleMaxLabel || null : null,
       question.help,
       question.otherLabel || null,
+      question.showIf ? JSON.stringify(question.showIf) : null,
     ],
   }));
 }
@@ -448,7 +459,7 @@ export async function getSurveyResults(surveyId: string): Promise<SurveyResults 
     unanswered: survey.showNames && anonymous.size === 0
       ? students.filter((student) => !respondents.has(student.id)).map(surveyName).sort((a, b) => a.localeCompare(b, "ko"))
       : null,
-    questions: summarizeSurvey(questions, answers, new Set(people.keys())),
+    questions: summarizeSurvey(questions, answers, new Set(people.keys()), [...people.keys(), ...anonymous]),
   };
 }
 

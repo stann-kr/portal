@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, mock, test, type TestContext } from "node:test";
 import type { AuthSession } from "@/lib/auth-guard";
 import { d1DrizzleFor } from "@/db/d1-drizzle";
-import { profiles, surveyAnswers, surveyResponses } from "@/db/schema";
+import { profiles, surveyAnswers, surveyQuestions, surveyResponses } from "@/db/schema";
 import type { PushMessage } from "@/lib/push/messages";
 import type { PushAudience } from "@/lib/push/notify";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -57,7 +57,7 @@ const QUESTIONS = [
   { kind: "TEXT", prompt: "하고 싶은 말", required: false },
 ];
 
-async function setup(context: TestContext) {
+async function setup(context: TestContext, questions: unknown = QUESTIONS) {
   const isolated = await createIsolatedPortalD1();
   activeDb = isolated.db;
   sent = [];
@@ -71,7 +71,7 @@ async function setup(context: TestContext) {
     { id: "student-2", email: "student-2@example.com", displayName: "박학생", role: "student" },
   ]);
   as("admin-1", "admin");
-  const created = await actions.createSurvey({ survey: { title: "12월 레슨 설문", questions: QUESTIONS }, closesAt: "", operationId: crypto.randomUUID() });
+  const created = await actions.createSurvey({ survey: { title: "12월 레슨 설문", questions }, closesAt: "", operationId: crypto.randomUUID() });
   if (!created.success) throw new Error(created.error);
   const edit = await actions.getSurveyForEdit(created.surveyId);
   assert.ok(edit);
@@ -335,4 +335,91 @@ test("이름 없는 응답이 섞이면 미응답자도 감추고 이름 있는 
   const [first, , , last] = result.questions;
   assert.ok(first?.kind === "SINGLE" && last?.kind === "TEXT");
   assert.deepEqual([first.options[1]?.count, first.notes, last.texts], [2, [], ["익명 글"]]);
+});
+
+const CONDITIONAL = [
+  { ...QUESTIONS[0], otherLabel: "기타" },
+  { ...QUESTIONS[1], required: true, otherLabel: "직접 입력", showIf: { question: 0, options: [0, 2], other: true } },
+  { ...QUESTIONS[2], showIf: { question: 1, options: [1], other: true } },
+  { ...QUESTIONS[3], showIf: { question: 0, options: [0], other: false } },
+];
+
+test("이어진 조건에서 보이는 필수 질문만 검사하고 숨은 답은 저장·집계하지 않는다", async (context) => {
+  const { db, surveyId, questions } = await setup(context, CONDITIONAL);
+  const [single, multi, scale, text] = questions.map((question) => question.id);
+  assert.ok(single && multi && scale && text);
+  const send = (answers: unknown) => actions.submitSurveyResponse({ surveyId, answers });
+  as("student-1");
+  assert.ok((await send({ [single]: 1, [multi]: [1], [scale]: 6, [text]: "숨은 답" })).success);
+  assert.deepEqual((await actions.getSurveyForStudent(surveyId))?.answers, { [single]: 1 });
+  as("student-2");
+  assert.equal((await send({ [single]: 2 })).success, false);
+  assert.equal((await send({ [single]: 0, [multi]: [0, 1] })).success, false);
+  assert.equal((await send({ [single]: { choice: null, note: "기타 답" } })).success, false);
+  assert.equal((await send({ [single]: 0, [multi]: { choice: [0], note: "추가 답" } })).success, false);
+  assert.ok((await send({ [single]: 0, [multi]: [0, 1], [scale]: 5 })).success);
+  as("admin-1", "admin");
+  const results = await actions.getSurveyResults(surveyId);
+  assert.ok(results);
+  assert.deepEqual(results.questions.map((question) => [question.eligible, question.answered]), [[2, 2], [1, 1], [1, 1], [1, 0]]);
+  assert.equal(results.questions[3]?.conditionLabels, "‘짧다’를");
+  assert.deepEqual(results.people, []);
+  const serialized = JSON.stringify(results);
+  for (const hidden of ["숨은 답", "김학생", "박학생", "student-1", "student-2", ...(await db.select().from(surveyResponses)).map((row) => row.id)]) {
+    assert.equal(serialized.includes(hidden), false);
+  }
+});
+
+test("답을 바꿔 다시 내면 조건이 풀린 질문의 옛 답과 그 답에 딸린 답을 지운다", async (context) => {
+  const { db, surveyId, questions } = await setup(context, CONDITIONAL);
+  const [single, multi, scale, text] = questions.map((question) => question.id);
+  assert.ok(single && multi && scale && text);
+  await changeVisibility(surveyId, true);
+  as("student-1");
+  const send = (answers: unknown) => actions.submitSurveyResponse({ surveyId, answers, named: true });
+  assert.ok((await send({ [single]: 0, [multi]: { choice: [0], note: "그 외" }, [scale]: 4, [text]: "이전 답" })).success);
+  assert.equal((await db.select().from(surveyAnswers)).length, 4);
+  assert.deepEqual(await send({ [single]: 2, [multi]: [0] }), { success: true, updated: true });
+  assert.deepEqual((await actions.getSurveyForStudent(surveyId))?.answers, { [single]: 2, [multi]: [0] });
+  assert.ok((await send({ [single]: 1 })).success);
+  assert.equal((await db.select().from(surveyAnswers)).length, 1);
+  as("admin-1", "admin");
+  const results = await actions.getSurveyResults(surveyId);
+  assert.deepEqual(results?.people[0]?.answers, { [single]: 1 });
+  assert.deepEqual(results?.questions.map((question) => question.eligible), [1, 0, 0, 0]);
+});
+
+test("잘못된 기준·선택지를 거부하고 응답 뒤에는 조건과 기준 직접 입력을 잠근다", async (context) => {
+  const { db, surveyId, questions } = await setup(context, CONDITIONAL);
+  const edit = await actions.getSurveyForEdit(surveyId);
+  assert.ok(edit);
+  const save = (list: unknown) => actions.updateSurvey({
+    surveyId, version: edit.version, closesAt: "", survey: { title: edit.title, questions: list },
+  });
+  const change = (index: number, showIf: unknown) => save(questions.map((item, i) => i === index ? { ...item, showIf } : item));
+  for (const showIf of [
+    { question: 1, options: [0], other: false },
+    { question: 2, options: [0], other: false },
+    { question: 0, options: [3], other: false },
+    { question: 0, options: [], other: false },
+    { question: 0, options: [0], other: "false" },
+    "손상된 조건",
+  ]) assert.equal((await change(1, showIf)).success, false);
+  assert.equal((await change(0, { question: 1, options: [0], other: false })).success, false);
+  assert.equal((await change(3, { question: 2, options: [0], other: false })).success, false);
+  as("student-1");
+  assert.ok((await actions.submitSurveyResponse({ surveyId, answers: { [questions[0]!.id]: 1 } })).success);
+  as("admin-1", "admin");
+  assert.equal((await change(1, { question: 0, options: [2], other: true })).success, false);
+  assert.equal((await change(1, null)).success, false);
+  const removed = await save([{ ...questions[0], otherLabel: "" }, ...questions.slice(1)]);
+  assert.ok(!removed.success);
+  assert.match(removed.error, /직접 입력/u);
+  assert.ok((await change(1, { question: 0, options: [2, 0], other: true })).success);
+  for (const showIf of ["{", JSON.stringify({ question: 99, options: [0], other: false })]) {
+    await db.update(surveyQuestions).set({ showIf });
+    const corrupted = await actions.getSurveyForEdit(surveyId);
+    assert.ok(corrupted);
+    assert.ok(corrupted.questions.every((item) => item.showIf === null));
+  }
 });
