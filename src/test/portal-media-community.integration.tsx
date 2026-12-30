@@ -227,6 +227,7 @@ test("post readers: a student opening someone else's post records a read, the ad
   const root = await render(context, <PostDetailClient postId={post.id} post={post} initialCommentList={[]} currentUserId="student-1" isAdmin={false} returnTo="/community" />);
   await settle();
   assert.deepEqual(postReadCalls, ["read-post"]);
+  assert.doesNotMatch(browser.document.body.textContent, /학생에게 알림 보내기/u);
   assert.equal(browser.document.querySelector('[aria-controls="post-readers"]'), null, "학생에게는 읽음 표시가 없다");
 
   await act(async () => root.render(<div />));
@@ -244,6 +245,7 @@ test("post readers: a student opening someone else's post records a read, the ad
   await act(async () => root.render(<PostDetailClient postId={post.id} post={post} initialCommentList={[]} currentUserId="admin-1" isAdmin readSummary={summary} returnTo="/community" />));
   await settle();
   assert.deepEqual(postReadCalls, ["read-post"], "관리자가 연 것은 남기지 않는다");
+  assert.match(browser.document.body.textContent, /학생에게 알림 보내기/u);
   const toggle = browser.document.querySelector('[aria-controls="post-readers"]') as InstanceType<typeof browser.HTMLButtonElement> | null;
   assert.ok(toggle);
   assert.equal(toggle.textContent?.replace(/\s+/gu, " ").trim(), "읽음 1/2");

@@ -55,6 +55,7 @@ export function CommentThreads({
   postId,
   actorId,
   comments,
+  hasCommentAudience,
   isAdmin,
   trashed,
   canComment,
@@ -67,6 +68,7 @@ export function CommentThreads({
   postId: string;
   actorId: string | null;
   comments: ThreadComment[];
+  hasCommentAudience?: boolean;
   isAdmin: boolean;
   /** 휴지통에 있는 게시물: 댓글은 읽기만 한다. */
   trashed: boolean;
@@ -182,6 +184,7 @@ export function CommentThreads({
   const editForm = (comment: ThreadComment, label: string) => actorId !== null ? (
     <StudentViewLock key={comment.id}>
       <CommentEditForm
+        isAdmin={isAdmin}
         actorId={actorId}
         postId={postId}
         comment={comment}
@@ -328,7 +331,9 @@ export function CommentThreads({
       <StudentViewLock key={`${actorId}:${postId}:${rootId}`}>
         <CommentForm
           postId={postId}
+          isAdmin={isAdmin}
           actorId={actorId}
+          hasCommentAudience={hasCommentAudience}
           parentId={rootId}
           replyToId={replyTarget.sourceId !== rootId ? replyTarget.sourceId : undefined}
           replyLabel={replyTarget.label}

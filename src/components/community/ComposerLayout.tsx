@@ -60,17 +60,19 @@ export function missingFieldsHint(title: string, contentEmpty: boolean, action: 
   return missing ? `${missing} 적으면 ${action}할 수 있습니다.` : undefined;
 }
 
-export function ComposerActions({ returnTo, isFormBusy, disabled, pending, hint, children }: {
+export function ComposerActions({ returnTo, isFormBusy, disabled, pending, hint, option, children }: {
   returnTo?: string;
   isFormBusy?: boolean;
   disabled: boolean;
   pending?: boolean;
   hint?: string;
+  option?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="sticky bottom-0 -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+    <div className="sticky bottom-0 -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:flex-wrap md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
       {hint ? <p className="mb-2 text-ui text-muted-foreground md:mb-0 md:mr-auto md:self-center">{hint}</p> : null}
+      {option}
       <Link
         href={returnTo ?? "/dashboard"}
         prefetch={returnTo ? undefined : false}

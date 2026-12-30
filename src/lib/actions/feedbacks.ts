@@ -20,6 +20,7 @@ import { assignmentContentIs } from "@/lib/assignment-review-query";
 import { isStaleBasis, SUBMISSION_BASIS_FIELD, submissionBasis } from "@/lib/submission-basis";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
+import { isSilentPush } from "@/lib/push/silent";
 import { FEEDBACK_CONTENT_TOO_LONG_ERROR, isFeedbackContentTooLong } from "@/lib/feedback-content";
 import { splitTimeRange, TIME_RANGE_ORDER_ERROR } from "@/lib/time-range";
 
@@ -148,7 +149,7 @@ export async function createFeedback(
       if (existing.assignmentId !== assignmentId || existing.timeMarker !== timeMarker || existing.timeMarkerEnd !== timeMarkerEnd || existing.content !== content) {
         return { error: "이 피드백은 수정 전 내용으로 이미 저장되었거나 상태가 바뀌었습니다. 목록을 확인한 뒤 내용을 편집해 새 피드백으로 등록해 주세요." };
       }
-    } else {
+    } else if (!isSilentPush(session, formData.get("pushMode"))) {
       await notifyPush(
         { kind: "profiles", profileIds: [assignment.studentId] },
         pushMessages.feedbackAdded({ assignmentId, title: assignment.title }),

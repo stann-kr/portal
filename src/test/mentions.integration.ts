@@ -390,3 +390,49 @@ test("수강 종료하면 그 학생을 부른 멘션 기록을 지우고, 글�
   assert.equal(sent.length, 0);
   assert.deepEqual((await mentionRows(db)).map((row) => row.mentionedId), ["student-1"]);
 });
+
+test("관리자의 무음 발행은 글·댓글과 홈 멘션을 남기고, 재전송해도 푸시를 보내지 않는다", { concurrency: false }, async (context) => {
+  const db = await setup(context);
+  activeSession = createSession("admin-1", "admin", "Stann");
+  const post = form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(),
+    title: "연습실",
+    contentHtml: `<p>${mentionSpanHtml("student-2", "박학생")} 같이 연습해요.</p>`,
+    boardType: "GENERAL",
+    category: "free",
+    returnTo: "community-editor",
+    pushMode: "silent",
+  });
+  const created = await postActions.createPost({}, post);
+  assert.ok(created.postId);
+  assert.equal((await db.select().from(posts).where(eq(posts.id, created.postId)))[0]?.title, "연습실");
+  post.delete("pushMode");
+  assert.equal((await postActions.createPost({}, post)).postId, created.postId);
+
+  const data = commentForm("@이래경 확인해 주세요", ["student-3"], { pushMode: "silent" });
+  const comment = await commentActions.createComment("post-1", {}, data);
+  assert.ok(comment.commentId);
+  assert.equal((await db.select().from(comments).where(eq(comments.id, comment.commentId)))[0]?.postId, "post-1");
+  data.delete("pushMode");
+  assert.equal((await commentActions.createComment("post-1", {}, data)).commentId, comment.commentId);
+  const rows = await mentionRows(db);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.some((row) => row.commentId === null && row.mentionedId === "student-2"));
+  assert.ok(rows.some((row) => row.commentId === comment.commentId && row.mentionedId === "student-3"));
+  assert.equal(sent.length, 0);
+
+  const next = await commentActions.createComment("post-1", {}, commentForm("다음 댓글", [], { pushMode: "off" }));
+  assert.ok(next.success);
+  assert.deepEqual(sent.map((push) => push.audience), [{ kind: "profiles", profileIds: ["student-1"] }]);
+});
+
+test("학생이 silent를 보내도 글쓴이와 멘션 대상에게 알린다", { concurrency: false }, async (context) => {
+  await setup(context);
+  activeSession = createSession("student-2", "student", "박학생");
+  const result = await commentActions.createComment("post-1", {}, commentForm("@Stann 질문입니다", ["admin-1"], { pushMode: "silent" }));
+  assert.ok(result.success);
+  assert.deepEqual(sent.map((push) => push.audience), [
+    { kind: "profiles", profileIds: ["admin-1"] },
+    { kind: "profiles", profileIds: ["student-1"] },
+  ]);
+});

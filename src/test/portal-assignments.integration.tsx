@@ -52,15 +52,25 @@ test("feedback failure keeps the time and text; only a confirmed save clears the
   await settle();
   saveFeedback = async (_id, _previous, data) => { operationIds.push(data.get("operationId")); throw new Error("response lost"); };
   await press("추가");
-  saveFeedback = async (_id, _previous, data) => { operationIds.push(data.get("operationId")); return { success: true }; };
+  const modes: unknown[] = [];
+  saveFeedback = async (_id, _previous, data) => {
+    operationIds.push(data.get("operationId"));
+    modes.push(data.get("pushMode"));
+    return { success: true };
+  };
+  const choice = () => [...browser.document.querySelectorAll("input")].find((input) => input.type === "checkbox");
+  assert.equal(choice()?.checked, true);
+  await act(async () => choice()!.click());
   await press("추가");
   assert.deepEqual(operationIds, [operationIds[0], operationIds[0], operationIds[0]], "실패·remount 후 재시도는 같은 제출이다");
   assert.equal(feedbackField("content").value, "");
   assert.equal(refreshes, 1);
+  assert.equal(choice()?.checked, true, "저장 뒤에는 다시 켜진다");
   await fill(feedbackField("timeMarker").id, "01:30");
   await fill(feedbackField("content").id, "전환 지점에서 저음을 천천히 교환해 주세요.");
   await press("추가");
   assert.notEqual(operationIds[3], operationIds[0], "성공 뒤 의도적인 새 피드백은 새 제출이다");
+  assert.deepEqual(modes, ["silent", "send"]);
 });
 
 test("feedback time can be filled from the current playback position", async (context) => {

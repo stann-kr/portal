@@ -1,5 +1,6 @@
 "use client";
 
+import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { type ChangeEvent, type Ref, useActionState, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,8 @@ const ORPHAN_REPLY_MESSAGE = "원 댓글이 삭제되어 답글을 달 수 없�
 export function CommentForm({
   postId,
   actorId,
+  isAdmin,
+  hasCommentAudience,
   onSaved,
   className,
   allowTimeMarker: allowTimeMarkerProp = false,
@@ -78,6 +81,8 @@ export function CommentForm({
 }: {
   postId: string;
   actorId: string;
+  isAdmin?: boolean;
+  hasCommentAudience?: boolean;
   /** 저장된 댓글 ID와 함께 부른다. */
   onSaved: (commentId: string) => void;
   /** 좁은 화면 아래 고정 막대처럼 놓일 자리의 모양 */
@@ -150,6 +155,7 @@ export function CommentForm({
     },
     { onReset: () => { positionReadGeneration.current += 1; setContent(""); setMentions([]); setPasteCut(false); setTimeMarker(""); setTimeError(null); setOperationId(createCreationOperationId()); setShowResult(false); } },
   );
+  const push = useNotifyStudents();
   const [state, action, pending] = useActionState<CreateCommentState, FormData>(async (previous, data) => {
     let result: CreateCommentState;
     try {
@@ -159,6 +165,7 @@ export function CommentForm({
     }
     if (result.replyRootMissing) onRootMissing?.();
     if (result.success && result.commentId) {
+      push.reset();
       const submittedContent = String(data.get("content") ?? "");
       const submittedTimeMarker = String(data.get(COMMENT_TIME_MARKER_FIELD) ?? "");
       const submittedDraft = submittedDraftRef.current;
@@ -563,6 +570,7 @@ export function CommentForm({
           </Button>
         </div>
       )}
+      {isAdmin && !orphan && (hasCommentAudience || mentionIds.length > 0) ? <NotifyStudentsOption choice={push} disabled={pending} /> : null}
       {/* 글자 수 줄은 한도에 가까워졌을 때만 보인다. 첫 안내가 읽히도록 자리는 늘 두고, 평소에는 간격을 만들지 않게 감춘다. */}
       <p
         id={lengthId}
