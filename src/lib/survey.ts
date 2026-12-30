@@ -50,7 +50,8 @@ export type SurveyQuestionInput = {
 };
 
 export type SurveyInput = {
-  showNames?: boolean;
+  publicResults?: boolean;
+  repeatable?: boolean;
   title: string;
   description: string;
   questions: SurveyQuestionInput[];
@@ -140,7 +141,11 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
     }
     questions.push({ showIf, kind, prompt, required: question.required === true, options, scaleMinLabel, scaleMaxLabel, help, otherLabel });
   }
-  return { ok: true, value: { title, description, questions, showNames: typeof input.showNames === "boolean" ? input.showNames : undefined } };
+  return { ok: true, value: {
+    title, description, questions,
+    repeatable: typeof input.repeatable === "boolean" ? input.repeatable : undefined,
+    publicResults: typeof input.publicResults === "boolean" ? input.publicResults : undefined,
+  } };
 }
 
 /** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수·보이는 조건). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */

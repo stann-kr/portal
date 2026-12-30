@@ -10,12 +10,12 @@ import {
   readCurrentSubscription,
   readNotificationPermission,
   readPushOwner,
-  readAppleHomeScreenApp,
   readPushSupport,
   unsubscribeThisDevice,
   writePushOwner,
 } from "./push-client";
 import { enablePushOnThisDevice, OPEN_NOTIFICATION_SETTINGS_EVENT } from "./enable-device";
+import { NotificationGuide } from "./NotificationGuide";
 import { PushSwitch } from "./PushSwitch";
 import { createOncePerOwner } from "./once-per-owner";
 
@@ -28,15 +28,15 @@ type DeviceState =
   | { kind: "unsupported" }
   | { kind: "needs-install" }
   | { kind: "unavailable" }
-  /** appleApp: iPhone·iPad 홈 화면 앱. 다시 허용하는 곳이 기기 설정이라 안내가 다르다. */
-  | { kind: "blocked"; appleApp: boolean }
+  | { kind: "in-app" }
+  | { kind: "blocked" }
   | { kind: "off"; publicKey: string }
   | { kind: "on"; publicKey: string; endpoint: string; deviceCount: number };
 
 type Feedback = { tone: "status" | "error"; text: string } | null;
 
 const DEVICE_BOX_CLASS = "flex flex-col gap-3 bg-row p-4";
-const DEVICE_BUTTON_CLASS = "h-11 rounded-touch text-body md:h-8 md:rounded-md md:text-ui";
+const DEVICE_BUTTON_CLASS = "h-11 rounded-touch text-body md:fine-hover:h-8 md:rounded-md md:text-ui";
 
 type CategoryChanges = Partial<Record<PushCategory, boolean>>;
 type CategoryRow = { category: PushCategory; label: string; description: string };
@@ -88,10 +88,13 @@ async function loadSettings(ownerId: string): Promise<LoadedState> {
   const permission = readNotificationPermission();
   const subscription = support === "supported" ? await readCurrentSubscription().catch(() => null) : null;
   const setup = await getPushSetup(subscription?.endpoint ?? null);
+  if (support === "needs-install" || support === "in-app") {
+    return { device: { kind: support }, muted: setup.publicKey ? setup.mutedCategories : null };
+  }
   if (!setup.publicKey) return { device: { kind: "unavailable" }, muted: null };
   const muted = setup.mutedCategories;
   if (support !== "supported") return { device: { kind: support }, muted };
-  if (permission === "denied") return { device: { kind: "blocked", appleApp: readAppleHomeScreenApp() }, muted };
+  if (permission === "denied") return { device: { kind: "blocked" }, muted };
   if (subscription && permission === "granted") {
     if (!setup.registered) {
       const result = await reconcileSubscription(ownerId, subscription, false);
@@ -152,37 +155,7 @@ function DeviceSection({
     )
   ) : null;
 
-  if (state.kind === "needs-install") {
-    return (
-      <section aria-labelledby="push-device-title" className={DEVICE_BOX_CLASS}>
-        <div className="flex flex-col gap-0.5">
-          <h3 id="push-device-title" className="text-body font-medium">이 기기</h3>
-          <p className="text-ui text-secondary-foreground">iPhone은 홈 화면에 추가한 앱에서만 알림을 받을 수 있습니다.</p>
-        </div>
-        <ol className="flex flex-col gap-2.5 text-ui">
-          <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">1</span>
-            <span>
-              Safari 아래의 공유 버튼{" "}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="공유" className="inline align-[-2px]">
-                <path d="M12 3v12M8 7l4-4 4 4" />
-                <path d="M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9" />
-              </svg>{" "}
-              을 누릅니다.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">2</span>
-            <span>‘홈 화면에 추가’를 고릅니다.</span>
-          </li>
-          <li className="flex gap-2.5">
-            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs">3</span>
-            <span>홈 화면의 Portal을 열어 다시 로그인하고, 이 화면에서 알림을 켭니다.</span>
-          </li>
-        </ol>
-      </section>
-    );
-  }
+  if (state.kind === "needs-install" || state.kind === "in-app") return null;
 
   if (state.kind === "off" || state.kind === "on") {
     const on = state.kind === "on";
@@ -196,16 +169,16 @@ function DeviceSection({
                 ? "켜는 중…"
                 : on
                   ? `이 계정에 연결된 기기 ${state.deviceCount}대`
-                  : "켜면 바로 브라우저 허용 창이 뜹니다."}
+                  : "알림을 묻는 창이 뜨면 ‘허용’을 고릅니다."}
             </p>
           </div>
-          <PushSwitch
-            checked={on}
-            labelledBy="push-device-title"
-            describedBy="push-device-desc"
-            disabled={pending !== null}
-            onChange={(next) => (next ? onEnable() : onDisable())}
-          />
+          {on ? (
+            <PushSwitch checked labelledBy="push-device-title" describedBy="push-device-desc" disabled={pending !== null} onChange={onDisable} />
+          ) : (
+            <Button type="button" className={DEVICE_BUTTON_CLASS} pending={pending === "enable"} disabled={pending !== null} onClick={onEnable}>
+              알림 받기
+            </Button>
+          )}
         </div>
         {on ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -228,9 +201,7 @@ function DeviceSection({
         ? "이 브라우저는 알림을 지원하지 않습니다. 다른 기기에서 켜 주세요."
         : state.kind === "unavailable"
           ? "지금은 포탈 알림을 켤 수 없습니다."
-          : state.appleApp
-            ? "이 앱의 알림이 꺼져 있습니다. 기기의 설정 → 알림 → Portal에서 ‘알림 허용’을 켠 뒤 앱을 다시 열어 주세요."
-            : "이 브라우저에서 포탈 알림이 차단되어 있습니다. 브라우저의 사이트 설정에서 알림을 허용한 뒤 다시 열어 주세요.";
+          : "이 기기에서 포탈 알림이 차단됐습니다.";
 
   return (
     <section aria-labelledby="push-device-title" aria-busy={state.kind === "loading" || undefined} className={DEVICE_BOX_CLASS}>
@@ -298,6 +269,7 @@ export function NotificationSettingsControl({
   isAdmin: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [state, setState] = useState<DeviceState>({ kind: "loading" });
   const [pending, setPending] = useState<"enable" | "disable" | "test" | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -311,7 +283,7 @@ export function NotificationSettingsControl({
     syncSubscriptionInBackground(ownerId);
   }, [ownerId]);
 
-  // 홈의 "알림 받기" 줄(iPhone 안내)이 여는 요청. 계정 메뉴가 두 곳에 있어도 먼저 받은 한 곳만 연다.
+  // 홈의 안내와 공유 링크에서 여는 요청. 계정 메뉴가 두 곳에 있어도 먼저 받은 한 곳만 연다.
   const openRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const handle = (event: Event) => {
@@ -326,7 +298,8 @@ export function NotificationSettingsControl({
   const refresh = useCallback(async () => {
     const loadId = ++loadIdRef.current;
     const version = categoryVersion.current;
-    setState({ kind: "loading" });
+    const support = readPushSupport();
+    setState({ kind: support === "supported" ? "loading" : support });
     let next: LoadedState;
     try {
       next = await loadSettings(ownerId);
@@ -342,13 +315,17 @@ export function NotificationSettingsControl({
   const handleOpenChange = (nextOpen: boolean) => {
     if (pending) return;
     setOpen(nextOpen);
+    setShowGuide(nextOpen && readNotificationPermission() !== "granted");
     setFeedback(null);
     setCategoryError(null);
     if (nextOpen) void refresh();
   };
   useImperativeHandle(controlRef, () => ({ open: () => handleOpenChange(true) }));
   useEffect(() => {
-    openRef.current = () => handleOpenChange(true);
+    openRef.current = () => {
+      handleOpenChange(true);
+      setShowGuide(true);
+    };
   });
 
   const enable = () => {
@@ -359,7 +336,7 @@ export function NotificationSettingsControl({
     // 권한 요청은 누른 직후 첫 await여야 iPhone이 허용 창을 띄운다.
     void enablePushOnThisDevice(publicKey, ownerId)
       .then(async (result) => {
-        if (result.kind === "blocked") setState({ kind: "blocked", appleApp: readAppleHomeScreenApp() });
+        if (result.kind === "blocked") setState({ kind: "blocked" });
         else if (result.kind === "failed") setFeedback({ tone: "error", text: result.error });
         else if (result.kind === "enabled") {
           await refresh();
@@ -438,15 +415,24 @@ export function NotificationSettingsControl({
       <DialogContent dismissible={pending === null}>
         <DialogHeader>
           <DialogTitle>알림 설정</DialogTitle>
-          <DialogDescription>포탈 소식을 이 기기의 알림으로 받습니다. 기기마다 따로 켭니다.</DialogDescription>
+          <DialogDescription>
+            {isAdmin ? "과제 제출·레슨 일정 변경·질문과 답글·커뮤니티 소식을 알려 드립니다."
+              : "과제 피드백·새 과제·레슨 일정 변경·질문 답변·공지·커뮤니티 새 글과 댓글을 알려 드립니다."}
+            {" "}아래에서 종류별로 끌 수 있습니다.
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <DeviceSection state={state} pending={pending} feedback={feedback} onEnable={enable} onDisable={disable} onTest={test} />
+          {showGuide || (state.kind !== "on" && state.kind !== "loading") ? (
+            <NotificationGuide blocked={state.kind === "blocked"} />
+          ) : (
+            <Button type="button" variant="secondary" className="h-11" onClick={() => setShowGuide(true)}>켜는 방법</Button>
+          )}
           {muted ? (
             <CategorySection rows={CATEGORY_ROWS[isAdmin ? "admin" : "student"]} muted={muted} changes={categoryChanges} onToggle={toggleCategory} error={categoryError} />
           ) : null}
           <div className="flex flex-wrap gap-2 md:justify-end">
-            <Button type="button" variant="outline" className="h-11 flex-auto rounded-touch text-body md:h-8 md:flex-none md:rounded-md md:text-ui" disabled={pending !== null} onClick={() => handleOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-11 flex-auto rounded-touch text-body md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui" disabled={pending !== null} onClick={() => handleOpenChange(false)}>
               닫기
             </Button>
           </div>

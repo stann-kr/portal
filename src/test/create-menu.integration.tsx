@@ -380,7 +380,8 @@ test("학생 홈: 오늘 할 것이 먼저이고 늦은·곧 마감 과제 → �
       arrivals={arrivals}
     />
   ));
-  const sections = [...container.querySelectorAll("section h2")].map((heading) => heading.textContent ?? "");
+  // 알림이 꺼진 기기의 안내 줄은 홈 내용 위에 따로 보인다.
+  const sections = [...container.querySelectorAll("section:not([aria-labelledby='push-prompt-title']) h2")].map((heading) => heading.textContent ?? "");
   assert.match(sections[0] ?? "", /^오늘 할 것/u, "오늘 할 것이 맨 앞");
   const todo = [...container.querySelectorAll("section")].find((section) => /^오늘 할 것/u.test(section.querySelector("h2")?.textContent ?? ""));
   assert.ok(todo);

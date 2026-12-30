@@ -1,0 +1,28 @@
+/* 기본 그림은 완료 상태다. 단계 교체와 다시 보기에만 한 번 움직인다. */
+.push-guide-before-allow { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .push-guide-press {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: push-guide-press 360ms ease-out 650ms;
+  }
+  .push-guide-enter { animation: push-guide-enter 300ms ease-out backwards; }
+  .push-guide-drop { animation: push-guide-drop 300ms ease-out backwards; }
+  .push-guide-before-allow { animation: push-guide-dismiss 230ms ease-in 700ms backwards; }
+  .push-guide-before-allow .push-guide-press { animation-delay: 350ms; }
+  .push-guide-allow { animation: push-guide-drop 300ms ease-out 900ms backwards; }
+  .push-guide-allow .push-guide-press { animation-delay: 1400ms; }
+  .push-guide-scroll { animation: push-guide-enter 300ms ease-out 280ms backwards; }
+}
+@keyframes push-guide-press {
+  45% { transform: scale(.92); opacity: .76; }
+}
+@keyframes push-guide-enter {
+  from { transform: translateY(20px); opacity: 0; }
+}
+@keyframes push-guide-drop {
+  from { transform: translateY(-12px); opacity: 0; }
+}
+@keyframes push-guide-dismiss {
+  from { opacity: 1; }
+}

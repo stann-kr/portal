@@ -64,6 +64,11 @@ export function useCommunityBoardUnread(boardKey: string | null) {
   useEffect(() => {
     if (boardKey && visible) refresh();
   }, [boardKey, visible, refresh]);
+  return useUnreadBoardKeys();
+}
+
+/** 사이드바는 현재 받은 표시만 읽고 게시판 진입 갱신을 일으키지 않는다. */
+export function useUnreadBoardKeys() {
   const posts = useContext(UnreadContext);
   return useMemo(() => new Set(Array.from(posts.values(), (post) =>
     post.boardType === "GENERAL" ? `#${post.category}` : post.boardType)), [posts]);

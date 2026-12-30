@@ -105,7 +105,7 @@ OpenNext → Cloudflare Worker
 | `/dashboard/admin/categories` | 자유 게시판 채널 추가·수정·삭제. 게시물이 참조하는 주소 식별자(slug)는 생성 뒤 바꾸지 않고 이름·설명·정렬 순서만 수정한다. 관리자 커뮤니티 section과 `/community`에서 진입 |
 | `/dashboard/qna/**` | Q&A 목록·작성·상세·불변 event 이력·휴지통 |
 | `/community/**` | 커뮤니티 목록·작성·상세 |
-| `/community/surveys/**` | 익명 설문(FR-051). 목록은 게시판 줄의 "설문", 관리자는 `new`·`[id]`(결과·열기·닫기·지우기)·`[id]/edit`, 학생은 `[id]` 응답. 데이터 `0048_community_surveys`(`surveys`·`survey_questions`·`survey_answers`·`survey_responses`), action `src/lib/actions/surveys.ts`, 규칙·집계 `src/lib/survey.ts`. 질문의 예시(`help`)와 직접 입력 선택지 이름(`other_label`)은 `0050`이고, 직접 쓴 글은 답의 `note`에 남아 구조 잠금 대상이 아니다. 이름 공개는 `surveys.show_names`와 제출 시점의 `survey_responses.named`(`0052`)로 정하며, named가 아닌 응답은 이름·학생 id·응답 묶음을 서버 응답에 넣지 않는다. 조건부 질문은 `survey_questions.show_if`(`0053`, 앞 질문 순서와 선택지)로 두고 학생 화면·저장·결과가 `visibleSurveyQuestions` 하나로 판정한다. 네 화면 모두 작업 탭이고(목록·설문·만들기·고치기가 각각 한 작업) 만들기·고치기는 관리자만 탭이 된다 |
+| `/community/surveys/**` | 익명 설문(FR-051). 목록은 게시판 줄의 "설문", 관리자는 `new`·`[id]`(결과·열기·닫기·지우기)·`[id]/edit`, 학생은 `[id]` 응답. 데이터 `0048_community_surveys`(`surveys`·`survey_questions`·`survey_answers`·`survey_responses`), action `src/lib/actions/surveys.ts`, 규칙·집계 `src/lib/survey.ts`. 질문의 예시(`help`)와 직접 입력 선택지 이름(`other_label`)은 `0050`이고, 직접 쓴 글은 답의 `note`에 남아 구조 잠금 대상이 아니다. 이름 공개는 `surveys.show_names`와 제출 시점의 `survey_responses.named`(`0052`)로 정하며, named가 아닌 응답은 이름·학생 id·응답 묶음을 서버 응답에 넣지 않는다. 결과 공개는 `surveys.public_results`, 여러 번 답하기는 `surveys.repeatable`과 요청별 `survey_responses.entry_key`(`0054`, 한 번 설문은 빈 값)로 정한다. 새 응답은 늘 named이고, 응답이 있으면 비공개에서 공개로 바꾸지 않는다. 조건부 질문은 `survey_questions.show_if`(`0053`, 앞 질문 순서와 선택지)로 두고 학생 화면·저장·결과가 `visibleSurveyQuestions` 하나로 판정한다. 네 화면 모두 작업 탭이고(목록·설문·만들기·고치기가 각각 한 작업) 만들기·고치기는 관리자만 탭이 된다 |
 | `/dashboard/calendar` | 공유 캘린더 |
 | `/api/calendar/feed` | raw 계정 ID를 URL에 넣지 않는 opaque v2 token `.ics` feed |
 | `/api/calendar/[studentId]` | session과 기존 v1 서명 token 호환 `.ics` feed |
@@ -789,8 +789,8 @@ UI token, 상태 registry, 공통 component와 접근성 규칙은 [디자인 �
 - `PaneHost`가 칸을 가리거나 폭을 바꿔도 주 편집기와 보조 메모를 마운트한 상태로 유지한다. 두 칸 너비는 CSS 컨테이너를 기준으로 제한하고 사용자가 조절한 비율은 계정 정보 없는 `portal-pane-ratio` 기기 쿠키에 보관한다. 날짜 메모 복구 제안은 세션 스토리지에 계정·주 노트 경로·학생·날짜·버전·만료 시각만 8시간 저장하고, 기록을 복구할 때 접근을 다시 확인한다. 메모 본문 초안은 기존 로컬 초안 저장소에 남는다.
 - 이탈 판정은 보조 닫기·교체·날짜 변경에서 보조 메모만 검사한다. 주 화면 이동에서는 열려 있는 수업 도구와 보조 칸의 메모 저장을 확인한다. 공동 편집 노트는 기존 기기 보관과 문서 이탈 보호를 사용한다. 먼저 최신 입력으로 저장을 요청하며, 사용자가 취소하거나 확인할 때까지 이동을 보류한다. 저장 실패나 충돌 시 이 기기 초안 보관에 성공한 뒤 이동할 수 있다. 로그아웃을 선택하면 기기 초안을 정리한다는 안내가 먼저 나온다. 이미 일어난 브라우저 뒤·앞 이동은 셸에 보조 메모를 보존해 저장과 복귀를 제안한다. 다른 노트에서는 이전 학생의 메모를 가린다. 등록된 이탈 판정은 셸이 해제될 때 제거한다.
 
-## 커뮤니티 닉네임과 새 글 표시
+## 커뮤니티 활동명과 새 글 표시
 
-- `profiles.nickname`(`0051`): null은 아직 고르지 않음, 빈 글은 실명 사용. 커뮤니티 이름은 `communityAuthorName(isAdmin)`, 멘션 표식은 읽을 때 `displayMentions`가 지금 이름으로 바꾼다. `session.user.name`은 실명이고 닉네임은 `session.user.nickname`이다.
+- `profiles.nickname`(`0051`): null은 아직 고르지 않음, 빈 글은 실명 사용. 커뮤니티 이름은 `communityAuthorName(isAdmin)`, 멘션 표식은 읽을 때 `displayMentions`가 지금 이름으로 바꾼다. `session.user.name`은 실명이고 활동명은 `session.user.nickname`이다.
 - `community_post_views`(`0051`): 사람마다 게시물을 마지막으로 본 시각. `queryCommunityUnread`가 새 글(90일 안)과 새 댓글을 세고, `GET /api/community/unread`가 본인 것만 준다. `post_reads`(처음 읽은 시각)와 뜻이 다르다.
 - 저장별 알림: `pushMode=silent`는 관리자 session일 때만 푸시를 건너뛴다(`src/lib/push/silent.ts`).

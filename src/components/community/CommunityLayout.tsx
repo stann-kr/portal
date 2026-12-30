@@ -11,17 +11,14 @@ import { LayoutLink } from "@/components/ui/layout-link";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { SoftGetForm } from "@/components/ui/soft-get-form";
-import { COMMUNITY_BOARD_LABELS, communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
+import { BOARD_LINKS, COMMUNITY_SURVEYS_HREF, communityHref, COMMUNITY_BOARD_LABELS, communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
 import { cn } from "@/lib/utils";
 import { useCommunityBoardUnread } from "./CommunityUnread";
 import { PendingPosts } from "./CommunityPostRow";
 
-/** 채널이 아닌 게시판. 자유 게시판은 채널(#)로 바로 고른다. */
-const BOARD_LINKS: readonly CommunityBoardType[] = ["ANNOUNCEMENT", "FEEDBACK"];
-
 /** 게시판 줄의 현재 항목. 설문(SURVEY)은 게시물이 아니라 따로 있는 화면(`/community/surveys`)이다. */
 export type CommunityLayoutTab = CommunityBoardType | "SURVEY";
-export const COMMUNITY_SURVEYS_HREF = "/community/surveys";
+export { COMMUNITY_SURVEYS_HREF };
 
 /**
  * 게시판 한 줄의 항목. 새로고침·새 탭에서도 같은 위치를 여는 주소를 갖는다.
@@ -54,12 +51,6 @@ function BoardLink({ href, active, onSelect, children }: { href: string; active:
 
 function UnreadDot() {
   return <span role="img" aria-label="새 소식 있음" className="ml-1.5 size-1.5 shrink-0 rounded-full bg-current" />;
-}
-
-function communityHref(boardType: CommunityBoardType, category: string): string {
-  const params = new URLSearchParams({ boardType });
-  if (boardType === "GENERAL" && category) params.set("category", category);
-  return `/community?${params.toString()}`;
 }
 
 type BoardData = {

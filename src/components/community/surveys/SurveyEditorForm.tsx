@@ -3,7 +3,7 @@
  * @description 관리자 설문 만들기·고치기. 제목·설명·마감(선택)과 질문 목록(하나 고르기·여러 개 고르기·주관식·척도 1~5, 질문별 필수).
  * 글이 긴 form이라 쓰던 내용을 이 기기에 보관하고(local draft) 저장 중에는 이동을 막는다(AGENTS.md 불변식).
  * 만들기는 operationId로 재전송을 한 번만 저장한다. 고치기 보관본은 시작한 version을 함께 두고, 그 사이 바뀌었으면 저장을 막는다.
- * 응답이 생긴 설문은 질문 구조를 잠그고 제목·설명·마감·이름 표시와 질문별 예시·직접 입력만 고친다(서버도 거부한다).
+ * 응답이 생기면 질문 구조를 잠근다. 응답 횟수는 한 번에서 여러 번으로만 바꿀 수 있다.
  */
 "use client";
 
@@ -43,7 +43,7 @@ type DraftQuestion = Omit<SurveyQuestionInput, "showIf"> & {
   optionKeys: string[];
   condition?: DraftCondition;
 };
-type Values = { showNames: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
+type Values = { repeatable: boolean; publicResults: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
 
 const LABEL = "flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui";
 const STALE_EDIT_DRAFT =
@@ -143,7 +143,8 @@ export function SurveyEditorForm({ actorId, survey }: {
   survey?: {
     id: string;
     version: number;
-    showNames: boolean;
+    repeatable: boolean;
+    publicResults: boolean;
     title: string;
     description: string;
     closesAt: string;
@@ -156,8 +157,11 @@ export function SurveyEditorForm({ actorId, survey }: {
   const formId = useId();
   const creating = !survey;
   const locked = Boolean(survey && survey.responseCount > 0);
+  const privateLocked = locked && !survey?.publicResults;
+  const repeatLocked = locked && survey?.repeatable;
   const initial: Values = {
-    showNames: survey?.showNames ?? true,
+    repeatable: survey?.repeatable ?? false,
+    publicResults: survey?.publicResults ?? false,
     title: survey?.title ?? "",
     description: survey?.description ?? "",
     closesAt: survey?.closesAt ?? "",
@@ -186,7 +190,8 @@ export function SurveyEditorForm({ actorId, survey }: {
         if (savedOperation) setOperationId(savedOperation);
       }
       setValues({
-        showNames: typeof saved.showNames === "boolean" ? saved.showNames : initial.showNames,
+        repeatable: repeatLocked || (typeof saved.repeatable === "boolean" ? saved.repeatable : initial.repeatable),
+        publicResults: !privateLocked && (typeof saved.publicResults === "boolean" ? saved.publicResults : initial.publicResults),
         title: typeof saved.title === "string" ? saved.title : "",
         description: typeof saved.description === "string" ? saved.description : "",
         closesAt: typeof saved.closesAt === "string" ? saved.closesAt : "",
@@ -244,7 +249,8 @@ export function SurveyEditorForm({ actorId, survey }: {
     draft.flush();
     setError(null);
     const payload = {
-      showNames: values.showNames,
+      repeatable: values.repeatable,
+      publicResults: values.publicResults,
       title: values.title,
       description: values.description,
       questions: serializeQuestions(values.questions, true),
@@ -307,18 +313,32 @@ export function SurveyEditorForm({ actorId, survey }: {
         </label>
         <div className="flex flex-col gap-2">
           <ChoiceGroup
-            label="답을 볼 때"
+            label="답을 보는 사람"
             variant="segment"
-            options={[{ value: "named", label: "이름과 함께" }, { value: "anonymous", label: "익명" }]}
-            value={values.showNames ? "named" : "anonymous"}
-            onChange={(value) => update({ showNames: value === "named" })}
-            disabled={disabled}
+            options={[{ value: "private", label: "Stann만" }, { value: "public", label: "모두" }]}
+            value={values.publicResults ? "public" : "private"}
+            onChange={(value) => update({ publicResults: value === "public" })}
+            disabled={disabled || privateLocked}
           />
-          {survey && survey.showNames !== values.showNames ? (
-            <p role="status" className="text-ui text-secondary-foreground">
-              {values.showNames ? "먼저 받은 답은 계속 이름 없이 보입니다." : "이미 이름과 함께 받은 답은 계속 이름이 보입니다."}
-            </p>
-          ) : null}
+          <p className="text-ui text-secondary-foreground">
+            {privateLocked ? "이미 받은 답은 다른 레슨생에게 공개할 수 없습니다. 새 설문을 만들어 주세요."
+              : values.publicResults ? "레슨생은 답을 보내거나 설문이 마감되면 이름과 답을 볼 수 있습니다."
+              : locked && survey?.publicResults ? "저장하면 다시 모두에게 공개할 수 없습니다." : "Stann만 이름과 답을 볼 수 있습니다."}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <ChoiceGroup
+            label="응답 횟수"
+            variant="segment"
+            options={[{ value: "once", label: "한 번" }, { value: "repeat", label: "여러 번" }]}
+            value={values.repeatable ? "repeat" : "once"}
+            onChange={(value) => update({ repeatable: value === "repeat" })}
+            disabled={disabled || repeatLocked}
+          />
+          <p className="text-ui text-secondary-foreground">
+            {repeatLocked ? "이미 받은 응답이 있어 한 번으로 바꿀 수 없습니다."
+              : values.repeatable ? "보낼 때마다 새 답이 쌓입니다. 보낸 답은 고칠 수 없습니다." : "마감 전까지 보낸 답을 고칠 수 있습니다."}
+          </p>
         </div>
         <label className={cn(LABEL, "md:max-w-xs")}>
           마감 (선택, 비우면 직접 닫을 때까지)
@@ -336,7 +356,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         <h2 className="text-ui font-semibold text-secondary-foreground">질문 <span className="font-mono text-xs font-normal text-muted-foreground">{values.questions.length}</span></h2>
         {locked ? (
           <p className="bg-panel px-3.5 py-3 text-ui text-secondary-foreground">
-            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감·이름 표시와 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
+            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
           </p>
         ) : null}
         <ol className="flex flex-col gap-3">

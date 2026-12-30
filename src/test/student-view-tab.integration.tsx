@@ -174,7 +174,7 @@ test("보기 탭의 로그아웃은 확정된 뒤에만 저장소 격리를 풀�
   assert.equal(local.entries.get("portal:work-tabs:owner"), "signed-out", "확정되면 이 기기에 남은 관리자 정보를 실제로 정리한다");
 });
 
-test("닉네임 미선택 창은 열린 창을 기다리고 같은 세션의 닫기 선택을 계정별로 기억한다", async (context) => {
+test("활동명 미선택 창은 열린 창을 기다리고 같은 세션의 닫기 선택을 계정별로 기억한다", async (context) => {
   const { NicknameProvider } = await import("@/components/auth/NicknameProvider");
   const screen = (ownerId: string, nickname: string | null = null) => (
     <NicknameProvider key={ownerId} ownerId={ownerId} nickname={nickname}><span>본문</span></NicknameProvider>
@@ -202,4 +202,142 @@ test("닉네임 미선택 창은 열린 창을 기다리고 같은 세션의 닫
     await nextFrame();
     assert.equal(isOpen(), expected);
   }
+});
+
+function pushDevice(context: TestContext) {
+  const original = browser.location.href;
+  const notification = { permission: "default" };
+  const restore: (() => void)[] = [];
+  context.after(() => { for (const undo of restore.reverse()) undo(); });
+  function set(target: object, key: string, value: unknown) {
+    const before = Object.getOwnPropertyDescriptor(target, key);
+    Object.defineProperty(target, key, { configurable: true, value });
+    restore.push(() => {
+      if (before) Object.defineProperty(target, key, before);
+      else Reflect.deleteProperty(target, key);
+    });
+  }
+  set(browser, "Notification", notification);
+  set(globalThis, "Notification", notification);
+  set(browser, "PushManager", {});
+  set(browser.navigator, "serviceWorker", {});
+  const go = (path: string) => browser.history.replaceState(null, "", path);
+  go("/dashboard/student");
+  context.after(() => {
+    go(original);
+    browser.localStorage.removeItem("portal:push-owner");
+    browser.localStorage.removeItem("portal:push-prompt-dismissed-at");
+  });
+  return { go, notification, ua: (value: string, installed = false) => {
+    set(browser.navigator, "userAgent", value);
+    set(browser.navigator, "standalone", installed);
+  } };
+}
+
+test("알림 안내는 앱 안 브라우저·홈 화면 설치·허용 상태를 함께 판정한다", async context => {
+  const { notification, ua } = pushDevice(context);
+  const { readPromptKind } = await import("@/components/push/prompt");
+  const { readPushPlatform } = await import("@/components/push/push-client");
+  for (const [agent, installed, permission, platform, expected] of [
+    ["iPhone Safari", false, "default", "iphone", "install"],
+    ["iPhone Safari", true, "default", "iphone", "ask"],
+    ["iPhone Safari", true, "denied", "iphone", "blocked"],
+    ["Android Chrome", false, "granted", "android", "ask"],
+    ["Android Chrome", false, "denied", "android", "blocked"],
+    ["Macintosh Safari", false, "default", "computer", "ask"],
+    ["Android WebView", false, "default", "android", "ask"],
+    ...["KAKAOTALK", "Instagram", "FBAN", "FBAV", "NAVER", "Line"].map(app => ["iPhone " + app + "/1", false, "default", "iphone", "in-app"] as const),
+  ] as const) {
+    ua(agent, installed);
+    notification.permission = permission;
+    assert.equal(readPushPlatform(), platform, agent);
+    assert.equal(readPromptKind("a", false), expected, agent);
+  }
+  assert.equal(readPromptKind("a", true), "install", "관리자 업무함의 기존 설치 안내");
+  ua("Android Chrome");
+  notification.permission = "denied";
+  assert.equal(readPromptKind("a", true), "hidden");
+  notification.permission = "default";
+  assert.equal(readPromptKind("a", true), "ask");
+});
+
+test("학생 홈은 차단·앱 안에서 방법을 보이고 켠 기기·학생 시선·나중에 7일 동안 숨긴다", async context => {
+  const { go, notification, ua } = pushDevice(context);
+  const { PushPromptBanner } = await import("@/components/push/PushPromptBanner");
+  const banner = (key: string) => <PushPromptBanner key={key} ownerId="a" isAdmin={false} />;
+  ua("Android Chrome");
+  notification.permission = "denied";
+  const root = await render(context, banner("blocked"));
+  const visible = () => !!browser.document.querySelector("#push-prompt-title");
+  assert.ok(button("켜는 방법"));
+  assert.doesNotMatch(browser.document.body.textContent, /알림 받기/u);
+  ua("iPhone Instagram");
+  await act(async () => root.render(banner("app")));
+  assert.ok(button("켜는 방법"));
+  go("/dashboard/student?viewAs=a");
+  await act(async () => root.render(banner("view")));
+  assert.equal(visible(), false);
+  go("/dashboard/student");
+  ua("Android Chrome");
+  notification.permission = "granted";
+  browser.localStorage.setItem("portal:push-owner", "a");
+  await act(async () => root.render(banner("on")));
+  assert.equal(visible(), false);
+  notification.permission = "denied";
+  await act(async () => root.render(banner("off")));
+  await act(async () => button("나중에").click());
+  await act(async () => root.render(banner("later")));
+  assert.equal(visible(), false);
+  browser.localStorage.setItem("portal:push-prompt-dismissed-at", String(Date.now() - 7 * 86_400_000));
+  await act(async () => root.render(banner("week")));
+  assert.ok(visible());
+});
+
+test("알림 링크는 활동명을 닫은 뒤 설정 하나를 열고 다른 쿼리와 해시를 남긴다", async context => {
+  const { go, ua } = pushDevice(context);
+  ua("iPhone Safari");
+  go("/dashboard/student?section=today&notifications=1#home");
+  const { NicknameProvider } = await import("@/components/auth/NicknameProvider");
+  const { NotificationSettingsControl } = await import("@/components/push/NotificationSettingsControl");
+  const { NotificationLink } = await import("@/components/push/NotificationLink");
+  const screen = (key: string) => (
+    <NicknameProvider ownerId="push-link" nickname={null}>
+      <NotificationSettingsControl ownerId="push-link" isAdmin={false} />
+      <NotificationSettingsControl ownerId="push-link" isAdmin={false} />
+      <NotificationLink key={key} />
+    </NicknameProvider>
+  );
+  const root = await render(context, screen("first"));
+  assert.ok(browser.document.querySelector('input[autocomplete="nickname"]'));
+  assert.match(browser.location.search, /notifications=1/u);
+  await act(async () => button("닫기").click());
+  await settle();
+  assert.equal(browser.document.querySelectorAll('[role="dialog"]').length, 1);
+  assert.ok(button("다음"));
+  assert.equal(browser.location.search + browser.location.hash, "?section=today#home");
+  await act(async () => button("닫기").click());
+  await act(async () => root.render(screen("again")));
+  await settle();
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+});
+
+test("켜는 방법은 기기에 맞는 단계부터 시작하고 이전·다음·번호로 이동한다", async context => {
+  const { ua } = pushDevice(context);
+  const { NotificationGuide } = await import("@/components/push/NotificationGuide");
+  const step = () => browser.document.querySelector('[aria-current="step"]')?.textContent;
+  ua("iPhone", true);
+  const root = await render(context, <NotificationGuide blocked={false} />);
+  assert.equal(step(), "6");
+  await act(async () => button("이전").click());
+  assert.equal(step(), "5");
+  await act(async () => button("2단계").click());
+  await act(async () => button("다음").click());
+  assert.equal(step(), "3");
+  for (const name of ["Android", "컴퓨터"]) {
+    await act(async () => button(name).click());
+    assert.equal(step(), "1");
+  }
+  ua("iPhone", false);
+  await act(async () => root.render(<NotificationGuide key="tab" blocked={false} />));
+  assert.equal(step(), "1");
 });

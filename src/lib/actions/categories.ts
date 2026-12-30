@@ -4,16 +4,22 @@
  */
 "use server";
 
+import { cache } from "react";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { categories, posts } from "@/db/schema";
 import { and, eq, asc } from "drizzle-orm";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
 
-export async function getCategories() {
-  await requireAuth();
+// 같은 서버 렌더에서 공통 셸과 게시판이 채널 목록을 한 번만 읽는다.
+const readCategories = cache(async () => {
   const db = createDb();
   return db.select().from(categories).orderBy(asc(categories.sortOrder));
+});
+
+export async function getCategories() {
+  await requireAuth();
+  return readCategories();
 }
 
 export type CategoryState = { error?: string; success?: boolean };

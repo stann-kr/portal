@@ -11,7 +11,7 @@ import { visibleNavItems, type AppRole } from "../navigation";
 import { WorkTabDrag } from "./WorkTabDrag";
 import { workResource, type TabKey, type TabId, type WorkDropDestination, type WorkDropZone, type WorkPair } from "./tab-state";
 
-export type WorkTabLabel = { id: string; title: string; resource: string; pinned?: boolean; parked?: boolean; history?: { hrefs: string[]; index: number } };
+export type WorkTabLabel = { id: string; href?: string; title: string; resource: string; pinned?: boolean; parked?: boolean; history?: { hrefs: string[]; index: number } };
 const ADMIN_LAUNCHERS = [
   { title: "가이드", href: "/dashboard/guide" },
   { title: "커뮤니티", href: "/community" },
@@ -43,6 +43,7 @@ const menuItem = cn(MENU_ITEM_HIGHLIGHT_CLASS, "flex min-h-11 cursor-default ite
 
 /** Access to workspace actions from the existing sidebar menu when the strip is hidden. */
 export type WorkMenuActions = {
+  communityHref?: string;
   /** 작업 막대가 보이면 계정 메뉴에는 같은 조작을 두지 않는다. */
   barShown: boolean;
   /** 지금 폭에서 두 칸으로 볼 수 있다. */
@@ -96,7 +97,9 @@ export function WorkTabBar({ role = "admin", guideHidden = false, currentResourc
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const composing = useRef(false);
   const pendingChoice = useRef<(() => void) | null>(null);
-  const history = tabs.find((tab) => tab.id === active)?.history;
+  const selected = tabs.find((tab) => tab.id === active);
+  const history = selected?.history;
+  const communityHref = selected?.resource === "community" ? selected.href : undefined;
   useEffect(() => {
     nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [active, showBar]);
@@ -125,6 +128,7 @@ export function WorkTabBar({ role = "admin", guideHidden = false, currentResourc
       showPicker(mode, trigger);
     };
     onWorkMenu({
+      communityHref,
       barShown: showBar,
       canSplit: splitReady,
       open: () => choose("new"),
@@ -140,7 +144,7 @@ export function WorkTabBar({ role = "admin", guideHidden = false, currentResourc
       } : undefined,
     });
     return () => onWorkMenu(null);
-  }, [onWorkMenu, showBar, showPicker, singleId, singlePinned, singleTitle, splitReady]);
+  }, [onWorkMenu, communityHref, showBar, showPicker, singleId, singlePinned, singleTitle, splitReady]);
   if (!showBar && listOpen) setListOpen(false);
   const choose = (run: () => void) => {
     const finish = () => { setPicker(null); run(); };

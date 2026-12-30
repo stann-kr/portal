@@ -437,7 +437,7 @@ test("학생이 silent를 보내도 글쓴이와 멘션 대상에게 알린다",
   ]);
 });
 
-test("닉네임은 학생 응답과 푸시에서 실명을 가리고 관리자 표시와 편집용 본문을 구분한다", async (context) => {
+test("활동명은 학생 응답과 푸시에서 실명을 가리고 관리자 표시와 편집용 본문을 구분한다", async (context) => {
   const db = await setup(context);
   const html = `<p>안녕 ${mentionSpanHtml("student-2", "박학생")}</p>`;
   const created = await postActions.createPost({}, form({
@@ -498,7 +498,7 @@ test("닉네임은 학생 응답과 푸시에서 실명을 가리고 관리자 �
   assert.doesNotMatch(JSON.stringify(sent), /김학생|박학생/u);
 });
 
-test("닉네임 저장은 활성 학생 본인만, 관리자·다른 실명·닉네임 중복과 숨은 문자 거절", async (context) => {
+test("활동명 저장은 활성 학생 본인만, 관리자·다른 실명·활동명 중복과 숨은 문자 거절", async (context) => {
   const db = await setup(context);
   const { saveNickname } = await import("@/lib/actions/nickname");
   await db.update(profiles).set({ nickname: "DJ Night" }).where(eq(profiles.id, "student-2"));

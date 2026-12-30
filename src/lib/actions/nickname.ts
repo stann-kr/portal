@@ -31,7 +31,7 @@ export async function saveNickname(value: string): Promise<{ success: true } | {
   }
   const nickname = value.trim();
   if (value !== "" && (!nickname || [...nickname].length > 20 || !/[^\p{M}\s]/u.test(nickname))) {
-    return { error: "닉네임을 1~20자로 입력해 주세요." };
+    return { error: "활동명을 1~20자로 입력해 주세요." };
   }
   const db = createDb();
   const owner = and(eq(profiles.id, user.id), eq(profiles.role, "student"), eq(profiles.accountStatus, "ACTIVE"));

@@ -15,11 +15,12 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorText } from "@/components/ui/error-text";
-import { deleteSurvey, setSurveyStatus, type SurveyResults } from "@/lib/actions/surveys";
+import { deleteSurvey, setSurveyStatus, type PublicSurveyResults, type SurveyResults } from "@/lib/actions/surveys";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, visibleSurveyQuestions, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
+import { SURVEY_QUESTION_KIND_LABELS, isSurveyAccepting, splitSurveyAnswer, surveyStatusLabel, type SurveyQuestionResult } from "@/lib/survey";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
+import { SurveyEntryAnswers } from "./SurveyEntryAnswers";
 import { SurveyFrame } from "./SurveyFrame";
 
 type Pending = "open" | "close" | "delete";
@@ -31,7 +32,6 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   const refresh = useTabRefresh();
   const push = useNotifyStudents();
   const confirm = useConfirmAction<"open" | "delete">();
-  const [view, setView] = useState<"questions" | "people">("questions");
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -121,9 +121,18 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       <dl className="grid grid-cols-2 gap-px bg-background md:grid-cols-4">
         <Stat label="상태" value={statusLabel} />
         {/* 응답에는 수강 종료한 학생 것도 남아 있어 지금 수강생 수와 비율처럼 붙이지 않는다. */}
-        <Stat label="누적 응답" value={<><span className="font-mono">{results.responseCount}</span><span className="text-muted-foreground"> · 지금 수강생 {results.targetCount}명</span></>} />
+        <Stat label="누적 응답" value={(
+          <>
+            <span className="font-mono">{results.responseCount}{results.repeatable ? "개" : ""}</span>
+            <span className="text-muted-foreground">
+              {results.repeatable
+                ? results.respondentCount === null ? null : ` · 보낸 사람 ${results.respondentCount}명`
+                : ` · 지금 수강생 ${results.targetCount}명`}
+            </span>
+          </>
+        )} />
         <Stat label="마감" value={results.closesAt ? <span className="font-mono text-ui">{formatKstMonthDayTime(results.closesAt)}</span> : "직접 닫을 때까지"} />
-        <Stat label="답을 볼 때" value={results.showNames ? "이름과 함께" : "익명"} />
+        <Stat label="답을 보는 사람" value={results.publicResults ? "모두" : "Stann만"} />
       </dl>
       {!results.hasOpened ? <p className="text-ui text-secondary-foreground">초안은 열기 전까지 학생에게 보이지 않습니다.</p> : null}
       {results.description ? <p className="whitespace-pre-wrap break-words text-body text-foreground">{results.description}</p> : null}
@@ -133,12 +142,23 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
           <p className="break-words pb-3">{results.unanswered.join(" · ")}</p>
         </details>
       ) : null}
+      <SurveyBreakdown key={String(results.repeatable)} results={results} />
+    </SurveyFrame>
+  );
+}
+
+export function SurveyBreakdown({ results }: { results: PublicSurveyResults & { anonymousCount?: number } }) {
+  const [view, setView] = useState<"questions" | "people">(results.repeatable ? "people" : "questions");
+  return (
+    <>
       {results.people.length ? (
         <ChoiceGroup
           label="결과 보기"
           labelHidden
           variant="segment"
-          options={[{ value: "questions", label: "질문별" }, { value: "people", label: "사람별" }] as const}
+          options={results.repeatable
+            ? [{ value: "people", label: "받은 순" }, { value: "questions", label: "질문별" }] as const
+            : [{ value: "questions", label: "질문별" }, { value: "people", label: "사람별" }] as const}
           value={view}
           onChange={setView}
         />
@@ -148,12 +168,12 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       ) : (
         <ol className="flex flex-col gap-3">
           {results.questions.map((question, index) => (
-            <QuestionResult key={question.id} number={index + 1} question={question} people={results.people} />
+            <QuestionResult key={question.id} number={index + 1} question={question} people={results.people} responseCount={results.repeatable ? results.responseCount : null} />
           ))}
         </ol>
       )}
       {results.questions.length === 0 ? <EmptyState title="질문이 없습니다" description="고치기에서 질문을 넣어 주세요." /> : null}
-    </SurveyFrame>
+    </>
   );
 }
 
@@ -166,20 +186,20 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function Bar({ label, count, total, names }: { label: ReactNode; count: number; total: number; names: string[] }) {
+function Bar({ label, count, total, names, unit }: { unit: string; label: ReactNode; count: number; total: number; names: string[] }) {
   const value = percent(count, total);
   return (
     <li className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-body md:text-ui">
         <span className="min-w-0 break-words text-foreground">{label}</span>
-        <span className="shrink-0 font-mono text-xs text-secondary-foreground">{count}명 · {value}%</span>
+        <span className="shrink-0 font-mono text-xs text-secondary-foreground">{count}{unit} · {value}%</span>
       </div>
       <div aria-hidden="true" className="h-2 bg-muted">
         <div className="h-full bg-foreground" style={{ width: `${value}%` }} />
       </div>
       {names.length > 5 ? (
         <details className="break-words text-ui text-secondary-foreground">
-          <summary className="cursor-pointer py-2">이름 {names.length}명 보기</summary>
+          <summary className="cursor-pointer py-2">{unit === "명" ? `이름 ${names.length}명 보기` : "이름 보기"}</summary>
           {names.join(" · ")}
         </details>
       ) : names.length ? <p className="break-words text-ui text-secondary-foreground">{names.join(" · ")}</p> : null}
@@ -200,9 +220,16 @@ function answerParts(question: SurveyQuestionResult, person: Person) {
   return { name: person.name, picks, text: typeof value === "string" ? value : note };
 }
 
-function QuestionResult({ number, question, people }: { number: number; question: SurveyQuestionResult; people: Person[] }) {
+function QuestionResult({ number, question, people, responseCount }: { responseCount: number | null; number: number; question: SurveyQuestionResult; people: Person[] }) {
   const named = people.map((person) => answerParts(question, person));
-  const namesFor = (pick: number) => named.filter(({ picks }) => picks.includes(pick)).map(({ name }) => name);
+  const unit = responseCount === null ? "명" : "개";
+  const namesFor = (pick: number) => {
+    const names = named.filter(({ picks }) => picks.includes(pick)).map(({ name }) => name);
+    if (responseCount === null) return names;
+    const counts = new Map<string, number>();
+    for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return [...counts].map(([name, count]) => count > 1 ? `${name} ×${count}` : name);
+  };
   const anonymous = question.kind === "TEXT" ? question.texts : question.notes;
   const texts = [
     ...named.filter(({ text }) => text),
@@ -216,7 +243,7 @@ function QuestionResult({ number, question, people }: { number: number; question
           <span className="min-w-0 whitespace-pre-wrap break-words">{question.prompt}</span>
         </h2>
         <p className="text-xs text-muted-foreground">
-          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"}{question.showIf ? ` · 대상 ${question.eligible}명` : ""} · 답 {question.answered}
+          {question.kind === "SCALE" ? "척도 1~5" : SURVEY_QUESTION_KIND_LABELS[question.kind]} · {question.required ? "필수" : "선택"}{question.showIf ? ` · 대상 ${question.eligible}${unit}` : ""} · 답 {question.answered}{responseCount === null ? "" : "개"}
           {question.kind === "SCALE" && question.average !== null ? ` · 평균 ${question.average.toFixed(1)}` : ""}
         </p>
         {question.showIf ? (
@@ -235,14 +262,14 @@ function QuestionResult({ number, question, people }: { number: number; question
               label={<><span className="font-mono">{index + 1}</span>{index === 0 && question.minLabel ? ` ${question.minLabel}` : index === 4 && question.maxLabel ? ` ${question.maxLabel}` : ""}</>}
               names={namesFor(index + 1)}
               count={count}
-              total={question.answered}
+              unit={unit} total={responseCount ?? question.answered}
             />
           ))}
         </ul>
       ) : (
         <ul className="flex flex-col gap-3" aria-label={`${number}번 질문 선택지별 답`}>
           {question.options.map((option, index) => (
-            <Bar key={index} label={option.label} names={namesFor(index)} count={option.count} total={question.answered} />
+            <Bar key={index} label={option.label} names={namesFor(index)} count={option.count} unit={unit} total={responseCount ?? question.answered} />
           ))}
         </ul>
       )}
@@ -269,7 +296,7 @@ function TextAnswers({ texts }: { texts: readonly { name: string; text: string }
   );
 }
 
-function PeopleResults({ results }: { results: SurveyResults }) {
+function PeopleResults({ results }: { results: PublicSurveyResults & { anonymousCount?: number } }) {
   const [selected, setSelected] = useState(0);
   const { people, questions, anonymousCount } = results;
   const active = people[selected] ?? people[0]!;
@@ -278,62 +305,47 @@ function PeopleResults({ results }: { results: SurveyResults }) {
       {anonymousCount ? (
         <p className="text-ui text-secondary-foreground">이름 없이 받은 답 {anonymousCount}개는 질문별에서만 볼 수 있습니다.</p>
       ) : null}
-      <div className="hidden gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <div className="flex flex-col gap-px" role="group" aria-label="응답한 학생">
+      {results.repeatable ? (
+        <ol className="flex flex-col gap-3">
           {people.map((person, index) => (
-            <Button
-              key={index}
-              type="button"
-              variant={person === active ? "default" : "outline"}
-              aria-pressed={person === active}
-              className="h-auto min-h-10 justify-start whitespace-normal break-all py-2 text-left"
-              onClick={() => setSelected(index)}
-            >
-              {person.name}
-            </Button>
-          ))}
-        </div>
-        <section className="min-w-0 bg-panel p-4">
-          <h2 className="break-words text-md font-medium text-foreground">{active.name}</h2>
-          <PersonAnswers person={active} questions={questions} />
-        </section>
-      </div>
-      <div className="flex flex-col gap-px md:hidden">
-        {people.map((person, index) => (
-          <details key={index} className="min-w-0 bg-panel px-3.5">
-            <summary className="cursor-pointer break-words py-3.5 text-md font-medium text-foreground">{person.name}</summary>
-            <PersonAnswers person={person} questions={questions} />
-          </details>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PersonAnswers({ person, questions }: { person: Person; questions: SurveyQuestionResult[] }) {
-  return (
-    <>
-      <p className="text-ui text-secondary-foreground">{formatKstMonthDayTime(person.submittedAt)} 제출</p>
-      <ol className="flex flex-col gap-4 break-words py-4">
-        {visibleSurveyQuestions(questions, person.answers).map((question, index) => {
-          const { picks, text } = answerParts(question, person);
-          const labels = picks.map((pick) => {
-            if (question.kind === "SCALE") {
-              const label = pick === 1 ? question.minLabel : pick === 5 ? question.maxLabel : "";
-              return label ? `${pick} ${label}` : String(pick);
-            }
-            return question.kind === "TEXT" ? "" : question.options[pick]?.label;
-          });
-          return (
-            <li key={question.id} className="flex flex-col gap-1 whitespace-pre-wrap text-body text-foreground">
-              <h3 className="text-ui font-medium text-secondary-foreground">{index + 1}. {question.prompt}</h3>
-              {labels.length ? <p>{labels.join(" · ")}</p> : null}
-              {text ? <p>{text}</p> : null}
-              {!labels.length && !text ? <p className="text-muted-foreground">답하지 않음</p> : null}
+            <li key={index} className="min-w-0 bg-panel px-3.5 pt-3.5 md:px-4">
+              <h2 className="break-words text-md font-medium text-foreground">{person.name}</h2>
+              <SurveyEntryAnswers entry={person} questions={questions} />
             </li>
-          );
-        })}
-      </ol>
-    </>
+          ))}
+        </ol>
+      ) : (
+        <>
+          <div className="hidden gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+            <div className="flex flex-col gap-px" role="group" aria-label="응답한 학생">
+              {people.map((person, index) => (
+                <Button
+                  key={index}
+                  type="button"
+                  variant={person === active ? "default" : "outline"}
+                  aria-pressed={person === active}
+                  className="h-auto min-h-10 justify-start whitespace-normal break-all py-2 text-left"
+                  onClick={() => setSelected(index)}
+                >
+                  {person.name}
+                </Button>
+              ))}
+            </div>
+            <section className="min-w-0 bg-panel p-4">
+              <h2 className="break-words text-md font-medium text-foreground">{active.name}</h2>
+              <SurveyEntryAnswers entry={active} questions={questions} />
+            </section>
+          </div>
+          <div className="flex flex-col gap-px md:hidden">
+            {people.map((person, index) => (
+              <details key={index} className="min-w-0 bg-panel px-3.5">
+                <summary className="cursor-pointer break-words py-3.5 text-md font-medium text-foreground">{person.name}</summary>
+                <SurveyEntryAnswers entry={person} questions={questions} />
+              </details>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

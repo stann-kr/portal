@@ -27,3 +27,14 @@ export function describeCommunityBoardLocation(boardType: string, category: stri
   const label = type ? COMMUNITY_BOARD_LABELS[type] : "게시판";
   return type === "GENERAL" && category ? `${label} · # ${category}` : label;
 }
+
+/** 채널이 아닌 게시판. 자유 게시판은 채널(#)로 바로 고른다. */
+export const BOARD_LINKS: readonly CommunityBoardType[] = ["ANNOUNCEMENT", "FEEDBACK"];
+
+export const COMMUNITY_SURVEYS_HREF = "/community/surveys";
+
+export function communityHref(boardType: CommunityBoardType, category: string): string {
+  const params = new URLSearchParams({ boardType });
+  if (boardType === "GENERAL" && category) params.set("category", category);
+  return `/community?${params.toString()}`;
+}

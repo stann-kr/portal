@@ -3,7 +3,7 @@ import { redirectPage } from "@/components/student-view/redirect-page";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { AccountCleanupBootstrap } from "@/components/auth/AccountCleanupBootstrap";
 import { OwnerlessLegacyDraftCleanup } from "@/components/auth/OwnerlessLegacyDraftCleanup";
-import { PASSWORD_CHANGE_PATH } from "@/auth.config";
+import { notificationQuery, PASSWORD_CHANGE_PATH } from "@/auth.config";
 import { StudentViewEnded } from "@/components/student-view/StudentViewEnded";
 import { getSignedInSession, resolveStudentView } from "@/lib/auth-guard";
 import { accountDeletionLoginMessage } from "@/lib/account-privacy-policy";
@@ -31,13 +31,10 @@ export default async function LoginPage({
   if ((await resolveStudentView()).kind === "ended") return <StudentViewEnded />;
   const signedInSession = await getSignedInSession();
   if (signedInSession) {
-    return redirectPage(
-      signedInSession.user.passwordChangeRequired
-        ? PASSWORD_CHANGE_PATH
-        : signedInSession.user.role === "admin"
-          ? "/dashboard/admin"
-          : "/dashboard/student",
-    );
+    const path = signedInSession.user.passwordChangeRequired
+      ? PASSWORD_CHANGE_PATH
+      : signedInSession.user.role === "admin" ? "/dashboard/admin" : "/dashboard/student";
+    return redirectPage(path + notificationQuery((await searchParams).callbackUrl));
   }
 
   const { error, code, callbackUrl, accountDeleted, deviceCleanup } =

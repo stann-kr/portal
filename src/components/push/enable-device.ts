@@ -34,6 +34,6 @@ export async function enablePushOnThisDevice(publicKey: string, ownerId: string)
 /** 알림 설정 대화상자를 연다(계정 메뉴가 데스크톱·서랍 두 곳에 있어도 한 곳만 연다). */
 export const OPEN_NOTIFICATION_SETTINGS_EVENT = "portal:open-notification-settings";
 
-export function requestOpenNotificationSettings(): void {
-  window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATION_SETTINGS_EVENT, { cancelable: true }));
+export function requestOpenNotificationSettings(): boolean {
+  return !window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATION_SETTINGS_EVENT, { cancelable: true }));
 }

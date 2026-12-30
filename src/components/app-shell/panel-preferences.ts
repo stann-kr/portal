@@ -1,24 +1,26 @@
 /**
  * @file src/components/app-shell/panel-preferences.ts
- * @description 왼쪽 아이콘 레일(`portal-nav-rail`)과 오른쪽 수업 도구 접기(`portal-tools-fold`)의
+ * @description 왼쪽 아이콘 레일·커뮤니티 게시판·오른쪽 수업 도구 접기의
  * 기기별 1비트 쿠키 읽기·쓰기와 임시/수동 접기 우선순위 계산.
  * 식별자·메모·권한 정보는 싣지 않으며, 쿠키 저장이 막혀도 현재 탭 메모리에 선호를 남긴다.
  */
 
 import { currentStudentViewId } from "@/lib/student-view";
 export const NAV_RAIL_COOKIE = "portal-nav-rail";
+export const BOARDS_FOLD_COOKIE = "portal-boards-fold";
 export const TOOLS_FOLD_COOKIE = "portal-tools-fold";
 
 export const PANE_RATIO_COOKIE = "portal-pane-ratio";
 
-export type PanelCookieName = typeof NAV_RAIL_COOKIE | typeof TOOLS_FOLD_COOKIE;
-export type PanelPreferenceKey = "navRail" | "toolsFolded";
+export type PanelCookieName = typeof NAV_RAIL_COOKIE | typeof TOOLS_FOLD_COOKIE | typeof BOARDS_FOLD_COOKIE;
+export type PanelPreferenceKey = "navRail" | "toolsFolded" | "boardsFolded";
 
 export type PanelPreferences = {
   /** true면 넓은 화면(md 이상) 왼쪽 메뉴를 64px 아이콘 레일로 접는다. */
   navRail: boolean;
   /** true면 넓은 화면(xl 이상) 오른쪽 수업 도구를 0px로 접는다. */
   toolsFolded: boolean;
+  boardsFolded?: boolean;
   /** false면 이 기기에 저장된 메뉴 접기 선택이 없다. 이때만 본문 폭으로 기본 접힘을 정한다. 없으면 저장된 것으로 본다. */
   navRailSaved?: boolean;
 };
@@ -35,11 +37,13 @@ export const PANEL_COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
 export const DEFAULT_PANEL_PREFERENCES: PanelPreferences = {
   navRail: false,
   toolsFolded: false,
+  boardsFolded: false,
 };
 
 const COOKIE_BY_KEY: Record<PanelPreferenceKey, PanelCookieName> = {
   navRail: NAV_RAIL_COOKIE,
   toolsFolded: TOOLS_FOLD_COOKIE,
+  boardsFolded: BOARDS_FOLD_COOKIE,
 };
 
 type CookieStoreLike = {
@@ -70,13 +74,14 @@ export function readPanelCookie(cookieHeader: string | null | undefined, name: P
   return matched ?? false;
 }
 
-/** 서버 `cookies()`에서 두 패널 선호를 읽는다. 없거나 잘못된 값은 기본값(펼침)이다. */
+/** 서버 `cookies()`에서 패널 선호를 읽는다. 없거나 잘못된 값은 기본값(펼침)이다. */
 export function readPanelPreferences(store: CookieStoreLike | null | undefined): PanelPreferences {
   if (!store) return { ...DEFAULT_PANEL_PREFERENCES };
   const navRail = parsePanelCookieFlag(store.get(NAV_RAIL_COOKIE)?.value);
   return {
     navRail: navRail ?? false,
     navRailSaved: navRail !== null,
+    boardsFolded: parsePanelCookieFlag(store.get(BOARDS_FOLD_COOKIE)?.value) ?? false,
     toolsFolded: parsePanelCookieFlag(store.get(TOOLS_FOLD_COOKIE)?.value) ?? false,
   };
 }
@@ -100,6 +105,7 @@ export function readTabPanelPreference(key: PanelPreferenceKey, fallback = false
 export function resetTabPanelPreferences(): void {
   delete tabMemory.navRail;
   delete tabMemory.toolsFolded;
+  delete tabMemory.boardsFolded;
 }
 
 /**
