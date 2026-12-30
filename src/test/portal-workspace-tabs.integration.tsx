@@ -1100,3 +1100,94 @@ test("보지 않는 칸에서 끝난 분석 제출은 초점과 주소를 두고
   assert.equal(form.isConnected, false, "작성 탭은 닫혀 다시 제출할 수 없다");
   assert.equal(browser.document.querySelector('[data-work-select][title="분석 쓰기"]'), null);
 });
+
+test("사이드바 게시판 현재 위치는 한 줄에만 있고 접으면 커뮤니티 줄로 옮긴다", async (context) => {
+  const { DesktopSidebar } = await import("@/components/app-shell/AppSidebar");
+  const { PanelPreferencesProvider } = await import("@/components/app-shell/PanelPreferencesProvider");
+  const { BOARDS_FOLD_COOKIE, readPanelPreferences } = await import("@/components/app-shell/panel-preferences");
+  preserveWorkspaceLocation(context);
+  context.after(() => { browser.document.cookie = `${BOARDS_FOLD_COOKIE}=; Max-Age=0; Path=/`; });
+  const channels = Array.from({ length: 7 }, (_, i) => ({ slug: `dj-${i}`, name: `채널 ${i}` }));
+  function menu(href: string, collapsed = false) {
+    browser.history.replaceState(null, "", href);
+    return <PanelPreferencesProvider><DesktopSidebar role="student" channels={channels} collapsed={collapsed}>{null}</DesktopSidebar></PanelPreferencesProvider>;
+  }
+  const current = () => [...browser.document.querySelectorAll('aside nav a[aria-current="page"]')].map((a) => a.textContent);
+  const root = await render(context, menu("/community"));
+  assert.deepEqual(current(), ["# 채널 0"]);
+  assert.equal(browser.document.querySelector('aside a[href*="category=dj-5"]'), null);
+  await press("채널 더 보기");
+  assert.equal(browser.document.activeElement?.textContent, "# 채널 5");
+  assert.ok(browser.document.querySelector('aside a[href*="category=dj-6"]'));
+  await press("커뮤니티 게시판 접기");
+  assert.deepEqual(current(), ["커뮤니티"]);
+  const toggle = button("커뮤니티 게시판 펼치기");
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.ok(browser.document.getElementById(toggle.getAttribute("aria-controls")!)?.hasAttribute("hidden"));
+  assert.ok(browser.document.cookie.includes(`${BOARDS_FOLD_COOKIE}=1`));
+  assert.equal(readPanelPreferences(new Map([[BOARDS_FOLD_COOKIE, { value: "1" }]])).boardsFolded, true);
+  await press("커뮤니티 게시판 펼치기");
+  for (const [href, label] of [
+    ["/community?boardType=GENERAL&category=dj-6", "# 채널 6"],
+    ["/community?boardType=ANNOUNCEMENT", "공지"],
+    ["/community?boardType=FEEDBACK", "믹스셋"],
+    ["/community/surveys", "설문"],
+    ["/community/new?boardType=FEEDBACK", "커뮤니티"],
+    ["/community/trash", "커뮤니티"],
+    ["/community/post-id", "커뮤니티"],
+  ] as const) {
+    await act(async () => root.render(menu(href)));
+    assert.deepEqual(current(), [label], href);
+  }
+  await act(async () => root.render(menu("/community/surveys?viewAs=student")));
+  const before = browser.document.cookie;
+  await press("커뮤니티 게시판 접기");
+  assert.equal(browser.document.cookie, before);
+  await press("커뮤니티 게시판 펼치기");
+  await act(async () => root.render(menu("/community/surveys", true)));
+  assert.deepEqual(current(), ["커뮤니티"]);
+  assert.equal(browser.document.querySelector('aside a[href="/community/surveys"]'), null);
+});
+
+test("사이드바 게시판 링크는 열린 작업을 고른 주소로 옮기고 새 소식은 해당 채널에만 표시한다", async (context) => {
+  const { CommunityUnreadProvider } = await import("@/components/community/CommunityUnread");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  preserveWorkspaceLocation(context);
+  const requests = context.mock.method(globalThis, "fetch", async () => Response.json([]));
+  const { useTabLocation } = await import("@/components/app-shell/tabs/tab-location");
+  function Board() {
+    const tab = useTabLocation();
+    return <button onClick={() => tab?.updateHref?.("/community?boardType=FEEDBACK", "push")}>본문에서 믹스셋 선택</button>;
+  }
+  const actorId = "sidebar-admin";
+  const pathname = "/community";
+  const search = "boardType=ANNOUNCEMENT";
+  browser.history.replaceState(null, "", `${pathname}?${search}`);
+  await render(context, <CommunityUnreadProvider initial={[
+    { postId: "post", boardType: "GENERAL", category: "dj", newPost: 1, newComments: 0 },
+  ]}>
+    <navigationProgress.NavigationProgress />
+    <AppSidebar role="admin" displayName="관리자" ownerId={actorId} canDeleteAccount={false} pendingPage={null}
+      workTabsEnabled workDocumentsEnabled channels={[{ slug: "music", name: "음악" }, { slug: "dj", name: "디제잉" }]}>
+      <RouteEntry route={{ kind: "page", pathname, search, title: "커뮤니티", actorId, readAt: 1, skeleton: "community", body: <Board /> }} />
+    </AppSidebar>
+  </CommunityUnreadProvider>);
+  const nav = browser.document.querySelector("aside nav")!;
+  assert.equal(nav.querySelector('a[aria-current="page"]')?.textContent, "공지");
+  await press("본문에서 믹스셋 선택");
+  assert.equal(nav.querySelector('a[aria-current="page"]')?.textContent, "믹스셋");
+  assert.equal(requests.mock.callCount(), 0, "사이드바가 새 소식을 다시 요청하지 않는다");
+  const dot = nav.querySelectorAll('[aria-label="새 소식 있음"]');
+  assert.equal(dot.length, 1);
+  const link = dot[0]!.closest("a");
+  assert.ok(link instanceof browser.HTMLAnchorElement);
+  assert.equal(link.textContent, "# 디제잉");
+  const href = "/community?boardType=GENERAL&category=dj";
+  assert.equal(link.getAttribute("href"), href);
+  assert.ok(link.hasAttribute("data-work-launch"));
+  assert.ok(nav.querySelector('a[href="/community/surveys"]'));
+  assert.ok(nav.querySelector('a[href="/community"] [aria-label="새 글·댓글 1건"]'));
+  await act(async () => { link.click(); });
+  await settle();
+  assert.equal(routerReplacements.at(-1), href);
+});

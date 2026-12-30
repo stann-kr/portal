@@ -1,5 +1,6 @@
 "use client";
 
+import { CommunityBoards, currentBoardKey, type SidebarChannel } from "./CommunityBoards";
 import { useCommunityUnreadCount } from "@/components/community/CommunityUnread";
 import { useTabLocation } from "./tabs/tab-location";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
@@ -9,7 +10,7 @@ import { useLinkStatus } from "next/link";
 import Link from "@/components/ui/app-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, ChevronLeft, Columns2, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, Columns2, Eye, History, Menu, Plus, X, type LucideIcon } from "lucide-react";
 import { communityHeaderActions, resolveCommunityBoardType } from "@/lib/community-location";
 import { normalizeDocumentSearchQuery } from "@/lib/document-search-query";
 import { LessonToolsButton } from "@/components/notes/LessonToolsButton";
@@ -166,6 +167,7 @@ function SidebarNav({
   variant,
   collapsed = false,
   workCount,
+  channels = [],
   guideHidden,
   onNavigate,
 }: {
@@ -178,6 +180,7 @@ function SidebarNav({
   pending?: boolean;
   variant: "desktop" | "drawer";
   collapsed?: boolean;
+  channels?: SidebarChannel[];
   workCount?: number | null;
   guideHidden?: boolean;
   onNavigate?: () => void;
@@ -188,6 +191,16 @@ function SidebarNav({
   const unreadCount = useCommunityUnreadCount();
   const communityBadge = formatWorkBadge(unreadCount);
   const isRail = variant === "desktop" && collapsed;
+  const boardsId = useId();
+  const preferences = useOptionalPanelPreferences();
+  const [localFolded, setLocalFolded] = useState(false);
+  const folded = preferences?.boardsFolded ?? localFolded;
+  const setFolded = preferences?.setBoardsFolded ?? setLocalFolded;
+  // 작업 탭 안에서 게시판만 바꾸면 탭의 주소가 브라우저 주소보다 먼저 바뀔 수 있다.
+  const params = workMenu?.communityHref ? new URL(workMenu.communityHref, "https://portal.invalid").searchParams : location.searchParams;
+  // 채널을 받기 전에는 기본 게시판이 첫 채널인지 믹스셋인지 아직 모른다.
+  const awaitingDefault = pending && location.pathname === "/community" && !params.get("boardType");
+  const currentBoard = isRail || folded || awaitingDefault ? null : currentBoardKey(location.pathname, params, channels);
   const navRef = useRef<HTMLElement>(null);
   // 서랍을 연 사람은 곧 메뉴를 고른다. 터치에는 머무는 동작이 없어 열릴 때 한꺼번에 미리 받는다.
   useEffect(() => {
@@ -208,7 +221,9 @@ function SidebarNav({
       )}
     >
       {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id: itemId, label, href, Icon }) => {
+        const community = itemId === "community" && !isRail;
         const active = itemId === activeId;
+        const current = active && !(community && currentBoard);
         const size = isRail
           ? "size-11 justify-center p-0"
           : variant === "desktop"
@@ -234,12 +249,12 @@ function SidebarNav({
             key={itemId}
             enabled={isRail}
             label={tooltipLabel}
-            className={isRail ? undefined : launchable ? "min-w-0 flex-1" : "w-full"}
+            className={isRail ? undefined : launchable || community ? "min-w-0 flex-1" : "w-full"}
           >
             <Link
               prefetch={pending ? false : undefined}
               href={href}
-              aria-current={active ? "page" : undefined}
+              aria-current={current ? "page" : undefined}
               data-work-launch=""
               onClick={(event) => handleWithinPageClick(event, href, onNavigate)}
               className={cn(
@@ -247,12 +262,14 @@ function SidebarNav({
                 !isRail && "w-full",
                 size,
                 // 현재 메뉴: 키 바탕 + 왼쪽 2px 빨강 막대(캔버스 FamilyLook1217, 빨강은 현재 위치에만). 서랍·레일 메뉴도 같다.
-                active
+                community
+                  ? active ? "pl-0 font-medium text-foreground" : "pl-0 text-secondary-foreground group-hover/nav:text-foreground"
+                  : active
                   ? "bg-muted font-medium text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
                   : launchable ? "text-secondary-foreground group-hover/nav:text-foreground" : "text-secondary-foreground hover:bg-plate-hi hover:text-foreground",
               )}
             >
-              <NavIcon Icon={Icon} className={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} />
+              {community ? null : <NavIcon Icon={Icon} className={isRail || variant === "drawer" ? "size-[18px]" : "size-4"} />}
               <span className={isRail ? "sr-only" : "flex-1 truncate"}>{label}</span>
               {badge ? (
                 <span
@@ -264,7 +281,7 @@ function SidebarNav({
                       ? "absolute right-0.5 top-0.5 h-4 min-w-4 px-1 text-[11px] leading-none"
                       : "h-5 min-w-5 px-1.5 text-[11px]",
                     // 지금 보는 메뉴에는 열기 키가 없다. 그 키 자리(WorkLaunchKey와 같은 폭)를 비워 배지가 늘 같은 곳에 있게 한다.
-                    variant === "desktop" && active && opensInWork && "mr-11 fine-hover:mr-8",
+                    active && opensInWork && "mr-11 fine-hover:mr-8",
                   )}
                 >
                   {badge.text}
@@ -273,6 +290,29 @@ function SidebarNav({
             </Link>
           </RailTooltip>
         );
+        if (community) {
+          return (
+            <div key={itemId} className="w-full shrink-0">
+              <div className={cn("group/nav relative flex items-center", current
+                ? "bg-muted before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-highlight"
+                : "hover:bg-plate-hi")}>
+                <button
+                  type="button"
+                  aria-label={folded ? "커뮤니티 게시판 펼치기" : "커뮤니티 게시판 접기"}
+                  aria-expanded={!folded}
+                  aria-controls={boardsId}
+                  onClick={() => setFolded(!folded)}
+                  className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-plate-key hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:mr-0.5 md:fine-hover:size-8"
+                >
+                  <ChevronDown aria-hidden="true" strokeWidth={1.6} className={cn("size-4", folded && "-rotate-90")} />
+                </button>
+                {link}
+                {launchable ? <WorkLaunchKey menu={pending ? null : workMenu} label={label} href={href} /> : null}
+              </div>
+              <CommunityBoards id={boardsId} folded={folded} current={currentBoard} channels={channels} pending={pending} onNavigate={onNavigate} />
+            </div>
+          );
+        }
         return launchable ? (
           <div key={itemId} className="group/nav flex w-full shrink-0 items-center hover:bg-plate-hi">
             {link}
@@ -435,6 +475,7 @@ export function AppSidebar({
   accountEmail = null,
   canDeleteAccount,
   workCount = null,
+  channels,
   guideHidden = false,
   initialNavRail = false,
   noteEditingEnabled = false,
@@ -454,6 +495,7 @@ export function AppSidebar({
   canDeleteAccount: boolean;
   /** 가이드가 열리지 않은 학생이면 메뉴에서 "가이드"를 뺀다. */
   guideHidden?: boolean;
+  channels?: SidebarChannel[];
   /** Stann 업무함 처리할 일 수(검토 대기 제출 + 답변 대기 질문). 학생은 null. */
   workCount?: number | null;
   /** PanelPreferencesProvider 밖 단독 렌더 시 초기 레일 접기 상태. */
@@ -514,6 +556,7 @@ export function AppSidebar({
         workFlags={workFlags}
         workMenu={workMenu}
         guideHidden={guideHidden}
+        channels={channels}
         workCount={workCount}
         collapsed={navRail}
         onToggleCollapse={toggleNavRail}
@@ -555,7 +598,7 @@ export function AppSidebar({
                 <X className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} variant="drawer" workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
+            <SidebarNav role={role} adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} variant="drawer" channels={channels} workCount={workCount} guideHidden={guideHidden} onNavigate={() => setOpen(false)} />
             <AccountRow role={role} displayName={displayName} ownerId={ownerId} accountEmail={accountEmail} canDeleteAccount={canDeleteAccount} variant="drawer" workMenu={workMenu} />
           </Dialog.Content>
         </Dialog.Portal>
@@ -590,13 +633,14 @@ export function AppSidebar({
 }
 
 /** 계정과 숫자를 기다리는 동안에도 같은 메뉴·폭과 현재 위치를 쓴다. */
-export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEnabled = false, workFlags, workMenu, guideHidden, workCount, pending, collapsed = false, onToggleCollapse, create, children }: {
+export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEnabled = false, workFlags, workMenu, guideHidden, workCount, channels, pending, collapsed = false, onToggleCollapse, create, children }: {
   role: AppRole;
   adminWorkspaceEnabled?: boolean;
   workTabsEnabled?: boolean;
   workFlags?: WorkFlags;
   workMenu?: WorkMenuActions | null;
   guideHidden?: boolean;
+  channels?: SidebarChannel[];
   workCount?: number | null;
   pending?: boolean;
   /** true면 64px 아이콘 레일, false면 240px 전체 메뉴. */
@@ -638,7 +682,7 @@ export function DesktopSidebar({ role, adminWorkspaceEnabled = false, workTabsEn
       <div className={cn("flex shrink-0 flex-col", collapsed ? "items-center" : "-mb-3")}>
         {create ?? <CreateMenuPlaceholder variant="sidebar" collapsed={collapsed} />}
       </div>
-      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} id={navId} role={role} variant="desktop" collapsed={collapsed} workCount={workCount} guideHidden={guideHidden} pending={pending} />
+      <SidebarNav adminWorkspaceEnabled={adminWorkspaceEnabled} workTabsEnabled={workTabsEnabled} workFlags={workFlags} workMenu={workMenu} id={navId} role={role} variant="desktop" collapsed={collapsed} channels={channels} workCount={workCount} guideHidden={guideHidden} pending={pending} />
       {children}
     </aside>
   );
