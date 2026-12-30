@@ -244,46 +244,46 @@ export function KeysTool({ onMission }: GuideToolProps) {
             {relations.map((entry) => {
               const active = comparedKey === entry.key;
               return (
-                <button
-                  key={entry.kind}
-                  type="button"
-                  onClick={() => handleCompareClick(entry.key)}
-                  aria-pressed={active}
-                  className={cn(
-                    "flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                    active
-                      ? "bg-accent text-accent-foreground"
-                      : entry.experimental
-                        ? "bg-warning-muted text-warning hover:bg-accent"
-                        : "bg-background text-foreground hover:bg-row",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex min-w-10 justify-center px-1.5 py-0.5 font-mono text-xs font-semibold",
-                        entry.kind === "same"
-                          ? "bg-highlight text-highlight-foreground"
-                          : entry.experimental
-                            ? "border border-dashed border-warning text-warning"
-                            : "bg-foreground text-background",
-                      )}
-                    >
-                      {entry.key}
+                <div key={entry.kind}>
+                  <button
+                    type="button"
+                    onClick={() => handleCompareClick(entry.key)}
+                    aria-pressed={active}
+                    className={cn(
+                      "flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                      active
+                        ? "bg-accent text-accent-foreground"
+                        : entry.experimental
+                          ? "bg-warning-muted text-warning hover:bg-accent"
+                          : "bg-background text-foreground hover:bg-row",
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex min-w-10 justify-center px-1.5 py-0.5 font-mono text-xs font-semibold",
+                          entry.kind === "same"
+                            ? "bg-highlight text-highlight-foreground"
+                            : entry.experimental
+                              ? "border border-dashed border-warning text-warning"
+                              : "bg-foreground text-background",
+                        )}
+                      >
+                        {entry.key}
+                      </span>
+                      <span className="text-ui font-medium">{entry.label}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {entry.experimental ? "변화 실험" : "기본 후보"}
                     </span>
-                    <span className="text-ui font-medium">{entry.label}</span>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {entry.experimental ? "변화 실험" : "기본 후보"}
-                  </span>
-                </button>
+                  </button>
+                  {active && <p role="status" className="bg-row px-3 py-2 text-body text-foreground">{activeDescription}</p>}
+                </div>
               );
             })}
           </div>
 
-          {/* 바로 아래 한 줄 설명 */}
           <div className="bg-background px-3 py-2.5">
-            <p className="text-body text-foreground">{activeDescription}</p>
             <p className="mt-1.5 text-xs text-muted-foreground">
               키는 후보를 좁히는 도구일 뿐입니다. 마지막 판단은 헤드폰으로 들어 보고 합니다.
             </p>

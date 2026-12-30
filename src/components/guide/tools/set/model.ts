@@ -5,8 +5,8 @@ export type SetRole = "opening" | "peak";
 export type SetTrack = {
   id: string;
   title: string;
-  bpm: number;
-  key: CamelotKey;
+  bpm: number | null;
+  key: CamelotKey | null;
   energy: 1 | 2 | 3 | 4 | 5;
   isExample: boolean;
 };
@@ -79,7 +79,8 @@ export type SetEvaluation = {
   maxEnergy: number;
   firstPeakIndex: number;
   peakAfterMidpoint: boolean;
-  transitions: TransitionRelation[];
+  transitions: (TransitionRelation | null)[];
+  comparablePairs: number;
   harmonicMatches: number;
   advice: string;
 };
@@ -100,10 +101,16 @@ export function evaluateSet(tracks: readonly SetTrack[], role: SetRole): SetEval
   const midpoint = (tracks.length - 1) / 2;
   const peakAfterMidpoint = tracks.length >= 3 && firstPeakIndex > midpoint;
 
-  const transitions: TransitionRelation[] = [];
+  const transitions: SetEvaluation["transitions"] = [];
   let harmonicMatches = 0;
   for (let index = 0; index < tracks.length - 1; index += 1) {
-    const relation = describeTransition(tracks[index].key, tracks[index + 1].key);
+    const from = tracks[index].key;
+    const to = tracks[index + 1].key;
+    if (!from || !to) {
+      transitions.push(null);
+      continue;
+    }
+    const relation = describeTransition(from, to);
     transitions.push(relation);
     if (relation.kind !== "other" && relation.kind !== "boost") {
       harmonicMatches += 1;
@@ -140,6 +147,7 @@ export function evaluateSet(tracks: readonly SetTrack[], role: SetRole): SetEval
     firstPeakIndex,
     peakAfterMidpoint,
     transitions,
+    comparablePairs: transitions.filter(Boolean).length,
     harmonicMatches,
     advice,
   };
@@ -167,17 +175,19 @@ export function loadSavedSet(): SavedSetPayload | null {
         item &&
         typeof item.id === "string" &&
         typeof item.title === "string" &&
-        typeof item.bpm === "number" &&
-        typeof item.key === "string" &&
+        (item.bpm === null || typeof item.bpm === "number") &&
+        (item.key === null || typeof item.key === "string") &&
         typeof item.energy === "number" &&
         item.energy >= 1 &&
         item.energy <= 5
       ) {
+        // 이전 버전은 직접 추가한 모든 곡에 이 두 값을 자동으로 넣었다.
+        const placeholder = !item.isExample && item.bpm === 126 && item.key === "8A";
         tracks.push({
           id: item.id,
           title: item.title,
-          bpm: item.bpm,
-          key: item.key as CamelotKey,
+          bpm: placeholder ? null : item.bpm,
+          key: placeholder ? null : item.key,
           energy: Math.round(item.energy) as 1 | 2 | 3 | 4 | 5,
           isExample: Boolean(item.isExample),
         });

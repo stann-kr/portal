@@ -7,7 +7,6 @@ import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { GuideToolProps } from "../types";
-import type { CamelotKey } from "../keys/model";
 import {
   createInitialTracks,
   evaluateSet,
@@ -216,8 +215,8 @@ export function SetTool({ onMission }: GuideToolProps) {
     const nextTrack: SetTrack = {
       id: `custom-${Date.now()}`,
       title: trimmed,
-      bpm: 126,
-      key: "8A" as CamelotKey,
+      bpm: null,
+      key: null,
       energy: customEnergy,
       isExample: false,
     };
@@ -315,10 +314,10 @@ export function SetTool({ onMission }: GuideToolProps) {
           </p>
         </div>
         <div className="bg-background px-3 py-2">
-          <span className="text-xs text-muted-foreground">이웃 키 어울림</span>
+          <span className="text-xs text-muted-foreground">이웃 키 어울림{evaluation.comparablePairs < tracks.length - 1 && " (키가 있는 곡끼리)"}</span>
           <p className="mt-0.5 font-mono text-md font-semibold text-foreground">
-            {evaluation.transitions.length > 0
-              ? `${evaluation.harmonicMatches}/${evaluation.transitions.length}`
+            {evaluation.comparablePairs > 0
+              ? `${evaluation.harmonicMatches}/${evaluation.comparablePairs}`
               : "—"}
           </p>
         </div>
@@ -334,6 +333,10 @@ export function SetTool({ onMission }: GuideToolProps) {
       {/* 에너지 곡선 */}
       <EnergyCurve tracks={tracks} firstPeakIndex={evaluation.firstPeakIndex} />
 
+      <div className="sticky top-[var(--guide-top)] z-10 flex flex-wrap justify-between gap-2 bg-row px-3 py-2 text-ui tabular-nums" aria-live="polite">
+        <span>약 {evaluation.durationMinutes}분 · {tracks.length}곡</span>
+        <span>정점 {evaluation.firstPeakIndex < 0 ? "—" : `${evaluation.firstPeakIndex + 1}번째`}</span>
+      </div>
       {/* 현재 셋 목록 */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
@@ -447,10 +450,8 @@ export function SetTool({ onMission }: GuideToolProps) {
                           <span className="truncate text-body font-medium text-foreground">{track.title}</span>
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                          <span className="font-mono">{track.bpm} BPM</span>
-                          <span>·</span>
-                          <span className="font-mono">{track.key}</span>
-                          <span>·</span>
+                          {track.bpm !== null && <span className="font-mono">{track.bpm} BPM ·</span>}
+                          {track.key && <span className="font-mono">{track.key} ·</span>}
                           <span className="font-mono text-foreground">에너지 {track.energy}</span>
                         </div>
                       </div>

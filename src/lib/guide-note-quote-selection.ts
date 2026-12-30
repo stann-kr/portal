@@ -21,6 +21,12 @@ function clippedText(element: Element, range: Range): string {
   if (part.compareBoundaryPoints(part.START_TO_START, range) < 0) part.setStart(range.startContainer, range.startOffset);
   if (part.compareBoundaryPoints(part.END_TO_END, range) > 0) part.setEnd(range.endContainer, range.endOffset);
   if (part.collapsed) return "";
+  // 번호표 행을 통째로 골라도 그 안에 펼친 그림의 닫기 안내는 원문에 넣지 않는다.
+  if (element.querySelector("[data-guide-control]")) {
+    const fragment = part.cloneContents();
+    for (const control of fragment.querySelectorAll("[data-guide-control]")) control.remove();
+    return fragment.textContent ?? "";
+  }
   return part.toString();
 }
 

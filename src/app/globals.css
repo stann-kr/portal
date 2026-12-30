@@ -562,6 +562,66 @@
   font-size: 0.875em;
 }
 :where(.ProseMirror, .rich-text) table :is(td, th) > * + * { margin-top: 0.5em; }
+/* 가이드 읽기 전용. 편집기의 표 구조와 저장 HTML은 유지한다. */
+.guide-frame { position: relative; max-width: 100%; }
+.guide-frame[data-more]::after {
+  content: "→";
+  position: absolute;
+  top: 4px;
+  right: 0;
+  padding: 0 6px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  pointer-events: none;
+}
+.guide-compare { overflow-x: auto; }
+.guide-compare table { border-collapse: separate; border-spacing: 0; }
+.guide-compare table :is(td, th) { border-right: 0; border-bottom: 0; }
+.guide-compare table tr > :last-child { border-right: 1px solid var(--color-border); }
+.guide-compare table tr:last-child > * { border-bottom: 1px solid var(--color-border); }
+.guide-compare table th { white-space: nowrap; }
+.guide-compare table tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-sidebar);
+  max-width: 35cqw;
+  border-right: 1px solid var(--color-border);
+}
+@container guide (width < 680px) {
+  table.guide-parts, .guide-parts :is(thead, tbody, tfoot) { display: block; }
+  .guide-parts tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .guide-parts tr:nth-child(even):not([data-part-active]) { background: var(--color-row); }
+  table.guide-parts tr > :is(td, th) {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    font-weight: 600;
+  }
+  table.guide-parts tr > :last-child {
+    grid-column: 1 / -1;
+    font-weight: 400;
+  }
+  .guide-parts tr:has(th) { background: var(--color-sidebar); }
+}
+
+/* 보기 막대가 붙는 자리. PC는 작업 탭 줄이나 학생 시선 띠 아래, 나란히 보기에서는 칸 맨 위다. */
+.guide-reader { --guide-bar-top: var(--app-topbar-height); --guide-top: calc(var(--guide-bar-top) + 3rem); }
+@media (min-width: 48rem) {
+  .guide-reader { --guide-bar-top: var(--work-sticky-offset, 0px); }
+}
+@media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+  .guide-reader { --guide-top: calc(var(--guide-bar-top) + 2rem); }
+}
+
+.guide-reader [data-guide-step] :is(h3, tr) { scroll-margin-top: var(--guide-top); }
+
 .ProseMirror table .selectedCell { background: var(--color-accent); }
 .ProseMirror table .column-resize-handle {
   position: absolute;
