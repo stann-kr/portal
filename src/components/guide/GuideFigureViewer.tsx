@@ -13,6 +13,7 @@ import { ImageViewer } from "@/components/image-viewer/ImageViewer";
 import { Button } from "@/components/ui/button";
 import { guidePartKey, type GuideFigure, type GuidePart, type GuideSegment } from "@/lib/guide-figures";
 import { cn } from "@/lib/utils";
+import { scrollGuide } from "./guide-position";
 
 /** 숨은 탭 안의 블록으로 이동할 때 GuideReader가 그 블록에서 보낸다. */
 export const GUIDE_REVEAL_EVENT = "portal:guide-reveal";
@@ -72,15 +73,15 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
     const spot = rootRef.current?.querySelector<HTMLElement>('[data-figure-index]:not([hidden]) button[aria-pressed="true"]');
     const top = (rootRef.current?.closest(".guide-reader")?.querySelector("[data-guide-bar]")?.getBoundingClientRect().bottom ?? 52) + 8;
     const delta = box.getBoundingClientRect().bottom + 8 - window.innerHeight;
-    if (delta > 0) window.scrollBy(0, Math.min(delta, Math.max(0, (spot?.getBoundingClientRect().top ?? Infinity) - top)));
-    else if (spot && spot.getBoundingClientRect().top < top) window.scrollBy(0, spot.getBoundingClientRect().top - top);
+    if (delta > 0) scrollGuide(box, Math.min(delta, Math.max(0, (spot?.getBoundingClientRect().top ?? Infinity) - top)));
+    else if (spot && spot.getBoundingClientRect().top < top) scrollGuide(box, spot.getBoundingClientRect().top - top);
   }, [active, index, portrait]);
 
   const closePreview = () => {
     if (!preview) return;
     setPreview(null);
     requestAnimationFrame(() => {
-      if (preview.row.isConnected) window.scrollBy(0, preview.row.getBoundingClientRect().top - preview.top);
+      if (preview.row.isConnected) scrollGuide(preview.row, preview.row.getBoundingClientRect().top - preview.top);
     });
   };
 

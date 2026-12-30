@@ -26,3 +26,8 @@ export function revealCurrentStep(row: HTMLElement) {
     row.scrollLeft += tab.left - box.left - Math.max(0, (box.width - tab.width) / 2);
   }
 }
+
+/** 보통은 문서가, 나란히 보기에서는 그 칸이 세로로 움직인다. */
+export function scrollGuide(element: Element, distance: number) {
+  (element.closest(".work-split > *") ?? window).scrollBy(0, distance);
+}

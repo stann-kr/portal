@@ -611,9 +611,13 @@
   .guide-parts tr:has(th) { background: var(--color-sidebar); }
 }
 
-.guide-reader { --guide-top: calc(var(--app-topbar-height) + 3rem); }
+/* 보기 막대가 붙는 자리. PC는 작업 탭 줄이나 학생 시선 띠 아래, 나란히 보기에서는 칸 맨 위다. */
+.guide-reader { --guide-bar-top: var(--app-topbar-height); --guide-top: calc(var(--guide-bar-top) + 3rem); }
+@media (min-width: 48rem) {
+  .guide-reader { --guide-bar-top: var(--work-sticky-offset, 0px); }
+}
 @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
-  .guide-reader { --guide-top: calc(var(--app-topbar-height) + 2rem); }
+  .guide-reader { --guide-top: calc(var(--guide-bar-top) + 2rem); }
 }
 
 .guide-reader [data-guide-step] :is(h3, tr) { scroll-margin-top: var(--guide-top); }

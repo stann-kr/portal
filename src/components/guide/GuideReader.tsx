@@ -16,7 +16,7 @@ import { GuideLessonFold } from "@/components/guide/GuideLessonFold";
 import { GuideNoteQuoteDialog, type GuideNoteQuoteDraft } from "@/components/guide/GuideNoteQuoteDialog";
 import { GuideToolHost } from "@/components/guide/GuideToolHost";
 import { GuideNextPageContext } from "@/components/guide/guide-next-page";
-import { readingAnchor, revealCurrentStep } from "./guide-position";
+import { readingAnchor, revealCurrentStep, scrollGuide } from "./guide-position";
 import { useGuideProgress, type GuideView } from "@/components/guide/guide-progress";
 import { GUIDE_TOOLS } from "@/components/guide/tools/registry";
 import { QnaStatusLabel } from "@/components/qna/qna-display";
@@ -179,7 +179,7 @@ export function GuideReader({
     const frame = requestAnimationFrame(() => {
       if (pendingAnchor.current !== anchor) return;
       pendingAnchor.current = null;
-      window.scrollBy(0, block.getBoundingClientRect().top - anchor.top);
+      scrollGuide(block, block.getBoundingClientRect().top - anchor.top);
     });
     return () => cancelAnimationFrame(frame);
   }, [view]);
@@ -357,7 +357,7 @@ export function GuideReader({
   return (
     <div className={cn(GUIDE_READING_COLUMN, "guide-reader")}>
       {stepped || selection ? (
-        <div ref={lessonTopRef} data-guide-bar="" className="sticky top-[var(--app-topbar-height)] z-20 flex min-h-12 items-center justify-between gap-2 bg-background md:fine-hover:min-h-8">
+        <div ref={lessonTopRef} data-guide-bar="" className="sticky top-[var(--guide-bar-top)] z-20 flex min-h-12 items-center justify-between gap-2 bg-background md:fine-hover:min-h-8">
           {selecting && selection && (canAsk || selection.noteQuote) ? (
             <div className="flex flex-wrap gap-2">
               {canAsk ? (
