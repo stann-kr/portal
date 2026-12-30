@@ -18,12 +18,12 @@ import { assertOwnerOrAdmin, requireAuth } from "@/lib/auth-guard";
 import { CREATION_OPERATION_FIELD, deriveCreationResourceId, resolveCreationOperationId } from "@/lib/creation-operation";
 import { COMMENT_MAX_LENGTH, COMMENT_PARENT_FIELD, COMMENT_REPLY_TO_FIELD } from "@/lib/community-comment";
 import { COMMENT_TIME_MARKER_FIELD, parseTimeMarkerRange } from "@/lib/community-mixset-media";
-import { publicAuthorName } from "@/lib/public-author-name";
+import { communityAuthorName } from "@/lib/public-author-name";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { runAfterResponse } from "@/lib/after-response";
 import { COMMENT_MENTIONS_FIELD, mentionExcerpt, parseMentionIdsField } from "@/lib/mentions";
-import { buildCommentMentionHtml, syncMentionRecords } from "@/lib/mention-records";
+import { displayMentions, publicMentionHtml, buildCommentMentionHtml, syncMentionRecords } from "@/lib/mention-records";
 
 // 댓글은 짧은 일반 글이라 문서 본문(800 KiB)보다 훨씬 작게 막는다. 글자 수는 code point로 센다(입력 칸과 같은 상수).
 // 저장 HTML은 `<p>` 하나에 escape한 평문이고, 고른 사람의 "@이름" 자리만 멘션 표식(`<span data-mention-id>`)이다
@@ -51,7 +51,8 @@ export async function getCommentsByPost(postId: string) {
     .limit(1);
   if (!post) return [];
   if (post.deletedAt) assertOwnerOrAdmin(session, post.authorId);
-  return db
+  const isAdmin = session.user.role === "admin";
+  const rows = await db
     .select({
       id: comments.id,
       postId: comments.postId,
@@ -62,13 +63,15 @@ export async function getCommentsByPost(postId: string) {
       timeMarkerSeconds: comments.timeMarkerSeconds,
       timeMarkerEndSeconds: comments.timeMarkerEndSeconds,
       parentId: comments.parentId,
-      authorName: publicAuthorName,
+      authorName: communityAuthorName(isAdmin),
+      ...(isAdmin ? { replyName: communityAuthorName(false) } : {}),
       authorRole: profiles.role,
     })
     .from(comments)
     .leftJoin(profiles, eq(comments.authorId, profiles.id))
     .where(eq(comments.postId, postId))
     .orderBy(asc(comments.createdAt));
+  return displayMentions(db, rows, isAdmin, true);
 }
 
 // ───────────────────────────────────────────────
@@ -99,7 +102,7 @@ async function notifyCommentAdded(
 ): Promise<void> {
   try {
     const actorId = session.user.id;
-    const authorName = session.user.name ?? null;
+    const authorName = session.user.nickname || session.user.name || null;
     // 이 댓글이 새로 부른 사람은 댓글·답글 알림 대신 멘션 알림 하나만 받는다.
     const mentioned = new Set(mention.ids.filter((id) => id !== actorId));
     if (mentioned.size > 0) {
@@ -290,7 +293,7 @@ export async function createComment(
       if (mentioned.length > 0) {
         await notifyPush(
           { kind: "profiles", profileIds: mentioned },
-          pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+          pushMessages.mentioned({ postId, commentId, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(contentHtml) }),
           { excludeProfileId: session.user.id },
         );
       }
@@ -362,6 +365,14 @@ export async function updateComment(
     return { error: COMMENT_CHANGED_ERROR, changed: true };
   }
   const db = createDb();
+  // 표식의 표시 이름만 달라진 경우에도 실제 저장본에 대해 조건부로 갱신한다.
+  let expectedStored = input.expectedHtml;
+  if (expectedStored.includes("data-mention-id")) {
+    const [saved] = await db.select({ contentHtml: comments.contentHtml }).from(comments)
+      .where(and(eq(comments.id, commentId), eq(comments.postId, postId), eq(comments.authorId, session.user.id)))
+      .limit(1);
+    if (saved && await publicMentionHtml(db, saved.contentHtml) === input.expectedHtml) expectedStored = saved.contentHtml;
+  }
   // 고치기 전 댓글에 있던 사람은 지금 부를 수 없어도(수강 종료) 그때 이름 그대로 남는다. 새로 넣은 사람만 다시 확인한다.
   const { html: contentHtml, targets: mentionTargets } = await buildCommentMentionHtml(
     db,
@@ -385,7 +396,7 @@ export async function updateComment(
       eq(comments.id, commentId),
       eq(comments.postId, postId),
       eq(comments.authorId, session.user.id!),
-      eq(comments.contentHtml, input.expectedHtml),
+      eq(comments.contentHtml, expectedStored),
     ))
     .returning({ id: comments.id });
   if (updated.length === 0) {
@@ -404,7 +415,7 @@ export async function updateComment(
     if (mentioned.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: mentioned },
-        pushMessages.mentioned({ postId, commentId, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+        pushMessages.mentioned({ postId, commentId, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(contentHtml) }),
         { excludeProfileId: session.user.id },
       );
     }

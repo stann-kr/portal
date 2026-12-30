@@ -387,7 +387,7 @@ export function PostDetailClient({
           post={{
             id: post.id,
             title: post.title,
-            contentHtml: post.contentHtml,
+            contentHtml: post.editHtml ?? post.contentHtml,
             version: post.version,
           }}
           actorId={currentUserId}

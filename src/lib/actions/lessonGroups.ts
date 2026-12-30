@@ -48,7 +48,7 @@ export async function getLessonGroups(): Promise<LessonGroupSummary[]> {
 export async function getStudentLessonGroup(studentId: string): Promise<StudentLessonGroup | null> {
   const session = await requireAuth();
   await requireStudentOwnerOrAdmin(session, studentId);
-  return readStudentLessonGroup(createDbContext(), studentId);
+  return readStudentLessonGroup(createDbContext(), studentId, session.user.role === "admin");
 }
 
 /**

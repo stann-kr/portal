@@ -1,3 +1,4 @@
+import { publicMentionHtml } from "@/lib/mention-records";
 import { eq } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { guidePages, posts, privateNotes } from "@/db/schema";
@@ -39,7 +40,7 @@ export async function readPostRestoreTarget(postId: string): Promise<CollabResto
     .limit(1);
   if (!head || head.deletedAt) return null;
   // 링크 칸은 링크형 믹스셋 게시물만 쓴다. 칸이 없는 작업본에 새 칸을 만들지 않도록 링크가 있을 때만 싣는다.
-  return { html: head.contentHtml, fields: postRoomFields(head, classifyMixsetMedia(head)?.kind === "link") };
+  return { html: await publicMentionHtml(createDb(), head.contentHtml), fields: postRoomFields(head, classifyMixsetMedia(head)?.kind === "link") };
 }
 
 export async function readGuideRestoreTarget(pageId: string): Promise<CollabRestoreTarget | null> {

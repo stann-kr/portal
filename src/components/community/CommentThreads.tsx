@@ -21,6 +21,8 @@ export type ThreadComment = {
   id: string;
   authorId: string;
   contentHtml: string;
+  editHtml?: string;
+  replyName?: string | null;
   createdAt: Date | null;
   /** 작성자가 고친 시각. 있으면 "수정됨"을 보인다. */
   updatedAt?: Date | null;
@@ -184,7 +186,7 @@ export function CommentThreads({
       <CommentEditForm
         actorId={actorId}
         postId={postId}
-        comment={comment}
+        comment={{ id: comment.id, contentHtml: comment.editHtml ?? comment.contentHtml }}
         label={label}
         onCancel={closeEdit}
         onChanged={onSaved}
@@ -306,7 +308,7 @@ export function CommentThreads({
                 ) : (
                   <>
                     <RichTextContent html={reply.contentHtml} viewerId={actorId} className="min-w-0 text-md leading-6 md:text-body" />
-                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, { id: reply.authorId, name }, rootName, name, "답글") : null}
+                    {canComment && acceptsReplies && rootName ? replyButton(rootId, reply.id, { id: reply.authorId, name: reply.replyName ?? name }, rootName, name, "답글") : null}
                   </>
                 )}
               </div>

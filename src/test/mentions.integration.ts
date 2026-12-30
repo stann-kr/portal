@@ -390,3 +390,84 @@ test("수강 종료하면 그 학생을 부른 멘션 기록을 지우고, 글�
   assert.equal(sent.length, 0);
   assert.deepEqual((await mentionRows(db)).map((row) => row.mentionedId), ["student-1"]);
 });
+
+test("닉네임은 학생 응답과 푸시에서 실명을 가리고 관리자 표시와 편집용 본문을 구분한다", async (context) => {
+  const db = await setup(context);
+  const html = `<p>안녕 ${mentionSpanHtml("student-2", "박학생")}</p>`;
+  const created = await postActions.createPost({}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), title: "야간 연습", contentHtml: html,
+    boardType: "GENERAL", category: "free", returnTo: "community-editor",
+  }));
+  const postId = created.postId!;
+  const comment = await commentActions.createComment(postId, {}, commentForm("안녕 @박학생", ["student-2"]));
+  await db.update(profiles).set({ nickname: "Ocean" }).where(eq(profiles.id, "student-1"));
+  await db.update(profiles).set({ nickname: "Wave" }).where(eq(profiles.id, "student-2"));
+  const board = { boardType: "GENERAL" as const, category: "free" };
+  for (const admin of [false, true]) {
+    activeSession = admin ? createSession("admin-1", "admin", "Stann") : createSession("student-3", "student", "이래경");
+    const post = await postActions.getPostIncludingTrash(postId);
+    const list = await postActions.getCommunityPostPage(board);
+    const search = await postActions.searchCommunityPosts({ ...board, query: "Wave" });
+    const replies = await commentActions.getCommentsByPost(postId);
+    const candidates = await mentionActions.getMentionCandidates();
+    const author = admin ? "Ocean (김학생)" : "Ocean";
+    const target = admin ? "Wave (박학생)" : "Wave";
+    assert.equal(candidates.find((person) => person.id === "student-1")?.name, author);
+    for (const row of [post, list.posts.find((row) => row.id === postId), search.posts[0], replies[0]]) {
+      assert.equal(row?.authorName, author);
+      assert.ok(row?.contentHtml.includes(`@${target}`));
+    }
+    if (admin) {
+      assert.ok(post?.editHtml?.includes("@Wave</span>"));
+      assert.doesNotMatch(replies[0]!.editHtml!, /박학생/u);
+    } else {
+      assert.doesNotMatch(JSON.stringify({ post, list, search, replies, candidates }), /김학생|박학생/u);
+      assert.equal((await postActions.searchCommunityPosts({ ...board, query: "박학생" })).posts.length, 0);
+    }
+  }
+  activeSession = createSession("student-2", "student", "박학생");
+  const inbox = await mentionActions.getMyUnreadMentions();
+  assert.equal(inbox.length, 2);
+  assert.doesNotMatch(JSON.stringify(inbox), /김학생|박학생/u);
+  assert.ok(inbox.every((item) => item.authorName === "Ocean" && item.excerpt.includes("@Wave")));
+  assert.equal((await db.select().from(posts).where(eq(posts.id, postId)))[0]!.contentHtml, html);
+  activeSession = createSession("student-1", "student", "김학생");
+  const seed = (await postActions.getPostCollabSeed(postId))!;
+  assert.doesNotMatch(JSON.stringify([seed, await postActions.getPostRevisions(postId)]), /박학생/u);
+  sent = [];
+  const update = await postActions.updatePostContent(postId, {}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), [POST_BASE_REVISION_FIELD]: String(seed.version),
+    title: "연습 변경", contentHtml: seed.contentHtml,
+    [DOCUMENT_SNAPSHOT_FINGERPRINT_FIELD]: createDocumentSnapshotFingerprint({
+      kind: "community-post", id: postId, title: seed.title, contentHtml: seed.contentHtml, noteDate: null,
+    }),
+  }));
+  assert.equal(update.success, true, JSON.stringify(update));
+  const edited = await commentActions.updateComment(comment.commentId!, postId, {
+    content: "안녕 @Wave @이래경", mentionIds: ["student-2", "student-3"],
+    expectedHtml: (await commentActions.getCommentsByPost(postId))[0]!.contentHtml,
+  });
+  assert.ok("success" in edited);
+  assert.match(JSON.stringify(sent), /Ocean/u);
+  assert.doesNotMatch(JSON.stringify(sent), /김학생|박학생/u);
+});
+
+test("닉네임 저장은 활성 학생 본인만, 관리자·다른 실명·닉네임 중복과 숨은 문자 거절", async (context) => {
+  const db = await setup(context);
+  const { saveNickname } = await import("@/lib/actions/nickname");
+  await db.update(profiles).set({ nickname: "DJ Night" }).where(eq(profiles.id, "student-2"));
+  await db.update(profiles).set({ displayName: "관리자" }).where(eq(profiles.id, "admin-1"));
+  for (const value of ["S taNN", "stann LUMO", "관 리자", "박학생", "DJnight"]) {
+    assert.deepEqual(await saveNickname(value), { error: "이미 쓰는 이름입니다." });
+  }
+  for (const value of ["   ", "a\nb", "a\u200bb", "\u3164", "x".repeat(21)]) assert.ok("error" in await saveNickname(value));
+  const names = async () => Object.fromEntries((await db.select().from(profiles)).map((person) => [person.id, person.nickname]));
+  const before = await names();
+  for (const name of ["김학생", "  Ocean  ", ""]) {
+    assert.deepEqual(await saveNickname(name), { success: true });
+    assert.deepEqual(await names(), { ...before, "student-1": name.trim() });
+  }
+  activeSession = createSession("admin-1", "admin", "Stann");
+  assert.ok("error" in await saveNickname("Ocean"));
+  assert.deepEqual(await names(), { ...before, "student-1": "" });
+});

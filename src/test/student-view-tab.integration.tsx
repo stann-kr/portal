@@ -173,3 +173,33 @@ test("보기 탭의 로그아웃은 확정된 뒤에만 저장소 격리를 풀�
   await chooseLogout();
   assert.equal(local.entries.get("portal:work-tabs:owner"), "signed-out", "확정되면 이 기기에 남은 관리자 정보를 실제로 정리한다");
 });
+
+test("닉네임 미선택 창은 열린 창을 기다리고 같은 세션의 닫기 선택을 계정별로 기억한다", async (context) => {
+  const { NicknameProvider } = await import("@/components/auth/NicknameProvider");
+  const screen = (ownerId: string, nickname: string | null = null) => (
+    <NicknameProvider key={ownerId} ownerId={ownerId} nickname={nickname}><span>본문</span></NicknameProvider>
+  );
+  const other = browser.document.createElement("div");
+  other.setAttribute("role", "dialog");
+  browser.document.body.append(other);
+  context.after(() => other.remove());
+  const isOpen = () => !!browser.document.querySelector('input[autocomplete="nickname"]');
+  const nextFrame = () => act(async () => {
+    await new Promise<void>((resolve) => browser.requestAnimationFrame(() => resolve()));
+  });
+  const root = await render(context, screen("nickname-a"));
+  await nextFrame();
+  assert.equal(isOpen(), false);
+  await act(async () => { other.remove(); });
+  await nextFrame();
+  assert.equal(isOpen(), true);
+  await act(async () => { button("닫기").click(); });
+  await settle();
+  for (const [owner, nickname, expected] of [
+    ["nickname-b", "", false], ["nickname-c", "Orbit", false], ["nickname-a", null, false], ["nickname-b", null, true],
+  ] as const) {
+    await act(async () => root.render(screen(owner, nickname)));
+    await nextFrame();
+    assert.equal(isOpen(), expected);
+  }
+});

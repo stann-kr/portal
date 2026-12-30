@@ -75,13 +75,13 @@ import {
 } from "@/lib/media-lifecycle-atomic";
 import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import { mediaDeliveryPath, parseMediaUuidV4 } from "@/lib/media-lifecycle";
-import { publicAuthorName } from "@/lib/public-author-name";
+import { communityAuthorName } from "@/lib/public-author-name";
 import { postReadCountSql } from "@/lib/post-read-count";
 import { pushMessages } from "@/lib/push/messages";
 import { notifyPush } from "@/lib/push/notify";
 import { withRestoreLock } from "@/lib/trash-restore";
 import { mentionExcerpt, mentionIdsInHtml } from "@/lib/mentions";
-import { reconcilePostMentions, resolveMentionTargets, syncMentionRecords } from "@/lib/mention-records";
+import { displayMentions, publicMentionHtml, reconcilePostMentions, resolveMentionTargets, syncMentionRecords } from "@/lib/mention-records";
 
 /**
  * 글 본문의 멘션 기록을 저장 HTML에 맞추고 새로 불린 사람에게 멘션 알림을 보낸다(커뮤니티 멘션).
@@ -98,7 +98,7 @@ async function recordPostMentions(
     if (fresh.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: fresh },
-        pushMessages.mentioned({ postId, commentId: null, authorName: session.user.name ?? null, excerpt: mentionExcerpt(contentHtml) }),
+        pushMessages.mentioned({ postId, commentId: null, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(await publicMentionHtml(createDb(), contentHtml)) }),
         { excludeProfileId: session.user.id },
       );
     }
@@ -110,7 +110,7 @@ async function recordPostMentions(
 
 const VALID_BOARD_TYPES: readonly BoardType[] = ["ANNOUNCEMENT", "GENERAL", "FEEDBACK"];
 
-const POST_SELECT = {
+const postSelect = (session: Awaited<ReturnType<typeof requireAuth>>) => ({
   id: posts.id,
   authorId: posts.authorId,
   category: posts.category,
@@ -124,8 +124,8 @@ const POST_SELECT = {
   updatedAt: posts.updatedAt,
   version: posts.version,
   deletedAt: posts.deletedAt,
-  authorName: publicAuthorName,
-} as const;
+  authorName: communityAuthorName(session.user.role === "admin"),
+} as const);
 
 /** 목록 줄의 "읽음 N"은 관리자에게만 보낸다(학생 응답에는 값 자체를 넣지 않는다). */
 function adminReadCount(session: { user: { role?: string | null } }) {
@@ -178,7 +178,7 @@ const POST_SUMMARY_SELECT = {
   boardType: posts.boardType,
   isPinned: posts.isPinned,
   createdAt: posts.createdAt,
-  authorName: publicAuthorName,
+  authorName: communityAuthorName(false),
 } as const;
 
 const POST_SUMMARY_MAX_LIMIT = 50;
@@ -229,7 +229,7 @@ export async function getCommunityPostPage(input: {
 
   const rows = await createDb()
     .select({
-      ...POST_SELECT,
+      ...postSelect(session),
       contentHtml: sql<string>`substr(${posts.contentHtml}, 1, ${COMMUNITY_PREVIEW_SOURCE_CHARS})`,
       commentCount: sql<number>`(SELECT count(*) FROM ${comments} WHERE ${comments.postId} = ${posts.id})`.mapWith(Number),
       readCount: adminReadCount(session),
@@ -247,7 +247,7 @@ export async function getCommunityPostPage(input: {
     .orderBy(...(ordersByPin ? [desc(pinnedKey)] : []), desc(createdKey), desc(posts.id))
     .limit(COMMUNITY_PAGE_SIZE + 1);
 
-  const pageRows = rows.slice(0, COMMUNITY_PAGE_SIZE);
+  const pageRows = await displayMentions(createDb(), rows.slice(0, COMMUNITY_PAGE_SIZE), session.user.role === "admin");
   const last = pageRows.at(-1);
   return {
     posts: pageRows.map(({ pinnedKey, createdKey, ...post }) => {
@@ -293,7 +293,7 @@ export async function searchCommunityPosts(input: {
   const db = createDb();
   const readBatch = (cursor: { createdAt: number; id: string } | null) => db
     .select({
-      ...POST_SELECT,
+      ...postSelect(session),
       commentCount: sql<number>`(SELECT count(*) FROM ${comments} WHERE ${comments.postId} = ${posts.id})`.mapWith(Number),
       readCount: adminReadCount(session),
       createdKey,
@@ -313,7 +313,7 @@ export async function searchCommunityPosts(input: {
   let cursor: { createdAt: number; id: string } | null = null;
   // 상한보다 하나 더 찾아 실제로 잘렸는지 안다.
   while (matched.length <= COMMUNITY_SEARCH_RESULT_LIMIT) {
-    const rows = await readBatch(cursor);
+    const rows: Awaited<ReturnType<typeof readBatch>> = await displayMentions(db, await readBatch(cursor), session.user.role === "admin");
     for (const { createdKey: rowCreatedKey, ...post } of rows) {
       void rowCreatedKey;
       if (!matchesCommunityPostSearch(post, words)) continue;
@@ -333,7 +333,7 @@ export async function getPostCollabSeed(postId: string) {
   const session = await requireAuth();
   const [post] = await createDb()
     .select({
-      ...POST_SELECT,
+      ...postSelect(session),
       lifecycle: postLifecycleSql,
     })
     .from(posts)
@@ -346,27 +346,29 @@ export async function getPostCollabSeed(postId: string) {
   } catch {
     return null;
   }
-  return { ...post, lifecycle: Number(post.lifecycle) };
+  return { ...post, contentHtml: await publicMentionHtml(createDb(), post.contentHtml), lifecycle: Number(post.lifecycle) };
 }
 
 export async function getPostIncludingTrash(postId: string) {
   const session = await requireAuth();
   const [post] = await createDb()
-    .select({ ...POST_SELECT, deletedById: posts.deletedById })
+    .select({ ...postSelect(session), deletedById: posts.deletedById })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
     .where(eq(posts.id, postId))
     .limit(1);
   if (!post) return null;
   if (post.deletedAt) assertOwnerOrAdmin(session, post.authorId);
-  return withRestoreLock(post, { id: session.user.id, isAdmin: session.user.role === "admin" });
+  const isAdmin = session.user.role === "admin";
+  const [visible] = await displayMentions(createDb(), [post], isAdmin, true);
+  return withRestoreLock(visible!, { id: session.user.id, isAdmin });
 }
 
 export async function getTrashedPosts() {
   const session = await requireAuth();
   const isAdmin = session.user.role === "admin";
   const rows = await createDb()
-    .select({ ...POST_SELECT, deletedById: posts.deletedById })
+    .select({ ...postSelect(session), deletedById: posts.deletedById })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
     .where(
@@ -376,7 +378,8 @@ export async function getTrashedPosts() {
     )
     .orderBy(desc(posts.deletedAt));
   // 학생에게는 관리자가 지운 자기 글도 보이되(되살릴 수는 없다), 지운 사람 id 대신 복원 잠금 여부만 내보낸다.
-  return rows.map((row) => withRestoreLock(row, { id: session.user.id, isAdmin })).map((post) => ({
+  const visible = await displayMentions(createDb(), rows, isAdmin);
+  return visible.map((row) => withRestoreLock(row, { id: session.user.id, isAdmin })).map((post) => ({
     ...post,
     purgeEligibleAt: post.deletedAt
       ? new Date(post.deletedAt.getTime() + POST_TRASH_RETENTION_SECONDS * 1000)
@@ -389,7 +392,7 @@ export async function getPostRevisions(postId: string) {
   const post = await getPostIncludingTrash(postId);
   if (!post) return [];
   assertOwnerOrAdmin(session, post.authorId);
-  return createDb()
+  const rows = await createDb()
     .select({
       id: postRevisions.id,
       revisionNumber: postRevisions.revisionNumber,
@@ -403,13 +406,14 @@ export async function getPostRevisions(postId: string) {
       contentHtml: postRevisions.contentHtml,
       restoredFromRevision: postRevisions.restoredFromRevision,
       actorId: postRevisions.actorId,
-      actorName: profiles.displayName,
+      actorName: communityAuthorName(session.user.role === "admin"),
       createdAt: postRevisions.createdAt,
     })
     .from(postRevisions)
     .leftJoin(profiles, eq(postRevisions.actorId, profiles.id))
     .where(eq(postRevisions.postId, postId))
     .orderBy(desc(postRevisions.revisionNumber));
+  return displayMentions(createDb(), rows, session.user.role === "admin");
 }
 
 export type CreatePostState = {
@@ -570,7 +574,7 @@ export async function createPost(
       boardType === "ANNOUNCEMENT" ? { kind: "role", role: "student" } : { kind: "everyone" },
       boardType === "ANNOUNCEMENT"
         ? pushMessages.announcementPosted({ postId: result.postId, title })
-        : pushMessages.communityPostCreated({ postId: result.postId, authorName: session.user.name ?? null, title }),
+        : pushMessages.communityPostCreated({ postId: result.postId, authorName: session.user.nickname || session.user.name || null, title }),
       { excludeProfileId: authorId, excludeProfileIds: mentioned },
     );
   }
@@ -647,6 +651,7 @@ export async function updatePostContent(
   if (!isDocumentSnapshotFingerprint(baseFingerprint)) {
     return { error: "편집 기준 정보를 확인할 수 없습니다. 페이지를 새로고침해 주세요." };
   }
+  const editHtml = await publicMentionHtml(createDb(), existing.contentHtml);
   if (
     baseRevision === existing.version &&
     baseFingerprint !==
@@ -654,7 +659,7 @@ export async function updatePostContent(
         kind: "community-post",
         id: existing.id,
         title: existing.title,
-        contentHtml: existing.contentHtml,
+        contentHtml: editHtml,
         noteDate: null,
       })
   ) {
@@ -665,7 +670,7 @@ export async function updatePostContent(
       conflictPost: {
         id: existing.id,
         title: existing.title,
-        contentHtml: existing.contentHtml,
+        contentHtml: editHtml,
         version: existing.version,
         mediaUrl: existing.mediaUrl,
       },
@@ -736,7 +741,7 @@ export async function updatePostContent(
       error: lifecycleError(result.reason),
       conflictKind: result.reason,
       currentRevision: result.currentRevision,
-      conflictPost,
+      conflictPost: conflictPost && { ...conflictPost, contentHtml: await publicMentionHtml(createDb(), conflictPost.contentHtml) },
     };
   }
   // 고쳐서 새로 부른 사람에게만 알린다. 뺀 사람의 기록(홈 카드·업무함 줄)은 지운다.
@@ -860,7 +865,7 @@ export async function restorePostRevision(
   }
   const roomKey = formatCollabDocKey({ kind: "post", id: postId });
   const [before] = await createDb()
-    .select({ ...POST_SELECT })
+    .select({ ...postSelect(session) })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
     .where(eq(posts.id, postId))
@@ -926,7 +931,8 @@ async function isPostWorkingCopyDirty(content: { html: string; fields: Record<st
   const expected = postRoomFields(head, withLink);
   for (const [name, value] of Object.entries(expected)) if ((content.fields[name] ?? "") !== value) return true;
   const { canonicalServerHtml } = await loadServerRestore();
-  return content.html !== canonicalServerHtml(head.contentHtml);
+  return content.html !== canonicalServerHtml(head.contentHtml) &&
+    content.html !== canonicalServerHtml(await publicMentionHtml(createDb(), head.contentHtml));
 }
 
 export async function togglePinPost(

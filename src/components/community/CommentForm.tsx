@@ -189,14 +189,14 @@ export function CommentForm({
   // 원 댓글의 "답글"로 바꾸면(이름 없음) 앞서 넣은 "@이름 "만 있던 입력을 비운다.
   // 부를 수 있는 사람이면 후보 목록의 이름으로 넣는다(서버가 같은 이름의 "@이름" 자리를 멘션으로 바꾼다).
   const mentionCandidate = mention ? mentionCandidates?.find((candidate) => candidate.id === mention.id) ?? null : null;
-  const mentionText = mention ? replyMention(mentionCandidate?.name ?? mention.name) : null;
+  const mentionText = mention ? replyMention(mentionCandidate?.mentionName ?? mentionCandidate?.name ?? mention.name) : null;
   const [appliedMention, setAppliedMention] = useState<string | null>(null);
   if (draft.loaded && mentionText !== appliedMention) {
     setAppliedMention(mentionText);
     if (content === "" || content === appliedMention) {
       setContent(mentionText ?? "");
       // 부를 수 있는 사람(후보)일 때만 멘션으로 넣는다. 나 자신·수강을 마친 학생은 글자로만 남는다.
-      setMentions(mentionCandidate ? [{ id: mentionCandidate.id, name: mentionCandidate.name }] : []);
+      setMentions(mentionCandidate ? [{ id: mentionCandidate.id, name: mentionCandidate.mentionName ?? mentionCandidate.name }] : []);
     }
   }
   const untouchedMention = appliedMention !== null && content === appliedMention;
