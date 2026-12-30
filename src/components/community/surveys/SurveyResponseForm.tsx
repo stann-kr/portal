@@ -262,7 +262,7 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
         <span key={visible.map((field) => field.id).join(",")}>{announcement}</span>
       </p>
       {editable || !survey.repeatable ? (
-        <ol key={sentCount} className="flex flex-col gap-3">
+        <ol key={`questions-${sentCount}`} className="flex flex-col gap-3">
           {visible.map((question, index) => (
             <QuestionField
               key={question.id}
@@ -284,11 +284,6 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
       {editable ? <DraftStatus {...draft} onRestoreRecovery={draft.restoreRecovery} onDiscardRecovery={draft.discardRecovery} disabled={pending} quiet /> : null}
 
       <div className="sticky bottom-0 -mx-5 flex flex-wrap items-center gap-2 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:justify-end md:bg-transparent md:px-0 md:pb-0 md:pt-2">
-        {editable ? (
-          <span className="basis-full text-ui text-secondary-foreground md:mr-auto md:basis-auto">
-            {survey.publicResults ? "모두에게 이름과 답이 보입니다." : "Stann만 이름과 답을 봅니다."}
-          </span>
-        ) : null}
         <Link
           href={COMMUNITY_SURVEYS_HREF}
           aria-disabled={pending}
@@ -307,7 +302,7 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
         ) : null}
       </div>
       {survey.publicResults && (!editable || previouslyNamed !== null || sentCount > 0 || survey.history.length > 0) ? (
-        <StudentResults key={sentCount} surveyId={survey.id} />
+        <StudentResults key={`results-${sentCount}`} surveyId={survey.id} />
       ) : null}
       {survey.repeatable && survey.history.length > 0 ? (
         <details className="min-w-0 bg-panel px-3.5 md:px-4">
