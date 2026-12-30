@@ -165,7 +165,7 @@ export function DeckView({ onMission }: GuideToolProps) {
       </div>
       <div className={style.transport}>
         <div className={style.left}>
-          {key("VINYL", "조그 윗면의 동작을 바꿉니다.", { type: "vinyl" }, m.vinyl, { active: deck.vinyl, lamp: "var(--hw-vinyl)" })}
+          {key("VINYL", "조그 윗면의 동작을 바꿉니다.", { type: "vinyl" }, m.vinyl, { active: deck.vinyl })}
           {key("CUE", "깜박일 때 누르면 새 큐를 잡고, 켜져 있을 때 누르면 미리 듣습니다.", { type: "cue" }, m.cue,
             { up: { type: "release" }, slide: { to: "PLAY/PAUSE", action: { type: "play" } }, className: cn(style.big, red ? style.blink : (!deck.playing || deck.preview) && style.lit), lamp: "var(--hw-cue)" })}
           {key("PLAY/PAUSE", "재생하거나 멈춥니다.", { type: "play" }, m.play,
@@ -178,7 +178,7 @@ export function DeckView({ onMission }: GuideToolProps) {
             turn={value => act({ type: "turn", value })} touch={top => act({ type: "touch", top })} lift={() => act({ type: "lift" })} />
         </div>
         <div className={style.right}>
-          {key("MASTER TEMPO", "템포를 바꿔도 원래 키를 유지합니다.", { type: "keylock" }, m.mt, { active: deck.keyLock, face: <>MASTER<br/>TEMPO</>, lamp: "var(--hw-mt)" })}
+          {key("MASTER TEMPO", "템포를 바꿔도 원래 키를 유지합니다.", { type: "keylock" }, m.mt, { active: deck.keyLock, face: <>MASTER<br/>TEMPO</> })}
           <div className={cn(style.part, style.tempo)} style={place(m.tempo)}>
             <Tempo value={deck.fader} range={deck.range} change={value => act({ type: "tempo", value })} hint={() => setHelp("TEMPO · 아래로 내리면 빨라집니다. 두 번 누르면 0으로 돌아갑니다.")} />
           </div>
@@ -195,7 +195,7 @@ export function DeckView({ onMission }: GuideToolProps) {
         {key("RELOOP/EXIT", "반복을 풀거나 방금 쓴 루프로 돌아갑니다.", { type: "exit" }, m.exit, { face: <>RELOOP<br/>EXIT</>, className: cn(style.round, style.exit, deck.loop && style.lit), lamp: "var(--hw-loop)" })}
       </div>
       <div className={style.primary}>
-        {key("QUANTIZE", "큐와 루프, 점프를 가까운 박에 맞춥니다.", { type: "quantize" }, m.quantize, { active: deck.quantize, lamp: "var(--hw-mt)" })}
+        {key("QUANTIZE", "큐와 루프, 점프를 가까운 박에 맞춥니다.", { type: "quantize" }, m.quantize, { active: deck.quantize })}
         {m.jumps && <div className={cn(style.part, style.pair)} style={place(m.jumps)} data-title={"BEAT JUMP · " + beatLabel(deck.jump)}>
           {key("BEAT JUMP 뒤로", "고른 박만큼 되돌립니다.", { type: "jump", value: -1 }, m.jumps, { face: "◀" })}
           {key("BEAT JUMP 앞으로", "고른 박만큼 건너뜁니다.", { type: "jump", value: 1 }, m.jumps, { face: "▶" })}
@@ -220,7 +220,7 @@ export function DeckView({ onMission }: GuideToolProps) {
       </div>}
       {m.bank && key("HOT CUE BANK", "핫큐 네 개씩 번갈아 봅니다.", { type: "bank" }, m.bank, { face: deck.bank ? "E–H" : "A–D", active: !!deck.bank })}
       {m.erase && key("CALL/DELETE", "누른 뒤 핫큐를 지우거나 CDJ-3000의 본체 점프 길이를 바꿉니다.", { type: "erase" }, m.erase,
-        { face: <>CALL<br/>DELETE</>, active: deck.deleting, lamp: "var(--hw-mt)" })}
+        { face: <>CALL<br/>DELETE</>, active: deck.deleting })}
       <div className={cn(style.part, style.memory, !m.memory && style.smallOnly)} style={place(m.memory ?? m.screen)}>
         {([-1, 1] as const).map(d => key("CUE/LOOP CALL " + (d < 0 ? "이전" : "다음"), "저장한 큐로 이동하고, 루프 재생 중에는 길이를 조절합니다.", { type: "call", value: d }, m.screen,
           { face: deck.loop && deck.playing ? (d < 0 ? "1/2X" : "2X") : <>CALL<br/>{d < 0 ? "◀" : "▶"}</> }))}
@@ -228,16 +228,16 @@ export function DeckView({ onMission }: GuideToolProps) {
         {key("MEMORY", "큐나 루프를 저장합니다.", { type: "memory" }, m.screen, { face: "MEM" })}
       </div>
       {key("SLIP", "잠깐 조작하는 동안에도 원래 곡이 흘러갑니다.", { type: "slip" }, m.slip ?? m.screen,
-        { active: deck.slip, lamp: "var(--hw-mt)", className: m.slip ? undefined : style.smallOnly })}
+        { active: deck.slip, className: m.slip ? undefined : style.smallOnly })}
       <div className={cn(style.part, style.direction)} style={place(m.direction)}>
-        {key("DIRECTION REV", "재생 방향을 뒤집습니다.", { type: "reverse" }, m.direction, { face: deck.reverse ? "FWD" : "REV", active: deck.reverse, lamp: "var(--hw-mt)" })}
+        {key("DIRECTION REV", "재생 방향을 뒤집습니다.", { type: "reverse" }, m.direction, { face: deck.reverse ? "FWD" : "REV", active: deck.reverse })}
         {m.slip && key("SLIP REV", "누르는 동안만 거꾸로 재생합니다.", { type: "slipReverse" }, m.direction,
-          { up: { type: "endSlip", kind: "reverse" }, face: <>SLIP<br/>REV</>, active: deck.background?.kind === "reverse", lamp: "var(--hw-mt)" })}
+          { up: { type: "endSlip", kind: "reverse" }, face: <>SLIP<br/>REV</>, active: deck.background?.kind === "reverse" })}
       </div>
       {key("TEMPO RANGE", "페이더 범위를 바꿉니다.", { type: "range" }, m.range, { face: <>TEMPO<br/>{rangeLabel(deck.range)}</> })}
         {m.reset && key("TEMPO RESET", "원래 속도로 돌립니다.", { type: "reset" }, m.reset, { face: "RESET", active: deck.reset, lamp: "var(--hw-play)" })}
       {key("TIME MODE/AUTO CUE", "시간 표시를 바꾸고, 1초 넘게 누르면 자동 큐를 켜거나 끕니다.", { type: "time" }, m.time,
-        { face: <>TIME<br/>AUTO CUE</>, active: deck.autoCue, up: null, hold: "time", lamp: "var(--hw-mt)" })}
+        { face: <>TIME<br/>AUTO CUE</>, active: deck.autoCue, up: null, hold: "time" })}
       {speedKey("brake", nexus ? "TOUCH" : "TOUCH / REL", deck.brake, m.brake)}
       {m.release && speedKey("releaseTime", "RELEASE", deck.release, m.release)}
       {key("ZOOM", "한 번씩 누르면 파형을 확대하고 마지막에는 축소합니다.", { type: "zoom", value: deck.zoom >= 4 ? 0.5 : deck.zoom * 2 }, m.zoom, { face: <>ZOOM<br/>{deck.zoom}×</>, className: style.knob })}

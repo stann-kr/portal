@@ -12,6 +12,7 @@ import { TrackPlayer, type PlayerState } from "../cdj/track-player";
 import { useTransport } from "../cdj/useTransport";
 import { drawStrip, loadWave } from "../cdj/wave";
 import { advance, close, grooveOf, inGroove, nextPair, PAIRS, phase, push, start, type Match, type Pair } from "./match";
+import hardware from "../hardware.module.css";
 import style from "./match.module.css";
 
 const choices = [
@@ -139,7 +140,7 @@ export function Beatmatch({ onMission }: GuideToolProps) {
   const status = loads.includes("failed") ? "곡을 불러오지 못했습니다. 멈췄다가 시작하면 다시 받습니다."
     : silent ? "소리를 쓸 수 없습니다. 화면으로 박을 확인하세요."
       : running && loads.includes("loading") ? "두 곡을 불러오는 중입니다. 다 받으면 바로 시작합니다." : tip;
-  return <div className={style.panel + " bg-panel"} ref={root} onPointerUp={prime} onKeyUp={prime}>
+  return <div className={`${style.panel} ${hardware.hardware} bg-panel`} ref={root} onPointerUp={prime} onKeyUp={prime}>
     <div className={style.actions}>
       <button type="button" className="bg-primary text-primary-foreground" onClick={toggle}>{running ? "멈추기" : "시작하기"}</button>
       <ChoiceGroup variant="segment" label="들을 곡" labelHidden options={choices} value={listen} onChange={setListen} />

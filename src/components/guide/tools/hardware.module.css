@@ -1,27 +1,22 @@
-/* 가이드 장비 그림이 함께 쓰는 실물 색. 화면 테마(라이트·다크)와 상관없이 같다. */
+/* 가이드 장비 도구가 함께 쓰는 색. 본체는 포털의 면·글자색을 따르고, 불이 켜지는 자리만 기능 색을 쓴다. */
 .hardware {
-  --hw-void: #060708;
-  --hw-edge: #0a0b0c;
-  --hw-dark: #1a1b1d;
-  --hw-body: #2b2c30;
-  --hw-face: #3a3c41;
-  --hw-rim: #55575c;
-  --hw-line: #6b6e74;
-  --hw-ink: #f2f2f4;
-  --hw-light: #fff;
-  --hw-loop: #f59a23;
-  --hw-cue: #ffa526;
-  --hw-play: #3ddc6b;
-  --hw-vinyl: #2f8fea;
-  --hw-art: #2f7d55;
-  --hw-disc: #e9d9a8;
-}
-.hardware {
-  --hw-mt: #ff544a;
-  --hw-display: #020304;
-  --hw-dim: #c5c8ce;
-  --hw-blue: #79c0ff;
-  --hw-plate: linear-gradient(#2a2b2e, #1d1e20 35%, #191a1c);
-  --hw-key: linear-gradient(#45474c, #303236 55%, #2a2b2f);
-  --hw-button: radial-gradient(circle at 50% 35%, #4a4c51, #2b2c30 62%, #232427);
+  --hw-body: var(--color-panel);
+  --hw-key: var(--plate-key);
+  --hw-key-hi: var(--plate-key-hi);
+  --hw-ink: var(--color-foreground);
+  --hw-sub: var(--color-muted-foreground);
+  --hw-line: color-mix(in srgb, var(--color-foreground) 28%, transparent);
+  /* 라이트에서는 조금 어둡게, 다크에서는 조금 밝게 보이도록 글자색을 섞는다. */
+  --hw-loop: color-mix(in srgb, #e08a1e 84%, var(--color-foreground));
+  --hw-cue: var(--hw-loop);
+  --hw-play: color-mix(in srgb, #3f9d63 84%, var(--color-foreground));
+  /* 디스플레이는 두 테마에서 모두 어둡다(포털 다크의 면과 글자색). */
+  --hw-display: #0a0a0a;
+  --hw-display-bar: #171615;
+  --hw-display-key: #201f1d;
+  --hw-display-line: #3a3834;
+  --hw-display-ink: #edebe6;
+  --hw-display-sub: #a3a09a;
+  --hw-display-loop: #e0a040;
+  --hw-display-mark: #f0574a;
 }

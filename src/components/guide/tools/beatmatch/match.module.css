@@ -11,8 +11,8 @@
 .actions > button, .display button { padding-inline: 12px; font-weight: 600; }
 .display { margin-block: 12px; }
 .display p { flex: 1 1 180px; line-height: 1.45; min-height: 3em; }
-/* CDJ 화면과 같은 검은 바탕. A 눈금은 아래, B 눈금은 위에 둬서 맞닿은 눈금으로 비교한다. */
-.meter { background: #000; color: #fff; font-size: 13px; }
+/* CDJ 화면과 같은 어두운 바탕. A 눈금은 아래, B 눈금은 위에 둬서 맞닿은 눈금으로 비교한다. */
+.meter { background: var(--hw-display); color: var(--hw-display-ink); font-size: 13px; }
 .meter canvas { display: block; width: 100%; height: 64px; }
 .meter canvas + canvas { margin-top: 2px; }
 .meter > div { padding: 8px 10px; }
@@ -20,7 +20,7 @@
 .tracks dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; min-width: 0; margin: 0; }
 .tracks dt { font-size: 12px; color: var(--color-muted-foreground); }
 .tracks dd { margin: 0; font-weight: 600; line-height: 1.35; }
-/* 덱 B의 조그와 템포. 장비 부품이라 라이트·다크가 같다. */
+/* 덱 B의 조그와 템포. */
 .controls {
   display: grid;
   grid-template-columns: minmax(0, 340px) 84px;
@@ -28,10 +28,7 @@
   gap: 20px;
   margin-top: 12px;
   padding: 16px;
-  border-radius: 10px;
-  background: linear-gradient(#2a2b2e, #1d1e20 30%, #191a1c);
-  box-shadow: inset 0 0 0 1px #46484d, inset 0 2px 0 #55575d;
-  color: #d9dadd;
+  background: var(--color-background);
 }
 .controls > div { display: flex; flex-direction: column; text-align: center; gap: 4px; }
 .controls label { flex: 1; }

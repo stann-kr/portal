@@ -1,4 +1,3 @@
-/* 장비 부품은 라이트·다크와 상관없이 실물 색을 쓴다. */
 .jog {
   display: block;
   width: 100%;
@@ -35,25 +34,25 @@
   touch-action: none;
   /* 가운데 홈과 양쪽 눈금 */
   background:
-    linear-gradient(#0a0b0c, #0a0b0c) center / 6px 100% no-repeat,
-    linear-gradient(#fff, #fff) center / 40px 1px no-repeat,
-    repeating-linear-gradient(to bottom, #7d8086 0 1px, transparent 1px calc((100% - 1px) / 12)) center / 28px 100% no-repeat;
+    linear-gradient(var(--hw-line), var(--hw-line)) center / 2px 100% no-repeat,
+    linear-gradient(var(--hw-ink), var(--hw-ink)) center / 36px 1px no-repeat,
+    repeating-linear-gradient(to bottom, var(--hw-line) 0 1px, transparent 1px calc((100% - 1px) / 12)) center / 20px 100% no-repeat;
 }
 .fader input::-webkit-slider-runnable-track { width: 44px; background: transparent; }
 .fader input::-webkit-slider-thumb {
   appearance: none;
-  width: 42px;
-  height: 26px;
-  margin-left: 1px;
-  border: 1px solid #0a0b0c;
-  border-radius: 3px;
-  background: linear-gradient(#5a5c61, #37393d 44%, #f2f2f3 44% 56%, #2c2e31 56%, #1f2023);
+  width: 36px;
+  height: 20px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--hw-ink) 45%, var(--color-background) 45% 55%, var(--hw-ink) 55%);
 }
 .fader input::-moz-range-track { width: 44px; background: transparent; }
 .fader input::-moz-range-thumb {
-  width: 42px;
-  height: 26px;
-  border: 1px solid #0a0b0c;
-  border-radius: 3px;
-  background: linear-gradient(#5a5c61, #37393d 44%, #f2f2f3 44% 56%, #2c2e31 56%, #1f2023);
+  width: 36px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--hw-ink) 45%, var(--color-background) 45% 55%, var(--hw-ink) 55%);
 }

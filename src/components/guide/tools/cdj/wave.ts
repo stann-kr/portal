@@ -3,9 +3,9 @@ import { atCue, hotCues, trackOf, type Deck } from "./deck";
 
 /** 박마다 16칸, 칸마다 저음·중음·고음 크기 1바이트씩. */
 const DETAIL = 16;
-const BANDS = [["#1f5fe0", 1], ["#e08a2a", 0.72], ["#fff3dc", 0.42]] as const;
-const RED = "#e5231b", ORANGE = "#f47b20";
-export const HOT_COLORS = ["#ff4a55", "#1fb6ff", "#3cff1f", "#a06bff", "#1fff4b", "#ff8a3d", "#6f7dff", "#ffe61f"];
+const BANDS = [["#4f6d94", 1], ["#c98f4a", 0.72], ["#edebe6", 0.42]] as const;
+const RED = "#f0574a", ORANGE = "#e0a040";
+export const HOT_COLORS = ["#e0736a", "#6fa3c7", "#8fb573", "#a68fc4", "#6fb59a", "#d99a5b", "#8b95cf", "#d1be5e"];
 
 const cache = new Map<string, Promise<Uint8Array>>();
 export function loadWave(track: GuideTrack): Promise<Uint8Array> {
@@ -108,7 +108,7 @@ export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: 
   triangle(c, x(s.cue), height - 12, 11, ORANGE);
   for (const [index, at] of Object.entries(hotCues(s))) pad(c, x(at.start), 0, Number(index), 13);
   // CDJ-3000: 멈춰 있고 큐에서 벗어나 있으면 위치 바가 빨갛다.
-  c.fillStyle = s.model === "CDJ-3000" && !s.playing && !atCue(s) ? "#ff2a20" : "#fff";
+  c.fillStyle = s.model === "CDJ-3000" && !s.playing && !atCue(s) ? RED : "#fff";
   c.fillRect(center - 1.5, top - 3, 3, height - top - 8);
 }
 
@@ -134,7 +134,7 @@ export function drawOverview(canvas: HTMLCanvasElement, wave: Uint8Array | null,
     const peak = Math.max(...columns);
     for (const [i, value] of columns.entries()) {
       const left = i * step, level = Math.max(1, (value / peak) ** 1.4 * reach);
-      for (const [color, share] of [["#f6ebda", 1], ["#e08a2a", 0.86], ["#1f5fe0", 0.7]] as const) {
+      for (const [color, share] of [["#edebe6", 1], ["#c98f4a", 0.86], ["#4f6d94", 0.7]] as const) {
         c.fillStyle = color;
         c.fillRect(left, base - level * share, step - 0.7, level * share);
       }
@@ -142,9 +142,9 @@ export function drawOverview(canvas: HTMLCanvasElement, wave: Uint8Array | null,
   }
   c.fillStyle = "rgba(0,0,0,.55)";
   c.fillRect(0, 12, now, base - 12);
-  c.fillStyle = "#e9eaec";
+  c.fillStyle = "#edebe6";
   c.fillRect(now, base + 1, width - now, 3);
-  c.fillStyle = "#6b6e74";
+  c.fillStyle = "#59554b";
   c.fillRect(0, base + 1, now, 3);
   if (s.loop) { c.fillStyle = ORANGE; c.fillRect(x(s.loop.start), base + 1, Math.max(2, x(s.loop.end) - x(s.loop.start)), 3); }
   triangle(c, x(s.cue), 2, 9, ORANGE);

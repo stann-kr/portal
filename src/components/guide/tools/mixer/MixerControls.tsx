@@ -92,13 +92,8 @@ export function EqKnob({
           {TICKS.map((tick) => (
             <path key={tick} d="M40 3.5v5.5" transform={`rotate(${-135 + tick * 27} 40 40)`} stroke="currentColor" strokeWidth={tick % 5 ? 1.4 : 2.4} opacity={tick % 5 ? 0.6 : 1} />
           ))}
-          <circle cx="40" cy="41.5" r="28" fill="var(--hw-void)" />
-          <circle cx="40" cy="40" r="27" fill="var(--hw-body)" stroke="var(--hw-edge)" />
-          <g transform={`rotate(${angle} 40 40)`}>
-            {RIDGES.map((ridge) => <path key={ridge} d="M40 13.6v4.6" transform={`rotate(${ridge * 15} 40 40)`} stroke="var(--hw-edge)" strokeWidth="1.8" />)}
-            <circle cx="40" cy="40" r="20.5" fill="var(--hw-face)" stroke="var(--hw-rim)" strokeWidth=".8" />
-            <path d="M40 13.5v17" stroke="var(--hw-light)" strokeWidth="3.2" />
-          </g>
+          <circle cx="40" cy="40" r="26" fill="var(--hw-key-hi)" />
+          <path d="M40 15v15" transform={`rotate(${angle} 40 40)`} stroke="var(--hw-ink)" strokeWidth="3" />
         </svg>
       </button>
       <span className={style.value}>{valueText}</span>
@@ -107,7 +102,6 @@ export function EqKnob({
 }
 
 const TICKS = Array.from({ length: 11 }, (_, i) => i);
-const RIDGES = Array.from({ length: 24 }, (_, i) => i);
 
 type ChannelFaderProps = {
   channelLabel: string;
