@@ -1,5 +1,4 @@
 import { guideTableKind } from "@/lib/guide-figures";
-import style from "./guide-tables.module.css";
 
 /** 행과 셀, data-block-id는 그대로 둬서 원문 인용과 질문 이동을 보존한다. */
 export function enhanceGuideTables(content: HTMLElement) {
@@ -9,14 +8,14 @@ export function enhanceGuideTables(content: HTMLElement) {
     const headers = Array.from(table.rows[0]?.cells ?? [], (cell) => cell.textContent.trim());
     const kind = guideTableKind(headers);
     if (kind === "parts") {
-      table.classList.add(style.parts);
+      table.classList.add("guide-parts");
       continue;
     }
     if (kind !== "comparison") continue;
     const frame = document.createElement("div");
-    frame.className = style.frame;
+    frame.className = "guide-frame";
     const scroller = document.createElement("div");
-    scroller.className = style.compare;
+    scroller.className = "guide-compare";
     scroller.setAttribute("role", "region");
     scroller.setAttribute("aria-label", headers.join(" · "));
     table.replaceWith(frame);

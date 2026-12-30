@@ -333,7 +333,7 @@ export function SetTool({ onMission }: GuideToolProps) {
       {/* 에너지 곡선 */}
       <EnergyCurve tracks={tracks} firstPeakIndex={evaluation.firstPeakIndex} />
 
-      <div className="sticky top-[var(--app-topbar-height)] z-10 flex flex-wrap justify-between gap-2 bg-row px-3 py-2 text-ui tabular-nums" aria-live="polite">
+      <div className="sticky top-[var(--guide-top)] z-10 flex flex-wrap justify-between gap-2 bg-row px-3 py-2 text-ui tabular-nums" aria-live="polite">
         <span>약 {evaluation.durationMinutes}분 · {tracks.length}곡</span>
         <span>정점 {evaluation.firstPeakIndex < 0 ? "—" : `${evaluation.firstPeakIndex + 1}번째`}</span>
       </div>

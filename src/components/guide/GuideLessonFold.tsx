@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { GUIDE_REVEAL_EVENT } from "@/components/guide/GuideFigureViewer";
@@ -12,7 +12,7 @@ export function GuideLessonFold({ fold, defaultOpen }: { fold: GuideFold; defaul
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(defaultOpen);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const reveal = () => setOpen(true);

@@ -139,12 +139,12 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
 
   const tabbed = figures.length > 1;
   return (
-    <div ref={rootRef} data-guide-figures="" className="@container min-w-0 scroll-mt-[var(--app-topbar-height)] md:scroll-mt-0">
+    <div ref={rootRef} data-guide-figures="" className="@container min-w-0 scroll-mt-[var(--guide-top)]">
       <div className={cn("flex flex-col gap-4", portrait && companionHtml && "@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] @min-[680px]:items-start @min-[680px]:gap-6")}>
         <div
           className={cn(
             "z-[5] flex min-w-0 flex-col gap-2 bg-background pb-2",
-            companionHtml && (portrait ? "@min-[680px]:[@media(min-height:640px)]:sticky @min-[680px]:top-0 @min-[680px]:pt-3" : "[@media(min-height:640px)]:sticky top-[var(--app-topbar-height)] pt-2 md:top-0 md:pt-3"),
+            companionHtml && (portrait ? "@min-[680px]:[@media(min-height:640px)]:sticky @min-[680px]:top-[var(--guide-top)] @min-[680px]:pt-3" : "[@media(min-height:640px)]:sticky top-[var(--guide-top)] pt-2 md:pt-3"),
           )}
         >
           <div className="flex items-start justify-between gap-2">
