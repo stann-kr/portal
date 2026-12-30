@@ -35,6 +35,7 @@ import {
   parseSurveyCondition,
   summarizeSurvey,
   surveyStructureSignature,
+  widenedSurveyQuestions,
   SURVEY_QUESTIONS_CHANGED_ERROR,
   type SurveyAnswerValue,
   type SurveyInput,
@@ -278,7 +279,9 @@ export async function updateSurvey(input: {
   if (!closesAt.ok) return { success: false, error: closesAt.error };
 
   const current = await loadQuestions(survey.id);
-  const structureChanged = surveyStructureSignature(current) !== surveyStructureSignature(parsed.value.questions);
+  const widened = new Set(widenedSurveyQuestions(current, parsed.value.questions));
+  const comparable = current.map((question, index) => widened.has(index) ? { ...question, kind: "MULTI" as const } : question);
+  const structureChanged = surveyStructureSignature(comparable) !== surveyStructureSignature(parsed.value.questions);
   const repeatable = parsed.value.repeatable ?? survey.repeatable;
   const switchingToOnce = survey.repeatable && !repeatable;
   const publicResults = parsed.value.publicResults ?? survey.publicResults;
@@ -288,7 +291,7 @@ export async function updateSurvey(input: {
     ? "이미 받은 답은 다른 레슨생에게 공개할 수 없습니다. 새 설문을 만들어 주세요."
     : switchingToOnce
       ? "이미 받은 응답이 있어 한 번으로 바꿀 수 없습니다."
-      : "응답이 있어 질문과 선택지는 바꿀 수 없습니다.";
+      : "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 하나 고르기를 여러 개 고르기로 바꾸는 것만 됩니다.";
   if (requiresEmpty && (await countResponses(survey.id)) > 0) return { success: false, error: lockedError };
   const nextVersion = survey.version + 1;
   const statements: DocumentAtomicStatement[] = [
@@ -310,6 +313,18 @@ export async function updateSurvey(input: {
     // 구조가 같으면 질문 id(받은 답이 가리킨다)를 두고 예시와 직접 입력 이름만 바꾼다.
     for (const [index, question] of parsed.value.questions.entries()) {
       const before = current[index]!;
+      if (widened.has(index)) {
+        // 질문 종류와 받은 답의 형식을 한 묶음으로 바꾼다: 1 → [1], {"choice":1,…} → {"choice":[1],…}
+        statements.push(
+          { query: "UPDATE survey_questions SET kind = 'MULTI' WHERE id = ? AND kind = 'SINGLE'", params: [before.id] },
+          { query: "UPDATE survey_answers SET value = '[' || value || ']' WHERE question_id = ? AND value GLOB '[0-9]*'", params: [before.id] },
+          {
+            query: `UPDATE survey_answers SET value = json_set(value, '$.choice', json_array(json_extract(value, '$.choice')))
+              WHERE question_id = ? AND value LIKE '{%' AND json_type(value, '$.choice') = 'integer'`,
+            params: [before.id],
+          },
+        );
+      }
       if (before.help === question.help && before.otherLabel === question.otherLabel) continue;
       statements.push({ query: "UPDATE survey_questions SET help = ?, other_label = ? WHERE id = ?", params: [question.help, question.otherLabel || null, before.id] });
     }

@@ -23,7 +23,7 @@ import { createDocumentDraftKey } from "@/lib/form-draft";
 import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, visibleSurveyQuestions, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, visibleSurveyQuestions, widenSurveyChoice, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 import { SurveyBreakdown } from "./SurveyResultsView";
@@ -43,7 +43,8 @@ function readAnswers(questions: readonly SurveyQuestion[], saved: unknown): Answ
       if (typeof raw[question.id] === "string") answers[question.id] = raw[question.id] as string;
       continue;
     }
-    const { choice: value, note } = splitSurveyAnswer(raw[question.id]);
+    const { choice: savedChoice, note } = splitSurveyAnswer(raw[question.id]);
+    const value = widenSurveyChoice(question.kind, savedChoice);
     let choice: number | number[] | null = null;
     if (question.kind === "MULTI" && Array.isArray(value)) {
       choice = value.filter((item): item is number => Number.isInteger(item) && item >= 0 && item < question.options.length);

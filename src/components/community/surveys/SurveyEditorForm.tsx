@@ -199,7 +199,10 @@ export function SurveyEditorForm({ actorId, survey }: {
         questions: !questions?.length ? initial.questions : !locked ? questions
           : initial.questions.map((question, index) => {
             const kept = questions[index];
-            return kept && kept.prompt === question.prompt ? { ...question, help: kept.help, otherLabel: kept.otherLabel } : question;
+            return kept && kept.prompt === question.prompt ? {
+              ...question, help: kept.help, otherLabel: kept.otherLabel,
+              kind: question.kind === "SINGLE" && kept.kind === "MULTI" ? "MULTI" : question.kind,
+            } : question;
           }),
       });
       setRestoreCount((count) => count + 1);
@@ -356,7 +359,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         <h2 className="text-ui font-semibold text-secondary-foreground">질문 <span className="font-mono text-xs font-normal text-muted-foreground">{values.questions.length}</span></h2>
         {locked ? (
           <p className="bg-panel px-3.5 py-3 text-ui text-secondary-foreground">
-            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시, 직접 입력 칸은 고칠 수 있습니다.
+            응답 {survey!.responseCount}개가 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시, 직접 입력 칸은 고칠 수 있고, ‘하나 고르기’는 ‘여러 개 고르기’로 바꿀 수 있습니다.
           </p>
         ) : null}
         <ol className="flex flex-col gap-3">
@@ -368,6 +371,7 @@ export function SurveyEditorForm({ actorId, survey }: {
               savedQuestions={questions}
               error={errors[index] ?? null}
               locked={locked}
+              widenable={locked && survey!.questions[index]?.kind === "SINGLE"}
               onFollow={(optionKey) => {
                 const next = [...values.questions];
                 next.splice(index + 1, 0, {
@@ -440,12 +444,14 @@ export function SurveyEditorForm({ actorId, survey }: {
   );
 }
 
-function QuestionCard({ index, questions, savedQuestions, error, locked, onFollow, question, disabled, extrasDisabled, onChange, onMove, onRemove }: {
+function QuestionCard({ index, questions, savedQuestions, error, locked, widenable, onFollow, question, disabled, extrasDisabled, onChange, onMove, onRemove }: {
   index: number;
   questions: DraftQuestion[];
   savedQuestions: SurveyQuestionInput[];
   error: string | null;
   locked: boolean;
+  /** 응답이 있어도 여러 개 고르기로 넓힐 수 있는 질문. */
+  widenable: boolean;
   onFollow: (optionKey: string | null) => void;
   question: DraftQuestion;
   disabled: boolean;
@@ -483,7 +489,7 @@ function QuestionCard({ index, questions, savedQuestions, error, locked, onFollo
         <NativeSelect
           id={`${id}-kind`}
           value={question.kind}
-          disabled={disabled}
+          disabled={widenable ? extrasDisabled : disabled}
           className="h-11 w-auto px-2.5 text-base md:h-8 md:text-ui"
           onChange={(event) => {
             const kind = event.target.value as SurveyQuestionKind;
@@ -493,7 +499,7 @@ function QuestionCard({ index, questions, savedQuestions, error, locked, onFollo
             });
           }}
         >
-          {SURVEY_QUESTION_KINDS.map((kind) => <option key={kind} value={kind}>{SURVEY_QUESTION_KIND_LABELS[kind]}</option>)}
+          {SURVEY_QUESTION_KINDS.filter((kind) => !widenable || choiceKind(kind)).map((kind) => <option key={kind} value={kind}>{SURVEY_QUESTION_KIND_LABELS[kind]}</option>)}
         </NativeSelect>
         <label className="flex min-h-11 items-center gap-2 text-ui text-foreground md:min-h-8">
           <input type="checkbox" checked={question.required} disabled={disabled} onChange={(event) => onChange({ required: event.target.checked })} className="size-4 accent-foreground" />
@@ -509,6 +515,9 @@ function QuestionCard({ index, questions, savedQuestions, error, locked, onFollo
           <RowIconAction kind="delete" aria-label={`질문 ${number} 지우기`} disabled={disabled || count === 1} onClick={onRemove} />
         </RowActions>
       </div>
+      {widenable && question.kind === "MULTI" ? (
+        <p role="status" className="text-ui text-secondary-foreground">받은 답은 그대로 남습니다. 저장한 뒤에는 하나 고르기로 되돌릴 수 없습니다.</p>
+      ) : null}
       {condition && !error ? (
         <p className="break-words text-ui text-secondary-foreground">
           {condition.question + 1}번에서 {surveyConditionLabels(savedQuestions[condition.question]!, condition)} 고르면 보임

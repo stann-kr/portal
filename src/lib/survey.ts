@@ -161,6 +161,15 @@ export function surveyStructureSignature(questions: readonly SurveyQuestionInput
   ]));
 }
 
+/** 응답 뒤에도 '하나 고르기 → 여러 개 고르기'는 허용한다. 하나 고른 답은 하나만 든 목록과 뜻이 같다. 넓힌 질문의 순번을 돌려준다. */
+export function widenedSurveyQuestions(before: readonly SurveyQuestionInput[], after: readonly SurveyQuestionInput[]): number[] {
+  return before.flatMap((question, index) => question.kind === "SINGLE" && after[index]?.kind === "MULTI" ? [index] : []);
+}
+
+/** 여러 개 고르기로 넓히기 전 화면이나 보관본이 보낸 하나 고른 답을 목록으로 읽는다. */
+export const widenSurveyChoice = (kind: SurveyQuestionKind, choice: unknown): unknown =>
+  kind === "MULTI" && Number.isInteger(choice) ? [choice] : choice;
+
 /** 응답을 받는 중인지(열림이고 마감 시각 전). */
 export function isSurveyAccepting(status: SurveyStatus, closesAt: Date | null, now: number): boolean {
   return status === "OPEN" && (!closesAt || closesAt.getTime() > now);
@@ -222,10 +231,15 @@ export function normalizeSurveyAnswers(
   questions: readonly SurveyQuestion[],
   raw: unknown,
 ): Result<Map<string, string>> {
-  const answers = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const answers = { ...(raw && typeof raw === "object" ? raw : {}) } as Record<string, unknown>;
   const known = new Set(questions.map((question) => question.id));
   if (Object.keys(answers).some((id) => !known.has(id))) {
     return { ok: false, error: SURVEY_QUESTIONS_CHANGED_ERROR };
+  }
+  for (const { id, kind } of questions) {
+    if (kind !== "MULTI" || !(id in answers)) continue;
+    const { choice, note } = splitSurveyAnswer(answers[id]);
+    if (Number.isInteger(choice)) answers[id] = joinSurveyAnswer(widenSurveyChoice(kind, choice) as SurveyChoice, note);
   }
   const stored = new Map<string, string>();
   for (const [index, question] of visibleSurveyQuestions(questions, answers).entries()) {

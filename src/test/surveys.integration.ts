@@ -248,6 +248,34 @@ test("예시와 직접 입력 선택지는 응답이 생긴 뒤에도 더할 수
   assert.deepEqual([second.options.map((option) => option.count), second.notes], [[1, 0, 0, 1], ["녹음"]]);
 });
 
+test("응답 뒤 하나 고르기를 여러 개로 넓히면 받은 답이 남고, 옛 화면의 답도 받으며, 되돌릴 수는 없다", { concurrency: false }, async (context) => {
+  const { surveyId, questions } = await setup(context);
+  const [single, , scale] = questions;
+  const submit = (choice: unknown) => actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [single!.id]: choice, [scale!.id]: 4 } });
+  as("student-1");
+  assert.equal((await submit(1)).success, true);
+  as("student-2");
+  assert.equal((await submit({ choice: 0, note: "가끔" })).success, true);
+  as("admin-1", "admin");
+  const kinds = async (kind: string) => {
+    const edit = (await actions.getSurveyForEdit(surveyId))!;
+    return actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: { title: edit.title, questions: edit.questions.map((question, index) => index ? question : { ...question, kind }) } });
+  };
+  assert.equal((await kinds("TEXT")).success, false);
+  assert.equal((await kinds("MULTI")).success, true);
+  assert.equal((await kinds("SINGLE")).success, false);
+  as("student-2");
+  const mine = (await actions.getSurveyForStudent(surveyId))!;
+  assert.equal(mine.questions[0]?.id, single!.id);
+  assert.deepEqual(mine.answers?.[single!.id], { choice: [0], note: "가끔" });
+  assert.equal((await submit(0)).success, true, "넓히기 전 화면이 보낸 답");
+  assert.equal((await submit([0, 1])).success, true);
+  as("admin-1", "admin");
+  const [first] = (await actions.getSurveyResults(surveyId))!.questions;
+  assert.ok(first?.kind === "MULTI");
+  assert.deepEqual(first.options.slice(0, 2).map((option) => option.count), [1, 2]);
+});
+
 // 새 응답은 항상 이름과 함께 받는다. 이전 버전에서 이름 없이 받은 행의 읽기 보호를 확인한다.
 async function markLegacyResponses() {
   await requireActiveDb().update(surveyResponses).set({ named: false });
