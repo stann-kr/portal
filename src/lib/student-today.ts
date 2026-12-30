@@ -263,13 +263,17 @@ export function getStudentRecentNotes(
     }));
 }
 
+/** 같은 창에 열어 둔 홈에서도 방금 답한 설문을 걷는다. */
+export const SURVEY_ANSWERED_EVENT = "portal:survey-answered";
+export type HomeSurvey = { id: string; title: string; closesAt: Date | null };
 export type StudentTodoStatus = "taskOverdue" | "taskDue";
 
 /**
- * 홈 "오늘 할 것" 한 줄(캔버스 Simplify1216 ④): 낼 과제, 또는 도착한 피드백(과제·디깅)·답변.
+ * 홈 "오늘 할 것" 한 줄(캔버스 Simplify1216 ④): 낼 과제·답할 설문 또는 도착한 피드백(과제·디깅)·답변.
  * 기다리는 쪽(피드백 대기 제출·답변 대기 질문)은 학생이 할 일이 아니어서 두지 않는다.
  */
 export type StudentTodoEntry =
+  | { kind: "survey"; survey: HomeSurvey }
   | { kind: "task"; item: UnifiedItem; status: StudentTodoStatus }
   | { kind: "arrival"; arrival: StudentHomeArrival };
 
@@ -278,28 +282,33 @@ export const NEAR_DUE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * 오늘 할 것 순서: 늦은 과제 → 곧 마감(3일 안) 과제 → 도착한 피드백·답변(실제 도착 시각, 최신 위) → 나머지 낼 과제.
- * 과제는 마감이 가까운 순이고 마감 없는 과제는 맨 뒤다.
+ * 과제와 설문은 함께 마감이 가까운 순으로 두고 마감이 없으면 맨 뒤다.
  */
 export function getStudentTodoEntries(
   summary: Pick<StudentTodaySummary, "overdueTasks" | "upcomingTasks">,
   arrivals: readonly StudentHomeArrival[],
   referenceTime: Date,
   limit = 6,
+  surveys: readonly HomeSurvey[] = [],
 ): StudentTodoEntry[] {
-  const now = referenceTime.getTime();
-  const nearDue = (item: UnifiedItem) => {
-    const due = getAssignmentTaskDueAt(item)?.getTime();
-    return due !== undefined && due <= now + NEAR_DUE_MS;
-  };
-  const upcoming = summary.upcomingTasks ?? [];
-  const task = (status: StudentTodoStatus) => (item: UnifiedItem): StudentTodoEntry => ({ kind: "task", item, status });
+  const near = referenceTime.getTime() + NEAR_DUE_MS;
+  const upcoming = [
+    ...summary.upcomingTasks.map((item) => ({
+      due: getAssignmentTaskDueAt(item)?.getTime() ?? Number.MAX_SAFE_INTEGER,
+      entry: { kind: "task", item, status: "taskDue" } as const,
+    })),
+    ...surveys.map((survey) => ({
+      due: survey.closesAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
+      entry: { kind: "survey", survey } as const,
+    })),
+  ].sort((a, b) => a.due - b.due);
   return [
-    ...(summary.overdueTasks ?? []).map(task("taskOverdue")),
-    ...upcoming.filter(nearDue).map(task("taskDue")),
+    ...summary.overdueTasks.map((item): StudentTodoEntry => ({ kind: "task", item, status: "taskOverdue" })),
+    ...upcoming.filter(({ due }) => due <= near).map(({ entry }) => entry),
     ...[...arrivals]
       .sort((a, b) => b.arrivedAt.getTime() - a.arrivedAt.getTime())
       .map((arrival): StudentTodoEntry => ({ kind: "arrival", arrival })),
-    ...upcoming.filter((item) => !nearDue(item)).map(task("taskDue")),
+    ...upcoming.filter(({ due }) => due > near).map(({ entry }) => entry),
   ].slice(0, Math.max(0, limit));
 }
 

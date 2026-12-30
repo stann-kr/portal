@@ -2,6 +2,8 @@ import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
 import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getTrashedSurveys } from "@/lib/actions/surveys";
+import { SurveyTrashActions } from "@/components/community/surveys/SurveyTrashActions";
 import { getTrashedPosts } from "@/lib/actions/posts";
 import { PostTrashActions } from "@/components/community/PostTrashActions";
 import {
@@ -23,7 +25,10 @@ export default async function CommunityTrashPage({ searchParams }: {
 }) {
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
-  const posts = await getTrashedPosts();
+  const [posts, surveys] = await Promise.all([
+    getTrashedPosts(),
+    session.user.role === "admin" ? getTrashedSurveys() : [],
+  ]);
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/community");
   const trashHref = `/community/trash?returnTo=${encodeURIComponent(returnTo)}`;
@@ -31,10 +36,20 @@ export default async function CommunityTrashPage({ searchParams }: {
 
   const body = (
     <RecordPageFrame kind="post-trash" backHref={returnTo}>
-      {posts.length === 0 ? (
+      {posts.length === 0 && surveys.length === 0 ? (
         <RecordEmpty icon={Trash2}>휴지통이 비어 있습니다.</RecordEmpty>
       ) : (
-        <RecordList label="휴지통의 게시물">
+        <RecordList label="휴지통의 게시물과 설문">
+          {surveys.map((survey) => (
+            <TrashRecordItem
+              key={`survey:${survey.id}`}
+              title={survey.title}
+              meta={`설문 · 받은 답 ${survey.responseCount}개 · 삭제 ${formatTrashTime(survey.deletedAt, now)}`}
+              expired={false}
+              state={survey.status === "DRAFT" ? "되돌리면 초안으로 돌아갑니다." : "되돌리면 마감 상태로 돌아갑니다."}
+              actions={<SurveyTrashActions id={survey.id} version={survey.version} responseCount={survey.responseCount} />}
+            />
+          ))}
           {posts.map((post) => {
             const expired = Boolean(
               post.purgeEligibleAt && post.purgeEligibleAt.getTime() <= now,

@@ -1,5 +1,5 @@
 import { formatKstMonthDayTime } from "@/lib/kst-format";
-import { splitSurveyAnswer, visibleSurveyQuestions, type SurveyAnswerValue, type SurveyQuestion, type SurveyQuestionResult } from "@/lib/survey";
+import { splitSurveyAnswer, surveyOptionOrder, visibleSurveyQuestions, type SurveyAnswerValue, type SurveyQuestion, type SurveyQuestionResult } from "@/lib/survey";
 
 /** 학생의 제출 내역과 관리자가 보는 이름 공개 응답에 같은 읽기 전용 형식을 쓴다. */
 export function SurveyEntryAnswers({ entry, questions }: {
@@ -13,9 +13,9 @@ export function SurveyEntryAnswers({ entry, questions }: {
         {entry.named === undefined ? null : entry.named ? " · 이름과 함께" : " · 이름 없음"}
       </p>
       <ol className="flex flex-col gap-4 break-words py-4">
-        {visibleSurveyQuestions(questions, entry.answers).map((question, index) => {
+        {visibleSurveyQuestions(questions, entry.answers, undefined, true).map((question, index) => {
           const value = entry.answers[question.id];
-          const { choice, note } = splitSurveyAnswer(value);
+          const { choice, note, removedOther } = splitSurveyAnswer(value);
           const text = typeof value === "string" ? value : note;
           const picks: number[] = Array.isArray(choice) ? choice : typeof choice === "number" ? [choice] : [];
           const labels = picks.map((pick) => {
@@ -26,17 +26,19 @@ export function SurveyEntryAnswers({ entry, questions }: {
               return label ? `${pick} ${label}` : String(pick);
             }
             if (question.kind === "TEXT") return "";
-            const option = question.options[pick];
-            return typeof option === "string" ? option : option?.label;
+            if (!("answered" in question)) return question.options[surveyOptionOrder(question).indexOf(pick)];
+            const option = question.options.find((item) => item.index === pick);
+            return option ? option.label + (option.removed ? " (지운 선택지)" : "") : "";
           });
-          if ((question.kind === "SINGLE" || question.kind === "MULTI") && question.otherLabel && note
+          if (removedOther) labels.push(`${removedOther} (지운 선택지)`);
+          else if ((question.kind === "SINGLE" || question.kind === "MULTI") && question.otherLabel && note
             && (question.kind === "MULTI" || choice === null)) labels.push(question.otherLabel);
           return (
             <li key={question.id} className="flex flex-col gap-1 whitespace-pre-wrap text-body text-foreground">
-              <h3 className="text-ui font-medium text-secondary-foreground">{index + 1}. {question.prompt}</h3>
+              <h3 className="text-ui font-medium text-secondary-foreground">{question.removedAt ? "지운 질문 · " : `${index + 1}. `}{question.prompt}</h3>
               {labels.length ? <p>{labels.join(" · ")}</p> : null}
               {text ? <p>{text}</p> : null}
-              {!labels.length && !text ? <p className="text-muted-foreground">답하지 않음</p> : null}
+              {!labels.length && !text ? <p className="text-muted-foreground">{question.addedAt && question.addedAt > entry.submittedAt ? "질문이 생기기 전에 답함" : "답하지 않음"}</p> : null}
             </li>
           );
         })}

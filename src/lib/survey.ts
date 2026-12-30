@@ -35,6 +35,10 @@ export const SCALE_VALUES = [1, 2, 3, 4, 5] as const;
 export type SurveyCondition = { question: number; options: number[]; other: boolean };
 
 export type SurveyQuestionInput = {
+  id?: string;
+  /** 편집 중 화면 순서별 저장 순번. 새 선택지는 null. */
+  optionIndices?: (number | null)[];
+  removedOptions?: number[];
   showIf?: SurveyCondition | null;
   kind: SurveyQuestionKind;
   prompt: string;
@@ -50,6 +54,7 @@ export type SurveyQuestionInput = {
 };
 
 export type SurveyInput = {
+  removedQuestionIds?: string[];
   publicResults?: boolean;
   repeatable?: boolean;
   title: string;
@@ -57,8 +62,39 @@ export type SurveyInput = {
   questions: SurveyQuestionInput[];
 };
 
-/** 저장된 질문(화면에 보내는 모양). */
-export type SurveyQuestion = SurveyQuestionInput & { id: string };
+/** 저장한 선택지의 표시 순서와 지운 순번. */
+export type SurveyOptionView = {
+  order: number[];
+  removed: number[];
+  /** 완전히 지운 질문도 옛 화면에서 온 답인지 확인할 수 있게 첫 질문에 ID만 둔다. */
+  deletedIds?: string[];
+};
+
+export type SurveyQuestion = SurveyQuestionInput & {
+  id: string;
+  optionView?: SurveyOptionView | null;
+  removedAt?: Date | null;
+  addedAt?: Date | null;
+  answerCount?: number;
+  optionCounts?: number[];
+  otherCount?: number;
+  isNew?: boolean;
+  needsReselection?: boolean;
+};
+
+/** 저장 순번은 답과 조건의 공통 키다. 보이는 순서로 나열할 때만 변환한다. */
+export function surveyOptionOrder(question: SurveyQuestion): number[] {
+  return question.optionView?.order ?? question.options.map((_, index) => index);
+}
+
+export function activeSurveyQuestions<T extends { removedAt?: Date | null }>(questions: readonly T[]): T[] {
+  return questions.filter((question) => !question.removedAt);
+}
+
+export function surveyPicks(value: unknown): number[] {
+  const { choice } = splitSurveyAnswer(value);
+  return Array.isArray(choice) ? choice : typeof choice === "number" ? [choice] : [];
+}
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -67,7 +103,7 @@ const multiLine = (value: unknown) =>
   typeof value === "string" ? value.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim() : "";
 const length = (value: string) => [...value].length;
 
-/** 순서를 정규화해 같은 선택지 조합은 구조 잠금에서도 같게 본다. */
+/** 순서를 정규화해 같은 선택지 조합은 같은 조건으로 본다. */
 export function parseSurveyCondition(value: unknown, previous: readonly SurveyQuestionInput[]): SurveyCondition | null {
   if (!value || typeof value !== "object") return null;
   const { question, options, other } = value as Partial<SurveyCondition>;
@@ -148,7 +184,7 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
   } };
 }
 
-/** 응답을 해석하는 데 쓰이는 질문 구조(종류·선택지·순서·질문 글·필수·보이는 조건). 응답이 생긴 뒤에는 이것이 바뀌면 안 된다. 예시와 직접 입력 선택지는 이미 받은 답의 뜻을 바꾸지 않아 넣지 않는다. */
+/** 만들기 재시도와 첫 응답 전 구조 비교에 쓴다. */
 export function surveyStructureSignature(questions: readonly SurveyQuestionInput[]): string {
   return JSON.stringify(questions.map((question) => [
     question.kind,
@@ -160,6 +196,10 @@ export function surveyStructureSignature(questions: readonly SurveyQuestionInput
     question.showIf ?? null,
   ]));
 }
+
+/** 여러 개 고르기로 넓히기 전 화면이나 보관본이 보낸 하나 고른 답을 목록으로 읽는다. */
+export const widenSurveyChoice = (kind: SurveyQuestionKind, choice: unknown): unknown =>
+  kind === "MULTI" && Number.isInteger(choice) ? [choice] : choice;
 
 /** 응답을 받는 중인지(열림이고 마감 시각 전). */
 export function isSurveyAccepting(status: SurveyStatus, closesAt: Date | null, now: number): boolean {
@@ -174,16 +214,17 @@ export function surveyStatusLabel(status: SurveyStatus, closesAt: Date | null, n
 
 type SurveyChoice = number | number[] | null;
 /** 고르기·척도 답에 덧붙인 다른 의견. 고른 것 없이 의견만 적을 수도 있다. */
-export type SurveyNotedAnswer = { choice: SurveyChoice; note: string };
+export type SurveyNotedAnswer = { choice: SurveyChoice; note: string; removedOther?: string };
 
 /** 화면의 답 값: 하나 고르기는 선택지 순번, 여러 개는 순번 목록, 척도는 1~5, 주관식은 글. 비었으면 답하지 않은 것이다. */
 export type SurveyAnswerValue = SurveyChoice | string | SurveyNotedAnswer;
 
 /** 고르기·척도 답을 고른 것과 다른 의견으로 나눈다. */
-export function splitSurveyAnswer(value: unknown): { choice: unknown; note: string } {
+export function splitSurveyAnswer(value: unknown): { choice: unknown; note: string; removedOther?: string } {
   if (value && typeof value === "object" && !Array.isArray(value)) {
-    const { choice, note } = value as Record<string, unknown>;
-    return { choice: choice ?? null, note: typeof note === "string" ? note : "" };
+    const { choice, note, removedOther } = value as Record<string, unknown>;
+    return { choice: choice ?? null, note: typeof note === "string" ? note : "",
+      ...(typeof removedOther === "string" ? { removedOther } : {}) };
   }
   return { choice: value ?? null, note: "" };
 }
@@ -192,14 +233,20 @@ export function splitSurveyAnswer(value: unknown): { choice: unknown; note: stri
 export const joinSurveyAnswer = (choice: SurveyChoice, note: string): SurveyAnswerValue => (note ? { choice, note } : choice);
 
 /** 앞에서부터 한 번만 판정한다. 숨은 질문의 보관된 답은 다음 조건을 열지 않는다. */
-export function visibleSurveyQuestions<T extends Pick<SurveyQuestion, "id" | "kind" | "showIf">>(
+export function visibleSurveyQuestions<T extends Pick<SurveyQuestion, "id" | "kind" | "showIf" | "removedAt">>(
   questions: readonly T[],
   answers: Record<string, unknown>,
   // 학생이 직접 입력을 고르고 아직 글을 쓰지 않은 동안에도 이어지는 질문을 보여 준다.
   pendingOther?: ReadonlySet<string>,
+  includeArchived = false,
 ): T[] {
   const visible = new Set<T>();
   for (const question of questions) {
+    if (question.removedAt) {
+      // 지운 뒤 기준 답을 바꿔도 이미 받은 답은 결과에서 사라지지 않는다.
+      if (includeArchived && answers[question.id] !== undefined) visible.add(question);
+      continue;
+    }
     const condition = question.showIf;
     if (condition) {
       const source = questions[condition.question];
@@ -222,16 +269,25 @@ export function normalizeSurveyAnswers(
   questions: readonly SurveyQuestion[],
   raw: unknown,
 ): Result<Map<string, string>> {
-  const answers = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const answers = { ...(raw && typeof raw === "object" ? raw : {}) } as Record<string, unknown>;
   const known = new Set(questions.map((question) => question.id));
+  for (const id of questions[0]?.optionView?.deletedIds ?? []) known.add(id);
   if (Object.keys(answers).some((id) => !known.has(id))) {
     return { ok: false, error: SURVEY_QUESTIONS_CHANGED_ERROR };
+  }
+  for (const { id, kind } of questions) {
+    if (kind !== "MULTI" || !(id in answers)) continue;
+    const { choice, note } = splitSurveyAnswer(answers[id]);
+    if (Number.isInteger(choice)) answers[id] = joinSurveyAnswer(widenSurveyChoice(kind, choice) as SurveyChoice, note);
   }
   const stored = new Map<string, string>();
   for (const [index, question] of visibleSurveyQuestions(questions, answers).entries()) {
     const answer = answers[question.id];
     const { choice: value, note: rawNote } = question.kind === "TEXT" ? { choice: answer, note: "" } : splitSurveyAnswer(answer);
     const at = `${index + 1}번 질문`;
+    if (question.optionView && surveyPicks(answer).some((pick) => question.optionView!.removed.includes(pick))) {
+      return { ok: false, error: `${at}에서 고른 선택지가 지워졌습니다. 다시 골라 주세요.` };
+    }
     const note = multiLine(rawNote);
     if (length(note) > SURVEY_LIMITS.note) return { ok: false, error: `${at}의 다른 의견은 ${SURVEY_LIMITS.note}자까지 쓸 수 있습니다.` };
     let text: string | null = null;
@@ -274,8 +330,9 @@ export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string)
   if (kind === "TEXT") return value;
   if (value.startsWith("{")) {
     try {
-      const { choice, note } = splitSurveyAnswer(JSON.parse(value));
-      return joinSurveyAnswer(choice === null ? null : parseStoredSurveyAnswer(kind, JSON.stringify(choice)) as SurveyChoice, note);
+      const { choice, note, removedOther } = splitSurveyAnswer(JSON.parse(value));
+      const pick = choice === null ? null : parseStoredSurveyAnswer(kind, JSON.stringify(choice)) as SurveyChoice;
+      return removedOther ? { choice: pick, note, removedOther } : joinSurveyAnswer(pick, note);
     } catch {
       return null;
     }
@@ -293,11 +350,13 @@ export function parseStoredSurveyAnswer(kind: SurveyQuestionKind, value: string)
 }
 
 export type SurveyQuestionResult = {
+  removedAt?: Date | null;
+  addedAt?: Date | null;
   showIf: SurveyCondition | null;
   conditionLabels: string;
   eligible: number;
 } & (
-  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { label: string; count: number }[]; otherLabel: string; notes: string[] }
+  | { id: string; kind: "SINGLE" | "MULTI"; prompt: string; required: boolean; answered: number; options: { index: number; label: string; count: number; removed?: boolean }[]; otherLabel: string; notes: string[] }
   | { id: string; kind: "SCALE"; prompt: string; required: boolean; answered: number; minLabel: string; maxLabel: string; counts: number[]; average: number | null; notes: string[] }
   | { id: string; kind: "TEXT"; prompt: string; required: boolean; answered: number; texts: string[] });
 
@@ -311,6 +370,7 @@ export function summarizeSurvey(
   answers: readonly { responseId: string; questionId: string; value: string }[],
   namedIds: ReadonlySet<string> = new Set(),
   responseIds: Iterable<string> = new Set(answers.map((answer) => answer.responseId)),
+  archivedAnonymous: ReadonlySet<string> = new Set(),
 ): SurveyQuestionResult[] {
   // 빈 응답도 대상에 포함한다. 익명 응답의 묶음은 이 함수 안에서만 쓴다.
   const byResponse = new Map<string, Map<string, string>>();
@@ -324,7 +384,7 @@ export function summarizeSurvey(
       const value = stored.get(question.id);
       if (value !== undefined) parsed[question.id] = parseStoredSurveyAnswer(question.kind, value);
     }
-    for (const { id } of visibleSurveyQuestions(questions, parsed)) {
+    for (const { id } of visibleSurveyQuestions(questions, parsed, undefined, true)) {
       eligible.set(id, (eligible.get(id) ?? 0) + 1);
       const value = stored.get(id);
       if (value === undefined) continue;
@@ -337,12 +397,13 @@ export function summarizeSurvey(
     const rows = byQuestion.get(question.id) ?? [];
     const showIf = question.showIf ?? null;
     const base = {
+      removedAt: question.removedAt, addedAt: question.addedAt,
       id: question.id, prompt: question.prompt, required: question.required, answered: rows.length,
       showIf, eligible: eligible.get(question.id) ?? 0,
       conditionLabels: showIf ? surveyConditionLabels(questions[showIf.question]!, showIf) : "",
     };
     const shuffled = (items: readonly { responseId: string; value: string }[]) => items
-      .filter((row) => !namedIds.has(row.responseId))
+      .filter((row) => !namedIds.has(row.responseId) || archivedAnonymous.has(`${row.responseId}:${question.id}`))
       .map((row) => ({ order: bytesToHex(sha256(utf8ToBytes(`${question.id}\u0000${row.responseId}`))), value: row.value }))
       .sort((first, second) => (first.order < second.order ? -1 : first.order > second.order ? 1 : 0))
       .map((row) => row.value);
@@ -369,15 +430,27 @@ export function summarizeSurvey(
         notes,
       };
     }
-    const options = question.options.map((label) => ({ label, count: 0 }));
+    const slots = question.options.map((label, index) => ({ index, label, count: 0 }));
     for (const { choice: value } of parsed) {
       for (const index of Array.isArray(value) ? value : typeof value === "number" ? [value] : []) {
-        if (options[index]) options[index]!.count += 1;
+        if (slots[index]) slots[index]!.count += 1;
       }
     }
     // 하나 고르기에서 고른 것에 덧붙인 의견은 직접 입력을 고른 것으로 세지 않는다.
     const { otherLabel } = question;
-    if (otherLabel) options.push({ label: otherLabel, count: parsed.filter((row) => row.note && (question.kind === "MULTI" || row.choice === null)).length });
+    const options: { index: number; label: string; count: number; removed?: boolean }[] =
+      surveyOptionOrder(question).map((index) => slots[index]!);
+    for (const index of question.optionView?.removed ?? []) {
+      if (slots[index]?.count) options.push({ ...slots[index]!, removed: true });
+    }
+    const removedOther = new Map<string, number>();
+    for (const { removedOther: label } of parsed) {
+      if (label) removedOther.set(label, (removedOther.get(label) ?? 0) + 1);
+    }
+    // -1은 현재 직접 입력, 그 아래는 과거 직접 입력의 결과 막대다.
+    let otherIndex = -2;
+    for (const [label, count] of removedOther) options.push({ index: otherIndex--, label, count, removed: true });
+    if (otherLabel) options.push({ index: -1, label: otherLabel, count: parsed.filter((row) => !row.removedOther && row.note && (question.kind === "MULTI" || row.choice === null)).length });
     return { ...base, kind: question.kind, options, otherLabel, notes };
   });
 }

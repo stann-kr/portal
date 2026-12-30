@@ -1,6 +1,6 @@
 /**
  * @file src/app/(app)/community/surveys/[surveyId]/edit/page.tsx
- * @description 관리자 설문 고치기. 응답이 있으면 질문 구조는 잠기고 Stann만 본 답은 공개할 수 없다.
+ * @description 관리자 설문 고치기. 받은 답은 보존하고 Stann만 본 답은 공개할 수 없다.
  */
 export const dynamic = "force-dynamic";
 

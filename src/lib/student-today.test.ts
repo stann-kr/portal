@@ -230,6 +230,7 @@ test("오늘 할 것은 기다리는 제출·질문을 두지 않고 도착한 �
 });
 
 function entryKey(entry: StudentTodoEntry): string {
+  if (entry.kind === "survey") return `survey:${entry.survey.id}`;
   return entry.kind === "task" ? `${entry.status}:${entry.item.id}` : `arrival:${entry.arrival.id}`;
 }
 
@@ -265,6 +266,13 @@ test("미제출 과제는 피드백 대기로 섞이지 않고 마감 지남 →
     "taskDue:soon",
     "arrival:2026-08-03",
     "taskDue:no-due",
+  ]);
+  assert.deepEqual(getStudentTodoEntries(result, [arrival], NOW, 7, [
+    { id: "later", title: "나중", closesAt: new Date("2026-08-10T00:00:00Z") },
+    { id: "first", title: "먼저", closesAt: new Date("2026-08-06T00:00:00Z") },
+    { id: "open", title: "마감 없음", closesAt: null },
+  ]).map(entryKey), [
+    "taskOverdue:overdue", "survey:first", "taskDue:soon", "arrival:2026-08-03", "survey:later", "taskDue:no-due", "survey:open",
   ]);
   assert.equal(getStudentTodoEntries(result, [arrival], NOW, 2).length, 2, "개수 제한");
 });

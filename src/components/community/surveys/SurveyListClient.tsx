@@ -6,7 +6,7 @@
 "use client";
 
 import Link from "@/components/ui/app-link";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { MobileTopBar, TOPBAR_BUTTON } from "@/components/app-shell/AppSidebar";
 import { COMMUNITY_SURVEYS_HREF, CommunityLayout } from "@/components/community/CommunityLayout";
@@ -40,13 +40,14 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
   now: number;
 }) {
   const newHref = `${COMMUNITY_SURVEYS_HREF}/new`;
+  const trashHref = `/community/trash?returnTo=${encodeURIComponent(COMMUNITY_SURVEYS_HREF)}`;
   const viewingStudent = useStudentView() !== null;
   return (
     <CommunityLayout
       isAdmin={isAdmin}
       activeTab="SURVEY"
       query=""
-      data={{ categories, activeCategory: "", requestedKey: "SURVEY", trashHref: "/community/trash", newPostHref: newHref }}
+      data={{ categories, activeCategory: "", requestedKey: "SURVEY", trashHref, newPostHref: newHref }}
       topBar={(
         <MobileTopBar
           title="커뮤니티"
@@ -74,7 +75,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
           <ul className="rows-alt flex flex-col">
             {surveys.map((survey) => {
               const accepting = isSurveyAccepting(survey.status, survey.closesAt, now);
-              const waiting = !isAdmin && accepting && !survey.repeatable && !survey.responded;
+              const waiting = !isAdmin && accepting && !survey.repeatable && (!survey.responded || survey.hasNewQuestions);
               return (
                 <li key={survey.id}>
                   <Link href={`${COMMUNITY_SURVEYS_HREF}/${survey.id}`} className={ROW}>
@@ -87,7 +88,7 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
                     </span>
                     {isAdmin || viewingStudent || (survey.repeatable && !survey.responseCount) ? null : (
                       <span className={cn("shrink-0 text-ui", waiting ? "font-medium text-foreground" : "text-muted-foreground")}>
-                        {survey.repeatable ? `${survey.responseCount}번 보냄` : survey.responded ? "응답함" : accepting ? "아직 응답 안 함" : "응답 안 함"}
+                        {survey.repeatable ? `${survey.responseCount}번 보냄` : survey.hasNewQuestions ? "새 질문 있음" : survey.responded ? "응답함" : accepting ? "아직 응답 안 함" : "응답 안 함"}
                       </span>
                     )}
                   </Link>
@@ -97,6 +98,11 @@ export function SurveyListClient({ isAdmin, categories, surveys, truncated, now 
           </ul>
         )}
         {truncated ? <TruncatedNote>최근 {surveys.length}개만 보입니다.</TruncatedNote> : null}
+        {isAdmin ? (
+          <Link href={trashHref} className={buttonClassName({ variant: "ghost", className: "h-11 self-start gap-2 text-secondary-foreground" })}>
+            <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />휴지통
+          </Link>
+        ) : null}
       </section>
     </CommunityLayout>
   );
