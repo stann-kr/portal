@@ -1,6 +1,6 @@
 /**
  * @file src/app/(app)/community/surveys/[surveyId]/page.tsx
- * @description 설문 한 개. 관리자는 집계된 결과와 열기·닫기·고치기·지우기, 학생은 응답 폼(결과는 보지 않는다).
+ * @description 설문 한 개. 관리자는 집계된 결과와 열기·닫기·고치기·지우기, 학생은 응답 폼과 허용된 공개 결과를 본다.
  */
 export const dynamic = "force-dynamic";
 
