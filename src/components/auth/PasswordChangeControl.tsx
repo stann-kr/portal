@@ -140,7 +140,13 @@ export function PasswordChangeForm({
         </p>
         {state.signInRequired ? (
           required ? (
-            <Button ref={doneButtonRef} type="button" size="touch" className={AUTH_SUBMIT_CLASS} onClick={() => window.location.assign(new URL("/login", window.location.origin))}>
+            <Button ref={doneButtonRef} type="button" size="touch" className={AUTH_SUBMIT_CLASS} onClick={() => {
+              const login = new URL("/login", window.location.origin);
+              if (new URLSearchParams(window.location.search).get("notifications") === "1") {
+                login.searchParams.set("callbackUrl", "/dashboard?notifications=1");
+              }
+              window.location.assign(login);
+            }}>
               로그인 화면으로 이동
             </Button>
           ) : (

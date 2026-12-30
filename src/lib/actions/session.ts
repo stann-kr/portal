@@ -3,7 +3,7 @@
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
-import { PASSWORD_CHANGE_PATH } from "@/auth.config";
+import { notificationQuery, PASSWORD_CHANGE_PATH } from "@/auth.config";
 import { findActiveProfileByEmail } from "@/lib/active-profile";
 import { loginCallbackUrl, loginErrorMessage } from "@/lib/login-messages";
 import { isTemporaryPasswordHash } from "@/lib/password-storage";
@@ -25,7 +25,7 @@ function isLoginAttemptLimited(error: unknown): boolean {
 async function loginRedirectTarget(email: string, callbackUrl: unknown): Promise<string> {
   try {
     const profile = await findActiveProfileByEmail(email);
-    if (isTemporaryPasswordHash(profile?.passwordHash)) return PASSWORD_CHANGE_PATH;
+    if (isTemporaryPasswordHash(profile?.passwordHash)) return PASSWORD_CHANGE_PATH + notificationQuery(callbackUrl);
   } catch {
     // 조회 실패는 인증 경계(authorize)가 다시 판단한다.
   }

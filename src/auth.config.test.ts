@@ -132,6 +132,14 @@ test("/dashboard 시작 주소는 화면을 그리기 전에 역할별 첫 화�
   });
   assert.ok(pending instanceof Response);
   assert.equal(pending.headers.get("location"), `https://portal.example${PASSWORD_CHANGE_PATH}`);
+  for (const [passwordChangeRequired, path] of [[false, "/dashboard/student"], [true, PASSWORD_CHANGE_PATH]] as const) {
+    const linked = await authorized({
+      auth: { user: { role: "student", passwordChangeRequired } },
+      request: { nextUrl: new URL("https://portal.example/dashboard?notifications=1"), headers: new Headers() },
+    });
+    assert.ok(linked instanceof Response);
+    assert.equal(linked.headers.get("location"), `https://portal.example${path}?notifications=1`);
+  }
   assert.equal(await authorized({ auth: null, request: { nextUrl: new URL("https://portal.example/dashboard"), headers: new Headers() } }), false);
 });
 

@@ -4,6 +4,7 @@
  * 모든 조회를 한 번에 병렬로 실행한 뒤 StudentPortalClient에 props 전달.
  */
 import { redirectPage } from "@/components/student-view/redirect-page";
+import { NotificationLink } from "@/components/push/NotificationLink";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getAnnouncementSummaries } from "@/lib/actions/posts";
@@ -104,6 +105,7 @@ export default async function StudentPortalPage({ searchParams }: { searchParams
       <RouteAutoRefresh />
       {/* 최근 노트가 바뀌면(Stann의 저장·새 노트) 알림 room으로 바로 다시 받는다. */}
       <CollabNotifyRefresh topic="student-notes" id={studentId} since={renderedAt} />
+      <NotificationLink />
       <StudentPortalClient
         initialLocation={initialLocation}
         deepLink={deepLink}

@@ -7,6 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { saveNickname } from "@/lib/actions/nickname";
 
+const NicknamePending = createContext(false);
+export const useNicknamePending = () => useContext(NicknamePending);
+
 const OpenNickname = createContext<(() => void) | null>(null);
 export const useOpenNickname = () => useContext(OpenNickname);
 
@@ -17,6 +20,10 @@ export function NicknameProvider({ ownerId, nickname, children }: {
   children: ReactNode;
 }) {
   const key = `portal:nickname-dismissed:${ownerId}`;
+  const [dismissed, setDismissed] = useState(() => {
+    try { return typeof window !== "undefined" && !!window.sessionStorage.getItem(key); }
+    catch { return false; }
+  });
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(nickname ?? "");
   const [error, setError] = useState("");
@@ -30,10 +37,7 @@ export function NicknameProvider({ ownerId, nickname, children }: {
   }, [nickname]);
 
   useEffect(() => {
-    if (nickname !== null) return;
-    try {
-      if (window.sessionStorage.getItem(key)) return;
-    } catch { /* 저장소를 쓸 수 없어도 설정은 허용한다. */ }
+    if (nickname !== null || dismissed) return;
     const observer = new MutationObserver(tryOpen);
     function tryOpen() {
       if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open], [role="menu"]')) return;
@@ -49,10 +53,11 @@ export function NicknameProvider({ ownerId, nickname, children }: {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [key, nickname, show]);
+  }, [dismissed, nickname, show]);
 
   function close() {
     if (nickname === null) {
+      setDismissed(true);
       try { window.sessionStorage.setItem(key, "1"); } catch { /* 이 화면에서는 닫힌 채로 둔다. */ }
     }
     setOpen(false);
@@ -73,7 +78,7 @@ export function NicknameProvider({ ownerId, nickname, children }: {
 
   return (
     <OpenNickname.Provider value={show}>
-      {children}
+      <NicknamePending.Provider value={open || (nickname === null && !dismissed)}>{children}</NicknamePending.Provider>
       <Dialog open={open} onOpenChange={(next) => { if (!next && !pending) close(); }}>
         <DialogContent dismissible={!pending}>
           <DialogHeader>
