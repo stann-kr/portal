@@ -693,7 +693,7 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
         </LayoutLink>
       ) : (
         <Dialog.Trigger className={cn(TOPBAR_BUTTON, "relative")} aria-label={hasUnread ? "메뉴 열기, 새 커뮤니티 소식 있음" : "메뉴 열기"}>
-          {hasUnread ? <span aria-hidden="true" className="absolute right-2 top-2 size-1.5 rounded-full bg-highlight" /> : null}
+          {hasUnread ? <span aria-hidden="true" className="absolute right-2 top-2 size-1.5 rounded-full bg-foreground" /> : null}
           <Menu className="size-5" strokeWidth={1.6} aria-hidden="true" />
         </Dialog.Trigger>
       )}

@@ -72,5 +72,5 @@ export function useCommunityBoardUnread(boardKey: string | null) {
 export function UnreadLabel({ postId }: { postId: string }) {
   const post = useContext(UnreadContext).get(postId);
   if (!post) return null;
-  return <span className="mr-1.5 text-xs font-semibold text-highlight">{post.newPost ? "새 글" : `새 댓글 ${post.newComments}`}</span>;
+  return <span className="mr-1.5 text-xs font-semibold text-foreground">{post.newPost ? "새 글" : `새 댓글 ${post.newComments}`}</span>;
 }
