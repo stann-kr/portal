@@ -195,7 +195,7 @@ function QuestionResult({ number, question }: { number: number; question: Survey
       )}
       {question.kind !== "TEXT" && question.notes.length ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-ui font-medium text-foreground">다른 의견 <span className="font-mono text-xs font-normal text-muted-foreground">{question.notes.length}</span></h3>
+          <h3 className="text-ui font-medium text-foreground">{question.kind !== "SCALE" && question.otherLabel || "다른 의견"} <span className="font-mono text-xs font-normal text-muted-foreground">{question.notes.length}</span></h3>
           <TextAnswers texts={question.notes} />
         </div>
       ) : null}

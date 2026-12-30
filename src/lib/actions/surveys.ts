@@ -4,7 +4,7 @@
  * - 학생은 초안이 아닌 설문만 보고, 응답 받는 중인 설문에만 자기 응답 하나를 남기고 고친다. 결과는 보지 않는다.
  * - 익명 수준은 "화면에서만 숨김": 응답에는 학생 id가 남지만, 관리자에게 가는 값(목록·결과)에는
  *   학생 id·이름·응답 시각을 넣지 않고 서버에서 집계한다. 주관식 원문은 응답 id(무작위) 순서다.
- * - 응답이 하나라도 생기면 질문 구조는 잠근다(제목·설명·마감만 고친다).
+ * - 응답이 하나라도 생기면 질문 구조는 잠근다(제목·설명·마감과 질문별 예시·직접 입력만 고친다).
  */
 "use server";
 
@@ -123,6 +123,8 @@ async function loadQuestions(surveyId: string): Promise<SurveyQuestion[]> {
     options: parseSurveyOptions(row.options),
     scaleMinLabel: row.scaleMinLabel ?? "",
     scaleMaxLabel: row.scaleMaxLabel ?? "",
+    help: row.help,
+    otherLabel: row.otherLabel ?? "",
   }));
 }
 
@@ -139,8 +141,8 @@ async function findSurvey(surveyId: unknown) {
 
 function questionInsertStatements(surveyId: string, questions: SurveyInput["questions"]): DocumentAtomicStatement[] {
   return questions.map((question, position) => ({
-    query: `INSERT INTO survey_questions (id, survey_id, position, kind, prompt, required, options, scale_min_label, scale_max_label)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    query: `INSERT INTO survey_questions (id, survey_id, position, kind, prompt, required, options, scale_min_label, scale_max_label, help, other_label)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       createSecureUuid(),
       surveyId,
@@ -151,6 +153,8 @@ function questionInsertStatements(surveyId: string, questions: SurveyInput["ques
       question.kind === "SINGLE" || question.kind === "MULTI" ? JSON.stringify(question.options) : null,
       question.kind === "SCALE" ? question.scaleMinLabel || null : null,
       question.kind === "SCALE" ? question.scaleMaxLabel || null : null,
+      question.help,
+      question.otherLabel || null,
     ],
   }));
 }
@@ -238,7 +242,7 @@ export async function updateSurvey(input: {
   const current = await loadQuestions(survey.id);
   const structureChanged = surveyStructureSignature(current) !== surveyStructureSignature(parsed.value.questions);
   if (structureChanged && (await countResponses(survey.id)) > 0) {
-    return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다." };
+    return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시·직접 입력만 고칠 수 있습니다." };
   }
   const nextVersion = survey.version + 1;
   const statements: DocumentAtomicStatement[] = [
@@ -255,12 +259,19 @@ export async function updateSurvey(input: {
   if (structureChanged) {
     statements.push({ query: "DELETE FROM survey_questions WHERE survey_id = ?", params: [survey.id] });
     statements.push(...questionInsertStatements(survey.id, parsed.value.questions));
+  } else {
+    // 구조가 같으면 질문 id(받은 답이 가리킨다)를 두고 예시와 직접 입력 이름만 바꾼다.
+    for (const [index, question] of parsed.value.questions.entries()) {
+      const before = current[index]!;
+      if (before.help === question.help && before.otherLabel === question.otherLabel) continue;
+      statements.push({ query: "UPDATE survey_questions SET help = ?, other_label = ? WHERE id = ?", params: [question.help, question.otherLabel || null, before.id] });
+    }
   }
   try {
     await executeDocumentStatementsAtomically(createDbContext(), statements);
   } catch {
     if (structureChanged && (await countResponses(survey.id)) > 0) {
-      return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감만 고칠 수 있습니다." };
+      return { success: false, error: "응답이 있어 질문과 선택지는 바꿀 수 없습니다. 제목·설명·마감과 질문별 예시·직접 입력만 고칠 수 있습니다." };
     }
     return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 저장해 주세요." };
   }

@@ -216,6 +216,12 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   const id = useId();
   const promptId = `${id}-prompt`;
   const errorId = `${id}-error`;
+  const helpId = `${id}-help`;
+  const describedBy = [question.help ? helpId : "", errorText ? errorId : ""].filter(Boolean).join(" ") || undefined;
+  // 직접 입력을 골랐지만 아직 쓰지 않은 상태와, 다른 답을 골라 잠시 뺀 글.
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [keptOther, setKeptOther] = useState("");
+  const help = question.help ? <p id={helpId} className="whitespace-pre-wrap break-words text-ui text-secondary-foreground">{question.help}</p> : null;
   const heading = (
     <span id={promptId} className="flex flex-wrap items-baseline gap-x-2 text-md font-medium text-foreground">
       <span className="font-mono text-xs text-muted-foreground">{number}</span>
@@ -229,6 +235,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
     return (
       <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
         <label htmlFor={fieldId}>{heading}</label>
+        {help}
         <Textarea
           id={fieldId}
           value={typeof value === "string" ? value : ""}
@@ -237,7 +244,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
           autoResize={{ minRows: 3, maxRows: 12 }}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={errorText ? errorId : undefined}
+          aria-describedby={describedBy}
         />
         {error}
       </li>
@@ -255,6 +262,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
     return (
       <li className="flex flex-col gap-3 bg-panel p-3.5 md:p-4">
         {heading}
+        {help}
         {/* 양 끝 이름이 세그먼트 폭에 맞게 같은 상자에 둔다. */}
         <div className="flex w-fit max-w-full flex-col gap-1.5">
         <ChoiceGroup
@@ -287,6 +295,20 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
   }
 
   const multi = question.kind === "MULTI";
+  const { otherLabel } = question;
+  const otherOn = Boolean(otherLabel) && (multi || choice === null) && (otherOpen || note !== "");
+  /** 하나 고르기에서 다른 답을 고르면 직접 쓴 글은 빼 두었다가 다시 고르면 되살린다. */
+  const pickOption = (next: number | number[] | null) => {
+    if (!otherLabel || multi) { choose(next); return; }
+    if (otherOn) setKeptOther(note);
+    setOtherOpen(false);
+    onChange(next);
+  };
+  const toggleOther = (on: boolean) => {
+    setOtherOpen(on);
+    if (!on) setKeptOther(note);
+    onChange(joinSurveyAnswer(multi ? choice : null, on ? note || keptOther : ""));
+  };
   const chosen = new Set(Array.isArray(choice) ? choice : typeof choice === "number" ? [choice] : []);
   return (
     <li className="bg-panel p-3.5 md:p-4">
@@ -294,9 +316,10 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
         className="flex flex-col gap-1"
         disabled={disabled}
         aria-invalid={invalid || undefined}
-        aria-describedby={errorText ? errorId : undefined}
+        aria-describedby={describedBy}
       >
         <legend className="mb-2">{heading}{multi ? <span className="sr-only"> (여러 개 고를 수 있음)</span> : null}</legend>
+        {help ? <div className="-mt-1 mb-1">{help}</div> : null}
         {multi ? <p aria-hidden="true" className="-mt-1 mb-1 text-xs text-muted-foreground">여러 개 고를 수 있습니다.</p> : null}
         {question.options.map((option, index) => (
           <label key={index} className={OPTION_ROW}>
@@ -308,7 +331,7 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
               className="size-4 shrink-0 accent-foreground"
               onChange={(event) => {
                 if (!multi) {
-                  choose(index);
+                  pickOption(index);
                   return;
                 }
                 const next = new Set(chosen);
@@ -320,10 +343,36 @@ function QuestionField({ fieldId, number, question, value, disabled, invalid, er
             <span className="min-w-0 break-words">{option}</span>
           </label>
         ))}
-        {!multi && chosen.size > 0 && clearable ? (
-          <Button type="button" variant="ghost" className="mt-1 self-start text-secondary-foreground" onClick={() => choose(null)}>선택 지우기</Button>
+        {otherLabel ? (
+          <>
+            <label className={OPTION_ROW}>
+              <input
+                type={multi ? "checkbox" : "radio"}
+                name={fieldId}
+                checked={otherOn}
+                className="size-4 shrink-0 accent-foreground"
+                onChange={(event) => toggleOther(event.target.checked)}
+              />
+              <span id={`${id}-other`} className="min-w-0 break-words">{otherLabel}</span>
+            </label>
+            {otherOn ? (
+              <Textarea
+                aria-labelledby={`${promptId} ${id}-other`}
+                value={note}
+                onChange={(event) => { setOtherOpen(true); onChange(joinSurveyAnswer(multi ? choice : null, event.target.value)); }}
+                maxLength={SURVEY_LIMITS.note}
+                placeholder="직접 적어 주세요."
+                autoFocus={otherOpen && !note}
+                autoResize={{ minRows: 1, maxRows: 8 }}
+                disabled={disabled}
+              />
+            ) : null}
+          </>
         ) : null}
-        <div className="mt-2">{noteField}</div>
+        {!multi && (chosen.size > 0 || otherOn) && clearable ? (
+          <Button type="button" variant="ghost" className="mt-1 self-start text-secondary-foreground" onClick={() => pickOption(null)}>선택 지우기</Button>
+        ) : null}
+        {otherLabel ? null : <div className="mt-2">{noteField}</div>}
         {error}
       </fieldset>
     </li>

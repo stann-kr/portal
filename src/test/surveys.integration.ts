@@ -207,3 +207,27 @@ test("다른 의견: 고른 답에 덧붙이거나 의견만으로 필수 질문
   assert.ok(first?.kind === "SINGLE" && third?.kind === "SCALE");
   assert.deepEqual([first.options.map((option) => option.count), first.notes, third.counts, third.notes], [[0, 1, 0], ["가끔은 더 길게"], [0, 0, 0, 0, 0], ["아직 모르겠어요"]]);
 });
+
+test("예시와 직접 입력 선택지는 응답이 생긴 뒤에도 더할 수 있고, 받은 답을 지우지 않으며 직접 쓴 답을 따로 센다", { concurrency: false }, async (context) => {
+  const { surveyId, questions } = await setup(context);
+  const [single, multi, scale] = questions;
+  as("student-1");
+  assert.equal((await actions.submitSurveyResponse({ surveyId, answers: { [single!.id]: 1, [scale!.id]: 4 } })).success, true);
+  as("admin-1", "admin");
+  const before = (await actions.getSurveyForEdit(surveyId))!;
+  const next = before.questions.map((question, index) => (index < 2 ? { ...question, help: "예: 단톡방", otherLabel: "기타" } : question));
+  const save = (list: unknown) => actions.updateSurvey({ surveyId, version: before.version, closesAt: "", survey: { title: before.title, questions: list } });
+  assert.equal((await save([{ ...next[0]!, otherLabel: "짧다" }, ...next.slice(1)])).success, false, "선택지와 같은 이름은 거부한다");
+  assert.equal((await save(next)).success, true);
+  as("student-2");
+  const seen = (await actions.getSurveyForStudent(surveyId))!;
+  assert.deepEqual(seen.questions.map((question) => [question.id, question.help, question.otherLabel]).slice(0, 3),
+    [[single!.id, "예: 단톡방", "기타"], [multi!.id, "예: 단톡방", "기타"], [scale!.id, "", ""]]);
+  assert.equal((await actions.submitSurveyResponse({ surveyId, answers: {
+    [single!.id]: { choice: null, note: "그때그때 다름" }, [multi!.id]: { choice: [0], note: "녹음" }, [scale!.id]: 5 } })).success, true);
+  as("admin-1", "admin");
+  const [first, second] = (await actions.getSurveyResults(surveyId))!.questions;
+  assert.ok(first?.kind === "SINGLE" && second?.kind === "MULTI");
+  assert.deepEqual([first.options.map((option) => option.count), first.notes], [[0, 1, 0, 1], ["그때그때 다름"]]);
+  assert.deepEqual([second.options.map((option) => option.count), second.notes], [[1, 0, 0, 1], ["녹음"]]);
+});
