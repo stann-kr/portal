@@ -3,13 +3,14 @@
 import { useState } from "react";
 
 /** 초안이나 계정 설정에 넣지 않고, 저장에 성공했을 때만 기본값으로 돌린다. */
-export function useNotifyStudents() {
-  const [checked, setChecked] = useState(true);
+/** 원래 알림이 가지 않던 저장(과제 고치기)은 initial을 false로 두어 고른 때만 보낸다. */
+export function useNotifyStudents(initial = true) {
+  const [checked, setChecked] = useState(initial);
   return {
     checked,
     setChecked,
     mode: checked ? "send" : "silent",
-    reset: () => setChecked(true),
+    reset: () => setChecked(initial),
   };
 }
 

@@ -443,7 +443,7 @@ export function AssignmentTaskForm({
       if (savedOperationId) setOperationId(savedOperationId);
     },
   });
-  const push = useNotifyStudents();
+  const push = useNotifyStudents(!task);
   const { state, action, isPending } = useSubmitAction(
     (previous, data) => (task
       ? updateAssignmentTask(studentId, task.id, previous, data)
