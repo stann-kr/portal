@@ -82,11 +82,11 @@ export function NicknameProvider({ ownerId, nickname, children }: {
       <Dialog open={open} onOpenChange={(next) => { if (!next && !pending) close(); }}>
         <DialogContent dismissible={!pending}>
           <DialogHeader>
-            <DialogTitle>닉네임</DialogTitle>
+            <DialogTitle>활동명</DialogTitle>
             <DialogDescription>커뮤니티에서 다른 레슨생에게 이 이름으로 보입니다. Stann에게는 실명도 함께 보입니다.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(event) => { event.preventDefault(); if (value.trim() && !pending) save(value); }}>
-            <label htmlFor={id} className="text-ui font-medium">닉네임(디제이명) · 1~20자</label>
+            <label htmlFor={id} className="text-ui font-medium">활동명(DJ 이름) · 1~20자</label>
             <Input id={id} className="mt-1.5" autoComplete="nickname"
               value={value} disabled={pending} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
               onChange={(event) => { setValue(event.target.value); setError(""); }} />

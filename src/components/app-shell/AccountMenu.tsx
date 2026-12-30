@@ -206,7 +206,7 @@ export function AccountMenu({
             {!isAdmin && openNickname ? (
               <DropdownMenu.Item className={ITEM_CLASS} onSelect={() => choose("nickname")}>
                 <UserRound className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
-                닉네임
+                활동명
               </DropdownMenu.Item>
             ) : null}
             <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("password")}>

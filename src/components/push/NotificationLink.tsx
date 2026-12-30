@@ -15,7 +15,7 @@ export function NotificationLink() {
   const view = useStudentView();
   useEffect(() => {
     if (!requested || nicknamePending || view || (tab && !tab.active)) return;
-    // 계정 메뉴의 listener가 붙고 닉네임 창이 닫힌 뒤 연다.
+    // 계정 메뉴의 listener가 붙고 활동명 창이 닫힌 뒤 연다.
     const frame = requestAnimationFrame(() => {
       const url = new URL(window.location.href);
       if (currentStudentViewId() !== null || url.searchParams.get("notifications") !== "1") return;

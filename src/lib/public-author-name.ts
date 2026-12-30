@@ -13,7 +13,7 @@ export function groupDisplayName(isAdmin: boolean) {
   return isAdmin ? profiles.displayName : sql<string | null>`coalesce(nullif(${profiles.nickname}, ''), ${profiles.displayName})`;
 }
 
-/** 커뮤니티에서만 관리자가 닉네임과 실명을 함께 본다. */
+/** 커뮤니티에서만 관리자가 활동명과 실명을 함께 본다. */
 export function communityAuthorName(isAdmin: boolean) {
   const nickname = sql`nullif(${profiles.nickname}, '')`;
   return isAdmin

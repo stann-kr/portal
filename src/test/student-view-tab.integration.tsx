@@ -174,7 +174,7 @@ test("보기 탭의 로그아웃은 확정된 뒤에만 저장소 격리를 풀�
   assert.equal(local.entries.get("portal:work-tabs:owner"), "signed-out", "확정되면 이 기기에 남은 관리자 정보를 실제로 정리한다");
 });
 
-test("닉네임 미선택 창은 열린 창을 기다리고 같은 세션의 닫기 선택을 계정별로 기억한다", async (context) => {
+test("활동명 미선택 창은 열린 창을 기다리고 같은 세션의 닫기 선택을 계정별로 기억한다", async (context) => {
   const { NicknameProvider } = await import("@/components/auth/NicknameProvider");
   const screen = (ownerId: string, nickname: string | null = null) => (
     <NicknameProvider key={ownerId} ownerId={ownerId} nickname={nickname}><span>본문</span></NicknameProvider>
@@ -293,7 +293,7 @@ test("학생 홈은 차단·앱 안에서 방법을 보이고 켠 기기·학생
   assert.ok(visible());
 });
 
-test("알림 링크는 닉네임을 닫은 뒤 설정 하나를 열고 다른 쿼리와 해시를 남긴다", async context => {
+test("알림 링크는 활동명을 닫은 뒤 설정 하나를 열고 다른 쿼리와 해시를 남긴다", async context => {
   const { go, ua } = pushDevice(context);
   ua("iPhone Safari");
   go("/dashboard/student?section=today&notifications=1#home");

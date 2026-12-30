@@ -21,7 +21,7 @@ export const profiles = sqliteTable("profiles", {
   passwordHash: text("password_hash"),
   displayName: text("display_name"),
   /**
-   * 커뮤니티에서 실명 대신 보이는 닉네임(디제이명, 0051). null이면 아직 고르지 않아 접속할 때 묻고,
+   * 커뮤니티에서 실명 대신 보이는 활동명(디제이명, 0051). null이면 아직 고르지 않아 접속할 때 묻고,
    * 빈 글이면 실명을 그대로 쓰기로 한 것이다. 실명(display_name)은 본인과 관리자 화면에만 남는다.
    */
   nickname: text("nickname"),
