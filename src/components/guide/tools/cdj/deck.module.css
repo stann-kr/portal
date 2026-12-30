@@ -1,5 +1,9 @@
 /* CDJ-3000 본체. 부품 자리는 DeckView의 좌표이고 --u가 좌표 한 칸의 크기다. 실물 색이라 라이트·다크가 같다. */
 .container { container-type: inline-size; width: 100%; max-width: 760px; }
+/* 터치 태블릿에서도 패드와 루프를 축소하지 않고 휴대폰용 배치를 사용한다. */
+@media (pointer: coarse) {
+  .container { max-width: 480px; margin-inline: auto; }
+}
 .help {
   position: sticky;
   top: var(--guide-top);

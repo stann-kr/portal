@@ -70,7 +70,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
     revealNumber.current = false;
     if (!portrait || (rootRef.current?.clientWidth ?? 0) >= 680) return;
     const spot = rootRef.current?.querySelector<HTMLElement>('[data-figure-index]:not([hidden]) button[aria-pressed="true"]');
-    const top = (rootRef.current?.closest(".guide-reader")?.firstElementChild?.getBoundingClientRect().bottom ?? 52) + 8;
+    const top = (rootRef.current?.closest(".guide-reader")?.querySelector("[data-guide-bar]")?.getBoundingClientRect().bottom ?? 52) + 8;
     const delta = box.getBoundingClientRect().bottom + 8 - window.innerHeight;
     if (delta > 0) window.scrollBy(0, Math.min(delta, Math.max(0, (spot?.getBoundingClientRect().top ?? Infinity) - top)));
     else if (spot && spot.getBoundingClientRect().top < top) window.scrollBy(0, spot.getBoundingClientRect().top - top);
