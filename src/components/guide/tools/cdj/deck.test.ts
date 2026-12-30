@@ -64,3 +64,10 @@ test("루프 절반·두 배와 RELOOP, 핫큐는 곡마다 따로", () => {
   assert.ok(saved.playing && saved.position === 4);
   assert.deepEqual(hotCues(reduce(saved, { type: "load", value: 2 })), {});
 });
+test("멈춘 상태에서 SEARCH를 누르고 있으면 이어서 감고, 떼면 그 자리에서 멈춘다", () => {
+  const held = run({ type: "search", value: 1 }, { type: "tick", value: 0.4 }, { type: "tick", value: 1 });
+  assert.ok(held.position > 10 && !held.playing);
+  const released = reduce(held, { type: "search", value: 0 });
+  assert.equal(reduce(released, { type: "tick", value: 1 }).position, held.position);
+  assert.ok(!atCue(released));
+});

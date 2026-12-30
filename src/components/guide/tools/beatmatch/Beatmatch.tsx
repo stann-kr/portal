@@ -1,79 +1,130 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Shuffle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { KEY_CLASS } from "@/components/ui/plate";
+import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import type { GuideToolProps } from "../types";
 import { Jog, Tempo } from "../cdj/Jog";
-import { Player } from "../cdj/sound";
+import { TrackPlayer, type PlayerState } from "../cdj/track-player";
 import { useTransport } from "../cdj/useTransport";
-import { advance, bpm, close, phase, push, reference, start, type Match } from "./match";
+import { drawStrip, loadWave } from "../cdj/wave";
+import { advance, close, grooveOf, inGroove, nextPair, PAIRS, phase, push, start, type Match, type Pair } from "./match";
 import style from "./match.module.css";
 
 const choices = [
   { value: "A", label: "A만" }, { value: "B", label: "B만" }, { value: "both", label: "함께 듣기" },
 ] as const;
 
-const kicks = Array.from({ length: 9 * 40 }, (_, i) => {
-  const h = Math.round(17 * Math.exp(-(i % 40) / 9) * (0.65 + 0.35 * Math.cos(i * Math.PI / 2)));
-  return `M${i} ${-h}v${2 * h}`;
-}).join("");
-
-function paint(meter: HTMLDivElement | null, s: Match) {
-  if (!meter) return;
-  for (const track of ["a", "b"] as const) {
-    meter.querySelector("[data-" + track + "]")?.setAttribute("transform", `translate(${-40 * (s[track] % 1)})`);
-  }
-  const status = meter.querySelector("output");
-  const position = close(s) ? "두 박이 붙었습니다." : phase(s) > 0 ? "B가 앞섭니다." : "B가 뒤처집니다.";
-  const text = position + "  " + Math.min(20, Math.floor(s.held)) + " / 20초";
-  if (status && status.textContent !== text) status.textContent = text;
-}
+type Decks = readonly [TrackPlayer, TrackPlayer];
 
 export function Beatmatch({ onMission }: GuideToolProps) {
+  const [pair, setPair] = useState<Pair>(PAIRS[0]!);
   const state = useRef<Match | null>(null);
-  const audioA = useRef<Player | null>(null);
-  const audioB = useRef<Player | null>(null);
+  const decks = useRef<Decks | null>(null);
+  const waves = useRef<(Uint8Array | null)[]>([null, null]);
+  const root = useRef<HTMLDivElement>(null);
   const indicator = useRef<SVGGElement>(null);
   const meter = useRef<HTMLDivElement>(null);
+  const [loads, setLoads] = useState<readonly [PlayerState, PlayerState]>(["loading", "loading"]);
+  const [seen, setSeen] = useState(false);
   const [running, setRunning] = useState(false);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(true);
   const [listen, setListen] = useState<typeof choices[number]["value"]>("both");
   const [tempo, setTempo] = useState(0);
-  const [base, setBase] = useState<number | null>(null);
-  const [tip, setTip] = useState("A는 나가는 곡입니다. B의 하이햇을 따라 두 킥의 간격을 들어 보세요.");
-  const { wake, silent } = useTransport({
+  const [tip, setTip] = useState("A는 나가는 곡입니다. B의 클랩이나 하이햇을 따라 두 킥의 간격을 들어 보세요.");
+  const [a, b] = [GUIDE_TRACKS[pair[0]]!, GUIDE_TRACKS[pair[1]]!];
+
+  function paint() {
+    if (!meter.current) return;
+    const s = state.current;
+    const canvases = meter.current.querySelectorAll("canvas");
+    canvases.forEach((canvas, i) => drawStrip(canvas, waves.current[i] ?? null, s ? (i ? s.b : s.a) : 0,
+      (beat) => inGroove(pair[i]!, beat), i ? "top" : "bottom"));
+    const output = meter.current.querySelector("output");
+    if (!output) return;
+    const text = !s ? "시작해서 비교하세요."
+      : `${close(s) ? "두 박이 붙었습니다." : phase(s) > 0 ? "B가 앞섭니다." : "B가 뒤처집니다."}  ${Math.min(20, Math.floor(s.held))} / 20초`;
+    if (output.textContent !== text) output.textContent = text;
+  }
+  const latestPaint = useRef(paint);
+  useEffect(() => { latestPaint.current = paint; });
+
+  useEffect(() => {
+    const own: Decks = [
+      new TrackPlayer((next) => setLoads(([, other]) => [next, other]), 0.7),
+      new TrackPlayer((next) => setLoads(([other]) => [other, next]), 0.7),
+    ];
+    decks.current = own;
+    // 화면에 처음 보일 때 곡을 받기 시작한다(숨은 단계에서는 받지 않는다).
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      setSeen(true);
+    });
+    if (root.current) observer.observe(root.current);
+    return () => { observer.disconnect(); own.forEach((deck) => deck.dispose()); };
+  }, []);
+  useEffect(() => {
+    if (!seen) return;
+    pair.forEach((track, i) => decks.current?.[i]?.load(track, grooveOf(track)));
+  }, [seen, pair]);
+  useEffect(() => {
+    let live = true;
+    waves.current = [null, null];
+    pair.forEach((track, i) => loadWave(GUIDE_TRACKS[track]!).then((wave) => {
+      if (!live) return;
+      waves.current[i] = wave;
+      latestPaint.current();
+    }, () => undefined));
+    return () => { live = false; };
+  }, [pair]);
+  useEffect(() => { if (show) latestPaint.current(); }, [show]);
+
+  const { wake, prime, silent } = useTransport({
     frame(seconds, audio) {
-      if (!state.current) return false;
+      if (!state.current || !decks.current) return false;
       const prev = state.current;
-      const s = state.current = advance(prev, seconds);
-      if (audio) {
-        audioA.current ??= new Player("A");
-        audioB.current ??= new Player("B");
-        audioA.current.sync(audio, s.a, reference / 60, listen === "B");
-        audioB.current.sync(audio, s.b, bpm(s) * (1 + s.bend) / 60, listen === "A");
-      }
+      // 두 곡이 모두 준비되면 함께 출발한다. 받지 못한 곡이 있으면 화면만 움직인다.
+      const waiting = decks.current.some((deck) => deck.state === "loading");
+      const s = state.current = advance(prev, waiting ? 0 : seconds);
+      if (audio) decks.current.forEach((deck, i) => {
+        const track = pair[i]!;
+        deck.sync(audio, {
+          on: !waiting && listen !== (i ? "A" : "B"), follow: false, loop: grooveOf(track), beat: inGroove(track, i ? s.b : s.a),
+          rate: i ? (1 + s.tempo / 100) * (1 + s.bend) : 1,
+        });
+      });
       if (!prev.aligned && s.aligned) onMission?.("align");
       if (prev.held < 20 && s.held >= 20) onMission?.("hold");
       if (!prev.recovered && s.recovered) onMission?.("recover");
-      paint(meter.current, s);
+      paint();
       return true;
     },
-    silence() { audioA.current?.stop(); audioB.current?.stop(); },
+    silence() { decks.current?.forEach((deck) => deck.stop()); },
     interrupt() { state.current = null; setRunning(false); },
   });
   function toggle() {
     if (running) {
       state.current = null;
       setRunning(false);
-      setTip("다시 시작하면 B의 빠르기와 출발 위치가 바뀝니다.");
+      setTip("다시 시작하면 B의 출발 위치가 바뀝니다. 곡 바꾸기를 누르면 템포부터 새로 맞춥니다.");
       return;
     }
-    const s = state.current = { ...start(Math.random(), Math.random()), tempo };
-    setBase(s.base);
+    if (loads.includes("failed")) pair.forEach((track, i) => decks.current?.[i]?.load(track, grooveOf(track)));
+    state.current = { ...start(pair, Math.random()), tempo };
     setRunning(true);
     setTip("B가 늦으면 바깥쪽을 시계 방향으로, 앞서면 반대로 돌립니다.");
     wake();
+  }
+  function change() {
+    state.current = null;
+    setRunning(false);
+    setTempo(0);
+    setPair(nextPair(pair, Math.random()));
+    setTip("새 곡입니다. 시작하고 B가 빠른지 느린지부터 들어 보세요.");
   }
   const angle = useRef(0);
   function nudge(turns: number) {
@@ -83,28 +134,33 @@ export function Beatmatch({ onMission }: GuideToolProps) {
     indicator.current?.setAttribute("transform", `rotate(${angle.current} 120 120)`);
     setTip("다시 앞서면 TEMPO를 위로, 계속 늦으면 아래로 조금 옮깁니다.");
   }
-  const b = base === null ? null : base * (1 + tempo / 100);
-  return <div className={style.panel + " bg-panel"}>
+  const now = b.bpm * (1 + tempo / 100);
+  const status = loads.includes("failed") ? "곡을 불러오지 못했습니다. 멈췄다가 시작하면 다시 받습니다."
+    : silent ? "소리를 쓸 수 없습니다. 화면으로 박을 확인하세요."
+      : running && loads.includes("loading") ? "두 곡을 불러오는 중입니다. 다 받으면 바로 시작합니다." : tip;
+  return <div className={style.panel + " bg-panel"} ref={root} onPointerUp={prime} onKeyUp={prime}>
     <div className={style.actions}>
       <button type="button" className="bg-primary text-primary-foreground" onClick={toggle}>{running ? "멈추기" : "시작하기"}</button>
       <ChoiceGroup variant="segment" label="들을 곡" labelHidden options={choices} value={listen} onChange={setListen} />
     </div>
+    <div className={style.tracks}>
+      <dl>
+        <div><dt>A · 나가는 곡</dt><dd>{a.title}</dd></div>
+        <div><dt>B · 맞출 곡</dt><dd>{b.title}</dd></div>
+      </dl>
+      <Button type="button" variant="secondary" onClick={change}><Shuffle className="size-3.5" strokeWidth={1.6} aria-hidden="true" />곡 바꾸기</Button>
+    </div>
     <div className={style.display}>
-      <p role="status">{silent ? "소리를 쓸 수 없습니다. 화면으로 박을 확인하세요." : tip}</p>
+      <p role="status">{status}</p>
       <button type="button" className={KEY_CLASS} aria-expanded={show} onClick={() => setShow(!show)}>
         {show ? "화면 가리기" : "화면으로 확인"}
       </button>
     </div>
     {show && <div className={style.meter} ref={meter}>
-      {(["A", "B"] as const).map(track => <div key={track}>
-        <b>{track} {track === "A" ? reference.toFixed(2) : b?.toFixed(2) ?? "—"}</b>
-        <svg viewBox="0 -18 320 36" preserveAspectRatio="none" aria-label={track + " 킥 파형"}>
-          <path data-a={track === "A" ? "" : undefined} data-b={track === "B" ? "" : undefined} d={kicks} stroke="currentColor" />
-          <path d="M160 -18v36" stroke="var(--color-highlight)" strokeWidth="2" />
-        </svg>
-      </div>)}
-      <div><span>{b === null ? "BPM" : Math.abs(b - reference) < 0.005 ? "거의 같은 템포" : b > reference ? "B가 빠릅니다." : "B가 느립니다."}</span>
-        <output>{running ? "" : "시작해서 비교하세요."}</output></div>
+      <canvas role="img" aria-label="A 파형" />
+      <canvas role="img" aria-label="B 파형" />
+      <div><span>A {a.bpm.toFixed(2)} · B {now.toFixed(2)} BPM · {Math.abs(now - a.bpm) < 0.02 ? "같은 템포" : now > a.bpm ? "B가 빠름" : "B가 느림"}</span>
+        <output /></div>
     </div>}
     <div className={style.controls}>
       <Jog label="B 조그 바깥쪽" mode="B" indicator={indicator} turn={nudge} />

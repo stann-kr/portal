@@ -52,6 +52,38 @@ function pad(c: CanvasRenderingContext2D, x: number, y: number, index: number, s
   c.fillText("ABCDEFGH"[index]!, x, y + size / 2 + 0.5);
 }
 
+/** 세 대역을 겹쳐 그린다. cell은 그릴 칸 번호를 파형의 칸으로 바꾼다. */
+function drawBands(c: CanvasRenderingContext2D, wave: Uint8Array, first: number, last: number,
+  x: (cell: number) => number, middle: number, reach: number, cell = (i: number) => i) {
+  for (const [band, [color, scale]] of BANDS.entries()) {
+    const level = (i: number) => Math.max(0.6, wave[cell(i) * 3 + band]! / 255 * scale * reach);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x(first), middle);
+    for (let i = first; i <= last; i += 1) c.lineTo(x(i), middle - level(i));
+    for (let i = last; i >= first; i -= 1) c.lineTo(x(i), middle + level(i));
+    c.fill();
+  }
+}
+
+/** 비트매칭의 한 줄: 되풀이하는 구간을 이어 그리고, 위아래 줄의 박 눈금을 맞대어 본다. */
+export function drawStrip(canvas: HTMLCanvasElement, wave: Uint8Array | null, position: number, cellOf: (beat: number) => number, ticks: "top" | "bottom") {
+  const view = prepare(canvas);
+  if (!view) return;
+  const { c, width, height } = view;
+  const beat = width < 480 ? 44 : 64, center = width / 2;
+  const x = (at: number) => center + (at - position) * beat;
+  const from = Math.floor(position - center / beat), to = Math.ceil(position + center / beat);
+  if (wave) drawBands(c, wave, from * DETAIL, to * DETAIL, (i) => x(i / DETAIL), height / 2, height / 2 - 6,
+    (i) => Math.min(wave.length / 3 - 1, Math.floor(cellOf(i / DETAIL) * DETAIL)));
+  for (let i = from; i <= to; i += 1) {
+    c.fillStyle = i % 4 ? "#fff" : RED;
+    c.fillRect(x(i) - 1, ticks === "top" ? 0 : height - 9, 2, 9);
+  }
+  c.fillStyle = "#fff";
+  c.fillRect(center - 1, 0, 2, height);
+}
+
 /** 지금 자리가 가운데 오는 확대 파형. */
 export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: Deck) {
   const view = prepare(canvas);
@@ -66,16 +98,7 @@ export function drawZoom(canvas: HTMLCanvasElement, wave: Uint8Array | null, s: 
     c.fillStyle = "rgba(244,123,32,.26)";
     c.fillRect(x(s.loop.start), top, (s.loop.end - s.loop.start) * beat, height - top - 14);
   }
-  if (wave) for (const [band, [color, scale]] of BANDS.entries()) {
-    const first = from * DETAIL, last = Math.min(to * DETAIL, wave.length / 3 - 1);
-    const level = (i: number) => Math.max(0.6, wave[i * 3 + band]! / 255 * scale * reach);
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(x(first / DETAIL), middle);
-    for (let i = first; i <= last; i += 1) c.lineTo(x(i / DETAIL), middle - level(i));
-    for (let i = last; i >= first; i -= 1) c.lineTo(x(i / DETAIL), middle + level(i));
-    c.fill();
-  }
+  if (wave) drawBands(c, wave, from * DETAIL, Math.min(to * DETAIL, wave.length / 3 - 1), (i) => x(i / DETAIL), middle, reach);
   for (let i = from; i <= to; i += 1) {
     c.fillStyle = i % 4 ? "#fff" : RED;
     const w = i % 4 ? 1.5 : 2;

@@ -32,8 +32,10 @@ const CAPTIONS: [string, Spot][] = [
   ["TRACK SEARCH", [[28, 820, 124, 16], [8, 674, 150, 14]]],
 ];
 
-function Key({ name, children, down, up, explain, active, className, style: position }: {
+function Key({ name, children, down, up, slide, explain, active, className, style: position }: {
   name: string; children: ReactNode; down: () => void; up?: () => void;
+  /** 누른 채 다른 버튼 위로 끌면 그 버튼도 누른 것으로 친다(마우스는 두 버튼을 함께 누를 수 없다). */
+  slide?: { to: string; press: () => void };
   explain: () => void; active?: boolean; className?: string; style: CSSProperties;
 }) {
   const held = useRef(false);
@@ -49,6 +51,10 @@ function Key({ name, children, down, up, explain, active, className, style: posi
       e.currentTarget.setPointerCapture(e.pointerId);
       e.preventDefault();
       press();
+    }}
+    onPointerMove={e => {
+      if (!slide || !held.current) return;
+      if (document.elementFromPoint(e.clientX, e.clientY)?.closest("button")?.getAttribute("aria-label") === slide.to) slide.press();
     }}
     onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
     onKeyDown={e => {
@@ -134,7 +140,7 @@ export function DeckView({ onMission }: GuideToolProps) {
         on: follow || s.stutter || rate !== 0, follow, beat: s.position, rate: s.stutter && !follow ? 1 : rate,
         loop: s.stutter ? { start: s.position, end: s.position + 0.1 } : s.loop,
       });
-      return s.playing || s.backWindow > 0 || s.stutter || scrub.current > 0;
+      return s.playing || s.search !== 0 || s.backWindow > 0 || s.stutter || scrub.current > 0;
     },
     silence() { player.current?.stop(); scrub.current = 0; },
     interrupt() {
@@ -158,7 +164,7 @@ export function DeckView({ onMission }: GuideToolProps) {
     if (action.type === "cue" || action.type === "release" || action.type === "play" || action.type === "hot") scrub.current = 0;
     if (s.track !== prev.track || (state === "failed" && s.playing)) player.current?.load(s.track);
     // 손을 떼는 순간에도 부른다. 휴대폰은 그때 소리를 허용한다.
-    if (s.playing || s.stutter || scrub.current || s.backWindow) wake();
+    if (s.playing || s.search || s.stutter || scrub.current || s.backWindow) wake();
     setHelp("");
     render(s);
     paint();
@@ -178,9 +184,9 @@ export function DeckView({ onMission }: GuideToolProps) {
   const red = !deck.playing && !atCue(deck);
   const saved = hotCues(deck);
   // up이 null이면 실물처럼 누르는 순간 움직인다. CUE를 누른 채 다른 손가락으로 PLAY를 눌러도 듣는다.
-  type KeyOptions = { face?: ReactNode; active?: boolean; up?: Action | null; className?: string; lamp?: string };
-  function key(name: string, hint: string, action: Action, spot: Spot, { face = name, active, up, className, lamp }: KeyOptions = {}) {
-    return <Key key={name} name={name} explain={() => setHelp(name + " · " + hint)} active={active}
+  type KeyOptions = { face?: ReactNode; active?: boolean; up?: Action | null; slide?: { to: string; press: () => void }; className?: string; lamp?: string };
+  function key(name: string, hint: string, action: Action, spot: Spot, { face = name, active, up, slide, className, lamp }: KeyOptions = {}) {
+    return <Key key={name} name={name} explain={() => setHelp(name + " · " + hint)} active={active} slide={slide}
       style={place(spot, lamp ? { "--lamp": lamp } : undefined)} className={className}
       down={() => act(action)} up={up === undefined ? undefined : () => { if (up) act(up); }}>{face}</Key>;
   }
@@ -215,8 +221,8 @@ export function DeckView({ onMission }: GuideToolProps) {
       {key("TRACK SEARCH 뒤로", "한 번은 곡의 처음, 두 번은 이전 곡입니다.", { type: "track", value: -1 }, [[28, 840, 58, 38], [8, 692, 73, 44]], { face: <Arrow d="M19 5 8 12l11 7zM5 5v14" />, up: { type: "track", value: 0 } })}
       {key("TRACK SEARCH 앞으로", "다음 곡을 불러옵니다.", { type: "track", value: 1 }, [[94, 840, 58, 38], [86, 692, 73, 44]], { face: <Arrow d="M5 5l11 7-11 7zM19 5v14" />, up: { type: "track", value: 0 } })}
 
-      {key("CUE", "흰 바에서는 누르는 동안 미리 듣고, 빨간 바에서는 새 큐를 잡습니다. 누른 채 P로 이어 갑니다.", { type: "cue" }, [[58, 892, 88, 88], [12, 356, 82, 82]],
-        { up: { type: "release" }, className: cn(style.big, red ? style.blink : (!deck.playing || deck.preview) && style.lit), lamp: "var(--hw-cue)" })}
+      {key("CUE", "흰 바에서는 누르는 동안 미리 듣고, 빨간 바에서는 새 큐를 잡습니다. 누른 채 PLAY로 끌면 이어 갑니다.", { type: "cue" }, [[58, 892, 88, 88], [12, 356, 82, 82]],
+        { up: { type: "release" }, slide: { to: "PLAY/PAUSE", press: () => { if (current.current.preview) act({ type: "play" }); } }, className: cn(style.big, red ? style.blink : (!deck.playing || deck.preview) && style.lit), lamp: "var(--hw-cue)" })}
       {key("PLAY/PAUSE", "재생하거나 멈춥니다.", { type: "play" }, [[58, 990, 88, 88], [12, 445, 82, 82]],
         { up: null, face: <Arrow d="M3 5l9 7-9 7zM15.5 5v14M20 5v14" />, className: cn(style.big, deck.playing ? style.lit : style.blink), lamp: "var(--hw-play)" })}
 

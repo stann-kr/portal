@@ -10,6 +10,7 @@ class GuideDeck extends AudioWorkletProcessor {
     this.velocity = 0;
     this.gain = 0;
     this.jump = null;
+    this.trim = 0;
     this.order = { on: false, follow: false, at: 0, rate: 0, loop: null };
     this.port.onmessage = ({ data }) => {
       if (data.channels) {
@@ -27,6 +28,7 @@ class GuideDeck extends AudioWorkletProcessor {
         this.at = data.at;
         this.velocity = data.follow ? 0 : data.rate;
         this.jump = null;
+        this.trim = 0;
         return;
       }
       if (data.follow) {
@@ -38,6 +40,8 @@ class GuideDeck extends AudioWorkletProcessor {
       if (span) gap -= Math.round(gap / span) * span;
       const inTinyLoop = span > 0 && span < 0.1 && this.at >= data.loop[0] && this.at <= data.loop[1];
       this.jump = Math.abs(gap) > 0.035 && !inTinyLoop ? data.at : null;
+      // 화면 위치와의 작은 차이는 음높이가 흔들리지 않을 만큼 천천히 좁힌다. 두 덱의 박을 귀로 맞출 때 필요하다.
+      this.trim = this.jump !== null || inTinyLoop ? 0 : this.trim + (gap - this.trim) * 0.05;
     };
   }
 
@@ -62,7 +66,7 @@ class GuideDeck extends AudioWorkletProcessor {
       if (follow) {
         const pull = Math.max(-16, Math.min(16, (this.order.at - this.at) / 0.03));
         this.velocity += (pull - this.velocity) * 0.004;
-      } else this.velocity += (rate - this.velocity) * 0.01;
+      } else this.velocity += (rate + this.trim - this.velocity) * 0.01;
       const audible = on && this.jump === null && (!follow || Math.abs(this.velocity) > 0.03);
       this.gain = audible ? Math.min(1, this.gain + fade) : Math.max(0, this.gain - fade);
       if (this.gain > 0) {

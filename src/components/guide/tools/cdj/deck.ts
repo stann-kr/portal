@@ -21,6 +21,7 @@ export type Deck = {
   tempo: number;
   bend: number;
   search: number;
+  searchHeld: number; // 멈춘 상태에서 SEARCH를 누르고 있는 시간(초)
   fastJog: boolean;
   stutter: boolean;
   lock: boolean;
@@ -35,7 +36,7 @@ export type Deck = {
 };
 export const initial: Deck = {
   track: 0, position: 0, cue: 0, playing: false, preview: false,
-  vinyl: true, scratch: false, tempo: 0, stutter: false, fastJog: false, bend: 0, search: 0, lock: false,
+  vinyl: true, scratch: false, tempo: 0, stutter: false, fastJog: false, bend: 0, search: 0, searchHeld: 0, lock: false,
   trackHeld: false, turns: 0, backWindow: 0, jump: 4, loop: null, lastLoop: null, hot: {},
   message: "조그를 시계 방향으로 돌려 큐에서 벗어나 보세요.",
 };
@@ -49,7 +50,10 @@ export type Action =
 const clamp = (s: Deck, n: number, tail = 0) => Math.max(0, Math.min(trackOf(s).beats - tail, n));
 const ended = (s: Deck) => s.position >= trackOf(s).beats;
 export const atCue = (s: Deck) => Math.abs(s.cue - s.position) < 0.00001;
-export const speed = (s: Deck) => s.scratch || !s.playing ? 0 : s.search && !s.fastJog ? s.search * 6 : 1 + s.tempo / 100 + s.bend;
+/** 멈춘 상태의 SEARCH는 짧게 누르면 조금 옮기고, 이만큼 넘게 누르면 이어서 감는다. */
+const HOLD = 0.3;
+const seeking = (s: Deck) => s.playing || (s.search !== 0 && s.searchHeld >= HOLD);
+export const speed = (s: Deck) => s.scratch || !seeking(s) ? 0 : s.search && !s.fastJog ? s.search * 6 : s.playing ? 1 + s.tempo / 100 + s.bend : 0;
 
 function load(s: Deck, delta: number): Deck {
   const count = GUIDE_TRACKS.length;
@@ -72,6 +76,7 @@ export function reduce(s: Deck, a: Action): Deck {
       const over = s.playing && !s.search && position >= trackOf(s).beats;
       if (over && s.preview) return { ...s, playing: false, preview: false, position: s.cue, message: "큐로 돌아왔습니다." };
       return { ...s, position: clamp(s, position, s.search > 0 ? TAIL : 0), bend: s.bend * Math.exp(-a.value * 13),
+        searchHeld: s.search ? s.searchHeld + a.value : 0,
         backWindow: Math.max(0, s.backWindow - a.value),
         ...(over && { playing: false, message: "곡이 끝났습니다. CUE는 큐로, PLAY는 처음으로 돌아갑니다." }) };
     }
@@ -85,7 +90,7 @@ export function reduce(s: Deck, a: Action): Deck {
         const cue = Math.abs(s.position - s.cue - 4) < 0.03 ? s.cue + 4 : clamp(s, s.position, TAIL);
         return { ...s, cue, position: cue, stutter: false, loop: null, message: "이 자리에 새 큐를 잡았습니다." };
       }
-      return { ...s, preview: true, stutter: false, playing: true, message: "미리 듣습니다. P 또는 PLAY로 이어 갑니다." };
+      return { ...s, preview: true, stutter: false, playing: true, message: "미리 듣습니다. 누른 채 PLAY로 끌거나 P를 누르면 이어 갑니다." };
     case "release": return s.preview ? reduce(s, { type: "cue" }) : s;
     case "play":
       if (s.preview) return { ...s, preview: false, message: "CUE를 떼도 재생이 이어집니다." };
@@ -125,9 +130,10 @@ export function reduce(s: Deck, a: Action): Deck {
     case "vinyl": return { ...s, vinyl: !s.vinyl, stutter: false, scratch: false, message: s.vinyl ? "CDJ 모드에서는 윗면도 속도를 조절합니다." : "VINYL 모드에서는 윗면을 누르면 멈춥니다." };
     case "lock": return { ...s, lock: !s.lock, message: s.lock ? "SEARCH 고정을 풀었습니다." : "이제 조그만 돌려도 빠르게 이동합니다." };
     case "search": return a.value ? { ...s, search: a.value, fastJog: false, loop: null, scratch: false,
-      position: clamp(s, s.position + a.value * (s.playing ? 0.25 : 1 / 32), TAIL),
-      message: s.playing ? "누르는 동안 곡 안에서 빠르게 이동합니다." : "멈춘 위치를 조금 옮겼습니다." }
-      : { ...s, search: 0, fastJog: false, message: s.playing ? "이 자리에서 재생을 이어 갑니다." : s.message };
+      position: clamp(s, s.position + a.value * (s.playing ? 0.25 : 1 / 16), TAIL), searchHeld: 0,
+      message: s.playing ? "누르는 동안 곡 안에서 빠르게 이동합니다." : "조금 옮겼습니다. 계속 누르고 있으면 이어서 감습니다." }
+      : { ...s, search: 0, searchHeld: 0, fastJog: false, message: s.playing ? "이 자리에서 재생을 이어 갑니다."
+        : s.searchHeld >= HOLD && !atCue(s) ? "이 자리에서 기다립니다. CUE를 누르면 새 큐가 됩니다." : s.message };
     case "track": return a.value ? { ...load(s, a.value > 0 ? 1 : s.backWindow > 0 ? -1 : 0),
       backWindow: a.value < 0 ? 0.7 : 0 } : { ...s, trackHeld: false, turns: 0 };
     case "touch": return a.top && s.vinyl && s.playing && !s.search && !s.lock && !s.trackHeld
