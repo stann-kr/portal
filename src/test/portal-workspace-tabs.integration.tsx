@@ -557,6 +557,36 @@ test("다른 칸에서 완료한 새 게시물은 작성 폼을 내리고 그 �
   assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="서버에서 받은 제목"] h1'));
 });
 
+test("이미 열린 작업도 링크가 고른 게시판·학생 칸으로 옮기고, 값이 없는 메뉴 링크는 보던 곳을 연다", async (context) => {
+  const { PaneHost } = await import("@/components/app-shell/panes/PaneHost");
+  const { RouteEntry } = await import("@/components/app-shell/tabs/RouteEntry");
+  preserveWorkspaceLocation(context);
+  const student = "/dashboard/admin/students/one";
+  const links = { "믹스셋": "/community?boardType=FEEDBACK", "메뉴 커뮤니티": "/community", "학생 과제": `${student}?tab=assignments`, "학생 이름": `${student}?tab=overview` };
+  function screen(href: string, title: string) {
+    browser.history.replaceState(null, "", href);
+    const [pathname = "", search] = href.split("?");
+    return <><navigationProgress.NavigationProgress /><PaneHost className="app-content" enabled workTabsEnabled workDocumentsEnabled adminWorkspaceEnabled pathname={pathname} search={search ? `?${search}` : ""} actorId="link-admin">
+      <RouteEntry route={{ kind: "page", pathname, search, title, actorId: "link-admin", readAt: 1, skeleton: "generic",
+        body: <>{Object.entries(links).map(([label, to]) => <a key={label} href={to}>{`${title} ${label}`}</a>)}</> }} />
+    </PaneHost></>;
+  }
+  const root = await render(context, screen("/community?boardType=ANNOUNCEMENT", "공지"));
+  for (const [href, title] of [[`${student}?tab=digging`, "학생"], ["/community/surveys", "설문"]] as const) {
+    await act(async () => root.render(screen(href, title)));
+    await settle();
+  }
+  assert.ok(browser.document.querySelector('.work-tab-screen[aria-label="설문"][data-work-active]'), "설문도 작업 탭이다");
+  const expected = { ...links, "메뉴 커뮤니티": "/community?boardType=ANNOUNCEMENT", "학생 이름": `${student}?tab=digging` };
+  for (const [label, target] of Object.entries(expected)) {
+    const link = [...browser.document.querySelectorAll("a")].find((item) => item.textContent === `설문 ${label}`);
+    assert.ok(link);
+    await act(async () => { link.click(); });
+    await settle();
+    assert.equal(routerReplacements.at(-1), target, label);
+  }
+});
+
 test("공용 제출 화면은 원문 HTML을 정화하고 재생할 때에만 다른 플레이어를 멈춘다", async (context) => {
   const back = "/dashboard/admin/assignments";
   playerStore.resetPlayerForTests();

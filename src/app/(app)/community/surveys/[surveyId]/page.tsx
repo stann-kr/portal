@@ -4,13 +4,13 @@
  */
 export const dynamic = "force-dynamic";
 
-import { notFound } from "next/navigation";
+import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { StudentViewLock } from "@/components/student-view/StudentViewLock";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { getSurveyForStudent, getSurveyResults } from "@/lib/actions/surveys";
 import { getRequestNow } from "@/lib/request-time";
-import { SurveyFrame } from "@/components/community/surveys/SurveyFrame";
+import { SurveyFrame, SurveyMissing } from "@/components/community/surveys/SurveyFrame";
 import { SurveyResponseForm } from "@/components/community/surveys/SurveyResponseForm";
 import { SurveyResultsView } from "@/components/community/surveys/SurveyResultsView";
 
@@ -20,18 +20,26 @@ export default async function SurveyPage({ params }: { params: Promise<{ surveyI
   const session = await getActiveAuthSession();
   if (!session?.user?.id) return redirectPage("/login");
   const { surveyId } = await params;
+  const pathname = `/community/surveys/${encodeURIComponent(surveyId)}`;
+  const now = getRequestNow();
   if (session.user.role === "admin") {
     const results = await getSurveyResults(surveyId);
-    if (!results) notFound();
-    return <SurveyResultsView results={results} now={getRequestNow()} />;
+    if (!results) return <SurveyMissing />;
+    return (
+      <WorkPage role={session.user.role} actorId={session.user.id} pathname={pathname} title={results.title} skeleton="survey" readAt={now}>
+        <SurveyResultsView results={results} now={now} />
+      </WorkPage>
+    );
   }
   const survey = await getSurveyForStudent(surveyId);
-  if (!survey) notFound();
+  if (!survey) return <SurveyMissing />;
   return (
-    <SurveyFrame detail title={survey.title}>
-      <StudentViewLock>
-        <SurveyResponseForm actorId={session.user.id} survey={survey} />
-      </StudentViewLock>
-    </SurveyFrame>
+    <WorkPage role={session.user.role} actorId={session.user.id} pathname={pathname} title={survey.title} skeleton="survey" readAt={now}>
+      <SurveyFrame detail title={survey.title}>
+        <StudentViewLock>
+          <SurveyResponseForm actorId={session.user.id} survey={survey} />
+        </StudentViewLock>
+      </SurveyFrame>
+    </WorkPage>
   );
 }

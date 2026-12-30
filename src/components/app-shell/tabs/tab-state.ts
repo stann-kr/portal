@@ -6,6 +6,7 @@ export const OPEN_TAB_LIMIT = 8;
 export const GUIDE_ROOT = "/dashboard/guide";
 export type TabId = `work-${number}`;
 export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-picker" | "new-post" |
+  "surveys" | "new-survey" | `survey:${string}` | `survey-edit:${string}` |
   `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
   `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}` |
   `home:${string}` | "my-notes" | "digging" | "drafts" | "new-question" | `analysis:${string}` |
@@ -40,8 +41,8 @@ function studentResource(path: string, search?: string): TabKey | null | undefin
   if (submission) return `submission:${submission}`;
   const analysis = decodeSegment(/^\/dashboard\/student\/assignments\/analysis\/([^/]+)$/u.exec(path)?.[1]);
   if (analysis) return `analysis:${analysis}`;
-  // 관리자 화면, 지난 노트 저장본, 가이드 편집·이력·휴지통.
-  if (/^\/dashboard\/admin(?:\/|$)|^\/dashboard\/notes\/[^/]+\/snapshot$|^\/dashboard\/guide\/(?:trash$|[^/]+\/)/u.test(path)) return null;
+  // 관리자 화면, 지난 노트 저장본, 가이드 편집·이력·휴지통, 설문 만들기·고치기.
+  if (/^\/dashboard\/admin(?:\/|$)|^\/dashboard\/notes\/[^/]+\/snapshot$|^\/dashboard\/guide\/(?:trash$|[^/]+\/)|^\/community\/surveys\/(?:new$|[^/]+\/edit$)/u.test(path)) return null;
   return undefined;
 }
 
@@ -81,6 +82,9 @@ export function workResource(href: string, { role = "admin", documents = false, 
   if (documents) {
     if (path === "/dashboard/admin/notes/new") return "new-note-picker";
     if (path === "/community/new") return "new-post";
+    if (path === "/community/surveys/new") return "new-survey";
+    const surveyEdit = decodeSegment(/^\/community\/surveys\/([^/]+)\/edit$/u.exec(path)?.[1]);
+    if (surveyEdit) return `survey-edit:${surveyEdit}`;
     const draft = decodeSegment(/^\/dashboard\/admin\/students\/([^/]+)\/notes\/new$/u.exec(path)?.[1]);
     if (draft) return `new-note:${draft}`;
     const guide = decodeSegment(/^\/dashboard\/guide\/([^/]+)\/edit$/u.exec(path)?.[1]);
@@ -97,12 +101,15 @@ export function workResource(href: string, { role = "admin", documents = false, 
   if (noteId && noteId !== "trash") return `note:${noteId}`;
   if (path === GUIDE_ROOT || /^\/dashboard\/guide\/(?!trash$)[^/]+$/u.test(path)) return "guide";
   if (path === "/community") return "community";
+  if (path === "/community/surveys") return "surveys";
+  const survey = decodeSegment(/^\/community\/surveys\/([^/]+)$/u.exec(path)?.[1]);
+  if (survey && survey !== "new") return `survey:${survey}`;
   if (path === "/dashboard/qna") return "qna";
   const detail = /^(\/community|\/dashboard\/qna)\/([^/]+)$/u.exec(path);
   if (detail) {
     try {
       const id = decodeURIComponent(detail[2]!);
-      // 설문(/community/surveys)은 게시물이 아니라 작업 탭 밖의 화면이다.
+      // 설문 목록(/community/surveys)은 위에서 먼저 가른다.
       if (!/^(new|trash|edit|surveys)$/u.test(id) && !id.includes("/")) return `${detail[1] === "/community" ? "post" : "thread"}:${id}`;
     } catch { return null; }
   }

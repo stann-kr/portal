@@ -49,7 +49,10 @@ function linkedHref(tab: WorkTab<WorkRoute>, url: URL) {
   const targeted = url.hash || has("focus", "guideQuote", "compose") ||
     (resource === "guide" && !sameWorkPath(url.pathname, GUIDE_ROOT)) ||
     (resource === "memo-board" && has("student", "date")) || resource.startsWith("day-memo:") ||
-    (resource.startsWith("student:") && has("memoDate")) ||
+    // 고른 게시판·필터·학생 칸이 주소에 있으면 이미 열린 탭도 그곳으로 옮긴다. 값이 없는 메뉴 링크는 보던 곳을 그대로 연다.
+    (resource === "community" && has("boardType", "category", "q")) || (resource === "qna" && has("qnaStatus", "qnaStudent", "qnaQuery")) ||
+    (resource.startsWith("student:") && (has("memoDate") || url.pathname.endsWith("/notes") ||
+      !["overview", null].includes(url.searchParams.get("tab")))) ||
     (resource === "admin:schedule" && has("student", "date", "item", "preset")) ||
     (resource === "home:calendar" && has("date", "item", "preset", "view")) ||
     (resource === "home:assignments" && has("task")) || (resource === "home:today" && has("notice"));
@@ -637,6 +640,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     const from = current.current.state;
     const draft = from.tabs.find((tab) => tab.id === id);
     const result = draft?.resource === "new-post" ? "post:" : draft?.resource === "new-question" ? "thread:"
+      : draft?.resource === "new-survey" || draft?.resource.startsWith("survey-edit:") ? "survey:"
       : draft?.resource.startsWith("analysis:") ? "submission:" : null;
     const url = new URL(href, window.location.href);
     const resource = resourceAt(url.pathname + url.search);
@@ -652,8 +656,8 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     });
     if (existing) setPair((previous) => previous?.includes(id)
       ? previous.includes(existing.id) ? null : replaceWorkPane(previous, id, existing.id) : previous);
-    if (existing && result === "submission:" && from.active !== id) {
-      // 고친 분석이 열려 있던 상세에 남지 않게 한다. 보는 중이면 바로, 아니면 다음에 고를 때 새로 받는다.
+    if (existing && (result === "submission:" || result === "survey:") && from.active !== id) {
+      // 고친 분석·설문이 열려 있던 상세에 남지 않게 한다. 보는 중이면 바로, 아니면 다음에 고를 때 새로 받는다.
       if (from.active === existing.id) refresh();
       else if (current.current.canPark(existing)) setState((previous) => ({ ...previous, tabs: previous.tabs.map((tab) =>
         tab.id === existing.id ? { ...tab, entry: null, parked: true } : tab) }));

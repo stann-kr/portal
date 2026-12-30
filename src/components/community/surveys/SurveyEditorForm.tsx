@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabLocation } from "@/components/app-shell/tabs/tab-location";
 import { RowActions, RowIconAction } from "@/components/admin/RowActions";
 import { DraftStatus } from "@/components/editor/DraftStatus";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -91,6 +92,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   };
 }) {
   const router = useProgressRouter();
+  const finishDraft = useTabLocation()?.finishDraft;
   const formId = useId();
   const creating = !survey;
   const locked = Boolean(survey && survey.responseCount > 0);
@@ -188,7 +190,9 @@ export function SurveyEditorForm({ actorId, survey }: {
           return;
         }
         clear({ reason: "submitted" });
-        router.push(`${COMMUNITY_SURVEYS_HREF}/${survey ? survey.id : (result as { surveyId: string }).surveyId}`);
+        const href = `${COMMUNITY_SURVEYS_HREF}/${survey ? survey.id : (result as { surveyId: string }).surveyId}`;
+        if (finishDraft) finishDraft(href, values.title.trim() || "설문");
+        else router.push(href);
       } catch {
         setError("저장 결과를 확인하지 못했습니다. 설문 목록을 새로 고쳐 확인한 뒤 다시 시도해 주세요.");
       }

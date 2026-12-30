@@ -6,8 +6,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "@/components/ui/app-link";
+import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { BackLink, PageFrame, PageHeader } from "@/components/ui/page-frame";
+import { buttonClassName } from "@/components/ui/button";
 import { SkeletonBlock, SkeletonText } from "@/components/ui/skeleton";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
@@ -28,6 +31,17 @@ export function SurveyFrame({ title, detail = false, busy = false, backHref = CO
       <MobileTopBar title={detail ? "설문" : title} back={{ href: backHref, label: backLabel }} />
       <PageHeader title={title} titleOnMobile={detail} actions={actions} back={<BackLink href={backHref} busy={busy}>설문</BackLink>} />
       {children}
+    </PageFrame>
+  );
+}
+
+/** 지웠거나 볼 수 없는 설문. 작업 탭으로 남아 있었으면 그 탭을 닫는다. */
+export function SurveyMissing() {
+  return (
+    <PageFrame width="doc">
+      <WorkRouteUnavailable />
+      <PageHeader title="설문을 찾을 수 없습니다" titleOnMobile description="지웠거나 아직 열리지 않은 설문입니다." />
+      <Link href={COMMUNITY_SURVEYS_HREF} className={buttonClassName({ variant: "outline", className: "self-start" })}>설문 목록</Link>
     </PageFrame>
   );
 }

@@ -10,6 +10,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/app-link";
 import { Lock } from "lucide-react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
+import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,6 +28,7 @@ const percent = (count: number, total: number) => (total ? Math.round((count / t
 
 export function SurveyResultsView({ results, now }: { results: SurveyResults; now: number }) {
   const router = useProgressRouter();
+  const refresh = useTabRefresh();
   const confirm = useConfirmAction<"open" | "delete">();
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
         }
         const result = await setSurveyStatus({ surveyId: results.id, version: results.version, status: kind === "open" ? "OPEN" : "CLOSED" });
         if (!result.success) setError(result.error);
-        else router.refresh();
+        else refresh();
       } catch {
         setError("결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인해 주세요.");
       } finally {
