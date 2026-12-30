@@ -22,13 +22,13 @@ import {
 /** 커뮤니티 글·댓글에서 내가 부를 수 있는 사람(수강 중 학생·Stann, 나는 빼고). */
 export async function getMentionCandidates(): Promise<MentionCandidate[]> {
   const session = await requireAuth();
-  return listMentionCandidates(createDb(), session.user.id!);
+  return listMentionCandidates(createDb(), session.user.id!, session.user.role === "admin");
 }
 
 /** 아직 확인하지 않은, 나를 부른 멘션(최신 위). 학생 홈 카드·관리자 업무함 줄. */
 export async function getMyUnreadMentions(): Promise<MentionInboxItem[]> {
   const session = await requireAuth();
-  return listUnreadMentions(createDb(), session.user.id!);
+  return listUnreadMentions(createDb(), session.user.id!, session.user.role === "admin");
 }
 
 /** 이 게시물(글·댓글)에서 나를 부르고 아직 확인하지 않은 멘션 수. 게시물을 열면 읽음으로 남길지 정한다. */

@@ -6,6 +6,7 @@
  * (2026-11-18 사용자 결정). 복원하면 다시 멤버로 보인다.
  */
 import { and, asc, eq, gte, lte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { groupDisplayName } from "@/lib/public-author-name";
 import type { DbContext } from "@/db/client";
 import { lessonGroupMembers, lessonGroups, lessons, privateNotes, profiles } from "@/db/schema";
 import {
@@ -48,7 +49,7 @@ export async function listLessonGroups(context: DbContext): Promise<LessonGroupS
 }
 
 /** 학생 한 명이 속한 그룹(없으면 null). 멤버 순서는 이름순이다. */
-export async function readStudentLessonGroup(context: DbContext, studentId: string): Promise<StudentLessonGroup | null> {
+export async function readStudentLessonGroup(context: DbContext, studentId: string, isAdmin = false): Promise<StudentLessonGroup | null> {
   const db = asDocumentReadDb(context);
   const [membership] = await db
     .select({ groupId: lessonGroupMembers.groupId, name: lessonGroups.name })
@@ -57,12 +58,12 @@ export async function readStudentLessonGroup(context: DbContext, studentId: stri
     .where(eq(lessonGroupMembers.studentId, studentId))
     .limit(1);
   if (!membership) return null;
-  return { id: membership.groupId, name: membership.name, members: await readLessonGroupMembers(context, membership.groupId) };
+  return { id: membership.groupId, name: membership.name, members: await readLessonGroupMembers(context, membership.groupId, isAdmin) };
 }
 
-async function readLessonGroupMembers(context: DbContext, groupId: string): Promise<StudentLessonGroup["members"]> {
+async function readLessonGroupMembers(context: DbContext, groupId: string, isAdmin: boolean): Promise<StudentLessonGroup["members"]> {
   const rows = await asDocumentReadDb(context)
-    .select({ id: profiles.id, displayName: profiles.displayName })
+    .select({ id: profiles.id, displayName: groupDisplayName(isAdmin) })
     .from(lessonGroupMembers)
     .innerJoin(profiles, eq(profiles.id, lessonGroupMembers.studentId))
     .where(and(eq(lessonGroupMembers.groupId, groupId), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)));
@@ -78,7 +79,7 @@ async function readLessonGroupMembers(context: DbContext, groupId: string): Prom
 export async function readLessonGroupById(
   context: DbContext,
   groupId: string,
-  options: { includeDissolved?: boolean } = {},
+  options: { includeDissolved?: boolean; isAdmin?: boolean } = {},
 ): Promise<(StudentLessonGroup & { dissolved: boolean }) | null> {
   const [group] = await asDocumentReadDb(context)
     .select({ id: lessonGroups.id, name: lessonGroups.name, dissolvedAt: lessonGroups.dissolvedAt })
@@ -86,7 +87,7 @@ export async function readLessonGroupById(
     .where(options.includeDissolved ? eq(lessonGroups.id, groupId) : and(eq(lessonGroups.id, groupId), isNull(lessonGroups.dissolvedAt)))
     .limit(1);
   if (!group) return null;
-  return { id: group.id, name: group.name, dissolved: group.dissolvedAt !== null, members: await readLessonGroupMembers(context, group.id) };
+  return { id: group.id, name: group.name, dissolved: group.dissolvedAt !== null, members: await readLessonGroupMembers(context, group.id, options.isAdmin === true) };
 }
 
 /**

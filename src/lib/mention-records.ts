@@ -36,19 +36,54 @@ const mentionableProfile = or(
   activeSignedUpStudent,
 );
 
-function profileName(row: { displayName: string | null; email: string }): string {
-  return row.displayName?.trim() || row.email.split("@")[0] || "이름 없음";
+type MentionProfile = { displayName: string | null; nickname: string | null; email: string };
+
+function profileName(row: MentionProfile, isAdmin = false): string {
+  const real = row.displayName?.trim() || row.email.split("@")[0] || "이름 없음";
+  if (!row.nickname) return real;
+  return isAdmin ? `${row.nickname} (${real})` : row.nickname;
+}
+
+const nameColumns = { id: profiles.id, displayName: profiles.displayName, nickname: profiles.nickname, email: profiles.email };
+
+/** 저장본은 두고 표식만 현재 이름으로 바꾼다. 수강 종료한 사람도 포함하고, 관리자용 실명은 편집기에 넣지 않는다. */
+export async function displayMentions<T extends { contentHtml: string }>(
+  db: DrizzleDb, rows: T[], isAdmin = false, editable = false,
+): Promise<(T & { editHtml?: string })[]> {
+  const ids = [...new Set(rows.flatMap((row) => mentionIdsInHtml(row.contentHtml)))];
+  if (!ids.length) return rows;
+  const people = new Map<string, MentionProfile>();
+  for (let start = 0; start < ids.length; start += ID_CHUNK) {
+    const chunk = await db.select(nameColumns).from(profiles).where(inArray(profiles.id, ids.slice(start, start + ID_CHUNK)));
+    for (const person of chunk) people.set(person.id, person);
+  }
+  function render(html: string, admin: boolean) {
+    return rewriteMentionSpans(html, (id, label) => {
+      const person = people.get(id);
+      return person ? profileName(person, admin) : label;
+    });
+  }
+  return rows.map((row) => {
+    const contentHtml = render(row.contentHtml, isAdmin);
+    const editHtml = editable && isAdmin ? render(row.contentHtml, false) : contentHtml;
+    return { ...row, contentHtml, ...(editHtml !== contentHtml ? { editHtml } : {}) };
+  });
+}
+
+export async function publicMentionHtml(db: DrizzleDb, contentHtml: string) {
+  return (await displayMentions(db, [{ contentHtml }]))[0]!.contentHtml;
 }
 
 /** 이 사람이 부를 수 있는 사람(이름순). */
-export async function listMentionCandidates(db: DrizzleDb, viewerId: string): Promise<MentionCandidate[]> {
+export async function listMentionCandidates(db: DrizzleDb, viewerId: string, isAdmin = false): Promise<MentionCandidate[]> {
   const rows = await db
-    .select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email, role: profiles.role })
+    .select({ ...nameColumns, role: profiles.role })
     .from(profiles)
     .where(and(ne(profiles.id, viewerId), mentionableProfile));
   return sortMentionCandidates(rows.map((row) => ({
     id: row.id,
-    name: profileName(row),
+    name: profileName(row, isAdmin),
+    ...(isAdmin && row.nickname ? { mentionName: row.nickname } : {}),
     role: row.role === "admin" ? "admin" as const : "student" as const,
   })));
 }
@@ -59,7 +94,7 @@ export async function resolveMentionTargets(db: DrizzleDb, ids: readonly string[
   const resolved = new Map<string, string>();
   for (let start = 0; start < wanted.length; start += ID_CHUNK) {
     const rows = await db
-      .select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email })
+      .select(nameColumns)
       .from(profiles)
       .where(and(inArray(profiles.id, wanted.slice(start, start + ID_CHUNK)), mentionableProfile));
     for (const row of rows) resolved.set(row.id, profileName(row));
@@ -174,7 +209,7 @@ export type MentionInboxItem = {
 const mentionAuthor = alias(profiles, "mention_author");
 
 /** 아직 확인하지 않은, 나를 부른 멘션(최신 위). 휴지통 글과 지운 댓글의 멘션은 없다. */
-export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit = MENTION_INBOX_LIMIT): Promise<MentionInboxItem[]> {
+export async function listUnreadMentions(db: DrizzleDb, profileId: string, isAdmin = false, limit = MENTION_INBOX_LIMIT): Promise<MentionInboxItem[]> {
   const rows = await db
     .select({
       id: communityMentions.id,
@@ -183,6 +218,7 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit
       postTitle: posts.title,
       authorDisplayName: mentionAuthor.displayName,
       authorEmail: mentionAuthor.email,
+      authorNickname: mentionAuthor.nickname,
       // 본문은 앞부분만 읽는다(글 본문은 수백 KB일 수 있다).
       postHead: sql<string>`substr(${posts.contentHtml}, 1, 4000)`,
       commentHtml: comments.contentHtml,
@@ -196,7 +232,8 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit
     // 같은 초에 생긴 줄은 나중에 넣은 줄이 위(rowid).
     .orderBy(desc(communityMentions.createdAt), desc(sql`community_mentions.rowid`))
     .limit(limit);
-  return rows
+  const visible = await displayMentions(db, rows.map((row) => ({ ...row, contentHtml: row.commentHtml ?? row.postHead })), isAdmin);
+  return visible
     // 댓글 멘션인데 댓글이 없으면(지우는 중) 보이지 않는다. cascade가 곧 줄을 지운다.
     .filter((row) => row.commentId === null || row.commentHtml !== null)
     .map((row) => ({
@@ -204,8 +241,8 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, limit
       postId: row.postId,
       commentId: row.commentId,
       postTitle: row.postTitle,
-      authorName: profileName({ displayName: row.authorDisplayName, email: row.authorEmail }),
-      excerpt: mentionExcerpt(row.commentHtml ?? row.postHead),
+      authorName: profileName({ displayName: row.authorDisplayName, email: row.authorEmail, nickname: row.authorNickname }, isAdmin),
+      excerpt: mentionExcerpt(row.contentHtml),
       createdAt: row.createdAt,
     }));
 }

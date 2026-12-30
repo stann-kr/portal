@@ -208,6 +208,14 @@ test("그룹 노트: 멤버 A가 만들고 멤버 B·관리자는 같은 결과�
   assert.equal(await notes.getPrivateNoteRevisionContent(noteId, 2), "<p>B가 고친 본문</p>");
   assert.equal(await notes.getPrivateNoteRevisionContent(noteId, 3), null);
 
+  await db.update(profiles).set({ nickname: "Orbit" }).where(eq(profiles.id, "student-a"));
+  const shared = await notes.getPrivateNote(noteId);
+  assert.equal(shared?.authorName, "Orbit");
+  assert.equal(shared?.group?.members.find((member) => member.id === "student-a")?.name, "Orbit");
+  assert.doesNotMatch(JSON.stringify([shared, await notes.getPrivateNoteHistory(noteId), await notes.getStudentGroupNotes("student-b")]), /김학생/u);
+  as("admin-1", "admin");
+  assert.equal((await notes.getPrivateNote(noteId))?.authorName, "김학생");
+
   // B가 휴지통으로 옮기고, A가 휴지통에서 보고 되살린다.
   as("student-b");
   assert.equal((await notes.trashPrivateNote(noteId, crypto.randomUUID(), 2)).success, true);

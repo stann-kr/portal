@@ -2190,13 +2190,14 @@ test("session gate는 같은 호출의 JWT 갱신이 확인한 profile을 다시
   context.after(() => { authRefresh = null; });
   const guard = await import("@/lib/auth-guard");
   const { rememberVerifiedSessionProfile } = await import("@/lib/verified-session-profile");
-  const verified = { id: "student-1", email: "current@example.com", displayName: "현재 이름", role: "student" as const };
+  const verified = { id: "student-1", email: "current@example.com", displayName: "현재 이름", nickname: "Orbit", role: "student" as const };
 
   // DB에 profile이 없으므로, 통과한다면 갱신이 넘긴 profile을 쓴 것이다(다시 읽지 않았다).
   authRefresh = () => rememberVerifiedSessionProfile(verified);
   // session(token)의 role·이름이 오래돼도 확인한 profile이 권한 원본이다.
   activeSession = { ...createSession("student-1", "admin"), user: { ...createSession("student-1", "admin").user, name: "옛 이름" } };
   const session = await guard.requireAuth();
+  assert.equal(session.user.nickname, "Orbit");
   assert.deepEqual(
     { id: session.user.id, role: session.user.role, name: session.user.name, email: session.user.email },
     { id: "student-1", role: "student", name: "현재 이름", email: "current@example.com" },

@@ -9,6 +9,7 @@ const profile = {
   id: "student-1",
   email: "student@example.com",
   displayName: "Student",
+  nickname: "DJ",
   passwordHash: "hash",
   role: "student",
 };
@@ -18,6 +19,7 @@ test("profile row가 존재하고 role이 유효하면 active profile로 좁힌�
     id: profile.id,
     email: profile.email,
     displayName: profile.displayName,
+    nickname: profile.nickname,
     role: profile.role,
   });
   assert.deepEqual(parseActiveLoginProfile(profile), profile);
@@ -33,6 +35,7 @@ test("후속 account status가 있으면 ACTIVE만 허용한다", () => {
     id: profile.id,
     email: profile.email,
     displayName: profile.displayName,
+    nickname: profile.nickname,
     role: profile.role,
   });
   assert.equal(

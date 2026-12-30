@@ -2,12 +2,12 @@
  * 커뮤니티 멘션(@부르기, 2026-12-13 사용자 결정, 캔버스 Mentions1213) — 서버·화면이 함께 쓰는 순수 함수.
  *
  * 멘션 표식은 글 본문(에디터 HTML)과 댓글 HTML 모두 `<span data-mention-id="<계정 id>">@이름</span>`이다.
- * 사람은 id로 이어지고 이름은 저장할 때의 이름이다(나중에 수강을 마쳐도 이름은 그대로 보인다).
+ * 표식에는 저장 당시 이름을 남기고, 읽을 때는 id로 현재 표시 이름을 찾는다.
  * 댓글 입력은 평문이라 입력 칸에는 "@이름"만 보이고, 고른 사람의 id는 따로 보낸다. 서버가 id를 다시 확인한 뒤
  * 그 사람의 이름("@이름")이 나오는 자리를 표식으로 바꾼다(clientside 이름을 믿지 않는다).
  */
 
-export type MentionCandidate = { id: string; name: string; role: "student" | "admin" };
+export type MentionCandidate = { id: string; name: string; mentionName?: string; role: "student" | "admin" };
 
 /** 입력 칸이 기억하는 고른 사람(이름은 고를 때 본 이름). */
 export type PickedMention = { id: string; name: string };

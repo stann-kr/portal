@@ -100,7 +100,7 @@ export function EditorMentionMenu({ editor, candidates }: { editor: Editor; cand
         .insertContentAt(
           { from: current.from, to: current.to },
           [
-            { type: MENTION_NODE_NAME, attrs: { id: candidate.id, label: candidate.name } },
+            { type: MENTION_NODE_NAME, attrs: { id: candidate.id, label: candidate.mentionName ?? candidate.name } },
             { type: "text", text: " " },
           ],
         )

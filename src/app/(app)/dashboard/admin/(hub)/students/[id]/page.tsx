@@ -386,6 +386,7 @@ export default async function StudentDetailPage({
         />
       }
     >
+      {activeTab === "overview" && student.nickname ? <p className="break-words text-ui text-secondary-foreground">닉네임 · {student.nickname}</p> : null}
       {activeTab === "overview" && (
         <OverviewTab
           studentId={studentId}

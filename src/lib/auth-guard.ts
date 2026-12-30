@@ -16,7 +16,7 @@ import { readStudentViewSignal } from "@/lib/student-view";
 import type { Session } from "next-auth";
 
 export type AuthSession = Session & {
-  user: NonNullable<Session["user"]> & { id: string };
+  user: NonNullable<Session["user"]> & { id: string; nickname?: string | null };
   /** 관리자가 이 학생의 시선으로 보는 요청(보기 전용). `user`는 그 학생이다. */
   studentView?: true;
 };
@@ -115,6 +115,7 @@ export async function resolveSignedInSession(
       id: profile.id,
       email: profile.email,
       name: profile.displayName,
+      nickname: profile.nickname,
       role: profile.role,
     },
   };
@@ -189,7 +190,7 @@ async function decideStudentView(signal: ReturnType<typeof readStudentViewSignal
   if (!student) return { kind: "ended", admin };
   const session: AuthSession = {
     expires: admin.expires,
-    user: { id: student.id, email: student.email, name: student.displayName, role: "student", image: null },
+    user: { id: student.id, email: student.email, name: student.displayName, nickname: student.nickname, role: "student", image: null },
     studentView: true,
   };
   verifiedSessionProfiles.set(session, student);

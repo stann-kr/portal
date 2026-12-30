@@ -21,7 +21,7 @@ export const POST = createCollabTokenHandler({
     const id = session?.user?.id;
     if (!id) return null;
     const isAdmin = session.user.role === "admin";
-    return { id, isAdmin, displayName: isAdmin ? "Stann" : session.user.name?.trim() || "학생" };
+    return { id, isAdmin, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
   },
   isReadOnly: isReadOnlyRequest,
   loaders: {

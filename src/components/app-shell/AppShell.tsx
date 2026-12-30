@@ -20,6 +20,7 @@ import { CommunityUnreadProvider } from "@/components/community/CommunityUnread"
 import { queryCommunityUnread } from "@/lib/community-unread";
 import { queryAdminWorkCount } from "@/lib/student-roster";
 import { AppShellSkeleton } from "./AppShellSkeleton";
+import { NicknameProvider } from "@/components/auth/NicknameProvider";
 import { AppSidebar } from "./AppSidebar";
 import { PanelPreferencesProvider } from "./PanelPreferencesProvider";
 import { readPanelPreferences } from "./panel-preferences";
@@ -60,7 +61,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   if (!session?.user || !ownerId) return redirectPage("/login");
 
   const role = session.user.role === "admin" ? "admin" : "student";
-  const displayName = session.user.name || (role === "admin" ? "Stann" : "학생");
+  const displayName = session.user.nickname || session.user.name || (role === "admin" ? "Stann" : "학생");
   // 업무함 숫자는 Stann에게만 서버에서 센다. 세지 못해도 화면은 그대로 열고 숫자만 숨긴다.
   const [workCount, unread] = await Promise.all([
     role === "admin" ? queryAdminWorkCount(createDb(), ownerId).catch(() => null) : null,
@@ -101,6 +102,9 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       </AppSidebar>
     </CommunityUnreadProvider>
   );
+  if (!admin && role === "student") {
+    return <NicknameProvider key={ownerId} ownerId={ownerId} nickname={session.user.nickname ?? null}>{shell}</NicknameProvider>;
+  }
   if (!admin) return shell;
   return (
     <StudentViewProvider view={{ studentId: ownerId, studentName: displayName, adminId: admin.user.id }}>

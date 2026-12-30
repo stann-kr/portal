@@ -72,10 +72,10 @@ export function useCommentMentionInput({
   const pick = useCallback((candidate: MentionCandidate) => {
     const field = fieldRef.current;
     if (!match || !field) return;
-    const next = insertMentionText(value, match, candidate.name);
+    const next = insertMentionText(value, match, candidate.mentionName ?? candidate.name);
     const nextMentions = mentions.some((mention) => mention.id === candidate.id)
       ? [...mentions]
-      : [...mentions, { id: candidate.id, name: candidate.name }];
+      : [...mentions, { id: candidate.id, name: candidate.mentionName ?? candidate.name }];
     pendingCaret.current = { field, caret: next.caret, text: next.text };
     onChange(next.text, nextMentions);
     setMatch(null);
