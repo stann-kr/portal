@@ -193,8 +193,10 @@ export function DeckView({ onMission }: GuideToolProps) {
         <Screen deck={deck} screen={screen} red={red} state={state} />
       </div>
       {CAPTIONS.map(([text, spot]) => <span key={text} aria-hidden="true" className={cn(style.part, style.caption)} style={place(spot)}>{text}</span>)}
-      {[...PADS].map((pad, i) => key("핫큐 " + pad, saved[i] === undefined ? "지금 자리를 저장합니다." : "저장한 자리부터 재생합니다.", { type: "hot", value: i },
-        [[90 + i * 104, 426, 92, 40], [8 + i * 47.1, 264, 44, 34]], { up: null, face: pad, className: cn(style.pad, saved[i] !== undefined && style.lit), lamp: HOT_COLORS[i] }))}
+      <div className={style.pads}>
+        {[...PADS].map((pad, i) => key("핫큐 " + pad, saved[i] === undefined ? "지금 자리를 저장합니다." : "저장한 자리부터 재생합니다.", { type: "hot", value: i },
+          [[90 + i * 104, 426, 92, 40], [8 + i * 47.1, 264, 44, 34]], { up: null, face: pad, className: cn(style.pad, saved[i] !== undefined && style.lit), lamp: HOT_COLORS[i] }))}
+      </div>
 
       {key("LOOP IN/CUE", "재생을 멈추지 않고 큐와 루프 시작을 잡습니다.", { type: "in" }, [[30, 502, 58, 58], [8, 556, 70, 44]], { face: "IN", className: cn(style.round, style.lit), lamp: "var(--hw-loop)" })}
       {key("LOOP OUT", "반복할 끝을 잡습니다.", { type: "out" }, [[100, 502, 58, 58], [84, 556, 70, 44]], { face: "OUT", className: cn(style.round, style.lit), lamp: "var(--hw-loop)" })}

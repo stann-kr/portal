@@ -15,12 +15,6 @@ import {
   type TempoRangeKey,
 } from "./model";
 
-const TAB_OPTIONS: readonly ChoiceOption<NumbersTab>[] = [
-  { value: "tempo", label: "템포 범위" },
-  { value: "loop", label: "루프 길이" },
-  { value: "sound", label: "소리 크기와 시간" },
-];
-
 const BPM_OPTIONS: readonly ChoiceOption<string>[] = TEMPO_BPM_PRESETS.map((bpm) => ({
   value: String(bpm),
   label: `${bpm} BPM`,
@@ -50,7 +44,7 @@ const DBA_OPTIONS: readonly ChoiceOption<string>[] = SOUND_DBA_PRESETS.map((dba)
 }));
 
 export function NumbersTool({ onMission, initial }: GuideToolProps) {
-  const [tab, setTab] = useState<NumbersTab>(initial === "loop" || initial === "sound" ? initial : "tempo");
+  const tab: NumbersTab = initial === "loop" || initial === "sound" ? initial : "tempo";
   const [bpm, setBpm] = useState<number>(124);
   const [range, setRange] = useState<TempoRangeKey>("10");
   const [extraBars, setExtraBars] = useState<number>(8);
@@ -76,11 +70,6 @@ export function NumbersTool({ onMission, initial }: GuideToolProps) {
     if (nextTab === "loop" && nextExtraBars === 16 && nextLoopBeats === 8) {
       onMission?.("loop-8beat-16bar");
     }
-  };
-
-  const handleTabChange = (nextTab: NumbersTab) => {
-    setTab(nextTab);
-    checkMissions(nextTab, bpm, range, extraBars, loopBeats);
   };
 
   const handleBpmChange = (value: string) => {
@@ -110,15 +99,6 @@ export function NumbersTool({ onMission, initial }: GuideToolProps) {
 
   return (
     <div className="@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4">
-      <ChoiceGroup
-        label="계산 종류"
-        labelHidden
-        options={TAB_OPTIONS}
-        value={tab}
-        onChange={handleTabChange}
-        variant="segment"
-      />
-
       {tab === "tempo" && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 bg-background p-3">

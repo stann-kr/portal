@@ -34,3 +34,12 @@ test("오프닝 셋 평가: 에너지 5 곡이 있거나 마지막이 높으면 
   const tooHot: SetTrack[] = [...calmSet, EXAMPLE_TRACKS[6]];
   assert.match(evaluateSet(tooHot, "opening").advice, /아껴 두고/);
 });
+
+test("키가 없는 내 곡 양옆은 평가에서 빼고 다음 전환은 제자리에 둔다", () => {
+  const [a, b, c] = EXAMPLE_TRACKS;
+  const custom = { ...a, isExample: false, key: null, bpm: null };
+  const result = evaluateSet([a, custom, b, c], "peak");
+  assert.equal(result.comparablePairs, 1);
+  assert.deepEqual(result.transitions.map((pair) => pair?.fromKey), [undefined, undefined, b.key]);
+  assert.equal(result.harmonicMatches, 1);
+});

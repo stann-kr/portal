@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Play, RotateCcw, Square, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { KEY_CLASS } from "@/components/ui/plate";
 import { cn } from "@/lib/utils";
 import {
@@ -44,11 +43,6 @@ import {
 } from "./logic";
 
 type RhythmScreen = "pattern" | "structure";
-
-const SCREEN_OPTIONS: readonly ChoiceOption<RhythmScreen>[] = [
-  { value: "pattern", label: "16칸 드럼 패턴" },
-  { value: "structure", label: "트랙 구조 · 프레이즈" },
-];
 
 function playSynthStab(
   context: AudioContext,
@@ -168,7 +162,7 @@ function scheduleSectionStep(
 
 export function RhythmTool({ onMission, initial }: GuideToolProps) {
   const bpmSliderId = useId();
-  const [screen, setScreen] = useState<RhythmScreen>(initial === "structure" ? "structure" : "pattern");
+  const screen: RhythmScreen = initial === "structure" ? "structure" : "pattern";
 
   // 화면 A 상태
   const [pattern, setPattern] = useState<DrumPattern>(createDefaultPattern);
@@ -534,29 +528,12 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handlePhraseTap, isPhrasePlaying]);
 
-  const handleScreenChange = useCallback(
-    (next: RhythmScreen) => {
-      stopAndRelease();
-      setScreen(next);
-    },
-    [stopAndRelease],
-  );
-
   const countDisplay = formatPhraseCount(currentPhraseBeat);
   const currentBarNumber = selectedSection.previewStartBar + countDisplay.barIndex;
 
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-4 bg-panel p-4 text-foreground">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ChoiceGroup
-          label="연습 화면"
-          labelHidden
-          options={SCREEN_OPTIONS}
-          value={screen}
-          onChange={handleScreenChange}
-          variant="segment"
-        />
-
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={bpmSliderId} className="text-xs font-medium text-secondary-foreground">
             BPM
@@ -581,7 +558,7 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
             onChange={(event) => setBpm(clampBpm(Number(event.target.value)))}
             aria-label="BPM 조절"
             disabled={isPhrasePlaying}
-            className="h-8 w-20 accent-foreground"
+            className="h-11 w-20 accent-foreground"
           />
           <Button
             type="button"
@@ -626,14 +603,14 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              4/4 한 마디 · 1박당 4칸
+              4/4 한 마디 · 1박당 4칸. 스피커는 한 줄 전체를, 숫자 칸은 그 자리의 소리만 켜고 끕니다.
             </p>
           </div>
 
           {/* 재생 위치 표시 띠 (드럼 칸 열과 수직 정렬) */}
           <div className="flex flex-col px-2.5 @min-[560px]:flex-row @min-[560px]:items-end @min-[560px]:gap-3" aria-hidden="true">
             <span className="hidden @min-[560px]:block @min-[560px]:w-32 @min-[560px]:shrink-0" />
-            <div className="grid min-w-0 flex-1 grid-cols-8 gap-1 @min-[560px]:grid-cols-16">
+            <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 @min-[400px]:grid-cols-8 @min-[560px]:fine-hover:grid-cols-16">
               {Array.from({ length: STEP_COUNT }, (_, step) => {
                 const isBeatStart = step % 4 === 0;
                 return (
@@ -693,7 +670,7 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
                     </button>
                   </div>
 
-                  <div className="grid min-w-0 flex-1 grid-cols-8 gap-1 @min-[560px]:grid-cols-16">
+                  <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 @min-[400px]:grid-cols-8 @min-[560px]:fine-hover:grid-cols-16">
                     {row.map((active, step) => {
                       const isBeatStart = step % 4 === 0;
                       const isSecondHalf = step >= 8;
@@ -705,7 +682,7 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
                           aria-label={`${track.label} ${step + 1}칸 ${active ? "켜짐" : "꺼짐"}`}
                           onClick={() => handleToggleStep(track.id, step)}
                           className={cn(
-                            "flex min-h-11 items-center justify-center font-mono text-[11px] tabular-nums transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none @min-[560px]:min-h-10",
+                            "flex min-h-11 items-center justify-center font-mono text-[11px] tabular-nums transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none @min-[560px]:fine-hover:min-h-10",
                             active
                               ? muted
                                 ? "bg-selected text-muted-foreground"
@@ -744,7 +721,7 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-1 @min-[520px]:flex @min-[520px]:w-full">
+            <div className="grid grid-cols-3 gap-1 @min-[520px]:flex @min-[520px]:w-full">
               {TRACK_SECTIONS.map((section) => {
                 const selected = section.id === selectedSectionId;
                 const widthPercent = (section.bars / TOTAL_TRACK_BARS) * 100;
@@ -821,6 +798,19 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
               </span>
             </div>
 
+            {/* 맞히기 버튼 */}
+            <Button
+              type="button"
+              size="touch"
+              variant="default"
+              data-phrase-tap="true"
+              disabled={!isPhrasePlaying || hitResult !== null}
+              onClick={handlePhraseTap}
+              className="w-full"
+            >
+              다음 변화가 오는 박에 누르기 (Space)
+            </Button>
+
             {/* 큰 프레이즈 카운터 */}
             <div className="flex flex-col items-center justify-center gap-2 bg-panel px-4 py-5 text-center">
               <div className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -866,19 +856,6 @@ export function RhythmTool({ onMission, initial }: GuideToolProps) {
                 <span>+2</span>
               </div>
             </div>
-
-            {/* 맞히기 버튼 */}
-            <Button
-              type="button"
-              size="touch"
-              variant="default"
-              data-phrase-tap="true"
-              disabled={!isPhrasePlaying || hitResult !== null}
-              onClick={handlePhraseTap}
-              className="w-full"
-            >
-              다음 변화가 오는 박에 누르기 (Space)
-            </Button>
 
             {hitResult ? (
               <div

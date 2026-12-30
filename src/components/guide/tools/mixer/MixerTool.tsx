@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Sparkles, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { claimGuideAudio, releaseGuideAudio, type GuideAudio } from "../audio";
 import type { GuideToolProps } from "../types";
 import { MixerAudioEngine } from "./MixerAudioEngine";
@@ -27,11 +26,6 @@ import {
   type MixerState,
   type TraceSample,
 } from "./logic";
-
-const MODE_OPTIONS: readonly ChoiceOption<MixerMode>[] = [
-  { value: "fader", label: "페이더만" },
-  { value: "eq-swap", label: "저음 교체" },
-];
 
 const MODE_GUIDANCE: Record<MixerMode, string> = {
   fader:
@@ -58,15 +52,14 @@ function buildPolylinePoints(
 const lit = (level: number) => `inset(${(1 - Math.min(1, level)) * 100}% 0 0 0)`;
 
 export function MixerTool({ onMission, initial }: GuideToolProps) {
-  const initialMode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
-  const [mode, setMode] = useState<MixerMode>(initialMode);
-  const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState(initialMode));
+  const mode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
+  const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState(mode));
   const [isPlaying, setIsPlaying] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
   const [trace, setTrace] = useState<TraceSample[]>([]);
   const [evaluation, setEvaluation] = useState<MixEvaluation | null>(null);
-  const [note, setNote] = useState<string>(MODE_GUIDANCE[initialMode]);
+  const [note, setNote] = useState<string>(MODE_GUIDANCE[mode]);
 
   const mixerRef = useRef(mixer);
   const modeRef = useRef(mode);
@@ -150,7 +143,6 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
     (nextMode: MixerMode) => {
       stopAndRelease();
       const fresh = createInitialMixerState(nextMode);
-      setMode(nextMode);
       setMixer(fresh);
       setCurrentBeat(0);
       setTrace([]);
@@ -391,17 +383,8 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
 
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-4 bg-panel p-3 text-foreground @min-[480px]:p-4">
-      {/* 상단 방식 선택 및 재생 조작 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ChoiceGroup
-          label="믹스 방식"
-          labelHidden
-          options={MODE_OPTIONS}
-          value={mode}
-          onChange={resetForMode}
-          variant="segment"
-        />
-
+      <div className="flex flex-col gap-2">
+        {!evaluation && <p className="text-body text-secondary-foreground" role="status">{note}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -603,8 +586,8 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           </div>
         </div>
       ) : (
-        <p className="bg-row px-3 py-2 text-body text-secondary-foreground" role="status">
-          {note} 노브는 위아래로 끌거나 화살표로 조절하고, 두 번 누르면 12시로 돌아갑니다.
+        <p className="bg-row px-3 py-2 text-body text-secondary-foreground">
+          노브는 위아래로 끌거나 화살표로 조절하고, 두 번 누르면 12시로 돌아갑니다.
         </p>
       )}
     </div>

@@ -353,7 +353,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
                   <span
                     className={cn(
                       "inline-block size-1.5",
-                      active ? "bg-highlight" : "bg-faint",
+                      selected ? "bg-highlight" : "bg-transparent",
                     )}
                     aria-hidden="true"
                   />
@@ -381,7 +381,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
             )}
           >
             <span
-              className={cn("inline-block size-1.5", evaluation.stageActive.cue ? "bg-highlight" : "bg-faint")}
+              className={cn("inline-block size-1.5", selectedStage === "cue" ? "bg-highlight" : "bg-transparent")}
               aria-hidden="true"
             />
             CUE · 채널 미터 → 헤드폰
@@ -401,7 +401,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
       </div>
 
       {/* 미터 4종 */}
-      <div className="grid grid-cols-2 gap-1.5 @[520px]:grid-cols-4">
+      <div className="sticky top-[var(--app-topbar-height)] z-10 grid grid-cols-2 gap-1.5 bg-panel py-1 @[520px]:grid-cols-4">
         <MeterBar label="채널 미터" level={evaluation.channelMeter} active={evaluation.channelMeter > 0} />
         <MeterBar label="헤드폰" level={evaluation.headphoneOut} active={evaluation.headphoneOut > 0} />
         <MeterBar label="마스터 (플로어)" level={evaluation.masterOut} active={evaluation.masterOut > 0} />
