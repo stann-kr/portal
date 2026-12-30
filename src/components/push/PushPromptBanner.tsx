@@ -12,11 +12,11 @@ import { readPromptKind, rememberDismiss, type PromptKind } from "./prompt";
 const readServerPromptKind = (): PromptKind => "hidden";
 
 const COPY = {
-  ask: "‘알림 받기’를 눌러 이 기기에서 알림을 켭니다.",
-  blocked: "알림이 차단됐습니다. ‘켜는 방법’에서 다시 허용하는 곳을 확인합니다.",
-  install: "홈 화면에 Portal을 추가하면 알림을 받을 수 있습니다.",
-  "in-app": "다른 앱 안에서 열려 있습니다. 브라우저에서 포탈을 엽니다.",
-  unsupported: "이 브라우저에서는 알림을 받을 수 없습니다. 다른 브라우저에서 엽니다.",
+  ask: "‘알림 받기’를 누르고 ‘허용’을 골라 주세요.",
+  blocked: "지금은 알림이 차단돼 있습니다. ‘켜는 방법’을 보고 다시 허용해 주세요.",
+  install: "먼저 홈 화면에 Portal을 추가해 주세요. 그림으로 안내합니다.",
+  "in-app": "지금은 다른 앱 안에서 열려 있습니다. 브라우저에서 열어 주세요.",
+  unsupported: "이 브라우저에서는 알림을 받을 수 없습니다. 다른 브라우저에서 열어 주세요.",
   admin: "과제 제출·학생이 옮긴 레슨·새 질문과 학생 답글을 바로 알려 드립니다.",
 } as const;
 
