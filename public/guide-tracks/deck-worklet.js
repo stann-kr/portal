@@ -25,6 +25,15 @@ class GuideDeck extends AudioWorkletProcessor {
         return;
       }
       const wasOn = this.order.on;
+      // 비트매칭은 누른 순간 바로 보낸다. 메시지가 도착할 때까지 흐른 시간도
+      // 두 덱 모두 match.ts와 같은 조그 감쇠식으로 보낸 시각부터 채운다.
+      if (data.on && data.clock !== undefined) {
+        const elapsed = Math.max(0, currentTime - data.clock);
+        const decay = Math.exp(-10 * elapsed);
+        data.at += data.rate * (elapsed + data.bend * (1 - decay) / 10);
+        data.bend *= decay;
+        if (data.loop && data.at >= data.loop[1]) data.at -= data.loop[1] - data.loop[0];
+      }
       this.order = data;
       if (!data.on) return;
       // 손을 따라가는 중에는 소리가 잠깐 끊겨도 위치를 새로 잡지 않는다. 잡으면 움직임이 사라져 계속 무음이 된다.
@@ -103,6 +112,7 @@ class GuideDeck extends AudioWorkletProcessor {
     const { on, follow, rate, loop, keyLock = false, keyShift = 0 } = this.order;
     const shift = 2 ** (keyShift / 12);
     const fade = 1 / (0.003 * sampleRate);
+    const decay = this.order.bend ? Math.exp(-10 / sampleRate) : 1;
     for (let i = 0; i < output[0].length; i += 1) {
       if (this.gain === 0 && this.jump !== null) {
         this.at = this.jump;
@@ -113,6 +123,9 @@ class GuideDeck extends AudioWorkletProcessor {
       if (follow) {
         const pull = Math.max(-16, Math.min(16, (this.order.at - this.at) / 0.03));
         this.velocity += (pull - this.velocity) * 0.004;
+      } else if (this.order.clock !== undefined) {
+        this.velocity = rate * (1 + this.order.bend) + this.trim;
+        this.order.bend *= decay;
       } else this.velocity += (rate + this.trim - this.velocity) * 0.01;
       const audible = on && this.jump === null && (!follow || Math.abs(this.velocity) > 0.03);
       this.gain = audible ? Math.min(1, this.gain + fade) : Math.max(0, this.gain - fade);
