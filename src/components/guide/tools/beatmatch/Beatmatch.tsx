@@ -81,7 +81,8 @@ export function Beatmatch({ onMission }: GuideToolProps) {
     }, () => undefined));
     return () => { live = false; };
   }, [pair]);
-  useEffect(() => { if (show) latestPaint.current(); }, [show]);
+  // 멈추거나 곡을 바꾸면 화면도 처음 상태로 돌아간다.
+  useEffect(() => { latestPaint.current(); }, [show, running]);
 
   const { wake, prime, silent } = useTransport({
     frame(seconds, audio) {

@@ -1217,15 +1217,23 @@ export function WorkspaceHost({ workspace, register, fallback, children, primary
     return () => observer.disconnect();
   }, [activePath, activeTitle]);
   const scrolls = useRef(new Map<TabId, { window: number; pane: number }>());
+  // 같은 탭에서 본문이 바뀌면(다음 레슨 등) 앞 본문에서 보던 높이와 초점을 물려받지 않는다.
+  // 새 본문을 불러오는 동안에는 활성 탭이 비므로, 탭마다 본문 번호를 따로 견준다.
+  const bodies = useRef(new Map<TabId, number>());
+  useLayoutEffect(() => {
+    const seen = new Map(workspace.state.tabs.map((tab) => [tab.id, tab.bodyVersion ?? 0]));
+    for (const [id, version] of seen) {
+      if ((bodies.current.get(id) ?? version) === version) continue;
+      scrolls.current.delete(id);
+      splitScrolls.current.delete(id);
+      lastFocus.current.delete(id);
+    }
+    bodies.current = seen;
+  }, [workspace.state.tabs]);
   useLayoutEffect(() => {
     const sameBody = currentId.current === active && previousVersion.current === activeVersion;
     const barChanged = previousBar.current !== workspace.showWorkTabs;
     previousBar.current = workspace.showWorkTabs;
-    if (currentId.current === active && previousVersion.current !== activeVersion && active) {
-      scrolls.current.delete(active);
-      splitScrolls.current.delete(active);
-      lastFocus.current.delete(active);
-    }
     currentId.current = active;
     previousVersion.current = activeVersion;
     const wasSplit = previousPair.current;
