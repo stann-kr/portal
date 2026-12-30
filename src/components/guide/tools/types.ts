@@ -7,6 +7,10 @@ import type { ComponentType } from "react";
 export type GuideToolProps = {
   /** 과제 하나를 해냈을 때 부른다. id는 도구 안에서 바뀌지 않는 이름이다. 같은 id를 여러 번 불러도 된다. */
   onMission?: (missionId: string) => void;
+  onExplain?: (missionId: string, source: HTMLElement) => void;
+  explainable?: readonly string[];
+  /** 기기·사용자별 저장을 허용할 때만 준다. */
+  storageKey?: string;
   /** 이미 해낸 과제(다시 열었을 때 표시용). */
   completed?: readonly string[];
   /** 한 판이 끝났을 때 부른다. 저장과 누가 보는지는 도구가 모른다. */
@@ -35,6 +39,7 @@ export type GuideTool = {
   id: string;
   title: string;
   missions: readonly GuideToolMission[];
+  ownsMissionList?: true;
   /** 결과를 남기는 단계. 쉬운 것부터이며 선생님 화면도 이 이름과 순서를 쓴다. */
   levels?: readonly { id: string; title: string }[];
   Component: ComponentType<GuideToolProps>;

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { models } from "./models";
+import { judge, inLevel, levels, startRound, type Mission } from "./practice";
+import { guide } from "./steps";
+import { saveDeck, restoreDeck } from "./storage";
 import { atCue, hotCues, initial, reduce, speed, type Action } from "./deck";
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial);
@@ -161,4 +165,127 @@ test("TEMPO RESET은 페이더 위치만 기억하고 해제한 순간 반영한
   const s = run({ type: "reset" }, { type: "tempo", value: 5 });
   assert.equal(s.tempo, 0);
   assert.equal(reduce(s, { type: "reset" }).tempo, 5);
+});
+
+test("세 기종의 과제를 모두 조작으로 끝내고 묶음마다 한 번만 기록한다", () => {
+  const play: Action = { type: "play" }, cue: Action = { type: "cue" }, hot: Action = { type: "hot", value: 0 }, mt: Action = { type: "keylock" };
+  const tick: Action = { type: "tick", value: 1 }, four: Action = { type: "beats", value: 4 }, exit: Action = { type: "exit" };
+  const actions: Record<Mission, Action[]> = {
+    "cue-play": [play, tick, cue],
+    "new-cue": [{ type: "turn", value: 0.25 }, cue],
+    continue: [cue, play, { type: "release" }],
+    bar: [{ type: "turn", value: 1 }, cue],
+    break: [{ type: "lock" }, { type: "turn", value: 1.1 }],
+    "tempo-match": [{ type: "tempo", value: 1.44 }],
+    "master-tempo": [play, { type: "tempo", value: 5 }, mt, mt],
+    "screen-loop": [{ type: "screenLoop", value: 4 }],
+    "loop-exit": [{ type: "screenLoop", value: 4 }, exit],
+    "manual-loop": [{ type: "in" }, { type: "turn", value: 1 }, { type: "out" }],
+    "loop-half": [{ type: "screenLoop", value: 4 }, play, { type: "call", value: -1 }, { type: "call", value: 1 }],
+    "hot-set": [{ type: "needle", value: 128 }, hot],
+    "hot-jump": [hot, play, tick, hot],
+    "hot-clear": [hot, { type: "erase" }, hot],
+    "beat-jump": [{ type: "jump", value: 1, beats: 16 }],
+    "slip-loop": [play, { type: "slip" }, four, tick, exit],
+    "quantize-off": [hot, { type: "quantize" }, play, { type: "tick", value: 1 / 2.3 }, hot],
+  };
+  for (const model of models) {
+    if (model === "XDJ-1000MK2") {
+      actions["beat-jump"] = Array.from({ length: 4 }, () => ({ type: "jump", value: 1, beats: 4 }));
+      actions["slip-loop"] = [play, { type: "slip" }, { type: "in" }, tick, { type: "holdLoop", button: "in" }, tick, exit];
+    }
+    for (const level of levels) {
+      const list = inLevel(level.id);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let round = startRound(), now = 0, results = 0;
+        for (const { id } of list) {
+          let s = { ...initial, model };
+          for (const action of [...actions[id], ...actions[id]]) {
+            const after = reduce(s, action);
+            now += 1000;
+            if (action.type !== "tick") {
+              const update = judge(round, id, s, action, after, now);
+              round = update.round;
+              if (update.result) {
+                results++;
+                assert.deepEqual(update.result, { level: level.id, passed: true, seconds: now / 1000 - 1, detail: { missions: list.length } });
+              }
+            }
+            s = after;
+          }
+          assert.ok(round.done.includes(id), model + " " + id);
+        }
+        assert.equal(results, 1);
+      }
+    }
+  }
+});
+
+test("따라 하기는 패널을 닫거나 자리를 벗어나면 돌아가고, 오차는 누르기 전 박과 실제로 저장한 박을 구별한다", () => {
+  const cue = { type: "cue" } as const, hot = { type: "hot", value: 0 } as const;
+  const press = (id: Mission, s: typeof initial, action: Action) => judge(startRound(), id, s, action, reduce(s, action), 0).round;
+  const xdj = run({ type: "model", value: "XDJ-1000MK2" });
+  const panel = reduce(xdj, { type: "panel", value: "perform" });
+  assert.equal(guide("beat-jump", panel, {}).target, "jumpMenu");
+  assert.equal(guide("beat-jump", reduce(panel, { type: "panel", value: null }), {}).target, "perform");
+  assert.equal(guide("slip-loop", xdj, {}, true).target, "more");
+  assert.equal(guide("slip-loop", xdj, {}, true, true).target, "slip");
+  const slip = reduce(reduce(panel, { type: "play" }), { type: "slip" });
+  assert.equal(guide("loop-half", slip, {}).target, "perform");
+  assert.equal(guide("loop-half", slip, {}, true, true).target, "slip");
+  const atEnd = { ...initial, position: 128 };
+  assert.equal(guide("hot-set", atEnd, {}, true).target, "more");
+  assert.equal(guide("hot-set", atEnd, {}, true, true).target, "hot-0");
+  assert.equal(guide("hot-set", { ...atEnd, model: xdj.model }, {}, true).target, "perform");
+  const tooFar = press("beat-jump", initial, { type: "jump", value: 1, beats: 32 });
+  assert.equal(tooFar.evidence.jumped, 0);
+  assert.equal(guide("beat-jump", { ...initial, panel: "jump" }, tooFar.evidence).target, "jumpPage");
+  assert.equal(guide("beat-jump", { ...initial, panel: "jump" }, tooFar.evidence, true, false, 4).target, "jump-16");
+  const ready = { ...initial, position: 4 };
+  assert.equal(guide("bar", ready, {}).target, "cue");
+  assert.equal(guide("bar", reduce(ready, { type: "turn", value: 1 }), {}).target, "turn");
+  assert.match(press("bar", { ...initial, position: 3 }, cue).reason!, /3박 뒤/);
+  assert.match(press("hot-set", { ...initial, position: 128.5, quantize: false }, hot).reason!, /반 박 늦게/);
+  assert.equal(press("manual-loop", ready, { type: "out" }).done.length, 0);
+  assert.equal(press("cue-play", run(hot, hot), cue).done.length, 0);
+  assert.equal(press("tempo-match", initial, { type: "tempo", value: 1.36 }).done.length, 1); // 표시 139.9
+  assert.equal(press("tempo-match", initial, { type: "tempo", value: 1.3 }).done.length, 0);
+  const clear = run(hot, { type: "erase" });
+  const partial = { ...startRound(["hot-set", "hot-jump"]), elapsed: 3000, last: 100 };
+  const complete = judge(partial, "hot-clear", clear, hot, reduce(clear, hot), 60000);
+  assert.equal(complete.result?.seconds, 3);
+  assert.equal(judge(complete.round, "hot-clear", clear, hot, reduce(clear, hot), 61000).result, undefined);
+  const playing = run(hot, { type: "play" }, { type: "quantize" });
+  assert.match(press("quantize-off", { ...playing, position: 2.87 }, hot).reason!, /일찍/);
+  assert.ok(press("quantize-off", { ...playing, position: 3.12 }, hot).done.includes("quantize-off"));
+  assert.equal(press("quantize-off", { ...playing, position: 3.121 }, hot).done.length, 0);
+});
+
+test("사용자별 기종·곡·핫큐·메모리 복원, 곡별 지우기, 깨진 값과 읽기 전용", t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const data = new Map<string, string>();
+  const storage = { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value) };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  });
+  const s = run({ type: "hot", value: 1 }, { type: "model", value: "CDJ-2000NXS2" }, { type: "load", value: 2 },
+    { type: "jump", value: 1 }, { type: "screenLoop", value: 4 }, { type: "memory" }, { type: "hot", value: 2 }, { type: "play" });
+  saveDeck(undefined, s, false);
+  assert.equal(data.size, 0);
+  saveDeck("a", s, false);
+  assert.deepEqual(restoreDeck("b"), { deck: initial, follow: true });
+  const { deck, follow } = restoreDeck("a");
+  assert.deepEqual({ deck, follow }, { deck: { ...initial, track: 2, model: s.model, hot: s.hot, memories: s.memories }, follow: false });
+  saveDeck("a", reduce(deck, { type: "clearSaved" }), true);
+  assert.deepEqual(restoreDeck("a").deck.hot, { 0: { 1: { start: 0 } } });
+  assert.deepEqual(restoreDeck("a").deck.memories, {});
+  const key = [...data.keys()][0]!;
+  data.set(key, "{");
+  assert.deepEqual(restoreDeck("a").deck, initial);
+  data.set(key, JSON.stringify({ model: "?", track: 99, playing: true, tracks: {
+    "shadow-of-solitude": { hot: { 0: { start: -1 }, 1: { start: 8, end: 7 }, 2: { start: 1000 } }, memory: "?" },
+  } }));
+  assert.deepEqual(restoreDeck("a").deck, initial);
 });
