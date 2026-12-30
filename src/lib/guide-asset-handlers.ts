@@ -13,6 +13,7 @@ import {
   guideAssetPath,
   parseGuideAssetId,
 } from "@/lib/guide-content";
+import { GUIDE_TRACKS, guideTrackObjectKey } from "@/lib/guide-tracks";
 import { IMAGE_SIGNATURE_BYTES, sniffImageMimeType } from "@/lib/media-upload-request";
 import type { GuideAssetObjectStorage } from "@/lib/r2";
 
@@ -166,6 +167,34 @@ export async function handleGuideAssetGet(
     headers: {
       "Content-Type": asset.contentType,
       "Content-Length": String(object.size || asset.sizeBytes),
+      "Cache-Control": ASSET_CACHE_CONTROL,
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+export async function handleGuideTrackGet(
+  slug: string,
+  deps: Pick<GuideAssetDeps, "getSession" | "getContext"> & {
+    getObject: (objectKey: string) => Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>;
+  },
+): Promise<Response> {
+  const session = await deps.getSession();
+  if (!session) return reply(401);
+  if (!GUIDE_TRACKS.some((track) => track.slug === slug)) return reply(404);
+  const access = await resolveGuideViewerAccess(deps.getContext(), {
+    id: session.user.id,
+    isAdmin: session.user.role === "admin",
+  });
+  if (access.kind === "closed") return reply(404);
+  const object = await deps.getObject(guideTrackObjectKey(slug));
+  if (!object) return reply(404);
+  return new Response(object.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/mp4",
+      "Content-Length": String(object.size),
       "Cache-Control": ASSET_CACHE_CONTROL,
       "Cross-Origin-Resource-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",

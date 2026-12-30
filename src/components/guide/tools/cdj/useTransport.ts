@@ -3,13 +3,35 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimGuideAudio, releaseGuideAudio, type GuideAudio } from "../audio";
 
-type Session = { id: number; audio: GuideAudio | null; time: number };
+type Session = { id: number; audio: GuideAudio | null; time: number; clock: number | null; stalled: number };
 
 type Client = {
   frame: (seconds: number, audio: GuideAudio | null) => boolean;
   silence: () => void;
   interrupt: () => void;
 };
+
+/** 지난 프레임부터 흐른 시간. 소리 시계를 따르되, 시계가 멈추면(전화·기기 전환) 화면 시계로 이어 간다. */
+function elapsed(run: Session): number {
+  const time = performance.now() / 1000;
+  const passed = Math.max(0, time - run.time);
+  run.time = time;
+  const context = run.audio?.context;
+  if (!context || context.state !== "running") {
+    run.clock = null;
+    return passed;
+  }
+  const clock = context.currentTime;
+  const before = run.clock;
+  run.clock = clock;
+  if (before === null) return passed;
+  if (clock > before) {
+    run.stalled = 0;
+    return clock - before;
+  }
+  run.stalled += passed;
+  return run.stalled > 0.25 ? passed : 0;
+}
 
 export function useTransport(client: Client) {
   const latest = useRef(client);
@@ -39,21 +61,40 @@ export function useTransport(client: Client) {
       releaseGuideAudio(interrupt);
     };
   }, [interrupt, stop]);
-  function wake() {
-    if (session.current || document.hidden) return;
-    const run: Session = { id: 0, audio: null, time: performance.now() / 1000 };
-    session.current = run;
+  function claim(run: Session) {
     void claimGuideAudio(interrupt).then(audio => {
       if (run !== session.current) return;
       run.audio = audio;
       setSilent(!audio);
-      if (audio) run.time = audio.context.currentTime;
     });
+  }
+  /** 손을 뗄 때 부른다. 멈춰 있어도 소리를 미리 허용받아, 다음에 누르고 있는 동안 바로 들린다. */
+  function prime() {
+    if (document.hidden) return;
+    if (session.current) wake();
+    else void claimGuideAudio(interrupt).then(() => { if (!session.current) releaseGuideAudio(interrupt); });
+  }
+  /** 조작할 때마다 부른다. 휴대폰은 손을 뗄 때에야 소리를 허용하기도 하므로, 아직 소리가 없으면 다시 청한다. */
+  function wake() {
+    if (document.hidden) return;
+    if (session.current) {
+      if (session.current.audio?.context.state !== "running") claim(session.current);
+      return;
+    }
+    const run: Session = { id: 0, audio: null, time: performance.now() / 1000, clock: null, stalled: 0 };
+    session.current = run;
+    claim(run);
     function frame() {
       if (run !== session.current) return;
-      const now = run.audio?.context.currentTime ?? performance.now() / 1000;
-      const active = latest.current.frame(Math.max(0, now - run.time), run.audio);
-      run.time = now;
+      let active = false;
+      try {
+        active = latest.current.frame(elapsed(run), run.audio);
+      } catch (error) {
+        // 한 프레임이 실패해도 도구가 굳지 않게 멈춘 상태로 돌려놓는다. 다시 누르면 새로 시작한다.
+        console.error(error);
+        interrupt();
+        return;
+      }
       if (active) run.id = requestAnimationFrame(frame);
       else {
         stop();
@@ -62,5 +103,5 @@ export function useTransport(client: Client) {
     }
     run.id = requestAnimationFrame(frame);
   }
-  return { wake, silent };
+  return { wake, prime, silent };
 }

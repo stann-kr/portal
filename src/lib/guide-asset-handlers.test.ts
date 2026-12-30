@@ -10,6 +10,7 @@ import type { GuideAssetObjectStorage } from "@/lib/r2";
 import {
   handleGuideAssetGet,
   handleGuideAssetUpload,
+  handleGuideTrackGet,
   type GuideAssetDeps,
   type GuideAssetSession,
 } from "./guide-asset-handlers";
@@ -158,4 +159,16 @@ test("R2 저장 뒤 DB 기록이 실패하면 올린 객체를 지운다", async
   const response = await handleGuideAssetUpload(uploadRequest(PNG), deps);
   assert.equal(response.status, 502);
   assert.equal(objects.has(`guide/${ASSET_ID}`), false);
+});
+
+test("CDJ 연습 곡은 가이드가 열린 사람에게만, 정해 둔 곡만 보낸다", async (context) => {
+  const { sqlite, deps, state } = setup(context, null);
+  const track = { ...deps, getObject: async () => ({ body: new Response(PNG.slice()).body!, size: PNG.byteLength }) };
+  const status = async (slug: string) => (await handleGuideTrackGet(slug, track)).status;
+  assert.equal(await status("internal-frame"), 401);
+  state.session = { user: { id: "student-1", role: "student" } };
+  assert.equal(await status("internal-frame"), 404);
+  sqlite.prepare("INSERT INTO guide_access (student_id, mode, updated_at) VALUES ('student-1', 'ALL', 0)").run();
+  assert.equal(await status("internal-frame"), 200);
+  assert.equal(await status("../media/x"), 404);
 });

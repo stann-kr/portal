@@ -8,6 +8,9 @@ import { claimGuideAudio, releaseGuideAudio, type GuideAudio } from "../audio";
 import type { GuideToolProps } from "../types";
 import { MixerAudioEngine } from "./MixerAudioEngine";
 import { ChannelFader, EqKnob, LevelMeter } from "./MixerControls";
+import { cn } from "@/lib/utils";
+import hardware from "../hardware.module.css";
+import style from "./mixer.module.css";
 import {
   MIXER_BARS,
   MIXER_BPM,
@@ -50,6 +53,9 @@ function buildPolylinePoints(
     })
     .join(" ");
 }
+
+/** 미터에서 켜진 높이(0~1)만큼만 보이게 하는 값. */
+const lit = (level: number) => `inset(${(1 - Math.min(1, level)) * 100}% 0 0 0)`;
 
 export function MixerTool({ onMission, initial }: GuideToolProps) {
   const initialMode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
@@ -115,8 +121,8 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
     audioRef.current = null;
     setIsPlaying(false);
     setIsDemo(false);
-    if (meterARef.current) meterARef.current.style.transform = "scaleY(0.05)";
-    if (meterBRef.current) meterBRef.current.style.transform = "scaleY(0.05)";
+    if (meterARef.current) meterARef.current.style.clipPath = "inset(95% 0 0 0)";
+    if (meterBRef.current) meterBRef.current.style.clipPath = "inset(95% 0 0 0)";
   }, []);
 
   const stopRef = useRef(stopPlayback);
@@ -261,12 +267,12 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
         if (engineRef.current) {
           const levelA = Math.max(0.08, engineRef.current.readMeter("a"));
           const levelB = Math.max(0.08, engineRef.current.readMeter("b"));
-          if (meterARef.current) meterARef.current.style.transform = `scaleY(${levelA})`;
-          if (meterBRef.current) meterBRef.current.style.transform = `scaleY(${levelB})`;
+          if (meterARef.current) meterARef.current.style.clipPath = lit(levelA);
+          if (meterBRef.current) meterBRef.current.style.clipPath = lit(levelB);
         } else {
           const pulse = 0.25 + 0.65 * Math.pow(1 - (beatFloat % 1), 2);
-          if (meterARef.current) meterARef.current.style.transform = `scaleY(${pulse})`;
-          if (meterBRef.current) meterBRef.current.style.transform = `scaleY(${pulse * 0.9})`;
+          if (meterARef.current) meterARef.current.style.clipPath = lit(pulse);
+          if (meterBRef.current) meterBRef.current.style.clipPath = lit(pulse * 0.9);
         }
 
         const wholeBeat = Math.min(MIXER_TOTAL_BEATS - 1, Math.floor(beatFloat));
@@ -533,7 +539,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
       </div>
 
       {/* 믹서 2채널 (A / B) */}
-      <div className="relative grid grid-cols-2 gap-2 @min-[480px]:gap-3">
+      <div className={cn(style.mixer, hardware.hardware)}>
         {(
           [
             { id: "a" as const, title: "채널 A", sub: "나가는 곡", meterRef: meterARef },
@@ -542,49 +548,29 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
         ).map((channel) => {
           const chState = mixer[channel.id];
           return (
-            <div key={channel.id} className="flex min-w-0 flex-col gap-2.5 bg-background p-2.5 @min-[480px]:p-3">
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-ui font-semibold text-foreground">{channel.title}</span>
-                <span className="text-xs text-muted-foreground">{channel.sub}</span>
+            <div key={channel.id} className={style.channel}>
+              <div className={style.title}><b>{channel.title}</b><span>{channel.sub}</span></div>
+              <div className={style.eq}>
+                {([["HI", "hi"], ["MID", "mid"], ["LOW", "low"]] as const).map(([label, band]) => (
+                  <EqKnob
+                    key={band}
+                    label={label}
+                    channelLabel={channel.title}
+                    value={chState.eq[band]}
+                    warn={band === "low" && lowOverlapNow}
+                    onInteract={interruptDemo}
+                    onChange={(value) => updateEq(channel.id, band, value)}
+                  />
+                ))}
               </div>
-
-              <div className="flex items-start justify-around gap-1.5 @min-[480px]:gap-3">
-                {/* HI · MID · LOW 노브 */}
-                <div className="flex flex-col gap-2">
-                  <EqKnob
-                    label="HI"
-                    channelLabel={channel.title}
-                    value={chState.eq.hi}
-                    onInteract={interruptDemo}
-                    onChange={(value) => updateEq(channel.id, "hi", value)}
-                  />
-                  <EqKnob
-                    label="MID"
-                    channelLabel={channel.title}
-                    value={chState.eq.mid}
-                    onInteract={interruptDemo}
-                    onChange={(value) => updateEq(channel.id, "mid", value)}
-                  />
-                  <EqKnob
-                    label="LOW"
-                    channelLabel={channel.title}
-                    value={chState.eq.low}
-                    warn={lowOverlapNow}
-                    onInteract={interruptDemo}
-                    onChange={(value) => updateEq(channel.id, "low", value)}
-                  />
-                </div>
-
-                {/* 채널 페이더 + pre-fader 미터 */}
-                <div className="flex items-end gap-1.5 self-center @min-[480px]:gap-2.5">
-                  <ChannelFader
-                    channelLabel={channel.title}
-                    value={chState.fader}
-                    onInteract={interruptDemo}
-                    onChange={(value) => updateFader(channel.id, value)}
-                  />
-                  <LevelMeter ref={channel.meterRef} label={`${channel.title} 프리 페이더 미터`} />
-                </div>
+              <div className={style.level}>
+                <ChannelFader
+                  channelLabel={channel.title}
+                  value={chState.fader}
+                  onInteract={interruptDemo}
+                  onChange={(value) => updateFader(channel.id, value)}
+                />
+                <LevelMeter ref={channel.meterRef} label={`${channel.title} 프리 페이더 미터`} />
               </div>
             </div>
           );

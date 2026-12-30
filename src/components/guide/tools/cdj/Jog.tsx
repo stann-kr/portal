@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, type Ref } from "react";
+import { useId, useRef, type Ref } from "react";
+import hardware from "../hardware.module.css";
 import style from "./controls.module.css";
 
 export function Jog({ label, indicator, turn, touch, lift, hint, mode }: {
@@ -47,30 +48,61 @@ export function Jog({ label, indicator, turn, touch, lift, hint, mode }: {
       }}
       onKeyUp={e => { if (e.key === "Enter" || e.key === " ") lift?.(); }}
       onBlur={() => { if (!drag.current) lift?.(); }}>
-      <svg viewBox="0 0 240 240" aria-hidden="true">
-        <circle cx="120" cy="120" r="119" fill="var(--color-foreground)" />
-        <circle cx="120" cy="120" r="114" fill="none" stroke="var(--color-background)" strokeOpacity=".5" />
-        {Array.from({ length: 32 }, (_, i) => <circle key={i} cx="120" cy="22" r="7.2"
-          transform={`rotate(${i * 11.25} 120 120)`} fill="var(--color-background)" opacity=".28" />)}
-        <circle cx="120" cy="120" r="81" fill="var(--color-row)" />
-        <circle cx="120" cy="120" r="76" stroke="var(--color-faint)" fill="none" />
-        <circle cx="120" cy="120" r="54" fill="var(--color-foreground)" />
-        <circle cx="120" cy="120" r="48" stroke="var(--color-background)" strokeDasharray="1 4.027" fill="none" />
-        <g ref={indicator}><path d="M117 41h6v25h-6z" fill="var(--color-highlight)" /></g>
-        <g fill="var(--color-background)" textAnchor="middle" fontWeight="600">
-          <text x="120" y="118" fontSize="16">{mode}</text>
-          <text x="120" y="136" fontSize="11">−　 /　 +</text>
-        </g>
-      </svg>
+      <Platter indicator={indicator} mode={mode} />
     </button>
   );
 }
 
+const dimples = Array.from({ length: 36 }, (_, i) => i * 10);
+const grooves = Array.from({ length: 9 }, (_, i) => 52 + i * 5.2);
+
+/** 플래터: 도는 부분(바깥 홈·가운데 바늘)만 돌고, 빛은 제자리에 있다. */
+function Platter({ indicator, mode }: { indicator: Ref<SVGGElement>; mode: string }) {
+  const id = "jog" + useId().replace(/\W/g, "");
+  const url = (name: string) => `url(#${id}${name})`;
+  return (
+    <svg viewBox="0 0 240 240" aria-hidden="true" className={hardware.hardware}>
+      <defs>
+        <linearGradient id={id + "rim"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--hw-rim)" /><stop offset=".45" stopColor="var(--hw-body)" /><stop offset="1" stopColor="var(--hw-dark)" />
+        </linearGradient>
+        <linearGradient id={id + "dip"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--hw-edge)" /><stop offset="1" stopColor="var(--hw-rim)" />
+        </linearGradient>
+        <radialGradient id={id + "top"}>
+          <stop offset=".45" stopColor="var(--hw-face)" /><stop offset=".94" stopColor="var(--hw-body)" /><stop offset="1" stopColor="var(--hw-rim)" />
+        </radialGradient>
+        <linearGradient id={id + "sheen"} x1="0" y1="0" x2="1" y2="1">
+          <stop offset=".18" stopColor="var(--hw-light)" stopOpacity="0" /><stop offset=".34" stopColor="var(--hw-light)" stopOpacity=".13" /><stop offset=".48" stopColor="var(--hw-light)" stopOpacity="0" />
+          <stop offset=".62" stopColor="var(--hw-light)" stopOpacity="0" /><stop offset=".76" stopColor="var(--hw-light)" stopOpacity=".08" /><stop offset=".9" stopColor="var(--hw-light)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <circle cx="120" cy="120" r="120" fill="var(--hw-edge)" />
+      <circle cx="120" cy="120" r="117" fill={url("rim")} />
+      <g ref={indicator}>
+        {dimples.map((angle) => <g key={angle} transform={`rotate(${angle} 120 120)`}>
+          <circle cx="120" cy="14.5" r="6.4" fill="var(--hw-edge)" /><circle cx="120" cy="14.5" r="5.5" fill={url("dip")} />
+        </g>)}
+        <circle cx="120" cy="120" r="96.5" fill="var(--hw-edge)" />
+        <circle cx="120" cy="120" r="94.5" fill={url("top")} />
+        {grooves.map((r) => <circle key={r} cx="120" cy="120" r={r} fill="none" stroke="var(--hw-edge)" strokeOpacity=".22" strokeWidth=".7" />)}
+        <circle cx="120" cy="120" r="44" fill="var(--hw-void)" />
+        <circle cx="120" cy="120" r="36" fill="none" stroke="var(--hw-face)" strokeWidth="6" />
+        <path d="M117.7 80.5h4.600v13h-4.600z" fill="var(--hw-light)" />
+      </g>
+      <circle cx="120" cy="120" r="94.5" fill={url("sheen")} pointerEvents="none" />
+      <circle cx="120" cy="120" r="44" fill="none" stroke="var(--hw-line)" strokeWidth=".8" />
+      <circle cx="120" cy="120" r="30" fill="var(--hw-void)" />
+      <text x="120" y="124" textAnchor="middle" fontSize={mode.length > 2 ? 12.5 : 22} fontWeight="600" fill="var(--hw-ink)">{mode}</text>
+    </svg>
+  );
+}
+
 export function Tempo({ value, change, hint }: { value: number; change: (v: number) => void; hint?: () => void }) {
-  return <label className={style.fader} onPointerEnter={hint} onFocus={hint}>
-    TEMPO<span>−6</span>
+  return <label className={style.fader} onPointerEnter={hint} onFocus={hint} onDoubleClick={() => change(0)}>
+    TEMPO<span>−</span>
     <input type="range" aria-label="TEMPO" aria-valuetext={value.toFixed(2) + "%"} min="-6" max="6" step="0.02"
       value={value} onChange={e => change(e.target.valueAsNumber)} />
-    <span>+6</span>
+    <span>+</span>
   </label>;
 }

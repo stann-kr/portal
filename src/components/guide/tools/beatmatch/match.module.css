@@ -1,7 +1,7 @@
 .panel { width: 100%;
   container-type: inline-size;
   padding: 12px;
-  max-width: 560px;
+  max-width: 760px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
@@ -14,9 +14,24 @@
 .meter { background: var(--color-background); padding: 8px; font-size: 13px; }
 .meter b { width: 64px; }
 .meter svg { flex: 1; min-width: 0; height: 44px; }
-.controls { display: grid; grid-template-columns: minmax(0, 280px) 68px; justify-content: center; gap: 16px; margin-top: 12px; }
+/* 덱 B의 조그와 템포. 장비 부품이라 라이트·다크가 같다. */
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) 84px;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  background: linear-gradient(#2a2b2e, #1d1e20 30%, #191a1c);
+  box-shadow: inset 0 0 0 1px #46484d, inset 0 2px 0 #55575d;
+  color: #d9dadd;
+}
 .controls > div { display: flex; flex-direction: column; text-align: center; gap: 4px; }
 .controls label { flex: 1; }
+@container (max-width: 420px) {
+  .controls { grid-template-columns: minmax(0, 1fr) 60px; gap: 10px; padding: 10px; }
+}
 @container (max-width: 330px) {
   .actions > button { padding-inline: 8px; }
   .actions [role="radio"] { padding-inline: 8px; }
