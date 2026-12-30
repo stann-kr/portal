@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 import Link from "@/components/ui/app-link";
 import { formatKst } from "@/lib/kst-format";
 import { buildNoteCreateHref } from "@/lib/note-create-route";
 import {
+  SURVEY_ANSWERED_EVENT,
+  type HomeSurvey,
   getStudentRecentNotes,
   getStudentTodayAgenda,
   getStudentTodaySummary,
@@ -68,6 +70,7 @@ export function TodaySection({
   openedNoticeId = null,
   mentions = [],
   arrivals = [],
+  surveys = [],
   limited = false,
 }: {
   announcements: Post[];
@@ -87,6 +90,7 @@ export function TodaySection({
   mentions?: MentionInboxItem[];
   /** 최근 도착한 과제·디깅 피드백과 질문 답변(실제 도착 시각). "오늘 할 것"에 낼 과제와 섞는다. */
   arrivals?: StudentHomeArrival[] | null;
+  surveys?: HomeSurvey[] | null;
 }) {
   const router = useProgressRouter();
   const todayKey = toKstDayKey(referenceTime);
@@ -97,7 +101,20 @@ export function TodaySection({
   // 연 것·"확인"한 도착 항목은 바로 걷는다(서버에도 남겨 다음 방문에도 빠진다). 개수·빈 줄도 함께 맞춘다.
   const [seenArrivals, setSeenArrivals] = useState<ReadonlySet<string>>(() => new Set());
   const visibleArrivals = (arrivals ?? []).filter((arrival) => !seenArrivals.has(homeArrivalKey(arrival)));
-  const todoEntries = getStudentTodoEntries(summary, visibleArrivals, referenceTime);
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const remove = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        setAnswered((current) => new Set(current).add(event.detail));
+      }
+    };
+    window.addEventListener(SURVEY_ANSWERED_EVENT, remove);
+    return () => window.removeEventListener(SURVEY_ANSWERED_EVENT, remove);
+  }, []);
+  const visibleSurveys = (surveys ?? []).filter(({ id }) => !answered.has(id));
+  const todoEntries = getStudentTodoEntries(summary, visibleArrivals, referenceTime, undefined, visibleSurveys);
+  const unavailable = arrivals === null && surveys === null ? "피드백·답변과 설문을"
+    : arrivals === null ? "새로 도착한 피드백과 답변을" : surveys === null ? "설문을" : null;
   const recentAnnouncements = [...announcements]
     .sort((a, b) => {
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
@@ -196,18 +213,18 @@ export function TodaySection({
         todo: (
           <>
             {/* 마지막 줄을 "확인"으로 걷어도 되돌리기 안내가 남도록 빈 문구도 TodoList가 그린다. */}
-            {arrivals === null ? (
+            {unavailable ? (
               <LedgerEmptyRow actions={
                 <button type="button" className={LEDGER_INLINE_LINK_CLASS} onClick={() => router.refresh()}>다시 불러오기</button>
               }>
-                <span role="alert">새로 도착한 피드백과 답변을 불러오지 못했습니다.</span>
+                <span role="alert">{unavailable} 불러오지 못했습니다.</span>
               </LedgerEmptyRow>
             ) : null}
             <TodoList
               entries={todoEntries}
               referenceTime={referenceTime}
               returnTo={TODAY_PATH}
-              empty={arrivals !== null && <LedgerEmptyRow>지금 낼 과제나 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>}
+              empty={!unavailable && <LedgerEmptyRow>지금 낼 과제나 답할 설문, 새로 도착한 피드백·답변이 없습니다.</LedgerEmptyRow>}
               onArrivalSeen={(arrival) => setSeenArrivals((current) => new Set(current).add(homeArrivalKey(arrival)))}
               onArrivalRestored={(arrival) => setSeenArrivals((current) => {
                 const next = new Set(current);

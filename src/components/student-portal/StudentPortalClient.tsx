@@ -32,6 +32,7 @@ import { CalendarSection } from "./CalendarSection";
 import { TodaySection } from "./TodaySection";
 import type { StudentPushNotice } from "@/lib/actions/pushNotices";
 import type { MentionInboxItem } from "@/lib/mention-records";
+import type { HomeSurvey } from "@/lib/student-today";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import type { ExternalCalendarConnectionSummary } from "@/lib/external-calendar";
 import { resolvePortalLocation, type PortalLocation, type PortalSection, type StudentDeepLink } from "@/lib/portal-location";
@@ -81,6 +82,7 @@ export interface StudentPortalClientProps {
   mentions?: MentionInboxItem[];
   /** 최근 도착한 피드백(과제·디깅)·답변. 홈 "오늘 할 것"에 섞는다. */
   homeArrivals?: StudentHomeArrival[] | null;
+  homeSurveys?: HomeSurvey[] | null;
   referenceTime: Date;
 }
 
@@ -130,6 +132,7 @@ export function StudentPortalClient({
   openedNoticeId = null,
   mentions = [],
   homeArrivals = [],
+  homeSurveys = [],
   referenceTime,
 }: StudentPortalClientProps) {
   const tab = useTabLocation();
@@ -348,6 +351,7 @@ export function StudentPortalClient({
               openedNoticeId={openedNoticeId}
               mentions={mentions}
               arrivals={homeArrivals}
+              surveys={homeSurveys}
             />
           </KeptSection>
 

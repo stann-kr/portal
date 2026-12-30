@@ -13,6 +13,7 @@ import { after, before, mock, test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import React, { act } from "react";
 import type { CreateMenuTargets } from "@/lib/admin-create-targets";
+import { SURVEY_ANSWERED_EVENT } from "@/lib/student-today";
 import type { StudentHomeArrival } from "@/lib/student-home-arrivals";
 import type { UnifiedItem } from "@/lib/utils/unifiedItemUtils";
 
@@ -397,6 +398,16 @@ test("학생 홈: 오늘 할 것이 먼저이고 늦은·곧 마감 과제 → �
     assert.ok(!links.some((text) => text.trim() === removed), `${removed} 링크는 없다(사이드바·+ 만들기와 중복)`);
   }
   assert.equal(container.querySelector('nav[aria-label="빠른 기록"]'), null);
+  const surveyOnly = await render(context, <TodaySection announcements={[]} unifiedItems={[]} displayName="민지"
+    referenceTime={referenceTime} pushOwnerId="student-1"
+    surveys={[{ id: "s1", title: "수업 설문", closesAt: new Date("2026-12-18T03:00:00Z") }]} />);
+  const surveyLink = surveyOnly.querySelector('[data-todo-kind="survey"]');
+  assert.equal(surveyLink?.getAttribute("href"), "/community/surveys/s1");
+  assert.match(surveyLink?.textContent ?? "", /수업 설문.*12:00.*마감/u);
+  assert.match(surveyOnly.textContent ?? "", /할 것 1개/u);
+  await act(async () => { window.dispatchEvent(new CustomEvent(SURVEY_ANSWERED_EVENT, { detail: "s1" })); });
+  assert.doesNotMatch(surveyOnly.textContent ?? "", /수업 설문|할 것 1개/u);
+  assert.match(surveyOnly.textContent ?? "", /지금 낼 과제나 답할 설문/u);
   const failed = await render(context, <TodaySection announcements={[]} unifiedItems={[]} displayName="민지"
     referenceTime={referenceTime} pushOwnerId="student-1" arrivals={null} />);
   assert.match(failed.textContent ?? "", /피드백과 답변을 불러오지 못했습니다/u);

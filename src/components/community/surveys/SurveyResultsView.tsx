@@ -15,6 +15,10 @@ import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmPanel, useConfirmAction } from "@/components/ui/confirm-action";
+import { MobileMoreMenu, type MobileMoreMenuItem } from "@/components/ui/mobile-more-menu";
+import { absolutePortalUrl, shareOrCopyLink } from "@/components/ui/CopyLinkButton";
+import { copySurvey, remindUnansweredStudents } from "@/lib/actions/surveyOutreach";
+import { createCreationOperationId } from "@/lib/creation-operation";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorText } from "@/components/ui/error-text";
 import { deleteSurvey, setSurveyResponseAck, setSurveyStatus, type PublicSurveyResults, type SurveyResults } from "@/lib/actions/surveys";
@@ -26,7 +30,7 @@ import { ReadersPanel, ReadersToggle } from "@/components/community/PostReaders"
 import { SurveyEntryAnswers } from "./SurveyEntryAnswers";
 import { SurveyFrame } from "./SurveyFrame";
 
-type Pending = "open" | "close" | "delete";
+type Pending = "open" | "close" | "delete" | "copy" | "remind";
 
 const percent = (count: number, total: number) => (total ? Math.round((count / total) * 100) : 0);
 
@@ -34,7 +38,9 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   const router = useProgressRouter();
   const refresh = useTabRefresh();
   const push = useNotifyStudents();
-  const confirm = useConfirmAction<"open" | "delete">();
+  const confirm = useConfirmAction<"open" | "delete" | "remind">();
+  const [copyId, setCopyId] = useState(createCreationOperationId);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -42,11 +48,33 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   const accepting = isSurveyAccepting(results.status, results.closesAt, now);
   const statusLabel = surveyStatusLabel(results.status, results.closesAt, now);
 
+  const names = results.readSummary?.names;
+  const unanswered = accepting && !results.repeatable && names
+    ? names.unread.length + names.readers.filter((reader) => !reader.answered).length : 0;
+
   const run = (kind: Pending) => {
+    if (pending) return;
+    setNotice(null);
     setError(null);
     setPending(kind);
     startTransition(async () => {
       try {
+        if (kind === "copy") {
+          const result = await copySurvey(results.id, copyId);
+          if (!result.success) setError(result.error);
+          else {
+            setCopyId(createCreationOperationId());
+            router.push(`${COMMUNITY_SURVEYS_HREF}/${result.surveyId}/edit`);
+          }
+          return;
+        }
+        if (kind === "remind") {
+          const result = await remindUnansweredStudents(results.id);
+          if (!result.success) setError(result.error);
+          else setNotice(`답하지 않은 ${result.sentTo}명 중 알림을 켠 학생에게만 알림을 보냈습니다.`);
+          refresh();
+          return;
+        }
         if (kind === "delete") {
           const result = await deleteSurvey({ surveyId: results.id, version: results.version });
           if (!result.success) setError(result.error);
@@ -68,6 +96,27 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   };
 
   const busy = pending !== null;
+  const items: MobileMoreMenuItem[] = [];
+  if (results.status !== "DRAFT") {
+    items.push({
+      key: "link", label: "링크 복사",
+      onSelect: async () => {
+        setError(null);
+        setNotice(null);
+        const url = absolutePortalUrl(window.location.origin, `${COMMUNITY_SURVEYS_HREF}/${encodeURIComponent(results.id)}`);
+        const result = await shareOrCopyLink(url, {
+          navigator, title: results.title, preferShare: window.matchMedia?.("(pointer: coarse)").matches ?? false,
+        });
+        if (result === "copied") setNotice("링크를 복사했습니다.");
+        if (result === "failed") setError("링크를 복사하지 못했습니다. 다시 시도해 주세요.");
+      },
+    });
+  }
+  items.push({ key: "copy", label: "복사해서 새로 만들기", onSelect: () => run("copy") });
+  if (unanswered > 0) {
+    items.push({ key: "remind", label: "안 답한 학생에게 알림", onSelect: (trigger) => confirm.request(trigger, "remind") });
+  }
+  items.push({ key: "delete", label: "지우기", destructive: true, onSelect: (trigger) => confirm.request(trigger, "delete") });
   const actions = (
     <>
       {accepting ? (
@@ -85,9 +134,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       >
         고치기
       </Link>
-      <Button type="button" variant="ghost" className="text-secondary-foreground hover:bg-destructive-muted hover:text-destructive" disabled={busy} onClick={(event) => confirm.request(event.currentTarget, "delete")} aria-expanded={confirm.value === "delete"}>
-        지우기
-      </Button>
+      <MobileMoreMenu label="더 보기" items={items} disabled={busy} />
     </>
   );
 
@@ -108,6 +155,18 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             onConfirm={() => run("open")}
           />
         ) : null}
+        {confirm.value === "remind" && unanswered > 0 ? (
+          <ConfirmPanel
+            confirm={confirm}
+            tone="neutral"
+            message={`답하지 않은 ${unanswered}명에게 알림을 보냅니다.`}
+            detail="알림을 켠 학생에게만 갑니다."
+            confirmLabel="알림 보내기"
+            pendingLabel="보내는 중"
+            pending={pending === "remind"}
+            onConfirm={() => run("remind")}
+          />
+        ) : null}
         {confirm.isOpen && confirm.value === "delete" ? (
           <ConfirmPanel
             confirm={confirm}
@@ -118,6 +177,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             onConfirm={() => run("delete")}
           />
         ) : null}
+        {notice ? <p role="status" className="text-ui text-secondary-foreground">{notice}</p> : null}
         {error ? <ErrorText role="alert">{error}</ErrorText> : null}
       </div>
 

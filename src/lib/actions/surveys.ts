@@ -811,9 +811,6 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
     }),
   )).filter((q) => (q.kind === "SINGLE" || q.kind === "MULTI") && !parsed.value.has(q.id)
     && !Object.hasOwn(input.answers ?? {}, q.id)).map((q) => q.id) : [];
-  const [profile] = survey.repeatable
-    ? await db.select({ displayName: profiles.displayName, nickname: profiles.nickname }).from(profiles).where(eq(profiles.id, studentId))
-    : [];
   const updatedAt = Math.max(seconds(now), ...activeSurveyQuestions(questions).map((q) => seconds(q.addedAt?.getTime() ?? 0)));
   const responseId = createSecureUuid();
   const responseOf = "(SELECT id FROM survey_responses WHERE survey_id = ? AND student_id = ? AND entry_key = ?)";
@@ -892,14 +889,20 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
     return { success: false, error: "응답을 저장하지 못했습니다. 다시 시도해 주세요." };
   }
   revalidateSurveys(survey.id);
-  if (survey.repeatable) {
+  revalidatePath("/dashboard/student");
+  // 한 번 설문은 충돌 시 기존 id를 유지한다. 동시에 첫 답을 내도 실제로 추가한 요청만 알린다.
+  const [profile] = await db.select({ displayName: profiles.displayName, nickname: profiles.nickname })
+    .from(surveyResponses)
+    .innerJoin(profiles, eq(profiles.id, surveyResponses.studentId))
+    .where(eq(surveyResponses.id, responseId));
+  if (profile) {
     await notifyPush({ kind: "role", role: "admin" }, {
       category: "community_post",
       title: survey.title,
-      body: `${profile ? surveyName(profile) : "학생"}님이 답을 보냈습니다`,
+      body: `${surveyName(profile)}님이 답을 보냈습니다`,
       url: `/community/surveys/${encodeURIComponent(survey.id)}`,
       tag: `survey:${survey.id}:${createSecureUuid()}`,
     });
   }
-  return { success: true, updated: Boolean(before) };
+  return { success: true, updated: !profile };
 }

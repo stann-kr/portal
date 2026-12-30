@@ -24,6 +24,7 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useFormDraft } from "@/lib/hooks/useFormDraft";
 import { formatKstMonthDayTime } from "@/lib/kst-format";
 import { SCALE_VALUES, SURVEY_LIMITS, joinSurveyAnswer, splitSurveyAnswer, surveyOptionOrder, visibleSurveyQuestions, widenSurveyChoice, type SurveyAnswerValue, type SurveyQuestion } from "@/lib/survey";
+import { SURVEY_ANSWERED_EVENT } from "@/lib/student-today";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 import { SurveyBreakdown } from "./SurveyResultsView";
@@ -258,6 +259,7 @@ function StudentResponse({ actorId, survey }: ResponseProps) {
           refresh();
           return;
         }
+        window.dispatchEvent(new CustomEvent(SURVEY_ANSWERED_EVENT, { detail: survey.id }));
         setSentCount((count) => count + 1);
         clear({ reason: "submitted", submittedData: { answers } });
         initialSignature.current = JSON.stringify(answers);

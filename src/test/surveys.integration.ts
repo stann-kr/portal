@@ -108,7 +108,7 @@ test("설문 권한: 학생은 만들기·결과·남의 응답을 못 하고, �
   for (const [index, status] of ["OPEN", "CLOSED", "OPEN"].entries()) {
     assert.ok((await actions.setSurveyStatus({ surveyId: quiet.surveyId, version: index + 1, status, pushMode: index === 0 ? "silent" : "send" })).success);
   }
-  assert.equal(sent.length, 1, "처음 열 때 끈 푸시를 다시 열 때 보내지 않는다");
+  assert.equal(sent.length, 2, "첫 답 알림 외에 처음 열 때 끈 푸시를 다시 열 때 보내지 않는다");
   const edit = await actions.getSurveyForEdit(surveyId);
   assert.equal((await actions.setSurveyStatus({ surveyId, version: edit!.version, status: "CLOSED" })).success, true);
 
@@ -564,7 +564,7 @@ test("한 번 설문은 답을 고치고 여러 번으로 전환한 뒤에는 �
   sent = [];
   assert.ok((await send("처음")).success);
   assert.deepEqual(await send("수정"), { success: true, updated: true });
-  assert.equal(sent.length, 0);
+  assert.equal(sent.length, 1, "첫 답만 알린다");
   assert.equal(await actions.getPublicSurveyResults(surveyId), null);
   assert.equal((await changeRepeatable(surveyId, false, true)).success, false);
   assert.ok((await changeRepeatable(surveyId, true)).success);
@@ -767,7 +767,8 @@ test("지운 질문의 기제출 답은 남고 옛 화면의 답만 버린다. �
   assert.ok((await actions.updateSurvey({ surveyId, version: edit.version, closesAt: "", survey: {
     ...edit, removedQuestionIds: [multi!.id, text!.id], questions: [single, scale, { kind: "TEXT", prompt: "추가", required: true }],
   } })).success);
-  assert.equal(sent.length, 1);
+  // 처음 연 알림과 첫 답 알림뿐이고, 질문을 고쳐도 알리지 않는다.
+  assert.equal(sent.length, 2);
   assert.equal((await db.select().from(surveyQuestions)).length, 4);
   as("student-2");
   assert.ok(!(await actions.listSurveys()).surveys[0]?.hasNewQuestions);
@@ -851,4 +852,87 @@ test("휴지통 설문은 목록·새 소식·직접 조회·제출에서 빠지
   const result = (await actions.getSurveyResults(surveyId))!;
   assert.deepEqual([result.status, result.responseCount, result.people[0]?.answers[questions[2]!.id]], ["CLOSED", 1, 5]);
   assert.ok(!(await actions.changeTrashedSurvey(surveyId, trash!.version, "purge")).success);
+});
+
+test("한 번 설문은 첫 답만 알리고 미응답자만 다시 알리며 익명 답이 있으면 거부한다", async (context) => {
+  const { remindUnansweredStudents } = await import("@/lib/actions/surveyOutreach");
+  const { db, surveyId, questions } = await setup(context, [QUESTIONS[3]]);
+  await db.insert(profiles).values([
+    { id: "ended", email: "ended@example.com", accountStatus: "ARCHIVED", role: "student" },
+    { id: "invite", email: "invite@example.com", passwordHash: "invite:pending", role: "student" },
+  ]);
+  as("student-1");
+  sent = [];
+  await assert.rejects(remindUnansweredStudents(surveyId), /Admin only/u);
+  const send = (text: string) => actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [questions[0]!.id]: text } });
+  const pair = await Promise.all([send("처음"), send("처음")]);
+  assert.ok(pair.every((result) => result.success));
+  assert.deepEqual(await send("수정"), { success: true, updated: true });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0]?.audience, { kind: "role", role: "admin" });
+  const { category, title, body, url } = sent[0]!.message;
+  assert.deepEqual([category, title, body, url], ["community_post", "12월 레슨 설문", "김학생님이 답을 보냈습니다", `/community/surveys/${surveyId}`]);
+  as("admin-1", "admin");
+  assert.deepEqual(await remindUnansweredStudents(surveyId), { success: true, sentTo: 1 });
+  assert.deepEqual(sent[1]?.audience, { kind: "profiles", profileIds: ["student-2"] });
+  assert.equal(sent[1]?.message.category, "announcement");
+  assert.equal(sent[1]?.message.tag, `survey:${surveyId}:reminder`);
+  await markLegacyResponses();
+  assert.equal((await remindUnansweredStudents(surveyId)).success, false);
+  assert.equal(sent.length, 2);
+});
+
+test("홈에는 답할 수 있는 한 번 설문만 남고 학생 시선이나 제출 뒤에는 보이지 않는다", async (context) => {
+  const { getMyHomeSurveys } = await import("@/lib/actions/surveyOutreach");
+  const { db, surveyId, questions } = await setup(context, [QUESTIONS[3]]);
+  const set = (values: Partial<typeof surveys.$inferInsert>) => db.update(surveys).set(values).where(eq(surveys.id, surveyId));
+  as("student-1");
+  await actions.recordSurveyView(surveyId);
+  assert.deepEqual(await getMyHomeSurveys(), [{ id: surveyId, title: "12월 레슨 설문", closesAt: null }]);
+  activeSession.studentView = true;
+  assert.deepEqual(await getMyHomeSurveys(), []);
+  as("student-1");
+  for (const values of [
+    { repeatable: true }, { repeatable: false, status: "CLOSED" },
+    { status: "OPEN", closesAt: new Date(Date.now() - 1000) },
+    { closesAt: null, openedAt: new Date(Date.now() - 91 * 86400_000) },
+  ] as const) {
+    await set(values);
+    assert.deepEqual(await getMyHomeSurveys(), []);
+  }
+  await set({ closesAt: new Date(Date.now() + 86400_000) });
+  assert.equal((await getMyHomeSurveys())[0]?.id, surveyId);
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers: { [questions[0]!.id]: "완료" } })).success);
+  assert.deepEqual(await getMyHomeSurveys(), []);
+  as("student-2");
+  assert.equal((await getMyHomeSurveys())[0]?.id, surveyId);
+});
+
+test("복사한 초안은 질문·조건·공개 범위·응답 횟수만 이어받고 재전송해도 하나다", async (context) => {
+  const { copySurvey } = await import("@/lib/actions/surveyOutreach");
+  const { db, surveyId, questions } = await setup(context, CONDITIONAL, true);
+  const title = "🎵".repeat(120);
+  await db.update(surveys).set({ title, publicResults: true, closesAt: new Date(Date.now() + 86400_000) }).where(eq(surveys.id, surveyId));
+  await db.update(surveyQuestions).set({ help: "예시" }).where(eq(surveyQuestions.id, questions[0]!.id));
+  as("student-1");
+  assert.ok((await actions.submitSurveyResponse({
+    surveyId, publicResults: true, entryKey: crypto.randomUUID(), answers: { [questions[0]!.id]: 1 },
+  })).success);
+  as("admin-1", "admin");
+  const original = await actions.getSurveyForEdit(surveyId);
+  assert.ok(original);
+  const operationId = crypto.randomUUID();
+  const copy = await copySurvey(surveyId, operationId);
+  assert.ok(copy.success);
+  assert.deepEqual(await copySurvey(surveyId, operationId), copy);
+  const draft = await actions.getSurveyForEdit(copy.surveyId);
+  assert.ok(draft);
+  assert.equal(draft.title, "🎵".repeat(116) + " 복사본");
+  assert.deepEqual([draft.status, draft.publicResults, draft.repeatable, draft.closesAt, draft.responseCount], ["DRAFT", true, true, null, 0]);
+  // 받은 답의 수는 원본에만 있다.
+  const content = (questions: typeof draft.questions) => questions.map((question) => ({ ...question, id: "", answerCount: 0, optionCounts: [], otherCount: 0 }));
+  assert.deepEqual(content(draft.questions), content(original.questions));
+  assert.ok(draft.questions.every((question) => !question.answerCount));
+  assert.notEqual(draft.questions[0]?.id, original.questions[0]?.id);
+  assert.deepEqual(await db.select().from(surveyViews).where(eq(surveyViews.surveyId, draft.id)), []);
 });

@@ -555,7 +555,7 @@ function QuestionCard({ index, questions, savedQuestions, error, original, onFol
             onClick={(event) => original?.answerCount ? confirm.request(event.currentTarget, { target: "question", count: original.answerCount }) : onRemove()} />
         </RowActions>
       </div>
-      {locked ? <p className="text-ui text-secondary-foreground">
+      {locked && !(widenable && question.kind === "MULTI") ? <p className="text-ui text-secondary-foreground">
         {widenable ? "여러 개 고르기로만 바꿀 수 있습니다. " : ""}다른 종류는 새 질문으로 추가해 주세요.
       </p> : null}
       {dependent.length ? <p className="text-ui text-secondary-foreground">기준 질문이나 선택지를 지우려면 조건이 있는 질문을 먼저 지워 주세요.</p> : null}
