@@ -143,3 +143,62 @@
     & .legend { display: none; }
   }
 }
+
+.root[data-bands="4"] {
+  & .slot, & .leds { height: 288px; }
+  &[data-mode="eq-swap"] .turn { width: 52px; height: 52px; }
+  &[data-mode="eq-swap"] [data-band="lowMid"] .turn { width: 64px; height: 64px; }
+  &[data-mode="eq-swap"] [data-band="low"] .turn { width: 80px; height: 80px; }
+}
+
+:global([data-stage="open"]) .root[data-bands="4"] {
+  & .slot, & .leds { height: auto; }
+  & .mixer { flex-basis: 258px; }
+  & .eq { grid-template-rows: repeat(4, 1fr); }
+  & .turn { width: 48px; height: 48px; }
+  &[data-mode="eq-swap"] .eq { grid-template-rows: 1fr 1fr 1.15fr 1.3fr; }
+  &[data-mode="eq-swap"] .turn { width: 44px; height: 44px; }
+  &[data-mode="eq-swap"] [data-band="lowMid"] .turn { width: 54px; height: 54px; }
+  &[data-mode="eq-swap"] [data-band="low"] .turn { width: 66px; height: 66px; }
+}
+
+@container stage (height < 620px) {
+  :global([data-stage="open"]) .root[data-bands="4"] {
+    & .knob {
+      display: grid;
+      grid-template-columns: 52px 46px;
+      width: 98px;
+      justify-items: center;
+      align-content: center;
+    }
+    & .turn { grid-column: 1; grid-row: 1 / span 2; }
+    & .knob .name { grid-column: 2; grid-row: 1; align-self: end; white-space: nowrap; }
+    & .knob .value { grid-row: 2; grid-column: 2; margin: 0; align-self: start; white-space: nowrap; }
+    & .slot { width: 48px; }
+    & .level { gap: 0; }
+    & .channel { padding-inline: 0; }
+    &[data-mode="eq-swap"] [data-band="lowMid"] .turn { width: 50px; height: 50px; }
+    &[data-mode="eq-swap"] [data-band="low"] .turn { width: 58px; height: 58px; }
+    & .legend { column-gap: 8px; }
+    & .mixer { flex-basis: 225px; }
+    &[data-run="result"] {
+      & .count { display: none; }
+      & .result { padding-block: 4px; gap: 2px; }
+    }
+  }
+}
+
+/* 넓은 화면은 노브 옆의 여백에 이름과 값을 붙여 파형부터 페이더까지 함께 보인다. */
+@container (min-width: 560px) {
+  :global([data-stage="inline"]) .root {
+    & .timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .timeline > :not(.track) { grid-column: 1 / -1; }
+    & .track { justify-content: start; }
+    & .eq { gap: 2px; }
+    & .knob { display: grid; grid-template-columns: 80px 64px; justify-items: center; align-content: center; gap: 0; }
+    & .turn { grid-column: 1; grid-row: 1 / span 2; }
+    & .knob .name { grid-column: 2; grid-row: 1; align-self: end; }
+    & .knob .value { grid-column: 2; grid-row: 2; margin-top: 0; align-self: start; }
+    & .slot, & .leds { height: 206px; }
+  }
+}

@@ -3,10 +3,10 @@
 import { forwardRef, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import style from "./mixer.module.css";
-import { EQ_TWELVE, clampUnit, formatEqLabel } from "./logic";
+import { EQ_TWELVE, clampUnit, formatEqLabel, type Band } from "./eq";
 
 type EqKnobProps = {
-  label: string;
+  band: Band;
   channelLabel: string;
   value: number;
   warn?: boolean;
@@ -15,7 +15,7 @@ type EqKnobProps = {
 };
 
 export function EqKnob({
-  label,
+  band,
   channelLabel,
   value,
   warn = false,
@@ -24,7 +24,8 @@ export function EqKnob({
 }: EqKnobProps) {
   const dragRef = useRef<{ pointerId: number; startY: number; startValue: number } | null>(null);
   const angle = -135 + clampUnit(value) * 270;
-  const valueText = formatEqLabel(value);
+  const { label } = band;
+  const valueText = formatEqLabel(value, band);
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
@@ -66,11 +67,11 @@ export function EqKnob({
     if (next === null) return;
     event.preventDefault();
     onInteract?.();
-    onChange(next);
+    onChange(Math.round(next * 1000) / 1000);
   };
 
   return (
-    <div className={cn(style.knob, warn && style.warn)}>
+    <div data-band={band.key} className={cn(style.knob, warn && style.warn)}>
       <span className={style.name}>{label}</span>
       <button
         type="button"

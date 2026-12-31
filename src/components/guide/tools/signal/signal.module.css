@@ -107,3 +107,23 @@
     & .diagram > div:first-child { display: none; }
   }
 }
+
+.eq button { min-width: 44px; min-height: 44px; }
+:global([data-stage="open"]) .root {
+  & .eq button { width: 52px; height: 52px; padding: 0; }
+  &[data-xone="true"] .route { grid-template-columns: repeat(4, 1fr); }
+  &[data-xone="true"] .route button { flex-direction: row; gap: 6px; }
+  &[data-xone="true"] .route button > span:first-child { width: auto; color: inherit; opacity: 0.8; }
+  &[data-xone="true"] .route button > span:first-child span:last-child { display: none; }
+  & .input [role="radiogroup"] { display: flex; width: 100%; }
+  & .input button { flex: 1; padding-inline: 4px; }
+}
+
+@container stage (height < 620px) {
+  :global([data-stage="open"]) .root[data-xone="true"][data-mode="flow"] {
+    gap: 6px;
+    & .route button { min-height: 44px; }
+    & .diagram { gap: 5px; }
+    & .description { padding: 6px 8px; }
+  }
+}
