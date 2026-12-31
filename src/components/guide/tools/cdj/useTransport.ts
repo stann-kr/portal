@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useGuideStage } from "../../GuideStage";
 import { claimGuideAudio, releaseGuideAudio, type GuideAudio } from "../audio";
 
 type Session = { id: number; audio: GuideAudio | null; time: number; clock: number | null; stalled: number };
@@ -8,7 +9,7 @@ type Session = { id: number; audio: GuideAudio | null; time: number; clock: numb
 type Client = {
   frame: (seconds: number, audio: GuideAudio | null) => boolean;
   silence: () => void;
-  interrupt: () => void;
+  interrupt: (stageClosed?: boolean) => void;
 };
 
 /** 지난 프레임부터 흐른 시간. 소리 시계를 따르되, 시계가 멈추면(전화·기기 전환) 화면 시계로 이어 간다. */
@@ -34,6 +35,8 @@ function elapsed(run: Session): number {
 }
 
 export function useTransport(client: Client) {
+  const stage = useGuideStage();
+  const closed = useRef(false);
   const latest = useRef(client);
   const [silent, setSilent] = useState(false);
   const session = useRef<Session | null>(null);
@@ -48,8 +51,12 @@ export function useTransport(client: Client) {
     if (!session.current) return;
     stop();
     releaseGuideAudio(pause);
-    latest.current.interrupt();
+    latest.current.interrupt(closed.current);
   }, [stop]);
+  useLayoutEffect(() => {
+    closed.current = stage === "closed";
+    if (closed.current) interrupt();
+  }, [interrupt, stage]);
   useEffect(() => {
     function hidden() { if (document.hidden) interrupt(); }
     document.addEventListener("visibilitychange", hidden);
@@ -70,13 +77,13 @@ export function useTransport(client: Client) {
   }
   /** 손을 뗄 때 부른다. 멈춰 있어도 소리를 미리 허용받아, 다음에 누르고 있는 동안 바로 들린다. */
   function prime() {
-    if (document.hidden) return;
+    if (document.hidden || closed.current) return;
     if (session.current) wake();
     else void claimGuideAudio(interrupt).then(() => { if (!session.current) releaseGuideAudio(interrupt); });
   }
   /** 조작할 때마다 부른다. 휴대폰은 손을 뗄 때에야 소리를 허용하기도 하므로, 아직 소리가 없으면 다시 청한다. */
   function wake() {
-    if (document.hidden) return;
+    if (document.hidden || closed.current) return;
     if (session.current) {
       if (session.current.audio?.context.state !== "running") claim(session.current);
       return;

@@ -1,0 +1,82 @@
+.inline, .body { display: contents; color: inherit; }
+.stage { scroll-margin-top: var(--guide-top); display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.modal, .sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: var(--color-foreground);
+  background: var(--color-background);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+:global(html):has(.modal:modal), :global(body):has(.modal:modal) { overflow: hidden; overscroll-behavior: none; }
+.stage[data-stage="open"] {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  gap: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.modal .body {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  container: stage / size;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.modal input[type=range] { touch-action: none; }
+.bar, .line {
+  display: flex;
+  flex: none;
+  height: 44px;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.bar button, .line button { height: 44px; min-height: 44px; min-width: 44px; padding-inline: 10px; }
+.line {
+  background: var(--color-row);
+  font-size: clamp(11px, 3.4vw, 13px);
+  padding-inline: 10px;
+  overflow: hidden;
+  word-break: keep-all;
+}
+.message:not(:empty) + .fallback, .message:empty { display: none; }
+.message {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 500;
+}
+.message button { flex-shrink: 0; }
+.sheet { background: transparent; }
+.sheet::backdrop { background: var(--color-scrim); }
+.sheet > div {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  max-height: calc(100% - 88px - env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  padding: 0 max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: var(--color-surface-elevated);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.sheetBody { overflow-y: auto; overscroll-behavior: contain; padding: 3px; }

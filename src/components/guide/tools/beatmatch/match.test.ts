@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import { advance, bpm, close, GROOVE_BEATS, grooveOf, inGroove, nextPair, PAIRS, phase, press, push, start, type Pair } from "./match";
-import { advice, begin, best, firstLevel, outcome, passed, quiz, tick } from "./practice";
+import { advice, begin, best, firstLevel, outcome, passed, pauseForStage, quiz, tick } from "./practice";
 
 const slower: Pair = [0, 1], faster: Pair = [1, 5];
 test("BPM이 다른 두 곡만 짝짓고, 템포 폭 ±6% 안에서 맞출 수 있다", () => {
@@ -130,4 +130,25 @@ test("다섯 쌍을 박에 붙여 출발시키고 템포 차이를 0.8%까지 �
   assert.ok(!passed({ ...r, answered: 4, correct: 4 }));
   assert.ok(!passed({ ...r, answered: 5, correct: 3 }));
   assert.ok(passed({ ...r, answered: 5, correct: 4 }));
+});
+
+test("무대를 닫으면 미리 듣기는 풀고 재생 위치와 한 판의 판정은 이어 간다", () => {
+  const round = begin("both", slower);
+  round.ready = true;
+  round.match = press(round.match, "cue");
+  tick(round, 0.5, false);
+  const preview = pauseForStage(round);
+  assert.equal(preview.match.mode, "cue");
+  assert.equal(preview.match.b, 0);
+  assert.equal(preview.ready, false);
+
+  round.match = press(round.match, "play");
+  tick(round, 2, false);
+  const paused = pauseForStage(round);
+  assert.equal(paused.cut, true);
+  assert.equal(paused.ready, false);
+  assert.deepEqual(paused.match, round.match);
+  assert.deepEqual(outcome(paused), outcome(round));
+  tick(paused, 0.25, false);
+  assert.equal(paused.elapsed, round.elapsed + 0.25);
 });

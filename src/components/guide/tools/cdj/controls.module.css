@@ -56,3 +56,9 @@
   border-radius: 0;
   background: linear-gradient(var(--hw-ink) 45%, var(--color-background) 45% 55%, var(--hw-ink) 55%);
 }
+
+:global([data-stage="open"]) .jog svg > circle:nth-child(2) { r: 80px; }
+:global([data-stage="open"]) .jog svg > circle:nth-of-type(3) { r: 79.5px; }
+:global([data-stage="open"]) .jog svg text { font-size: 15px; }
+:global([data-stage="open"]) .fader { font-size: 10px; line-height: 1; gap: 1px; }
+:global([data-stage="open"]) .fader input { min-height: 80px; }

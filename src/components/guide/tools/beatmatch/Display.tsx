@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { StageMessage, useGuideStage } from "../../GuideStage";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import { drawStrip, loadWave } from "../cdj/wave";
 import type { PracticeResult } from "../types";
@@ -97,6 +98,7 @@ function Trace({ round }: { round: Round }) {
 }
 
 export function Summary({ round, record }: { round: Round; record: boolean }) {
+  const staged = useGuideStage() === "open";
   const { result, recordable } = outcome(round);
   const { correct, questions, tempoGapPct, driftPct } = result.detail;
   const quiz = round.level === "tempo";
@@ -118,7 +120,8 @@ export function Summary({ round, record }: { round: Round; record: boolean }) {
     </dl>
     {!quiz && launched && <p>첫 출발 · {launchText(round.firstOffset!)}</p>}
     {!quiz && <Trace round={round} />}
-    <p className={style.advice}>{advice(result, round.match, launched)}</p>
+    {staged ? <StageMessage><p role="status">{advice(result, round.match, launched)}</p></StageMessage>
+      : <p className={style.advice}>{advice(result, round.match, launched)}</p>}
   </div>;
 }
 
