@@ -40,14 +40,22 @@ export function decodeWorkSession(raw: string | null, actorId: string, flags: Fl
         !record.pair.every((index) => isIndex(index, record.tabs!.length)) || record.pair[0] === record.pair[1] || !record.pair.includes(record.active))) return null;
     const keys = new Set<string>();
     let pastPinned = false;
-    for (const item of record.tabs) {
+    const retained: number[] = [];
+    for (const [index, item] of record.tabs.entries()) {
       if (!item || !hasOnly(item, ["href", "pinned"]) || typeof item.href !== "string" || typeof item.pinned !== "boolean") return null;
-      const route = restorableWorkRoute(item.href, flags);
+      const allowed = restorableWorkRoute(item.href, flags);
+      // 수강 중에 저장한 경로만 걸러낸다. 형식이 변조된 배치는 여전히 통째로 거절한다.
+      const route = allowed ?? (flags.member ? restorableWorkRoute(item.href, { ...flags, member: false }) : null);
+      if (allowed) retained.push(index);
       if (!route || route.href !== item.href || keys.has(route.resource) || (pastPinned && item.pinned)) return null;
       keys.add(route.resource);
       pastPinned ||= !item.pinned;
     }
-    return record as WorkSession;
+    if (!retained.length) return null;
+    const pair = record.pair?.map(index => retained.indexOf(index));
+    return { ...record as WorkSession, tabs: retained.map(index => record.tabs![index]!),
+      active: Math.max(0, retained.indexOf(record.active)),
+      pair: pair && !pair.includes(-1) ? [pair[0]!, pair[1]!] : null };
   } catch { return null; }
 }
 

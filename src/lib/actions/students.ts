@@ -5,6 +5,9 @@
  */
 "use server";
 
+import { runAfterResponse } from "@/lib/after-response";
+import { stopGoogleWatchChannelsFor } from "@/lib/calendar-sync/push-channels";
+import { revokeStudentEditing } from "@/lib/collab/server-env";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createDb, createDbContext } from "@/db/client";
@@ -342,6 +345,7 @@ function archiveDisplayName(row: { displayName: string | null; email: string }):
 
 function revalidateStudentLists() {
   // 학생 목록·선택지·업무함과 사이드바 숫자가 모두 바뀐다.
+  revalidatePath("/community", "layout");
   revalidatePath("/dashboard", "layout");
 }
 
@@ -456,6 +460,10 @@ async function transitionAccount(
     throw error;
   }
   revalidateStudentLists();
+  if (to !== ACTIVE_ACCOUNT_STATUS) {
+    await revokeStudentEditing(student.id).catch(() => console.error("collab_student_revoke_failed"));
+    await runAfterResponse(() => stopGoogleWatchChannelsFor(createDbContext(), { studentId: student.id }));
+  }
   if (from === ACTIVE_ACCOUNT_STATUS || to === ACTIVE_ACCOUNT_STATUS) await scheduleGroupCalendarResync(student.id);
   if (upcomingIds.length > 0) await schedulePruneDeletedStudentCalendarCopies(student.id);
   return { ok: true, name: archiveDisplayName(student) };

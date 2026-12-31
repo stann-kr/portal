@@ -156,6 +156,11 @@ async function postRoomJson<T>(env: CollabWorkerEnv | undefined, key: string, ur
   return (await response.json()) as T;
 }
 
+/** 공개 문서 key로는 열 수 없는 학생별 DO. 저장 전 노트와 가이드에서 시작한 질문도 찾는다. */
+export function studentRoomLeases(env: CollabWorkerEnv, studentId: string, key?: string) {
+  return postRoomJson<string[]>(env, `student-rooms:${studentId}`, "https://collab-room/student-rooms", { key });
+}
+
 /** 복원 준비: room이 지금 상태를 기준으로 남기고 돌려준다. binding이 없으면 null. */
 export function beginCollabRoomRestore(env: CollabWorkerEnv | undefined, key: string, id: string) {
   return postRoomJson<CollabRoomRestoreBegin>(env, key, COLLAB_ROOM_RESTORE_BEGIN_URL, { id });

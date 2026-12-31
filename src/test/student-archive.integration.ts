@@ -687,8 +687,13 @@ test("커뮤니티 멤버 전환 네 가지는 조건부이며 종료 시각·�
   await db.insert(guideAccess).values({ studentId: memberId, mode: "SELECTED" });
   assert.equal((await getMemberTransitionCounts(memberId)).open, 1);
   assert.equal((await changeMemberStatus("admin-1", "finish")).ok, false);
+  const path = await (await import("@/lib/actions/calendarFeed")).issueStudentCalendarFeedUrl(memberId);
+  const feed = await import("@/app/api/calendar/feed/route");
+  const subscribe = async () => (await feed.GET(new Request(new URL(path, "https://portal.test")))).status;
+  assert.equal(await subscribe(), 200);
   assert.ok((await changeMemberStatus(memberId, "finish")).ok);
   assert.ok((await profile()).archivedAt);
+  assert.equal(await subscribe(), 404);
   assert.equal((await changeMemberStatus(memberId, "finish", true)).ok, false);
   assert.equal((await db.select().from(lessons).where(eq(lessons.id, "next"))).length, 1);
   assert.equal((await db.select().from(guideAccess)).length, 0);

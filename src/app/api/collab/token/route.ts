@@ -5,7 +5,7 @@ import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/sc
 import { privateNoteLifecycleSql } from "@/lib/private-note-atomic";
 import { postLifecycleSql } from "@/lib/post-atomic";
 import { findStudentTarget, getPortalSession } from "@/lib/auth-guard";
-import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind } from "@/lib/collab/server-env";
+import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind, trackStudentEditing } from "@/lib/collab/server-env";
 import { parseCollabDocKey } from "@/lib/collab/doc-key";
 import { isCurrentLessonGroupMember } from "@/lib/note-access";
 import { readGuideRestoreTarget, readNoteRestoreTarget, readPostRestoreTarget } from "@/lib/collab/restore-targets";
@@ -24,6 +24,7 @@ export const POST = createCollabTokenHandler({
     return { id, isAdmin, membership: session.membership, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
   },
   isReadOnly: isReadOnlyRequest,
+  trackStudentEditing,
   loaders: {
     async findNote(id) {
       const [row] = await createDb()

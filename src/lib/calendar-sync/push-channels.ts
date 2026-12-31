@@ -92,7 +92,7 @@ async function loadMappingForChannel(ctx: DbContext, mappingId: string) {
     .from(calendarMappings)
     .innerJoin(calendarConnections, eq(calendarConnections.id, calendarMappings.connectionId))
     .leftJoin(calendarPushChannels, eq(calendarPushChannels.mappingId, calendarMappings.id))
-    .where(eq(calendarMappings.id, mappingId))
+    .where(and(eq(calendarMappings.id, mappingId), notArchivedStudentCondition(readDb(ctx), calendarMappings.studentId)))
     .limit(1);
   return row ?? null;
 }
@@ -148,6 +148,11 @@ export async function ensureGoogleWatchChannel(ctx: DbContext, mappingId: string
             .onConflictDoNothing()
             .returning({ mappingId: calendarPushChannels.mappingId });
     } catch {
+      stored = [];
+    }
+    if (stored.length && !(await loadMappingForChannel(ctx, mappingId))) {
+      // watch 요청 도중 수강을 끝낸 경우에도 새 channel을 남기지 않는다.
+      await db.delete(calendarPushChannels).where(eq(calendarPushChannels.channelId, channelId));
       stored = [];
     }
     if (stored.length === 0) {
@@ -233,7 +238,7 @@ export function ensureGoogleWatchChannelsForStudent(ctx: DbContext, studentId: s
  */
 export async function stopGoogleWatchChannelsFor(
   ctx: DbContext,
-  target: { mappingId: string } | { connectionId: string } | { groupId: string },
+  target: { mappingId: string } | { connectionId: string } | { groupId: string } | { studentId: string },
 ): Promise<{ stopped: number }> {
   let stopped = 0;
   try {
@@ -256,7 +261,9 @@ export async function stopGoogleWatchChannelsFor(
           ? eq(calendarMappings.id, target.mappingId)
           : "connectionId" in target
             ? eq(calendarMappings.connectionId, target.connectionId)
-            : eq(calendarMappings.groupId, target.groupId),
+            : "studentId" in target
+              ? eq(calendarMappings.studentId, target.studentId)
+              : eq(calendarMappings.groupId, target.groupId),
       );
     if (rows.length === 0) return { stopped };
     // 그룹 해제는 여러 연결(관리자 Google 계정)에 걸칠 수 있어 연결마다 API를 만든다.
@@ -278,10 +285,10 @@ export async function stopGoogleWatchChannelsFor(
         // 중지 실패는 해제를 막지 않는다.
       }
     }
-    // 한 매핑·한 연결의 channel만 지운다(대개 몇 개라 bind 수 제한에 닿지 않지만 100개씩 나눈다).
-    const mappingIds = rows.map((row) => row.mappingId);
-    for (let offset = 0; offset < mappingIds.length; offset += 90) {
-      await db.delete(calendarPushChannels).where(inArray(calendarPushChannels.mappingId, mappingIds.slice(offset, offset + 90)));
+    // 원격 요청 사이에 바뀐 새 channel은 남긴다.
+    const channelIds = rows.map((row) => row.channelId);
+    for (let offset = 0; offset < channelIds.length; offset += 90) {
+      await db.delete(calendarPushChannels).where(inArray(calendarPushChannels.channelId, channelIds.slice(offset, offset + 90)));
     }
   } catch {
     // DB·자격 증명 오류도 해제를 막지 않는다(매핑 삭제 cascade가 행을 정리한다).
@@ -304,7 +311,8 @@ export async function resolveGoogleNotification(
   const [row] = await readDb(ctx)
     .select({ mappingId: calendarPushChannels.mappingId, tokenHash: calendarPushChannels.tokenHash, resourceId: calendarPushChannels.resourceId })
     .from(calendarPushChannels)
-    .where(eq(calendarPushChannels.channelId, channelId))
+    .innerJoin(calendarMappings, eq(calendarMappings.id, calendarPushChannels.mappingId))
+    .where(and(eq(calendarPushChannels.channelId, channelId), notArchivedStudentCondition(readDb(ctx), calendarMappings.studentId)))
     .limit(1);
   const matches = constantTimeEqual(tokenHash, row?.tokenHash ?? "0".repeat(64));
   if (!row || !matches) return null;

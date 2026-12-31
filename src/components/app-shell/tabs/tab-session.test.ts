@@ -26,6 +26,13 @@ test("학생 배치는 학생 경로만 담고 관리자 배치·경로로는 �
   const saved: WorkSession = { ...base, actorId: "student-one", role: "student", active: 0, pair: null, tabs: [{ href: "/dashboard/student?section=workspace&view=assignments", pinned: false }, { href: "/dashboard/student/notes/new", pinned: false }] };
   const read = (value: unknown, use = student) => decodeWorkSession(JSON.stringify(value), "student-one", use, WORK_WINDOW_AGE, now);
   assert.deepEqual(read(saved), saved);
+  const member = { ...student, member: true, guideClosed: true };
+  assert.equal(read(saved, member), null);
+  const open = { href: "/community", pinned: false };
+  const mixed = { ...saved, tabs: [...saved.tabs, open, { href: "/dashboard/guide/p1", pinned: false }], active: 2, pair: [1, 2] };
+  for (const age of [WORK_WINDOW_AGE, WORK_RESUME_AGE]) {
+    assert.deepEqual(decodeWorkSession(JSON.stringify(mixed), saved.actorId, member, age, now), { ...saved, tabs: [open] });
+  }
   assert.equal(read({ ...saved, role: "admin" }), null);
   assert.equal(decodeWorkSession(JSON.stringify(saved), "student-one", flags, WORK_WINDOW_AGE, now), null);
   for (const href of ["/dashboard/admin", "/dashboard/admin/students/a", "/dashboard/admin/memos", "/dashboard/guide/p1/edit", "/dashboard/guide/trash", "/dashboard/notes/a/snapshot?fromNote=b", "/dashboard/qna?qnaStudent=a"]) {
