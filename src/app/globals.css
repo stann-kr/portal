@@ -625,6 +625,8 @@
 .guide-reader[data-view="lesson"] { min-height: calc(100dvh - var(--guide-bar-top) - 1rem); }
 
 .guide-reader [data-guide-step] :is(h3, tr) { scroll-margin-top: var(--guide-top); }
+/* 노트는 줄바꿈처럼 붙여 쓰지만, 가이드의 긴 글은 문단을 띄워 읽는다. */
+.guide-reader .rich-text > :is(p, ul, ol, table, img) + p { margin-top: 0.75em; }
 
 /* 좁은 읽기 화면에서는 목차 버튼이 제목 역할도 한다. 원래 h1은 낭독기에 남긴다. */
 @container guide (width < 748px) {
