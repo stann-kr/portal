@@ -4,6 +4,7 @@
 
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
+import type { CommunityAudience } from "@/lib/community-audience";
 import { withObjectParticle } from "@/lib/korean-particle";
 
 export const SURVEY_QUESTION_KINDS = ["SINGLE", "MULTI", "TEXT", "SCALE"] as const;
@@ -54,6 +55,7 @@ export type SurveyQuestionInput = {
 };
 
 export type SurveyInput = {
+  audience?: CommunityAudience;
   removedQuestionIds?: string[];
   publicResults?: boolean;
   repeatable?: boolean;
@@ -126,6 +128,9 @@ export function surveyConditionLabels(source: SurveyQuestionInput, condition: Su
 /** 만들기·고치기 입력을 다듬고 검사한다. 빈 선택지 줄은 버린다. */
 export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
   const input = (raw ?? {}) as Record<string, unknown>;
+  if (input.audience !== undefined && input.audience !== "ALL" && input.audience !== "ENROLLED") {
+    return { ok: false, error: "받는 사람을 다시 골라 주세요." };
+  }
   const title = oneLine(input.title);
   if (!title) return { ok: false, error: "설문 제목을 적어 주세요." };
   if (length(title) > SURVEY_LIMITS.title) return { ok: false, error: `제목은 ${SURVEY_LIMITS.title}자까지 쓸 수 있습니다.` };
@@ -179,6 +184,7 @@ export function normalizeSurveyInput(raw: unknown): Result<SurveyInput> {
   }
   return { ok: true, value: {
     title, description, questions,
+    audience: input.audience,
     repeatable: typeof input.repeatable === "boolean" ? input.repeatable : undefined,
     publicResults: typeof input.publicResults === "boolean" ? input.publicResults : undefined,
   } };

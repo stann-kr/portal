@@ -1,22 +1,23 @@
 /**
  * 글 없이 보내는 알림(0037 `push_notices`·`push_notice_recipients`, 2026-11-23 사용자 결정 "글말고 알림만 보내는").
  * 관리자만 보내고·보고·다시 알리고·지운다. 학생은 자기가 받은 알림만 읽고 읽음으로 바꾼다.
- * 받는 사람은 보낸 순간의 수강 중 학생으로 고정한다. 학생이 알림을 눌러 열거나 홈 카드에서 "확인"을 누르면 읽음이다.
+ * 받는 사람은 보낸 순간의 명단으로 고정한다. 학생이 알림을 눌러 열거나 홈 카드에서 "확인"을 누르면 읽음이다.
  */
 "use server";
 
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { PUSH_NOTICE_MAX_LENGTH, profiles, pushNoticeRecipients, pushNotices } from "@/db/schema";
 import { requireAdmin, requireAuth } from "@/lib/auth-guard";
 import { parseCreationOperationId } from "@/lib/creation-operation";
-import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
+import type { CommunityAudience } from "@/lib/community-audience";
 import { notifyPush } from "@/lib/push/notify";
 import { pushMessages } from "@/lib/push/messages";
 import { publicAuthorName } from "@/lib/public-author-name";
 import { createSecureUuid } from "@/lib/secure-uuid";
-import { activeSignedUpStudent, findPushOffStudentIds, PUSH_REMINDER_COOLDOWN_SECONDS } from "@/lib/push-notice-audience";
+import { signedUpRecipients, allCommunityRecipients, findPushOffStudentIds, PUSH_REMINDER_COOLDOWN_SECONDS } from "@/lib/push-notice-audience";
 
 const ID_CHUNK = 90;
 const LIST_LIMIT = 50;
@@ -62,20 +63,19 @@ function normalizeBody(value: unknown): string | null {
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** 지금 알림을 받을 수 있는 학생 id. studentIds가 있으면 그 안에서만 고른다. */
-async function eligibleStudentIds(studentIds: readonly string[] | null): Promise<Set<string>> {
-  const rows = await createDb().select({ id: profiles.id }).from(profiles).where(activeSignedUpStudent);
+async function eligibleStudentIds(studentIds: readonly string[] | null, audience: CommunityAudience): Promise<Set<string>> {
+  const rows = await createDb().select({ id: profiles.id }).from(profiles).where(signedUpRecipients(audience));
   const picked = studentIds && new Set(studentIds);
   return new Set(rows.map((row) => row.id).filter((id) => !picked || picked.has(id)));
 }
 
 /** 받는 학생을 고정해 넣는다. studentIds가 없으면 세는 학생 전체. 다시 불러도 같은 학생은 한 줄이다. */
-async function insertRecipients(noticeId: string, studentIds: readonly string[] | null): Promise<void> {
+async function insertRecipients(noticeId: string, studentIds: readonly string[] | null, audience: CommunityAudience): Promise<void> {
   const db = createDb();
   const base = sql`
     INSERT OR IGNORE INTO push_notice_recipients (notice_id, student_id)
     SELECT ${noticeId}, id FROM profiles
-    WHERE role = 'student' AND account_status = 'ACTIVE'
-      AND (password_hash IS NULL OR password_hash NOT LIKE ${`${INVITE_HASH_PREFIX}%`})`;
+    WHERE ${signedUpRecipients(audience)}`;
   if (!studentIds) {
     await db.run(base);
     return;
@@ -94,7 +94,7 @@ async function recipientIds(noticeId: string, onlyUnread: boolean): Promise<stri
     .innerJoin(profiles, eq(profiles.id, pushNoticeRecipients.studentId))
     .where(and(
       eq(pushNoticeRecipients.noticeId, noticeId),
-      activeSignedUpStudent,
+      allCommunityRecipients,
       onlyUnread ? isNull(pushNoticeRecipients.readAt) : undefined,
     ));
   return rows.map((row) => row.id);
@@ -107,15 +107,21 @@ async function recipientIds(noticeId: string, onlyUnread: boolean): Promise<stri
 export async function sendPushNotice(input: {
   body: string;
   studentIds: string[] | null;
+  audience?: CommunityAudience;
   operationId: string;
 }): Promise<SendPushNoticeResult> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAdmin();
   const body = normalizeBody(input?.body);
   if (!body) return { success: false, error: `알림 내용을 1~${PUSH_NOTICE_MAX_LENGTH}자로 적어 주세요.` };
   const requestId = parseCreationOperationId(input?.operationId);
   if (!requestId) return { success: false, error: "요청을 확인하지 못했습니다. 다시 시도해 주세요." };
+  if (input.audience !== undefined && input.audience !== "ALL" && input.audience !== "ENROLLED") {
+    return { success: false, error: "받는 사람을 다시 골라 주세요." };
+  }
+  const audience = input.audience ?? "ALL";
   const studentIds = input.studentIds === null ? null : Array.isArray(input.studentIds) ? input.studentIds : [];
-  if (studentIds && studentIds.length === 0) return { success: false, error: "받을 학생을 한 명 이상 골라 주세요." };
+  if (studentIds && studentIds.length === 0) return { success: false, error: "받을 사람을 한 명 이상 골라 주세요." };
 
   const db = createDb();
   await db.run(sql`
@@ -134,27 +140,27 @@ export async function sendPushNotice(input: {
   // 앞 요청이 받는 학생을 넣기 전에 끝났으면 이어서 넣고 보낸다. 이미 넣었으면 다시 보내지 않는다.
   const existing = await recipientIds(notice.id, false);
   if (existing.length > 0) {
-    const wanted = await eligibleStudentIds(studentIds);
+    const wanted = await eligibleStudentIds(studentIds, audience);
     if (wanted.size !== existing.length || existing.some((id) => !wanted.has(id))) {
       return { success: false, error: ALREADY_SENT_ERROR, alreadySent: true };
     }
     return { success: true, noticeId: notice.id, recipientCount: existing.length };
   }
-  await insertRecipients(notice.id, studentIds);
+  await insertRecipients(notice.id, studentIds, audience);
   const recipients = await recipientIds(notice.id, false);
   if (recipients.length === 0) {
     await db.delete(pushNotices).where(eq(pushNotices.id, notice.id));
-    return { success: false, error: "알림을 받을 수강 중인 학생이 없습니다." };
+    return { success: false, error: "알림을 받을 사람이 없습니다." };
   }
   await notifyPush(
     { kind: "profiles", profileIds: recipients },
     pushMessages.pushNotice({ noticeId: notice.id, body: notice.body }),
-    { excludeProfileId: session.user.id },
+    { excludeProfileId: session.user.id, community: { noticeId: notice.id } },
   );
   return { success: true, noticeId: notice.id, recipientCount: recipients.length };
 }
 
-/** 관리자: 최근 보낸 알림과 읽은 수(수강 중인 학생만 센다). */
+/** 관리자: 최근 보낸 알림과 읽은 수. */
 export async function listPushNotices(): Promise<PushNoticeList> {
   await requireAdmin();
   const db = createDb();
@@ -177,7 +183,7 @@ export async function listPushNotices(): Promise<PushNoticeList> {
       .innerJoin(profiles, eq(profiles.id, pushNoticeRecipients.studentId))
       .where(and(
         inArray(pushNoticeRecipients.noticeId, notices.slice(start, start + ID_CHUNK).map((notice) => notice.id)),
-        activeSignedUpStudent,
+        allCommunityRecipients,
       ))
       .groupBy(pushNoticeRecipients.noticeId);
     for (const row of rows) counts.set(row.noticeId, { total: Number(row.total), read: Number(row.read) });
@@ -205,7 +211,7 @@ export async function getPushNoticeSummary(noticeId: string): Promise<PushNotice
     .select({ id: profiles.id, name: publicAuthorName, readAt: pushNoticeRecipients.readAt })
     .from(pushNoticeRecipients)
     .innerJoin(profiles, eq(profiles.id, pushNoticeRecipients.studentId))
-    .where(and(eq(pushNoticeRecipients.noticeId, noticeId), activeSignedUpStudent))
+    .where(and(eq(pushNoticeRecipients.noticeId, noticeId), allCommunityRecipients))
     .orderBy(asc(pushNoticeRecipients.readAt), asc(profiles.id));
   const unreadRows = rows.filter((row) => !row.readAt);
   const pushOff = await findPushOffStudentIds(db, unreadRows.map((row) => row.id));
@@ -222,11 +228,12 @@ export async function getPushNoticeSummary(noticeId: string): Promise<PushNotice
 
 /** 관리자: 안 읽은 학생에게만 같은 알림을 다시 보낸다. 10분 안에 다시 누르면 거절한다. */
 export async function remindPushNotice(noticeId: string): Promise<ActionResult<{ sentTo: number; remindedAt: Date }>> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAdmin();
   if (typeof noticeId !== "string" || !noticeId) return { success: false, error: "알림을 찾지 못했습니다." };
   const db = createDb();
   const unread = await recipientIds(noticeId, true);
-  if (unread.length === 0) return { success: false, error: "안 읽은 학생이 없습니다." };
+  if (unread.length === 0) return { success: false, error: "안 읽은 사람이 없습니다." };
   const now = nowSeconds();
   const claimed = await db
     .update(pushNotices)
@@ -240,13 +247,14 @@ export async function remindPushNotice(noticeId: string): Promise<ActionResult<{
   await notifyPush(
     { kind: "profiles", profileIds: unread },
     pushMessages.pushNotice({ noticeId, body: claimed[0].body }),
-    { excludeProfileId: session.user.id },
+    { excludeProfileId: session.user.id, community: { noticeId } },
   );
   return { success: true, sentTo: unread.length, remindedAt: new Date(now * 1000) };
 }
 
 /** 관리자: 보낸 알림을 지운다. 학생 홈 카드도 함께 사라진다(받은 기록 cascade). */
 export async function deletePushNotice(noticeId: string): Promise<ActionResult<object>> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   await requireAdmin();
   if (typeof noticeId !== "string" || !noticeId) return { success: false, error: "알림을 찾지 못했습니다." };
   await createDb().delete(pushNotices).where(eq(pushNotices.id, noticeId));
@@ -283,14 +291,14 @@ export async function markPushNoticeRead(noticeId: string): Promise<void> {
     ));
 }
 
-/** 관리자: 알림 보내기 창의 "고르기" 목록(수강 중이고 로그인할 수 있는 학생, 이름순). */
-export async function listPushNoticeStudents(): Promise<{ id: string; name: string }[]> {
+/** 관리자: 알림 보내기 창의 "고르기" 목록(가입한 커뮤니티 참여자, 이름순). */
+export async function listPushNoticeStudents(): Promise<{ id: string; name: string; community: boolean }[]> {
   await requireAdmin();
   const rows = await createDb()
-    .select({ id: profiles.id, name: publicAuthorName })
+    .select({ id: profiles.id, name: publicAuthorName, status: profiles.accountStatus })
     .from(profiles)
-    .where(activeSignedUpStudent);
+    .where(allCommunityRecipients);
   return rows
-    .map((row) => ({ id: row.id, name: row.name ?? "이름 없음" }))
+    .map((row) => ({ id: row.id, name: row.name ?? "이름 없음", community: row.status === "COMMUNITY" }))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 }

@@ -265,3 +265,27 @@ test("공지 게시물 다시 알리기: 공지만, 안 읽은 학생에게, 10�
   await db.update(postReminders).set({ lastRemindedAt: new Date(Date.now() - 60 * 60 * 1000) }).where(eq(postReminders.postId, "notice-post"));
   assert.equal((await postReadActions.remindPostUnread("notice-post")).success, false, "휴지통에 있는 공지는 다시 알리지 않는다");
 });
+
+test("공지와 글 없는 알림은 모두에만 커뮤니티 멤버를 포함하고 실제 구독도 발송 직전에 확인한다", async (context) => {
+  const db = await setup(context);
+  const { listPushTargets } = await import("@/lib/push/store");
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-1"));
+  const postId = "member-notice";
+  await db.insert(posts).values({
+    id: postId, authorId: "admin-1", boardType: "ANNOUNCEMENT", category: "announcement", title: "공지", contentHtml: "<p>안내</p>",
+  });
+  const targets = () => listPushTargets(db, { kind: "role", role: "student" }, undefined, "announcement", { postId });
+  assert.equal((await postReadActions.getPostReadSummary(postId))?.unread.length, 3);
+  assert.deepEqual((await targets()).map((row) => row.profileId), ["student-1"]);
+  await db.update(posts).set({ audience: "ENROLLED" }).where(eq(posts.id, postId));
+  assert.equal((await postReadActions.getPostReadSummary(postId))?.unread.length, 2);
+  assert.deepEqual(await targets(), []);
+  for (const audience of ["ALL", "ENROLLED"] as const) {
+    const sent = await noticeActions.sendPushNotice({ body: "안내", studentIds: null, operationId: crypto.randomUUID(), audience });
+    assert.ok(sent.success);
+    assert.equal(sent.recipientCount, audience === "ALL" ? 3 : 2);
+    const actual = await listPushTargets(db, { kind: "profiles", profileIds: ["student-1"] }, undefined,
+      "announcement", { noticeId: sent.noticeId });
+    assert.equal(actual.length, audience === "ALL" ? 1 : 0);
+  }
+});

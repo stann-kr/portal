@@ -15,11 +15,11 @@ export function noteRoomFields(note: { title: string; noteDate: Date | null }): 
   return { title: note.title, noteDate: note.noteDate ? new Date(note.noteDate).toISOString().slice(0, 10) : "" };
 }
 
-export type PostHeadRow = { title: string; contentHtml: string; mediaUrl: string | null; mediaObjectId: string | null };
+export type PostHeadRow = { boardType?: string; audience?: string; title: string; contentHtml: string; mediaUrl: string | null; mediaObjectId: string | null };
 
 export function postRoomFields(post: PostHeadRow, withLink: boolean): Record<string, string> {
   const media = withLink ? classifyMixsetMedia(post) : null;
-  return { title: post.title, ...(withLink ? { mixsetLinkUrl: media?.kind === "link" ? media.url : "" } : {}) };
+  return { title: post.title, ...(post.boardType === "ANNOUNCEMENT" && post.audience ? { audience: post.audience } : {}), ...(withLink ? { mixsetLinkUrl: media?.kind === "link" ? media.url : "" } : {}) };
 }
 
 export async function readNoteRestoreTarget(noteId: string): Promise<CollabRestoreTarget | null> {
@@ -34,7 +34,7 @@ export async function readNoteRestoreTarget(noteId: string): Promise<CollabResto
 
 export async function readPostRestoreTarget(postId: string): Promise<CollabRestoreTarget | null> {
   const [head] = await createDb()
-    .select({ title: posts.title, contentHtml: posts.contentHtml, mediaUrl: posts.mediaUrl, mediaObjectId: posts.mediaObjectId, deletedAt: posts.deletedAt })
+    .select({ boardType: posts.boardType, audience: posts.audience, title: posts.title, contentHtml: posts.contentHtml, mediaUrl: posts.mediaUrl, mediaObjectId: posts.mediaObjectId, deletedAt: posts.deletedAt })
     .from(posts)
     .where(eq(posts.id, postId))
     .limit(1);

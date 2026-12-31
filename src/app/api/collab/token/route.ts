@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { profileAudienceAccess } from "@/lib/community-audience";
+import { and, eq } from "drizzle-orm";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDb, createDbContext } from "@/db/client";
 import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/schema";
@@ -41,7 +42,7 @@ export const POST = createCollabTokenHandler({
         .limit(1);
       return row ? { ...row, lifecycle: Number(row.lifecycle) } : null;
     },
-    async findPost(id) {
+    async findPost(id, profileId) {
       const [row] = await createDb()
         .select({
           authorId: posts.authorId,
@@ -49,7 +50,7 @@ export const POST = createCollabTokenHandler({
           lifecycle: postLifecycleSql,
         })
         .from(posts)
-        .where(eq(posts.id, id))
+        .where(and(eq(posts.id, id), profileAudienceAccess(posts.audience, profileId)))
         .limit(1);
       return row ? { ...row, lifecycle: Number(row.lifecycle) } : null;
     },

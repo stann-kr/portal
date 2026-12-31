@@ -1,17 +1,18 @@
 /**
  * 커뮤니티 멘션 기록(0045 `community_mentions`, 캔버스 Mentions1213) — 서버 action에서만 부른다.
  *
- * - 부를 수 있는 사람: 수강 중이고 가입한 학생(activeSignedUpStudent)과 관리자(Stann). 나 자신은 없다.
+ * - 부를 수 있는 사람: 가입한 수강생·커뮤니티 멤버와 관리자(Stann). 나 자신은 없다.
  * - 서버는 넘어온 id를 다시 확인한다. 글 본문 HTML의 멘션 표식도 같은 기준으로 맞춰(rewriteMentionSpans)
- *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(나중에 수강을 마친 학생 등)은
+ *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(지금은 보관된 계정 등)은
  *   글자를 그대로 두되 새로 기록·알림하지 않는다.
  * - 글·댓글을 고치면 새로 불린 사람의 줄만 더하고(알림 대상), 빠진 사람의 줄은 지운다.
  */
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { profileAudienceAccess } from "@/lib/community-audience";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { DrizzleDb } from "@/db/client";
 import { comments, communityMentions, posts, profiles } from "@/db/schema";
-import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { allCommunityRecipients } from "@/lib/push-notice-audience";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import {
   commentEditableText,
@@ -33,7 +34,7 @@ export const MENTION_INBOX_LIMIT = 20;
 
 const mentionableProfile = or(
   and(eq(profiles.role, "admin"), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)),
-  activeSignedUpStudent,
+  allCommunityRecipients,
 );
 
 type MentionProfile = { displayName: string | null; nickname: string | null; email: string };
@@ -225,7 +226,7 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, isAdm
       createdAt: communityMentions.createdAt,
     })
     .from(communityMentions)
-    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt), profileAudienceAccess(posts.audience, profileId)))
     .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
     .leftJoin(comments, eq(comments.id, communityMentions.commentId))
     .where(and(eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)))
@@ -252,7 +253,7 @@ export async function countUnreadMentions(db: DrizzleDb, profileId: string): Pro
   const [row] = await db
     .select({ value: sql<number>`count(*)` })
     .from(communityMentions)
-    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt), profileAudienceAccess(posts.audience, profileId)))
     .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
     .leftJoin(comments, eq(comments.id, communityMentions.commentId))
     .where(and(
@@ -268,7 +269,9 @@ export async function markMentionRead(db: DrizzleDb, profileId: string, mentionI
   await db
     .update(communityMentions)
     .set({ readAt: now })
-    .where(and(eq(communityMentions.id, mentionId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+    .where(and(eq(communityMentions.id, mentionId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt),
+      sql`EXISTS (SELECT 1 FROM posts WHERE posts.id = community_mentions.post_id AND posts.deleted_at IS NULL
+        AND ${profileAudienceAccess(posts.audience, profileId)})`));
 }
 
 /** 게시물을 열면 그 글·댓글에서 나를 부른 멘션을 모두 읽음으로. */
@@ -276,5 +279,7 @@ export async function markPostMentionsRead(db: DrizzleDb, profileId: string, pos
   await db
     .update(communityMentions)
     .set({ readAt: now })
-    .where(and(eq(communityMentions.postId, postId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+    .where(and(eq(communityMentions.postId, postId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt),
+      sql`EXISTS (SELECT 1 FROM posts WHERE posts.id = community_mentions.post_id AND posts.deleted_at IS NULL
+        AND ${profileAudienceAccess(posts.audience, profileId)})`));
 }

@@ -4,14 +4,14 @@ import { assertWritableRequest, isReadOnlyRequest } from "@/lib/request-write-ga
 import { readPushConfig } from "./config";
 import type { PushCategory, PushMessage } from "./messages";
 import { sendWebPush, type PushSendOutcome } from "./send";
-import { listPushTargets, recordPushOutcomes, type PushAudience, type PushOutcomeRecord, type StoredPushTarget } from "./store";
+import { listPushTargets, recordPushOutcomes, type PushAudience, type CommunityPushSource, type PushOutcomeRecord, type StoredPushTarget } from "./store";
 import type { VapidKeys } from "./web-push-crypto";
 
 export type { PushAudience } from "./store";
 
 export type PushDeliveryDeps = {
   readConfig: () => VapidKeys | null;
-  listTargets: (audience: PushAudience, excludeProfileId?: string, category?: PushCategory) => Promise<StoredPushTarget[]>;
+  listTargets: (audience: PushAudience, excludeProfileId?: string, category?: PushCategory, community?: CommunityPushSource) => Promise<StoredPushTarget[]>;
   send: (target: StoredPushTarget, message: PushMessage, keys: VapidKeys) => Promise<PushSendOutcome>;
   /** 보낸 기기 전체의 결과를 한 번에 남긴다. */
   record: (results: readonly PushOutcomeRecord[]) => Promise<void>;
@@ -24,7 +24,7 @@ function defaultDeps(): PushDeliveryDeps {
   const database = () => (db ??= createDb());
   return {
     readConfig: () => readPushConfig(),
-    listTargets: (audience, excludeProfileId, category) => listPushTargets(database(), audience, excludeProfileId, category),
+    listTargets: (audience, excludeProfileId, category, community) => listPushTargets(database(), audience, excludeProfileId, category, community),
     send: (target, message, keys) => sendWebPush(target, message, keys),
     record: (results) => recordPushOutcomes(database(), results),
   };
@@ -38,7 +38,7 @@ function defaultDeps(): PushDeliveryDeps {
 export async function deliverPush(
   audience: PushAudience,
   message: PushMessage,
-  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
+  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[]; community?: CommunityPushSource } = {},
   deps: PushDeliveryDeps = defaultDeps(),
 ): Promise<PushDeliverySummary> {
   await assertWritableRequest();
@@ -46,7 +46,7 @@ export async function deliverPush(
   const keys = deps.readConfig();
   if (!keys) return summary;
   const category = message.category === "test" ? undefined : message.category;
-  const listed = await deps.listTargets(audience, options.excludeProfileId, category);
+  const listed = await deps.listTargets(audience, options.excludeProfileId, category, options.community);
   // 같은 일로 다른 알림을 받는 사람(새 글이 부른 사람은 멘션 알림만)은 뺀다.
   const skipped = new Set(options.excludeProfileIds ?? []);
   const targets = skipped.size > 0 ? listed.filter((target) => !skipped.has(target.profileId)) : listed;
@@ -66,7 +66,7 @@ export async function deliverPush(
 export async function notifyPush(
   audience: PushAudience,
   message: PushMessage,
-  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[] } = {},
+  options: { excludeProfileId?: string; excludeProfileIds?: readonly string[]; community?: CommunityPushSource } = {},
 ): Promise<void> {
   if (await isReadOnlyRequest()) return;
   await runAfterResponse(async () => {

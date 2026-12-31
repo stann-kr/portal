@@ -114,7 +114,7 @@ export function PushNoticeRow({ notice, onChanged }: { notice: PushNoticeRowData
                 </div>
               )}
               footnote={unread.some((student) => student.pushOff)
-                ? "알림을 열거나 홈에서 “확인”을 누른 시각입니다. 알림 꺼짐은 받을 기기가 없거나 공지 알림을 끈 학생입니다."
+                ? "알림을 열거나 홈에서 “확인”을 누른 시각입니다. 알림 꺼짐은 받을 기기가 없거나 공지 알림을 끈 사람입니다."
                 : "알림을 열거나 홈에서 “확인”을 누른 시각입니다."}
             />
           ) : !error ? (
@@ -123,7 +123,7 @@ export function PushNoticeRow({ notice, onChanged }: { notice: PushNoticeRowData
           {deleteConfirm.isOpen ? (
             <ConfirmPanel
               confirm={deleteConfirm}
-              message="이 알림을 지울까요? 학생 홈의 알림 카드도 함께 사라집니다. 이미 받은 휴대폰 알림은 그대로 남습니다."
+              message="이 알림을 지울까요? 홈의 알림 카드도 함께 사라집니다. 이미 받은 휴대폰 알림은 그대로 남습니다."
               confirmLabel="지우기"
               pendingLabel="지우는 중..."
               pending={isDeleting}

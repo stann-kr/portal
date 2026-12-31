@@ -30,6 +30,7 @@ export default async function EditSurveyPage({ params }: { params: Promise<{ sur
         actorId={session.user.id}
         survey={{
           id: survey.id,
+          audience: survey.audience,
           version: survey.version,
           title: survey.title,
           publicResults: survey.publicResults,

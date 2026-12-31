@@ -1,7 +1,7 @@
 /**
  * @file src/components/community/PostReaders.tsx
  * @description 관리자 전용 게시물 읽음 표시(캔버스 PostReaders 보드). 머리 줄의 "읽음 5/7" 버튼과
- * 그 아래 펼치는 칸(읽은 학생·처음 읽은 시각, 아직 안 읽은 학생·알림 꺼짐, 공지면 다시 알리기). 학생 화면에는 그리지 않는다.
+ * 그 아래 펼치는 칸(읽은 사람·처음 읽은 시각, 아직 안 읽은 사람·알림 꺼짐, 공지면 다시 알리기). 학생 화면에는 그리지 않는다.
  * 캔버스 PushNotices ②.
  */
 "use client";
@@ -40,7 +40,7 @@ export function ReadersToggle({ id, count, total, open, onToggle }: {
       onClick={onToggle}
       aria-expanded={open}
       aria-controls={id}
-      aria-label={`읽은 학생 ${count}명, 전체 ${total}명`}
+      aria-label={`읽은 사람 ${count}명, 전체 ${total}명`}
       className={cn(
         "-mx-1.5 inline-flex h-6 items-center gap-1 touch:min-h-11 touch:min-w-11 rounded-md px-1.5 text-ui text-foreground hover:bg-plate-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         open && "bg-muted",
@@ -55,7 +55,7 @@ export function ReadersToggle({ id, count, total, open, onToggle }: {
 type ReaderRow = { id: string; name: string; at: Date };
 type UnreadRow = { id: string; name: string; pushOff?: boolean };
 
-/** 안 읽은 학생 이름 줄. 알림을 받을 수 없는 학생 뒤에 "알림 꺼짐"을 붙인다. */
+/** 안 읽은 사람 이름 줄. 알림을 받을 수 없는 학생 뒤에 "알림 꺼짐"을 붙인다. */
 function UnreadNames({ unread }: { unread: UnreadRow[] }) {
   return (
     <>
@@ -95,7 +95,7 @@ function ReaderGroup({ label, readers }: { label: string; readers: ReaderRow[] }
 }
 
 /**
- * 읽은 학생·안 읽은 학생 칸. 게시물 상세와 글 없는 알림(공지 탭) 모두 쓴다.
+ * 읽은 사람·안 읽은 사람 칸. 게시물 상세와 글 없는 알림(공지 탭) 모두 쓴다.
  * actions는 칸 아래 줄(다시 알리기·지우기), footnote는 마지막 안내 문장이다.
  */
 export function ReadersPanel({
@@ -118,13 +118,13 @@ export function ReadersPanel({
   return (
     <section
       id={id}
-      aria-label="읽은 학생"
+      aria-label="읽은 사람"
       className={cn("flex flex-col gap-3 bg-panel p-3.5 md:p-4", className)}
     >
-      {readers.length ? <ReaderGroup label={pending ? "읽고 답함" : "읽은 학생"} readers={readers} /> : null}
+      {readers.length ? <ReaderGroup label={pending ? "읽고 답함" : "읽은 사람"} readers={readers} /> : null}
       {pending?.length ? <ReaderGroup label="읽고 아직 답하지 않음" readers={pending} /> : null}
       {!readers.length && !pending?.length ? (
-        <p className="text-ui text-secondary-foreground">아직 읽은 학생이 없습니다.</p>
+        <p className="text-ui text-secondary-foreground">아직 읽은 사람이 없습니다.</p>
       ) : null}
       {unread.length > 0 ? (
         <p className="text-ui text-secondary-foreground">
@@ -155,8 +155,8 @@ export function PostReadersPanel({ summary, postId }: { summary: PostReadSummary
         />
       ) : null}
       footnote={summary.unread.some((student) => student.pushOff)
-        ? "학생이 처음 연 시각입니다. 글쓴이와 관리자는 세지 않습니다. 알림 꺼짐은 알림 받을 기기가 없거나 공지 알림을 끈 학생입니다."
-        : "학생이 처음 연 시각입니다. 글쓴이와 관리자는 세지 않습니다."}
+        ? "처음 연 시각입니다. 글쓴이와 관리자는 세지 않습니다. 알림 꺼짐은 알림 받을 기기가 없거나 공지 알림을 끈 사람입니다."
+        : "처음 연 시각입니다. 글쓴이와 관리자는 세지 않습니다."}
     />
   );
 }

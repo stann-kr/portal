@@ -46,6 +46,11 @@ mock.module("@/lib/push/notify", {
 });
 
 before(async () => {
+  const guard = await import("@/lib/auth-guard");
+  mock.module("@/lib/auth-guard", { namedExports: {
+    ...guard,
+    requireAuth: () => activeSession.membership ? Promise.resolve(activeSession) : guard.requireAuth(),
+  } });
   actions = await import("@/lib/actions/surveys");
 });
 
@@ -935,4 +940,45 @@ test("복사한 초안은 질문·조건·공개 범위·응답 횟수만 이어
   assert.ok(draft.questions.every((question) => !question.answerCount));
   assert.notEqual(draft.questions[0]?.id, original.questions[0]?.id);
   assert.deepEqual(await db.select().from(surveyViews).where(eq(surveyViews.surveyId, draft.id)), []);
+});
+
+test("수강생만 설문은 커뮤니티 멤버의 목록·홈·직접 조회·응답·읽음·알림에서 빠지고 복사해도 유지된다", async (context) => {
+  const { db, surveyId } = await setup(context);
+  const outreach = await import("@/lib/actions/surveyOutreach");
+  const member = "student-2";
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, member));
+  assert.equal((await actions.getSurveyResults(surveyId))?.targetCount, 2);
+  const survey = await actions.getSurveyForEdit(surveyId);
+  assert.ok(survey);
+  const edit = (audience: "ALL" | "ENROLLED", version: number) =>
+    actions.updateSurvey({ surveyId, version, survey: { ...survey, audience }, closesAt: "" });
+  assert.ok((await edit("ENROLLED", survey.version)).success);
+  assert.equal((await actions.getSurveyResults(surveyId))?.targetCount, 1);
+  assert.deepEqual(await outreach.remindUnansweredStudents(surveyId), { success: true, sentTo: 1 });
+  assert.deepEqual(sent.at(-1)?.audience, { kind: "profiles", profileIds: ["student-1"] });
+  const copy = await outreach.copySurvey(surveyId, crypto.randomUUID());
+  assert.ok(copy.success);
+  assert.equal((await actions.getSurveyForEdit(copy.surveyId))?.audience, "ENROLLED");
+  activeSession = { ...createSession(member, "student"), membership: "community" };
+  assert.deepEqual((await actions.listSurveys()).surveys, []);
+  assert.equal(await actions.getSurveyForStudent(surveyId), null);
+  assert.equal(await actions.getPublicSurveyResults(surveyId), null);
+  assert.deepEqual(await outreach.getMyHomeSurveys(), []);
+  const submit = (id: string) => actions.submitSurveyResponse({ surveyId: id, answers: {}, publicResults: false });
+  assert.deepEqual(await submit(surveyId), await submit("missing"));
+  await actions.recordSurveyView(surveyId);
+  assert.deepEqual(await db.select().from(surveyViews), []);
+  assert.deepEqual(await queryCommunityUnread(db, member), []);
+  as("admin-1", "admin");
+  assert.ok((await edit("ALL", survey.version + 1)).success);
+  activeSession = { ...createSession(member, "student"), membership: "community" };
+  assert.equal((await actions.getSurveyForStudent(surveyId))?.id, surveyId);
+  assert.equal((await queryCommunityUnread(db, member)).length, 1);
+  await actions.recordSurveyView(surveyId);
+  as("admin-1", "admin");
+  assert.equal((await actions.getSurveyResults(surveyId))?.readSummary?.count, 1);
+  const listReadCount = async () => (await actions.listSurveys()).surveys.find((row) => row.id === surveyId)?.readCount;
+  assert.equal(await listReadCount(), 1);
+  assert.ok((await edit("ENROLLED", survey.version + 2)).success);
+  assert.equal(await listReadCount(), 0);
 });

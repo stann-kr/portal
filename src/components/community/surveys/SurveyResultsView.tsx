@@ -71,7 +71,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
         if (kind === "remind") {
           const result = await remindUnansweredStudents(results.id);
           if (!result.success) setError(result.error);
-          else setNotice(`답하지 않은 ${result.sentTo}명 중 알림을 켠 학생에게만 알림을 보냈습니다.`);
+          else setNotice(`답하지 않은 ${result.sentTo}명 중 알림을 켠 사람에게만 알림을 보냈습니다.`);
           refresh();
           return;
         }
@@ -114,7 +114,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
   }
   items.push({ key: "copy", label: "복사해서 새로 만들기", onSelect: () => run("copy") });
   if (unanswered > 0) {
-    items.push({ key: "remind", label: "안 답한 학생에게 알림", onSelect: (trigger) => confirm.request(trigger, "remind") });
+    items.push({ key: "remind", label: "미응답자에게 알림", onSelect: (trigger) => confirm.request(trigger, "remind") });
   }
   items.push({ key: "delete", label: "지우기", destructive: true, onSelect: (trigger) => confirm.request(trigger, "delete") });
   const actions = (
@@ -146,9 +146,9 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             confirm={confirm}
             tone="neutral"
             message={!results.hasOpened
-              ? "설문을 열면 수강 중 학생이 응답할 수 있습니다."
+              ? (results.audience === "ENROLLED" ? "설문을 열면 수강생만 응답할 수 있습니다." : "설문을 열면 커뮤니티 멤버도 응답할 수 있습니다.")
               : "설문을 다시 열어 응답을 받습니다. 알림은 다시 보내지 않습니다."}
-            detail={!results.hasOpened && results.targetCount > 0 ? <NotifyStudentsOption choice={push} disabled={busy} /> : null}
+            detail={!results.hasOpened && results.targetCount > 0 ? <NotifyStudentsOption label="알림 보내기" choice={push} disabled={busy} /> : null}
             confirmLabel={!results.hasOpened ? "열기" : "다시 열기"}
             pendingLabel="여는 중"
             pending={pending === "open"}
@@ -160,7 +160,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             confirm={confirm}
             tone="neutral"
             message={`답하지 않은 ${unanswered}명에게 알림을 보냅니다.`}
-            detail="알림을 켠 학생에게만 갑니다."
+            detail="알림을 켠 사람에게만 갑니다."
             confirmLabel="알림 보내기"
             pendingLabel="보내는 중"
             pending={pending === "remind"}
@@ -182,7 +182,7 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
       </div>
 
       <dl className="grid grid-cols-2 gap-px bg-background md:grid-cols-4">
-        <Stat label="상태" value={statusLabel} />
+        <Stat label="상태" value={results.audience === "ENROLLED" ? `${statusLabel} · 수강생만` : statusLabel} />
         {/* 응답에는 수강 종료한 학생 것도 남아 있어 지금 수강생 수와 비율처럼 붙이지 않는다. */}
         <Stat label="누적 응답" value={(
           <>
@@ -190,14 +190,14 @@ export function SurveyResultsView({ results, now }: { results: SurveyResults; no
             <span className="text-muted-foreground">
               {results.repeatable
                 ? results.respondentCount === null ? null : ` · 보낸 사람 ${results.respondentCount}명`
-                : ` · 지금 수강생 ${results.targetCount}명`}
+                : ` · 대상 ${results.targetCount}명`}
             </span>
           </>
         )} />
         <Stat label="마감" value={results.closesAt ? <span className="font-mono text-ui">{formatKstMonthDayTime(results.closesAt)}</span> : "직접 닫을 때까지"} />
         <Stat label="답을 보는 사람" value={results.publicResults ? "모두" : "Stann만"} />
       </dl>
-      {!results.hasOpened ? <p className="text-ui text-secondary-foreground">초안은 열기 전까지 학생에게 보이지 않습니다.</p> : null}
+      {!results.hasOpened ? <p className="text-ui text-secondary-foreground">설문을 열기 전까지는 나만 볼 수 있습니다.</p> : null}
       {results.description ? <p className="whitespace-pre-wrap break-words text-body text-foreground">{results.description}</p> : null}
       {results.readSummary ? <SurveyReaders summary={results.readSummary} total={results.targetCount} repeatable={results.repeatable} /> : null}
       <SurveyBreakdown key={String(results.repeatable)} results={results} />
@@ -224,7 +224,7 @@ function SurveyReaders({ summary, total, repeatable }: {
           readers={repeatable ? names.readers : names.readers.filter((reader) => reader.answered)}
           pending={repeatable ? undefined : names.readers.filter((reader) => !reader.answered)}
           unread={names.unread}
-          footnote="지금 수강 중인 학생이 처음 연 시각입니다. 이전 응답은 처음 답한 시각으로 표시합니다."
+          footnote="설문을 처음 연 시각입니다. 이전 응답은 처음 답한 시각으로 표시합니다."
         />
       ) : null}
     </div>
