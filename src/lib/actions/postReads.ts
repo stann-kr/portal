@@ -5,16 +5,16 @@
 "use server";
 
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
-import { and, asc, eq, isNull, ne, notLike, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notLike, or, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { postReads, postReminders, posts, profiles } from "@/db/schema";
 import { notifyPush } from "@/lib/push/notify";
 import { pushMessages } from "@/lib/push/messages";
 import { findPushOffStudentIds, PUSH_REMINDER_COOLDOWN_SECONDS } from "@/lib/push-notice-audience";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
 import { unreadPostsSql } from "@/lib/community-unread";
-import { publicAuthorName } from "@/lib/public-author-name";
+import { communityAuthorName } from "@/lib/public-author-name";
 
 /**
  * 학생이 게시물 상세를 열었을 때 부른다. 처음 한 번만 남고 다시 열어도 시각은 바뀌지 않는다.
@@ -23,7 +23,7 @@ import { publicAuthorName } from "@/lib/public-author-name";
 export async function recordPostRead(postId: string): Promise<void> {
   // 학생 시선(보기 전용)은 기록을 남기지 않는다.
   if (await isReadOnlyRequest()) return;
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.user.role !== "student") return;
   const studentId = session.user.id;
   if (typeof postId !== "string" || !postId || !studentId) return;
@@ -41,7 +41,7 @@ export async function recordPostRead(postId: string): Promise<void> {
  */
 export async function recordCommunityPostView(postId: string, readAt: number, boundaryIds: string[]) {
   if (await isReadOnlyRequest()) return;
-  const { user } = await requireAuth();
+  const { user } = await requirePortalAuth();
   if (!user.id || typeof postId !== "string" || !postId || !Number.isSafeInteger(readAt) ||
     readAt <= 0 || readAt > Math.floor(Date.now() / 1000) || !Array.isArray(boundaryIds)) return;
   // 경계 초의 댓글을 실제로 화면에 보낸 드문 경우만 그 초가 끝나기를 기다려 한 번에 기록한다.
@@ -65,7 +65,7 @@ export async function recordCommunityPostView(postId: string, readAt: number, bo
 /** 받은 믹스셋·채널 표시만 지운다. 실제 열람 기록(post_reads)은 건드리지 않는다. */
 export async function clearCommunityUnread(readAt: number, targets: { postId: string; boundaryIds: string }[]) {
   if (await isReadOnlyRequest()) return false;
-  const { user, studentView } = await requireAuth();
+  const { user, studentView } = await requirePortalAuth();
   if (studentView || !user.id || !Number.isSafeInteger(readAt) || readAt <= 0 || readAt > Math.floor(Date.now() / 1000)
     || !Array.isArray(targets) || !targets.length
     || targets.some((row) => typeof row?.postId !== "string" || typeof row.boundaryIds !== "string")) return false;
@@ -120,18 +120,18 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
 
   const activeStudent = and(
     eq(profiles.role, "student"),
-    eq(profiles.accountStatus, "ACTIVE"),
+    inArray(profiles.accountStatus, ["ACTIVE", "COMMUNITY"]),
     ne(profiles.id, post.authorId),
   );
   const [readRows, students] = await Promise.all([
     db
-      .select({ id: profiles.id, name: publicAuthorName, firstReadAt: postReads.firstReadAt })
+      .select({ id: profiles.id, name: communityAuthorName(true), firstReadAt: postReads.firstReadAt })
       .from(postReads)
       .innerJoin(profiles, eq(profiles.id, postReads.studentId))
       .where(and(eq(postReads.postId, postId), activeStudent))
       .orderBy(asc(postReads.firstReadAt), asc(profiles.id)),
     db
-      .select({ id: profiles.id, name: publicAuthorName })
+      .select({ id: profiles.id, name: communityAuthorName(true) })
       .from(profiles)
       .where(and(
         activeStudent,

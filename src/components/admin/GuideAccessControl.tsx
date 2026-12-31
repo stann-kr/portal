@@ -41,7 +41,7 @@ function changedPages(saved: StudentGuideAccessView, openIds: ReadonlySet<string
  * 여러 페이지를 고른 뒤 "저장"으로 한 번에 적용한다. 저장하기 전에는 학생에게 바뀌는 것이 없다.
  * 저장하지 못하면 고른 값을 그대로 두고 이유를 알린다.
  */
-export function GuideAccessControl({ headingId, studentId, studentName, initial }: { headingId?: string; studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
+export function GuideAccessControl({ headingId, studentId, studentName, initial, member }: { member?: boolean; headingId?: string; studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
   const [saved, setSaved] = useState(initial);
   const [setting, setSetting] = useState<GuideAccessSetting>(initial.setting);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(initial.pageIds));
@@ -109,13 +109,13 @@ export function GuideAccessControl({ headingId, studentId, studentName, initial 
   const openCount = pages.filter((page) => openIds.has(page.id)).length;
   const hint =
     setting === "CLOSED"
-      ? "닫힘이면 학생 메뉴에 가이드가 보이지 않습니다."
+      ? member ? "닫힘이면 메뉴에 가이드가 보이지 않습니다." : "닫힘이면 학생 메뉴에 가이드가 보이지 않습니다."
       : setting === "ALL"
         ? "나중에 만든 페이지도 함께 열립니다."
         : pages.length === 0
           ? "아직 만든 가이드 페이지가 없습니다."
           : openCount === 0
-            ? "고른 페이지가 없으면 학생에게는 닫힘과 같습니다."
+            ? member ? "고른 페이지가 없으면 닫힘과 같습니다." : "고른 페이지가 없으면 학생에게는 닫힘과 같습니다."
             : null;
 
   const body = (

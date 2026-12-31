@@ -9,10 +9,10 @@ export type TabKey = "guide" | "community" | "qna" | "memo-board" | "new-note-pi
   "surveys" | "new-survey" | `survey:${string}` | `survey-edit:${string}` |
   `note:${string}` | `post:${string}` | `thread:${string}` | `new-note:${string}` |
   `guide-edit:${string}` | `history:${string}` | `trash:${string}` | `day-memo:${string}` |
-  `home:${string}` | "my-notes" | "digging" | "drafts" | "new-question" | `analysis:${string}` |
-  `admin:${string}` | `student:${string}` | `archived-student:${string}` | `submission:${string}`;
+  `home:${string}` | "records" | "my-notes" | "digging" | "drafts" | "new-question" | `analysis:${string}` |
+  `admin:${string}` | `student:${string}` | `archived-student:${string}` | `member-student:${string}` | `submission:${string}`;
 
-export type WorkFlags = { role?: AppRole; documents?: boolean; memos?: boolean; admin?: boolean };
+export type WorkFlags = { member?: boolean; guideClosed?: boolean; role?: AppRole; documents?: boolean; memos?: boolean; admin?: boolean };
 
 /** 마지막 탭을 닫으면 돌아가는, 탭 없이도 보이는 첫 화면. */
 export const WORK_HOME: Readonly<Record<AppRole, { resource: TabKey; href: string; searches: readonly string[] }>> = {
@@ -46,10 +46,19 @@ function studentResource(path: string, search?: string): TabKey | null | undefin
   return undefined;
 }
 
-export function workResource(href: string, { role = "admin", documents = false, memos = false, admin = false }: WorkFlags = {}): TabKey | null {
+export function workResource(href: string, { role = "admin", member, guideClosed, documents = false, memos = false, admin = false }: WorkFlags = {}): TabKey | null {
   const [pathname = "", search] = href.split("#", 1)[0]!.split("?");
   const path = pathname.replace(/\/$/u, "");
   if (role === "student") {
+    if (member) {
+      if (path === "/dashboard/records") return "records";
+      if (path === "/dashboard/student") {
+        const section = new URLSearchParams(search).get("section");
+        return !section || section === "today" ? "home:today" : null;
+      }
+      if (path !== "/dashboard/drafts" && path !== "/community" && !path.startsWith("/community/") &&
+          (guideClosed || !(path === GUIDE_ROOT || path.startsWith(GUIDE_ROOT + "/")))) return null;
+    }
     const own = studentResource(path, search);
     if (own !== undefined) return own;
     admin = memos = false;
@@ -66,6 +75,9 @@ export function workResource(href: string, { role = "admin", documents = false, 
     if (path === "/dashboard/admin/assignments/new") return "admin:assignment-picker";
     const submission = decodeSegment(/^\/dashboard\/student\/assignments\/([^/]+)$/u.exec(path)?.[1]);
     if (submission) return `submission:${submission}`;
+    if (path === "/dashboard/admin/students/members") return "admin:members";
+    const memberId = decodeSegment(/^\/dashboard\/admin\/students\/members\/([^/]+)$/u.exec(path)?.[1]);
+    if (memberId) return `member-student:${memberId}`;
     if (path === "/dashboard/admin/students/archived") return "admin:archive";
     const archived = decodeSegment(/^\/dashboard\/admin\/students\/archived\/([^/]+)$/u.exec(path)?.[1]);
     if (archived) return `archived-student:${archived}`;

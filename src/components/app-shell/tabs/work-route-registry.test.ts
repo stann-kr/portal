@@ -14,6 +14,7 @@ const NON_WORK_ROUTES = {
   "/dashboard/student/assignments/analysis/[taskId]": "관리자는 해당 제출 상세로 이동",
   "/dashboard/qna/new": "관리자는 Q&A 목록으로 이동",
   "/dashboard/student": "학생 전용 홈",
+  "/dashboard/records": "커뮤니티 멤버 본인용 지난 기록",
   "/dashboard/student/digging": "학생 전용 디깅",
   "/dashboard/student/notes": "학생 전용 노트 목록",
   "/dashboard/student/notes/new": "학생 전용 노트 작성",
@@ -53,9 +54,17 @@ test("학생 등록표는 학생이 여는 화면만 받고 관리자 화면은 
       !closed.includes(path) && !aliases.includes(path);
     const route = restorableWorkRoute(sample, { role: "student", documents: true, memos: true, admin: true });
     assert.equal(Boolean(route), student, path);
+    const member = { role: "student" as const, member: true, documents: true, guideClosed: true };
+    const allowed = path === "/dashboard/student" || path === "/dashboard/records" || path === "/dashboard/drafts" ||
+      (student && path.startsWith("/community"));
+    assert.equal(Boolean(restorableWorkRoute(sample, member)), allowed, path);
   }
   assert.ok(STUDENT_WORK_ROUTE_REGISTRY.every((item) => item.role === "student"));
   assert.doesNotMatch(STUDENT_WORK_ROUTE_REGISTRY.map(({ pattern }) => pattern.source).join(" "), /admin|memos|snapshot/u);
+  const member = { role: "student" as const, member: true, documents: true };
+  assert.equal(restorableWorkRoute("/dashboard/student?section=workspace&view=assignments", member), null);
+  assert.equal(restorableWorkRoute("/dashboard/guide/page", member)?.resource, "guide");
+  assert.equal(restorableWorkRoute("/dashboard/records?tab=qna", member)?.label, "지난 기록");
   const label = (href: string) => restorableWorkRoute(href, { role: "student", documents: true })?.label;
   assert.deepEqual(["", "?section=workspace&view=daily", "?section=workspace&view=assignments"].map((query) => label(`/dashboard/student${query}`)), ["홈", "캘린더", "과제"]);
 });

@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { profiles } from "@/db/schema";
-import { requireAuth } from "@/lib/auth-guard";
+import { requirePortalAuth } from "@/lib/auth-guard";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 
@@ -18,13 +18,13 @@ function nameKey(value: string) {
 function otherNames(ownerId: string) {
   return sql<string>`(select json_group_array(json_array(display_name, nickname))
     from (select display_name, nickname from profiles
-      where id <> ${ownerId} and (account_status = 'ACTIVE' or role = 'admin') order by id))`;
+      where id <> ${ownerId} and (account_status IN ('ACTIVE', 'COMMUNITY') or role = 'admin') order by id))`;
 }
 
 /** 빈 문자열은 명시적으로 실명을 선택한 경우에만 보낸다. */
 export async function saveNickname(value: string): Promise<{ success: true } | { error: string }> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const { user } = await requireAuth();
+  const { user } = await requirePortalAuth();
   if (user.role !== "student") return { error: "학생만 설정할 수 있습니다." };
   if (typeof value !== "string" || /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u.test(value)) {
     return { error: "줄바꿈과 보이지 않는 문자는 쓸 수 없습니다." };
@@ -34,7 +34,7 @@ export async function saveNickname(value: string): Promise<{ success: true } | {
     return { error: "활동명을 1~20자로 입력해 주세요." };
   }
   const db = createDb();
-  const owner = and(eq(profiles.id, user.id), eq(profiles.role, "student"), eq(profiles.accountStatus, "ACTIVE"));
+  const owner = and(eq(profiles.id, user.id), eq(profiles.role, "student"), inArray(profiles.accountStatus, ["ACTIVE", "COMMUNITY"]));
   const key = nameKey(nickname);
   if (key === "stann" || key === "stannlumo") return { error: TAKEN };
   for (let attempt = 0; attempt < 2; attempt++) {

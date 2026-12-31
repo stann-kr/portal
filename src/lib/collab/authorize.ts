@@ -16,7 +16,7 @@ import { noteAccessNeedsMembership, resolveNoteAccess } from "@/lib/note-access-
  *
  * 노트·게시물은 같은 조회에서 읽은 lifecycle 표지(복원 revision)를 함께 돌려준다. room이 이 값으로 세대를 맞춘다.
  */
-export type CollabActor = { id: string; isAdmin: boolean };
+export type CollabActor = { id: string; isAdmin: boolean; membership?: "community" };
 
 export type CollabDocumentLoaders = {
   findNote(id: string): Promise<{
@@ -118,6 +118,10 @@ export async function authorizeCollabRequest(
   input: { key?: unknown; createNote?: unknown; notePane?: unknown },
   loaders: CollabDocumentLoaders,
 ): Promise<CollabAuthorization> {
+  if (actor.membership) {
+    const key = parseCollabDocKey(input.key);
+    if (input.createNote != null || (key?.kind !== "post" && !(key?.kind === "draft" && key.draftKind === "post"))) return DENIED;
+  }
   if (input.notePane !== undefined && (input.notePane !== true || input.createNote != null)) {
     return { ok: false, reason: "BAD_REQUEST" };
   }

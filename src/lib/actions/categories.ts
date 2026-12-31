@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { categories, posts } from "@/db/schema";
 import { and, eq, asc } from "drizzle-orm";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 
 // 같은 서버 렌더에서 공통 셸과 게시판이 채널 목록을 한 번만 읽는다.
 const readCategories = cache(async () => {
@@ -18,7 +18,7 @@ const readCategories = cache(async () => {
 });
 
 export async function getCategories() {
-  await requireAuth();
+  await requirePortalAuth();
   return readCategories();
 }
 

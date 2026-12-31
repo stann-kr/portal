@@ -12,11 +12,12 @@ import { ArchivedNotice } from "./ArchivedStudentBanner";
 export const TABS: { key: ArchivedRecordTab; label: string; empty: string }[] = [
   { key: "notes", label: "노트", empty: "노트가 없습니다." },
   { key: "assignments", label: "과제", empty: "제출한 과제가 없습니다." },
-  { key: "qna", label: "1:1 질문", empty: "질문이 없습니다." },
   { key: "digging", label: "디깅", empty: "디깅 기록이 없습니다." },
+  { key: "qna", label: "1:1 질문", empty: "질문이 없습니다." },
 ];
 
-export function ArchivedDetailLayout({ activeTab, student, counts, banner, children }: {
+export function ArchivedDetailLayout({ activeTab, student, counts, banner, children, mode = "archived" }: {
+  mode?: "archived" | "member" | "self";
   activeTab: ArchivedRecordTab;
   student?: { id: string; name: string };
   counts?: Record<ArchivedRecordTab, number>;
@@ -24,14 +25,16 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
   children?: ReactNode;
 }) {
   return (
-    <PageFrame width="list" back>
+    <PageFrame width="list" back={mode !== "self"}>
         <PageHeader
-          back={<BackLink href={student ? "/dashboard/admin/students/archived" : undefined}>수강 종료한 학생</BackLink>}
-          title={student?.name ?? <SkeletonText className="w-28" />}
+          back={mode === "self" ? undefined : mode === "member"
+            ? <BackLink href="/dashboard/admin/students/members">커뮤니티 멤버</BackLink>
+            : <BackLink href={student ? "/dashboard/admin/students/archived" : undefined}>수강 종료한 학생</BackLink>}
+          title={mode === "self" ? "지난 기록" : student?.name ?? <SkeletonText className="w-28" />}
         />
-        <div className="flex flex-col gap-2.5">
+        {mode !== "self" ? <div className="flex flex-col gap-2.5">
           {banner ?? <ArchivedNotice archivedLabel={<SkeletonText className="w-10" />} />}
-        </div>
+        </div> : null}
 
         <div className="flex flex-col">
           <ActiveTabRow active={activeTab} label="기록" className="sm:scroll-row max-sm:flex-wrap flex gap-5 touch:gap-3 sm:overflow-x-auto text-body">
@@ -40,7 +43,9 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
               return (
                 <LayoutLink
                   key={key}
-                  href={student ? buildArchivedStudentHref(student.id, key) : undefined}
+                  href={mode === "self" ? `/dashboard/records?tab=${key}` : mode === "member" && student
+                    ? `/dashboard/admin/students/members/${encodeURIComponent(student.id)}?tab=${key}`
+                    : student ? buildArchivedStudentHref(student.id, key) : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "relative flex h-11 shrink-0 items-center whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-9",

@@ -1,5 +1,7 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
+import { PageFrame, PageHeader } from "./page-frame";
 import { lazy, useState } from "react";
 import type { AppRole } from "@/components/app-shell/navigation";
 import { ADMIN_WORK_QUEUE_PATH } from "@/lib/admin-work-queue";
@@ -60,6 +62,17 @@ function RouteContent({ kind, role, search, guideArticleOnly }: PendingRoute) {
   switch (kind) {
     case "work-queue":
       return <WorkQueueLayout referenceTime={now} />;
+    case "member-home":
+    case "members":
+      return <PageFrame width="list" back={kind === "members"}>
+        <PageHeader title={kind === "members" ? "커뮤니티 멤버" : "홈"} />
+        {Array.from({ length: 3 }, (_, index) => <SkeletonText key={index} className="w-2/3" />)}
+      </PageFrame>;
+    case "records":
+      return <ArchivedDetailLayout mode="self" activeTab={resolveArchivedRecordTab(search.get("tab") ?? undefined)} />;
+    case "member-detail":
+      return <ArchivedDetailLayout mode="member" activeTab={resolveArchivedRecordTab(search.get("tab") ?? undefined)}
+        banner={<SkeletonText className="w-1/2" />} />;
     case "today":
       return <TodayLayout referenceTime={now} />;
     case "students":
@@ -144,9 +157,12 @@ function RouteContent({ kind, role, search, guideArticleOnly }: PendingRoute) {
 }
 
 export function RouteSkeleton(props: PendingRoute) {
+  const member = useCommunityMember();
+  const kind = member && !["records", "community", "post", "new-post", "post-trash", "post-history", "surveys", "survey", "guide-page", "drafts"].includes(props.kind)
+    ? "member-home" : props.kind;
   return (
-    <SkeletonRegion label={ROUTE_SKELETON_LABELS[props.kind]} className="min-w-0">
-      <RouteContent {...props} />
+    <SkeletonRegion label={ROUTE_SKELETON_LABELS[kind]} className="min-w-0">
+      <RouteContent {...props} kind={kind} />
     </SkeletonRegion>
   );
 }

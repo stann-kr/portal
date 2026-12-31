@@ -13,7 +13,7 @@ import { and, asc, count, desc, eq, inArray, isNull, isNotNull, ne, sql } from "
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { profiles, surveyAnswers, surveyQuestions, surveyResponses, surveys, surveyViews } from "@/db/schema";
-import { requireAdmin, requireAuth, type AuthSession } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth, type AuthSession } from "@/lib/auth-guard";
 import { parseCreationOperationId } from "@/lib/creation-operation";
 import { parseKstDateTimeInput } from "@/lib/date-input";
 import {
@@ -523,7 +523,7 @@ export async function getSurveyResults(surveyId: string): Promise<SurveyResults 
 
 /** 열려 있으면 먼저 답한 학생만, 마감 뒤에는 모든 학생이 공개 결과를 볼 수 있다. */
 export async function getPublicSurveyResults(surveyId: string): Promise<PublicSurveyResults | null> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const studentId = requireStudent(session);
   if (session.studentView) return null;
   const survey = await findSurvey(surveyId);
@@ -557,6 +557,7 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
       studentId: profiles.id,
       displayName: forStudents ? groupDisplayName(false) : profiles.displayName,
       nickname: forStudents ? sql<null>`NULL` : profiles.nickname,
+      member: forStudents ? sql<number>`0` : sql<number>`${profiles.accountStatus} = 'COMMUNITY'`,
       questionId: surveyAnswers.questionId,
       value: surveyAnswers.value,
     }).from(surveyResponses)
@@ -586,7 +587,7 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
     let person = people.get(responseId);
     if (!person) {
       person = {
-        name: surveyName(row), submittedAt: row.submittedAt, answers: {},
+        name: row.member ? `${surveyName(row)} · 멤버` : surveyName(row), submittedAt: row.submittedAt, answers: {},
         ...(!forStudents ? { responseId, acked: Boolean(row.ackedAt) } : {}),
       };
       people.set(responseId, person);
@@ -636,7 +637,7 @@ const SURVEY_LIST_LIMIT = 100;
 
 /** 설문 목록(최근 100개, 더 있으면 truncated). 관리자는 모든 설문과 응답 수, 학생은 초안이 아닌 설문과 내 응답 여부. */
 export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; truncated: boolean }> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const db = createDb();
   const isAdmin = session.user.role === "admin";
   const found = await db
@@ -692,7 +693,7 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
 /** 미리 받기와 분리해 학생 화면이 실제로 보일 때만 호출한다. */
 export async function recordSurveyView(surveyId: string): Promise<void> {
   if (await isReadOnlyRequest()) return;
-  const { user, studentView } = await requireAuth();
+  const { user, studentView } = await requirePortalAuth();
   if (studentView || user.role !== "student" || !user.id || typeof surveyId !== "string" || !surveyId) return;
   await createDb().run(sql`
     INSERT OR IGNORE INTO survey_views (survey_id, profile_id, first_viewed_at)
@@ -702,7 +703,7 @@ export async function recordSurveyView(surveyId: string): Promise<void> {
 
 /** 학생: 응답 화면. 초안은 없는 것으로 본다. 내 응답만 함께 읽는다. */
 export async function getSurveyForStudent(surveyId: string): Promise<StudentSurvey | null> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const studentId = requireStudent(session);
   const survey = await findSurvey(surveyId);
   if (!survey || survey.status === "DRAFT") return null;
@@ -777,7 +778,7 @@ export async function getSurveyForStudent(surveyId: string): Promise<StudentSurv
  */
 export async function submitSurveyResponse(input: { version?: number; surveyId: unknown; answers: unknown; publicResults: unknown; entryKey?: unknown }): Promise<ActionResult<{ updated: boolean }>> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.studentView) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const studentId = requireStudent(session);
   const survey = await findSurvey(input?.surveyId);

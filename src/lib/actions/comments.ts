@@ -8,13 +8,14 @@
  */
 "use server";
 
+import { canPostSql } from "@/lib/student-status";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
 import { createDb } from "@/db/client";
 import { comments, posts, profiles } from "@/db/schema";
 import { and, eq, asc, isNull, sql } from "drizzle-orm";
-import { assertOwnerOrAdmin, requireAuth } from "@/lib/auth-guard";
+import { assertOwnerOrAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { CREATION_OPERATION_FIELD, deriveCreationResourceId, resolveCreationOperationId } from "@/lib/creation-operation";
 import { COMMENT_MAX_LENGTH, COMMENT_PARENT_FIELD, COMMENT_REPLY_TO_FIELD } from "@/lib/community-comment";
 import { COMMENT_TIME_MARKER_FIELD, parseTimeMarkerRange } from "@/lib/community-mixset-media";
@@ -47,7 +48,7 @@ export async function getCommentsByPost(postId: string) {
 }
 
 export async function getPostCommentSnapshot(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const db = createDb();
   const [post] = await db
     .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
@@ -104,7 +105,7 @@ async function notifyCommentAdded(
   db: ReturnType<typeof createDb>,
   postId: string,
   post: { title: string; authorId: string },
-  session: Awaited<ReturnType<typeof requireAuth>>,
+  session: Awaited<ReturnType<typeof requirePortalAuth>>,
   reply: { rootId: string; rootAuthorId: string; replyToId: string | null } | null,
   commentId: string,
   mention: { ids: readonly string[]; contentHtml: string } = { ids: [], contentHtml: "" },
@@ -178,7 +179,7 @@ export async function createComment(
   formData: FormData,
 ): Promise<CreateCommentState> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
 
   const silent = isSilentPush(session, formData.get("pushMode"));
   const rawContent = formData.get("content");
@@ -274,7 +275,7 @@ export async function createComment(
       inserted = await db.insert(comments).values({
         id: commentId,
         postId: postGuard,
-        authorId: session.user.id!,
+        authorId: sql`(SELECT writer.id FROM profiles AS writer WHERE writer.id = ${session.user.id} AND ${sql.raw(canPostSql("writer"))})`,
         contentHtml,
         timeMarkerSeconds,
         timeMarkerEndSeconds,
@@ -367,7 +368,7 @@ export async function updateComment(
   input: { content: string; expectedHtml: string; mentionIds?: readonly string[]; pushMode?: string },
 ): Promise<UpdateCommentResult> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const content = typeof input?.content === "string" ? input.content.trim() : "";
   if (!content) return { error: "댓글 내용을 입력해주세요." };
   if ([...content].length > COMMENT_MAX_LENGTH) return { error: `댓글은 ${new Intl.NumberFormat("ko-KR").format(COMMENT_MAX_LENGTH)}자까지 쓸 수 있습니다.` };
@@ -449,7 +450,7 @@ export type DeleteCommentResult = { success: true } | { error: string };
  */
 export async function deleteComment(commentId: string, postId: string): Promise<DeleteCommentResult> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const db = createDb();
 
   const [activePost] = await db

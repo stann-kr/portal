@@ -1,5 +1,7 @@
 "use client";
 
+import { isMemberPushCategory } from "@/lib/push/messages";
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { AccountDialogHandle } from "@/components/auth/LocalDraftManager";
 import { Button } from "@/components/ui/button";
@@ -269,6 +271,7 @@ export function NotificationSettingsControl({
   isAdmin: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const member = useCommunityMember();
   const [showGuide, setShowGuide] = useState(false);
   const [state, setState] = useState<DeviceState>({ kind: "loading" });
   const [pending, setPending] = useState<"enable" | "disable" | "test" | null>(null);
@@ -416,7 +419,7 @@ export function NotificationSettingsControl({
         <DialogHeader>
           <DialogTitle>알림 설정</DialogTitle>
           <DialogDescription>
-            {isAdmin ? "과제 제출·레슨 일정 변경·질문과 답글·커뮤니티 소식을 알려 드립니다."
+            {member ? "공지와 커뮤니티 새 글, 댓글, 멘션을 알려 드립니다." : isAdmin ? "과제 제출·레슨 일정 변경·질문과 답글·커뮤니티 소식을 알려 드립니다."
               : "과제 피드백·새 과제·레슨 일정 변경·질문 답변·공지·커뮤니티 새 글과 댓글을 알려 드립니다."}
             {" "}아래에서 종류별로 끌 수 있습니다.
           </DialogDescription>
@@ -429,7 +432,7 @@ export function NotificationSettingsControl({
             <Button type="button" variant="secondary" className="h-11" onClick={() => setShowGuide(true)}>켜는 방법</Button>
           )}
           {muted ? (
-            <CategorySection rows={CATEGORY_ROWS[isAdmin ? "admin" : "student"]} muted={muted} changes={categoryChanges} onToggle={toggleCategory} error={categoryError} />
+            <CategorySection rows={member ? CATEGORY_ROWS.student.filter((row) => isMemberPushCategory(row.category)) : CATEGORY_ROWS[isAdmin ? "admin" : "student"]} muted={muted} changes={categoryChanges} onToggle={toggleCategory} error={categoryError} />
           ) : null}
           <div className="flex flex-wrap gap-2 md:justify-end">
             <Button type="button" variant="outline" className="h-11 flex-auto rounded-touch text-body md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui" disabled={pending !== null} onClick={() => handleOpenChange(false)}>

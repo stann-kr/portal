@@ -6,10 +6,10 @@
 
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDb } from "@/db/client";
-import { requireAuth } from "@/lib/auth-guard";
+import { requirePortalAuth } from "@/lib/auth-guard";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { readPushConfig } from "@/lib/push/config";
-import { PUSH_CATEGORIES, pushMessages, type PushCategory } from "@/lib/push/messages";
+import { isMemberPushCategory, PUSH_CATEGORIES, pushMessages, type PushCategory } from "@/lib/push/messages";
 import { sendWebPush } from "@/lib/push/send";
 import {
   deletePushSubscription,
@@ -39,7 +39,7 @@ function readEndpoint(value: unknown): string | null {
 }
 
 export async function getPushSetup(endpoint: string | null): Promise<PushSetupState> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const config = readPushConfig();
   if (!config) return { publicKey: null, registered: false, deviceCount: 0, mutedCategories: [] };
   const db = createDb();
@@ -47,7 +47,7 @@ export async function getPushSetup(endpoint: string | null): Promise<PushSetupSt
     readPushSubscriptionState(db, session.user.id, readEndpoint(endpoint)),
     readMutedPushCategories(db, session.user.id),
   ]);
-  return { publicKey: config.publicKey, ...state, mutedCategories };
+  return { publicKey: config.publicKey, ...state, mutedCategories: session.membership ? mutedCategories.filter(isMemberPushCategory) : mutedCategories };
 }
 
 export type PushMutationResult = { ok: true } | { ok: false; error: string };
@@ -56,7 +56,7 @@ const SAVE_FAILED = "알림을 켜지 못했습니다. 잠시 뒤 다시 시도�
 
 export async function savePushSubscription(subscription: unknown): Promise<PushMutationResult> {
   if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (!readPushConfig()) return { ok: false, error: "지금은 알림을 켤 수 없습니다. Stann에게 알려 주세요." };
   const target = parsePushSubscriptionInput(subscription);
   if (!target) return { ok: false, error: SAVE_FAILED };
@@ -70,7 +70,7 @@ export async function savePushSubscription(subscription: unknown): Promise<PushM
 
 export async function removePushSubscription(endpoint: string): Promise<PushMutationResult> {
   if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const value = readEndpoint(endpoint);
   if (!value) return { ok: true };
   try {
@@ -85,7 +85,7 @@ export type TestPushResult = { ok: true } | { ok: false; error: string; unregist
 
 /** 이 기기로만 테스트 알림을 바로 보낸다(응답 뒤가 아니라 결과를 화면에 알려 주기 위해 기다린다). */
 export async function sendTestPush(endpoint: string): Promise<TestPushResult> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.studentView) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const config = readPushConfig();
   const value = readEndpoint(endpoint);
@@ -104,8 +104,8 @@ export async function sendTestPush(endpoint: string): Promise<TestPushResult> {
 /** 본인 계정의 알림 종류 하나를 켜거나 끈다. 정해진 종류만 받는다. */
 export async function setPushCategory(category: string, enabled: boolean): Promise<PushMutationResult> {
   if (await isReadOnlyRequest()) return { ok: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
-  if (!(PUSH_CATEGORIES as readonly string[]).includes(category) || typeof enabled !== "boolean") {
+  const session = await requirePortalAuth();
+  if ((session.membership && !isMemberPushCategory(category)) || !(PUSH_CATEGORIES as readonly string[]).includes(category) || typeof enabled !== "boolean") {
     return { ok: false, error: "알 수 없는 알림 종류입니다." };
   }
   try {

@@ -20,7 +20,7 @@ import {
 import { readGuideRestoreTarget } from "@/lib/collab/restore-targets";
 import { revalidatePath } from "next/cache";
 import { createDbContext } from "@/db/client";
-import { requireAdmin, requireAuth, type AuthSession } from "@/lib/auth-guard";
+import { requireAdmin, requireAuth, requirePortalAuth, type AuthSession } from "@/lib/auth-guard";
 import { canViewGuidePage, resolveGuideViewerAccess, type GuideViewerAccess } from "@/lib/guide-access";
 import { readRuntimeEnv } from "@/lib/runtime-env";
 import {
@@ -126,7 +126,7 @@ const toolIds = new Set(Object.keys(GUIDE_TOOLS));
 
 /** 사이드 목록용 페이지 제목·순서·실습 유무. 학생은 열린 페이지만 받는다. */
 export async function getGuidePages() {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const context = createDbContext();
   const access = await resolveGuideViewerAccess(context, viewerOf(session));
   if (access.kind === "closed") return [];
@@ -135,7 +135,7 @@ export async function getGuidePages() {
 
 /** 보는 사람에게 가이드가 닫혀 있는지(열린 페이지가 하나도 없음). 닫힌 학생에게는 안내만 보인다. */
 export async function isGuideClosedForViewer(): Promise<boolean> {
-  return (await viewerAccess(await requireAuth())).kind === "closed";
+  return (await viewerAccess(await requirePortalAuth())).kind === "closed";
 }
 
 /**
@@ -143,7 +143,7 @@ export async function isGuideClosedForViewer(): Promise<boolean> {
  * 링크를 글자로 바꿔 보낸다. 관리자와 "전체" 학생은 본문 그대로다.
  */
 export async function getGuidePage(pageId: string): Promise<GuidePageRecord | null> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const id = parseGuidePageId(pageId);
   const access = await viewerAccess(session);
   if (!id || !canViewGuidePage(access, id)) return null;

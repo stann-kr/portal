@@ -70,6 +70,14 @@ export async function findStudentTarget(
   return profile?.role === "student" ? profile : null;
 }
 
+/** 관리자만 로그인 가능한 학생·멤버의 계정과 가이드 열람을 관리한다. 레슨 업무에는 쓰지 않는다. */
+export async function requirePortalStudentAccount(studentId: string): Promise<PortalProfile> {
+  await requireAdmin();
+  const profile = typeof studentId === "string" && studentId ? await findPortalProfileById(studentId) : null;
+  if (profile?.role !== "student") throw new Error("Student not found");
+  return profile;
+}
+
 /**
  * 관리자 전용 학생 대상 action에서 실제 활성 학생 profile을 요구한다.
  */

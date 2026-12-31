@@ -8,12 +8,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createDb, createDbContext } from "@/db/client";
-import { lessons, profiles } from "@/db/schema";
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { assignmentTasks, assignments, lessons, profiles } from "@/db/schema";
+import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import * as bcrypt from "bcryptjs";
 import {
   findStudentTarget,
   requireAdmin,
+  requirePortalStudentAccount,
   requireStudentTarget,
 } from "@/lib/auth-guard";
 import {
@@ -43,6 +44,7 @@ import {
   activeStudentProfileCondition,
   ACTIVE_ACCOUNT_STATUS,
   ARCHIVED_ACCOUNT_STATUS,
+  COMMUNITY_ACCOUNT_STATUS,
 } from "@/lib/student-status";
 import { readLessonGroupMemberIds, readStudentLessonGroupId } from "@/lib/lesson-groups";
 import {
@@ -193,14 +195,14 @@ export async function reissueStudentInvite(studentId: string): Promise<ReissuedI
  * 기존 로그인과 함께 모든 기기의 푸시 구독도 끊는다(학생이 다시 로그인하면 그 기기가 다시 등록된다).
  */
 export async function resetStudentPassword(studentId: string): Promise<string> {
-  const student = await requireStudentTarget(studentId);
+  const student = await requirePortalStudentAccount(studentId);
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = temporaryPasswordHash(await bcrypt.hash(temporaryPassword, 10));
 
   try {
     await executeDocumentStatementsAtomically(createDbContext(), [
       {
-        query: "UPDATE profiles SET password_hash = ? WHERE id = ? AND role = 'student'",
+        query: "UPDATE profiles SET password_hash = ? WHERE id = ? AND role = 'student' AND account_status IN ('ACTIVE','COMMUNITY')",
         params: [passwordHash, student.id],
       },
       DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
@@ -215,7 +217,7 @@ export async function resetStudentPassword(studentId: string): Promise<string> {
 
 /** 학생 계정이 가입 대기·임시 비밀번호·일반 중 어느 상태인지 확인한다. hash는 돌려주지 않는다. */
 export async function getStudentAccountState(studentId: string): Promise<StoredCredentialState> {
-  const student = await requireStudentTarget(studentId);
+  const student = await requirePortalStudentAccount(studentId);
   const [row] = await createDb()
     .select({ passwordHash: profiles.passwordHash })
     .from(profiles)
@@ -377,8 +379,51 @@ export async function archiveStudent(
   deleteUpcomingLessons: boolean = false,
 ): Promise<Extract<StudentArchiveResult, { ok: false }>> {
   await requireAdmin();
-  const student = typeof studentId === "string" && studentId ? await findStudentTarget(studentId) : null;
-  if (!student) return { ok: false, error: ARCHIVE_TARGET_MISSING };
+  const result = await transitionAccount(studentId, ACTIVE_ACCOUNT_STATUS, ARCHIVED_ACCOUNT_STATUS, deleteUpcomingLessons);
+  if (!result.ok) return result;
+  redirect(ADMIN_STUDENTS_PATH);
+}
+
+type AccountStatus = typeof profiles.$inferSelect.accountStatus;
+export type MemberTransition = "finish" | "join" | "resume" | "archive";
+const TRANSITIONS = {
+  finish: [ACTIVE_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS],
+  join: [ARCHIVED_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS],
+  resume: [COMMUNITY_ACCOUNT_STATUS, ACTIVE_ACCOUNT_STATUS],
+  archive: [COMMUNITY_ACCOUNT_STATUS, ARCHIVED_ACCOUNT_STATUS],
+} as const;
+
+/** 확인을 열 때 현재 남아 있는 레슨과 제출 없이 열려 있는 과제를 센다. 회차를 새로 만들지 않는다. */
+export async function getMemberTransitionCounts(studentId: string) {
+  await requireAdmin();
+  const db = createDb();
+  const [[upcoming], [open]] = await Promise.all([
+    db.select({ value: count() }).from(lessons).where(and(eq(lessons.studentId, studentId), gte(lessons.scheduledAt, new Date()))),
+    db.select({ value: count() }).from(assignmentTasks)
+      .leftJoin(assignments, and(eq(assignments.taskId, assignmentTasks.id), eq(assignments.studentId, assignmentTasks.studentId)))
+      .where(and(eq(assignmentTasks.studentId, studentId), isNull(assignmentTasks.closedAt), isNull(assignments.id))),
+  ]);
+  return { upcoming: Number(upcoming?.value ?? 0), open: Number(open?.value ?? 0) };
+}
+
+export async function changeMemberStatus(
+  studentId: string, transition: MemberTransition, deleteUpcomingLessons = false,
+): Promise<StudentArchiveResult> {
+  await requireAdmin();
+  if (typeof transition !== "string" || !Object.hasOwn(TRANSITIONS, transition)) return { ok: false, error: "전환할 상태를 확인해 주세요." };
+  const [from, to] = TRANSITIONS[transition];
+  return transitionAccount(studentId, from, to, to !== ACTIVE_ACCOUNT_STATUS && deleteUpcomingLessons === true);
+}
+
+async function transitionAccount(
+  studentId: string, from: AccountStatus, to: AccountStatus, deleteUpcomingLessons: boolean,
+): Promise<StudentArchiveResult> {
+  const missing = from === ACTIVE_ACCOUNT_STATUS && to === ARCHIVED_ACCOUNT_STATUS
+    ? ARCHIVE_TARGET_MISSING : "계정 상태가 바뀌었습니다. 새로 고쳐 주세요.";
+  if (typeof studentId !== "string" || !studentId) return { ok: false, error: missing };
+  const [student] = await createDb().select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email })
+    .from(profiles).where(and(eq(profiles.id, studentId), eq(profiles.role, "student"), eq(profiles.accountStatus, from))).limit(1);
+  if (!student) return { ok: false, error: missing };
   const now = new Date();
   const nowSeconds = Math.floor(now.getTime() / 1_000);
   const upcomingIds = deleteUpcomingLessons === true
@@ -389,13 +434,15 @@ export async function archiveStudent(
     : [];
   const statements: DocumentAtomicStatement[] = [
     {
-      query: "UPDATE profiles SET account_status = ?, archived_at = ? WHERE id = ? AND role = 'student' AND account_status = ?",
-      params: [ARCHIVED_ACCOUNT_STATUS, nowSeconds, student.id, ACTIVE_ACCOUNT_STATUS],
+      query: `UPDATE profiles SET account_status = ?,
+        archived_at = CASE WHEN ? = 'ACTIVE' THEN NULL WHEN account_status = 'ACTIVE' THEN ? ELSE archived_at END
+        WHERE id = ? AND role = 'student' AND account_status = ?`,
+      params: [to, to, nowSeconds, student.id, from],
     },
     DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
-    // 이 학생을 부른 커뮤니티 멘션 기록(0045). 수강을 마치면 홈 카드를 볼 수 없고 복원해도 지난 멘션을 되살리지 않는다.
-    // 글·댓글 안의 이름(칩)은 그대로 남는다. 이 학생이 남을 부른 기록은 받은 사람의 카드라 그대로 둔다.
-    { query: "DELETE FROM community_mentions WHERE mentioned_id = ?", params: [student.id] },
+    // 멤버로 바꾸면 현재 열람 허용만 거둔다. 고른 페이지와 받은 멘션은 남긴다.
+    ...(to === COMMUNITY_ACCOUNT_STATUS ? [{ query: "DELETE FROM guide_access WHERE student_id = ?", params: [student.id] }] : []),
+    ...(to === ARCHIVED_ACCOUNT_STATUS ? [{ query: "DELETE FROM community_mentions WHERE mentioned_id = ?", params: [student.id] }] : []),
     // 읽은 뒤 지난 시각으로 옮긴 레슨은 지우지 않는다(남은 DELETED 표시는 다음 동기화가 로컬 내용으로 되돌린다).
     ...upcomingIds.flatMap((lessonId) => [
       markLinksDeletedStatement("LESSON", lessonId, student.id, now),
@@ -405,13 +452,13 @@ export async function archiveStudent(
   try {
     await executeDocumentStatementsAtomically(createDbContext(), statements);
   } catch (error) {
-    if (isBatchAbort(error)) return { ok: false, error: ARCHIVE_TARGET_MISSING };
+    if (isBatchAbort(error)) return { ok: false, error: missing };
     throw error;
   }
   revalidateStudentLists();
-  await scheduleGroupCalendarResync(student.id);
+  if (from === ACTIVE_ACCOUNT_STATUS || to === ACTIVE_ACCOUNT_STATUS) await scheduleGroupCalendarResync(student.id);
   if (upcomingIds.length > 0) await schedulePruneDeletedStudentCalendarCopies(student.id);
-  redirect(ADMIN_STUDENTS_PATH);
+  return { ok: true, name: archiveDisplayName(student) };
 }
 
 /** 수강 종료한 학생을 복원한다. 기록·비밀번호·그룹 자리·캘린더 연결은 그대로라 바로 다시 로그인할 수 있다. */
@@ -440,22 +487,22 @@ export async function restoreStudent(studentId: string): Promise<StudentArchiveR
 export type ArchivedStudent = { id: string; email: string; displayName: string | null; archivedAt: Date | null };
 
 /** 수강 종료한 학생(최근에 종료한 학생부터). 상태를 보지 않는 별도 조회라 학생 대상 action 경계와 섞지 않는다. */
-export async function getArchivedStudents(): Promise<ArchivedStudent[]> {
+export async function getArchivedStudents(members = false): Promise<ArchivedStudent[]> {
   await requireAdmin();
   return createDb()
     .select({ id: profiles.id, email: profiles.email, displayName: profiles.displayName, archivedAt: profiles.archivedAt })
     .from(profiles)
-    .where(and(eq(profiles.role, "student"), eq(profiles.accountStatus, ARCHIVED_ACCOUNT_STATUS)))
+    .where(and(eq(profiles.role, "student"), eq(profiles.accountStatus, members ? COMMUNITY_ACCOUNT_STATUS : ARCHIVED_ACCOUNT_STATUS)))
     .orderBy(desc(profiles.archivedAt), profiles.displayName, profiles.email);
 }
 
 /** 학생 목록 아래 '수강 종료한 학생 N명' 링크의 숫자. 0이면 링크를 그리지 않는다. */
-export async function getArchivedStudentCount(): Promise<number> {
+export async function getArchivedStudentCount(members = false): Promise<number> {
   await requireAdmin();
   const rows = await createDb()
     .select({ value: count() })
     .from(profiles)
-    .where(and(eq(profiles.role, "student"), eq(profiles.accountStatus, ARCHIVED_ACCOUNT_STATUS)));
+    .where(and(eq(profiles.role, "student"), eq(profiles.accountStatus, members ? COMMUNITY_ACCOUNT_STATUS : ARCHIVED_ACCOUNT_STATUS)));
   return Number(rows[0]?.value ?? 0);
 }
 

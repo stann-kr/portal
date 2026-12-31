@@ -2,7 +2,7 @@ import { mentionIdsInHtml } from "@/lib/mentions";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { notFound } from "next/navigation";
 import { redirectPage } from "@/components/student-view/redirect-page";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import {
   getPostIncludingTrash,
   getPostRevisions,
@@ -43,7 +43,7 @@ export default async function PostHistoryPage({
   params: Promise<{ postId: string }>;
   searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   const { postId } = await params;
   // 남이 휴지통으로 보낸 게시물은 없는 게시물처럼 404로 보인다.

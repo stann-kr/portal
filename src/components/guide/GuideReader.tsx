@@ -606,7 +606,7 @@ export function GuideReader({
         <p role="status" className="max-w-[760px] bg-muted px-3.5 py-2.5 text-ui text-foreground">{notice}</p>
       ) : null}
 
-      <GuideQuestions
+      {showStudentNames || canAsk ? <GuideQuestions
         showStudentNames={showStudentNames}
         canAsk={canAsk}
         onAsk={() => openQuestion({ pageId: page.id, pageTitle: page.title, blockId: null, quote: page.title })}
@@ -621,7 +621,7 @@ export function GuideReader({
             onGoToBlock={(blockId) => goToBlock(blockId)}
           />
         )}
-      </GuideQuestions>
+      </GuideQuestions> : null}
 
       {moved.length > 0 ? (
         <section aria-labelledby={movedHeadingId} className="flex max-w-[760px] flex-col gap-3">

@@ -9,7 +9,7 @@ import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { PUSH_NOTICE_MAX_LENGTH, profiles, pushNoticeRecipients, pushNotices } from "@/db/schema";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { parseCreationOperationId } from "@/lib/creation-operation";
 import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
 import { notifyPush } from "@/lib/push/notify";
@@ -255,7 +255,7 @@ export async function deletePushNotice(noticeId: string): Promise<ActionResult<o
 
 /** 학생: 아직 확인하지 않은, 나에게 온 알림(최신 위). 관리자는 빈 목록. */
 export async function getMyUnreadPushNotices(): Promise<StudentPushNotice[]> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.user.role !== "student" || !session.user.id) return [];
   return createDb()
     .select({ id: pushNotices.id, body: pushNotices.body, createdAt: pushNotices.createdAt })
@@ -270,7 +270,7 @@ export async function getMyUnreadPushNotices(): Promise<StudentPushNotice[]> {
 export async function markPushNoticeRead(noticeId: string): Promise<void> {
   // 학생 시선(보기 전용)은 기록을 남기지 않는다.
   if (await isReadOnlyRequest()) return;
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.user.role !== "student" || !session.user.id) return;
   if (typeof noticeId !== "string" || !noticeId) return;
   await createDb()

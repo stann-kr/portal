@@ -11,7 +11,7 @@ import { getCategories } from "@/lib/actions/categories";
 import { getPostReadSummary } from "@/lib/actions/postReads";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { PostDetailClient } from "./PostDetailClient";
 import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -35,7 +35,7 @@ export default async function PostDetailPage({
   const query = await searchParams;
   const returnTo = safeReturnPath(query.returnTo, "/community");
   const readAt = new Date().getTime();
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
 
   // 남이 휴지통으로 보낸 게시물은 오류 화면이 아니라 아래 "찾을 수 없습니다" 안내로 보인다.

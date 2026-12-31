@@ -1,17 +1,17 @@
 /**
  * 커뮤니티 멘션 기록(0045 `community_mentions`, 캔버스 Mentions1213) — 서버 action에서만 부른다.
  *
- * - 부를 수 있는 사람: 수강 중이고 가입한 학생(activeSignedUpStudent)과 관리자(Stann). 나 자신은 없다.
+ * - 부를 수 있는 사람: 가입한 학생·커뮤니티 멤버과 관리자(Stann). 나 자신은 없다.
  * - 서버는 넘어온 id를 다시 확인한다. 글 본문 HTML의 멘션 표식도 같은 기준으로 맞춰(rewriteMentionSpans)
  *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(나중에 수강을 마친 학생 등)은
  *   글자를 그대로 두되 새로 기록·알림하지 않는다.
  * - 글·댓글을 고치면 새로 불린 사람의 줄만 더하고(알림 대상), 빠진 사람의 줄은 지운다.
  */
-import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, notLike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { DrizzleDb } from "@/db/client";
 import { comments, communityMentions, posts, profiles } from "@/db/schema";
-import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import {
   commentEditableText,
@@ -33,7 +33,8 @@ export const MENTION_INBOX_LIMIT = 20;
 
 const mentionableProfile = or(
   and(eq(profiles.role, "admin"), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)),
-  activeSignedUpStudent,
+  and(eq(profiles.role, "student"), inArray(profiles.accountStatus, ["ACTIVE", "COMMUNITY"]),
+    or(isNull(profiles.passwordHash), notLike(profiles.passwordHash, `${INVITE_HASH_PREFIX}%`))),
 );
 
 type MentionProfile = { displayName: string | null; nickname: string | null; email: string };

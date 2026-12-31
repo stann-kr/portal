@@ -1,3 +1,4 @@
+import { canPostSql } from "@/lib/student-status";
 import { and, eq, sql } from "drizzle-orm";
 import type { DbContext } from "@/db/client";
 import {
@@ -587,7 +588,7 @@ export async function createPostAtomically(
           )
           SELECT ?, profile.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL
           FROM profiles AS profile
-          WHERE profile.id = ? AND (? <> 'ANNOUNCEMENT' OR ? = 1)
+          WHERE profile.id = ? AND ${canPostSql("profile")} AND (? <> 'ANNOUNCEMENT' OR ? = 1)
         `,
         params: [
           write.postId,

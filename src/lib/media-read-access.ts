@@ -3,7 +3,7 @@
  * @description 인증형 media 읽기 권한의 단일 판단. 전달 경로(`/api/media/[id]`)와 파형 경로
  * (`/api/media/[id]/peaks`)가 같은 규칙으로 "이 사람이 이 매체를 읽을 수 있는가"를 판단한다.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { createDb } from "@/db/client";
 import {
   lessonGroupMembers,
@@ -39,12 +39,14 @@ async function loadDocumentImageResource(
   db: Db,
   resourceType: string | null,
   resourceId: string,
+  memberId?: string,
 ): Promise<MediaDeliveryResourceContext> {
   if (resourceType === "PRIVATE_NOTE") {
     const [note] = await db
       .select({ studentId: privateNotes.studentId, groupId: privateNotes.groupId })
       .from(privateNotes)
-      .where(eq(privateNotes.id, resourceId))
+      .where(and(eq(privateNotes.id, resourceId), memberId
+        ? and(eq(privateNotes.studentId, memberId), isNull(privateNotes.groupId), isNull(privateNotes.deletedAt)) : undefined))
       .limit(1);
     if (!note) return null;
     if (!note.groupId) return { kind: "PRIVATE_NOTE", studentId: note.studentId };
@@ -70,7 +72,8 @@ async function loadDocumentImageResource(
       .select({ studentId: qnaThreads.studentId })
       .from(qnaReplies)
       .innerJoin(qnaThreads, eq(qnaReplies.threadId, qnaThreads.id))
-      .where(eq(qnaReplies.id, resourceId))
+      .where(and(eq(qnaReplies.id, resourceId), memberId
+        ? and(eq(qnaThreads.studentId, memberId), isNull(qnaThreads.deletedAt)) : undefined))
       .limit(1);
     return thread ? { kind: "QNA_REPLY", studentId: thread.studentId } : null;
   }
@@ -120,12 +123,13 @@ export async function loadReadableMedia(
       .select({ studentId: qnaThreads.studentId })
       .from(qnaReplies)
       .innerJoin(qnaThreads, eq(qnaReplies.threadId, qnaThreads.id))
-      .where(and(eq(qnaReplies.id, media.resourceId), eq(qnaReplies.attachmentObjectId, media.id)))
+      .where(and(eq(qnaReplies.id, media.resourceId), eq(qnaReplies.attachmentObjectId, media.id),
+        principal.membership ? and(eq(qnaThreads.studentId, principal.id), isNull(qnaThreads.deletedAt)) : undefined))
       .limit(1);
     if (thread) resource = { kind: "QNA_REPLY", studentId: thread.studentId };
   } else if (media.state === "ATTACHED" && media.purpose === "DOCUMENT_IMAGE") {
     if (!media.resourceId) return null;
-    resource = await loadDocumentImageResource(db, media.resourceType, media.resourceId);
+    resource = await loadDocumentImageResource(db, media.resourceType, media.resourceId, principal.membership ? principal.id : undefined);
   }
   return canAccessMediaDelivery(principal, media, resource) ? media : null;
 }

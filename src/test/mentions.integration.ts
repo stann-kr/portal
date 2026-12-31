@@ -517,3 +517,29 @@ test("활동명 저장은 활성 학생 본인만, 관리자·다른 실명·활
   assert.ok("error" in await saveNickname("Ocean"));
   assert.deepEqual(await names(), { ...before, "student-1": "" });
 });
+
+test("커뮤니티 멤버는 받은 멘션을 유지하고 글·댓글·활동명·읽음에 참여한다", async (context) => {
+  await setup(context);
+  activeSession = createSession("student-2", "student", "박학생");
+  const called = await commentActions.createComment("post-1", {}, commentForm("@이래경 안녕", ["student-3"]));
+  assert.ok(called.success);
+  activeSession = createSession("admin-1", "admin", "Stann");
+  assert.ok((await studentActions.changeMemberStatus("student-3", "finish")).ok);
+  assert.ok((await mentionActions.getMentionCandidates()).some((candidate) => candidate.id === "student-3"));
+  activeSession = createSession("student-3", "student", "이래경");
+  assert.equal((await mentionActions.getMyUnreadMentions()).length, 1);
+  const { saveNickname } = await import("@/lib/actions/nickname");
+  assert.ok("success" in await saveNickname("이전학생"));
+  const post = await postActions.createPost({}, form({
+    [CREATION_OPERATION_FIELD]: crypto.randomUUID(), title: "연습실", contentHtml: "<p>주말</p>",
+    boardType: "GENERAL", category: "free", returnTo: "community-editor",
+  }));
+  assert.ok(post.success);
+  assert.ok((await commentActions.createComment(post.postId!, {}, commentForm("댓글", []))).success);
+  const reads = await import("@/lib/actions/postReads");
+  await reads.recordPostRead("post-1");
+  activeSession = createSession("student-1", "student", "김학생");
+  assert.ok("error" in await saveNickname("이전학생"));
+  activeSession = createSession("admin-1", "admin", "Stann");
+  assert.ok((await reads.getPostReadSummary("post-1"))?.readers.some((row) => row.id === "student-3"));
+});

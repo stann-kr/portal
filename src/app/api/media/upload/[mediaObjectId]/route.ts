@@ -1,8 +1,8 @@
 import { createDbContext } from "@/db/client";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { findOwnedMediaObject } from "@/lib/media-lifecycle-atomic";
-import { parseMediaUuidV4 } from "@/lib/media-lifecycle";
+import { isCommunityUpload, parseMediaUuidV4 } from "@/lib/media-lifecycle";
 import {
   IMAGE_SIGNATURE_BYTES,
   evaluateMediaUploadRequest,
@@ -29,7 +29,7 @@ export async function PUT(
   { params }: { params: Promise<{ mediaObjectId: string }> },
 ): Promise<Response> {
   if (await isReadOnlyRequest()) return reply(403);
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session) return reply(401);
 
   const mediaObjectId = parseMediaUuidV4((await params).mediaObjectId);
@@ -40,6 +40,7 @@ export async function PUT(
     session.user.id,
     mediaObjectId,
   );
+  if (session.membership && !isCommunityUpload(media?.purpose)) return reply(404);
   const decision = evaluateMediaUploadRequest({
     target: media,
     headers: {

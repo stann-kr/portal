@@ -49,6 +49,8 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
   }),
   route(/^\/dashboard\/admin\/notes\/new$/u, "새 노트 선택", "none", "열람만"),
   route(/^\/dashboard\/admin\/students\/new$/u, "수강생 추가", "form", "명시적 계정 발급; 원문은 저장 안 함"),
+  route(/^\/dashboard\/admin\/students\/members$/u, "커뮤니티 멤버", "none", "조회만"),
+  route(/^\/dashboard\/admin\/students\/members\/[^/]+$/u, "커뮤니티 멤버", "form", "계정 관리·기록 조회", { tab: oneOf("notes", "assignments", "digging", "qna"), dig: oneOf("artist", "label") }),
   route(/^\/dashboard\/admin\/students\/archived$/u, "수강 종료 학생", "none", "열람만"),
   route(/^\/dashboard\/admin\/students\/archived\/[^/]+$/u, "수강 종료 기록", "none", "보관 권한 재확인", { tab: oneOf("notes", "assignments", "digging", "qna"), dig: oneOf("artist", "label") }),
   route(/^\/dashboard\/admin\/students\/[^/]+\/notes\/new$/u, "새 노트", "document", "기존 파생 작성본; 생성은 저장 시", { date, space: oneOf("personal", "group") }),
@@ -84,6 +86,7 @@ export const WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
 
 // 학생이 저장 배치에서 되살릴 수 있는 화면 전부. 여기 없는 주소는 학생 탭이 되지 않는다.
 export const STUDENT_WORK_ROUTE_REGISTRY: readonly RouteEntry[] = [
+  studentRoute(/^\/dashboard\/records$/u, "지난 기록", "none", "커뮤니티 멤버 본인 기록만", { tab: oneOf("notes", "assignments", "digging", "qna"), dig: oneOf("artist", "label") }),
   studentRoute(/^\/dashboard\/student$/u, studentHomeLabel, "form", "본인 조회; 정식 진입에서만 과제 회차 준비", {
     section: oneOf("today", "workspace"), view: oneOf("calendar", "daily", "all", "assignments", "curriculum"), date, grid: oneOf("month", "week"),
     preset: oneOf("notes-lessons"), type: oneOf("EVENT", "NOTE", "DIGGING", "QNA", "ASSIGNMENT"),
@@ -116,7 +119,7 @@ export function restorableWorkRoute(href: string, flags: WorkFlags): RestorableR
     if (url.origin !== "https://portal.invalid" || url.pathname !== href.split(/[?#]/u)[0]) return null;
     const actualPath = url.pathname.replace(/\/$/u, "");
     const pathname = /^\/dashboard\/admin\/students\/[^/]+$/u.test(actualPath) && !actualPath.endsWith("/new") &&
-      !actualPath.endsWith("/archived") && url.searchParams.getAll("tab").length === 1 && url.searchParams.get("tab") === "notes"
+      !actualPath.endsWith("/members") && !actualPath.endsWith("/archived") && url.searchParams.getAll("tab").length === 1 && url.searchParams.get("tab") === "notes"
       ? `${actualPath}/notes` : actualPath;
     if (!pathname.split("/").slice(1).every((part) => isId(decodeURIComponent(part)))) return null;
     const resource = workResource(pathname + url.search, flags);

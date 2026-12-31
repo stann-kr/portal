@@ -4,15 +4,16 @@ import { redirectPage } from "@/components/student-view/redirect-page";
 import { LegacyDraftArchive } from "@/components/drafts/LegacyDraftArchive";
 import { RecordPageFrame } from "@/components/notes/DocumentRecordFrame";
 import { listLegacyServerDrafts } from "@/lib/actions/legacyDrafts";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "이전 초안 보관함" };
 
 /** 실시간 공동 편집 전의 기기·계정 초안을 읽기 전용으로 보고 복사·삭제하는 화면. */
 export default async function LegacyDraftsPage() {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
+  if (session.studentView) return redirectPage("/dashboard/student");
   const serverDrafts = await listLegacyServerDrafts();
 
   return (

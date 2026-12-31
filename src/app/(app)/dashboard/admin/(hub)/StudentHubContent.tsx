@@ -12,13 +12,14 @@ import { StudentHubFrame, StudentHubRail } from "@/components/admin/hub/StudentH
 
 export async function renderStudentHubContent(children: ReactNode, knownGroups?: LessonGroupSummary[]) {
   // 목록을 읽지 못해도 본문은 연다(목록만 비어 보인다).
-  const [students, groups, archivedCount] = await Promise.all([
+  const [students, groups, archivedCount, memberCount] = await Promise.all([
     getStudentHubRoster().catch(() => []),
     knownGroups ?? getLessonGroups().catch(() => []),
     getArchivedStudentCount().catch(() => 0),
+    getArchivedStudentCount(true).catch(() => 0),
   ]);
   return (
-    <StudentHubFrame rail={<StudentHubRail students={students} groups={groups} archivedCount={archivedCount} />}>
+    <StudentHubFrame rail={<StudentHubRail students={students} groups={groups} archivedCount={archivedCount} memberCount={memberCount} />}>
       {children}
     </StudentHubFrame>
   );

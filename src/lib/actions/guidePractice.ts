@@ -1,15 +1,25 @@
 "use server";
 
+import { resolveGuideViewerAccess } from "@/lib/guide-access";
 import { desc, eq } from "drizzle-orm";
 import { createDb, createDbContext } from "@/db/client";
 import { guidePracticeMissions as missions, guidePracticeResults as results } from "@/db/schema";
-import { requireAuth, requireStudentOwnerOrAdmin } from "@/lib/auth-guard";
+import { requirePortalAuth, requireStudentOwnerOrAdmin } from "@/lib/auth-guard";
 import { executeDocumentStatementsAtomically, type DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 import { isPracticeMission, isPracticeResult, RECENT_LIMIT, type GuidePractice } from "@/lib/guide-practice";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 
+async function guideClosed(id: string) {
+  return (await resolveGuideViewerAccess(createDbContext(), { id, isAdmin: false })).kind === "closed";
+}
+
 export async function getGuidePractice(profileId: string): Promise<GuidePractice> {
-  await requireStudentOwnerOrAdmin(await requireAuth(), profileId);
+  const session = await requirePortalAuth();
+  if (session.membership) {
+    if (session.user.id !== profileId || await guideClosed(profileId)) throw new Error("Unauthorized");
+  } else {
+    await requireStudentOwnerOrAdmin(session, profileId);
+  }
   const db = createDb();
   const [attempts, completed] = await Promise.all([
     db.select({
@@ -29,8 +39,9 @@ function validTime(at: number) {
 /** 오래 열린 탭에서 계정이 바뀌어도 이전 사용자의 대기분을 새 계정에 쓰지 않는다. */
 export async function saveGuidePractice(actorId: string, batch: GuidePractice): Promise<boolean> {
   if (await isReadOnlyRequest()) return false;
-  const { user, studentView } = await requireAuth();
+  const { user, membership, studentView } = await requirePortalAuth();
   if (studentView || user.role !== "student" || user.id !== actorId) return false;
+  if (membership && await guideClosed(actorId)) return false;
   if (!Array.isArray(batch?.results) || batch.results.length > 256 || !batch.results.every((row) => isPracticeResult(row) && validTime(row.at))
     || !Array.isArray(batch.missions) || batch.missions.length > 100
     || !batch.missions.every((row) => isPracticeMission(row) && (row.at === 0 || validTime(row.at)))) return false;

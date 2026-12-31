@@ -1,8 +1,8 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { profiles, pushMutedCategories, pushSubscriptions } from "@/db/schema";
 import type { DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
-import type { PushCategory } from "./messages";
+import { isMemberPushCategory, type PushCategory } from "./messages";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import type { PushSendOutcome, PushTarget } from "./send";
 
@@ -104,7 +104,7 @@ const PUSH_TARGET_ID_CHUNK = 90;
 
 /**
  * 받는 사람의 구독. 보낸 사람 본인(excludeProfileId)과 이 종류(category)를 끈 계정은 빼고, 지금 있는 계정만 고른다.
- * 수강 종료한(ACTIVE가 아닌) 계정의 구독은 지우지 않고 남겨 두되 보내지 않는다(복원하면 다시 받는다).
+ * 커뮤니티 멤버는 공지·커뮤니티만 받고, 수강 종료 계정은 구독만 남겨 둔다.
  * category가 없으면(테스트 알림) 끈 종류를 보지 않는다.
  */
 export async function listPushTargets(
@@ -120,6 +120,9 @@ export async function listPushTargets(
     p256dh: pushSubscriptions.p256dh,
     auth: pushSubscriptions.auth,
   };
+  const eligible = isMemberPushCategory(category)
+    ? or(eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS), and(eq(profiles.role, "student"), eq(profiles.accountStatus, "COMMUNITY")))
+    : eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS);
   let rows: StoredPushTarget[];
   if (audience.kind === "profiles") {
     const ids = [...new Set(audience.profileIds)].filter((id) => id && id !== excludeProfileId);
@@ -133,7 +136,7 @@ export async function listPushTargets(
         .innerJoin(profiles, eq(profiles.id, pushSubscriptions.profileId))
         .where(and(
           inArray(pushSubscriptions.profileId, ids.slice(start, start + PUSH_TARGET_ID_CHUNK)),
-          eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS),
+          eligible,
         )));
     }
   } else if (audience.kind === "role") {
@@ -141,13 +144,13 @@ export async function listPushTargets(
       .select(columns)
       .from(pushSubscriptions)
       .innerJoin(profiles, eq(profiles.id, pushSubscriptions.profileId))
-      .where(and(eq(profiles.role, audience.role), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)));
+      .where(and(eq(profiles.role, audience.role), eligible));
   } else {
     rows = await db
       .select(columns)
       .from(pushSubscriptions)
       .innerJoin(profiles, eq(profiles.id, pushSubscriptions.profileId))
-      .where(eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS));
+      .where(eligible);
   }
   const candidates = excludeProfileId ? rows.filter((row) => row.profileId !== excludeProfileId) : rows;
   if (!category || candidates.length === 0) return candidates;

@@ -3,8 +3,9 @@ import { isAdminWorkspaceEnabled, isWorkDocumentsEnabled, isWorkMemosEnabled, is
 import { RouteEntry, type WorkRoute } from "./RouteEntry";
 import { workResource } from "./tab-state";
 
-export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, params, children, feature, activeStudentIds, studentId, restoreUnavailable }: {
+export function WorkPage({ role, member, actorId, pathname, title, skeleton, readAt, params, children, feature, activeStudentIds, studentId, restoreUnavailable }: {
   role: string | undefined;
+  member?: boolean;
   actorId: string;
   pathname: string;
   title: string;
@@ -23,7 +24,7 @@ export function WorkPage({ role, actorId, pathname, title, skeleton, readAt, par
   }
   query.sort();
   // 학생은 스위치가 하나이고, 학생 등록 규칙에 있는 화면만 탭이 된다.
-  const enabled = role === "student" ? isWorkTabsEnabled(role) && workResource(`${pathname}?${query}`, { role, documents: true }) !== null
+  const enabled = role === "student" ? isWorkTabsEnabled(role) && workResource(`${pathname}?${query}`, { role, member, documents: true }) !== null
     : feature === "documents" ? isWorkDocumentsEnabled(role)
     : feature === "memos" ? isWorkMemosEnabled(role)
       : feature === "admin" ? isAdminWorkspaceEnabled(role) : isWorkTabsEnabled(role);

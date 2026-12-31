@@ -7,7 +7,7 @@
 export const dynamic = "force-dynamic";
 
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { getCategories } from "@/lib/actions/categories";
 import { getCommunityPostPage, searchCommunityPosts } from "@/lib/actions/posts";
@@ -26,7 +26,7 @@ export default async function CommunityPage({
   searchParams: Promise<{ boardType?: string | string[]; category?: string | string[]; q?: string | string[]; scope?: string | string[] }>;
 }) {
   const readAt = new Date().getTime();
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   const isAdmin = session.user.role === "admin";
 

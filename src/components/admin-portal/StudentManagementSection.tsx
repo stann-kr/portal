@@ -172,14 +172,14 @@ function GroupBadge() {
 }
 
 /** 목록 맨 아래 '수강 종료한 학생 N명 →'. 좁은 화면은 줄 전체, 넓은 화면은 → 붙은 글자 링크(밑줄 없음). */
-function ArchivedStudentsLink({ count }: { count: number }) {
+function ArchivedStudentsLink({ count, members }: { count: number; members?: boolean }) {
   return (
     <Link
-      href={ARCHIVED_STUDENTS_HREF}
+      href={members ? "/dashboard/admin/students/members" : ARCHIVED_STUDENTS_HREF}
       className="mt-2 flex h-12 items-center justify-between bg-panel px-3.5 text-body text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:inline-flex md:h-10 touch:min-h-11 md:self-start md:justify-start md:gap-1.5 md:bg-transparent md:px-0 md:text-ui"
     >
       <span>
-        수강 종료한 학생 <span className="font-mono tabular-nums">{count}</span>명
+        {members ? "커뮤니티 멤버" : "수강 종료한 학생"} <span className="font-mono tabular-nums">{count}</span>명
       </span>
       <span aria-hidden="true">→</span>
     </Link>
@@ -190,6 +190,7 @@ export function StudentManagementSection({
   students,
   lessonGroups = [],
   archivedCount = 0,
+  memberCount = 0,
   showCurriculum = isCurriculumVisible(),
 }: {
   students: StudentRosterStat[];
@@ -197,6 +198,7 @@ export function StudentManagementSection({
   lessonGroups?: readonly LessonGroupSummary[];
   /** 수강 종료한 학생 수. 0이면 맨 아래 링크를 그리지 않는다. */
   archivedCount?: number;
+  memberCount?: number;
   /** 현재 진도(커리큘럼) 열을 그릴지. 기본값은 숨김 스위치를 따른다. */
   showCurriculum?: boolean;
 }) {
@@ -378,6 +380,7 @@ export function StudentManagementSection({
             )}
           </>
         )}
+        {memberCount > 0 ? <ArchivedStudentsLink count={memberCount} members /> : null}
         {archivedCount > 0 ? <ArchivedStudentsLink count={archivedCount} /> : null}
     </RosterLayout>
   );

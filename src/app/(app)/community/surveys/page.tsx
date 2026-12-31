@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { getCategories } from "@/lib/actions/categories";
 import { listSurveys } from "@/lib/actions/surveys";
 import { getRequestNow } from "@/lib/request-time";
@@ -15,7 +15,7 @@ import { SurveyListClient } from "@/components/community/surveys/SurveyListClien
 export const metadata = { title: "설문" };
 
 export default async function SurveysPage() {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   const [categories, { surveys, truncated }] = await Promise.all([getCategories(), listSurveys()]);
   const now = getRequestNow();

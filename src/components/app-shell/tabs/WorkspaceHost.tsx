@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { pushInApp, replaceInApp } from "../NavigationProgress";
@@ -128,7 +129,9 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     if (!tabs.some((tab) => tab.id !== id && isWorkNote(tab.resource))) assignedLesson.current = false;
   }, []);
   const home = WORK_HOME[role];
-  const flags = useMemo(() => ({ role, documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled }), [role, documentsEnabled, memosEnabled, adminEnabled]);
+  const member = useCommunityMember();
+  const flags = useMemo(() => ({ role, member, guideClosed, documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled }),
+    [role, member, guideClosed, documentsEnabled, memosEnabled, adminEnabled]);
   const resourceAt = useCallback((href: string) => workResource(href, flags), [flags]);
   const routeHref = search ? `${pathname}?${search}` : pathname;
   const routeResource = resourceAt(routeHref);
@@ -371,7 +374,10 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     const requestedStudent = requestedTab ? workStudentId(requestedTab.resource) : undefined;
     // A redirect can return to the departure URL. A new roster or the matching
     // canonical student page can confirm that the old student path is obsolete.
-    const changedStudentRoute = requestedTab && (resource === `archived-${requestedTab.resource}` || requestedTab.resource === `archived-${resource}`);
+    const studentRoute = /^(student|archived-student|member-student):(.+)$/u.exec(resource);
+    const sameAccount = (key: string) => studentRoute && key !== resource &&
+      /^(?:student|archived-student|member-student):(.+)$/u.exec(key)?.[1] === studentRoute[2];
+    const changedStudentRoute = requestedTab && sameAccount(requestedTab.resource);
     const departedStudent = requestedStudent && entry.kind === "page" && entry.activeStudentIds && !entry.activeStudentIds.includes(requestedStudent);
     const sameAddressRedirect = existing?.entry && entry.readAt > existing.entry.readAt && (changedStudentRoute || departedStudent);
     const redirected = restoring && restoring.resource !== resource && (incoming !== restoring.from || sameAddressRedirect) ? requestedTab || undefined : undefined;
@@ -392,7 +398,6 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     if (entry.kind === "page" && entry.activeStudentIds && (!enrolled.current || entry.readAt > enrolled.current.readAt)) {
       enrolled.current = { readAt: entry.readAt, ids: new Set(entry.activeStudentIds) };
     }
-    const studentRoute = /^(student|archived-student):(.+)$/u.exec(resource);
     if (studentRoute) {
       const studentId = studentRoute[2]!;
       const previous = studentAccess.current.get(studentId);
@@ -403,7 +408,7 @@ export function useWorkspace({ role = "admin", guideClosed = false, enabled, spl
     }
     const invalid = from.state.tabs.filter((tab) => tab !== redirected && tab !== replacement && (tab.entry || tab.restored) &&
       (!studentAllowed(workStudentId(tab.resource, tab.entry)) ||
-        (studentRoute?.[1] === "student" && studentAllowed(studentRoute[2]) && tab.resource === `archived-${resource}`)));
+        (sameAccount(tab.resource) && (studentRoute?.[1] !== "student" || studentAllowed(studentRoute[2])))));
     const revoked = new Set(invalid.map(({ id }) => id));
     if (revoked.size) {
       for (const tab of invalid) {

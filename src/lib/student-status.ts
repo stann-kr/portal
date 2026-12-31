@@ -29,6 +29,11 @@ export function notArchivedStudentCondition(db: DrizzleDb, column: SQLiteColumn)
   ) as SQL;
 }
 
+/** 커뮤니티 글·댓글과 매체를 저장할 때 같은 SQL에서 계정 상태를 다시 확인한다. */
+export function canPostSql(alias: string): string {
+  return `(${alias}.account_status = 'ACTIVE' OR (${alias}.role = 'student' AND ${alias}.account_status = 'COMMUNITY'))`;
+}
+
 /** 직접 쓴 SQL(atomic batch)에서 profiles 별칭이 수강 중인 학생인지. 별칭은 코드 상수만 넘긴다. */
 export function activeStudentSql(alias: string): string {
   return `${alias}.role = 'student' AND ${alias}.account_status = '${ACTIVE_ACCOUNT_STATUS}'`;

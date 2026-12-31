@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import Link from "@/components/ui/app-link";
 import { AlertCircle, ArrowRight, FileText } from "lucide-react";
@@ -81,6 +82,7 @@ export function LocalDraftManager({
   hideTrigger?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const member = useCommunityMember();
   const [drafts, setDrafts] = useState<LocalDocumentDraftSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirmSourceKey, setConfirmSourceKey] = useState<string | null>(null);
@@ -96,8 +98,10 @@ export function LocalDraftManager({
 
   const refresh = useCallback(() => {
     const result = readLocalDocumentDrafts(ownerId);
-    setDrafts(result.drafts);
-    setLocalArchive(hasLocalLegacyDrafts(ownerId, result.drafts) !== false || result.storageUnavailable || result.enumerationFailed);
+    const visible = member ? result.drafts.filter((draft) =>
+      draft.kind === "community-comment" || (draft.kind === "community-post" && surveyDraftForm(draft) !== "editor")) : result.drafts;
+    setDrafts(visible);
+    setLocalArchive(hasLocalLegacyDrafts(ownerId, visible, member) !== false || result.storageUnavailable || result.enumerationFailed);
     setError(
       result.storageUnavailable || result.enumerationFailed
         ? "브라우저 저장소에 접근할 수 없어 초안 목록을 불러오지 못했습니다."
@@ -105,7 +109,7 @@ export function LocalDraftManager({
           ? "일부 초안을 읽지 못했습니다. 저장소 권한을 확인해 주세요."
           : null,
     );
-  }, [ownerId]);
+  }, [ownerId, member]);
 
   // 처음 목록은 대화상자를 여는 이벤트에서 읽고, 열려 있는 동안 다른 탭의 저장소 변경만 구독한다.
   useEffect(() => {
@@ -154,6 +158,7 @@ export function LocalDraftManager({
   };
 
   const discardAll = () => {
+    if (member) return;
     if (!confirmAll) {
       setConfirmAll(true);
       setConfirmSourceKey(null);
@@ -309,7 +314,7 @@ export function LocalDraftManager({
           ) : null}
 
           <div className="flex items-center justify-between gap-2">
-            {drafts.length > 0 ? (
+            {!member && drafts.length > 0 ? (
               <div className="flex items-center gap-1">
                 {confirmAll ? (
                   <Button type="button" variant="ghost" className={FOOTER_BUTTON_CLASS} onClick={() => setConfirmAll(false)}>

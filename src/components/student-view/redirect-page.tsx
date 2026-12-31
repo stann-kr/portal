@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { redirect } from "next/navigation";
-import { resolveStudentView } from "@/lib/auth-guard";
+import { getPortalSession, resolveStudentView } from "@/lib/auth-guard";
 import { withStudentView } from "@/lib/student-view";
 import { StudentViewEnded } from "./StudentViewEnded";
 
@@ -13,5 +13,6 @@ import { StudentViewEnded } from "./StudentViewEnded";
 export async function redirectPage(href: string): Promise<ReactElement> {
   const view = await resolveStudentView();
   if (view.kind === "ended") return <StudentViewEnded />;
+  if (href === "/login" && (await getPortalSession())?.membership) redirect("/dashboard/student");
   redirect(view.kind === "student" ? withStudentView(href, view.session.user.id) : href);
 }

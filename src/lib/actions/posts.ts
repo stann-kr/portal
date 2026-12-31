@@ -19,7 +19,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createDb, createDbContext } from "@/db/client";
 import { categories, comments, postRevisions, posts, profiles, type BoardType } from "@/db/schema";
-import { assertOwnerOrAdmin, requireAuth } from "@/lib/auth-guard";
+import { assertOwnerOrAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import {
   CREATION_OPERATION_FIELD,
   deriveCreationResourceId,
@@ -92,7 +92,7 @@ async function recordPostMentions(
   postId: string,
   contentHtml: string,
   targets: ReadonlyMap<string, string>,
-  session: Awaited<ReturnType<typeof requireAuth>>,
+  session: Awaited<ReturnType<typeof requirePortalAuth>>,
   silent: boolean,
 ): Promise<string[]> {
   try {
@@ -112,7 +112,7 @@ async function recordPostMentions(
 
 const VALID_BOARD_TYPES: readonly BoardType[] = ["ANNOUNCEMENT", "GENERAL", "FEEDBACK"];
 
-const postSelect = (session: Awaited<ReturnType<typeof requireAuth>>) => ({
+const postSelect = (session: Awaited<ReturnType<typeof requirePortalAuth>>) => ({
   id: posts.id,
   authorId: posts.authorId,
   category: posts.category,
@@ -159,7 +159,7 @@ function lifecycleError(reason: PostMutationFailureReason): string {
   }
 }
 
-function actor(session: Awaited<ReturnType<typeof requireAuth>>) {
+function actor(session: Awaited<ReturnType<typeof requirePortalAuth>>) {
   return { id: session.user.id!, isAdmin: session.user.role === "admin" };
 }
 
@@ -191,7 +191,7 @@ function clampSummaryLimit(limit: number): number {
 
 /** 학생 오늘 화면용: 고정 공지 우선·최신순 공지 제목만 개수 제한해 읽는다. */
 export async function getAnnouncementSummaries(limit = 3) {
-  await requireAuth();
+  await requirePortalAuth();
   return createDb()
     .select(POST_SUMMARY_SELECT)
     .from(posts)
@@ -211,7 +211,7 @@ export async function getCommunityPostPage(input: {
   category?: string | null;
   cursor?: string | null;
 }) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const { boardType } = input;
   if (!VALID_BOARD_TYPES.includes(boardType)) throw new Error("Invalid board type");
   const cursor = input.cursor ? decodeCommunityPostCursor(input.cursor) : null;
@@ -278,7 +278,7 @@ export async function searchCommunityPosts(input: {
   query: string;
   scope?: CommunitySearchScope;
 }) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (!VALID_BOARD_TYPES.includes(input.boardType)) throw new Error("Invalid board type");
   const words = getCommunitySearchWords(input.query);
   if (words.length === 0) return { posts: [], truncated: false };
@@ -332,7 +332,7 @@ export async function searchCommunityPosts(input: {
 
 /** 게시물 수정 작업본 시드용 게시본 + lifecycle 표지(한 조회). 작성자·관리자만. 휴지통·없음은 null. */
 export async function getPostCollabSeed(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [post] = await createDb()
     .select({
       ...postSelect(session),
@@ -352,7 +352,7 @@ export async function getPostCollabSeed(postId: string) {
 }
 
 export async function getPostIncludingTrash(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [post] = await createDb()
     .select({ ...postSelect(session), deletedById: posts.deletedById })
     .from(posts)
@@ -367,7 +367,7 @@ export async function getPostIncludingTrash(postId: string) {
 }
 
 export async function getTrashedPosts() {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const isAdmin = session.user.role === "admin";
   const rows = await createDb()
     .select({ ...postSelect(session), deletedById: posts.deletedById })
@@ -390,7 +390,7 @@ export async function getTrashedPosts() {
 }
 
 export async function getPostRevisions(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const post = await getPostIncludingTrash(postId);
   if (!post) return [];
   assertOwnerOrAdmin(session, post.authorId);
@@ -433,7 +433,7 @@ export async function createPost(
   formData: FormData,
 ): Promise<CreatePostState> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const authorId = session.user.id!;
   const title = String(formData.get("title") ?? "").trim();
   const rawHtml = String(formData.get("contentHtml") ?? "");
@@ -610,7 +610,7 @@ export async function updatePostContent(
   formData: FormData,
 ): Promise<UpdatePostState> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [existing] = await createDb()
     .select({
       id: posts.id,
@@ -794,7 +794,7 @@ async function runPostLifecycle(
   baseRevision: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const write = {
     actor: actor(session),
     postId,
@@ -859,7 +859,7 @@ export async function restorePostRevision(
   pushMode?: string,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   // room에 복원 준비를 남기기 전에 요청 값을 검사한다. 준비 뒤 예외로 끝나면 그 글의 되돌리기가 준비가 풀릴 때까지 막힌다.
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parseDocumentRevision(baseRevisionValue);
@@ -946,7 +946,7 @@ export async function togglePinPost(
   baseRevision: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const result = await setPostPinAtomically(createDbContext(), {
     actor: actor(session),
     postId,
@@ -970,7 +970,7 @@ export async function movePostToChannel(
   baseRevisionValue: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parseDocumentRevision(baseRevisionValue);
   if (!operationId || !baseRevision || typeof categoryValue !== "string") {

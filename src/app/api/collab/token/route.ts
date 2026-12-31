@@ -4,7 +4,7 @@ import { createDb, createDbContext } from "@/db/client";
 import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/schema";
 import { privateNoteLifecycleSql } from "@/lib/private-note-atomic";
 import { postLifecycleSql } from "@/lib/post-atomic";
-import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
+import { findStudentTarget, getPortalSession } from "@/lib/auth-guard";
 import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind } from "@/lib/collab/server-env";
 import { parseCollabDocKey } from "@/lib/collab/doc-key";
 import { isCurrentLessonGroupMember } from "@/lib/note-access";
@@ -17,11 +17,11 @@ export const dynamic = "force-dynamic";
 
 export const POST = createCollabTokenHandler({
   async getActor() {
-    const session = await getActiveAuthSession();
+    const session = await getPortalSession();
     const id = session?.user?.id;
     if (!id) return null;
     const isAdmin = session.user.role === "admin";
-    return { id, isAdmin, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
+    return { id, isAdmin, membership: session.membership, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
   },
   isReadOnly: isReadOnlyRequest,
   loaders: {

@@ -3,10 +3,11 @@
  * @description 학생 원페이지 포탈 — RSC 데이터 프리패치 셸.
  * 모든 조회를 한 번에 병렬로 실행한 뒤 StudentPortalClient에 props 전달.
  */
+import { MemberHome } from "./MemberHome";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { NotificationLink } from "@/components/push/NotificationLink";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { getAnnouncementSummaries } from "@/lib/actions/posts";
 import { getMyUnreadPushNotices } from "@/lib/actions/pushNotices";
 import { getMyUnreadMentions } from "@/lib/actions/mentions";
@@ -45,12 +46,18 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function StudentPortalPage({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (session?.user?.role !== "student") return redirectPage("/dashboard/admin");
   const params = await searchParams;
   // 예전 구역 주소(커뮤니티·공지)와 예전 위쪽 막대 +의 `create`는 proxy가 먼저 넘긴다. 여기는 그 뒤의 안전망이다.
   const legacyRedirect = legacyRedirectTarget({ role: "student", pathname: "/dashboard/student", search: portalSearchString(params) });
   if (legacyRedirect) return redirectPage(legacyRedirect);
+  if (session.membership) {
+    if (Object.keys(params).some((key) => key !== "notice" && key !== "notifications" && !(key === "section" && params.section === "today"))) {
+      return redirectPage("/dashboard/student");
+    }
+    return <MemberHome ownerId={session.user.id} params={params} />;
+  }
   const initialLocation = resolvePortalLocation("student", params);
 
   const studentId = session.user.id!;

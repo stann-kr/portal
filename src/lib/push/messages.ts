@@ -21,6 +21,10 @@ export const PUSH_CATEGORIES = [
 ] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
+export function isMemberPushCategory(category?: string): boolean {
+  return category === "announcement" || category === "community_post" || category === "community_comment" || category === "mention";
+}
+
 /** 기기 알림 한 건. url은 알림을 눌렀을 때 열 포탈 안 경로다. tag가 같으면 기기에서 앞 알림을 바꾼다. */
 export type PushMessage = {
   category: PushCategory | "test";

@@ -3,7 +3,7 @@
 import { and, desc, eq, gt, gte, isNotNull, isNull, notExists, or } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { profiles, surveyResponses, surveys } from "@/db/schema";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { notifyPush } from "@/lib/push/notify";
 import { activeSignedUpStudent } from "@/lib/push-notice-audience";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
@@ -23,7 +23,7 @@ function acceptingOnce(now: Date) {
 }
 
 export async function getMyHomeSurveys(): Promise<HomeSurvey[]> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.studentView || session.user.role !== "student" || await isReadOnlyRequest()) return [];
   const db = createDb();
   const now = new Date();

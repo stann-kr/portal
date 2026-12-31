@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { Bell } from "lucide-react";
@@ -23,6 +24,7 @@ const COPY = {
 /** 홈·업무함 맨 위의 "알림 받기" 줄(캔버스 PushPrompt 보드). 누르면 바로 브라우저 허용 창을 띄운다. */
 export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmin: boolean }) {
   // 보일지는 이 기기의 값만으로 바로 정한다. 서버 응답을 기다렸다 띄우면 읽던 목록이 뒤늦게 아래로 밀린다.
+  const member = useCommunityMember();
   const view = useStudentView();
   const kind = useSyncExternalStore(subscribePushOwner, () => view ? "hidden" : readPromptKind(ownerId, isAdmin), readServerPromptKind);
   const [closed, setClosed] = useState(false);
@@ -76,7 +78,7 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="push-prompt-title" className="text-md font-medium text-foreground md:text-body">
             <span className="sm:hidden">포탈 알림</span>
-            <span className="max-sm:hidden">{!isAdmin ? "과제 피드백과 새 과제, 레슨 일정 변경을 바로 알려 드립니다." : install ? "홈 화면에 추가하면 알림을 받을 수 있습니다" : "이 기기에서 포탈 알림을 받을까요?"}</span>
+            <span className="max-sm:hidden">{member ? "공지와 커뮤니티 소식을 받아 보세요." : !isAdmin ? "과제 피드백과 새 과제, 레슨 일정 변경을 바로 알려 드립니다." : install ? "홈 화면에 추가하면 알림을 받을 수 있습니다" : "이 기기에서 포탈 알림을 받을까요?"}</span>
           </h2>
           <p className="text-ui text-muted-foreground max-sm:hidden">
             {isAdmin ? (install ? "iPhone은 홈 화면에 추가한 앱에서만 포탈 알림을 받습니다." : COPY.admin)

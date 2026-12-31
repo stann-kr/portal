@@ -19,7 +19,7 @@ export function buildAdminStudentTabHref(studentId: string, tab: StudentDetailTa
 export type StudentHubLocation = { studentId: string; tab: StudentDetailTab };
 
 const STUDENT_PATH = /^\/dashboard\/admin\/students\/([^/]+)(\/notes)?\/?$/u;
-const RESERVED_STUDENT_SEGMENTS = new Set(["new", "archived"]);
+const RESERVED_STUDENT_SEGMENTS = new Set(["new", "archived", "members"]);
 
 /** 주소에서 지금 학생과 탭을 읽는다. 학생 상세(개요·노트·과제·디깅·Q&A)가 아니면 null. 노트 작성처럼 화면 전체를 쓰는 곳도 null이다. */
 export function resolveStudentHubLocation(pathname: string, searchParams: URLSearchParams): StudentHubLocation | null {

@@ -15,7 +15,7 @@ const replaceCalls: string[] = [];
 let route: typeof import("@/app/api/media/[mediaObjectId]/peaks/route");
 
 mock.module("@/lib/auth-guard", {
-  namedExports: { getActiveAuthSession: async () => activeSession },
+  namedExports: { getPortalSession: async () => activeSession },
 });
 mock.module("@/db/client", {
   namedExports: {

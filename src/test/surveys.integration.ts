@@ -936,3 +936,14 @@ test("복사한 초안은 질문·조건·공개 범위·응답 횟수만 이어
   assert.notEqual(draft.questions[0]?.id, original.questions[0]?.id);
   assert.deepEqual(await db.select().from(surveyViews).where(eq(surveyViews.surveyId, draft.id)), []);
 });
+
+test("커뮤니티 멤버는 열린 설문을 읽고 본인 응답을 제출할 수 있다", async (context) => {
+  const { db, surveyId, questions } = await setup(context);
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-1"));
+  as("student-1");
+  assert.ok(await actions.getSurveyForStudent(surveyId));
+  await actions.recordSurveyView(surveyId);
+  const answers = { [questions[0]!.id]: 1, [questions[2]!.id]: 4 };
+  assert.ok((await actions.submitSurveyResponse({ surveyId, publicResults: false, answers })).success);
+  assert.deepEqual((await db.select().from(surveyResponses)).map((row) => row.studentId), ["student-1"]);
+});

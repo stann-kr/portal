@@ -1,7 +1,7 @@
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { Trash2 } from "lucide-react";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { getTrashedSurveys } from "@/lib/actions/surveys";
 import { SurveyTrashActions } from "@/components/community/surveys/SurveyTrashActions";
 import { getTrashedPosts } from "@/lib/actions/posts";
@@ -23,7 +23,7 @@ export const metadata = { title: "게시물 휴지통" };
 export default async function CommunityTrashPage({ searchParams }: {
   searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   const [posts, surveys] = await Promise.all([
     getTrashedPosts(),

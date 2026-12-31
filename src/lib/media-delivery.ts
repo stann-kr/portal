@@ -1,9 +1,11 @@
+import { isCommunityUpload } from "@/lib/media-lifecycle";
 import type { MediaObjectByteRange } from "@/lib/r2";
 
 export const INVALID_MEDIA_BYTE_RANGE = Symbol("INVALID_MEDIA_BYTE_RANGE");
 
 export type MediaDeliveryPrincipal = {
   id: string;
+  membership?: "community";
   role: string | null | undefined;
 };
 
@@ -36,7 +38,7 @@ export function canAccessMediaDelivery(
   media: MediaDeliveryRecord,
   resource: MediaDeliveryResourceContext,
 ): boolean {
-  if (media.state === "READY") return media.ownerId === principal.id;
+  if (media.state === "READY") return media.ownerId === principal.id && (!principal.membership || isCommunityUpload(media.purpose));
   if (media.state !== "ATTACHED") return false;
 
   if (media.purpose === "DOCUMENT_IMAGE") {
@@ -50,6 +52,7 @@ export function canAccessMediaDelivery(
     }
     if (media.resourceType === "PRIVATE_NOTE" && resource?.kind === "PRIVATE_NOTE") {
       if (principal.role === "admin") return true;
+      if (principal.membership && resource.groupMemberIds) return false;
       return resource.groupMemberIds
         ? resource.groupMemberIds.includes(principal.id)
         : resource.studentId === principal.id;
