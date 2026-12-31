@@ -10,6 +10,8 @@ import { PracticeWave, TrackStatus } from "../rhythm/PracticeWave";
 import { usePracticeTracks } from "../rhythm/usePracticeTracks";
 import { useGuideStage } from "../../GuideStage";
 import type { GuideToolProps } from "../types";
+import { MixerSettings, useMixerChoice } from "../MixerChoice";
+import { bands, EQ_TWELVE, type EqBand } from "./eq";
 import { MixerAudioEngine } from "./MixerAudioEngine";
 import { ChannelFader, EqKnob, LevelMeter } from "./MixerControls";
 import { cn } from "@/lib/utils";
@@ -25,19 +27,13 @@ import {
   isLowOverlapping,
   sampleDemoState,
   type ChannelId,
-  type EqBand,
+  sampleMix,
+  mixerMissions,
   type MixEvaluation,
   type MixerMode,
   type MixerState,
   type TraceSample,
 } from "./logic";
-
-const MODE_GUIDANCE: Record<MixerMode, string> = {
-  fader:
-    "B 페이더를 천천히 올리고 9마디 첫 박부터 A를 내리세요. 17마디 첫 박에 마칩니다.",
-  "eq-swap":
-    "B의 LOW를 끝까지 내린 채 출발해 페이더를 올리고, 9마디 첫 박에 A와 B의 LOW를 교체합니다. 끝나면 A의 EQ를 12시로 돌려놓습니다.",
-};
 
 function buildPolylinePoints(
   trace: readonly TraceSample[],
@@ -56,7 +52,11 @@ function buildPolylinePoints(
 /** 미터에서 켜진 높이(0~1)만큼만 보이게 하는 값. */
 const lit = (level: number) => `inset(${(1 - Math.min(1, level)) * 100}% 0 0 0)`;
 
-export function MixerTool({ onMission, initial }: GuideToolProps) {
+export function MixerTool({ onMission, initial, ...props }: GuideToolProps) {
+  const device = useMixerChoice(props.storageKey);
+  const { model, lock } = device;
+  const four = bands[model].length === 4;
+  const low = model === "xone" ? "LO" : "LOW";
   const mode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
   const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState(mode));
   const closed = useGuideStage() === "closed";
@@ -65,7 +65,10 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
   const [currentBeat, setCurrentBeat] = useState(0);
   const [trace, setTrace] = useState<TraceSample[]>([]);
   const [evaluation, setEvaluation] = useState<MixEvaluation | null>(null);
-  const [note, setNote] = useState<string>(MODE_GUIDANCE[mode]);
+  const [note, setNote] = useState("");
+  const guidance = mode === "fader"
+    ? "B 페이더를 천천히 올리고 9마디 첫 박부터 A를 내리세요. 17마디 첫 박에 마칩니다."
+    : `B의 ${low}를 내린 채 페이더를 올리고 9마디 첫 박에 두 곡의 ${low}를 바꾸세요. 끝나면 A의 EQ를 12시로 돌려놓으세요.`;
 
   const mixerRef = useRef(mixer);
   const modeRef = useRef(mode);
@@ -92,13 +95,14 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
   const meterBRef = useRef<HTMLDivElement | null>(null);
 
   const onStop = useCallback(() => {
+    lock(null);
     engineRef.current?.dispose();
     engineRef.current = null;
     isDemoRef.current = false;
     setIsDemo(false);
     if (meterARef.current) meterARef.current.style.clipPath = "inset(95% 0 0 0)";
     if (meterBRef.current) meterBRef.current.style.clipPath = "inset(95% 0 0 0)";
-  }, []);
+  }, [lock]);
   const { root, clips, select, phase, start, stop: stopAndRelease, waves, status } = usePracticeTracks(MIX_PAIRS[0]!, onStop, closed);
   const isPlaying = phase !== "idle";
   const bpm = GUIDE_TRACKS[clips[0].track]!.bpm;
@@ -109,14 +113,16 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
   }
 
   const resetForMode = useCallback(
-    (nextMode: MixerMode) => {
+    (nextMode: MixerMode, flat = false) => {
       stopAndRelease();
       const fresh = createInitialMixerState(nextMode);
+      // 기종을 바꿀 때는 모두 12시, 저음 교체를 시작할 때는 B 저음만 최소다.
+      if (flat) fresh.b.eq.low = EQ_TWELVE;
       setMixer(fresh);
       setCurrentBeat(0);
       setTrace([]);
       setEvaluation(null);
-      setNote(MODE_GUIDANCE[nextMode]);
+      setNote("");
       mixerRef.current = fresh;
       modeRef.current = nextMode;
       traceRef.current = [];
@@ -131,23 +137,32 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
     [stopAndRelease],
   );
 
+  const previousModel = useRef(model);
+  useEffect(() => {
+    if (previousModel.current === model) return;
+    previousModel.current = model;
+    resetForMode(mode, true);
+  }, [mode, model, resetForMode]);
+
   function startRun(asDemo: boolean) {
     resetForMode(mode);
+    lock(model);
     isDemoRef.current = asDemo;
     setIsDemo(asDemo);
     if (asDemo) {
       setNote(mode === "fader"
         ? "시범에서 B를 올리고 9마디 첫 박부터 A를 내리는 모습을 보세요."
-        : "시범에서 9마디 첫 박에 저음을 교체한 뒤 A의 EQ를 12시로 돌려놓습니다.");
+        : four ? `9마디 첫 박에 ${low}를 바꾸고, 두 박 뒤에 ${low} MID를 넘깁니다.`
+          : "9마디 첫 박에 LOW를 교체한 뒤 A의 EQ를 12시로 돌려놓습니다.");
     }
     let lastRecordedBeat = -1;
     let lastDemoUiSync = -1;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     void start((beatFloat, playingBeat) => {
       if (isDemoRef.current) {
-        const demoState = sampleDemoState(modeRef.current, beatFloat);
+        const demoState = sampleDemoState(modeRef.current, beatFloat, model);
         mixerRef.current = demoState;
-        engineRef.current?.update(sampleDemoState(modeRef.current, playingBeat));
+        engineRef.current?.update(sampleDemoState(modeRef.current, playingBeat, model));
         // 시범 보기 중 조작부 UI는 1/4박 단위로 부드럽게 갱신
         const quarterBeat = Math.floor(beatFloat * (reduced.matches ? 1 : 4));
         if (quarterBeat !== lastDemoUiSync) {
@@ -177,15 +192,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
       if (wholeBeat !== lastRecordedBeat && beatFloat < MIXER_TOTAL_BEATS) {
         lastRecordedBeat = wholeBeat;
         setCurrentBeat(wholeBeat);
-        const s = mixerRef.current;
-        const sample: TraceSample = {
-          beat: wholeBeat,
-          faderA: s.a.fader,
-          faderB: s.b.fader,
-          lowA: s.a.eq.low,
-          lowB: s.b.eq.low,
-          lowOverlap: isLowOverlapping(s),
-        };
+        const sample = sampleMix(wholeBeat, mixerRef.current);
         traceRef.current = [...traceRef.current, sample];
         setTrace(traceRef.current);
       }
@@ -195,7 +202,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
         const finalState = mixerRef.current;
         const finalTrace = traceRef.current;
         runFinishedRef.current = true;
-        const result = evaluateMixRun(modeRef.current, finalTrace, finalState);
+        const result = evaluateMixRun(modeRef.current, finalTrace, finalState, model);
         setEvaluation(result);
 
         if (!finishedDemo) {
@@ -213,14 +220,14 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           if (
             aEqWasCutRef.current &&
             finalState.a.fader <= 0.15 &&
-            isChannelEqAtTwelve(finalState.a.eq)
+            isChannelEqAtTwelve(finalState.a.eq, model)
           ) {
             onMissionRef.current?.("eq-reset-12");
           }
         }
       }
     }, (audio) => {
-      const engine = new MixerAudioEngine(audio, mixerRef.current);
+      const engine = new MixerAudioEngine(audio, mixerRef.current, model);
       engineRef.current = engine;
       return engine.inputs;
     });
@@ -271,22 +278,31 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
       !isDemoRef.current &&
       aEqWasCutRef.current &&
       (next.a.fader <= 0.15 || runFinishedRef.current) &&
-      isChannelEqAtTwelve(next.a.eq)
+      isChannelEqAtTwelve(next.a.eq, model)
     ) {
       onMissionRef.current?.("eq-reset-12");
       setNote("나간 채널 A의 EQ를 12시로 돌려놓았습니다. 다음 곡을 불러와도 저음이 빠지지 않습니다.");
     }
-  }, []);
+  }, [model]);
 
   const lowOverlapNow = phase === "playing" && isLowOverlapping(mixer);
   const count = formatPhraseCount(evaluation ? MIXER_TOTAL_BEATS : currentBeat, choice.mode);
 
+  const progress = mode === "eq-swap" && isPlaying
+    ? currentBeat < 30 ? `B의 ${low}를 내리고 페이더를 올리세요.`
+      : currentBeat < 34 ? `9마디 첫 박에 A와 B의 ${low}를 바꾸세요.`
+        : four && currentBeat < 40 ? `${low} MID를 조금 늦게 넘기세요.`
+          : "A 페이더를 내리고 EQ를 12시로 돌려놓으세요."
+    : undefined;
   return (
-    <div ref={root} data-mode={mode} data-retry={status.canRetry} data-run={evaluation ? "result" : isPlaying ? "playing" : "idle"}
+    <div ref={root} data-mode={mode} data-bands={bands[model].length} data-retry={status.canRetry} data-run={evaluation ? "result" : isPlaying ? "playing" : "idle"}
       className={cn(practice.root, style.root, "@container flex w-full min-w-0 flex-col gap-4 bg-panel p-3 text-foreground @min-[480px]:p-4")}>
-      <CountChoice {...choice} />
+      <MixerSettings {...props} choice={device} message={progress}
+        missions={mode === "fader" ? mixerMissions.slice(0, 1) : mixerMissions.slice(1)}>
+        <CountChoice {...choice} />
+      </MixerSettings>
       <div className={cn(style.transport, "flex flex-col gap-2")}>
-        {!evaluation && <p className="text-body text-secondary-foreground" role="status">{note}</p>}
+        {!evaluation && <p className="text-body text-secondary-foreground" role="status">{progress || note || guidance}</p>}
         <div className={cn(style.actions, "flex flex-wrap items-center gap-2")}>
           <Button
             type="button"
@@ -357,7 +373,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
               viewBox="0 0 100 52"
               preserveAspectRatio="none"
               className="size-full"
-              aria-label="16마디 페이더와 LOW 움직임 자취"
+              aria-label={`16마디 페이더와 ${low}${four ? `·${low} MID` : ""} 움직임 자취`}
             >
               {/* 4·8·12마디 기준선 */}
               <line x1="25" y1="0" x2="25" y2="52" className="stroke-border" strokeWidth="0.4" />
@@ -381,6 +397,12 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
               {/* A 페이더(실선), B 페이더(실선), A LOW(점선), B LOW(점선) */}
               {trace.length > 1 ? (
                 <>
+                  {four && <>
+                    <polyline fill="none" className="stroke-foreground/35" strokeWidth="1.2" vectorEffect="non-scaling-stroke"
+                      points={buildPolylinePoints(trace, s => s.lowMidA)} />
+                    <polyline fill="none" className="stroke-warning/50" strokeWidth="1.2" vectorEffect="non-scaling-stroke"
+                      points={buildPolylinePoints(trace, s => s.lowMidB)} />
+                  </>}
                   <polyline
                     fill="none"
                     className="stroke-foreground"
@@ -422,11 +444,12 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
         </div>
 
         <div className={cn(style.legend, "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground")}>
-          <span>실선: A·B 페이더</span>
-          <span>점선: A·B LOW</span>
+          <span>실선 · 페이더</span>
+          <span>점선 · {low}</span>
+          {four && <span>옅은 선 · {low} MID</span>}
           <span className="inline-flex items-center gap-1">
             <span className="inline-block size-2 bg-warning-muted ring-1 ring-warning-border" aria-hidden="true" />
-            저음 겹침 구간
+            {low} 겹침
           </span>
         </div>
       </div>
@@ -444,15 +467,15 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
             <div key={channel.id} className={style.channel}>
               <div className={style.title}><b>{channel.title}</b><span>{channel.sub}</span></div>
               <div className={style.eq}>
-                {([["HI", "hi"], ["MID", "mid"], ["LOW", "low"]] as const).map(([label, band]) => (
+                {bands[model].map(band => (
                   <EqKnob
-                    key={band}
-                    label={label}
+                    key={band.key}
+                    band={band}
                     channelLabel={channel.title}
-                    value={chState.eq[band]}
-                    warn={band === "low" && lowOverlapNow}
+                    value={chState.eq[band.key]}
+                    warn={band.key === "low" && lowOverlapNow}
                     onInteract={interruptDemo}
-                    onChange={(value) => updateEq(channel.id, band, value)}
+                    onChange={(value) => updateEq(channel.id, band.key, value)}
                   />
                 ))}
               </div>
@@ -476,7 +499,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           role="alert"
           className={cn(style.warning, "bg-warning-muted px-3 py-2 text-body font-medium text-warning")}
         >
-          저음이 겹칩니다.<span> 두 곡의 LOW가 함께 올라가면 킥과 베이스가 뭉개집니다.</span>
+          {low}가 겹칩니다.<span> 두 곡의 저음이 함께 올라가면 킥과 베이스가 뭉개집니다.</span>
         </p>
       ) : null}
 
@@ -489,6 +512,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           <p className="text-secondary-foreground">
             <strong className="font-medium text-foreground">고칠 점:</strong> {evaluation.improve}
           </p>
+          {evaluation.lowMidAdvice && <p>{evaluation.lowMidAdvice}</p>}
           <div className="pt-1">
             <Button type="button" variant="secondary" size="sm" onClick={() => resetForMode(mode)}>
               <span className={style.resetLabel}>다시 하기</span>

@@ -1,4 +1,6 @@
-export type InputSource = "LINE" | "DIGITAL" | "PHONO";
+import { bands, eqValueToDb, FLAT_EQ, type ChannelEq, type MixerModel } from "../mixer/eq";
+
+export type InputSource = "LINE" | "DIGITAL" | "PHONO" | "USB 1" | "USB 2";
 export type CrossfaderAssign = "A" | "THRU" | "B";
 export type CrossfaderPos = "A" | "CENTER" | "B";
 
@@ -9,6 +11,7 @@ export type SignalStageId =
   | "eq"
   | "cue"
   | "fader"
+  | "filter"
   | "crossfader"
   | "output";
 
@@ -17,9 +20,9 @@ export type SignalState = {
   inputSource: InputSource;
   connectedInput: InputSource;
   trim: number; // 0..100
-  eqHigh: number; // 0..100
-  eqMid: number; // 0..100
-  eqLow: number; // 0..100
+  eq: ChannelEq;
+  postEq: boolean;
+  filter: "OFF" | "1" | "2";
   cueOn: boolean;
   headphoneMix: number; // 0 (CUE) .. 100 (MASTER)
   headphoneLevel: number; // 0..100
@@ -76,7 +79,7 @@ export const SIGNAL_STAGES: readonly SignalStageInfo[] = [
     id: "eq",
     label: "EQ",
     shortLabel: "EQ",
-    summary: "음색을 다듬습니다. 모든 대역이 끝까지 내려가 있으면 소리가 지나가지 않습니다.",
+    summary: "EQ로 음색을 다듬습니다. 채널 미터는 EQ를 거친 뒤, 페이더에 들어가기 전의 크기입니다.",
   },
   {
     id: "cue",
@@ -104,14 +107,31 @@ export const SIGNAL_STAGES: readonly SignalStageInfo[] = [
   },
 ] as const;
 
+export function signalStages(model: MixerModel): readonly SignalStageInfo[] {
+  if (model !== "xone") return SIGNAL_STAGES;
+  const stages = SIGNAL_STAGES.map(stage => {
+    switch (stage.id) {
+      case "trim": return { ...stage, label: "GAIN", shortLabel: "GAIN" };
+      case "cue": return { ...stage, summary: "POST EQ를 켜면 EQ 뒤, 끄면 EQ 앞을 듣습니다. AUTO-CUE에서는 다른 채널의 CUE를 누르면 앞 선택이 풀립니다." };
+      case "crossfader": return { ...stage, label: "XFADER 할당", shortLabel: "XFADER", summary: "가운데 OFF에 두면 크로스페이더 위치와 상관없이 통과합니다." };
+      default: return stage;
+    }
+  });
+  stages.splice(stages.findIndex(stage => stage.id === "output"), 0, {
+    id: "filter", label: "FILTER", shortLabel: "FILTER",
+    summary: "페이더 뒤에서 FILTER 1·2로 보내거나 OFF로 바로 통과시킵니다. 채널 미터와 CUE에는 필터가 걸리지 않습니다.",
+  });
+  return stages;
+}
+
 export const DEFAULT_SIGNAL_STATE: SignalState = {
   cdjPlaying: true,
   inputSource: "LINE",
   connectedInput: "LINE",
   trim: 75,
-  eqHigh: 50,
-  eqMid: 50,
-  eqLow: 50,
+  eq: FLAT_EQ,
+  postEq: false,
+  filter: "OFF",
   cueOn: true,
   headphoneMix: 0,
   headphoneLevel: 70,
@@ -126,14 +146,14 @@ function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-export function evaluateSignal(state: SignalState): SignalEvaluation {
+export function evaluateSignal(state: SignalState, model: MixerModel): SignalEvaluation {
   const cdjActive = state.cdjPlaying;
   const inputMatched = cdjActive && state.inputSource === state.connectedInput;
   const afterTrim = inputMatched ? clampPercent(state.trim) : 0;
 
-  const eqAverage = (clampPercent(state.eqHigh) + clampPercent(state.eqMid) + clampPercent(state.eqLow)) / 3;
-  // EQ 50% is flat (1.0x), 0% cuts that band, 100% boosts slightly up to 1.2x.
-  const eqFactor = eqAverage === 0 ? 0 : Math.min(1.2, eqAverage / 50);
+  // 실제 음원이 없는 도식이므로 각 대역의 상대 진폭을 같은 비중으로 평균 낸다.
+  const eqFactor = bands[model].reduce((sum, band) =>
+    sum + 10 ** (eqValueToDb(state.eq[band.key], band) / 20), 0) / bands[model].length;
   const afterEq = afterTrim > 0 ? clampPercent(afterTrim * eqFactor) : 0;
   const channelMeter = afterEq;
 
@@ -148,7 +168,8 @@ export function evaluateSignal(state: SignalState): SignalEvaluation {
   const masterOut = masterMeter > 0 ? clampPercent((masterMeter * clampPercent(state.masterLevel)) / 100) : 0;
   const boothOut = masterMeter > 0 ? clampPercent((masterMeter * clampPercent(state.boothLevel)) / 100) : 0;
 
-  const cueSignal = state.cueOn ? afterEq : 0;
+  const cueSource = model === "xone" && !state.postEq ? afterTrim : afterEq;
+  const cueSignal = state.cueOn ? cueSource : 0;
   const mixRatio = clampPercent(state.headphoneMix) / 100;
   const headphoneSource = cueSignal * (1 - mixRatio) + masterMeter * mixRatio;
   const headphoneOut = headphoneSource > 0 ? clampPercent((headphoneSource * clampPercent(state.headphoneLevel)) / 100) : 0;
@@ -175,13 +196,14 @@ export function evaluateSignal(state: SignalState): SignalEvaluation {
       cue: headphoneOut > 0,
       fader: afterFader > 0,
       crossfader: masterMeter > 0,
+      filter: masterMeter > 0 && state.filter !== "OFF",
       output: masterOut > 0 || boothOut > 0,
     },
   };
 }
 
-export function isHeadphoneOnlyCue(state: SignalState): boolean {
-  const result = evaluateSignal(state);
+export function isHeadphoneOnlyCue(state: SignalState, model: MixerModel): boolean {
+  const result = evaluateSignal(state, model);
   return state.channelFader === 0 && result.masterOut === 0 && result.headphoneCueActive && result.headphoneOut > 0;
 }
 
@@ -252,13 +274,26 @@ export const SIGNAL_FAULTS: readonly SignalFault[] = [
   },
 ] as const;
 
+export function faultResolution(fault: SignalFault, model: MixerModel) {
+  if (model === "xone") {
+    if (fault.id === "trim-zero") return "GAIN이 0이었습니다. GAIN을 올리면 채널 미터가 움직입니다.";
+    if (fault.id === "crossfader-mismatch") return "할당은 X인데 페이더는 Y 쪽이었습니다. OFF로 두거나 위치를 맞추면 통과합니다.";
+  }
+  return fault.resolution;
+}
+
 export function createFaultState(fault: SignalFault): SignalState {
   return { ...DEFAULT_SIGNAL_STATE, ...fault.patch };
 }
 
-export function isFaultSolved(fault: SignalFault, state: SignalState): boolean {
-  const result = evaluateSignal(state);
+export function isFaultSolved(fault: SignalFault, state: SignalState, model: MixerModel): boolean {
+  const result = evaluateSignal(state, model);
   if (fault.target === "headphone") return result.headphoneOut > 0;
   if (fault.target === "booth") return result.boothOut > 0;
   return result.masterOut > 0;
 }
+
+export const signalMissions = [
+  { id: "headphone-cue", text: "페이더를 내린 채 헤드폰으로만 듣기" },
+  { id: "fix-two-faults", text: "고장 찾기에서 원인 두 개 찾아 고치기" },
+] as const;
