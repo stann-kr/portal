@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
+import style from "./numbers.module.css";
 import type { GuideToolProps } from "../types";
 import {
   calcLoopRepeats,
@@ -98,7 +99,7 @@ export function NumbersTool({ onMission, initial }: GuideToolProps) {
   const repeatBlocks = Math.min(16, Math.max(0, Math.round(loopResult.repeats)));
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4">
+    <div className={`${style.root} @container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4`}>
       {tab === "tempo" && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 bg-background p-3">
@@ -118,7 +119,7 @@ export function NumbersTool({ onMission, initial }: GuideToolProps) {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-2 @[440px]:grid-cols-2">
+          <div className={`${style.tempo} grid grid-cols-1 gap-2 @[440px]:grid-cols-2`}>
             <div className="bg-background px-3 py-2.5">
               <span className="text-xs text-muted-foreground">최소 조절 폭</span>
               <p className="mt-0.5 font-mono text-xl font-semibold text-foreground">

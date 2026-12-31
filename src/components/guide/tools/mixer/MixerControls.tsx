@@ -22,26 +22,26 @@ export function EqKnob({
   onChange,
   onInteract,
 }: EqKnobProps) {
-  const dragRef = useRef<{ startY: number; startValue: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startY: number; startValue: number } | null>(null);
   const angle = -135 + clampUnit(value) * 270;
   const valueText = formatEqLabel(value);
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { startY: event.clientY, startValue: value };
+    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, startValue: value };
     onInteract?.();
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current) return;
+    if (dragRef.current?.pointerId !== event.pointerId) return;
     const deltaY = dragRef.current.startY - event.clientY;
     const next = clampUnit(dragRef.current.startValue + deltaY / 110);
     onChange(next);
   };
 
   const handlePointerEnd = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current) return;
+    if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -76,6 +76,7 @@ export function EqKnob({
         type="button"
         role="slider"
         aria-label={`${channelLabel} ${label} 노브 (두 번 누르면 12시)`}
+        aria-orientation="vertical"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(value * 100)}
@@ -84,6 +85,8 @@ export function EqKnob({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
+        onContextMenu={(event) => event.preventDefault()}
         onDoubleClick={handleDoubleClick}
         onKeyDown={handleKeyDown}
         className={style.turn}
@@ -117,33 +120,35 @@ export function ChannelFader({
   onInteract,
 }: ChannelFaderProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  const draggingRef = useRef<number | null>(null);
 
   const updateFromClientY = (clientY: number) => {
     const track = trackRef.current;
     if (!track) return;
     const rect = track.getBoundingClientRect();
     if (rect.height <= 0) return;
-    const ratio = 1 - (clientY - rect.top) / rect.height;
+    // 손잡이 중심과 눈금의 양 끝을 맞춘다.
+    const capHeight = track.firstElementChild?.getBoundingClientRect().height ?? 0;
+    const ratio = 1 - (clientY - rect.top - capHeight / 2) / Math.max(1, rect.height - capHeight);
     onChange(clampUnit(ratio));
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    draggingRef.current = true;
+    draggingRef.current = event.pointerId;
     onInteract?.();
     updateFromClientY(event.clientY);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
+    if (draggingRef.current !== event.pointerId) return;
     updateFromClientY(event.clientY);
   };
 
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
+    if (draggingRef.current !== event.pointerId) return;
+    draggingRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -173,6 +178,7 @@ export function ChannelFader({
         role="slider"
         tabIndex={0}
         aria-label={`${channelLabel} 채널 페이더`}
+        aria-orientation="vertical"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -181,6 +187,8 @@ export function ChannelFader({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
+        onContextMenu={(event) => event.preventDefault()}
         onKeyDown={handleKeyDown}
         className={style.slot}
       >

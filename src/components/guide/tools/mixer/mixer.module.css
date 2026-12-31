@@ -51,3 +51,95 @@
   .turn { width: 68px; height: 68px; }
   .slot, .leds { height: 210px; }
 }
+
+.bpm, .touchHint { display: none; }
+
+:global([data-stage="open"]) .root {
+  & .keyHint { display: none; }
+  & .touchHint { display: inline; }
+  & .transport { gap: 4px; }
+  & .transport p, & .result { font-size: 13px; line-height: 1.4; }
+  & .actions { flex-wrap: nowrap; gap: 4px; }
+  & .actions button { padding: 0 6px; gap: 4px; font-size: 12px; flex: auto; }
+  & .actions button:last-child { flex: none; }
+  & .resetLabel, & .help, & .timeline > p, & .track > span:last-child,
+  & .trace, & .legend, & .result > div { display: none; }
+  & .timeline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 4px 8px;
+  }
+  & .timeline > div { grid-column: 1 / -1; }
+  & .timeline .track { grid-column: auto; font-size: 12px; }
+  & .track:nth-of-type(2) { justify-content: end; }
+  & .bpm { display: inline; font-size: 11px; color: var(--color-muted-foreground); }
+  & .wave { height: clamp(20px, 4cqh, 36px); }
+  & .count { line-height: 1.2; }
+  & .count > span:last-child { line-height: 1.2; }
+  & .mixer { flex: 1 0 202px; }
+  & .mixer button { touch-action: none; }
+  & .channel { grid-template-rows: auto 1fr; align-items: stretch; padding: 0 2px 2px; }
+  & .title { margin-bottom: 0; align-items: center; }
+  & .eq { gap: 1px; grid-template-rows: repeat(3, 1fr); }
+  & .knob { justify-content: center; gap: 0; }
+  & .name, & .value { line-height: 14px; }
+  & .turn { width: 46px; height: 46px; touch-action: none; }
+  & .knob .value { margin-top: -5px; }
+  & .level { align-items: stretch; gap: 2px; padding: 4px 0; }
+  & .slot, & .leds { height: auto; flex: 1; }
+  & .slot { width: 58px; }
+  & .cap { left: 5px; width: calc(100% - 10px); }
+  & .result { gap: 4px; padding: 6px 8px; }
+  &[data-mode="eq-swap"] .eq { grid-template-rows: 1fr 1fr 1.4fr; }
+  &[data-mode="eq-swap"] .knob:last-child .turn { width: 68px; height: 68px; }
+  &[data-mode="fader"] .slot { width: 68px; }
+  &:not([data-run="idle"]) {
+    & .setup, & .transport > p, & .track { display: none; }
+    & .trace { display: block; height: clamp(26px, 7cqh, 56px); }
+    & .legend { display: flex; font-size: 11px; }
+    & .resetLabel { display: inline; }
+  }
+  &[data-run="playing"] {
+    & .wave { height: clamp(26px, 5cqh, 44px); }
+    & .help, & .warning {
+      display: block;
+      text-align: center;
+      padding: 4px;
+      font-size: 12px;
+      line-height: 18px;
+    }
+    & .warning span, & .warning + .help { display: none; }
+  }
+}
+
+@container stage (height < 590px) {
+  :global([data-stage="open"]) .root {
+    gap: 4px;
+    padding-block: 4px;
+    & .eq { align-items: center; }
+    & .knob { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; width: 74px; }
+    & .knob .value { grid-row: 1; grid-column: 2; margin: 0; white-space: nowrap; }
+    & .turn { grid-column: 1 / -1; }
+    & .transport p, & .result { font-size: 12px; }
+    &[data-retry="true"][data-run="idle"] {
+      & .track, & .count { display: none; }
+    }
+    &[data-retry="true"]:not([data-run="idle"]) .legend { display: none; }
+  }
+}
+
+@container stage (min-width: 640px) and (height < 440px) {
+  :global([data-stage="open"]) .root {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+    grid-auto-rows: max-content;
+    align-content: center;
+    column-gap: 12px;
+    & > * { grid-column: 1; }
+    & .mixer { grid-column: 2; grid-row: 1 / span 6; height: calc(100cqh - 12px); align-self: center; }
+    & .wave { height: 18px; }
+    & .timeline { padding-block: 2px; }
+    & .legend { display: none; }
+  }
+}

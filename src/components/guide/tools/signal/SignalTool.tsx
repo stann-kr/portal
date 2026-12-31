@@ -5,6 +5,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { cn } from "@/lib/utils";
+import style from "./signal.module.css";
 import type { GuideToolProps } from "../types";
 import {
   createFaultState,
@@ -118,6 +119,7 @@ function StudioSlider({
         aria-valuetext={valueText}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onContextMenu={(event) => event.preventDefault()}
         onKeyDown={handleKeyDown}
         className="relative flex min-h-11 cursor-pointer touch-none items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -218,10 +220,11 @@ export function SignalTool({ onMission }: GuideToolProps) {
     });
   };
 
+  const inactive = (id: SignalStageId) => selectedStage !== id && style.inactive;
   const mainPathStages: readonly SignalStageId[] = ["cdj", "input", "trim", "eq", "fader", "crossfader", "output"];
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4">
+    <div data-mode={mode} className={cn(style.root, "@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChoiceGroup
           label="보기 방식"
@@ -249,7 +252,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
       </div>
 
       {mode === "fault" && (
-        <div className="flex flex-col gap-2.5 bg-background p-3">
+        <div className={cn(style.fault, "flex flex-col gap-2.5 bg-background p-3")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1">
               {SIGNAL_FAULTS.map((fault, index) => {
@@ -259,6 +262,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
                   <button
                     key={fault.id}
                     type="button"
+                    aria-label={isDone ? `${fault.title} 해결` : fault.title}
                     onClick={() => selectFault(index)}
                     aria-pressed={isCurrent}
                     className={cn(
@@ -270,7 +274,8 @@ export function SignalTool({ onMission }: GuideToolProps) {
                           : "bg-muted text-secondary-foreground hover:text-foreground",
                     )}
                   >
-                    {fault.title}
+                    <span className={style.full}>{fault.title}</span>
+                    <span className={style.short}>{index + 1}</span>
                     {isDone ? " ✓" : ""}
                   </button>
                 );
@@ -300,7 +305,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className={cn(style.hint, "flex flex-wrap items-center justify-between gap-2")}>
               <p className="text-xs text-muted-foreground">
                 미터와 증상을 보고 아래 조작에서 막힌 곳을 고칩니다.
               </p>
@@ -322,13 +327,13 @@ export function SignalTool({ onMission }: GuideToolProps) {
       )}
 
       {/* 신호 흐름 도식 */}
-      <div className="flex flex-col gap-2">
+      <div className={cn(style.diagram, "flex flex-col gap-2")}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-ui font-semibold text-secondary-foreground">신호 경로</span>
           <span className="text-xs text-muted-foreground">단계를 누르면 그 자리의 역할이 나옵니다</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 @[460px]:grid-cols-4 @[640px]:grid-cols-7">
+        <div className={cn(style.route, "grid grid-cols-2 gap-1.5 @[460px]:grid-cols-4 @[640px]:grid-cols-7")}>
           {mainPathStages.map((stageId, index) => {
             const info = SIGNAL_STAGES.find((item) => item.id === stageId)!;
             const active = evaluation.stageActive[stageId];
@@ -365,7 +370,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
         </div>
 
         {/* EQ 뒤 갈라지는 헤드폰 큐 가지 */}
-        <div className="flex flex-wrap items-center gap-2 bg-row px-3 py-2">
+        <div className={cn(style.branch, "flex flex-wrap items-center gap-2 bg-row px-3 py-2")}>
           <span className="text-xs text-muted-foreground">EQ 뒤 갈림길 →</span>
           <button
             type="button"
@@ -394,14 +399,15 @@ export function SignalTool({ onMission }: GuideToolProps) {
         </div>
 
         {/* 누른 단계 바로 아래 설명 */}
-        <div className="bg-background px-3 py-2.5">
+        <div className={cn(style.description, "bg-background px-3 py-2.5")}>
           <p className="text-ui font-semibold text-foreground">{stageInfo.label}</p>
           <p className="mt-0.5 text-body text-secondary-foreground">{stageInfo.summary}</p>
         </div>
       </div>
 
+      <div className={style.console}>
       {/* 미터 4종 */}
-      <div className="sticky top-[var(--guide-top)] z-10 grid grid-cols-2 gap-1.5 bg-panel py-1 @[520px]:grid-cols-4">
+      <div className={cn(style.meters, "sticky top-[var(--guide-top)] z-10 grid grid-cols-2 gap-1.5 bg-panel py-1 @[520px]:grid-cols-4")}>
         <MeterBar label="채널 미터" level={evaluation.channelMeter} active={evaluation.channelMeter > 0} />
         <MeterBar label="헤드폰" level={evaluation.headphoneOut} active={evaluation.headphoneOut > 0} />
         <MeterBar label="마스터 (플로어)" level={evaluation.masterOut} active={evaluation.masterOut > 0} />
@@ -409,12 +415,12 @@ export function SignalTool({ onMission }: GuideToolProps) {
       </div>
 
       {/* 조작부 */}
-      <div className="grid grid-cols-1 gap-3 @[540px]:grid-cols-2">
+      <div className={cn(style.controls, "grid grid-cols-1 gap-3 @[540px]:grid-cols-2")}>
         {/* 들어오는 길 */}
         <div className="flex flex-col gap-3 bg-background p-3">
           <span className="text-ui font-semibold text-secondary-foreground">1. 들어오는 길</span>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className={cn(inactive("cdj"), "flex items-center justify-between gap-2")}>
             <span className="text-xs font-medium text-secondary-foreground">CDJ 재생</span>
             <Button
               type="button"
@@ -438,22 +444,26 @@ export function SignalTool({ onMission }: GuideToolProps) {
             </Button>
           </div>
 
-          <ChoiceGroup
-            label="입력 선택 (CDJ는 LINE 연결)"
-            options={INPUT_OPTIONS}
-            value={state.inputSource}
-            onChange={(next) => updateState("inputSource", next)}
-            variant="segment"
-          />
+          <div className={cn("contents", inactive("input"))}>
+            <ChoiceGroup
+              label="입력 선택 (CDJ는 LINE 연결)"
+              options={INPUT_OPTIONS}
+              value={state.inputSource}
+              onChange={(next) => updateState("inputSource", next)}
+              variant="segment"
+            />
+          </div>
 
-          <StudioSlider
-            label="TRIM"
-            value={state.trim}
-            onChange={(next) => updateState("trim", next)}
-            valueText={`${state.trim}%`}
-          />
+          <div className={cn("contents", inactive("trim"))}>
+            <StudioSlider
+              label="TRIM"
+              value={state.trim}
+              onChange={(next) => updateState("trim", next)}
+              valueText={`${state.trim}%`}
+            />
+          </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className={cn(inactive("eq"), "grid grid-cols-3 gap-2")}>
             <StudioSlider
               label="EQ HI"
               value={state.eqHigh}
@@ -482,7 +492,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
         <div className="flex flex-col gap-3 bg-background p-3">
           <span className="text-ui font-semibold text-secondary-foreground">2. 미리 듣기와 내보내기</span>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className={cn(inactive("cue"), "flex items-center justify-between gap-2")}>
             <span className="text-xs font-medium text-secondary-foreground">채널 CUE</span>
             <Button
               type="button"
@@ -496,7 +506,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn(inactive("cue"), "grid grid-cols-2 gap-2")}>
             <StudioSlider
               label="헤드폰 MIX"
               value={state.headphoneMix}
@@ -512,14 +522,16 @@ export function SignalTool({ onMission }: GuideToolProps) {
             />
           </div>
 
-          <StudioSlider
-            label="채널 페이더"
-            value={state.channelFader}
-            onChange={(next) => updateState("channelFader", next)}
-            valueText={`${state.channelFader}%`}
-          />
+          <div className={cn("contents", inactive("fader"))}>
+            <StudioSlider
+              label="채널 페이더"
+              value={state.channelFader}
+              onChange={(next) => updateState("channelFader", next)}
+              valueText={`${state.channelFader}%`}
+            />
+          </div>
 
-          <div className="flex flex-col gap-2">
+          <div className={cn(inactive("crossfader"), style.cross, "flex flex-col gap-2")}>
             <ChoiceGroup
               label="크로스페이더 할당"
               options={CF_ASSIGN_OPTIONS}
@@ -538,7 +550,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn(inactive("output"), "grid grid-cols-2 gap-2")}>
             <StudioSlider
               label="MASTER"
               value={state.masterLevel}
@@ -553,6 +565,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
             />
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

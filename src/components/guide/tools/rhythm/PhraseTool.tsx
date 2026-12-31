@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import { cn } from "@/lib/utils";
+import { useGuideStage } from "../../GuideStage";
 import type { GuideToolProps } from "../types";
 import { CountChoice, useCountMode } from "./CountChoice";
 import { PracticeWave, TrackStatus } from "./PracticeWave";
 import { usePracticeTracks } from "./usePracticeTracks";
+import style from "./practice.module.css";
 import { PHRASE_TARGET_BEAT, PHRASE_TOTAL_BEATS, evaluatePhraseHit, formatPhraseCount } from "./logic";
 
 const questions = GUIDE_TRACKS.map((song, track) => song.sections.map((section) => {
@@ -19,6 +21,7 @@ const questions = GUIDE_TRACKS.map((song, track) => song.sections.map((section) 
 type Question = typeof questions[number][number];
 
 export function PhraseTool({ onMission }: GuideToolProps) {
+  const closed = useGuideStage() === "closed";
   const choice = useCountMode();
   const [hidden, setHidden] = useState(false);
   const [beat, setBeat] = useState(0);
@@ -27,7 +30,7 @@ export function PhraseTool({ onMission }: GuideToolProps) {
   const tapButton = useRef<HTMLButtonElement>(null);
   const resetBeat = useCallback(() => setBeat(0), []);
   const { root, clips, select, phase, stop, start: begin, heardBeat, waves, status } =
-    usePracticeTracks(questions[0]![0]!, resetBeat);
+    usePracticeTracks(questions[0]![0]!, resetBeat, closed);
   const [{ track, section, start }] = clips;
   const song = GUIDE_TRACKS[track]!;
   const active = phase !== "idle";
@@ -75,19 +78,19 @@ export function PhraseTool({ onMission }: GuideToolProps) {
   }, [phase, root]);
 
   return (
-    <div ref={root} className="@container flex w-full min-w-0 flex-col gap-3 bg-panel p-3 text-foreground @min-[480px]:p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div ref={root} data-run={active ? "playing" : "idle"} className={cn(style.root, style.phrase, "@container flex w-full min-w-0 flex-col gap-3 bg-panel p-3 text-foreground @min-[480px]:p-4")}>
+      <div className={cn(style.songs, "flex flex-wrap items-center gap-2")}>
         <NativeSelect aria-label="프레이즈 연습 곡" value={track} className="h-11 min-w-0 max-w-full flex-auto px-3 text-ui"
           onChange={(event) => choose(questions[Number(event.target.value)]![0]!)}>
           {GUIDE_TRACKS.map((item, index) => (
             <option key={item.slug} value={index}>{item.title} · {item.bpm} BPM</option>
           ))}
         </NativeSelect>
-        <Button type="button" variant="secondary" onClick={shuffle}>
-          <Shuffle className="size-3.5" aria-hidden="true" />다른 곡으로
+        <Button type="button" variant="secondary" aria-label="다른 곡으로" onClick={shuffle}>
+          <Shuffle className="size-3.5" aria-hidden="true" /><span>다른 곡으로</span>
         </Button>
       </div>
-      <div className="relative h-14 bg-background">
+      <div className={cn(style.wave, "relative h-14 bg-background")}>
         {hidden ? (
           <div className="flex h-full items-center justify-center text-ui text-muted-foreground">파형과 바뀌는 자리를 가렸습니다.</div>
         ) : (
@@ -102,7 +105,7 @@ export function PhraseTool({ onMission }: GuideToolProps) {
           </>
         )}
       </div>
-      <div role="group" aria-label="구간을 누르면 변화 8마디 앞부터 재생합니다" className="grid grid-cols-2 gap-1 @min-[480px]:flex">
+      <div role="group" aria-label="구간을 누르면 변화 8마디 앞부터 재생합니다" className={cn(style.sections, "grid grid-cols-2 gap-1 @min-[480px]:flex")}>
         {questions[track]!.map((question, index) => {
           const part = question[0].section;
           const selected = part === section;
@@ -120,7 +123,7 @@ export function PhraseTool({ onMission }: GuideToolProps) {
         구간을 누르면 변화 8마디 앞부터 재생합니다. {!hidden && `${section.start / 4 + 1}마디 첫 박에 ${section.change}.`}
       </p>
       <CountChoice {...choice} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn(style.actions, "flex flex-wrap items-center gap-2")}>
         <Button type="button" variant={active ? "secondary" : "default"} onClick={() => active ? stop() : play(clips)}>
           {active ? <Square className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
           {active ? "멈춤" : "앞 8마디부터 듣기"}
@@ -132,7 +135,7 @@ export function PhraseTool({ onMission }: GuideToolProps) {
         }}>{hidden ? "숫자 보이기" : "숫자 가리기"}</Button>
       </div>
       <TrackStatus {...status} />
-      <div className="flex flex-col items-center gap-2 bg-background p-3 text-center">
+      <div className={cn(style.count, "flex flex-col items-center gap-2 bg-background p-3 text-center")}>
         <p className="text-ui text-secondary-foreground">
           {hidden ? "속으로 세며 새 프레이즈를 짚어 보세요."
             : choice.mode === "one" ? "1-2-3-4, 2-2-3-4 … 8-2-3-4 다음 ‘1’"
@@ -157,11 +160,11 @@ export function PhraseTool({ onMission }: GuideToolProps) {
               if (!event.repeat) tap();
             }
           }}>
-          바뀌는 박에 누르기 (Space)
+          바뀌는 박에 누르기<span className={style.space}> (Space)</span>
         </Button>
       </div>
       {answer !== null && (
-        <div role="status" className={cn("flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-body",
+        <div role="status" className={cn(style.result, "flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-body",
           result?.hit ? "bg-row text-foreground" : "bg-warning-muted text-warning")}>
           {result?.message ?? "새 프레이즈가 지나갔습니다. 다시 도전해 보세요."}
           <Button type="button" variant="secondary" onClick={() => play(clips)}>다시 듣기</Button>
