@@ -4,7 +4,7 @@ import { ACCOUNT_ACTION_BUTTON_CLASS, AccountStatusRow } from "@/components/admi
 import { ACCOUNT_BODY_CLASS } from "@/components/admin/StudentAccountLayout";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
+import { StudentSettingSection } from "../StudentSettingSection";
 import { SkeletonText } from "@/components/ui/skeleton";
 import type { CalendarSyncTargetState } from "@/lib/actions/calendarSync";
 import { CalendarSyncTargetPanel } from "./CalendarSyncTargetPanel";
@@ -49,10 +49,13 @@ export function StudentCalendarSection({
 }) {
   const lessonCalendar = sync?.lessonCalendarProvider;
   return (
-    <LedgerSection labelledBy={headingId}>
-      <div id={pending ? undefined : studentCalendarAnchorId(studentId)} className="scroll-mt-24">
-        <LedgerSectionHeader id={headingId} title="캘린더" />
-      </div>
+    <StudentSettingSection
+      headingId={headingId}
+      title="캘린더"
+      anchor={pending ? undefined : studentCalendarAnchorId(studentId)}
+      status={pending ? undefined : lessonCalendar ? `레슨 · ${PROVIDER_LABEL[lessonCalendar]} 연결됨`
+        : lessonCalendar === null ? "레슨 캘린더 미연결" : "연결 확인 불가"}
+    >
       <div className={cn(ACCOUNT_BODY_CLASS, "mt-3 gap-5")}>
         <CalendarPart title="캘린더 동기화" description="Google·iCloud 캘린더와 포탈 레슨·일정을 양쪽으로 맞춥니다.">
           {pending ? (
@@ -84,6 +87,6 @@ export function StudentCalendarSection({
           </div>
         </CalendarPart>
       </div>
-    </LedgerSection>
+    </StudentSettingSection>
   );
 }

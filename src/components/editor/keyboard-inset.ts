@@ -28,6 +28,7 @@ export function useKeyboardInset(containerRef: RefObject<HTMLElement | null>, en
     if (!enabled || !container || !viewport) return;
     const root = document.documentElement;
     const scope = secondaryPane ? container.closest<HTMLElement>(".pane-reference") ?? container : root;
+    const dock = container.querySelector<HTMLElement>(".editor-dock");
     let previousPadding = "";
     let active = false;
     const update = () => {
@@ -35,12 +36,16 @@ export function useKeyboardInset(containerRef: RefObject<HTMLElement | null>, en
       const inset = keyboardInsetPx(window.innerHeight, viewport);
       root.dataset.editorDock = "";
       scope.style.setProperty(INSET_VAR, `${inset}px`);
-      scope.style.scrollPaddingBottom = `${inset + TOOLBAR_CLEARANCE_PX}px`;
+      const height = window.innerWidth < 640 ? dock?.offsetHeight ?? 0 : 0;
+      if (height) scope.style.setProperty("--editor-dock-height", `${height}px`);
+      else scope.style.removeProperty("--editor-dock-height");
+      scope.style.scrollPaddingBottom = `${inset + Math.max(height, TOOLBAR_CLEARANCE_PX)}px`;
     };
     const clear = () => {
       if (!active) return;
       active = false;
       scope.style.removeProperty(INSET_VAR);
+      scope.style.removeProperty("--editor-dock-height");
       scope.style.scrollPaddingBottom = previousPadding;
       if (clearActiveDock === clear) {
         clearActiveDock = null;
@@ -59,12 +64,15 @@ export function useKeyboardInset(containerRef: RefObject<HTMLElement | null>, en
       if (event.relatedTarget instanceof Node && container.contains(event.relatedTarget)) return;
       clear();
     };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (dock) observer?.observe(dock);
     container.addEventListener("focusin", onFocusIn);
     container.addEventListener("focusout", onFocusOut);
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
     if (container.contains(document.activeElement)) onFocusIn();
     return () => {
+      observer?.disconnect();
       container.removeEventListener("focusin", onFocusIn);
       container.removeEventListener("focusout", onFocusOut);
       viewport.removeEventListener("resize", update);

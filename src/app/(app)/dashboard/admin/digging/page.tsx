@@ -1,3 +1,4 @@
+import { MobileDiggingDays, MobileDiggingPosition } from "@/components/digging/MobileDiggingList";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 /**
  * 관리자 디깅(캔버스 FlowGaps1123 ②). 사이드바 "디깅"이 이 화면을 연다.
@@ -100,6 +101,7 @@ export default async function AdminDiggingPage({
   return (
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!} pathname="/dashboard/admin/digging"
       title="디깅" skeleton="digging-list" readAt={getRequestNow()} params={params}>
+    <MobileDiggingPosition key={selectedStudentId} scope={`overview:${session.user.id}:${selectedStudentId}`}>
     <ActivityLayout kind="digging" data={{ students, selectedStudentId, totals: [totals.waiting, totals.weekTracks, totals.waiting + totals.done] }}>
       <MobileTopBar title="디깅" />
       {/* 학생이 디깅을 기록하거나 다른 탭에서 피드백하면 돌아올 때 목록을 다시 받는다. */}
@@ -110,7 +112,7 @@ export default async function AdminDiggingPage({
             {totals.done === 0 ? "아직 디깅한 학생이 없습니다." : "모든 디깅에 피드백을 남기거나 확인했습니다."}
           </LedgerEmptyRow>
         ) : (
-          <ul>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
+          <MobileDiggingDays>{waiting.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</MobileDiggingDays>
         )}
         {totals.waiting > waiting.length ? (
           <TruncatedNote>최근 {waiting.length}건만 보입니다. 피드백을 남기거나 확인하면 남은 {totals.waiting - waiting.length}건이 이어서 보입니다.</TruncatedNote>
@@ -121,12 +123,16 @@ export default async function AdminDiggingPage({
         {done.length === 0 ? (
           <LedgerEmptyRow>아직 피드백을 남기거나 확인한 날이 없습니다.</LedgerEmptyRow>
         ) : (
-          <ul>{done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}</ul>
+          <MobileDiggingDays next={
+            <PastMoreLink label="지난 디깅" unit="건" rows={pastRows} shown={done.length} total={totals.done}
+              nextHref={adminListHref(ADMIN_DIGGING_HREF, selectedStudentId, pastRows + PAST_ROWS_STEP)} />
+          }>
+            {done.map((day) => <DayRow key={`${day.studentId}:${day.dugOn}`} day={day} studentLabel={label(day.studentId)} />)}
+          </MobileDiggingDays>
         )}
-        <PastMoreLink label="지난 디깅" unit="건" rows={pastRows} shown={done.length} total={totals.done}
-          nextHref={adminListHref(ADMIN_DIGGING_HREF, selectedStudentId, pastRows + PAST_ROWS_STEP)} />
       </ActivitySection>
     </ActivityLayout>
+    </MobileDiggingPosition>
     </WorkPage>
   );
 }

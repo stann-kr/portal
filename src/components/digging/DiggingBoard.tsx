@@ -10,6 +10,7 @@
 import { Fragment, useState, useMemo, useCallback, useEffect, useRef, useTransition, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { useMobileDiggingList, useTrackExpansion } from "./MobileDiggingList";
 import { filterTracksByQuery, formatTrackSearchCount } from "./digging-track-search";
 import { MobileTopBar } from "@/components/app-shell/AppSidebar";
 import { Button, ButtonSpinner } from "@/components/ui/button";
@@ -427,6 +428,8 @@ export function DiggingBoard({
       } : track
     )));
   }, [setTracks, linkId]);
+  // 표에서 쓰기 시작한 추가 행은 화면을 좁혔다 돌아와도 입력과 저장 상태를 잃지 않는다.
+  const [inlineStarted, setInlineStarted] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
@@ -434,7 +437,7 @@ export function DiggingBoard({
   const [rangeOpen, setRangeOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [collapsedDates, setCollapsedDates] = useState<Set<string>>(new Set());
+  const { expanded, setExpanded, collapsedDates, setCollapsedDates } = useTrackExpansion();
   const [isPending, startTransition] = useTransition();
   const [mutationError, setMutationError] = useState("");
 
@@ -468,6 +471,18 @@ export function DiggingBoard({
       .map(([, group]) => [group.label, group.tracks] as [string, Track[]]);
     return { groupedTracks: grouped, rangeTrackCount: inRange.length, matchedTrackCount: filtered.length };
   }, [tracks, dateFrom, dateTo, searchQuery, linkId]);
+  const { mobile, limit, more } = useMobileDiggingList(matchedTrackCount, "tracks");
+  const cards = useMemo(() => {
+    let remaining = limit;
+    const result = [];
+    for (const [date, rows] of groupedTracks) {
+      if (remaining <= 0) break;
+      const visible = rows.slice(0, remaining);
+      remaining -= visible.length;
+      result.push({ date, visible, total: rows.length });
+    }
+    return result;
+  }, [groupedTracks, limit]);
   const searching = searchQuery.trim().length > 0;
 
   const toggleDate = (date: string) => {
@@ -633,7 +648,7 @@ export function DiggingBoard({
         {groupedTracks.length === 0 ? (
           <div className="bg-panel px-3.5 py-10 text-center">{empty}</div>
         ) : (
-          groupedTracks.map(([date, dateRows]) => {
+          cards.map(({ date, visible: dateRows, total }) => {
             const collapsed = collapsedDates.has(date);
             const labelId = `digging-date-${encodeURIComponent(date)}`;
 
@@ -646,7 +661,7 @@ export function DiggingBoard({
                   className="band h-11 w-full justify-between gap-3 text-left text-ui font-semibold tracking-[0.02em] text-foreground press-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span id={labelId}>{date}</span>
-                  <span className="font-mono font-normal text-muted-foreground">{dateRows.length}곡</span>
+                  <span className="font-mono font-normal text-muted-foreground">{total}곡</span>
                 </button>
                 {!collapsed ? (
                   <div className="flex flex-col gap-0.5 pt-0.5">
@@ -683,21 +698,6 @@ export function DiggingBoard({
                         </a>
                       ) : null;
 
-                      const cardActions = (
-                        <span className="-mr-3 flex shrink-0">
-                          {openLink}
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => removeTrack(track)}
-                            aria-label={`${describeTrack(track)} 삭제`}
-                            className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                          >
-                            <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                          </button>
-                        </span>
-                      );
-
                       if (readonly) {
                         return (
                           <article
@@ -727,6 +727,19 @@ export function DiggingBoard({
                         );
                       }
 
+                      const open = expanded.get(track.id) ?? false;
+                      // 한 번 연 칸은 접어도 저장 실패 표시와 입력 상태를 유지한다.
+                      const toggle = mobile ? (
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() => setExpanded((previous) => new Map(previous).set(track.id, !open))}
+                          className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 break-all text-left text-body font-medium focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {open ? "접기" : String((trackLabelColumn && track.values[trackLabelColumn.id]) || "트랙")}
+                          <Pencil className="size-4 shrink-0" aria-hidden="true" />
+                        </button>
+                      ) : null;
                       // 고치는 카드: 제목 줄 끝에 링크 열기·삭제를 두고, 이름표 대신 빈 칸의 placeholder와 접근 가능한 이름이 칸을 알린다.
                       // 값만 보고 알 수 없는 직접 만든 컬럼은 값 앞에 이름을 붙인다.
                       return (
@@ -736,22 +749,38 @@ export function DiggingBoard({
                           aria-label={describeTrack(track)}
                           className="flex flex-wrap items-start bg-panel px-3.5 py-1"
                         >
-                          <div className="flex min-w-0 basis-full justify-end">
-                            {trackLabelColumn ? <div className="min-w-0 flex-1">{cell(trackLabelColumn)}</div> : null}
-                            {cardActions}
-                          </div>
-                          {fields.filter((column) => column.id !== trackLabelColumn?.id).map((column) => {
-                            const raw = track.values[column.id];
-                            const filled = raw !== null && raw !== undefined && raw !== "";
-                            const named = !column.isDefault
-                              && (filled || column.columnType === "rating" || column.columnType === "camelot_key");
-                            return (
-                              <div key={column.id} className={cn(cardFieldClass(column, sideColumnId), named && "flex items-start gap-2")}>
-                                {named ? <span className="label-ko max-w-[40%] shrink-0 truncate leading-[44px] text-muted-foreground">{column.name}</span> : null}
-                                {named ? <div className="min-w-0 flex-1">{cell(column)}</div> : cell(column)}
+                          {toggle ? <div className="flex min-w-0 basis-full items-center">{toggle}{!open && openLink}</div> : null}
+                          {!mobile || expanded.has(track.id) ? (
+                            <div className={mobile && !open ? "hidden" : "contents"}>
+                              <div className="flex min-w-0 basis-full justify-end">
+                                {trackLabelColumn ? <div className="min-w-0 flex-1">{cell(trackLabelColumn)}</div> : null}
+                                <span className="-mr-3 flex shrink-0">
+                                  {openLink}
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => removeTrack(track)}
+                                    aria-label={`${describeTrack(track)} 삭제`}
+                                    className="flex size-11 shrink-0 items-center justify-center text-secondary-foreground hover:bg-destructive-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                                  >
+                                    <Trash2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                                  </button>
+                                </span>
                               </div>
-                            );
-                          })}
+                              {fields.filter((column) => column.id !== trackLabelColumn?.id).map((column) => {
+                                const raw = track.values[column.id];
+                                const filled = raw !== null && raw !== undefined && raw !== "";
+                                const named = !column.isDefault
+                                  && (filled || column.columnType === "rating" || column.columnType === "camelot_key");
+                                return (
+                                  <div key={column.id} className={cn(cardFieldClass(column, sideColumnId), named && "flex items-start gap-2")}>
+                                    {named ? <span className="label-ko max-w-[40%] shrink-0 truncate leading-[44px] text-muted-foreground">{column.name}</span> : null}
+                                    {named ? <div className="min-w-0 flex-1">{cell(column)}</div> : cell(column)}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
                         </article>
                       );
                     })}
@@ -761,11 +790,12 @@ export function DiggingBoard({
             );
           })
         )}
+        {more}
       </div>
 
       {/* 넓은 화면: 날짜 묶음(rowgroup)별 표. relative: 표 안의 absolute 요소(머리칸의 sr-only 글자 등)가
           이 스크롤 칸 기준으로 놓여야 잘리고, 페이지 전체를 가로로 넓히지 않는다. */}
-      <div className={cn("relative hidden overflow-x-auto", readonly ? "md:block" : "@min-[860px]:fine-hover:block")}>
+      {(!mobile || inlineStarted) && <div className={cn("relative hidden overflow-x-auto", readonly ? "md:block" : "@min-[860px]:fine-hover:block")}>
         <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: tableMinWidth }}>
           <thead>
             <tr>
@@ -787,7 +817,7 @@ export function DiggingBoard({
             </tr>
           </thead>
 
-          {groupedTracks.length === 0 ? (
+          {mobile ? null : groupedTracks.length === 0 ? (
             <tbody>
               <tr>
                 <td colSpan={columnCount} className="px-2 py-16 text-center text-ui text-muted-foreground">
@@ -858,13 +888,14 @@ export function DiggingBoard({
           {!readonly && hasTracks && (
             <tbody>
               <InlineAddRow
+                onStart={() => setInlineStarted(true)}
                 columns={columns}
                 onTrackCreated={handleTrackCreated}
               />
             </tbody>
           )}
         </table>
-      </div>
+      </div>}
 
       {/* 트랙 추가 다이얼로그 (AddTrackDialog는 대안 경로 유지) */}
       {!readonly && (

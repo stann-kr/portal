@@ -153,7 +153,7 @@ export function AllItemsLayout({
         <div
           role="group"
           aria-label="유형"
-          className="-mr-5 flex gap-1 pr-5 scroll-row touch:gap-2 md:mr-0 md:flex-wrap md:overflow-visible md:pr-0"
+          className="-mr-5 flex gap-1 pr-5 sm:scroll-row max-sm:flex-wrap touch:gap-2 md:mr-0 md:flex-wrap md:overflow-visible md:pr-0"
         >
           {UNIFIED_ITEM_TYPES.map((type) => {
             const active = activeTypes.has(type);
@@ -278,7 +278,7 @@ export function AllItemsLayout({
                   onClick={() => onOpen?.(item)}
                   className={NARROW_ITEM}
                 >
-                  <span className="min-w-0 truncate text-md">{item.title}</span>
+                  <span className="min-w-0 max-sm:line-clamp-2 max-sm:break-words sm:truncate text-md">{item.title}</span>
                   <span className="flex min-w-0 items-center gap-2 text-xs text-secondary-foreground">
                     <TypeLabel item={item} student={showStudentChip} />
                     <span className="shrink-0 font-mono text-muted-foreground">{formatLedgerDate(item, { withYear: false })}</span>

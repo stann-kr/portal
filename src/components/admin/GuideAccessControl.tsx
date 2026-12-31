@@ -1,5 +1,6 @@
 "use client";
 
+import { StudentSettingSection } from "./StudentSettingSection";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { AccountStatusRow } from "@/components/admin/OneTimeSecret";
@@ -40,7 +41,7 @@ function changedPages(saved: StudentGuideAccessView, openIds: ReadonlySet<string
  * 여러 페이지를 고른 뒤 "저장"으로 한 번에 적용한다. 저장하기 전에는 학생에게 바뀌는 것이 없다.
  * 저장하지 못하면 고른 값을 그대로 두고 이유를 알린다.
  */
-export function GuideAccessControl({ studentId, studentName, initial }: { studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
+export function GuideAccessControl({ headingId, studentId, studentName, initial }: { headingId?: string; studentId: string; studentName?: string; initial: StudentGuideAccessView }) {
   const [saved, setSaved] = useState(initial);
   const [setting, setSetting] = useState<GuideAccessSetting>(initial.setting);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(initial.pageIds));
@@ -117,7 +118,7 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
             ? "고른 페이지가 없으면 학생에게는 닫힘과 같습니다."
             : null;
 
-  return (
+  const body = (
     <div className={cn(ACCOUNT_BODY_CLASS, "gap-2")}>
       <AccountStatusRow label="열람">{describeGuideAccess(setting, pages.length, openCount)}</AccountStatusRow>
       {studentName ? <p className="text-ui text-secondary-foreground">{studentName} 학생의 열람 범위를 고른 뒤 저장하세요.</p> : null}
@@ -183,4 +184,9 @@ export function GuideAccessControl({ studentId, studentName, initial }: { studen
       {error ? <p role="alert" className="text-ui text-destructive">{error}</p> : null}
     </div>
   );
+  return headingId ? (
+    <StudentSettingSection headingId={headingId} title="가이드 열람" status={describeGuideAccess(saved.setting, saved.pages.length, saved.pageIds.length)}>
+      {body}
+    </StudentSettingSection>
+  ) : body;
 }

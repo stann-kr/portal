@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "@/components/ui/app-link";
 import { useCallback } from "react";
 import { CHIP_CLASS, MemoEntry, MemoLayout } from "./MemoLayout";
@@ -93,9 +94,24 @@ export function AdminMemoBoard({ board, actorId }: { board: AdminMemoBoardData; 
               <p className="text-body text-muted-foreground">수강 중인 학생이 없습니다.</p>
             ) : (
               // 레슨 있는 학생과 나머지를 묶음으로 나눈다. 줄이 바뀌어도 두 묶음이 한 줄에 섞이지 않는다.
-              <div className="flex flex-wrap gap-x-6 gap-y-4">
+              <div className="flex flex-wrap gap-x-6 gap-y-4 max-sm:w-full max-sm:gap-y-2">
                 {lessonStudents.length > 0 ? <div role="group" aria-label="이 날 레슨 학생" className={CHIP_GROUP_CLASS}>{lessonStudents.map(chip)}</div> : null}
-                {otherStudents.length > 0 ? <div role="group" aria-label="이 날 레슨 없는 학생" className={CHIP_GROUP_CLASS}>{otherStudents.map(chip)}</div> : null}
+                {otherStudents.length > 0 ? (
+                  <>
+                    <div role="group" aria-label="이 날 레슨 없는 학생" className={CHIP_GROUP_CLASS + " max-sm:hidden"}>{otherStudents.map(chip)}</div>
+                    <NativeSelect
+                      aria-label="이 날 레슨 없는 학생"
+                      className="h-11 w-full min-w-0 px-3 text-base sm:hidden"
+                      value={selected && !selected.lessonAt ? selected.id : ""}
+                      onChange={(event) => router.push(href({ studentId: event.target.value }))}
+                    >
+                      <option value="" disabled>다른 학생 선택</option>
+                      {otherStudents.map((student) => (
+                        <option key={student.id} value={student.id}>{student.label}{student.hasMemo ? " · 메모 있음" : ""}</option>
+                      ))}
+                    </NativeSelect>
+                  </>
+                ) : null}
               </div>
             )}
           </>

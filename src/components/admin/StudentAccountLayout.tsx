@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LedgerSection, LedgerSectionHeader } from "@/components/student-portal/today/HomeSection";
+import { StudentSettingSection } from "./StudentSettingSection";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -51,10 +51,9 @@ export function AccountNotice({ invitation }: { invitation?: boolean }) {
  * 캘린더 구독 URL은 "캘린더" 구역(calendar-sync/StudentCalendarSection)으로 옮겼다.
  * 가입 여부와 발급 상태를 읽을 때까지 학생 정보와 동작을 연결하지 않는다.
  */
-export function StudentAccountSection({ children, headingId = "account-heading" }: { children?: ReactNode; headingId?: string }) {
+export function StudentAccountSection({ children, status, headingId = "account-heading" }: { children?: ReactNode; status?: string; headingId?: string }) {
   return (
-    <LedgerSection labelledBy={headingId}>
-      <LedgerSectionHeader id={headingId} title="계정" />
+    <StudentSettingSection headingId={headingId} title="계정" status={status}>
       <div className={ACCOUNT_BODY_CLASS}>
         {children ?? (
           <>
@@ -67,6 +66,6 @@ export function StudentAccountSection({ children, headingId = "account-heading" 
           </>
         )}
       </div>
-    </LedgerSection>
+    </StudentSettingSection>
   );
 }

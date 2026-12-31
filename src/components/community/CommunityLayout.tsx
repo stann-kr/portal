@@ -121,7 +121,7 @@ export function CommunityLayout({ isAdmin, activeTab, query, data, topBar, child
         {/* 찾기는 1:1 질문과 같이 게시판 줄 오른쪽 끝에 두고, 채널이 많으면 다음 줄로 내린다. */}
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
         {/* 게시판 한 줄: 공지 · 믹스셋 | # 채널(자유 게시판). 탭과 채널 칩을 두 단으로 나누지 않는다. */}
-        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="scroll-row -mx-5 flex items-center gap-0.5 px-5 text-body md:mx-0 md:min-w-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
+        <ActiveTabRow active={requestedKey ?? activeTab} label="게시판" className="sm:scroll-row max-sm:flex-wrap -mx-5 flex items-center gap-0.5 px-5 text-body md:mx-0 md:min-w-0 md:fine-hover:flex-wrap md:fine-hover:gap-y-0.5 md:fine-hover:overflow-visible md:px-0">
           {BOARD_LINKS.map((tab) => (
             <BoardLink
               key={tab}

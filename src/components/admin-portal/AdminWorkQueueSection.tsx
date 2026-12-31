@@ -136,6 +136,8 @@ function WorkTag({ children }: { children: ReactNode }) {
   );
 }
 
+const QUEUE_ROW_CLASS = cn(WORK_ROW_CLASS, "max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-1");
+
 /** 처리할 일 한 줄의 글자: 종류는 넓은 화면에서 첫 열, 좁은 화면에서 둘째 줄 앞에 온다. */
 function WorkText({ kind, name, tail, children }: {
   kind: string;
@@ -147,10 +149,10 @@ function WorkText({ kind, name, tail, children }: {
   return (
     <>
       <span className="hidden md:inline-flex"><WorkTag>{kind}</WorkTag></span>
-      <span className={WORK_TEXT_CLASS}>
+      <span className={cn(WORK_TEXT_CLASS, "max-sm:w-full max-sm:flex-none")}>
         <span className={WORK_NAME_CLASS}>{name}</span>
-        <span className={cn(WORK_META_CLASS, "flex")}>
-          <span className="min-w-0 truncate"><span className="md:hidden">{kind} · </span>{children}</span>
+        <span className={cn(WORK_META_CLASS, "flex max-sm:whitespace-normal")}>
+          <span className="min-w-0 max-sm:line-clamp-2 max-sm:break-words sm:truncate"><span className="md:hidden">{kind} · </span>{children}</span>
           {tail}
         </span>
       </span>
@@ -434,7 +436,7 @@ export function AdminWorkQueueSection({
         const name = displayStudent(assignment);
         const submitted = formatKstDot(assignment.submittedAt, { referenceTime });
         return (
-          <li key={item.id} className={WORK_ROW_CLASS}>
+          <li key={item.id} className={QUEUE_ROW_CLASS}>
             <WorkText kind="피드백" name={name}>
               {title}{submitted ? ` · ${submitted} 제출` : ""}
             </WorkText>
@@ -462,7 +464,7 @@ export function AdminWorkQueueSection({
         // 정렬 기준(마지막 활동 시각)과 같은 값으로 기다린 시간을 센다.
         const waiting = formatWaiting(thread.updatedAt ?? thread.createdAt, referenceTime);
         return (
-          <li key={item.id} className={WORK_ROW_CLASS}>
+          <li key={item.id} className={QUEUE_ROW_CLASS}>
             <WorkText kind="질문" name={name} tail={waiting ? <span className="shrink-0 whitespace-pre text-warning"> · {waiting} 대기</span> : null}>
               “{thread.title}”
             </WorkText>
@@ -483,7 +485,7 @@ export function AdminWorkQueueSection({
         ].filter(Boolean).join(" · ");
         const dayLabel = formatDugOn(day.dugOn, referenceTime);
         return (
-          <li key={item.id} className={WORK_ROW_CLASS}>
+          <li key={item.id} className={QUEUE_ROW_CLASS}>
             <WorkText kind="디깅" name={name}>{dayLabel} {parts}</WorkText>
             <span className="flex shrink-0 items-center gap-1 md:gap-2">
               <button
@@ -510,7 +512,7 @@ export function AdminWorkQueueSection({
       case "mention": {
         const { mention } = item;
         return (
-          <li key={item.id} className={WORK_ROW_CLASS}>
+          <li key={item.id} className={QUEUE_ROW_CLASS}>
             <WorkText kind="멘션" name={mention.authorName}>
               ‘{mention.postTitle}’ {mention.commentId ? "댓글" : "글"}에서 불렀어요 · {formatRecent(mention.createdAt, referenceTime)}
             </WorkText>
@@ -552,7 +554,7 @@ export function AdminWorkQueueSection({
         ),
         workCount: counts.all,
         chips: (
-          <div role="group" aria-label="처리할 일 종류" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+          <div role="group" aria-label="처리할 일 종류" className="-mx-5 flex gap-2 max-sm:flex-wrap sm:overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
             {[{ kind: "all" as const, label: "전체" }, ...WORK_ITEM_KINDS].map((chip) => {
               const pressed = kind === chip.kind;
               return (
@@ -671,7 +673,7 @@ function TodayLessonItem({ row, primary, choices, brief, referenceTime }: {
     : buildLessonNoteLink({ studentId: row.student.id, lessonAt: row.at, noteIds: {}, returnTo: WORK_QUEUE_PATH }).href;
   const openClass = primary ? WORK_PRIMARY_ACTION_CLASS : WORK_ACTION_CLASS;
   return (
-    <li className={WORK_ROW_CLASS}>
+    <li className={cn(WORK_ROW_CLASS, "max-sm:grid max-sm:grid-cols-[auto_auto_1fr] max-sm:gap-y-1")}>
       <span className="w-10 shrink-0 font-mono text-ui tabular-nums md:w-12">{clock}</span>
       {/* 지금 할 레슨은 빨간 램프, 나머지는 빈 램프(빨강은 지금·오늘·현재 위치에만). */}
       <span
@@ -679,16 +681,16 @@ function TodayLessonItem({ row, primary, choices, brief, referenceTime }: {
         className={cn("size-2 shrink-0", primary ? "bg-highlight" : "shadow-[inset_0_0_0_1.5px_var(--color-muted-foreground)]")}
       />
       {row.kind === "group" ? <GroupLessonBadge className="hidden shrink-0 md:inline-flex" /> : null}
-      <span className={WORK_TEXT_CLASS}>
+      <span className={cn(WORK_TEXT_CLASS, "max-sm:contents")}>
         <span className={WORK_NAME_CLASS}>{name}</span>
         {row.kind === "group" ? (
-          <span className={WORK_META_CLASS}>{row.members.map(studentLabel).join(" · ")}</span>
+          <span className={cn(WORK_META_CLASS, "max-sm:col-span-full max-sm:whitespace-normal")}>{row.members.map(studentLabel).join(" · ")}</span>
         ) : (
-          // 좁은 화면은 밀린 과제와 메모를 줄로 나누고 메모를 두 줄까지 보인다. 한 줄이면 몇 글자만 남는다.
-          <span className={cn(WORK_META_CLASS, "flex max-md:flex-col")}>
+          // 휴대폰에서는 시각·이름 아래에 메모가 줄 전체를 쓴다.
+          <span className={cn(WORK_META_CLASS, "flex max-md:flex-col max-sm:col-span-full")}>
             {brief?.overdueCount ? <span className="shrink-0 whitespace-pre"><span className="text-warning">과제 {brief.overdueCount}개 밀림</span><span className="max-md:hidden"> · </span></span> : null}
             {brief?.memo ? (
-              <span className="min-w-0 max-md:line-clamp-2 max-md:whitespace-normal md:truncate">
+              <span className="min-w-0 sm:max-md:line-clamp-2 max-md:whitespace-normal max-sm:break-words md:truncate">
                 <span className="max-md:sr-only">지난 메모 </span>
                 {[formatKstDot(brief.memo.date, { referenceTime }), brief.memo.text].filter(Boolean).join(" · ")}
               </span>
@@ -696,7 +698,7 @@ function TodayLessonItem({ row, primary, choices, brief, referenceTime }: {
           </span>
         )}
       </span>
-      <span className="flex shrink-0 items-center gap-1 md:gap-2">
+      <span className="flex shrink-0 items-center gap-1 max-sm:col-span-full max-sm:justify-end md:gap-2">
         <Link
           href={buildAdminMemoHref({ date: kstTodayKey(row.at), studentId: row.kind === "group" ? null : row.student.id })}
           aria-label={`${label} 메모`}

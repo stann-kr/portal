@@ -38,7 +38,7 @@ export function CalendarTypeFilter({
     <div
       role="group"
       aria-label="캘린더 항목 필터"
-      className={cn(touch ? "scroll-row flex gap-1" : "flex flex-wrap gap-1", "touch:gap-2", className)}
+      className={cn(touch ? "sm:scroll-row max-sm:flex-wrap flex gap-1" : "flex flex-wrap gap-1", "touch:gap-2", className)}
     >
       {presetActive ? (
         <button

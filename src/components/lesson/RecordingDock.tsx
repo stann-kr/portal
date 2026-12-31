@@ -131,7 +131,7 @@ export function RecordingDock({
             : <ChevronUp className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />}
         </button>
         {open && points.length > 0 ? (
-          <div role="group" aria-label="본문 시점부터 재생" className="flex gap-1 overflow-x-auto">
+          <div role="group" aria-label="본문 시점부터 재생" className="flex gap-1 max-sm:max-h-24 max-sm:flex-wrap max-sm:overflow-y-auto sm:overflow-x-auto">
             {points.map((point) => {
               const text = formatLessonClock(point.start) + (point.end !== null ? `~${formatLessonClock(point.end)}` : "");
               return (

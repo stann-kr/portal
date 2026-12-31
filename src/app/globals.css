@@ -675,10 +675,10 @@
     --app-sidebar-width: 4rem;
   }
 }
-/* 문서 편집 중(좁은 화면): 화면에 고정한 서식 줄(44px)이 본문 끝을 가리지 않게 아래 여백을 둔다. keyboard-inset.ts가 표시한다. */
+/* 문서 편집 중(좁은 화면): 화면에 고정한 서식 줄이 본문 끝을 가리지 않게 아래 여백을 둔다. keyboard-inset.ts가 표시한다. */
 @media (max-width: 47.999rem) {
   html[data-editor-dock] main {
-    padding-bottom: 3.5rem;
+    padding-bottom: calc(var(--editor-dock-height, 3rem) + 0.5rem);
   }
 }
 @utility h-app {
@@ -904,18 +904,18 @@
   line-height: 1.625rem;
 }
 
-/* 수업 도구 아래 막대(좁은 화면): 휴대폰에서 편집 중이면 키보드 위 서식 줄(44px) 바로 위로 올린다. */
+/* 수업 도구 아래 막대(좁은 화면): 휴대폰에서 편집 중이면 키보드 위 서식 줄 바로 위로 올린다. */
 @media (max-width: 47.999rem) {
   html[data-editor-dock] .lesson-live-bar {
-    bottom: calc(var(--keyboard-inset, 0px) + 3rem);
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem));
     padding-bottom: 0.5rem;
   }
   /* 수업 녹음 칸도 서식 줄 위로, 수업 막대가 있는 관리자 노트는 실측한 막대 위로 올린다. */
   html[data-editor-dock] .lesson-recording-dock {
-    bottom: calc(var(--keyboard-inset, 0px) + 3.75rem);
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem) + 0.75rem);
   }
   html[data-editor-dock] .lesson-recording-dock-above-bar {
-    bottom: calc(var(--keyboard-inset, 0px) + 3.5rem + var(--lesson-live-height));
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem) + 0.5rem + var(--lesson-live-height));
   }
 }
 

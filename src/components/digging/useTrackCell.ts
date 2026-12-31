@@ -30,7 +30,10 @@ export function createTrackEdits() {
         group.delete(notify);
         if (!group.size) {
           listeners.delete(key);
-          edits.delete(key);
+          // 카드 접기·검색·회전으로 마지막 입력칸이 사라져도 보드가 살아 있는 동안
+          // 저장 중인 값과 실패한 입력을 다시 펼칠 수 있게 남긴다.
+          const edit = edits.get(key);
+          if (!edit?.pending && edit?.status !== "error" && edit?.value === edit?.saved) edits.delete(key);
         }
       };
     },
