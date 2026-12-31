@@ -33,9 +33,11 @@ export const profiles = sqliteTable("profiles", {
   /**
    * 계정 상태(0032). ACTIVE만 로그인·session·목록에 쓰인다. ARCHIVED는 관리자가 학생 수강을 종료(보관)한 상태로,
    * 기록은 그대로 두고 로그인과 목록·선택지에서만 빠진다(2026-11-18 사용자 결정). 복원하면 ACTIVE로 돌아간다.
+   * COMMUNITY는 수강은 끝났지만 커뮤니티에 남은 멤버다(2026-12-31 사용자 결정). 학생 대상 기능에서는 ARCHIVED처럼 빠지고
+   * 로그인과 커뮤니티, 본인 지난 기록 읽기만 된다(`requirePortalAuth`를 쓰는 곳만 연다).
    */
-  accountStatus: text("account_status", { enum: ["ACTIVE", "ARCHIVED"] }).default("ACTIVE").notNull(),
-  /** 수강 종료한 시각. ACTIVE면 NULL이다. */
+  accountStatus: text("account_status", { enum: ["ACTIVE", "COMMUNITY", "ARCHIVED"] }).default("ACTIVE").notNull(),
+  /** 수강이 끝난 시각(COMMUNITY·ARCHIVED). ACTIVE면 NULL이다. */
   archivedAt: integer("archived_at", { mode: "timestamp" }),
 });
 

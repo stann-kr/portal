@@ -8,14 +8,14 @@
  *   session gate가 전처럼 DB에서 읽는다.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ActiveProfile } from "@/lib/active-profile";
+import type { PortalProfile } from "@/lib/active-profile";
 
-type Capture = { profile: ActiveProfile | null };
+type Capture = { profile: PortalProfile | null };
 
 const captureStorage = new AsyncLocalStorage<Capture>();
 
 /** jwt callback이 profile 확인을 모두 통과한 뒤 부른다. 비밀번호 지문 같은 다른 값은 남기지 않는다. */
-export function rememberVerifiedSessionProfile(profile: ActiveProfile): void {
+export function rememberVerifiedSessionProfile(profile: PortalProfile): void {
   const capture = captureStorage.getStore();
   if (!capture) return;
   capture.profile = {
@@ -24,13 +24,14 @@ export function rememberVerifiedSessionProfile(profile: ActiveProfile): void {
     displayName: profile.displayName,
     nickname: profile.nickname,
     role: profile.role,
+    ...(profile.membership ? { membership: profile.membership } : {}),
   };
 }
 
 /** `run` 안에서 확인된 profile을 결과와 함께 돌려준다. 확인이 없었으면 profile은 null이다. */
 export async function captureVerifiedSessionProfile<T>(
   run: () => Promise<T>,
-): Promise<{ result: T; profile: ActiveProfile | null }> {
+): Promise<{ result: T; profile: PortalProfile | null }> {
   const capture: Capture = { profile: null };
   const result = await captureStorage.run(capture, run);
   return { result, profile: capture.profile };
