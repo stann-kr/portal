@@ -4,7 +4,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import Link from "@/components/ui/app-link";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ArrowDown, ArrowUp, ChevronDown, Hand, Plus, Trash2 } from "lucide-react";
-import { buttonClassName } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { useProgressRouter } from "@/components/app-shell/NavigationProgress";
 import { reorderGuidePages } from "@/lib/actions/guide";
 import { guidePagePath } from "@/lib/guide-content";
@@ -36,7 +36,8 @@ export function GuidePageNav({
   canManage: boolean;
 }) {
   const router = useProgressRouter();
-  const [expanded, setExpanded] = useState(false);
+  const [panel, setPanel] = useState<"pages" | "manage" | null>(null);
+  const expanded = panel === "pages";
   const listId = useId();
   const [order, setOrder] = useState(pages);
   const [error, setError] = useState<string | null>(null);
@@ -75,25 +76,33 @@ export function GuidePageNav({
   };
 
   return (
-    <aside className="min-w-0 shrink-0 @min-[748px]/guide:w-[220px]">
+    <aside data-keep-topbar="" className="guide-pages flex min-w-0 shrink-0 flex-wrap gap-x-1 @min-[748px]/guide:block @min-[748px]/guide:w-[220px]">
       <button
         type="button"
+        aria-label={`가이드 목차 · ${current?.title ?? "페이지 선택"}`}
         aria-expanded={expanded}
         aria-controls={listId}
-        onClick={() => setExpanded((open) => !open)}
-        className="flex min-h-11 w-full items-center justify-between rounded-md bg-muted px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
+        onClick={() => setPanel(expanded ? null : "pages")}
+        className="flex min-h-11 min-w-0 flex-1 items-center justify-between rounded-md bg-muted px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[748px]/guide:hidden"
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{current?.title ?? "가이드 목차"}</span>
+          <span className="text-left font-semibold wrap-anywhere">{current?.title ?? "가이드 목차"}</span>
           {current?.hasTool && <PracticeMark />}
         </span>
-        <ChevronDown className={cn("size-4", expanded && "rotate-180")} aria-hidden="true" />
+        <ChevronDown className={cn("size-4 shrink-0", expanded && "rotate-180")} aria-hidden="true" />
       </button>
+      {canManage && current ? (
+        <Button type="button" variant="ghost" aria-expanded={panel === "manage"}
+          onClick={() => setPanel(panel === "manage" ? null : "manage")}
+          className="guide-manage min-h-11 aria-expanded:bg-muted @min-[748px]/guide:hidden">
+          페이지 관리
+        </Button>
+      ) : null}
       <nav
         id={listId}
         aria-label="가이드 페이지"
         className={cn(
-          "mt-2 flex-col gap-3 @min-[748px]/guide:sticky @min-[748px]/guide:top-[calc(1.5rem+var(--work-sticky-offset,0px))] @min-[748px]/guide:mt-0 @min-[748px]/guide:flex @min-[748px]/guide:max-h-[calc(100dvh-3rem-var(--work-sticky-offset,0px))] @min-[748px]/guide:overflow-y-auto",
+          "mt-2 w-full flex-col gap-3 @min-[748px]/guide:sticky @min-[748px]/guide:top-[calc(1.5rem+var(--work-sticky-offset,0px))] @min-[748px]/guide:mt-0 @min-[748px]/guide:flex @min-[748px]/guide:max-h-[calc(100dvh-3rem-var(--work-sticky-offset,0px))] @min-[748px]/guide:overflow-y-auto",
           expanded ? "flex" : "hidden",
         )}
       >
@@ -109,7 +118,7 @@ export function GuidePageNav({
             <li key={page.id} className="group flex items-center gap-0.5 touch:gap-2">
               <Link
                 href={guidePagePath(page.id)}
-                onClick={() => setExpanded(false)}
+                onClick={() => setPanel(null)}
                 aria-current={page.id === currentId ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-ui leading-8 @min-[748px]/guide:fine-hover:min-h-0 @min-[748px]/guide:fine-hover:leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -119,7 +128,7 @@ export function GuidePageNav({
                     : "press-row text-secondary-foreground hover:text-foreground",
                 )}
               >
-                <span className="truncate">{page.title}</span>
+                <span className="wrap-anywhere @min-[748px]/guide:truncate">{page.title}</span>
                 {page.hasTool && <PracticeMark />}
               </Link>
               {canManage ? (
