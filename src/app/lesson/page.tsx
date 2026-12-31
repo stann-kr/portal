@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/ui/app-link";
 import { ArrowUpRight, Instagram } from "lucide-react";
 import { PortalLogoMark } from "@/components/brand/PortalLogoMark";
+import { getRequestNow } from "@/lib/request-time";
 import { cn } from "@/lib/utils";
 
 /**
@@ -9,6 +10,9 @@ import { cn } from "@/lib/utils";
  * @description 로그인 없이 여는 신규 레슨 상담 안내(캔버스 LessonInfo·MobileLessonInfo). 인스타그램 DM 상담 양식의
  * 레슨 안내·과정과 비용·수업 방식과 단계별 커리큘럼을 담는다. 내용을 바꾸면 캔버스 보드도 함께 고친다.
  */
+
+/** 비용이 바뀌는 시각을 요청마다 확인한다. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "DJ 레슨 안내",
@@ -25,11 +29,15 @@ const FACTS = [
   { label: "일정", value: "주 1회 고정 요일 · 공유 캘린더로 조율" },
 ] as const;
 
+/** 새로 시작하는 분의 비용이 바뀌는 시각(2026-12-31 사용자 결정). 기존 수강생은 전 비용을 유지한다. */
+const NEW_PRICE_FROM = Date.parse("2027-01-01T00:00:00+09:00");
+
 const COURSES = [
   {
     name: "정규 과정",
     length: "회당 1시간 30분",
     price: "32만 원",
+    newPrice: "35만 원",
     desc: "보다 깊이 있게 배우고 싶은 분. 믹싱 기술부터 셋 구성, 실전 노하우까지 충분한 시간을 두고 다룹니다.",
     featured: true,
   },
@@ -37,6 +45,7 @@ const COURSES = [
     name: "취미 과정",
     length: "회당 1시간",
     price: "27만 원",
+    newPrice: "30만 원",
     desc: "취미로 가볍게 시작하고 싶은 분. 장비와 기본 믹싱을 익히며 좋아하는 음악을 직접 이어 봅니다.",
     featured: false,
   },
@@ -72,6 +81,7 @@ const sectionTitle = "text-2xl font-semibold leading-8 tracking-display md:text-
 const bodyMuted = "text-[15px] leading-[26px] text-muted-foreground";
 
 export default function LessonInfoPage() {
+  const newPricing = getRequestNow() >= NEW_PRICE_FROM;
   return (
     <div className="min-h-[100dvh] bg-background text-foreground [word-break:keep-all]">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 bg-panel px-4 md:h-[60px] md:px-12">
@@ -153,7 +163,7 @@ export default function LessonInfoPage() {
                   </div>
                   <p className={bodyMuted}>{course.desc}</p>
                   <p className="mt-2 flex items-baseline gap-2">
-                    <span className="text-[30px] font-semibold leading-9 tracking-display">{course.price}</span>
+                    <span className="text-[30px] font-semibold leading-9 tracking-display">{newPricing ? course.newPrice : course.price}</span>
                     <span className="label-ko text-muted-foreground">4회</span>
                   </p>
                 </article>
