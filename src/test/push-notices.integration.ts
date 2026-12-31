@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
-import { postReminders, posts, profiles, pushMutedCategories, pushNoticeRecipients, pushNotices, pushSubscriptions } from "@/db/schema";
+import { postReadCountSql } from "@/lib/post-read-count";
+import { postReads, postReminders, posts, profiles, pushMutedCategories, pushNoticeRecipients, pushNotices, pushSubscriptions } from "@/db/schema";
 import type { PushMessage } from "@/lib/push/messages";
 import type { PushAudience } from "@/lib/push/notify";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
@@ -277,9 +278,23 @@ test("공지와 글 없는 알림은 모두에만 커뮤니티 멤버를 포함�
   const targets = () => listPushTargets(db, { kind: "role", role: "student" }, undefined, "announcement", { postId });
   assert.equal((await postReadActions.getPostReadSummary(postId))?.unread.length, 3);
   assert.deepEqual((await targets()).map((row) => row.profileId), ["student-1"]);
+  await db.insert(postReads).values({ postId, studentId: "student-1", firstReadAt: new Date() });
+  const readCount = async () => (await db.select({ count: postReadCountSql() }).from(posts).where(eq(posts.id, postId)))[0]?.count;
+  assert.equal(await readCount(), 1);
+  const picked = { kind: "profiles" as const, profileIds: ["student-1"] };
+  for (const category of ["lesson", "assignment", "feedback", "qna"] as const) {
+    assert.deepEqual(await listPushTargets(db, picked, undefined, category), []);
+    assert.deepEqual(await listPushTargets(db, picked, undefined, category, { postId }), []);
+  }
+  for (const category of ["community_post", "community_comment", "mention"] as const) {
+    assert.equal((await listPushTargets(db, { kind: "everyone" }, undefined, category, { postId }))
+      .some((row) => row.profileId === "student-1"), true);
+    assert.equal((await listPushTargets(db, picked, undefined, category, { postId })).length, 1);
+  }
   await db.update(posts).set({ audience: "ENROLLED" }).where(eq(posts.id, postId));
   assert.equal((await postReadActions.getPostReadSummary(postId))?.unread.length, 2);
   assert.deepEqual(await targets(), []);
+  assert.equal(await readCount(), 0);
   for (const audience of ["ALL", "ENROLLED"] as const) {
     const sent = await noticeActions.sendPushNotice({ body: "안내", studentIds: null, operationId: crypto.randomUUID(), audience });
     assert.ok(sent.success);

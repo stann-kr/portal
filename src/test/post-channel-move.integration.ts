@@ -212,6 +212,7 @@ test("커뮤니티 멤버에게 수강생만 공지·댓글·멘션은 없는 �
   assert.equal(await postActions.getPostCollabSeed(id), null);
   assert.equal(await unread(), false);
   assert.deepEqual(await mentions.getMyUnreadMentions(), []);
+  assert.equal(await mentions.countMyUnreadMentions(), 0);
   assert.equal(await mentions.countMyUnreadPostMentions(id), 0);
   await mentions.markMyPostMentionsRead(id);
   assert.deepEqual(await replies.getCommentsByPost(id), []);

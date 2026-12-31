@@ -1,29 +1,42 @@
 "use client";
 
 /**
- * 커뮤니티 멘션 후보(캔버스 Mentions1213 ①②). 게시물·새 글 화면이 서버에서 읽은 후보(수강 중 학생·Stann, 나는 빼고)를
+ * 커뮤니티 멘션 후보(캔버스 Mentions1213 ①②). 게시물·새 글 화면이 서버에서 읽은 후보(글을 볼 수 있는 사람 중 본인 제외)를
  * 넘기면 그 아래 댓글·답글 입력과 글 본문 편집기가 @ 목록을 띄운다. 후보가 없으면(노트·Q&A·과제 화면) 목록은 뜨지 않는다.
  */
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import type { CommunityAudience } from "@/lib/community-audience";
 import type { MentionCandidate } from "@/lib/mentions";
 import { initialOf } from "@/components/qna/qna-display";
 import { cn } from "@/lib/utils";
 
 const MentionCandidatesContext = createContext<readonly MentionCandidate[] | null>(null);
 
+/** 글을 고치는 동안에도 댓글 입력은 아직 게시된 글의 받는 사람을 따른다. */
+export const MentionAudience = createContext<CommunityAudience>("ALL");
+
 export function MentionCandidatesProvider({
   candidates,
+  audience = "ALL",
   children,
 }: {
   candidates: readonly MentionCandidate[] | null;
+  audience?: CommunityAudience;
   children: ReactNode;
 }) {
-  return <MentionCandidatesContext.Provider value={candidates}>{children}</MentionCandidatesContext.Provider>;
+  return (
+    <MentionCandidatesContext.Provider value={candidates}>
+      <MentionAudience.Provider value={audience}>{children}</MentionAudience.Provider>
+    </MentionCandidatesContext.Provider>
+  );
 }
 
 /** 이 화면에서 부를 수 있는 사람. null이면 멘션을 쓰지 않는 화면이다. */
 export function useMentionCandidates(): readonly MentionCandidate[] | null {
-  return useContext(MentionCandidatesContext);
+  const audience = useContext(MentionAudience);
+  const candidates = useContext(MentionCandidatesContext);
+  return useMemo(() => audience === "ALL" || !candidates
+    ? candidates : candidates.filter((person) => !person.community), [audience, candidates]);
 }
 
 /**

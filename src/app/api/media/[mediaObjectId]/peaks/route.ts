@@ -49,7 +49,7 @@ async function resolveAudio(context: RouteContext): Promise<ResolvedAudio | Resp
   if (!session?.user?.id) return json(401, { error: "로그인이 필요합니다." });
   const mediaObjectId = parseMediaUuidV4((await context.params).mediaObjectId);
   if (!mediaObjectId) return json(404, { error: "매체를 찾을 수 없습니다." });
-  const media = await loadReadableMedia(createDb(), { id: session.user.id, role: session.user.role }, mediaObjectId);
+  const media = await loadReadableMedia(createDb(), { id: session.user.id, role: session.user.role, membership: session.membership }, mediaObjectId);
   // 읽을 수 없는 매체는 존재 여부도 숨긴다.
   if (!media || !isAudioMedia(media)) return json(404, { error: "매체를 찾을 수 없습니다." });
   const isOwner = session.user.role === "admin" || (media.ownerId !== null && media.ownerId === session.user.id);

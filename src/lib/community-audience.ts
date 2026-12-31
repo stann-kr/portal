@@ -4,13 +4,19 @@ import type { AuthSession } from "@/lib/auth-guard";
 
 export type CommunityAudience = typeof posts.$inferSelect.audience;
 
+/** 세션이 읽을 수 있는 공개 범위. null은 수강생·관리자로 별도 제한이 없다. */
+export function requiredAudience(viewer: Pick<AuthSession, "membership">) {
+  return viewer.membership === "community" ? "ALL" : null;
+}
+
 /** 세션으로 읽을 때와 DB에서 대상자를 세거나 발송할 때 같은 공개 범위를 적용한다. */
 export function audienceAccess(
   audience: CommunityAudience | SQLWrapper,
   viewer: Pick<AuthSession, "membership"> | SQLWrapper,
 ) {
   if (!("getSQL" in viewer)) {
-    return viewer.membership === "community" ? sql`${audience} = 'ALL'` : sql`1`;
+    const required = requiredAudience(viewer);
+    return required ? sql`${audience} = ${required}` : sql`1`;
   }
   return sql`(${viewer} = 'ACTIVE' OR (${viewer} = 'COMMUNITY' AND ${audience} = 'ALL'))`;
 }

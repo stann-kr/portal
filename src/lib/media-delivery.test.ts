@@ -96,7 +96,14 @@ test("READY preview와 trashed community media의 audience를 제한한다", () 
     kind: "COMMUNITY_POST" as const,
     authorId: "owner",
     deleted: true,
+    audience: "ALL" as const,
   };
+  const member = { id: "owner", role: "student", membership: "community" as const };
+  for (const purpose of ["COMMUNITY_POST_AUDIO", "DOCUMENT_IMAGE"] as const) {
+    const media = { ...community, purpose };
+    assert.equal(canAccessMediaDelivery(member, media, { ...trashed, deleted: false }), true);
+    assert.equal(canAccessMediaDelivery(member, media, { ...trashed, deleted: false, audience: "ENROLLED" }), false);
+  }
   assert.equal(
     canAccessMediaDelivery({ id: "other", role: "student" }, community, trashed),
     false,

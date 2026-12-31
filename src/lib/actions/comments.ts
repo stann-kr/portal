@@ -203,7 +203,7 @@ export async function createComment(
 
   const db = createDb();
   const [activePost] = await db
-    .select({ id: posts.id, boardType: posts.boardType, mediaUrl: posts.mediaUrl, title: posts.title, authorId: posts.authorId })
+    .select({ id: posts.id, audience: posts.audience, boardType: posts.boardType, mediaUrl: posts.mediaUrl, title: posts.title, authorId: posts.authorId })
     .from(posts)
     .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .limit(1);
@@ -219,6 +219,7 @@ export async function createComment(
       requestedMentionIds(formData.get(COMMENT_MENTIONS_FIELD)),
       session.user.id!,
       null,
+      activePost.audience,
     ));
   } catch {
     return { error: "댓글을 저장하지 못했습니다. 다시 시도해 주세요." };
@@ -378,7 +379,7 @@ export async function updateComment(
   }
   const db = createDb();
   const [activePost] = await db
-    .select({ id: posts.id })
+    .select({ id: posts.id, audience: posts.audience })
     .from(posts)
     .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .limit(1);
@@ -398,6 +399,7 @@ export async function updateComment(
     Array.isArray(input.mentionIds) ? requestedMentionIds(JSON.stringify(input.mentionIds)) : [],
     session.user.id!,
     input.expectedHtml,
+    activePost.audience,
   );
   // 같은 내용으로 다시 보낸 요청(재시도)은 성공으로 본다.
   if (contentHtml === input.expectedHtml) return { success: true, contentHtml };

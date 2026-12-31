@@ -1,3 +1,4 @@
+import { requiredAudience, type CommunityAudience } from "@/lib/community-audience";
 import type { MediaObjectByteRange } from "@/lib/r2";
 
 export const INVALID_MEDIA_BYTE_RANGE = Symbol("INVALID_MEDIA_BYTE_RANGE");
@@ -5,6 +6,7 @@ export const INVALID_MEDIA_BYTE_RANGE = Symbol("INVALID_MEDIA_BYTE_RANGE");
 export type MediaDeliveryPrincipal = {
   id: string;
   role: string | null | undefined;
+  membership?: "community";
 };
 
 export type MediaDeliveryRecord = {
@@ -21,7 +23,7 @@ export type MediaDeliveryRecord = {
 };
 
 export type MediaDeliveryResourceContext =
-  | { kind: "COMMUNITY_POST"; authorId: string; deleted: boolean }
+  | { kind: "COMMUNITY_POST"; authorId: string; deleted: boolean; audience: CommunityAudience }
   | { kind: "QNA_REPLY"; studentId: string }
   /**
    * 개인 노트는 그 학생(studentId), 그룹 노트는 지금 그 그룹 멤버(groupMemberIds)가 본다. 관리자는 둘 다.
@@ -38,6 +40,11 @@ export function canAccessMediaDelivery(
 ): boolean {
   if (media.state === "READY") return media.ownerId === principal.id;
   if (media.state !== "ATTACHED") return false;
+
+  if (resource?.kind === "COMMUNITY_POST") {
+    const required = requiredAudience(principal);
+    if (required && resource.audience !== required) return false;
+  }
 
   if (media.purpose === "DOCUMENT_IMAGE") {
     // 본문 이미지는 연결된 문서를 볼 수 있는 사람에게만 보인다.

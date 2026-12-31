@@ -442,7 +442,7 @@ test("본문 이미지는 연결된 문서를 볼 수 있는 사람에게만 전
   // resource 종류가 media 귀속과 다르면 열지 않는다.
   assert.equal(canAccessMediaDelivery(student, attached("PRIVATE_NOTE"), reply), false);
 
-  const livePost = { kind: "COMMUNITY_POST" as const, authorId: STUDENT, deleted: false };
+  const livePost = { kind: "COMMUNITY_POST" as const, authorId: STUDENT, deleted: false, audience: "ALL" as const };
   const deletedPost = { ...livePost, deleted: true };
   assert.equal(canAccessMediaDelivery(other, attached("COMMUNITY_POST"), livePost), true);
   assert.equal(canAccessMediaDelivery(other, attached("COMMUNITY_POST"), deletedPost), false);
