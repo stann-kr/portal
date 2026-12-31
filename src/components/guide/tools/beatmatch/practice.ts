@@ -1,5 +1,5 @@
 import type { PracticeResult } from "../types";
-import { advance, bpm, free, gapPct, HOLD, levels, LIMIT, PAIRS, phase, start, type Level, type Match, type Pair } from "./match";
+import { advance, bpm, free, gapPct, HOLD, levels, LIMIT, PAIRS, phase, press, start, type Level, type Match, type Pair } from "./match";
 
 // 가장 작은 0.8%도 네 마디(16박)를 들으면 0.128박(138 BPM에서 약 56ms) 벌어진다.
 // 통과 폭의 두 배를 넘게 들려주되, 가장 큰 차이도 모든 곡에서 페이더의 ±6% 안에 둔다.
@@ -51,6 +51,11 @@ export function begin(level: Level, pair: Pair): Round {
   return { level, pair, match: start(pair, level, questions[0]?.gap), questions, answered: 0, correct: 0,
     feedback: "", ready: false, revealed: false, elapsed: 0, played: 0, measured: 0, total: 0, nudges: 0,
     points: [], spacing: 0.1, cut: true, missions: new Set() };
+}
+
+/** 무대 밖 시간은 세지 않고, 누르고 있던 미리 듣기만 큐로 돌려놓는다. */
+export function pauseForStage(round: Round): Round {
+  return { ...round, cut: true, ready: false, match: press(round.match, "release") };
 }
 
 export function passed(round: Round) {

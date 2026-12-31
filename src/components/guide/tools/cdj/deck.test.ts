@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { models } from "./models";
 import { judge, inLevel, levels, startRound, type Mission } from "./practice";
-import { guide } from "./steps";
+import { guide, stagePanel } from "./steps";
 import { saveDeck, restoreDeck } from "./storage";
 import { atCue, hotCues, initial, reduce, speed, type Action } from "./deck";
 
@@ -288,4 +288,23 @@ test("사용자별 기종·곡·핫큐·메모리 복원, 곡별 지우기, 깨�
     "shadow-of-solitude": { hot: { 0: { start: -1 }, 1: { start: 8, end: 7 }, 2: { start: 1000 } }, memory: "?" },
   } }));
   assert.deepEqual(restoreDeck("a").deck, initial);
+});
+
+test("무대 따라 하기는 기종별 본체와 화면에 없는 조작만 보조 시트로 안내한다", () => {
+  for (const model of models) {
+    const deck = { ...initial, model, position: 128 };
+    const target = (id: Mission, state = deck) => guide(id, state, {}, true, true).target;
+    const hot = target("hot-set");
+    assert.equal(hot, model === "XDJ-1000MK2" ? "perform" : "hot-0");
+    assert.equal(stagePanel(hot, model), null);
+    assert.equal(stagePanel(target("break"), model), "left");
+    assert.equal(stagePanel("start", model), model === "CDJ-3000" ? "left" : null);
+    assert.equal(stagePanel(target("slip-loop"), model), "left");
+    assert.equal(stagePanel(target("tempo-match", reduce(deck, { type: "range" })), model), "right");
+    const loop = reduce(reduce(deck, { type: "play" }), { type: "screenLoop", value: 4 });
+    const half = target("loop-half", loop);
+    assert.equal(stagePanel(half, model), model === "XDJ-1000MK2" ? "left" : null);
+    const twice = guide("loop-half", loop, { half: loop.loop! }, true, true).target;
+    assert.equal(stagePanel(twice, model), model === "CDJ-3000" ? null : "left");
+  }
 });

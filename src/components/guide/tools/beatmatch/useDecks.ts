@@ -17,7 +17,7 @@ function latency(context: AudioContext) {
 type Decks = [TrackPlayer, TrackPlayer];
 type Client = {
   update: (round: Round, seconds: number, delay: number) => void;
-  interrupt: () => void;
+  interrupt: (stageClosed?: boolean) => void;
 };
 export function useDecks(root: RefObject<HTMLDivElement | null>, pair: Pair, round: RefObject<Round | null>,
   balance: number, split: boolean, client: Client) {

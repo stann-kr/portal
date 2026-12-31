@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { useGuideStage } from "../../GuideStage";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
 import { bps, inBreak, trackOf, type Deck, type Action, PADS, hotCues, rangeLabel } from "./deck";
 import type { PlayerState } from "./track-player";
@@ -33,6 +34,7 @@ export function Screen({ deck: s, screen, red, state, act, target, page, setPage
   deck: Deck; screen: RefObject<HTMLDivElement | null>; red: boolean; state: PlayerState; act: (action: Action) => void;
 }) {
 
+  const staged = useGuideStage() !== "inline";
   const track = trackOf(s);
   const bpm = (track.bpm * (1 + s.tempo / 100)).toFixed(1).split(".");
   const modern = s.model === models[0], nexus = s.model === models[1];
@@ -54,7 +56,7 @@ export function Screen({ deck: s, screen, red, state, act, target, page, setPage
   return <div className={style.screen} ref={screen} data-model={s.model}>
     <div className={style.head}>
       {nexus && button("LOOP MODE", "loop")}
-      <div className={style.title}><b>{track.title}</b><span>Stann Lumo · {clock(track.beats / (track.bpm / 60))} · {track.bpm}.0</span></div>
+      <div className={style.title}><b>{track.title}</b><span>{staged ? s.model : <>Stann Lumo · {clock(track.beats / (track.bpm / 60))} · {track.bpm}.0</>}</span></div>
       <span className={style.part} data-part="">{inBreak(s) ? "브레이크" : ""}</span>
       <span className={style.state}>{state === "loading" ? "불러오는 중" : s.preview ? "CUE" : s.playing && !s.scratch ? "PLAY" : "PAUSE"}</span>
       {modern && button("BEAT LOOP", "loop")}

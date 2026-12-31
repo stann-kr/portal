@@ -189,3 +189,20 @@ export function guide(id: Mission, s: Deck, e: Evidence, compact = false, more =
         : step("in", "IN을 1초 넘게 눌러 한 마디를 반복하세요.");
   }
 }
+
+/** 무대에서 본체에 남지 않는 버튼만 좌우 보조 시트로 안내한다. XDJ의 핫큐는 PERFORM에 있다. */
+export function stagePanel(target: Step["target"] | undefined, model: Deck["model"]) {
+  switch (target) {
+    case "reset":
+    case "range": return "right";
+    case "start": return model === "CDJ-3000" ? "left" : null;
+    case "lock":
+    case "slip":
+    case "reverse":
+    case "quantize": return "left";
+    case "erase": return model === "XDJ-1000MK2" ? null : "left";
+    case "half": return model === "XDJ-1000MK2" ? "left" : null;
+    case "double": return model === "CDJ-3000" ? null : "left";
+    default: return null;
+  }
+}

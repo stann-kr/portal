@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useGuideStage } from "../../GuideStage";
 import { cn } from "@/lib/utils";
 import type { GuideToolProps } from "../types";
 import type { Action, Deck } from "./deck";
@@ -12,6 +13,7 @@ function first(level: Level, round: Round) {
 }
 
 export function useLesson({ completed, onMission, onResult }: GuideToolProps) {
+  const stage = useGuideStage();
   const rounds = useRef(new Map<Level, Round>());
   const [level, setLevel] = useState<Level>("basic");
   const [round, setRound] = useState(() => startRound(completed));
@@ -43,13 +45,14 @@ export function useLesson({ completed, onMission, onResult }: GuideToolProps) {
   useEffect(() => {
     // 멈춘 덱도 탭을 떠난 시간은 세지 않는다.
     function hide() {
-      if (!document.hidden) return;
+      if (!document.hidden && stage !== "closed") return;
       const current = rounds.current.get(level);
       if (current) rounds.current.set(level, { ...current, last: undefined });
     }
+    hide();
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
-  }, [level]);
+  }, [level, stage]);
 
   function act(before: Deck, action: Action, after: Deck) {
     // 한 번의 드래그나 길게 누르기에서 여러 입력이 한 렌더 사이에 들어올 수 있다.
