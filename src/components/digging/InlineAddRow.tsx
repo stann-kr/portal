@@ -37,12 +37,13 @@ type NewTrack = {
 interface InlineAddRowProps {
   columns: Column[];
   onTrackCreated: (track: NewTrack) => void;
+  onStart: () => void;
 }
 
 const CELL_INPUT =
   "h-11 w-full min-w-0 rounded-sm bg-transparent px-1 text-body outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50";
 
-export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
+export function InlineAddRow({ columns, onTrackCreated, onStart }: InlineAddRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const linkColId = primaryLinkId(columns);
@@ -143,7 +144,7 @@ export function InlineAddRow({ columns, onTrackCreated }: InlineAddRowProps) {
           <button
             ref={promptRef}
             type="button"
-            onClick={() => setExpanded(true)}
+            onClick={() => { onStart(); setExpanded(true); }}
             className="flex h-11 w-full items-center gap-2 px-3.5 text-ui text-muted-foreground transition-colors duration-[var(--duration-fast)] press-row hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
           >
             <Plus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />

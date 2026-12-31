@@ -431,7 +431,11 @@ test("알림·홈의 디깅 피드백 주소(#digging-day-날짜)로 열면 학�
   browser.Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
   context.after(() => { browser.Element.prototype.scrollIntoView = original; });
   const feedback = (dugOn: string) => ({ dugOn, body: `${dugOn} 피드백`, createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z") });
-  const view = await render(context, <DiggingFeedbackList feedbacks={[feedback("2026-12-01"), feedback("2026-11-20")]} />);
+  const { innerWidth: width, innerHeight: height } = browser;
+  browser.happyDOM.setWindowSize({ width: 390, height: 664 });
+  const recent = Array.from({ length: 12 }, (_, i) => feedback(`2026-12-${String(12 - i).padStart(2, "0")}`));
+  const view = await render(context, <DiggingFeedbackList feedbacks={[...recent, feedback("2026-11-20")]} />);
+  context.after(() => browser.happyDOM.setWindowSize({ width, height }));
   assert.ok(view.querySelector("#digging-day-2026-11-20"));
   assert.deepEqual(scrolled, ["digging-day-2026-11-20"]);
 });

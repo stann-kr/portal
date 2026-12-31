@@ -139,17 +139,17 @@ html[data-mini-player="on"] .h-app {
   html[data-mini-player="on"] .editor-dock {
     bottom: max(var(--keyboard-inset, 0px), calc(var(--mini-player-height, 58px) + env(safe-area-inset-bottom)));
   }
-  /* 수업 막대는 그 서식 줄 바로 위(globals.css의 키보드 규칙과 같은 3rem 간격). */
+  /* 수업 막대는 그 서식 줄 바로 위(줄바꿈한 서식 줄의 실측 높이). */
   html[data-mini-player="on"][data-editor-dock] .lesson-live-bar {
-    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 3rem);
+    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + var(--editor-dock-height, 3rem));
     padding-bottom: 0.5rem;
   }
   /* 수업 녹음 칸은 서식 줄 위, 수업 막대가 있으면 그 막대 위(globals.css의 키보드 규칙과 같은 간격). */
   html[data-mini-player="on"][data-editor-dock] .lesson-recording-dock {
-    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 3.75rem);
+    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + var(--editor-dock-height, 3rem) + 0.75rem);
   }
   html[data-mini-player="on"][data-editor-dock] .lesson-recording-dock-above-bar {
-    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + 3.5rem + var(--lesson-live-height));
+    bottom: calc(max(var(--keyboard-inset, 0px), var(--mini-player-offset)) + var(--editor-dock-height, 3rem) + 0.5rem + var(--lesson-live-height));
   }
 }
 

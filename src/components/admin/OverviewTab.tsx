@@ -35,6 +35,7 @@ import { StudentCalendarSection } from "@/components/admin/calendar-sync/Student
 import type { CalendarSyncTargetState } from "@/lib/actions/calendarSync";
 import { GuidePracticeSummary } from "./GuidePracticeSummary";
 import type { GuidePractice } from "@/lib/guide-practice";
+import { StudentSettingSection } from "./StudentSettingSection";
 import { GuideAccessControl } from "@/components/admin/GuideAccessControl";
 import { StudentInviteControl } from "@/components/admin/StudentInviteControl";
 import { StudentPasswordResetControl } from "@/components/admin/StudentPasswordResetControl";
@@ -575,17 +576,17 @@ export function OverviewTab({
                 const groupLesson = !l.connected && lessonGroup !== null && groupLessonStarts.has(l.time);
                 return (
                   <li key={l.id} className="group px-3.5 even:bg-row">
-                    <div className={LESSON_LINE}>
+                    <div className={cn(LESSON_LINE, "max-sm:h-auto max-sm:min-h-14 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1")}>
                       <span
                         className={cn(
-                          LESSON_DATE,
+                          LESSON_DATE, "max-sm:mr-auto",
                           l.past ? "text-muted-foreground" : "text-foreground",
                         )}
                       >
                         {formatKstDot(l.scheduledAt, { weekday: true, time: true, referenceTime: reference })}
                       </span>
                       {groupLesson && lessonGroup ? <GroupLessonBadge groupName={lessonGroup.name} className="shrink" /> : null}
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{l.note}</span>
+                      <span className="min-w-0 flex-1 text-xs text-muted-foreground max-sm:order-last max-sm:line-clamp-2 max-sm:basis-full max-sm:break-words max-sm:empty:hidden sm:truncate">{l.note}</span>
                       {lessonNoteIds ? (() => {
                         const returnTo = buildAdminStudentDetailHref(studentId, "overview");
                         const lessonAt = new Date(l.scheduledAt);
@@ -741,7 +742,7 @@ export function OverviewTab({
       {/* 오른쪽: 계정 → 캘린더 → 가이드 열람(IA-04). 계정은 가입 상태·조작(order 1·2)과 안내, 그 아래 수강 종료(order 6,
           캔버스 StudentArchive ①)와 가입 전 학생의 삭제·이유 안내(order 7, 5번)를 맨 끝에 둔다. */}
       <AccountColumn>
-        <StudentAccountSection headingId={`${overviewId}-account-heading`}>
+        <StudentAccountSection status={account.kind === "invite" ? "가입 전" : "가입 완료"} headingId={`${overviewId}-account-heading`}>
           {account.kind === "invite" ? (
             <StudentInviteControl
               studentId={studentId}
@@ -784,16 +785,16 @@ export function OverviewTab({
 
         {/* 가이드 열람: 이 학생이 가이드를 볼 수 있는지와 열어 줄 페이지(GuideAccess 보드). */}
         {guideAccess ? (
-          <LedgerSection labelledBy={`${overviewId}-guide-access-heading`}>
-            <LedgerSectionHeader id={`${overviewId}-guide-access-heading`} title="가이드 열람" />
-            <GuideAccessControl studentId={studentId} studentName={studentName} initial={guideAccess} />
-          </LedgerSection>
+          <GuideAccessControl headingId={`${overviewId}-guide-access-heading`} studentId={studentId} studentName={studentName} initial={guideAccess} />
         ) : null}
         {guidePractice !== undefined ? (
-          <LedgerSection labelledBy={`${overviewId}-guide-practice-heading`}>
-            <LedgerSectionHeader id={`${overviewId}-guide-practice-heading`} title="가이드 연습" />
+          <StudentSettingSection
+            headingId={`${overviewId}-guide-practice-heading`}
+            title="가이드 연습"
+            status={guidePractice ? `연습 ${guidePractice.results.length}건 · 미션 ${guidePractice.missions.length}건` : "기록 없음"}
+          >
             <GuidePracticeSummary practice={guidePractice} referenceTime={referenceTime} />
-          </LedgerSection>
+          </StudentSettingSection>
         ) : null}
       </AccountColumn>
     </OverviewColumns>

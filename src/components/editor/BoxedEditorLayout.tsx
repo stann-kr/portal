@@ -8,7 +8,7 @@ export const BOXED_EDITOR_FOOTER_CLASS = "flex min-h-9 flex-wrap items-center ju
 
 export function toolbarClass(isCompactToolbar: boolean) {
   return cn(
-    "scroll-row flex h-10 min-w-0 shrink-0 flex-nowrap items-center gap-0.5 bg-panel px-1.5 disabled:opacity-60",
+    "sm:scroll-row flex h-10 max-sm:h-auto max-sm:flex-wrap max-sm:py-1 min-w-0 shrink-0 flex-nowrap items-center gap-0.5 bg-panel px-1.5 disabled:opacity-60",
     // MobileQnaNew 보드는 고정 줄 없이 본문만 둔다. 서식은 선택 메뉴·`/` 메뉴로 고른다.
     isCompactToolbar && "hidden md:flex",
   );

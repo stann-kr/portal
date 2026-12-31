@@ -1,6 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { usePhoneViewport } from "@/lib/hooks/usePhoneViewport";
+import { keyboardInsetPx } from "@/components/editor/keyboard-inset";
 import Link from "@/components/ui/app-link";
 import { BasicTools, BOXED_EDITOR_CLASS, BOXED_EDITOR_FOOTER_CLASS, toolbarClass } from "@/components/editor/BoxedEditorLayout";
 import { UploadTrigger } from "@/components/upload/UploadTrigger";
@@ -69,32 +71,77 @@ export function ComposerActions({ returnTo, isFormBusy, disabled, pending, hint,
   option?: ReactNode;
   children: ReactNode;
 }) {
+  const mobile = usePhoneViewport();
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = actions.current;
+    const form = bar?.closest("form");
+    const viewport = window.visualViewport;
+    if (!mobile || !form || !bar || !viewport) return;
+    let frame = 0;
+    const reveal = () => {
+      const field = document.activeElement;
+      const editing = field instanceof HTMLElement && form.contains(field) && field.matches("input, textarea, [contenteditable=true]");
+      const inset = editing ? keyboardInsetPx(window.innerHeight, viewport) : 0;
+      // 키보드가 떠 있을 때 등록 줄은 문서 끝으로 돌아가고 마지막 줄까지 스크롤할 여백을 둔다.
+      bar.toggleAttribute("data-keyboard", inset > 0);
+      bar.style.marginBottom = inset ? `${inset}px` : "";
+      if (!inset || !editing) return;
+      const selection = window.getSelection();
+      const range = selection?.rangeCount && field.contains(selection.focusNode) ? selection.getRangeAt(0) : null;
+      const rect = range?.getClientRects()[0] ?? field.getBoundingClientRect();
+      const bottom = viewport.offsetTop + viewport.height - 12;
+      if (rect.bottom > bottom) window.scrollBy(0, rect.bottom - bottom);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(reveal);
+    };
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule);
+    form.addEventListener("focusin", schedule);
+    form.addEventListener("focusout", schedule);
+    document.addEventListener("selectionchange", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      bar.removeAttribute("data-keyboard");
+      bar.style.marginBottom = "";
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
+      form.removeEventListener("focusin", schedule);
+      form.removeEventListener("focusout", schedule);
+      document.removeEventListener("selectionchange", schedule);
+    };
+  }, [mobile]);
   return (
-    <div className="sticky bottom-0 -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:flex-wrap md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
-      {hint ? <p className="mb-2 text-ui text-muted-foreground md:mb-0 md:mr-auto md:self-center">{hint}</p> : null}
-      {option}
-      <Link
-        href={returnTo ?? "/dashboard"}
-        prefetch={returnTo ? undefined : false}
-        aria-disabled={isFormBusy}
-        tabIndex={isFormBusy ? -1 : undefined}
-        className={cn(buttonClassName({ variant: "outline", className: "hidden h-9 md:inline-flex" }), isFormBusy && "pointer-events-none opacity-50")}
-        onClick={(event) => {
-          if (isFormBusy) event.preventDefault();
-        }}
-      >
-        취소
-      </Link>
-      <Button
-        type="submit"
-        size="touch"
-        disabled={disabled}
-        pending={pending}
-        className="w-full md:h-9 md:w-auto md:rounded-md md:px-4 md:text-ui"
-      >
-        {children}
-      </Button>
-    </div>
+    <>
+      {mobile ? option : null}
+      <div ref={actions} className="sticky bottom-0 max-sm:flex max-sm:items-center max-sm:justify-end max-sm:gap-2 max-sm:pt-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-sm:data-keyboard:static -mx-5 bg-panel px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:flex md:flex-wrap md:justify-end md:gap-2 md:bg-transparent md:px-0 md:pb-0 md:pt-2">
+        {hint ? <p className="mb-2 text-ui text-muted-foreground max-sm:mb-0 max-sm:flex-1 max-sm:text-xs md:mb-0 md:mr-auto md:self-center">{hint}</p> : null}
+        {mobile ? null : option}
+        <Link
+          href={returnTo ?? "/dashboard"}
+          prefetch={returnTo ? undefined : false}
+          aria-disabled={isFormBusy}
+          tabIndex={isFormBusy ? -1 : undefined}
+          className={cn(buttonClassName({ variant: "outline", className: "hidden h-9 md:inline-flex" }), isFormBusy && "pointer-events-none opacity-50")}
+          onClick={(event) => {
+            if (isFormBusy) event.preventDefault();
+          }}
+        >
+          취소
+        </Link>
+        <Button
+          type="submit"
+          size="touch"
+          disabled={disabled}
+          pending={pending}
+          className={cn("w-full max-sm:h-11 md:h-9 md:w-auto md:rounded-md md:px-4 md:text-ui", hint && "max-sm:w-auto max-sm:shrink-0 max-sm:px-3")}
+        >
+          {children}
+        </Button>
+      </div>
+    </>
   );
 }
 

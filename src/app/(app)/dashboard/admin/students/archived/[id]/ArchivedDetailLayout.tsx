@@ -34,7 +34,7 @@ export function ArchivedDetailLayout({ activeTab, student, counts, banner, child
         </div>
 
         <div className="flex flex-col">
-          <ActiveTabRow active={activeTab} label="기록" className="scroll-row flex gap-5 touch:gap-3 overflow-x-auto text-body">
+          <ActiveTabRow active={activeTab} label="기록" className="sm:scroll-row max-sm:flex-wrap flex gap-5 touch:gap-3 sm:overflow-x-auto text-body">
             {TABS.map(({ key, label }) => {
               const isActive = key === activeTab;
               return (

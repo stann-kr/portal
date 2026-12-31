@@ -69,22 +69,23 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
   return (
     <section
       aria-labelledby="push-prompt-title"
-      className="flex flex-col gap-3 bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-4"
+      className="flex flex-col gap-3 bg-panel max-sm:flex-row max-sm:items-center max-sm:gap-1 max-sm:px-3 max-sm:py-1 px-4 py-3.5 md:flex-row md:items-center md:gap-4"
     >
       <div className="flex min-w-0 flex-1 gap-2.5 md:items-center md:gap-4">
-        <Bell className="mt-0.5 size-[18px] shrink-0 text-secondary-foreground md:mt-0" strokeWidth={1.6} aria-hidden="true" />
+        <Bell className="max-sm:hidden mt-0.5 size-[18px] shrink-0 text-secondary-foreground md:mt-0" strokeWidth={1.6} aria-hidden="true" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="push-prompt-title" className="text-md font-medium text-foreground md:text-body">
-            {!isAdmin ? "과제 피드백과 새 과제, 레슨 일정 변경을 바로 알려 드립니다." : install ? "홈 화면에 추가하면 알림을 받을 수 있습니다" : "이 기기에서 포탈 알림을 받을까요?"}
+            <span className="sm:hidden">포탈 알림</span>
+            <span className="max-sm:hidden">{!isAdmin ? "과제 피드백과 새 과제, 레슨 일정 변경을 바로 알려 드립니다." : install ? "홈 화면에 추가하면 알림을 받을 수 있습니다" : "이 기기에서 포탈 알림을 받을까요?"}</span>
           </h2>
-          <p className="text-ui text-muted-foreground">
+          <p className="text-ui text-muted-foreground max-sm:hidden">
             {isAdmin ? (install ? "iPhone은 홈 화면에 추가한 앱에서만 포탈 알림을 받습니다." : COPY.admin)
               : unavailable && kind === "ask" ? "지금은 알림을 켤 수 없습니다. 잠시 후 다시 시도해 주세요." : COPY[kind]}
           </p>
           {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 md:shrink-0">
+      <div className="flex flex-wrap gap-2 max-sm:gap-1 md:shrink-0">
         <Button
           type="button"
           variant="outline"
@@ -94,14 +95,17 @@ export function PushPromptBanner({ ownerId, isAdmin }: { ownerId: string; isAdmi
         >
           나중에
         </Button>
+        <Button type="button" className="h-11 px-3 text-md sm:hidden" disabled={pending} onClick={requestOpenNotificationSettings}>
+          켜는 방법
+        </Button>
         {!isAdmin && canEnable ? (
-          <Button type="button" variant="outline" className="h-11 flex-1 px-2 text-md md:fine-hover:h-8 md:flex-none md:text-ui" disabled={pending} onClick={requestOpenNotificationSettings}>
+          <Button type="button" variant="outline" className="max-sm:hidden h-11 flex-1 px-2 text-md md:fine-hover:h-8 md:flex-none md:text-ui" disabled={pending} onClick={requestOpenNotificationSettings}>
             켜는 방법
           </Button>
         ) : null}
         <Button
           type="button"
-          className="h-11 flex-1 px-2 rounded-touch text-md md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui"
+          className="max-sm:hidden h-11 flex-1 px-2 rounded-touch text-md md:fine-hover:h-8 md:flex-none md:rounded-md md:text-ui"
           pending={pending}
           disabled={canEnable && !publicKey}
           onClick={canEnable ? enable : requestOpenNotificationSettings}

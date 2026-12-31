@@ -52,7 +52,7 @@ function RowStudent({ children }: { children: string }) {
 }
 
 function RowTitle({ children }: { children: string }) {
-  return <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{children}</span>;
+  return <span className="min-w-0 basis-full max-sm:line-clamp-2 max-sm:break-words sm:truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{children}</span>;
 }
 
 /** 아직 안 낸 과제의 상태: 마감 지남 · 오늘/내일 마감(KST 날짜 기준) · 진행 중 · 마감 없음. */

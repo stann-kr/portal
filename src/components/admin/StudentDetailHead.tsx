@@ -16,6 +16,7 @@ type StudentHeadData = {
   studentId: string;
   name: string;
   email: string;
+  nickname?: string | null;
   counts: Partial<Record<StudentDetailTab, number>>;
   switcherStudents: StudentOption[];
   switcherGroups: LessonGroupSummary[];
@@ -46,7 +47,12 @@ export function StudentDetailHead(props: { activeTab: StudentDetailTab } & (Stud
           <PageHeader
             className="min-w-0 flex-1"
             title={name}
-            description={<span className="break-all text-ui text-muted-foreground">{data?.email ?? <SkeletonText className="w-44" />}</span>}
+            description={(
+              <span className="flex flex-col gap-1 text-ui text-muted-foreground">
+                <span className="break-all">{data?.email ?? <SkeletonText className="w-44" />}</span>
+                {data?.nickname ? <span className="break-words text-secondary-foreground sm:hidden">활동명 · {data.nickname}</span> : null}
+              </span>
+            )}
           />
         </div>
       </div>
