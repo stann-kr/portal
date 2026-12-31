@@ -8,7 +8,9 @@ import { cache } from "react";
 import { auth } from "@/auth";
 import {
   findActiveProfileById,
+  findPortalProfileById,
   type ActiveProfile,
+  type PortalProfile,
 } from "@/lib/active-profile";
 import { captureVerifiedSessionProfile } from "@/lib/verified-session-profile";
 import { readRequestHeaders, rememberReadOnlyVerdict } from "@/lib/request-write-gate";
@@ -19,6 +21,11 @@ export type AuthSession = Session & {
   user: NonNullable<Session["user"]> & { id: string; nickname?: string | null };
   /** 관리자가 이 학생의 시선으로 보는 요청(보기 전용). `user`는 그 학생이다. */
   studentView?: true;
+  /**
+   * 수강이 끝난 커뮤니티 멤버(2026-12-31 사용자 결정). `requireAuth`·`getActiveAuthSession`은 멤버를 로그인 전처럼 거절하고,
+   * 멤버에게 열어 준 곳만 `requirePortalAuth`·`getPortalSession`을 쓴다. role은 student로 남으므로 role만 보고 학생으로 다루지 않는다.
+   */
+  membership?: "community";
 };
 
 /**
@@ -34,6 +41,8 @@ export function assertAuthenticatedSession(
 export type ActiveProfileLoader = (
   profileId: string,
 ) => Promise<ActiveProfile | null>;
+
+export type PortalProfileLoader = (profileId: string) => Promise<PortalProfile | null>;
 
 /**
  * 학생 대상 확인의 기본 profile 조회. 한 렌더(요청) 안에서 같은 학생을 여러 action·query가 확인해도 한 번만 읽는다.
@@ -59,6 +68,14 @@ export async function findStudentTarget(
 ): Promise<ActiveProfile | null> {
   const profile = await loadProfile(studentId);
   return profile?.role === "student" ? profile : null;
+}
+
+/** 관리자만 로그인 가능한 학생·멤버의 계정과 가이드 열람을 관리한다. 레슨 업무에는 쓰지 않는다. */
+export async function requirePortalStudentAccount(studentId: string): Promise<PortalProfile> {
+  await requireAdmin();
+  const profile = typeof studentId === "string" && studentId ? await findPortalProfileById(studentId) : null;
+  if (profile?.role !== "student") throw new Error("Student not found");
+  return profile;
 }
 
 /**
@@ -102,7 +119,7 @@ export async function requireStudentOwnerOrAdmin(
  */
 export async function resolveSignedInSession(
   session: Session | null | undefined,
-  loadProfile: ActiveProfileLoader = findActiveProfileById,
+  loadProfile: PortalProfileLoader = findPortalProfileById,
 ): Promise<AuthSession | null> {
   if (!session?.user?.id) return null;
   const profile = await loadProfile(session.user.id);
@@ -119,6 +136,7 @@ export async function resolveSignedInSession(
       role: profile.role,
     },
   };
+  if (profile.membership) return { ...resolved, membership: profile.membership };
   verifiedSessionProfiles.set(resolved, profile);
   return resolved;
 }
@@ -131,12 +149,17 @@ function withoutPendingPasswordChange(session: AuthSession | null): AuthSession 
   return session?.user.passwordChangeRequired ? null : session;
 }
 
+/** 커뮤니티 멤버는 따로 열어 준 곳(`getPortalSession`)이 아니면 로그인 전과 같다. */
+function withoutCommunityMember(session: AuthSession | null): AuthSession | null {
+  return session?.membership ? null : session;
+}
+
 /** 포탈 기능용 active session. */
 export async function resolveActiveSession(
   session: Session | null | undefined,
-  loadProfile: ActiveProfileLoader = findActiveProfileById,
+  loadProfile: PortalProfileLoader = findPortalProfileById,
 ): Promise<AuthSession | null> {
-  return withoutPendingPasswordChange(await resolveSignedInSession(session, loadProfile));
+  return withoutCommunityMember(withoutPendingPasswordChange(await resolveSignedInSession(session, loadProfile)));
 }
 
 /**
@@ -169,7 +192,7 @@ const resolveRequestSignedInSession = cache(
   async (): Promise<AuthSession | null> => {
     const { result: session, profile: verified } = await captureVerifiedSessionProfile(() => auth());
     return resolveSignedInSession(session, async (profileId) =>
-      verified && verified.id === profileId ? verified : findActiveProfileById(profileId));
+      verified && verified.id === profileId ? verified : findPortalProfileById(profileId));
   },
 );
 
@@ -231,7 +254,22 @@ async function resolveRequestSession(): Promise<AuthSession | null> {
  * redirect/HTTP status를 직접 결정해야 하는 page와 route용 optional active session.
  */
 export async function getActiveAuthSession(): Promise<AuthSession | null> {
+  return withoutCommunityMember(await getPortalSession());
+}
+
+/**
+ * 커뮤니티 멤버도 들어올 수 있는 page·route용 session. 멤버이면 `membership`이 붙는다.
+ * 새로 쓰는 곳은 멤버에게 무엇을 보이고 막을지 함께 정한다.
+ */
+export async function getPortalSession(): Promise<AuthSession | null> {
   return withoutPendingPasswordChange(await resolveRequestSession());
+}
+
+/** 커뮤니티 멤버도 부를 수 있는 server action용. */
+export async function requirePortalAuth(): Promise<AuthSession> {
+  const session = await getPortalSession();
+  if (!session) throw new Error("Unauthorized");
+  return session;
 }
 
 /** 새 비밀번호 설정 화면과 login 분기용. 임시 비밀번호 session을 포함한다. */

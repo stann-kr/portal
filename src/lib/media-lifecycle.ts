@@ -139,6 +139,11 @@ export const MEDIA_PURPOSE_POLICIES = {
   },
 } as const satisfies Record<MediaUploadPurpose, MediaUploadPolicy>;
 
+/** 본문 이미지는 업로드 종류를 공유한다. 게시물에만 연결할 수 있도록 저장 action에서도 권한을 확인한다. */
+export function isCommunityUpload(purpose: unknown): boolean {
+  return purpose === "COMMUNITY_POST_AUDIO" || purpose === "DOCUMENT_IMAGE";
+}
+
 export interface MediaUploadInput {
   purpose: MediaUploadPurpose;
   fileName: string;

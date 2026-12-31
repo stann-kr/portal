@@ -11,7 +11,7 @@ import { createDb, createDbContext } from "@/db/client";
 import { isAccountDeletionEnabled } from "@/lib/account-privacy-rollout";
 import { isAdminWorkspaceEnabled, isWorkDocumentsEnabled, isWorkMemosEnabled, isWorkSplitEnabled, isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
 import { isNotePaneEditingEnabled } from "@/lib/note-pane-rollout";
-import { getActiveAuthSession, resolveStudentView } from "@/lib/auth-guard";
+import { getPortalSession, resolveStudentView } from "@/lib/auth-guard";
 import { StudentViewBand } from "@/components/student-view/StudentViewBand";
 import { StudentViewProvider } from "@/components/student-view/StudentViewContext";
 import { StudentViewEnded } from "@/components/student-view/StudentViewEnded";
@@ -22,6 +22,7 @@ import { queryCommunityUnread } from "@/lib/community-unread";
 import { queryAdminWorkCount } from "@/lib/student-roster";
 import { AppShellSkeleton } from "./AppShellSkeleton";
 import { NicknameProvider } from "@/components/auth/NicknameProvider";
+import { CommunityMember } from "./CommunityMember";
 import { AppSidebar } from "./AppSidebar";
 import { PanelPreferencesProvider } from "./PanelPreferencesProvider";
 import { readPanelPreferences } from "./panel-preferences";
@@ -44,9 +45,11 @@ export async function AppShell({ children }: { children: ReactNode }) {
   return (
     <PanelPreferencesProvider initial={initialPreferences}>
       <div className="app-shell flex min-h-[100dvh] flex-col bg-background text-foreground md:flex-row">
-        <Suspense fallback={<AppShellSkeleton role={loadingRole} workTabsEnabled={!previewing && isWorkTabsEnabled(loadingRole)} />}>
-          <AuthenticatedShell>{children}</AuthenticatedShell>
-        </Suspense>
+        <CommunityMember value={headerStore.get(LOADING_ROLE_HEADER) === "community"}>
+          <Suspense fallback={<AppShellSkeleton role={loadingRole} workTabsEnabled={!previewing && isWorkTabsEnabled(loadingRole)} />}>
+            <AuthenticatedShell>{children}</AuthenticatedShell>
+          </Suspense>
+        </CommunityMember>
       </div>
     </PanelPreferencesProvider>
   );
@@ -56,7 +59,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const view = await resolveStudentView();
   // 볼 학생이 없으면 관리자 화면으로 되돌리지 않고 안내로 끝낸다.
   if (view.kind === "ended") return <StudentViewEnded />;
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   const ownerId = session?.user?.id;
   // proxy가 JWT 없는 요청을 먼저 로그인으로 보낸다. 여기는 지워졌거나 비활성인 profile의 마지막 방어선이다.
   if (!session?.user || !ownerId) return redirectPage("/login");
@@ -78,32 +81,34 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const admin = view.kind === "student" ? view.admin : null;
   const tabs = admin === null;
   const shell = (
-    <CommunityUnreadProvider key={ownerId} initial={unread}>
-      {admin ? null : <LocalDraftAccountBoundary ownerId={ownerId} role={role} workTabsEnabled={isWorkTabsEnabled(role)} />}
-      <LiveAnnouncer />
-      <AppSidebar
-        role={role}
-        workTabsEnabled={tabs && isWorkTabsEnabled(role)}
-        workSplitEnabled={tabs && isWorkSplitEnabled(role)}
-        workDocumentsEnabled={tabs && isWorkDocumentsEnabled(role)}
-        // 관리자 전용 기능은 학생 응답에 이름도 싣지 않는다.
-        {...(role === "admin" ? {
-          workMemosEnabled: isWorkMemosEnabled(role),
-          adminWorkspaceEnabled: isAdminWorkspaceEnabled(role),
-          noteEditingEnabled: isNotePaneEditingEnabled(),
-        } : {})}
-        displayName={displayName}
-        ownerId={ownerId}
-        accountEmail={session.user.email ?? null}
-        canDeleteAccount={!admin && role === "student" && isAccountDeletionEnabled()}
-        channels={channels}
-        workCount={workCount}
-        guideHidden={guideHidden}
-        pendingPage={<LoadingRoleProvider role={role}><SectionRouteSkeleton /></LoadingRoleProvider>}
-      >
-        <LoadingRoleProvider role={role}>{children}</LoadingRoleProvider>
-      </AppSidebar>
-    </CommunityUnreadProvider>
+    <CommunityMember value={Boolean(session.membership)} key={session.membership ?? role}>
+      <CommunityUnreadProvider key={ownerId} initial={unread}>
+        {admin ? null : <LocalDraftAccountBoundary ownerId={ownerId} role={role} workTabsEnabled={isWorkTabsEnabled(role)} />}
+        <LiveAnnouncer />
+        <AppSidebar
+          role={role}
+          workTabsEnabled={tabs && isWorkTabsEnabled(role)}
+          workSplitEnabled={tabs && isWorkSplitEnabled(role)}
+          workDocumentsEnabled={tabs && isWorkDocumentsEnabled(role)}
+          // 관리자 전용 기능은 학생 응답에 이름도 싣지 않는다.
+          {...(role === "admin" ? {
+            workMemosEnabled: isWorkMemosEnabled(role),
+            adminWorkspaceEnabled: isAdminWorkspaceEnabled(role),
+            noteEditingEnabled: isNotePaneEditingEnabled(),
+          } : {})}
+          displayName={displayName}
+          ownerId={ownerId}
+          accountEmail={session.user.email ?? null}
+          canDeleteAccount={!admin && role === "student" && isAccountDeletionEnabled()}
+          channels={channels}
+          workCount={workCount}
+          guideHidden={guideHidden}
+          pendingPage={<LoadingRoleProvider role={role}><SectionRouteSkeleton /></LoadingRoleProvider>}
+        >
+          <LoadingRoleProvider role={role}>{children}</LoadingRoleProvider>
+        </AppSidebar>
+      </CommunityUnreadProvider>
+    </CommunityMember>
   );
   if (!admin && role === "student") {
     return <NicknameProvider key={ownerId} ownerId={ownerId} nickname={session.user.nickname ?? null}>{shell}</NicknameProvider>;

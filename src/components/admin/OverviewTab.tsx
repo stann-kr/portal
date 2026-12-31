@@ -39,6 +39,7 @@ import { StudentSettingSection } from "./StudentSettingSection";
 import { GuideAccessControl } from "@/components/admin/GuideAccessControl";
 import { StudentInviteControl } from "@/components/admin/StudentInviteControl";
 import { StudentPasswordResetControl } from "@/components/admin/StudentPasswordResetControl";
+import { MemberTransitionControl } from "./MemberTransitionControl";
 import { StudentArchiveControl, type StudentArchiveUpcomingLessons } from "@/components/admin/StudentArchiveControl";
 import { StudentDeleteControl } from "@/components/admin/StudentDeleteControl";
 import type { StudentDeletionState } from "@/lib/student-deletion";
@@ -760,6 +761,7 @@ export function OverviewTab({
             />
           )}
           <AccountNotice invitation={account.kind === "invite"} />
+          {studentName && account.kind !== "invite" ? <MemberTransitionControl studentId={studentId} name={studentName} from="ACTIVE" /> : null}
           {studentName ? (
             <StudentArchiveControl
               studentId={studentId}

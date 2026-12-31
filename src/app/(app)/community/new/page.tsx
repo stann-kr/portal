@@ -4,7 +4,7 @@
  */
 import { getRequestNow } from "@/lib/request-time";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { NewPostForm, type PostBoardType } from "@/components/community/NewPostForm";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -20,7 +20,7 @@ export default async function NewPostPage({
 }: {
   searchParams: Promise<{ boardType?: string; category?: string; returnTo?: string }>;
 }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
 
   const query = await searchParams;

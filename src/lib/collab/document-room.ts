@@ -1,4 +1,5 @@
 import {
+  COLLAB_LEASE_SECONDS,
   COLLAB_MAX_TOKEN_STATE_BYTES,
   COLLAB_INTERNAL_HEADER_ISSUED,
   COLLAB_INTERNAL_HEADER_KEY,
@@ -272,6 +273,10 @@ export class DocumentRoom {
 
   async alarm(): Promise<void> {
     this.core.sweepExpired();
+    const sql = this.state.storage.sql;
+    sql.exec("DELETE FROM room_meta WHERE key GLOB 'lease:*' AND value <= ?", Date.now());
+    const next = sql.exec("SELECT MIN(value) AS deadline FROM room_meta WHERE key GLOB 'lease:*'").toArray()[0]?.deadline;
+    if (typeof next === "number") await this.scheduleAlarm(next);
   }
 
   private async readJson(request: Request): Promise<Record<string, unknown>> {
@@ -311,6 +316,18 @@ export class DocumentRoom {
     if (request.method === "POST" && url.pathname !== "/connect") {
       const body = await this.readJson(request);
       switch (url.pathname) {
+        // 학생별 내부 DO에서만 사용한다. 노트·질문 본문 없이 현재 쓰기 lease의 키만 잠시 보관한다.
+        case "/student-rooms": {
+          const sql = this.state.storage.sql;
+          if (typeof body.key === "string") {
+            const deadline = Date.now() + COLLAB_LEASE_SECONDS * 1000;
+            sql.exec("INSERT OR REPLACE INTO room_meta (key, value) VALUES (?, ?)", "lease:" + body.key, deadline);
+            await this.scheduleAlarm(deadline);
+            return Response.json([]);
+          }
+          const rows = sql.exec("SELECT substr(key, 7) AS room FROM room_meta WHERE key GLOB 'lease:*' AND value > ?", Date.now());
+          return Response.json(rows.toArray().map(row => row.room));
+        }
         case "/restore-begin":
         case "/restore-hold":
         case "/restore-abort":

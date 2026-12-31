@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { useRef, useState } from "react";
 import Link from "@/components/ui/app-link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -59,6 +60,7 @@ export function AccountMenu({
   currentLocation?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const member = useCommunityMember();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pendingChoice = useRef<MenuChoice | null>(null);
   const pendingWork = useRef<(() => void) | null>(null);
@@ -189,7 +191,7 @@ export function AccountMenu({
                 </Link>
               </DropdownMenu.Item>
             ) : null}
-            {isAdmin ? null : (
+            {isAdmin || member ? null : (
               <DropdownMenu.Item disabled={view !== null} className={ITEM_CLASS} onSelect={() => choose("calendar")}>
                 <CalendarSync className="size-4 text-secondary-foreground" strokeWidth={1.6} aria-hidden="true" />
                 캘린더 연결
@@ -235,7 +237,7 @@ export function AccountMenu({
       {isAdmin ? <StudentViewPicker controlRef={studentViewRef} /> : null}
       {/* 알림 설정은 붙는 순간 이 기기의 구독 주인을 확인해 해제할 수 있다. 학생 시선 탭에는 대화상자를 두지 않는다. */}
       {view ? null : <>
-        {isAdmin ? null : <ExternalCalendarDialog controlRef={calendarRef} />}
+        {isAdmin || member ? null : <ExternalCalendarDialog controlRef={calendarRef} />}
         <LocalDraftManager ownerId={ownerId} controlRef={draftsRef} hideTrigger />
         <NotificationSettingsControl controlRef={notificationsRef} ownerId={ownerId} isAdmin={isAdmin} />
         <PasswordChangeControl controlRef={passwordRef} hideTrigger accountEmail={accountEmail} />

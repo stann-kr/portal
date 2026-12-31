@@ -1,3 +1,4 @@
+import { audienceAccess } from "@/lib/community-audience";
 import { sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import type { CommunityBoardType } from "@/lib/community-location";
@@ -30,7 +31,7 @@ export function unreadPostsSql(profileId: string, readAt: number, now = readAt) 
     LEFT JOIN comments AS c ON c.post_id = p.id
       AND c.created_at >= coalesce(v.last_viewed_at, 0)
       AND c.author_id <> me.id
-    WHERE me.id = ${profileId}
+    WHERE me.id = ${profileId} AND ${audienceAccess(sql`p.audience`, sql`me.account_status`)}
     GROUP BY p.id
     HAVING newPost = 1 OR newComments > 0
   `;
@@ -46,7 +47,7 @@ export async function queryCommunityUnread(db: DrizzleDb, profileId: string, stu
     FROM profiles AS me
     JOIN surveys AS s ON s.deleted_at IS NULL AND s.status = 'OPEN' AND s.opened_at BETWEEN ${cutoff} AND ${now}
       AND (s.closes_at IS NULL OR s.closes_at > ${now})
-    WHERE me.id = ${profileId} AND me.role = 'student' AND ${studentView ? 1 : 0} = 0
+    WHERE me.id = ${profileId} AND ${audienceAccess(sql`s.audience`, sql`me.account_status`)} AND me.role = 'student' AND ${studentView ? 1 : 0} = 0
       AND NOT EXISTS (
         SELECT 1 FROM survey_views AS v WHERE v.survey_id = s.id AND v.profile_id = me.id
       ) AND NOT EXISTS (

@@ -4,6 +4,7 @@ import { profiles } from "@/db/schema";
 import type { UserRole } from "@/types/user";
 import { credentialFingerprint } from "@/lib/credential-fingerprint";
 import { isTemporaryPasswordHash } from "@/lib/password-storage";
+import { ACTIVE_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS } from "@/lib/student-status";
 
 export type ActiveProfile = {
   id: string;
@@ -13,12 +14,18 @@ export type ActiveProfile = {
   role: UserRole;
 };
 
-export type ActiveLoginProfile = ActiveProfile & {
+/**
+ * 로그인할 수 있는 profile. `community`는 수강이 끝난 커뮤니티 멤버이며 학생 대상 기능의 ActiveProfile이 아니다.
+ * 이 표시가 있는 값은 session 확인에만 쓰고 학생 권한 판단에 넘기지 않는다.
+ */
+export type PortalProfile = ActiveProfile & { membership?: "community" };
+
+export type ActiveLoginProfile = PortalProfile & {
   passwordHash: string | null;
 };
 
 /** JWT 갱신 경계용 profile. 비밀번호 hash 대신 session 결합 지문과 임시 비밀번호 여부만 노출한다. */
-export type ActiveSessionProfile = ActiveProfile & {
+export type ActiveSessionProfile = PortalProfile & {
   credentialFingerprint: string | null;
   passwordChangeRequired: boolean;
 };
@@ -63,10 +70,18 @@ export function parseActiveProfile(row: unknown): ActiveProfile | null {
   return { id, email, displayName, role, nickname: typeof row.nickname === "string" ? row.nickname : null };
 }
 
+/** 로그인·session 확인 전용. 수강 중인 계정과 커뮤니티 멤버(학생 계정만)를 받고 그 밖의 상태는 거절한다. */
+export function parsePortalProfile(row: unknown): PortalProfile | null {
+  if (!isRecord(row)) return null;
+  if ((row.accountStatus ?? row.account_status) !== COMMUNITY_ACCOUNT_STATUS) return parseActiveProfile(row);
+  const profile = parseActiveProfile({ ...row, accountStatus: ACTIVE_ACCOUNT_STATUS });
+  return profile?.role === "student" ? { ...profile, membership: "community" } : null;
+}
+
 export function parseActiveLoginProfile(
   row: unknown,
 ): ActiveLoginProfile | null {
-  const profile = parseActiveProfile(row);
+  const profile = parsePortalProfile(row);
   if (!profile || !isRecord(row)) return null;
   const passwordHash = row.passwordHash;
   if (passwordHash !== null && typeof passwordHash !== "string") return null;
@@ -88,6 +103,20 @@ export async function findActiveProfileById(
     .where(eq(profiles.id, profileId))
     .limit(1);
   return parseActiveProfile(row);
+}
+
+/** session 확인용: 수강 중인 계정과 커뮤니티 멤버. */
+export async function findPortalProfileById(
+  profileId: string,
+  db: DrizzleDb = createDb(),
+): Promise<PortalProfile | null> {
+  if (!profileId) return null;
+  const [row] = await db
+    .select(activeProfileColumns)
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .limit(1);
+  return parsePortalProfile(row);
 }
 
 /**

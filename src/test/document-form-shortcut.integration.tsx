@@ -185,6 +185,7 @@ const notePageTargets: string[] = [];
 
 mock.module("@/lib/auth-guard", { namedExports: {
   getActiveAuthSession: async () => ({ user: { id: `${notePageRole}-search`, role: notePageRole } }),
+  getPortalSession: async () => ({ user: { id: `${notePageRole}-search`, role: notePageRole } }),
 } });
 mock.module("next/headers", { namedExports: {
   cookies: async () => ({ get: () => undefined }),

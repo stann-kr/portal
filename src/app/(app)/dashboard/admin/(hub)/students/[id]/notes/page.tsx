@@ -43,6 +43,7 @@ export default async function AdminStudentNotesPage({
   const student = await getStudentById(studentId);
   if (!student || student.role !== "student") {
     // 수강 종료한 학생의 노트는 보기 전용 상세의 노트 탭에서 본다(캔버스 UxReview1120Policies ⑩).
+    if (await isArchivedStudent(studentId, true)) return redirectPage(`/dashboard/admin/students/members/${encodeURIComponent(studentId)}`);
     return redirectPage(await isArchivedStudent(studentId) ? buildArchivedStudentHref(studentId) : "/dashboard/admin");
   }
 

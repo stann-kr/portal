@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { DbContext, DrizzleDb } from "@/db/client";
 import { calendarConnections, calendarMappings, calendarSyncLinks, lessonGroupMembers, profiles } from "@/db/schema";
-import { ARCHIVED_ACCOUNT_STATUS, notArchivedStudentCondition } from "@/lib/student-status";
+import { ARCHIVED_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS, notArchivedStudentCondition } from "@/lib/student-status";
 import { createCalendarClientForConnection } from "./client-factory";
 import { DELETED_FINGERPRINT, runCalendarMappingSync, type SyncEngineMode, type SyncEngineResult } from "./engine";
 
@@ -176,7 +176,7 @@ export async function listArchivedMappingIdsWithDeletedLinks(ctx: DbContext): Pr
     .innerJoin(calendarSyncLinks, eq(calendarSyncLinks.mappingId, calendarMappings.id))
     .where(and(
       eq(calendarConnections.status, "ACTIVE"),
-      eq(profiles.accountStatus, ARCHIVED_ACCOUNT_STATUS),
+      inArray(profiles.accountStatus, [ARCHIVED_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS]),
       eq(calendarSyncLinks.localFingerprint, DELETED_FINGERPRINT),
     ))
     // 정리가 실패한 매핑은 `updatedAt`이 새로 찍혀 뒤로 간다. 계속 실패하는 매핑 하나가 매번 시간을 먼저 써서

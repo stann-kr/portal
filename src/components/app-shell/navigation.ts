@@ -112,7 +112,13 @@ export const APP_NAV_ITEMS: Record<AppRole, readonly AppNavItem[]> = {
 /**
  * 이 사용자에게 보일 메뉴. 가이드가 열리지 않은 학생에게는 "가이드"를 뺀다(주소로 직접 들어오면 안내만 보인다).
  */
-export function visibleNavItems(role: AppRole, options: { guideHidden?: boolean } = {}): readonly AppNavItem[] {
+export function visibleNavItems(role: AppRole, options: { guideHidden?: boolean; member?: boolean } = {}): readonly AppNavItem[] {
+  if (role === "student" && options.member) return [
+    { id: "today", label: "홈", href: "/dashboard/student", Icon: House },
+    { id: "community", label: "커뮤니티", href: COMMUNITY_HREF, Icon: MessageSquare },
+    { id: "records", label: "지난 기록", href: "/dashboard/records", Icon: FileText },
+    ...(!options.guideHidden ? [{ id: "guide", label: "가이드", href: GUIDE_HREF, Icon: BookOpenText }] : []),
+  ];
   const items = APP_NAV_ITEMS[role];
   return role === "student" && options.guideHidden ? items.filter((item) => item.id !== "guide") : items;
 }
@@ -157,6 +163,7 @@ export function resolveActiveNavItem(
 ): string | null {
   const section = searchParams.get("section");
   if (role === "student") {
+    if (pathname === "/dashboard/records") return "records";
     if (pathname === "/dashboard/student") {
       if (section !== "workspace") return "today";
       const view = searchParams.get("view");
@@ -215,6 +222,8 @@ export function resolveMobileTopBar(role: AppRole, location: Location): MobileTo
   const { pathname } = location;
   const navLabel = (id: string | null) => APP_NAV_ITEMS[role].find((item) => item.id === id)?.label ?? "Portal";
 
+  if (pathname === "/dashboard/records") return { title: "지난 기록" };
+  if (pathname === "/dashboard/admin/students/members") return { title: "커뮤니티 멤버", back: { href: ADMIN_STUDENTS_HREF, label: "학생 목록으로" } };
   if (pathname === "/dashboard/drafts") {
     return { title: "이전 초안 보관함", back: { href: role === "admin" ? "/dashboard/admin" : "/dashboard/student", label: "홈으로 돌아가기" } };
   }

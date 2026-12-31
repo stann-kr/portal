@@ -322,6 +322,7 @@ export function PostDetailClient({
               {" · "}
             </>
           ) : null}
+          {isAdmin && post.audience === "ENROLLED" ? "수강생만 · " : null}
           {author}
           {" · "}
           <span className="md:hidden">{shortDate}</span>
@@ -417,6 +418,7 @@ export function PostDetailClient({
         <PostEditForm
           post={{
             id: post.id,
+            audience: boardType === "ANNOUNCEMENT" ? post.audience : undefined,
             title: post.title,
             contentHtml: post.editHtml ?? post.contentHtml,
             version: post.version,

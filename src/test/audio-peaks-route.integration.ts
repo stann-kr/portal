@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test, type TestContext } from "node:test";
+import { eq } from "drizzle-orm";
+import { loadReadableMedia } from "@/lib/media-read-access";
 import type { AuthSession } from "@/lib/auth-guard";
 import { mediaObjects, posts, profiles } from "@/db/schema";
 import { AUDIO_PEAKS_COUNT, AUDIO_PEAKS_MAX_BYTES, type AudioPeaks } from "@/lib/audio/peaks";
@@ -15,7 +17,7 @@ const replaceCalls: string[] = [];
 let route: typeof import("@/app/api/media/[mediaObjectId]/peaks/route");
 
 mock.module("@/lib/auth-guard", {
-  namedExports: { getActiveAuthSession: async () => activeSession },
+  namedExports: { getPortalSession: async () => activeSession },
 });
 mock.module("@/db/client", {
   namedExports: {
@@ -27,6 +29,7 @@ mock.module("@/db/client", {
 });
 mock.module("@/lib/r2", {
   namedExports: {
+    getR2ObjectContent: async () => ({ body: "test", etag: "etag" }),
     getAudioPeaksStorage: async () => ({
       async get(audioObjectKey: string) {
         return stored.get(`${audioObjectKey}.peaks.json`) ?? null;
@@ -120,6 +123,13 @@ async function setup(context: TestContext) {
       draftOperationId: `${IMAGE_ID}-op`,
     },
   ]);
+  await db.insert(mediaObjects).values({
+    ...base, id: "20000000-0000-4000-8000-000000000023", purpose: "DOCUMENT_IMAGE",
+    objectKey: "media/document-image/20000000-0000-4000-8000-000000000024",
+    uploadObjectKey: "media-upload/document-image/20000000-0000-4000-8000-000000000023",
+    expectedContentType: "image/png", draftOperationId: "image-attachment", state: "ATTACHED",
+    resourceType: "COMMUNITY_POST", resourceId: "post-live", attachedAt: now,
+  });
   await db.insert(posts).values([
     { id: "post-live", authorId: "owner", category: "FEEDBACK", boardType: "FEEDBACK", title: "셋", contentHtml: "<p>셋</p>", mediaUrl: `/api/media/${ATTACHED_ID}`, mediaObjectId: ATTACHED_ID },
     { id: "post-deleted", authorId: "owner", category: "FEEDBACK", boardType: "FEEDBACK", title: "지운 셋", contentHtml: "<p>셋</p>", mediaUrl: `/api/media/${DELETED_POST_AUDIO_ID}`, mediaObjectId: DELETED_POST_AUDIO_ID, deletedAt: now },
@@ -203,6 +213,23 @@ test("오디오를 읽을 수 있는 다른 학생도 아직 없는 파형을 �
     assert.equal(body.writer, undefined, "GET은 AudioPeaks 모양만 돌려준다");
   }
   assert.equal(replaceCalls.length, 0);
+  const db = activeDb!;
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "other"));
+  activeSession = { ...session("other"), membership: "community" };
+  const image = () => loadReadableMedia(db, { id: "other", role: "student" }, "20000000-0000-4000-8000-000000000023");
+  const delivery = await import("@/app/api/media/[mediaObjectId]/route");
+  const download = (id: string) => delivery.GET(new Request(`https://portal.test/api/media/${id}`), context(id));
+  const attachedImageId = "20000000-0000-4000-8000-000000000023";
+  assert.equal((await download(ATTACHED_ID)).status, 200);
+  assert.equal((await download(attachedImageId)).status, 200);
+  assert.ok(await image());
+  assert.equal((await get(ATTACHED_ID)).status, 200);
+  await db.update(posts).set({ audience: "ENROLLED" }).where(eq(posts.id, "post-live"));
+  assert.equal(await image(), null);
+  assert.equal((await download(ATTACHED_ID)).status, 404);
+  assert.equal((await download(attachedImageId)).status, 404);
+  assert.equal((await get(ATTACHED_ID)).status, 404);
+  assert.equal((await put(ATTACHED_ID, JSON.stringify(samplePeaks()))).status, 404);
 });
 
 test("소유자·관리자는 다른 학생이 먼저 쓴 파형을 바꾸고, 그 뒤로는 학생이 덮지 못한다", async (t) => {

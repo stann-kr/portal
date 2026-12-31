@@ -79,7 +79,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
   // 업무함 "오늘 레슨"은 KST 하루 전체를 본다(이미 시작한 수업·같은 날 두 번째 수업도 넣는다, 캔버스 Simplify1216 ②).
   // 일정·학생 구역으로 열어도 업무함으로 바로 옮겨 갈 수 있게 함께 읽는다(구역 이동은 서버를 다시 부르지 않는다).
   const today = kstDayRange(referenceTime);
-  const [initialCalendar, qnaThreads, pendingAssignments, portalLessons, dayNotes, diggingWaiting, lessonGroups, archivedStudentCount, mentions, mentionTotal] = await Promise.all([
+  const [initialCalendar, qnaThreads, pendingAssignments, portalLessons, dayNotes, diggingWaiting, lessonGroups, archivedStudentCount, memberCount, mentions, mentionTotal] = await Promise.all([
     !loadCalendar
       ? Promise.resolve(null)
       : initialStudentId === ALL_STUDENTS_SCOPE
@@ -102,6 +102,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
     showQueue ? getAdminDiggingWaiting().catch(() => ({ days: [], total: 0 })) : Promise.resolve(undefined),
     getLessonGroups(),
     getArchivedStudentCount(),
+    getArchivedStudentCount(true),
     // 업무함 "멘션" 줄: 아직 열지 않은, Stann을 부른 커뮤니티 글·댓글(최근 20건)과 전체 수.
     showQueue ? getMyUnreadMentions() : Promise.resolve([]),
     showQueue ? countMyUnreadMentions().catch(() => 0) : Promise.resolve(0),
@@ -154,6 +155,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       students={students}
       lessonGroups={lessonGroups}
       archivedStudentCount={archivedStudentCount}
+      memberCount={memberCount}
       adminId={adminId}
       qnaThreads={qnaThreads}
       mentions={mentions}

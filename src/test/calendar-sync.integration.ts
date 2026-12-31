@@ -358,6 +358,8 @@ test("지운 항목만 정리하는 동기화는 지운 레슨이 100개를 넘�
   assert.deepEqual(await listArchivedMappingIdsWithDeletedLinks({ kind: "d1", db }), [], "수강 중인 학생의 매핑은 대상이 아니다");
   await db.update(profiles).set({ accountStatus: "ARCHIVED" }).where(eq(profiles.id, "student-1"));
   assert.deepEqual(await listArchivedMappingIdsWithDeletedLinks({ kind: "d1", db }), [mappingId]);
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-1"));
+  assert.deepEqual(await listArchivedMappingIdsWithDeletedLinks({ kind: "d1", db }), [mappingId]);
   const second = await syncCalendarMapping({ kind: "d1", db }, mappingId, { mode: "pruneDeleted" });
   assert.equal(second.status, "synced", JSON.stringify(second));
   assert.equal(remote.events.size, 0, "지운 레슨의 원격 사본이 남지 않는다");
@@ -699,6 +701,18 @@ test("Google 알림은 검증된 channel의 매핑만 동기화하고 다른 학
   assert.ok(after1.lastSyncedAt);
   assert.equal(after2.lastSyncedAt?.getTime(), before2.lastSyncedAt?.getTime(), "다른 학생 매핑은 동기화하지 않는다");
   assert.equal(after2.cursor, before2.cursor);
+
+  const { ensureGoogleWatchChannel, stopGoogleWatchChannelsFor } = await import("@/lib/calendar-sync/push-channels");
+  const ctx = (await import("@/db/client")).createDbContext();
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-1"));
+  const blocked = await notifyRoute.POST(notifyRequest({
+    "X-Goog-Channel-ID": watch1.channelId, "X-Goog-Channel-Token": watch1.token,
+    "X-Goog-Resource-ID": watch1.resourceId, "X-Goog-Resource-State": "exists",
+  }));
+  assert.equal(blocked.status, 404);
+  assert.equal(await ensureGoogleWatchChannel(ctx, mapping1), "missing");
+  assert.deepEqual(await stopGoogleWatchChannelsFor(ctx, { studentId: "student-1" }), { stopped: 1 });
+  assert.deepEqual((await db.select().from(calendarPushChannels)).map(row => row.channelId), [watch2.channelId]);
 });
 
 test("Google·iCloud 둘 다 연결한 학생은 Google 변경이 예약 동기화로 포탈과 iCloud까지 전달된다", { concurrency: false }, async (context) => {

@@ -6,6 +6,7 @@
  * 작성기는 이미 있는 것을 쓴다: 노트·질문·글쓰기·자유 제출·수강생 추가는 그 화면으로, 디깅 트랙·일정·레슨 예약은 지금 화면 위
  * 대화상자로(AddTrackDialog·EventFormDialog·LessonScheduleDialog), Stann의 수업 노트·과제 내기는 같은 창에서 학생·그룹을 고른다.
  */
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
@@ -94,6 +95,7 @@ export function CreateMenu({
   /** true면 64px 아이콘 레일에 맞춰 44×44 + 버튼으로 보인다. */
   collapsed?: boolean;
 }) {
+  const member = useCommunityMember();
   const router = useProgressRouter();
   const pathname = usePathname();
   const presetStudentId = role === "admin" ? resolveCreatePresetStudentId(pathname) : null;
@@ -137,7 +139,7 @@ export function CreateMenu({
     // 메뉴를 열면 고를 때 필요한 것을 미리 읽어 둔다(Stann: 대상, 학생: 디깅 컬럼).
     if (!open) return;
     if (role === "admin") void loadTargets();
-    else if (columns.status !== "ready") void loadColumns();
+    else if (!member && columns.status !== "ready") void loadColumns();
   };
 
   const openDialog = (next: Exclude<OpenDialog, null>) => {
@@ -250,7 +252,7 @@ export function CreateMenu({
             }}
             className="portal-menu z-50 w-64 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto bg-surface-elevated p-1 shadow-floating"
           >
-            {CREATE_MENU_ITEMS[role].map((item) => (
+            {CREATE_MENU_ITEMS[role].filter((item) => !member || item.id === "post").map((item) => (
               <DropdownMenu.Item
                 key={item.id}
                 data-create-item={item.id}
@@ -260,7 +262,7 @@ export function CreateMenu({
                 className={MENU_ITEM_CLASS}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-ui text-foreground">{item.label}</span>
+                  <span className="text-ui text-foreground">{member ? "새 게시물" : item.label}</span>
                   <span className="text-xs text-muted-foreground">{item.description}</span>
                 </span>
               </DropdownMenu.Item>

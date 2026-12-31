@@ -371,6 +371,19 @@ test("공동 편집에서 문서를 고칠 권한이 있는 사람이 올린 이
   assert.equal(postSaved.ok, true, JSON.stringify(postSaved));
   assert.equal(mediaRow(sqlite, adminPostImage)?.resource_id, "shared-post");
   assert.deepEqual(mediaRow(sqlite, outsiderPostImage), { state: "READY", resource_type: null, resource_id: null });
+
+  sqlite.prepare("UPDATE profiles SET account_status = 'COMMUNITY' WHERE id = ?").run(STUDENT);
+  const memberImage = "30000000-0000-4000-8000-000000000036";
+  await createReadyImage(dbContext, memberImage, STUDENT);
+  const { documentImageClaimStatements } = await import("./media-lifecycle-atomic");
+  const { executeDocumentStatementsAtomically } = await import("./document-lifecycle-atomic");
+  for (const resourceType of ["PRIVATE_NOTE", "COMMUNITY_POST"] as const) {
+    await executeDocumentStatementsAtomically(dbContext, documentImageClaimStatements({
+      ownerId: ADMIN, contentHtml: imageHtml(memberImage), resourceType,
+      resourceId: resourceType === "PRIVATE_NOTE" ? "shared-note" : "shared-post", now: writeTime,
+    }));
+    assert.equal(mediaRow(sqlite, memberImage)?.resource_id, resourceType === "PRIVATE_NOTE" ? null : "shared-post");
+  }
 });
 
 test("글 본문 이미지는 글에 연결되고 글 영구 삭제 때 함께 지운다", async (context) => {
@@ -442,7 +455,7 @@ test("본문 이미지는 연결된 문서를 볼 수 있는 사람에게만 전
   // resource 종류가 media 귀속과 다르면 열지 않는다.
   assert.equal(canAccessMediaDelivery(student, attached("PRIVATE_NOTE"), reply), false);
 
-  const livePost = { kind: "COMMUNITY_POST" as const, authorId: STUDENT, deleted: false };
+  const livePost = { kind: "COMMUNITY_POST" as const, authorId: STUDENT, deleted: false, audience: "ALL" as const };
   const deletedPost = { ...livePost, deleted: true };
   assert.equal(canAccessMediaDelivery(other, attached("COMMUNITY_POST"), livePost), true);
   assert.equal(canAccessMediaDelivery(other, attached("COMMUNITY_POST"), deletedPost), false);

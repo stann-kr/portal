@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { DRAFT_HEADINGS, DraftIntroduction, DraftMessage, DraftSection } from "@/components/notes/DocumentRecordFrame";
 
 import { useEffect, useRef, useState } from "react";
@@ -126,6 +127,7 @@ export function LegacyDraftArchive({
   actorId: string;
   serverDrafts: LegacyServerDraft[];
 }) {
+  const member = useCommunityMember();
   const [localItems, setLocalItems] = useState<ArchiveItem[]>([]);
   const [serverItems, setServerItems] = useState<ArchiveItem[]>(() => serverDrafts.map(toServerItem));
   // 브라우저 저장소는 mount 뒤에만 읽을 수 있어 그 전에는 빈 상태 문구를 보이지 않는다.
@@ -150,7 +152,7 @@ export function LegacyDraftArchive({
         savedAt: draft.savedAt,
         content: readLegacyDraftContent(draft.data),
         draftVersion: null,
-      }) satisfies ArchiveItem)]);
+      }) satisfies ArchiveItem)].filter((item) => !member || item.kind === "community-post"));
       setLocalError(
         result.storageUnavailable || result.enumerationFailed
           ? "브라우저 저장소에 접근할 수 없어 이 기기의 초안을 불러오지 못했습니다."
@@ -162,7 +164,7 @@ export function LegacyDraftArchive({
     };
     const timer = window.setTimeout(load, 0);
     return () => window.clearTimeout(timer);
-  }, [actorId]);
+  }, [actorId, member]);
 
   const copy = async (item: ArchiveItem) => {
     setActionError(null);

@@ -197,6 +197,7 @@ export const authConfig = {
     async jwt({ token, user }) {
       if (user) {
         token.role = user.role ?? "student";
+        if (user.communityHint) token.communityHint = true;
       }
       return token;
     },
@@ -207,6 +208,7 @@ export const authConfig = {
     async session({ session, token }) {
       if (session.user) {
         session.user.role = token.role;
+        if (token.communityHint) session.user.communityHint = true;
         session.user.id = token.sub ?? "";
         if (token.passwordChangeRequired === true) session.user.passwordChangeRequired = true;
       }

@@ -17,6 +17,7 @@ export function groupDisplayName(isAdmin: boolean) {
 export function communityAuthorName(isAdmin: boolean) {
   const nickname = sql`nullif(${profiles.nickname}, '')`;
   return isAdmin
-    ? sql<string | null>`coalesce(${nickname} || ' (' || ${publicAuthorName} || ')', ${nickname}, ${publicAuthorName})`
+    ? sql<string | null>`coalesce(${nickname} || ' (' || ${publicAuthorName} || ')', ${nickname}, ${publicAuthorName})
+        || CASE WHEN ${profiles.accountStatus} = 'COMMUNITY' THEN ' · 멤버' ELSE '' END`
     : sql<string | null>`coalesce(${nickname}, ${publicAuthorName})`;
 }

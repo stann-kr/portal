@@ -1,6 +1,7 @@
 /** Community post query와 revision/trash lifecycle server action. */
 "use server";
 
+import { audienceAccess, type CommunityAudience } from "@/lib/community-audience";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { formatCollabDocKey } from "@/lib/collab/doc-key";
@@ -19,7 +20,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createDb, createDbContext } from "@/db/client";
 import { categories, comments, postRevisions, posts, profiles, type BoardType } from "@/db/schema";
-import { assertOwnerOrAdmin, requireAuth } from "@/lib/auth-guard";
+import { assertOwnerOrAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import {
   CREATION_OPERATION_FIELD,
   deriveCreationResourceId,
@@ -92,7 +93,7 @@ async function recordPostMentions(
   postId: string,
   contentHtml: string,
   targets: ReadonlyMap<string, string>,
-  session: Awaited<ReturnType<typeof requireAuth>>,
+  session: Awaited<ReturnType<typeof requirePortalAuth>>,
   silent: boolean,
 ): Promise<string[]> {
   try {
@@ -101,7 +102,7 @@ async function recordPostMentions(
       await notifyPush(
         { kind: "profiles", profileIds: fresh },
         pushMessages.mentioned({ postId, commentId: null, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(await publicMentionHtml(createDb(), contentHtml)) }),
-        { excludeProfileId: session.user.id },
+        { excludeProfileId: session.user.id, community: { postId } },
       );
     }
     return fresh;
@@ -112,10 +113,11 @@ async function recordPostMentions(
 
 const VALID_BOARD_TYPES: readonly BoardType[] = ["ANNOUNCEMENT", "GENERAL", "FEEDBACK"];
 
-const postSelect = (session: Awaited<ReturnType<typeof requireAuth>>) => ({
+const postSelect = (session: Awaited<ReturnType<typeof requirePortalAuth>>) => ({
   id: posts.id,
   authorId: posts.authorId,
   category: posts.category,
+  audience: posts.audience,
   boardType: posts.boardType,
   isPinned: posts.isPinned,
   mediaUrl: posts.mediaUrl,
@@ -159,8 +161,8 @@ function lifecycleError(reason: PostMutationFailureReason): string {
   }
 }
 
-function actor(session: Awaited<ReturnType<typeof requireAuth>>) {
-  return { id: session.user.id!, isAdmin: session.user.role === "admin" };
+function actor(session: Awaited<ReturnType<typeof requirePortalAuth>>) {
+  return { id: session.user.id!, isAdmin: session.user.role === "admin", membership: session.membership };
 }
 
 function revalidatePostPaths(postId?: string) {
@@ -191,12 +193,12 @@ function clampSummaryLimit(limit: number): number {
 
 /** 학생 오늘 화면용: 고정 공지 우선·최신순 공지 제목만 개수 제한해 읽는다. */
 export async function getAnnouncementSummaries(limit = 3) {
-  await requireAuth();
+  const session = await requirePortalAuth();
   return createDb()
     .select(POST_SUMMARY_SELECT)
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
-    .where(and(eq(posts.boardType, "ANNOUNCEMENT"), isNull(posts.deletedAt)))
+    .where(and(eq(posts.boardType, "ANNOUNCEMENT"), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .orderBy(desc(posts.isPinned), desc(posts.createdAt))
     .limit(clampSummaryLimit(limit));
 }
@@ -211,7 +213,7 @@ export async function getCommunityPostPage(input: {
   category?: string | null;
   cursor?: string | null;
 }) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const { boardType } = input;
   if (!VALID_BOARD_TYPES.includes(boardType)) throw new Error("Invalid board type");
   const cursor = input.cursor ? decodeCommunityPostCursor(input.cursor) : null;
@@ -243,6 +245,7 @@ export async function getCommunityPostPage(input: {
     .where(and(
       eq(posts.boardType, boardType),
       isNull(posts.deletedAt),
+      audienceAccess(posts.audience, session),
       category ? eq(posts.category, category) : undefined,
       afterCursor,
     ))
@@ -278,7 +281,7 @@ export async function searchCommunityPosts(input: {
   query: string;
   scope?: CommunitySearchScope;
 }) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (!VALID_BOARD_TYPES.includes(input.boardType)) throw new Error("Invalid board type");
   const words = getCommunitySearchWords(input.query);
   if (words.length === 0) return { posts: [], truncated: false };
@@ -304,6 +307,7 @@ export async function searchCommunityPosts(input: {
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
     .where(and(
       isNull(posts.deletedAt),
+      audienceAccess(posts.audience, session),
       filter.boardType ? eq(posts.boardType, filter.boardType) : undefined,
       filter.category ? eq(posts.category, filter.category) : undefined,
       cursor
@@ -332,7 +336,7 @@ export async function searchCommunityPosts(input: {
 
 /** 게시물 수정 작업본 시드용 게시본 + lifecycle 표지(한 조회). 작성자·관리자만. 휴지통·없음은 null. */
 export async function getPostCollabSeed(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [post] = await createDb()
     .select({
       ...postSelect(session),
@@ -340,7 +344,7 @@ export async function getPostCollabSeed(postId: string) {
     })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
-    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .limit(1);
   if (!post) return null;
   try {
@@ -352,12 +356,12 @@ export async function getPostCollabSeed(postId: string) {
 }
 
 export async function getPostIncludingTrash(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [post] = await createDb()
     .select({ ...postSelect(session), deletedById: posts.deletedById })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), audienceAccess(posts.audience, session)))
     .limit(1);
   if (!post) return null;
   if (post.deletedAt) assertOwnerOrAdmin(session, post.authorId);
@@ -367,7 +371,7 @@ export async function getPostIncludingTrash(postId: string) {
 }
 
 export async function getTrashedPosts() {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const isAdmin = session.user.role === "admin";
   const rows = await createDb()
     .select({ ...postSelect(session), deletedById: posts.deletedById })
@@ -376,7 +380,7 @@ export async function getTrashedPosts() {
     .where(
       isAdmin
         ? isNotNull(posts.deletedAt)
-        : and(eq(posts.authorId, session.user.id!), isNotNull(posts.deletedAt)),
+        : and(eq(posts.authorId, session.user.id!), isNotNull(posts.deletedAt), audienceAccess(posts.audience, session)),
     )
     .orderBy(desc(posts.deletedAt));
   // 학생에게는 관리자가 지운 자기 글도 보이되(되살릴 수는 없다), 지운 사람 id 대신 복원 잠금 여부만 내보낸다.
@@ -390,7 +394,7 @@ export async function getTrashedPosts() {
 }
 
 export async function getPostRevisions(postId: string) {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const post = await getPostIncludingTrash(postId);
   if (!post) return [];
   assertOwnerOrAdmin(session, post.authorId);
@@ -433,7 +437,7 @@ export async function createPost(
   formData: FormData,
 ): Promise<CreatePostState> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const authorId = session.user.id!;
   const title = String(formData.get("title") ?? "").trim();
   const rawHtml = String(formData.get("contentHtml") ?? "");
@@ -448,14 +452,18 @@ export async function createPost(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
+  if (boardType === "ANNOUNCEMENT" && session.user.role !== "admin") {
+    return { error: "공지 작성은 Stann만 가능합니다." };
+  }
+  const audience = boardType === "ANNOUNCEMENT" ? formData.get("audience") : null;
+  if (audience !== null && audience !== "ALL" && audience !== "ENROLLED") {
+    return { error: "받는 사람을 다시 골라 주세요." };
+  }
   // 멘션 표식은 서버가 다시 확인한 사람만 남긴다(위조·나 자신·부를 수 없는 사람은 글자만).
-  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(createDb(), sanitizeHtml(rawHtml), authorId, null);
+  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(createDb(), sanitizeHtml(rawHtml), authorId, null, audience ?? "ALL");
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
   if (!isPostContentWithinLimit(contentHtml)) {
     return { error: `게시물 본문은 ${POST_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
-  }
-  if (boardType === "ANNOUNCEMENT" && session.user.role !== "admin") {
-    return { error: "공지 작성은 Stann만 가능합니다." };
   }
   const operationId = resolveCreationOperationId(formData.get(CREATION_OPERATION_FIELD));
   if (!operationId) {
@@ -542,6 +550,7 @@ export async function createPost(
   }
 
   const result = await createPostAtomically(context, {
+    audience: audience === "ENROLLED" ? audience : undefined,
     actor: postActor,
     postId,
     operationId,
@@ -578,7 +587,7 @@ export async function createPost(
       boardType === "ANNOUNCEMENT"
         ? pushMessages.announcementPosted({ postId: result.postId, title })
         : pushMessages.communityPostCreated({ postId: result.postId, authorName: session.user.nickname || session.user.name || null, title }),
-      { excludeProfileId: authorId, excludeProfileIds: mentioned },
+      { excludeProfileId: authorId, excludeProfileIds: mentioned, community: { postId: result.postId } },
     );
   }
   revalidatePostPaths(result.postId);
@@ -600,8 +609,8 @@ export type UpdatePostState = {
   conflictKind?: PostMutationFailureReason;
   currentRevision?: number;
   replayed?: boolean;
-  post?: { id: string; title: string; contentHtml: string; version: number; mediaUrl?: string | null };
-  conflictPost?: { id: string; title: string; contentHtml: string; version: number; mediaUrl?: string | null };
+  post?: { id: string; title: string; contentHtml: string; version: number; audience?: CommunityAudience; mediaUrl?: string | null };
+  conflictPost?: { id: string; title: string; contentHtml: string; version: number; audience?: CommunityAudience; mediaUrl?: string | null };
 };
 
 export async function updatePostContent(
@@ -610,7 +619,7 @@ export async function updatePostContent(
   formData: FormData,
 ): Promise<UpdatePostState> {
   if (await isReadOnlyRequest()) return { error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const [existing] = await createDb()
     .select({
       id: posts.id,
@@ -620,11 +629,12 @@ export async function updatePostContent(
       version: posts.version,
       deletedAt: posts.deletedAt,
       boardType: posts.boardType,
+      audience: posts.audience,
       mediaUrl: posts.mediaUrl,
       mediaObjectId: posts.mediaObjectId,
     })
     .from(posts)
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), audienceAccess(posts.audience, session)))
     .limit(1);
   if (!existing) return { error: "게시물을 찾을 수 없습니다." };
   assertOwnerOrAdmin(session, existing.authorId);
@@ -675,6 +685,7 @@ export async function updatePostContent(
         title: existing.title,
         contentHtml: editHtml,
         version: existing.version,
+        ...(existing.boardType === "ANNOUNCEMENT" ? { audience: existing.audience } : {}),
         mediaUrl: existing.mediaUrl,
       },
     };
@@ -686,12 +697,16 @@ export async function updatePostContent(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
+  const rawAudience = formData.get("audience");
+  const audience = existing.boardType === "ANNOUNCEMENT" && session.user.role === "admin"
+    && (rawAudience === "ENROLLED" || rawAudience === "ALL") ? rawAudience : undefined;
   // 고치기 전 본문에 있던 멘션(나중에 수강을 마친 학생 등)은 글자 그대로 남기고, 새로 넣은 표식만 다시 확인한다.
   const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(
     createDb(),
     sanitizeHtml(rawHtml),
     session.user.id!,
     existing.contentHtml,
+    audience ?? existing.audience,
   );
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 게시물 내용을 입력해 주세요." };
   if (!isPostContentWithinLimit(contentHtml)) {
@@ -709,6 +724,7 @@ export async function updatePostContent(
   }
 
   const result = await updatePostAtomically(createDbContext(), {
+    audience,
     actor: actor(session),
     postId,
     operationId,
@@ -731,11 +747,15 @@ export async function updatePostContent(
     let conflictPost: UpdatePostState["conflictPost"];
     if (result.reason === "VERSION_CONFLICT") {
       [conflictPost] = await createDb()
-        .select({ id: posts.id, title: posts.title, contentHtml: posts.contentHtml, version: posts.version, mediaUrl: posts.mediaUrl })
+        .select({
+          id: posts.id, title: posts.title, contentHtml: posts.contentHtml, version: posts.version, mediaUrl: posts.mediaUrl,
+          ...(existing.boardType === "ANNOUNCEMENT" ? { audience: posts.audience } : {}),
+        })
         .from(posts)
         .where(and(
           eq(posts.id, postId),
           isNull(posts.deletedAt),
+          audienceAccess(posts.audience, session),
           session.user.role === "admin" ? undefined : eq(posts.authorId, session.user.id),
         ))
         .limit(1);
@@ -759,6 +779,7 @@ export async function updatePostContent(
       title,
       contentHtml,
       version: result.currentRevision ?? baseRevision,
+      ...(existing.boardType === "ANNOUNCEMENT" ? { audience: audience ?? existing.audience } : {}),
       mediaUrl: mediaLinkUrl ?? existing.mediaUrl,
     },
   };
@@ -794,7 +815,7 @@ async function runPostLifecycle(
   baseRevision: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const write = {
     actor: actor(session),
     postId,
@@ -859,7 +880,7 @@ export async function restorePostRevision(
   pushMode?: string,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   // room에 복원 준비를 남기기 전에 요청 값을 검사한다. 준비 뒤 예외로 끝나면 그 글의 되돌리기가 준비가 풀릴 때까지 막힌다.
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parseDocumentRevision(baseRevisionValue);
@@ -872,7 +893,7 @@ export async function restorePostRevision(
     .select({ ...postSelect(session) })
     .from(posts)
     .leftJoin(profiles, eq(posts.authorId, profiles.id))
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), audienceAccess(posts.audience, session)))
     .limit(1);
   // 쓸 수 있는 사람의 요청만 room에 복원 준비를 남긴다(권한 없는 요청이 다른 복원을 막지 못하게).
   const mayRestore = Boolean(before && !before.deletedAt && (session.user.role === "admin" || before.authorId === session.user.id));
@@ -917,9 +938,9 @@ export async function restorePostRevision(
     if (typeof restoredRevision === "number" && head) await applyCollabRestore(roomKey, operationId, restoredRevision, head);
     else if (mayRestore) await abortCollabRestore(roomKey, operationId);
     // 되돌린 본문의 멘션에 기록을 맞춘다(되돌려서 다시 불린 사람에게만 알린다).
-    const [restored] = await createDb().select({ contentHtml: posts.contentHtml }).from(posts).where(eq(posts.id, postId)).limit(1);
+    const [restored] = await createDb().select({ contentHtml: posts.contentHtml, audience: posts.audience }).from(posts).where(and(eq(posts.id, postId), audienceAccess(posts.audience, session))).limit(1);
     if (restored) {
-      const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!).catch(() => new Map<string, string>());
+      const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!, restored.audience).catch(() => new Map<string, string>());
       await recordPostMentions(postId, restored.contentHtml, targets, session, isSilentPush(session, pushMode));
     }
     revalidatePostPaths(postId);
@@ -933,6 +954,8 @@ export async function restorePostRevision(
 async function isPostWorkingCopyDirty(content: { html: string; fields: Record<string, string | number | null> }, head: PostHeadRow): Promise<boolean> {
   const withLink = "mixsetLinkUrl" in content.fields;
   const expected = postRoomFields(head, withLink);
+  // 0058 전부터 열려 있던 작업본에는 받는 사람 칸이 없다.
+  if (!("audience" in content.fields)) delete expected.audience;
   for (const [name, value] of Object.entries(expected)) if ((content.fields[name] ?? "") !== value) return true;
   const { canonicalServerHtml } = await loadServerRestore();
   return content.html !== canonicalServerHtml(head.contentHtml) &&
@@ -946,7 +969,7 @@ export async function togglePinPost(
   baseRevision: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const result = await setPostPinAtomically(createDbContext(), {
     actor: actor(session),
     postId,
@@ -970,7 +993,7 @@ export async function movePostToChannel(
   baseRevisionValue: number,
 ): Promise<PostLifecycleState> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const operationId = resolveCreationOperationId(operationIdValue);
   const baseRevision = parseDocumentRevision(baseRevisionValue);
   if (!operationId || !baseRevision || typeof categoryValue !== "string") {
@@ -981,7 +1004,7 @@ export async function movePostToChannel(
     db
       .select({ authorId: posts.authorId, title: posts.title, contentHtml: posts.contentHtml, boardType: posts.boardType, category: posts.category, deletedAt: posts.deletedAt })
       .from(posts)
-      .where(eq(posts.id, postId))
+      .where(and(eq(posts.id, postId), audienceAccess(posts.audience, session)))
       .limit(1),
     db.select({ slug: categories.slug }).from(categories).where(eq(categories.slug, categoryValue)).limit(1),
   ]);

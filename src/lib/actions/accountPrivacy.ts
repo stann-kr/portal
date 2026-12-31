@@ -11,7 +11,7 @@ import {
   deleteStudentAccountAtomically,
   processDueAccountRawIdErasures,
 } from "@/lib/account-privacy-atomic";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import {
   executeDeleteOwnAccount,
   type DeleteOwnAccountInput,
@@ -43,7 +43,7 @@ export async function deleteOwnAccount(
   const db = createDb();
   const context = createDbContext();
   return executeDeleteOwnAccount(input, {
-    requireSession: requireAuth,
+    requireSession: requirePortalAuth,
     loadProfileCredentials: async (ownerId) => {
       const [profile] = await db
         .select({ role: profiles.role, passwordHash: profiles.passwordHash })

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { createPortal } from "react-dom";
@@ -31,8 +32,8 @@ const ADMIN_LAUNCHERS = [
   { title: "초안", href: "/dashboard/drafts" },
 ];
 // 학생 메뉴와 같은 이름·주소를 쓴다. 관리자 화면 이름은 학생 목록에 없다.
-const studentLaunchers = (guideHidden: boolean) => [
-  ...visibleNavItems("student", { guideHidden }).map(({ label, href }) => ({ title: label, href })),
+const studentLaunchers = (guideHidden: boolean, member: boolean) => [
+  ...visibleNavItems("student", { guideHidden, member }).map(({ label, href }) => ({ title: label, href })),
   { title: "설문", href: "/community/surveys" },
   { title: "새 노트", href: "/dashboard/student/notes/new" },
   { title: "새 질문", href: "/dashboard/qna/new" },
@@ -251,8 +252,9 @@ export function WorkTabBar({ role = "admin", guideHidden = false, currentResourc
   );
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const choices = tabs.filter((tab) => matches(tab.title) && (picker !== "beside" || tab.id !== active));
-  const shortcuts = (role === "student" ? studentLaunchers(guideHidden) : ADMIN_LAUNCHERS).filter(({ title, href }) => {
-    const resource = workResource(href, { role, documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
+  const member = useCommunityMember();
+  const shortcuts = (role === "student" ? studentLaunchers(guideHidden, member) : ADMIN_LAUNCHERS).filter(({ title, href }) => {
+    const resource = workResource(href, { role, member, guideClosed: guideHidden, documents: documentsEnabled, memos: memosEnabled, admin: adminEnabled });
     return resource && !(picker === "beside" && resource === currentResource) && matches(title) && !tabs.some((tab) => tab.resource === resource);
   });
   const closed = picker === "new" ? recent.filter(({ title }) => matches(title)) : [];

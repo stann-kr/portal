@@ -28,7 +28,7 @@ export function studentOwnedPage(pathname: string): StudentOwnedPage | null {
 /** 주소에 이미 정해진 학생(학생 상세·하루 메모 주소, 목록의 `?student=`). */
 export function studentIdInAdminUrl(pathname: string, search: string): string | null {
   const detail = /^\/dashboard\/admin\/students\/([^/]+)(?:\/|$)/u.exec(pathname);
-  if (detail && detail[1] !== "new" && detail[1] !== "archived") return segment(detail[1]!);
+  if (detail && detail[1] !== "new" && detail[1] !== "archived" && detail[1] !== "members") return segment(detail[1]!);
   const memo = /^\/dashboard\/admin\/memos\/day\/[^/]+\/([^/]+)$/u.exec(pathname);
   if (memo) return segment(memo[1]!);
   return new URLSearchParams(search).get("student") || null;
@@ -68,7 +68,7 @@ export function studentViewDestination({ pathname, search, studentId, sameStuden
       if (owned.kind === "assignment") return sameStudent ? `/dashboard/student/assignments/${encoded}` : ASSIGNMENTS;
       return sameStudent ? `${QNA}/${encoded}` : QNA;
     }
-    if (/^\/dashboard\/admin\/students\/(?!new(?:\/|$)|archived(?:\/|$))[^/]+/u.test(pathname)) return fromStudentDetail(pathname, params);
+    if (/^\/dashboard\/admin\/students\/(?!new(?:\/|$)|archived(?:\/|$)|members(?:\/|$))[^/]+/u.test(pathname)) return fromStudentDetail(pathname, params);
     if (pathname === "/dashboard/admin") return params.get("section") === "schedule" ? CALENDAR : HOME;
     if (pathname.startsWith("/dashboard/admin/notes") || pathname.startsWith("/dashboard/notes")) return NOTES;
     if (pathname.startsWith("/dashboard/admin/assignments")) return ASSIGNMENTS;

@@ -8,7 +8,7 @@ import { isLegacyArchiveDraft } from "@/lib/legacy-draft-content";
 import type { LocalDocumentDraftSummary } from "@/lib/local-document-drafts";
 
 /** 저장소를 읽지 못하면 null(보관함에서 오류를 확인할 수 있게 링크를 보인다). */
-export function hasLocalLegacyDrafts(actorId: string, drafts: readonly LocalDocumentDraftSummary[]): boolean | null {
+export function hasLocalLegacyDrafts(actorId: string, drafts: readonly LocalDocumentDraftSummary[], member = false): boolean | null {
   if (drafts.some((draft) => isLegacyArchiveDraft(draft))) return true;
   try {
     for (let index = 0; index < window.localStorage.length; index += 1) {
@@ -16,7 +16,7 @@ export function hasLocalLegacyDrafts(actorId: string, drafts: readonly LocalDocu
       if (!storageKey?.startsWith(COLLAB_RECOVERED_PREFIX)) continue;
       try {
         const copy = JSON.parse(window.localStorage.getItem(storageKey) ?? "null") as { key?: unknown; userId?: unknown } | null;
-        if (copy && typeof copy.key === "string" && copy.userId === actorId) return true;
+        if (copy && typeof copy.key === "string" && copy.userId === actorId && (!member || /^(?:draft:)?post:/u.test(copy.key))) return true;
       } catch {
         // 깨진 복구본은 보관함에도 보이지 않는다.
       }

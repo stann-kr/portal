@@ -1,6 +1,6 @@
 /**
  * 수강 종료한 학생의 보기 전용 기록(캔버스 UxReview1120Policies ⑩, 2026-11-20 사용자 결정).
- * 관리자만, 그리고 수강 종료(ARCHIVED)한 학생만 읽는다. 수강 중인 학생은 원래 학생 상세에서 본다.
+ * 관리자는 종료·멤버 계정을, 멤버는 본인 것만 읽는다. 수강 중인 학생은 원래 학생 상세에서 본다.
  * 쓰기 action은 두지 않는다(복원은 기존 restoreStudent). 서버 컴포넌트에서만 부르는 일반 모듈이라
  * client에서 부를 수 있는 server action으로 열지 않는다.
  */
@@ -23,12 +23,12 @@ import {
   type DiggingPlaylistProvider,
   type QnaStatus,
 } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { parseStoredMixAnalysis, type MixAnalysis } from "@/lib/mix-analysis";
 import { publicAuthorName } from "@/lib/public-author-name";
 import { withQnaAttachmentKinds } from "@/lib/qna-attachment-kinds";
 import { withQnaReplyEdits } from "@/lib/qna-reply-edit";
-import { ARCHIVED_ACCOUNT_STATUS } from "@/lib/student-status";
+import { ARCHIVED_ACCOUNT_STATUS, COMMUNITY_ACCOUNT_STATUS } from "@/lib/student-status";
 import { describeAssignmentSubmission } from "@/lib/unified-item-normalization";
 import type { MediaAttachmentKind } from "@/lib/media-lifecycle";
 
@@ -95,13 +95,13 @@ export type ArchivedStudentRecords = {
 type Db = ReturnType<typeof createDb>;
 
 /** 관리자 확인 뒤 수강 종료한 학생 profile만 돌려준다. 수강 중·관리자·없는 id는 null. */
-async function findArchivedStudent(db: Db, studentId: string): Promise<ArchivedStudentSummary | null> {
+async function findArchivedStudent(db: Db, studentId: string, members = false): Promise<ArchivedStudentSummary | null> {
   await requireAdmin();
   if (typeof studentId !== "string" || !studentId) return null;
   const [row] = await db
     .select({ id: profiles.id, displayName: profiles.displayName, email: profiles.email, archivedAt: profiles.archivedAt })
     .from(profiles)
-    .where(and(eq(profiles.id, studentId), eq(profiles.role, "student"), eq(profiles.accountStatus, ARCHIVED_ACCOUNT_STATUS)))
+    .where(and(eq(profiles.id, studentId), eq(profiles.role, "student"), eq(profiles.accountStatus, members ? COMMUNITY_ACCOUNT_STATUS : ARCHIVED_ACCOUNT_STATUS)))
     .limit(1);
   if (!row) return null;
   return { id: row.id, name: row.displayName?.trim() || row.email, email: row.email, archivedAt: row.archivedAt };
@@ -155,7 +155,7 @@ async function readAssignments(db: Db, studentId: string): Promise<ArchivedAssig
         taskTitle: assignmentTasks.title,
       })
       .from(assignments)
-      .leftJoin(assignmentTasks, eq(assignmentTasks.id, assignments.taskId))
+      .leftJoin(assignmentTasks, and(eq(assignmentTasks.id, assignments.taskId), eq(assignmentTasks.studentId, assignments.studentId)))
       .where(eq(assignments.studentId, studentId))
       .orderBy(desc(assignments.submittedAt)),
     // 피드백은 이 학생 제출에 달린 것만(제출 id 목록을 bind하지 않고 join으로 거른다).
@@ -294,10 +294,21 @@ async function readDigging(db: Db, studentId: string): Promise<ArchivedDiggingRe
 export async function loadArchivedStudentRecords(
   studentId: string,
   tab: ArchivedRecordTab,
+  members = false,
 ): Promise<ArchivedStudentRecords | null> {
   const db = createDb();
-  const student = await findArchivedStudent(db, studentId);
-  if (!student) return null;
+  const student = await findArchivedStudent(db, studentId, members);
+  return student ? readRecords(db, student, tab) : null;
+}
+
+/** 본인용 진입점에는 대상 id를 받지 않는다. 개인 노트는 학생 공간 소유 기준이며 강사 메모는 조회하지 않는다. */
+export async function loadMyMemberRecords(tab: ArchivedRecordTab): Promise<ArchivedStudentRecords | null> {
+  const { user, membership } = await requirePortalAuth();
+  if (!membership) return null;
+  return readRecords(createDb(), { id: user.id, name: user.name ?? "", email: "", archivedAt: null }, tab);
+}
+
+async function readRecords(db: Db, student: ArchivedStudentSummary, tab: ArchivedRecordTab): Promise<ArchivedStudentRecords> {
   const counts = await readCounts(db, student.id);
   if (tab === "assignments") return { student, counts, tab, rows: await readAssignments(db, student.id) };
   if (tab === "qna") return { student, counts, tab, rows: await readQna(db, student.id) };
@@ -306,6 +317,6 @@ export async function loadArchivedStudentRecords(
 }
 
 /** 수강 종료한 학생인지(관리자만). 학생 상세가 보기 전용 상세로 보낼지 정할 때 쓴다. */
-export async function isArchivedStudent(studentId: string): Promise<boolean> {
-  return (await findArchivedStudent(createDb(), studentId)) !== null;
+export async function isArchivedStudent(studentId: string, members = false): Promise<boolean> {
+  return (await findArchivedStudent(createDb(), studentId, members)) !== null;
 }

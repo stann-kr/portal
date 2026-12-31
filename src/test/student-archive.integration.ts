@@ -555,3 +555,219 @@ test("학생 내 제출 목록은 본문 대신 글이 있는지만 읽고 본�
   ]);
   assert.equal("textHtml" in (rows[0] ?? {}), false, "본문은 목록으로 보내지 않는다");
 });
+
+const memberId = "student-a";
+async function signInMember(context: TestContext) {
+  const db = await setupDatabase(context);
+  assert.ok((await studentActions.changeMemberStatus(memberId, "finish")).ok);
+  activeSession = createSession(memberId, "student");
+  return db;
+}
+
+test("커뮤니티 멤버는 기존 로그인 그대로 portal 인증만 통과하고 복귀 시 바로 학생 권한을 얻는다", async (context) => {
+  const db = await signInMember(context);
+  const guard = await import("@/lib/auth-guard");
+  assert.equal(await guard.getActiveAuthSession(), null);
+  await assert.rejects(guard.requireAuth(), /Unauthorized/);
+  assert.equal((await guard.getPortalSession())?.membership, "community");
+  assert.equal((await guard.requirePortalAuth()).user.id, memberId);
+  assert.equal((await activeProfile.findActiveSessionProfileById(memberId, db))?.membership, "community");
+  assert.equal((await activeProfile.findActiveProfileByEmail("a@example.com", db))?.membership, "community");
+  assert.equal(await guard.findStudentTarget(memberId), null);
+  const practice = await import("@/lib/actions/guidePractice");
+  const batch = { results: [], missions: [{ toolId: "cdj", missionId: "bar", at: Date.now() }] };
+  await assert.rejects(practice.getGuidePractice(memberId), /Unauthorized/);
+  assert.equal(await practice.saveGuidePractice(memberId, batch), false);
+  await db.insert(guideAccess).values({ studentId: memberId, mode: "ALL" });
+  assert.equal(await practice.saveGuidePractice(memberId, batch), true);
+  assert.equal((await practice.getGuidePractice(memberId)).missions[0]?.missionId, "bar");
+  await assert.rejects(practice.getGuidePractice("student-b"), /Unauthorized/);
+  assert.equal(await practice.saveGuidePractice("student-b", batch), false);
+  await db.update(profiles).set({ accountStatus: "ACTIVE" }).where(eq(profiles.id, memberId));
+  assert.equal((await guard.requireAuth()).membership, undefined);
+});
+
+test("커뮤니티 멤버는 본인 노트·과제·질문·디깅·캘린더 변경과 다른 사람 기록 조회를 못 한다", async (context) => {
+  await signInMember(context);
+  const notes = await import("@/lib/actions/privateNotes");
+  const digging = await import("@/lib/actions/digging");
+  const drafts = await import("@/lib/actions/assignmentDrafts");
+  const calendar = await import("@/lib/actions/externalCalendars");
+  const feed = await import("@/lib/actions/calendarFeed");
+  const form = new FormData();
+  form.set("title", "테스트");
+  form.set("contentHtml", "<p>기록</p>");
+  const calls = {
+    newNote: () => notes.createPrivateNote(memberId, {}, form),
+    updateNote: () => notes.updatePrivateNote("note-a", {}, form),
+    otherNotes: () => notes.getPrivateNotes("student-b"),
+    otherArchive: () => archivedRecords.loadArchivedStudentRecords("student-b", "notes", true),
+    submit: () => assignmentActions.submitAssignment({}, form),
+    draft: () => drafts.saveMyAssignmentDraft("free", "{}", null),
+    question: () => qnaActions.createQnaThread({}, form),
+    reply: () => qnaActions.createQnaReply("qna-a", {}, form),
+    track: () => digging.createDiggingTrack({ values: {} }),
+    disconnect: () => calendar.disconnectExternalCalendar(),
+    subscribe: () => feed.issueStudentCalendarFeedUrl(memberId),
+  };
+  for (const [name, call] of Object.entries(calls)) await assert.rejects(call(), /Unauthorized/, name);
+  const { requestMediaUpload } = await import("@/lib/actions/upload");
+  const image = { fileName: "cover.png", mimeType: "image/png", fileSize: 10, draftOperationId: crypto.randomUUID() };
+  assert.equal((await requestMediaUpload({ ...image, purpose: "QNA_ATTACHMENT" })).success, false);
+  assert.equal((await requestMediaUpload({ ...image, purpose: "DOCUMENT_IMAGE" })).success, true);
+  const { discardDocumentServerDraft } = await import("@/lib/actions/documentDrafts");
+  const { createDocumentDraftKey } = await import("@/lib/form-draft/keys");
+  const discard = (sourceKey: string) => discardDocumentServerDraft({
+    sourceKey, operationId: crypto.randomUUID(), expectedDraftVersion: 0,
+  });
+  assert.equal((await discard(createDocumentDraftKey("note", memberId))).ok, false);
+  assert.equal((await discard(createDocumentDraftKey("community-post", "student-b"))).ok, false);
+  assert.equal((await discard(createDocumentDraftKey("community-post", memberId))).ok, true);
+});
+
+test("커뮤니티 멤버의 지난 기록은 본인 개인 노트·제출·질문·디깅만, 강사 메모·그룹·휴지통은 첨부까지 제외", async (context) => {
+  const db = await signInMember(context);
+  const { instructorMemos, mediaObjects, mediaDeletionOutbox } = await import("@/db/schema");
+  const { loadReadableMedia } = await import("@/lib/media-read-access");
+  const now = new Date();
+  await db.insert(instructorMemos).values({ id: "memo", studentId: memberId, noteId: "note-a", contentHtml: "비공개 강사 메모" });
+  await db.insert(privateNotes).values([
+    { id: "group", groupId: "group-1", studentId: memberId, authorId: memberId, title: "그룹", contentHtml: "그룹" },
+    { id: "trash", studentId: memberId, authorId: memberId, title: "휴지통", contentHtml: "휴지통", deletedAt: now },
+    { id: "other", studentId: "student-b", authorId: "admin-1", title: "다른 학생", contentHtml: "미공유" },
+  ]);
+  const notes = await archivedRecords.loadMyMemberRecords("notes");
+  assert.ok(notes?.tab === "notes");
+  assert.deepEqual(notes.rows.map((row) => row.id), ["note-a"]);
+  assert.equal(notes.counts.notes, 1);
+  assert.doesNotMatch(JSON.stringify(notes), /강사 메모|그룹|휴지통|미공유/);
+  const assignments = await archivedRecords.loadMyMemberRecords("assignments");
+  assert.ok(assignments?.tab === "assignments");
+  assert.deepEqual(assignments.rows.map((row) => row.id), ["submission-a"]);
+  const qna = await archivedRecords.loadMyMemberRecords("qna");
+  assert.ok(qna?.tab === "qna");
+  assert.deepEqual(qna.rows.map((row) => row.id), ["qna-a"]);
+  const digging = await archivedRecords.loadMyMemberRecords("digging");
+  assert.ok(digging?.tab === "digging");
+  assert.deepEqual(digging.rows.playlists.map((row) => row.id), ["playlist-a"]);
+  for (const resourceId of ["note-a", "group", "trash", "other"]) {
+    const id = crypto.randomUUID();
+    await db.insert(mediaObjects).values({
+      id, ownerId: "admin-1", purpose: "DOCUMENT_IMAGE", state: "PENDING_UPLOAD",
+      uploadExpiresAt: new Date(now.getTime() + 60_000), createdAt: now, updatedAt: now, draftOperationId: crypto.randomUUID(),
+      objectKey: `media/document-image/${crypto.randomUUID()}`, uploadObjectKey: `media-upload/document-image/${id}`,
+      expectedSizeBytes: 120, expectedContentType: "image/png",
+    });
+    await db.update(mediaObjects).set({ state: "SEALING", sealLeaseId: crypto.randomUUID(), sealLeaseExpiresAt: new Date(now.getTime() + 60_000) }).where(eq(mediaObjects.id, id));
+    const later = new Date(now.getTime() + 86_400_000);
+    await db.insert(mediaDeletionOutbox).values({
+      id: crypto.randomUUID(), mediaObjectId: id, objectKey: `media-upload/document-image/${id}`,
+      reason: "UPLOAD_STAGING_EXPIRED", notBefore: later, nextAttemptAt: later, createdAt: now, updatedAt: now,
+    });
+    await db.update(mediaObjects).set({ state: "READY", readyAt: now, sealLeaseId: null, sealLeaseExpiresAt: null, actualSizeBytes: 120, etag: "etag" }).where(eq(mediaObjects.id, id));
+    await db.update(mediaObjects).set({ state: "ATTACHED", resourceType: "PRIVATE_NOTE", resourceId, attachedAt: now }).where(eq(mediaObjects.id, id));
+    const result = await loadReadableMedia(db, { id: memberId, role: "student", membership: "community" }, id);
+    assert.equal(Boolean(result), resourceId === "note-a", resourceId);
+  }
+});
+
+test("커뮤니티 멤버 전환 네 가지는 조건부이며 종료 시각·고른 페이지를 지키고 선택한 예정 레슨만 지운다", async (context) => {
+  const db = await setupDatabase(context);
+  const { assignmentTasks, guideAccessPages, guidePages } = await import("@/db/schema");
+  const { changeMemberStatus, getMemberTransitionCounts } = studentActions;
+  const profile = async () => (await db.select().from(profiles).where(eq(profiles.id, memberId)))[0]!;
+  const future = new Date(Date.now() + 86_400_000);
+  await db.insert(lessons).values({ id: "next", studentId: memberId, scheduledAt: future });
+  await db.insert(assignmentTasks).values([
+    { id: "open", studentId: memberId, title: "열림", submissionFormat: "TEXT" },
+    { id: "closed", studentId: memberId, title: "완료", submissionFormat: "TEXT", closedAt: new Date() },
+  ]);
+  await db.insert(guidePages).values({ id: "page", title: "장비", sortOrder: 0, contentHtml: "CDJ" });
+  await db.insert(guideAccessPages).values({ studentId: memberId, guidePageId: "page" });
+  await db.insert(guideAccess).values({ studentId: memberId, mode: "SELECTED" });
+  assert.equal((await getMemberTransitionCounts(memberId)).open, 1);
+  assert.equal((await changeMemberStatus("admin-1", "finish")).ok, false);
+  const path = await (await import("@/lib/actions/calendarFeed")).issueStudentCalendarFeedUrl(memberId);
+  const feed = await import("@/app/api/calendar/feed/route");
+  const legacyFeed = await import("@/app/api/calendar/[studentId]/route");
+  const { NextRequest } = await import("next/server");
+  const subscribe = async () => [
+    (await feed.GET(new Request(new URL(path, "https://portal.test")))).status,
+    (await legacyFeed.GET(new NextRequest(new URL(path.replace("/feed", "/" + memberId), "https://portal.test")),
+      { params: Promise.resolve({ studentId: memberId }) })).status,
+  ];
+  assert.deepEqual(await subscribe(), [200, 200]);
+  assert.ok((await changeMemberStatus(memberId, "finish")).ok);
+  assert.ok((await profile()).archivedAt);
+  assert.deepEqual(await subscribe(), [404, 404]);
+  assert.equal((await changeMemberStatus(memberId, "finish", true)).ok, false);
+  assert.equal((await db.select().from(lessons).where(eq(lessons.id, "next"))).length, 1);
+  assert.equal((await db.select().from(guideAccess)).length, 0);
+  const endedAt = new Date("2026-03-01T00:00:00Z");
+  await db.update(profiles).set({ archivedAt: endedAt }).where(eq(profiles.id, memberId));
+  const guide = await import("@/lib/actions/guideAccess");
+  assert.ok((await guide.saveStudentGuideAccess(memberId, { setting: "SELECTED", open: [], close: [] })).ok);
+  assert.ok((await changeMemberStatus(memberId, "archive", true)).ok);
+  assert.equal((await profile()).accountStatus, "ARCHIVED");
+  assert.deepEqual((await profile()).archivedAt, endedAt);
+  assert.deepEqual(prunedStudents, [memberId]);
+  assert.equal((await db.select().from(lessons).where(eq(lessons.id, "next"))).length, 0);
+  assert.ok((await changeMemberStatus(memberId, "join")).ok);
+  assert.deepEqual((await profile()).archivedAt, endedAt);
+  assert.equal((await db.select().from(guideAccess)).length, 0);
+  assert.deepEqual((await guide.getStudentGuideAccess(memberId)).pageIds, ["page"]);
+  assert.ok((await changeMemberStatus(memberId, "resume")).ok);
+  assert.equal((await profile()).archivedAt, null);
+  assert.equal((await profile()).accountStatus, "ACTIVE");
+  assert.equal((await changeMemberStatus(memberId, "resume")).ok, false);
+
+  // 멤버도 본인이 삭제할 수 있고, 원래 계정 식별자는 30일 정리 대상이다.
+  const privacy = await import("@/lib/account-privacy-atomic");
+  // D1 trigger도 실제 현재 시각으로 30일을 확인하므로 삭제 요청을 31일 전으로 둔다.
+  const now = new Date(Date.now() - 31 * 86400_000);
+  const tokenDigest = "e".repeat(64);
+  assert.ok((await changeMemberStatus("student-c", "finish")).ok);
+  assert.ok((await privacy.registerAccountCleanupTokenAtomically(ctx(), { ownerId: "student-c", tokenDigest, now })).ok);
+  const removed = await privacy.deleteStudentAccountAtomically(ctx(), {
+    actorId: "student-c", operationId: crypto.randomUUID(), initiatingCleanupTokenDigest: tokenDigest, now,
+  });
+  assert.ok(removed.ok);
+  assert.equal(await activeProfile.findPortalProfileById("student-c", db), null);
+  const sweep = (days: number) => privacy.processDueAccountRawIdErasures(ctx(), { now: new Date(+now + days * 86400_000), limit: 5 });
+  assert.equal((await sweep(29)).processed, 0);
+  assert.equal((await sweep(31)).processed, 1);
+});
+
+test("커뮤니티 멤버는 학생 선택·업무함·캘린더와 출처 없는 알림에서 빠진다", async (context) => {
+  const db = await setupDatabase(context);
+  assert.ok((await studentActions.changeMemberStatus(memberId, "finish")).ok);
+  assert.deepEqual((await studentActions.getStudentOptions()).map((row) => row.id).sort(), ["student-b", "student-c"]);
+  assert.deepEqual((await studentActions.getArchivedStudents(true)).map((row) => row.id), [memberId]);
+  assert.equal(await studentActions.getArchivedStudentCount(), 0);
+  assert.equal(await roster.queryAdminWorkCount(db), 1);
+  assert.deepEqual((await assignmentActions.getPendingFeedbackAssignments()).map((row) => row.id), ["submission-c"]);
+  assert.deepEqual((await groupActions.getLessonGroups())[0]?.memberIds, ["student-b"]);
+  assert.deepEqual(await mappingSync.listAllActiveMappingIds(ctx()), []);
+  // 글·설문 출처가 확인된 전송은 push-notices.integration.ts에서 따로 검증한다.
+  assert.deepEqual(await pushStore.listPushTargets(db, { kind: "profiles", profileIds: [memberId] }, undefined, "mention"), []);
+});
+
+test("커뮤니티 멤버의 공동 편집은 자기 게시물과 게시물 작성본으로 한정한다", async (context) => {
+  const db = await signInMember(context);
+  const { posts } = await import("@/db/schema");
+  const { POST } = await import("@/app/api/collab/token/route");
+  await db.insert(posts).values([memberId, "student-b"].map((authorId) => ({
+    id: authorId, authorId, category: "free", title: "새 글", contentHtml: "내용", boardType: "GENERAL" as const,
+  })));
+  const token = (input: object) => POST(new Request("https://portal.test/api/collab/token", { method: "POST", body: JSON.stringify(input) }));
+  for (const key of ["post:student-a", "draft:post:student-a:new"]) {
+    const response = await token({ key });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json() as { mode: string }).mode, "write");
+  }
+  for (const key of ["post:student-b", "draft:post:student-b:new", "note:note-a", "draft:qna-thread:student-a:new",
+    "draft:qna-reply:student-a:qna-a", "notify:qna:qna-a", "notify:student-notes:student-a"]) {
+    assert.equal((await token({ key })).status, 403, key);
+  }
+  assert.equal((await token({ createNote: { studentId: memberId, operationId: crypto.randomUUID() } })).status, 403);
+});

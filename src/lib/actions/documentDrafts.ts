@@ -1,7 +1,7 @@
 "use server";
 
 import { createDbContext } from "@/db/client";
-import { requireAuth } from "@/lib/auth-guard";
+import { requirePortalAuth } from "@/lib/auth-guard";
 import { parseCreationOperationId } from "@/lib/creation-operation";
 import {
   createDocumentServerDraftRequestHash,
@@ -27,7 +27,7 @@ function hasValidSourceKeyLength(sourceKey: string): boolean {
 export async function discardDocumentServerDraft(
   input: DiscardDocumentServerDraftInput,
 ): Promise<DocumentServerDraftMutationResult> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const identity = typeof input?.sourceKey === "string" &&
     hasValidSourceKeyLength(input.sourceKey)
     ? validateDocumentServerDraftSource(input.sourceKey, session.user.id, session.user.role)
@@ -39,7 +39,8 @@ export async function discardDocumentServerDraft(
   const targetPayloadHashes = parseDocumentServerDraftTargetHashes(input?.targetPayloadHashes);
   const supersededOperationIds = parseDocumentServerDraftSupersededOperationIds(input?.supersededOperationIds);
   if (
-    !identity || !operationId || expectedDraftVersion === null || targetPayloadHashes === null ||
+    session.studentView || !identity || (session.membership && identity.kind !== "community-post") ||
+    !operationId || expectedDraftVersion === null || targetPayloadHashes === null ||
     supersededOperationIds === null ||
     // 자기 operation ID를 fence 대상으로 지목하면 receipt가 충돌하므로 거부한다.
     supersededOperationIds?.includes(operationId)
@@ -50,7 +51,7 @@ export async function discardDocumentServerDraft(
   const context = createDbContext();
   const now = new Date();
   try {
-    await pruneExpiredDocumentServerDraftState(context, now, session.user.id);
+    if (!session.membership) await pruneExpiredDocumentServerDraftState(context, now, session.user.id);
     return await discardDocumentServerDraftAtomically(context, {
       ownerId: session.user.id,
       sourceKey: input.sourceKey,

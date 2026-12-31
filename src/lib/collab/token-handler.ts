@@ -19,6 +19,7 @@ export type CollabTokenHandlerDeps = {
   loaders: CollabDocumentLoaders;
   /** 학생 시선(보기 전용) 요청인지. room에 붙이지도 고치지도 않고 읽기만 알린다. */
   isReadOnly?(): Promise<boolean>;
+  trackStudentEditing?(studentId: string, key: string): Promise<void>;
   getSecret(): string | undefined;
   isCollabAvailable(): boolean;
   isNotePaneEnabled?(): boolean;
@@ -93,6 +94,7 @@ export function createCollabTokenHandler(deps: CollabTokenHandlerDeps) {
     if (renew !== true && !room && lifecycle > 0 && deps.repairRoom) {
       await deps.repairRoom(result.key, lifecycle).catch(() => undefined);
     }
+    if (!actor.isAdmin && mode === "write") await deps.trackStudentEditing?.(actor.id, result.key);
     const token = await signCollabToken(
       { key: result.key, userId: actor.id, mode, lifecycle: result.lifecycle },
       secret,

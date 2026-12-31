@@ -4,17 +4,19 @@
  */
 "use server";
 
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
+import { audienceAccess } from "@/lib/community-audience";
 import { and, asc, eq, isNull, ne, notLike, or, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { postReads, postReminders, posts, profiles } from "@/db/schema";
 import { notifyPush } from "@/lib/push/notify";
 import { pushMessages } from "@/lib/push/messages";
 import { findPushOffStudentIds, PUSH_REMINDER_COOLDOWN_SECONDS } from "@/lib/push-notice-audience";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
 import { unreadPostsSql } from "@/lib/community-unread";
-import { publicAuthorName } from "@/lib/public-author-name";
+import { communityAuthorName } from "@/lib/public-author-name";
 
 /**
  * 학생이 게시물 상세를 열었을 때 부른다. 처음 한 번만 남고 다시 열어도 시각은 바뀌지 않는다.
@@ -23,7 +25,7 @@ import { publicAuthorName } from "@/lib/public-author-name";
 export async function recordPostRead(postId: string): Promise<void> {
   // 학생 시선(보기 전용)은 기록을 남기지 않는다.
   if (await isReadOnlyRequest()) return;
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   if (session.user.role !== "student") return;
   const studentId = session.user.id;
   if (typeof postId !== "string" || !postId || !studentId) return;
@@ -31,7 +33,7 @@ export async function recordPostRead(postId: string): Promise<void> {
   await createDb().run(sql`
     INSERT OR IGNORE INTO post_reads (post_id, student_id, first_read_at)
     SELECT id, ${studentId}, ${now} FROM posts
-    WHERE id = ${postId} AND deleted_at IS NULL AND author_id <> ${studentId}
+    WHERE id = ${postId} AND deleted_at IS NULL AND author_id <> ${studentId} AND ${audienceAccess(posts.audience, session)}
   `);
 }
 
@@ -41,7 +43,7 @@ export async function recordPostRead(postId: string): Promise<void> {
  */
 export async function recordCommunityPostView(postId: string, readAt: number, boundaryIds: string[]) {
   if (await isReadOnlyRequest()) return;
-  const { user } = await requireAuth();
+  const { user, membership } = await requirePortalAuth();
   if (!user.id || typeof postId !== "string" || !postId || !Number.isSafeInteger(readAt) ||
     readAt <= 0 || readAt > Math.floor(Date.now() / 1000) || !Array.isArray(boundaryIds)) return;
   // 경계 초의 댓글을 실제로 화면에 보낸 드문 경우만 그 초가 끝나기를 기다려 한 번에 기록한다.
@@ -54,7 +56,7 @@ export async function recordCommunityPostView(postId: string, readAt: number, bo
         SELECT 1 FROM comments AS c WHERE c.post_id = p.id AND c.created_at = ${readAt}
           AND c.author_id <> ${user.id} AND c.id NOT IN (SELECT value FROM json_each(${JSON.stringify(boundaryIds)}))
       ) THEN 1 ELSE 0 END
-    FROM posts AS p WHERE p.id = ${postId} AND p.deleted_at IS NULL
+    FROM posts AS p WHERE p.id = ${postId} AND p.deleted_at IS NULL AND ${audienceAccess(sql`p.audience`, { membership })}
     ON CONFLICT(post_id, profile_id) DO UPDATE SET
       last_viewed_at = max(community_post_views.last_viewed_at, excluded.last_viewed_at)
     RETURNING last_viewed_at
@@ -65,7 +67,7 @@ export async function recordCommunityPostView(postId: string, readAt: number, bo
 /** 받은 믹스셋·채널 표시만 지운다. 실제 열람 기록(post_reads)은 건드리지 않는다. */
 export async function clearCommunityUnread(readAt: number, targets: { postId: string; boundaryIds: string }[]) {
   if (await isReadOnlyRequest()) return false;
-  const { user, studentView } = await requireAuth();
+  const { user, studentView } = await requirePortalAuth();
   if (studentView || !user.id || !Number.isSafeInteger(readAt) || readAt <= 0 || readAt > Math.floor(Date.now() / 1000)
     || !Array.isArray(targets) || !targets.length
     || targets.some((row) => typeof row?.postId !== "string" || typeof row.boundaryIds !== "string")) return false;
@@ -111,7 +113,7 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
   await requireAdmin();
   const db = createDb();
   const [post] = await db
-    .select({ authorId: posts.authorId, boardType: posts.boardType, lastRemindedAt: postReminders.lastRemindedAt })
+    .select({ authorId: posts.authorId, audience: posts.audience, boardType: posts.boardType, lastRemindedAt: postReminders.lastRemindedAt })
     .from(posts)
     .leftJoin(postReminders, eq(postReminders.postId, posts.id))
     .where(eq(posts.id, postId))
@@ -120,18 +122,18 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
 
   const activeStudent = and(
     eq(profiles.role, "student"),
-    eq(profiles.accountStatus, "ACTIVE"),
+    audienceAccess(post.audience, profiles.accountStatus),
     ne(profiles.id, post.authorId),
   );
   const [readRows, students] = await Promise.all([
     db
-      .select({ id: profiles.id, name: publicAuthorName, firstReadAt: postReads.firstReadAt })
+      .select({ id: profiles.id, name: communityAuthorName(true), firstReadAt: postReads.firstReadAt })
       .from(postReads)
       .innerJoin(profiles, eq(profiles.id, postReads.studentId))
       .where(and(eq(postReads.postId, postId), activeStudent))
       .orderBy(asc(postReads.firstReadAt), asc(profiles.id)),
     db
-      .select({ id: profiles.id, name: publicAuthorName })
+      .select({ id: profiles.id, name: communityAuthorName(true) })
       .from(profiles)
       .where(and(
         activeStudent,
@@ -160,11 +162,12 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
 export async function remindPostUnread(
   postId: string,
 ): Promise<{ success: true; sentTo: number; remindedAt: Date } | { success: false; error: string }> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAdmin();
   if (typeof postId !== "string" || !postId) return { success: false, error: "게시물을 찾지 못했습니다." };
   const summary = await getPostReadSummary(postId);
   if (!summary || !summary.canRemind) return { success: false, error: "공지 게시물만 다시 알릴 수 있습니다." };
-  if (summary.unread.length === 0) return { success: false, error: "안 읽은 학생이 없습니다." };
+  if (summary.unread.length === 0) return { success: false, error: "안 읽은 사람이 없습니다." };
   const db = createDb();
   const [target] = await db.select({ title: posts.title, deletedAt: posts.deletedAt }).from(posts).where(eq(posts.id, postId)).limit(1);
   if (!target || target.deletedAt) return { success: false, error: "휴지통에 있는 공지는 다시 알릴 수 없습니다." };
@@ -181,7 +184,7 @@ export async function remindPostUnread(
   await notifyPush(
     { kind: "profiles", profileIds: summary.unread.map((student) => student.id) },
     pushMessages.announcementReminder({ postId, title: target.title }),
-    { excludeProfileId: session.user.id },
+    { excludeProfileId: session.user.id, community: { postId } },
   );
   return { success: true, sentTo: summary.unread.length, remindedAt: new Date(now * 1000) };
 }

@@ -1,3 +1,4 @@
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import type { ReactNode } from "react";
 import { History, PencilLine, Trash2, Users } from "lucide-react";
 import { NoteDocumentTitle } from "@/components/notes/NoteDocumentChrome";
@@ -15,6 +16,7 @@ type ArticleData = {
 };
 
 export function GuideArticle({ isAdmin, data, children }: { isAdmin: boolean; data?: ArticleData; children?: ReactNode }) {
+  const member = useCommunityMember();
   return (
     <article className="flex min-w-0 flex-col gap-6">
       <header className="flex max-w-[760px] flex-col gap-3">
@@ -51,7 +53,7 @@ export function GuideArticle({ isAdmin, data, children }: { isAdmin: boolean; da
               <span><SkeletonText className="w-4/5" /></span>
             </div>
           </div>
-          <GuideQuestions showStudentNames={isAdmin} canAsk={!isAdmin} />
+          {member ? null : <GuideQuestions showStudentNames={isAdmin} canAsk={!isAdmin} />}
         </div>
       )}
     </article>

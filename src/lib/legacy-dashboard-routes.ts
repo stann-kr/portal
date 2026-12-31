@@ -19,7 +19,7 @@ export function getLegacyCalendarRedirect(role: "admin" | "student"): string {
 type LegacyRole = "admin" | "student";
 
 /** 학생 상세 주소의 id 자리에 오지만 학생이 아닌 경로 조각. */
-const NOT_STUDENT_IDS = new Set(["new", "archived"]);
+const NOT_STUDENT_IDS = new Set(["new", "archived", "members"]);
 
 /** `keys`에 든 값만 옮긴다(여러 번 온 값은 모두). */
 function copyParams(from: URLSearchParams, to: URLSearchParams, keys: readonly string[]): void {

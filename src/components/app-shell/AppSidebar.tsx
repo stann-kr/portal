@@ -1,5 +1,6 @@
 "use client";
 
+import { useCommunityMember } from "@/components/app-shell/CommunityMember";
 import { CommunityBoards, currentBoardKey, type SidebarChannel } from "./CommunityBoards";
 import { useCommunityUnreadCount } from "@/components/community/CommunityUnread";
 import { useTabLocation } from "./tabs/tab-location";
@@ -187,6 +188,7 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const location = useLayoutLocation(role);
+  const member = useCommunityMember();
   const activeId = resolveActiveNavItem(role, location);
   const workBadge = role === "admin" ? formatWorkBadge(workCount) : null;
   const unreadCount = useCommunityUnreadCount();
@@ -221,7 +223,7 @@ function SidebarNav({
         isRail && "w-full items-center gap-1",
       )}
     >
-      {visibleNavItems(role, { guideHidden: !pending && guideHidden }).map(({ id: itemId, label, href, Icon }) => {
+      {visibleNavItems(role, { member, guideHidden: (member || !pending) && guideHidden }).map(({ id: itemId, label, href, Icon }) => {
         const community = itemId === "community" && !isRail;
         const active = itemId === activeId;
         const current = active && !(community && currentBoard);
@@ -375,6 +377,7 @@ export function AccountLayout({ variant, role, initial, displayName, collapsed =
   collapsed?: boolean;
   children?: ReactNode;
 }) {
+  const member = useCommunityMember();
   if (variant === "desktop" && collapsed) {
     return (
       <div className="mt-auto flex shrink-0 items-center justify-center pt-1">
@@ -410,7 +413,7 @@ export function AccountLayout({ variant, role, initial, displayName, collapsed =
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("truncate font-medium", variant === "desktop" ? "text-ui" : "text-body")}>{displayName ?? <SkeletonText className="w-16" />}</span>
-        {role === "admin" ? null : <span className="text-xs text-muted-foreground">학생</span>}
+        {role === "admin" ? null : <span className="text-xs text-muted-foreground">{member ? "커뮤니티 멤버" : "학생"}</span>}
       </span>
       {children ?? <span className="inline-flex size-11 items-center justify-center fine-hover:size-8"><SkeletonBar className="h-2 w-4" /></span>}
     </div>
@@ -522,7 +525,7 @@ export function AppSidebar({
   const search = useSearchParams()?.toString() ?? "";
   const panelPreferences = useOptionalPanelPreferences();
   const [localNavRail, setLocalNavRail] = useState(initialNavRail);
-  const workFlags: WorkFlags = { role, documents: workDocumentsEnabled, memos: workMemosEnabled, admin: adminWorkspaceEnabled };
+  const workFlags: WorkFlags = { role, member: useCommunityMember(), guideClosed: guideHidden, documents: workDocumentsEnabled, memos: workMemosEnabled, admin: adminWorkspaceEnabled };
   const navRail = panelPreferences ? panelPreferences.navRail : localNavRail;
   const toggleNavRail = useCallback(() => {
     if (panelPreferences) {

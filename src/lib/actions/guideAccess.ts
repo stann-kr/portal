@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { createDb, createDbContext } from "@/db/client";
 import { listActiveStudentProfiles } from "@/lib/active-profile";
-import { requireAdmin, requireStudentTarget } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalStudentAccount, requireStudentTarget } from "@/lib/auth-guard";
 import {
   isGuideAccessSetting,
   listGuidePageViewers,
@@ -33,6 +33,7 @@ export type GuideAccessWriteResult = { ok: true } | { ok: false; error: string }
 const MAX_CHANGED_PAGES = 500;
 
 function revalidateGuideAccess(studentId: string): void {
+  revalidatePath(`/dashboard/admin/students/members/${studentId}`);
   revalidatePath("/dashboard/guide", "layout");
   revalidatePath(`/dashboard/admin/students/${studentId}`);
 }
@@ -45,7 +46,7 @@ function parsePageIds(value: unknown): string[] | null {
 }
 
 export async function getStudentGuideAccess(studentId: string): Promise<StudentGuideAccessView> {
-  const student = await requireStudentTarget(studentId);
+  const student = await requirePortalStudentAccount(studentId);
   const context = createDbContext();
   const [access, pages] = await Promise.all([
     readStudentGuideAccess(context, student.id),
@@ -86,7 +87,7 @@ export async function saveStudentGuideAccess(
   studentId: string,
   input: { setting: GuideAccessSetting; open: string[]; close: string[] },
 ): Promise<GuideAccessWriteResult> {
-  const student = await requireStudentTarget(studentId);
+  const student = await requirePortalStudentAccount(studentId);
   if (!isGuideAccessSetting(input?.setting)) return { ok: false, error: "열람 설정을 다시 골라 주세요." };
   const open = parsePageIds(input.open);
   const close = parsePageIds(input.close);

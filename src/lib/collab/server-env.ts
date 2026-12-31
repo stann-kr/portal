@@ -13,6 +13,7 @@ import {
   readCollabRoomEpoch,
   readCollabRoomState,
   setCollabRoomMeta,
+  studentRoomLeases,
   type CollabRoomState,
 } from "./worker-route";
 import { COLLAB_EPOCH_FIELD } from "./protocol";
@@ -247,6 +248,33 @@ export async function readCollabRoomContributorsForSave(key: string): Promise<st
   const env = readCollabWorkerEnv();
   if (!env) return null;
   return readCollabRoomContributors(env, key).catch(() => null);
+}
+
+function lessonRoomKind(studentId: string, key: string) {
+  const doc = parseCollabDocKey(key);
+  if (doc?.kind === "note") return "note";
+  if (doc?.kind === "draft" && doc.ownerId === studentId && doc.draftKind !== "post") return "draft";
+  return null;
+}
+
+export async function trackStudentEditing(studentId: string, key: string): Promise<void> {
+  if (!lessonRoomKind(studentId, key)) return;
+  const env = readCollabWorkerEnv();
+  if (!env) return;
+  await withRetry("collab_student_track", key, async () => (await studentRoomLeases(env, studentId, key)) !== null);
+}
+
+/** 수강이 끝나면 같은 노트를 연 다른 사람은 그대로 두고 학생의 질문 초안은 내용만 보존한다. */
+export async function revokeStudentEditing(studentId: string, env = readCollabWorkerEnv()): Promise<void> {
+  if (!env) return;
+  const keys = await studentRoomLeases(env, studentId);
+  await Promise.all((keys ?? []).map(async key => {
+    const kind = lessonRoomKind(studentId, key);
+    if (!kind) return;
+    // 이미 발급된 토큰으로 늦게 다시 붙어도 읽기만 가능하다.
+    await withRetry("collab_room_downgrade", key, () => downgradeCollabRoomUsers(env, key, [studentId]));
+    if (kind === "draft") await withRetry("collab_room_close", key, () => closeCollabRoom(env, key, true));
+  }));
 }
 
 /** 관리자가 학생 편집을 막은 뒤 열린 학생 연결을 읽기로 내린다. binding이 없으면 아무것도 하지 않는다. */

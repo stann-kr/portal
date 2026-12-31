@@ -84,10 +84,11 @@ function RailCounts({ student }: { student: StudentHubEntry }) {
   );
 }
 
-export function StudentHubRail({ students, groups, archivedCount }: {
+export function StudentHubRail({ students, groups, archivedCount, memberCount = 0 }: {
   students: readonly StudentHubEntry[];
   groups: readonly LessonGroupSummary[];
   archivedCount: number;
+  memberCount?: number;
 }) {
   const location = useLayoutLocation("admin");
   const href = useTabHref();
@@ -146,6 +147,12 @@ export function StudentHubRail({ students, groups, archivedCount }: {
           <UserPlus className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">수강생 추가</span>
         </Link>
+        {memberCount > 0 ? (
+          <Link href="/dashboard/admin/students/members" className={itemClass(false)}>
+            <span className="min-w-0 flex-1 truncate">커뮤니티 멤버</span>
+            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{memberCount}명</span>
+          </Link>
+        ) : null}
         <Link href={ADMIN_ARCHIVED_STUDENTS_HREF} className={itemClass(false)}>
           <Archive className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">수강 종료한 학생</span>

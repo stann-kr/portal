@@ -1,7 +1,10 @@
 "use client";
 
 import { mentionIdsInHtml } from "@/lib/mentions";
+import { MentionAudience } from "@/components/community/MentionCandidates";
+import { AudienceChoice } from "@/components/community/AudienceChoice";
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
+import type { CommunityAudience } from "@/lib/community-audience";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
@@ -44,7 +47,7 @@ const FullEditor = dynamic(
 );
 
 type PostEditFormProps = {
-  post: { id: string; title: string; contentHtml: string; version: number };
+  post: { audience?: CommunityAudience; id: string; title: string; contentHtml: string; version: number };
   actorId: string;
   isAdmin?: boolean;
   onCancel: () => void;
@@ -58,7 +61,7 @@ type PostEditFormProps = {
 };
 
 /** 마지막으로 확인한 게시본(fingerprint·version 기준). */
-type PostHead = { version: number; title: string; contentHtml: string };
+type PostHead = { audience?: CommunityAudience; version: number; title: string; contentHtml: string };
 
 /**
  * 게시물 수정(작성자·관리자). 수정 중인 내용은 `post:<id>` 공동 편집 작업본에 실시간으로 보관된다:
@@ -74,22 +77,23 @@ export function PostEditForm(props: PostEditFormProps) {
 function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusyChange, mixsetLinkUrl: initialLinkUrl }: PostEditFormProps) {
   const push = useNotifyStudents();
   const titleInputId = useId();
+  const hasAudience = Boolean(isAdmin && post.audience);
   const hasLinkField = typeof initialLinkUrl === "string";
   const getExtensions = useEditorExtensions();
-  const headRef = useRef<PostHead>({ version: post.version, title: post.title, contentHtml: post.contentHtml });
+  const headRef = useRef<PostHead>(post);
   // 게시본의 링크 칸 값(작업본이 게시본과 같은지 볼 때 쓴다).
   const headLinkRef = useRef(initialLinkUrl ?? "");
   // 화면이 "게시한 뒤에 고친 내용이 있는지"를 그릴 때 쓰는 게시본 사본(ref는 비동기 저장·시드가 읽는다).
-  const [headView, setHeadView] = useState({ title: post.title, contentHtml: post.contentHtml, link: initialLinkUrl ?? "" });
+  const [headView, setHeadView] = useState({ audience: post.audience, title: post.title, contentHtml: post.contentHtml, link: initialLinkUrl ?? "" });
   const applyHead = (head: PostHead, link: string) => {
     headRef.current = head;
     headLinkRef.current = link;
-    setHeadView({ title: head.title, contentHtml: head.contentHtml, link });
+    setHeadView({ audience: head.audience, title: head.title, contentHtml: head.contentHtml, link });
   };
   const draft = useCollabFormDraft({
     ownerId: actorId,
     room: { postId: post.id },
-    fields: { title: post.title, mixsetLinkUrl: initialLinkUrl ?? "" },
+    fields: { audience: post.audience ?? "", title: post.title, mixsetLinkUrl: initialLinkUrl ?? "" },
     seedHtml: post.contentHtml,
     seedVersion: post.version,
     // 연결돼 있거나 복원 등으로 작업본이 다시 시작되면 서버의 최신 게시본(lifecycle 포함)으로 시드한다.
@@ -97,10 +101,10 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
       const latest = await getPostCollabSeed(post.id);
       if (!latest) return null;
       const media = hasLinkField ? classifyMixsetMedia(latest) : null;
-      applyHead({ version: latest.version, title: latest.title, contentHtml: latest.contentHtml }, media?.kind === "link" ? media.url : "");
+      applyHead(latest, media?.kind === "link" ? media.url : "");
       return {
         html: latest.contentHtml,
-        fields: { title: latest.title, ...(hasLinkField ? { mixsetLinkUrl: media?.kind === "link" ? media.url : "" } : {}) },
+        fields: { title: latest.title, ...(hasAudience ? { audience: latest.audience } : {}), ...(hasLinkField ? { mixsetLinkUrl: media?.kind === "link" ? media.url : "" } : {}) },
         version: latest.version,
         lifecycle: latest.lifecycle,
       };
@@ -112,6 +116,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
     const head = headRef.current;
     const meta = doc.getMap(COLLAB_META);
     const read = (name: string) => (typeof meta.get(name) === "string" ? (meta.get(name) as string) : "");
+    if (hasAudience && read("audience") && read("audience") !== head.audience) return true;
     if (read("title") !== head.title) return true;
     if (hasLinkField && read("mixsetLinkUrl") !== headLinkRef.current) return true;
     return collabDocHtml(doc, getExtensions()) !== canonicalCollabHtml(head.contentHtml, getExtensions());
@@ -126,6 +131,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
     if (!isWorkingCopyDirty(doc)) draft.collab.provider?.reportSaved(collabSavedMarker(doc));
   });
   const { title, mixsetLinkUrl: linkUrl } = draft.fields;
+  const audience = (draft.fields.audience || headView.audience) === "ALL" ? "ALL" : "ENROLLED";
   const { contentHtml } = draft;
   const { canSubmit } = draft;
   // 읽기·권한 없음·휴지통이면 같은 편집기를 그 자리에서 잠근다(연결 중·오프라인은 잠그지 않는다).
@@ -195,6 +201,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
         const headLink = headLinkRef.current;
         const formData = new FormData();
         if (isAdmin) formData.set("pushMode", push.mode);
+        if (hasAudience) formData.set("audience", audience);
         formData.set("title", title);
         formData.set("contentHtml", latestContentHtml);
         if (hasLinkField) formData.set(MIXSET_LINK_FIELD, linkUrl);
@@ -216,7 +223,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
           push.reset();
           if (state.post) {
             applyHead(
-              { version: state.post.version, title: state.post.title, contentHtml: state.post.contentHtml },
+              state.post,
               hasLinkField ? linkUrl : headLinkRef.current,
             );
           } else if (hasLinkField) {
@@ -243,10 +250,10 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
           const latest = state.conflictPost;
           const link = hasLinkField ? latest.mediaUrl ?? "" : "";
           if (latest.version >= headRef.current.version) {
-            applyHead({ version: latest.version, title: latest.title, contentHtml: latest.contentHtml }, link);
+            applyHead(latest, link);
           }
           if (latest.version !== headRef.current.version || latest.title !== head.title ||
-              latest.contentHtml !== head.contentHtml || (hasLinkField && link !== headLink)) {
+              latest.contentHtml !== head.contentHtml || (hasAudience && latest.audience !== head.audience) || (hasLinkField && link !== headLink)) {
             setError("다른 화면에서 먼저 저장했습니다. 작업본을 확인한 뒤 다시 저장해 주세요.");
             return;
           }
@@ -260,7 +267,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
     } finally {
       setIsPending(false);
     }
-  }, [draft, hasLinkField, isAdmin, isSubmitBlocked, onSaved, post.id, push]);
+  }, [audience, draft, hasAudience, hasLinkField, isAdmin, isSubmitBlocked, onSaved, post.id, push]);
 
   // 게시한 뒤에 고친 내용이 있는지(제목·링크·본문). 본문은 200ms 늦게 따라오는 작업본 HTML과 게시본을 같은 형태로 맞춰 비교한다.
   const canonicalHeadHtml = useMemo(
@@ -269,6 +276,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
   );
   const hasUnpublishedEdits = canSubmit && (
     title !== headView.title ||
+    (hasAudience && audience !== headView.audience) ||
     (hasLinkField && linkUrl !== headView.link) ||
     // 작업본 HTML을 아직 한 번도 읽지 않은 첫 순간("")은 고친 것으로 보지 않는다(버튼이 깜박이지 않게).
     (contentHtml !== "" && contentHtml !== canonicalHeadHtml)
@@ -292,7 +300,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
         return;
       }
       const media = hasLinkField ? classifyMixsetMedia(latest) : null;
-      const head = { version: latest.version, title: latest.title, contentHtml: latest.contentHtml };
+      const head = latest;
       applyHead(head, media?.kind === "link" ? media.url : "");
       // 이미 게시본과 같으면 쓰지 않는다(같은 내용을 지우고 다시 쓰면 다른 기기의 커서·입력과 겹친다).
       if (isWorkingCopyDirty(doc)) {
@@ -303,6 +311,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
           prosemirrorJSONToYXmlFragment(getSchema(extensions), generateJSON(head.contentHtml || "<p></p>", extensions), fragment);
           const meta = doc.getMap(COLLAB_META);
           meta.set("title", head.title);
+          if (hasAudience) meta.set("audience", latest.audience);
           if (hasLinkField) meta.set("mixsetLinkUrl", headLinkRef.current);
         });
       }
@@ -412,18 +421,20 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
 
       <CollabNotices collab={draft.collab} />
       {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
-        <FullEditor
-          collaboration={draft.collaboration}
-          allowImageUpload={canSubmit}
-          onUploadingChange={setIsEditorUploading}
-          minHeight="min(60dvh, 42rem)"
-          placeholder="게시물 내용을 이어서 작성하세요…"
-          ariaLabel="커뮤니티 게시물 내용"
-          toolbar="none"
-          disabled={locked || isPending || isReverting}
-          footer={<CollabDraftStatus draft={draft} />}
-          saveShortcutLabel={isSubmitBlocked ? undefined : "변경 저장"}
-        />
+        <MentionAudience.Provider value={hasAudience ? audience : "ALL"}>
+          <FullEditor
+            collaboration={draft.collaboration}
+            allowImageUpload={canSubmit}
+            onUploadingChange={setIsEditorUploading}
+            minHeight="min(60dvh, 42rem)"
+            placeholder="게시물 내용을 이어서 작성하세요…"
+            ariaLabel="커뮤니티 게시물 내용"
+            toolbar="none"
+            disabled={locked || isPending || isReverting}
+            footer={<CollabDraftStatus draft={draft} />}
+            saveShortcutLabel={isSubmitBlocked ? undefined : "변경 저장"}
+          />
+        </MentionAudience.Provider>
       ) : (
         <CollabEditorPending
           collab={draft.collab}
@@ -433,6 +444,9 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
         />
       )}
 
+      {hasAudience ? (
+        <AudienceChoice value={audience} onChange={(value) => draft.setField("audience", value)} disabled={locked || isPending || isReverting} />
+      ) : null}
       {revertConfirm.isOpen ? (
         <ConfirmPanel
           confirm={revertConfirm}
@@ -462,7 +476,7 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
         ) : null}
         {/* 취소는 화면만 닫는다. 작업본은 다른 기기·다른 편집자와 함께 쓰므로 닫는다고 되돌리지 않는다.
             게시하지 않은 수정은 작업본에 남고, 버리려면 왼쪽 "게시된 글로 되돌리기"를 쓴다. */}
-        {hasNewMention ? <NotifyStudentsOption choice={push} disabled={isPending || isReverting} /> : null}
+        {hasNewMention ? <NotifyStudentsOption label="알림 보내기" choice={push} disabled={isPending || isReverting} /> : null}
         <div className="ml-auto flex gap-2 max-md:w-full">
           <Button type="button" variant="outline" size="touch" onClick={onCancel} disabled={isPending || isReverting || isEditorUploading || revertConfirm.isOpen} className="md:h-9 md:rounded-md md:px-3.5 md:text-ui">
             취소

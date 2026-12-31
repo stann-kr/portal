@@ -25,7 +25,7 @@ import {
   COLLAB_EPOCH_FIELD,
   COLLAB_SUBPROTOCOL,
 } from "./protocol";
-import { isStaleCollabSave } from "./server-env";
+import { isStaleCollabSave, revokeStudentEditing } from "./server-env";
 import {
   decodeAwarenessUpdate,
   encodeAwarenessEntries,
@@ -214,7 +214,9 @@ test("권한: 가이드는 관리자만, 게시물은 작성자·관리자, 작�
 });
 
 test("토큰 route: 비로그인 401, 권한 없음 403, 휴지통 410, binding 없으면 혼자 모드", async () => {
-  const base = { loaders: loaders(), getSecret: () => SECRET, isCollabAvailable: () => true };
+  const tracked: string[] = [];
+  const base = { loaders: loaders(), getSecret: () => SECRET, isCollabAvailable: () => true,
+    trackStudentEditing: async (_id: string, key: string) => { tracked.push(key); } };
   const request = (body: unknown, headers: Record<string, string> = {}) =>
     new Request("https://portal.test/api/collab/token", { method: "POST", body: JSON.stringify(body), headers });
   const anonymous = createCollabTokenHandler({ ...base, getActor: async () => null });
@@ -234,6 +236,22 @@ test("토큰 route: 비로그인 401, 권한 없음 403, 휴지통 410, binding 
   const soloBody = (await (await solo(request({ key: "note:mine" }))).json()) as Record<string, unknown>;
   assert.equal(soloBody.collab, false);
   assert.equal("token" in soloBody, false);
+  await asStudent1(request({ key: "draft:qna-thread:s1:guide-id", renew: true }));
+  assert.deepEqual(tracked, ["note:mine", "draft:qna-thread:s1:guide-id"]);
+  const calls: unknown[] = [];
+  await revokeStudentEditing("s1", { DOC_ROOMS: {
+    idFromName: key => key,
+    get: key => ({ async fetch(input, init) {
+      if (key === "student-rooms:s1") return Response.json([...tracked, "draft:qna-thread:s2:new", "draft:post:s1:new", "post:p"]);
+      calls.push([key, new URL(String(input)).pathname, JSON.parse(String(init?.body))]);
+      return Response.json({});
+    } }),
+  } });
+  assert.deepEqual(calls, [
+    ["note:mine", "/downgrade", { userIds: ["s1"] }],
+    ["draft:qna-thread:s1:guide-id", "/downgrade", { userIds: ["s1"] }],
+    ["draft:qna-thread:s1:guide-id", "/close", { keep: true }],
+  ]);
 });
 
 test("토큰 route: room 상태는 권한을 확인한 첫 열기에만 싣고, room이 뒤처졌거나 갱신이면 싣지 않는다", async () => {

@@ -279,7 +279,7 @@ test("post readers: a student opening someone else's post records a read, the ad
   postReadCalls.length = 0;
   const post = {
     id: "read-post", authorId: "student-2", title: "연습실", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생2",
   };
@@ -321,7 +321,7 @@ test("post readers: an announcement shows push-off students and reminds unread s
   remindCalls.length = 0;
   const post = {
     id: "remind-post", authorId: "admin-1", title: "11월 레슨 일정", contentHtml: "<p>본문</p>",
-    category: "", boardType: "ANNOUNCEMENT" as const, isPinned: false, mediaUrl: null,
+    category: "", boardType: "ANNOUNCEMENT" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "Stann",
   };
@@ -376,7 +376,7 @@ test("community comment failure and remount preserve the author's draft", async 
   context.after(() => { saveComment = async () => ({}); });
   const post = {
     id: "draft-post", authorId: "student-1", title: "레슨 이야기", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -422,7 +422,7 @@ test("게시물 삭제는 응답 유실 재시도와 복원 후 새 삭제 의�
   context.after(() => { trashPost = async () => ({ success: true }); });
   const post = {
     id: "delete-retry-post", authorId: "student-1", title: "레슨 이야기", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -472,7 +472,7 @@ test("답글을 쓰는 사이 원 댓글이 지워지면 입력을 그 자리에
   context.after(() => { saveComment = async () => ({}); });
   const post = {
     id: "orphan-post", authorId: "student-1", title: "연습실 같이 쓰실 분", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -563,7 +563,7 @@ test("failed comment deletion keeps the conversation and unfinished reply visibl
   context.after(() => { removeComment = async () => ({ success: true }); });
   const post = {
     id: "delete-post", authorId: "student-1", title: "레슨 이야기", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -599,7 +599,7 @@ test("댓글 답글은 원 댓글 묶음 아래 한 입력에서 쓰고, 지워�
   context.after(() => { saveComment = async () => ({}); });
   const post = {
     id: "reply-post", authorId: "student-1", title: "연습실 같이 쓰실 분", contentHtml: "<p>본문</p>",
-    category: "general", boardType: "GENERAL" as const, isPinned: false, mediaUrl: null,
+    category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false, mediaUrl: null,
     mediaObjectId: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -708,7 +708,7 @@ function commentsSection() {
 function mixsetPost(id: string, media: { mediaUrl: string | null; mediaObjectId: string | null }, boardType: "FEEDBACK" | "GENERAL" = "FEEDBACK") {
   return {
     id, authorId: "student-1", title: "금요일 믹스셋", contentHtml: "<p>본문</p>",
-    category: "general", boardType, isPinned: false, ...media,
+    category: "general", boardType, audience: "ALL" as const, isPinned: false, ...media,
     createdAt: new Date(), updatedAt: new Date(), deletedAt: null as Date | null,
     restoreLocked: false, version: 1, authorName: "학생",
   };
@@ -1090,7 +1090,7 @@ test("community shows the server-loaded list first and explains a board without 
   context.after(() => { loadCommunityPage = async () => ({ posts: [], nextCursor: null }); });
   const category = { id: "category-1", slug: "general", name: "자유", description: null, sortOrder: 0, createdAt: null };
   const post = {
-    id: "post-1", authorId: "student-1", category: "general", boardType: "GENERAL" as const, isPinned: false,
+    id: "post-1", authorId: "student-1", category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false,
     mediaUrl: null, mediaObjectId: null, title: "레슨 후기", contentHtml: "<p>오늘 배운 것</p>",
     createdAt: new Date(), updatedAt: new Date(), deletedAt: null, version: 1,
     authorName: "학생", commentCount: 2, readCount: null,
@@ -1156,7 +1156,7 @@ test("community shows the server-loaded list first and explains a board without 
 test("공지 고정을 바꾸면 목록을 다시 받아 표시와 version이 맞고, 이어서 다시 바꿔도 충돌하지 않는다", async (context) => {
   const pinCalls: unknown[][] = [];
   const announcement = (isPinned: boolean, version: number) => ({
-    id: "notice-1", authorId: "admin-1", category: "", boardType: "ANNOUNCEMENT" as const, isPinned,
+    id: "notice-1", authorId: "admin-1", category: "", boardType: "ANNOUNCEMENT" as const, audience: "ALL" as const, isPinned,
     mediaUrl: null, mediaObjectId: null, title: "휴강 안내", contentHtml: "<p>다음 주는 쉽니다</p>",
     createdAt: new Date(), updatedAt: new Date(), deletedAt: null, version, authorName: "Stann", commentCount: 0, readCount: null,
   });
@@ -1189,7 +1189,7 @@ test("공지 고정을 바꾸면 목록을 다시 받아 표시와 version이 �
 test("community load-more appends the next page once and stops at the last page", async (context) => {
   const cursors: (string | null | undefined)[] = [];
   const makePost = (index: number) => ({
-    id: `post-${index}`, authorId: "student-1", category: "general", boardType: "GENERAL" as const, isPinned: false,
+    id: `post-${index}`, authorId: "student-1", category: "general", boardType: "GENERAL" as const, audience: "ALL" as const, isPinned: false,
     mediaUrl: null, mediaObjectId: null, title: `기록 ${index}`, contentHtml: "<p>본문</p>",
     createdAt: new Date(), updatedAt: new Date(), deletedAt: null, version: 1, authorName: "학생", commentCount: 0, readCount: null,
   });

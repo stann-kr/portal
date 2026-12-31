@@ -4,11 +4,11 @@
  * /dashboard 직접 접근 또는 로그인 성공 후 기본 랜딩 포인트로 사용.
  */
 import { portalSearchString, type PortalSearchParams } from "@/lib/portal-location";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { redirectPage } from "@/components/student-view/redirect-page";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<PortalSearchParams> }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
 
   if (!session?.user) {
     return redirectPage("/login");

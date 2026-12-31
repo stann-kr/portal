@@ -3,7 +3,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import { createDbContext, type DrizzleDb } from "@/db/client";
 import { documentServerDrafts, type DocumentServerDraftKind } from "@/db/schema";
-import { requireAuth } from "@/lib/auth-guard";
+import { requirePortalAuth } from "@/lib/auth-guard";
 import { parseLegacyServerDraftPayload } from "@/lib/legacy-draft-content";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 
@@ -23,7 +23,8 @@ export type LegacyServerDraft = {
  * 소유자는 세션 id로만 정해 질의에서 강제하고, 이 함수는 어떤 저장소에도 쓰지 않는다(만료 정리도 하지 않는다).
  */
 export async function listLegacyServerDrafts(): Promise<LegacyServerDraft[]> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
+  if (session.studentView) return [];
   const db = createDbContext().db as unknown as DrizzleDb;
   const rows = await db
     .select({
@@ -36,6 +37,7 @@ export async function listLegacyServerDrafts(): Promise<LegacyServerDraft[]> {
     .from(documentServerDrafts)
     .where(and(
       eq(documentServerDrafts.ownerId, session.user.id),
+      session.membership ? eq(documentServerDrafts.documentKind, "community-post") : undefined,
       gt(documentServerDrafts.expiresAt, new Date()),
     ))
     .orderBy(desc(documentServerDrafts.updatedAt));
@@ -57,13 +59,15 @@ export async function listLegacyServerDrafts(): Promise<LegacyServerDraft[]> {
  * 계정 메뉴 "초안" 대화상자가 이전 초안 보관함 링크를 보일지 정하는 가벼운 확인. 본문을 읽지 않고 이 계정의 만료되지 않은 서버 초안이 있는지만 본다.
  */
 export async function hasLegacyServerDrafts(): Promise<boolean> {
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
+  if (session.studentView) return false;
   const db = createDbContext().db as unknown as DrizzleDb;
   const [row] = await db
     .select({ sourceKey: documentServerDrafts.sourceKey })
     .from(documentServerDrafts)
     .where(and(
       eq(documentServerDrafts.ownerId, session.user.id),
+      session.membership ? eq(documentServerDrafts.documentKind, "community-post") : undefined,
       gt(documentServerDrafts.expiresAt, new Date()),
     ))
     .limit(1);

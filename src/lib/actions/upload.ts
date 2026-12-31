@@ -3,9 +3,10 @@
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { createDbContext } from "@/db/client";
-import { requireAdmin, requireAuth } from "@/lib/auth-guard";
+import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import {
   completeMediaUpload,
+  findOwnedMediaObject,
   createMediaUploadIntent,
   enqueueExpiredUnattachedMedia,
   processMediaDeletionOutbox,
@@ -14,6 +15,7 @@ import {
 import { processMediaDeletionOutboxBestEffort } from "@/lib/media-cleanup";
 import {
   MEDIA_PURPOSE_POLICIES,
+  isCommunityUpload,
   mediaDeliveryPath,
   mediaUploadPath,
   parseMediaUuidV4,
@@ -37,10 +39,13 @@ export async function requestMediaUpload(
   input: MediaUploadInput,
 ): Promise<RequestMediaUploadResult> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const prepared = prepareMediaUploadIntent(input);
   if (!prepared.ok) return { success: false, error: prepared.message };
 
+  if (session.membership && !isCommunityUpload(prepared.intent.purpose)) {
+    return { success: false, error: "게시물 첨부만 올릴 수 있습니다." };
+  }
   const context = createDbContext();
   const now = new Date();
   const policy = MEDIA_PURPOSE_POLICIES[prepared.intent.purpose];
@@ -81,13 +86,16 @@ export async function completeMediaUploadAction(
   mediaObjectIdInput: string,
 ): Promise<CompleteMediaUploadActionResult> {
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const mediaObjectId = parseMediaUuidV4(mediaObjectIdInput);
   if (!mediaObjectId) {
     return { success: false, error: "업로드 식별자가 올바르지 않습니다." };
   }
 
   const context = createDbContext();
+  if (session.membership && !isCommunityUpload((await findOwnedMediaObject(context, session.user.id, mediaObjectId))?.purpose)) {
+    return { success: false, error: "게시물 첨부만 올릴 수 있습니다." };
+  }
   try {
     const storage = await getMediaObjectStorage();
     let result = await completeMediaUpload(context, storage, {
@@ -159,10 +167,11 @@ export async function completeMediaUploadAction(
 export async function abandonMediaUpload(mediaObjectIdInput: string): Promise<void> {
   // 학생 시선(보기 전용)은 기록을 남기지 않는다.
   if (await isReadOnlyRequest()) return;
-  const session = await requireAuth();
+  const session = await requirePortalAuth();
   const mediaObjectId = parseMediaUuidV4(mediaObjectIdInput);
   if (!mediaObjectId) return;
   const context = createDbContext();
+  if (session.membership && !isCommunityUpload((await findOwnedMediaObject(context, session.user.id, mediaObjectId))?.purpose)) return;
   const queued = await queueOwnedMediaDeletion(context, {
     ownerId: session.user.id,
     mediaObjectId,

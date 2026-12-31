@@ -12,7 +12,7 @@
  *   그 밖의 형식은 4~10,000kbps 밖)은 400으로 거절한다. 읽을 수 없는 매체는 존재도 숨긴 404, 로그인 전은 401이다.
  * 값은 R2 `<audio key>.peaks.json`에 두며 DB는 바꾸지 않는다.
  */
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { createDb } from "@/db/client";
@@ -44,14 +44,15 @@ function json(status: number, body: unknown): Response {
 type ResolvedAudio = { media: ReadableMediaObject; writer: AudioPeaksWriter };
 
 /** 세션·매체 ID·읽기 권한·오디오 여부를 확인한다. 실패하면 응답을 돌려준다. 소유자·관리자는 writer `owner`다. */
-async function resolveAudio(context: RouteContext): Promise<ResolvedAudio | Response> {
-  const session = await getActiveAuthSession();
+async function resolveAudio(context: RouteContext, write = false): Promise<ResolvedAudio | Response> {
+  const session = await getPortalSession();
   if (!session?.user?.id) return json(401, { error: "로그인이 필요합니다." });
   const mediaObjectId = parseMediaUuidV4((await context.params).mediaObjectId);
   if (!mediaObjectId) return json(404, { error: "매체를 찾을 수 없습니다." });
-  const media = await loadReadableMedia(createDb(), { id: session.user.id, role: session.user.role }, mediaObjectId);
+  const media = await loadReadableMedia(createDb(), { id: session.user.id, role: session.user.role, membership: session.membership }, mediaObjectId);
   // 읽을 수 없는 매체는 존재 여부도 숨긴다.
   if (!media || !isAudioMedia(media)) return json(404, { error: "매체를 찾을 수 없습니다." });
+  if (write && session.membership && (media.purpose !== "COMMUNITY_POST_AUDIO" || media.ownerId !== session.user.id)) return json(403, { error: "파형을 저장할 수 없습니다." });
   const isOwner = session.user.role === "admin" || (media.ownerId !== null && media.ownerId === session.user.id);
   return { media, writer: isOwner ? "owner" : "reader" };
 }
@@ -101,7 +102,7 @@ async function readBoundedText(request: Request): Promise<string | null> {
 
 export async function PUT(request: Request, context: RouteContext): Promise<Response> {
   if (await isReadOnlyRequest()) return json(403, { error: STUDENT_VIEW_WRITE_MESSAGE });
-  const resolved = await resolveAudio(context);
+  const resolved = await resolveAudio(context, true);
   if (resolved instanceof Response) return resolved;
   const { media, writer } = resolved;
   const text = await readBoundedText(request);

@@ -77,6 +77,7 @@ export interface AdminPortalClientProps {
   lessonGroups?: LessonGroupSummary[];
   /** 수강 종료한 학생 수(학생 목록 맨 아래 링크). */
   archivedStudentCount?: number;
+  memberCount?: number;
   adminId: string;
   qnaThreads: AdminQueueThread[];
   /** 아직 열지 않은, Stann을 부른 커뮤니티 멘션(업무함 "멘션" 줄). */
@@ -116,6 +117,7 @@ export function AdminPortalClient({
   students: serverStudents,
   lessonGroups = [],
   archivedStudentCount = 0,
+  memberCount = 0,
   initialStudentId = serverStudents.length > 0 ? ALL_STUDENTS_SCOPE : "",
   initialCalendarDeepLink,
   adminId,
@@ -611,6 +613,7 @@ export function AdminPortalClient({
               students={students}
               lessonGroups={lessonGroups}
               archivedCount={archivedStudentCount}
+              memberCount={memberCount}
             />
           )}
         </>

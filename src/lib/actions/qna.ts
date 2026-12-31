@@ -234,7 +234,7 @@ export async function getQnaThreadList(query = "") {
     .orderBy(desc(qnaThreads.updatedAt));
   const rows = threads.map(({ studentStatus, ...thread }) => ({
     ...thread,
-    ...(isAdmin ? { studentArchived: studentStatus === "ARCHIVED" } : {}),
+    ...(isAdmin ? { studentArchived: studentStatus !== "ACTIVE" } : {}),
   }));
   // 선택한 학생의 검색 결과가 없어도 필터를 남긴다. 이미 권한을 확인한 기록에서 이름만 모은다.
   const names = new Map<string, string>();

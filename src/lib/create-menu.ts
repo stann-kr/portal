@@ -41,7 +41,7 @@ export const CREATE_MENU_ITEMS: Record<CreateMenuRole, readonly CreateMenuItem[]
 export const STUDENT_FREE_SUBMISSION_HREF = "/dashboard/student?section=workspace&view=assignments";
 
 const ADMIN_STUDENT_PATH = /^\/dashboard\/admin\/students\/([^/?#]+)(?:\/|$)/u;
-const NOT_STUDENT_IDS = new Set(["new", "archived"]);
+const NOT_STUDENT_IDS = new Set(["new", "archived", "members"]);
 
 /**
  * 학생 화면(`/dashboard/admin/students/[id]`와 그 아래 노트 화면) 안이면 그 학생 id. 거기서 연 만들기는 대상을 고르지 않는다.

@@ -4,6 +4,10 @@ import { resolvePortalLocation } from "@/lib/portal-location";
 export const ROUTE_SKELETON_LABELS = {
   "generic": "화면을 불러오는 중",
   "work-queue": "업무함을 불러오는 중",
+  "member-home": "홈을 불러오는 중",
+  "records": "지난 기록을 불러오는 중",
+  "members": "커뮤니티 멤버를 불러오는 중",
+  "member-detail": "커뮤니티 멤버 정보를 불러오는 중",
   "today": "오늘 할 일을 불러오는 중",
   "students": "학생 목록을 불러오는 중",
   "student-detail": "학생 정보를 불러오는 중",
@@ -58,6 +62,9 @@ export const ROUTE_SKELETON_LABELS = {
 export type RouteSkeletonKind = keyof typeof ROUTE_SKELETON_LABELS;
 
 const ROUTES: ReadonlyArray<[RegExp, RouteSkeletonKind]> = [
+  [/^\/dashboard\/records$/u, "records"],
+  [/^\/dashboard\/admin\/students\/members$/u, "members"],
+  [/^\/dashboard\/admin\/students\/members\/[^/]+$/u, "member-detail"],
   [/^\/dashboard\/admin\/students\/new$/u, "student-new"],
   [/^\/dashboard\/admin\/students\/archived$/u, "archived-students"],
   [/^\/dashboard\/admin\/students\/archived\/[^/]+$/u, "archived-detail"],

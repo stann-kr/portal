@@ -3,6 +3,7 @@
  * @description 커뮤니티 목록의 게시물 한 줄(캔버스 Community·MobileCommunity 보드).
  * 제목, 본문 첫 줄 미리보기, 작성자·날짜·댓글 수. 줄 전체가 상세로 가는 링크다.
  */
+import type { CommunityAudience } from "@/lib/community-audience";
 import { UnreadLabel } from "./CommunityUnread";
 import Link from "@/components/ui/app-link";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ export { COMMUNITY_BOARD_LABELS };
 
 type CommunityPostSummary = {
   id: string;
+  audience?: CommunityAudience;
   title: string;
   contentHtml: string;
   authorName: string | null;
@@ -29,8 +31,9 @@ type CommunityPostSummary = {
 };
 
 /** 목록 줄 아래 메타: 작성자 · 날짜 · 댓글 N(캔버스 Community 보드) · 관리자에게만 읽음 N(캔버스 PostReaders ②). */
-export function communityRowMeta(post: Pick<CommunityPostSummary, "authorName" | "createdAt" | "commentCount" | "readCount">, authorFallback?: string): string {
+export function communityRowMeta(post: Pick<CommunityPostSummary, "authorName" | "createdAt" | "commentCount" | "readCount" | "audience">, authorFallback?: string): string {
   const parts = [communityAuthorName(post, authorFallback), formatKstShortDate(post.createdAt, "날짜 정보 없음")];
+  if (typeof post.readCount === "number" && post.audience === "ENROLLED") parts.unshift("수강생만");
   if (typeof post.commentCount === "number") parts.push(`댓글 ${post.commentCount}`);
   if (typeof post.readCount === "number") parts.push(`읽음 ${post.readCount}`);
   return parts.join(" · ");

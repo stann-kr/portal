@@ -6,6 +6,7 @@
  * 바깥 여백과 왼쪽 목차는 가이드 layout(GuideShell)이 그린다. 이 화면은 본문(article)만 그려 페이지를 옮겨도 목차가 남는다.
  * 관리자에게는 머리줄에 "열람 학생 N명" 버튼(GuidePageViewers)을 편집 앞에 둔다.
  */
+import { redirectPage } from "@/components/student-view/redirect-page";
 import { notFound } from "next/navigation";
 import { RouteEntry, WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { GuideReadingScreen, type GuideReadingData } from "@/components/guide/GuideReadingScreen";
@@ -29,11 +30,12 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
   if (target) {
     const [page, questions, viewers, practice] = await Promise.all([
       getGuidePage(target),
-      getGuideQuestions(target),
+      session.membership ? [] : getGuideQuestions(target),
       isAdmin ? getGuidePageViewers(target) : null,
       isAdmin ? undefined : getGuidePractice(session.user.id).catch(() => undefined),
     ]);
     if (!page) {
+      if (session.membership) return redirectPage("/dashboard/student");
       if (await isGuideClosedForViewer()) return <><WorkRouteUnavailable revoked /><GuideClosedNotice /></>;
       notFound();
     }
@@ -53,8 +55,8 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
           blockId: question.blockId,
           quote: question.quote,
         })),
-        canAsk: !isAdmin,
-        canQuote: true,
+        canAsk: !isAdmin && !session.membership,
+        canQuote: !session.membership,
         isAdmin,
         readOnly: Boolean(session.studentView),
         practice,
@@ -63,6 +65,7 @@ export async function GuidePageScreen({ pageId, session, index = false }: { page
       },
     };
   } else if (await isGuideClosedForViewer()) {
+    if (session.membership) return redirectPage("/dashboard/student");
     return <><WorkRouteUnavailable revoked /><GuideClosedNotice /></>;
   }
 

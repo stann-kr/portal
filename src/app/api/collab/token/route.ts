@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { profileAudienceAccess } from "@/lib/community-audience";
+import { and, eq } from "drizzle-orm";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { createDb, createDbContext } from "@/db/client";
 import { guidePages, posts, privateNotes, qnaReplies, qnaThreads } from "@/db/schema";
 import { privateNoteLifecycleSql } from "@/lib/private-note-atomic";
 import { postLifecycleSql } from "@/lib/post-atomic";
-import { findStudentTarget, getActiveAuthSession } from "@/lib/auth-guard";
-import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind } from "@/lib/collab/server-env";
+import { findStudentTarget, getPortalSession } from "@/lib/auth-guard";
+import { readCollabRoomStateForOpen, readCollabWorkerEnv, repairCollabRoomIfBehind, trackStudentEditing } from "@/lib/collab/server-env";
 import { parseCollabDocKey } from "@/lib/collab/doc-key";
 import { isCurrentLessonGroupMember } from "@/lib/note-access";
 import { readGuideRestoreTarget, readNoteRestoreTarget, readPostRestoreTarget } from "@/lib/collab/restore-targets";
@@ -17,13 +18,14 @@ export const dynamic = "force-dynamic";
 
 export const POST = createCollabTokenHandler({
   async getActor() {
-    const session = await getActiveAuthSession();
+    const session = await getPortalSession();
     const id = session?.user?.id;
     if (!id) return null;
     const isAdmin = session.user.role === "admin";
-    return { id, isAdmin, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
+    return { id, isAdmin, membership: session.membership, displayName: isAdmin ? "Stann" : session.user.nickname || session.user.name?.trim() || "학생" };
   },
   isReadOnly: isReadOnlyRequest,
+  trackStudentEditing,
   loaders: {
     async findNote(id) {
       const [row] = await createDb()
@@ -41,7 +43,7 @@ export const POST = createCollabTokenHandler({
         .limit(1);
       return row ? { ...row, lifecycle: Number(row.lifecycle) } : null;
     },
-    async findPost(id) {
+    async findPost(id, profileId) {
       const [row] = await createDb()
         .select({
           authorId: posts.authorId,
@@ -49,7 +51,7 @@ export const POST = createCollabTokenHandler({
           lifecycle: postLifecycleSql,
         })
         .from(posts)
-        .where(eq(posts.id, id))
+        .where(and(eq(posts.id, id), profileAudienceAccess(posts.audience, profileId)))
         .limit(1);
       return row ? { ...row, lifecycle: Number(row.lifecycle) } : null;
     },

@@ -26,6 +26,13 @@ async function loginRedirectTarget(email: string, callbackUrl: unknown): Promise
   try {
     const profile = await findActiveProfileByEmail(email);
     if (isTemporaryPasswordHash(profile?.passwordHash)) return PASSWORD_CHANGE_PATH + notificationQuery(callbackUrl);
+    if (profile?.membership) {
+      // 서버 액션 직후 /dashboard 별칭이 주소창에 남으면 작업 탭이 홈 본문을 연결하지 못한다.
+      const target = new URL(loginCallbackUrl(callbackUrl), "https://portal.invalid");
+      if (["/", "/login", "/dashboard", "/dashboard/"].includes(target.pathname)) {
+        return "/dashboard/student" + notificationQuery(callbackUrl);
+      }
+    }
   } catch {
     // 조회 실패는 인증 경계(authorize)가 다시 판단한다.
   }

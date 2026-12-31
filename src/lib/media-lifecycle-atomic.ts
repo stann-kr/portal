@@ -26,8 +26,10 @@ import {
   MEDIA_UPLOAD_STAGING_GRACE_SECONDS,
   DOCUMENT_IMAGE_CLAIM_BATCH_SIZE,
   audioPeaksSidecarObjectKey,
+  isCommunityUpload,
   mediaDeletionBackoffSeconds,
 } from "@/lib/media-lifecycle";
+import { canPostSql } from "@/lib/student-status";
 import { extractDocumentImageMediaIds } from "@/lib/document-image-references";
 import type { MediaObjectHead, MediaObjectStorage } from "@/lib/r2";
 import type { MediaObjectDeletionStorage } from "@/lib/r2-deletion-storage";
@@ -97,6 +99,7 @@ export async function createMediaUploadIntent(
                  NULL, NULL, ?, NULL, NULL, ?, NULL, NULL, NULL, NULL, ?, ?
           FROM profiles AS profile
           WHERE profile.id = ?
+            AND ${isCommunityUpload(input.purpose) ? canPostSql("profile") : "profile.account_status = 'ACTIVE'"}
             AND (
               SELECT count(*) FROM media_objects AS active_media
               WHERE active_media.owner_id = profile.id
@@ -591,6 +594,13 @@ export async function queueOwnedMediaDeletion(
   }
 }
 
+// 공용 DOCUMENT_IMAGE라도 연결할 문서가 노트·질문이면 현재 수강 중인 계정만 허용한다.
+// 공동 편집에서 다른 사용자가 저장할 때에도 올린 사람의 권한을 따로 확인한다.
+function uploaderCondition(type: MediaResourceType): string {
+  const allowed = type === "COMMUNITY_POST" ? canPostSql("uploader") : "uploader.account_status = 'ACTIVE'";
+  return `EXISTS (SELECT 1 FROM profiles AS uploader WHERE uploader.id = media_objects.owner_id AND ${allowed})`;
+}
+
 export function mediaClaimStatements(input: {
   mediaObjectId: string | null;
   ownerId: string;
@@ -609,6 +619,7 @@ export function mediaClaimStatements(input: {
             attached_at = ?, updated_at = ?
         WHERE id = ? AND owner_id = ? AND purpose = ? AND state = 'READY'
           AND draft_operation_id = ?
+          AND ${uploaderCondition(input.resourceType)}
           AND resource_type IS NULL AND resource_id IS NULL
           AND ready_at >= ?
       `,
@@ -701,6 +712,7 @@ export function documentImageClaimStatements(input: {
           AND resource_type IS NULL AND resource_id IS NULL
           AND ready_at >= ?
           AND id IN (${batch.map(() => "?").join(", ")})
+          AND ${uploaderCondition(input.resourceType)}
           AND (owner_id = ?${editorCondition ? ` OR ${editorCondition}` : ""})
       `,
       params: [

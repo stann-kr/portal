@@ -7,10 +7,10 @@ import { redirectPage } from "@/components/student-view/redirect-page";
 import { GuideShell } from "@/components/guide/GuideShell";
 import { getGuidePages } from "@/lib/actions/guide";
 import { isWorkTabsEnabled } from "@/lib/work-tabs-rollout";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 
 export default async function GuideLayout({ children }: { children: React.ReactNode }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   if (!session.studentView && isWorkTabsEnabled(session.user.role)) return <>{children}</>;
   const pages = await getGuidePages();

@@ -85,6 +85,8 @@ export function createNodeAuthConfig(
         token.name = profile.displayName;
         token.email = profile.email;
         token.role = profile.role;
+        if (profile.membership) token.communityHint = true;
+        else delete token.communityHint;
         // 임시 비밀번호 여부는 token claim이 아니라 매 요청 현재 hash에서 다시 판단한다.
         if (profile.passwordChangeRequired) token.passwordChangeRequired = true;
         else delete token.passwordChangeRequired;
@@ -129,6 +131,7 @@ export function createNodeAuthConfig(
               email: user.email,
               name: user.displayName,
               role: user.role,
+              ...(user.membership ? { communityHint: true as const } : {}),
               credentialFingerprint: credentialFingerprint(user.passwordHash),
               passwordChangeRequired: isTemporaryPasswordHash(user.passwordHash),
             };

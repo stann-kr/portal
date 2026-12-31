@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { StudentViewLock } from "@/components/student-view/StudentViewLock";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { getSurveyForStudent, getSurveyResults } from "@/lib/actions/surveys";
 import { getRequestNow } from "@/lib/request-time";
 import { SurveyFrame, SurveyMissing } from "@/components/community/surveys/SurveyFrame";
@@ -17,7 +17,7 @@ import { SurveyResultsView } from "@/components/community/surveys/SurveyResultsV
 export const metadata = { title: "설문" };
 
 export default async function SurveyPage({ params }: { params: Promise<{ surveyId: string }> }) {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   const { surveyId } = await params;
   const pathname = `/community/surveys/${encodeURIComponent(surveyId)}`;

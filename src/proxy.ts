@@ -35,7 +35,8 @@ const authProxy = NextAuth({
         return result === true && marked ? NextResponse.next({ request: { headers } }) : result;
       }
       const student = auth?.user?.role !== "admin" || readStudentViewSignal(headers).kind !== "none";
-      headers.set(LOADING_ROLE_HEADER, student ? "student" : "admin");
+      const member = auth?.user?.role === "student" && auth.user.communityHint;
+      headers.set(LOADING_ROLE_HEADER, member ? "community" : student ? "student" : "admin");
       return NextResponse.next({ request: { headers } });
     },
   },

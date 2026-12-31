@@ -4,14 +4,14 @@
  * 가이드가 열리지 않은 학생에게는 안내(GuideClosedNotice)를 보인다.
  */
 import { redirectPage } from "@/components/student-view/redirect-page";
-import { getActiveAuthSession } from "@/lib/auth-guard";
+import { getPortalSession } from "@/lib/auth-guard";
 import { GuidePageScreen } from "./GuidePageScreen";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "가이드" };
 
 export default async function GuideIndexPage() {
-  const session = await getActiveAuthSession();
+  const session = await getPortalSession();
   if (!session?.user?.id) return redirectPage("/login");
   return <GuidePageScreen index session={session} />;
 }
