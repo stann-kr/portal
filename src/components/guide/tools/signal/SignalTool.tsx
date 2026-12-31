@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { cn } from "@/lib/utils";
 import style from "./signal.module.css";
+import { MixerSettings, useMixerChoice } from "../MixerChoice";
+import { bands } from "../mixer/eq";
+import { EqKnob } from "../mixer/MixerControls";
+import hardware from "../hardware.module.css";
 import type { GuideToolProps } from "../types";
 import {
   createFaultState,
@@ -14,7 +18,9 @@ import {
   isFaultSolved,
   isHeadphoneOnlyCue,
   SIGNAL_FAULTS,
-  SIGNAL_STAGES,
+  signalStages,
+  signalMissions,
+  faultResolution,
   type CrossfaderAssign,
   type CrossfaderPos,
   type InputSource,
@@ -33,6 +39,11 @@ const INPUT_OPTIONS: readonly ChoiceOption<InputSource>[] = [
   { value: "LINE", label: "LINE" },
   { value: "DIGITAL", label: "DIGITAL" },
   { value: "PHONO", label: "PHONO" },
+];
+
+const XONE_INPUTS: readonly ChoiceOption<InputSource>[] = [
+  { value: "USB 1", label: "USB 1" }, { value: "PHONO", label: "PHONO" },
+  { value: "LINE", label: "LINE" }, { value: "USB 2", label: "USB 2" },
 ];
 
 const CF_ASSIGN_OPTIONS: readonly ChoiceOption<CrossfaderAssign>[] = [
@@ -168,7 +179,11 @@ function MeterBar({ label, level, active }: { label: string; level: number; acti
   );
 }
 
-export function SignalTool({ onMission }: GuideToolProps) {
+export function SignalTool({ onMission, ...props }: GuideToolProps) {
+  const device = useMixerChoice(props.storageKey);
+  const { model, lock } = device;
+  const xone = model === "xone";
+  const stages = signalStages(model);
   const [mode, setMode] = useState<ToolMode>("flow");
   const [state, setState] = useState<SignalState>(DEFAULT_SIGNAL_STATE);
   const [selectedStage, setSelectedStage] = useState<SignalStageId>("cdj");
@@ -176,17 +191,24 @@ export function SignalTool({ onMission }: GuideToolProps) {
   const [solvedFaults, setSolvedFaults] = useState<string[]>([]);
   const [showHint, setShowHint] = useState(false);
 
-  const evaluation = useMemo(() => evaluateSignal(state), [state]);
-  const currentFault = SIGNAL_FAULTS[faultIndex];
-  const faultSolved = mode === "fault" && isFaultSolved(currentFault, state);
+  const [lastModel, setLastModel] = useState(model);
+  if (model !== lastModel) {
+    setLastModel(model);
+    setState(DEFAULT_SIGNAL_STATE);
+    if (selectedStage === "filter") setSelectedStage("eq");
+  }
 
-  const stageInfo = SIGNAL_STAGES.find((item) => item.id === selectedStage) ?? SIGNAL_STAGES[0];
+  const evaluation = useMemo(() => evaluateSignal(state, model), [state, model]);
+  const currentFault = SIGNAL_FAULTS[faultIndex];
+  const faultSolved = mode === "fault" && isFaultSolved(currentFault, state, model);
+
+  const stageInfo = stages.find((item) => item.id === selectedStage) ?? stages[0];
 
   useEffect(() => {
-    if (isHeadphoneOnlyCue(state)) {
+    if (isHeadphoneOnlyCue(state, model)) {
       onMission?.("headphone-cue");
     }
-  }, [state, onMission]);
+  }, [state, onMission, model]);
 
   useEffect(() => {
     if (solvedFaults.length >= 2) {
@@ -195,6 +217,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
   }, [solvedFaults.length, onMission]);
 
   const switchMode = (nextMode: ToolMode) => {
+    lock(nextMode === "fault" ? model : null);
     setMode(nextMode);
     setShowHint(false);
     if (nextMode === "fault") {
@@ -213,7 +236,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
   const updateState = <K extends keyof SignalState>(key: K, value: SignalState[K]) => {
     setState((prev) => {
       const next = { ...prev, [key]: value };
-      if (mode === "fault" && isFaultSolved(currentFault, next)) {
+      if (mode === "fault" && isFaultSolved(currentFault, next, model)) {
         setSolvedFaults((list) => (list.includes(currentFault.id) ? list : [...list, currentFault.id]));
       }
       return next;
@@ -221,10 +244,12 @@ export function SignalTool({ onMission }: GuideToolProps) {
   };
 
   const inactive = (id: SignalStageId) => selectedStage !== id && style.inactive;
-  const mainPathStages: readonly SignalStageId[] = ["cdj", "input", "trim", "eq", "fader", "crossfader", "output"];
+  const mainPathStages = stages.filter(stage => stage.id !== "cue");
 
   return (
-    <div data-mode={mode} className={cn(style.root, "@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4")}>
+    <div data-mode={mode} data-xone={xone} className={cn(style.root, "@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4")}>
+      <MixerSettings {...props} choice={device} missions={signalMissions}
+        lockedHint="신호 흐름 보기에서 믹서를 바꿀 수 있습니다." />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChoiceGroup
           label="보기 방식"
@@ -294,7 +319,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
           {faultSolved ? (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 bg-accent px-3 py-2">
               <p className="text-ui font-medium text-accent-foreground">
-                원인을 찾았습니다. {currentFault.resolution}
+                원인을 찾았습니다. {faultResolution(currentFault, model)}
               </p>
               <Button
                 type="button"
@@ -333,9 +358,9 @@ export function SignalTool({ onMission }: GuideToolProps) {
           <span className="text-xs text-muted-foreground">단계를 누르면 그 자리의 역할이 나옵니다</span>
         </div>
 
-        <div className={cn(style.route, "grid grid-cols-2 gap-1.5 @[460px]:grid-cols-4 @[640px]:grid-cols-7")}>
-          {mainPathStages.map((stageId, index) => {
-            const info = SIGNAL_STAGES.find((item) => item.id === stageId)!;
+        <div className={cn(style.route, "grid grid-cols-2 gap-1.5 @[460px]:grid-cols-4", xone ? "@[640px]:grid-cols-8" : "@[640px]:grid-cols-7")}>
+          {mainPathStages.map((info, index) => {
+            const stageId = info.id;
             const active = evaluation.stageActive[stageId];
             const selected = selectedStage === stageId;
             return (
@@ -369,9 +394,9 @@ export function SignalTool({ onMission }: GuideToolProps) {
           })}
         </div>
 
-        {/* EQ 뒤 갈라지는 헤드폰 큐 가지 */}
+        {/* POST EQ에 따라 헤드폰 CUE 분기점이 바뀐다. */}
         <div className={cn(style.branch, "flex flex-wrap items-center gap-2 bg-row px-3 py-2")}>
-          <span className="text-xs text-muted-foreground">EQ 뒤 갈림길 →</span>
+          <span className="text-xs text-muted-foreground">EQ {xone && !state.postEq ? "앞" : "뒤"} 갈림길 →</span>
           <button
             type="button"
             onClick={() => setSelectedStage("cue")}
@@ -389,7 +414,7 @@ export function SignalTool({ onMission }: GuideToolProps) {
               className={cn("inline-block size-1.5", selectedStage === "cue" ? "bg-highlight" : "bg-transparent")}
               aria-hidden="true"
             />
-            CUE · 채널 미터 → 헤드폰
+            {xone ? "CUE → 헤드폰" : "CUE · 채널 미터 → 헤드폰"}
           </button>
           <span className="text-xs text-muted-foreground">
             {evaluation.headphoneCueActive
@@ -444,10 +469,10 @@ export function SignalTool({ onMission }: GuideToolProps) {
             </Button>
           </div>
 
-          <div className={cn("contents", inactive("input"))}>
+          <div className={cn("contents", style.input, inactive("input"))}>
             <ChoiceGroup
               label="입력 선택 (CDJ는 LINE 연결)"
-              options={INPUT_OPTIONS}
+              options={xone ? XONE_INPUTS : INPUT_OPTIONS}
               value={state.inputSource}
               onChange={(next) => updateState("inputSource", next)}
               variant="segment"
@@ -456,35 +481,16 @@ export function SignalTool({ onMission }: GuideToolProps) {
 
           <div className={cn("contents", inactive("trim"))}>
             <StudioSlider
-              label="TRIM"
+              label={xone ? "GAIN" : "TRIM"}
               value={state.trim}
               onChange={(next) => updateState("trim", next)}
               valueText={`${state.trim}%`}
             />
           </div>
 
-          <div className={cn(inactive("eq"), "grid grid-cols-3 gap-2")}>
-            <StudioSlider
-              label="EQ HI"
-              value={state.eqHigh}
-              onChange={(next) => updateState("eqHigh", next)}
-              valueText={`${state.eqHigh}%`}
-              step={10}
-            />
-            <StudioSlider
-              label="EQ MID"
-              value={state.eqMid}
-              onChange={(next) => updateState("eqMid", next)}
-              valueText={`${state.eqMid}%`}
-              step={10}
-            />
-            <StudioSlider
-              label="EQ LOW"
-              value={state.eqLow}
-              onChange={(next) => updateState("eqLow", next)}
-              valueText={`${state.eqLow}%`}
-              step={10}
-            />
+          <div className={cn(inactive("eq"), style.eq, hardware.hardware, "flex justify-evenly")}>
+            {bands[model].map(band => <EqKnob key={band.key} channelLabel="채널 EQ" band={band}
+              value={state.eq[band.key]} onChange={value => updateState("eq", { ...state.eq, [band.key]: value })} />)}
           </div>
         </div>
 
@@ -493,7 +499,10 @@ export function SignalTool({ onMission }: GuideToolProps) {
           <span className="text-ui font-semibold text-secondary-foreground">2. 미리 듣기와 내보내기</span>
 
           <div className={cn(inactive("cue"), "flex items-center justify-between gap-2")}>
-            <span className="text-xs font-medium text-secondary-foreground">채널 CUE</span>
+            {xone ? <Button type="button" variant={state.postEq ? "default" : "secondary"} size="sm"
+              className="min-h-11" aria-pressed={state.postEq} onClick={() => updateState("postEq", !state.postEq)}>
+              POST EQ {state.postEq ? "켬" : "끔"}
+            </Button> : <span className="text-xs font-medium text-secondary-foreground">채널 CUE</span>}
             <Button
               type="button"
               variant={state.cueOn ? "default" : "secondary"}
@@ -508,10 +517,10 @@ export function SignalTool({ onMission }: GuideToolProps) {
 
           <div className={cn(inactive("cue"), "grid grid-cols-2 gap-2")}>
             <StudioSlider
-              label="헤드폰 MIX"
+              label={xone ? "CUE/MST" : "헤드폰 MIX"}
               value={state.headphoneMix}
               onChange={(next) => updateState("headphoneMix", next)}
-              valueText={state.headphoneMix <= 10 ? "CUE" : state.headphoneMix >= 90 ? "MASTER" : `${state.headphoneMix}%`}
+              valueText={state.headphoneMix <= 10 ? "CUE" : state.headphoneMix >= 90 ? (xone ? "MST" : "MASTER") : `${state.headphoneMix}%`}
               step={10}
             />
             <StudioSlider
@@ -533,8 +542,8 @@ export function SignalTool({ onMission }: GuideToolProps) {
 
           <div className={cn(inactive("crossfader"), style.cross, "flex flex-col gap-2")}>
             <ChoiceGroup
-              label="크로스페이더 할당"
-              options={CF_ASSIGN_OPTIONS}
+              label={xone ? "XFADER 할당" : "크로스페이더 할당"}
+              options={xone ? [{ value: "A", label: "X" }, { value: "THRU", label: "OFF" }, { value: "B", label: "Y" }] : CF_ASSIGN_OPTIONS}
               value={state.crossfaderAssign}
               onChange={(next) => updateState("crossfaderAssign", next)}
               variant="segment"
@@ -542,13 +551,19 @@ export function SignalTool({ onMission }: GuideToolProps) {
             {state.crossfaderAssign !== "THRU" && (
               <ChoiceGroup
                 label="크로스페이더 위치"
-                options={CF_POS_OPTIONS}
+                options={xone ? [{ value: "A", label: "X 쪽" }, { value: "CENTER", label: "가운데" }, { value: "B", label: "Y 쪽" }] : CF_POS_OPTIONS}
                 value={state.crossfaderPos}
                 onChange={(next) => updateState("crossfaderPos", next)}
                 variant="segment"
               />
             )}
           </div>
+
+          {xone && <div className={cn(inactive("filter"), style.cross)}>
+            <ChoiceGroup label="FILTER 할당" variant="segment" value={state.filter}
+              options={[{ value: "1", label: "1" }, { value: "OFF", label: "OFF" }, { value: "2", label: "2" }]}
+              onChange={next => updateState("filter", next)} />
+          </div>}
 
           <div className={cn(inactive("output"), "grid grid-cols-2 gap-2")}>
             <StudioSlider
