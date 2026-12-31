@@ -4,8 +4,10 @@
  */
 "use server";
 
+import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
-import { and, asc, eq, inArray, isNull, ne, notLike, or, sql } from "drizzle-orm";
+import { audienceAccess } from "@/lib/community-audience";
+import { and, asc, eq, isNull, ne, notLike, or, sql } from "drizzle-orm";
 import { createDb } from "@/db/client";
 import { postReads, postReminders, posts, profiles } from "@/db/schema";
 import { notifyPush } from "@/lib/push/notify";
@@ -31,7 +33,7 @@ export async function recordPostRead(postId: string): Promise<void> {
   await createDb().run(sql`
     INSERT OR IGNORE INTO post_reads (post_id, student_id, first_read_at)
     SELECT id, ${studentId}, ${now} FROM posts
-    WHERE id = ${postId} AND deleted_at IS NULL AND author_id <> ${studentId}
+    WHERE id = ${postId} AND deleted_at IS NULL AND author_id <> ${studentId} AND ${audienceAccess(posts.audience, session)}
   `);
 }
 
@@ -41,7 +43,7 @@ export async function recordPostRead(postId: string): Promise<void> {
  */
 export async function recordCommunityPostView(postId: string, readAt: number, boundaryIds: string[]) {
   if (await isReadOnlyRequest()) return;
-  const { user } = await requirePortalAuth();
+  const { user, membership } = await requirePortalAuth();
   if (!user.id || typeof postId !== "string" || !postId || !Number.isSafeInteger(readAt) ||
     readAt <= 0 || readAt > Math.floor(Date.now() / 1000) || !Array.isArray(boundaryIds)) return;
   // 경계 초의 댓글을 실제로 화면에 보낸 드문 경우만 그 초가 끝나기를 기다려 한 번에 기록한다.
@@ -54,7 +56,7 @@ export async function recordCommunityPostView(postId: string, readAt: number, bo
         SELECT 1 FROM comments AS c WHERE c.post_id = p.id AND c.created_at = ${readAt}
           AND c.author_id <> ${user.id} AND c.id NOT IN (SELECT value FROM json_each(${JSON.stringify(boundaryIds)}))
       ) THEN 1 ELSE 0 END
-    FROM posts AS p WHERE p.id = ${postId} AND p.deleted_at IS NULL
+    FROM posts AS p WHERE p.id = ${postId} AND p.deleted_at IS NULL AND ${audienceAccess(sql`p.audience`, { membership })}
     ON CONFLICT(post_id, profile_id) DO UPDATE SET
       last_viewed_at = max(community_post_views.last_viewed_at, excluded.last_viewed_at)
     RETURNING last_viewed_at
@@ -111,7 +113,7 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
   await requireAdmin();
   const db = createDb();
   const [post] = await db
-    .select({ authorId: posts.authorId, boardType: posts.boardType, lastRemindedAt: postReminders.lastRemindedAt })
+    .select({ authorId: posts.authorId, audience: posts.audience, boardType: posts.boardType, lastRemindedAt: postReminders.lastRemindedAt })
     .from(posts)
     .leftJoin(postReminders, eq(postReminders.postId, posts.id))
     .where(eq(posts.id, postId))
@@ -120,7 +122,7 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
 
   const activeStudent = and(
     eq(profiles.role, "student"),
-    inArray(profiles.accountStatus, ["ACTIVE", "COMMUNITY"]),
+    audienceAccess(post.audience, profiles.accountStatus),
     ne(profiles.id, post.authorId),
   );
   const [readRows, students] = await Promise.all([
@@ -160,11 +162,12 @@ export async function getPostReadSummary(postId: string): Promise<PostReadSummar
 export async function remindPostUnread(
   postId: string,
 ): Promise<{ success: true; sentTo: number; remindedAt: Date } | { success: false; error: string }> {
+  if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const session = await requireAdmin();
   if (typeof postId !== "string" || !postId) return { success: false, error: "게시물을 찾지 못했습니다." };
   const summary = await getPostReadSummary(postId);
   if (!summary || !summary.canRemind) return { success: false, error: "공지 게시물만 다시 알릴 수 있습니다." };
-  if (summary.unread.length === 0) return { success: false, error: "안 읽은 학생이 없습니다." };
+  if (summary.unread.length === 0) return { success: false, error: "안 읽은 사람이 없습니다." };
   const db = createDb();
   const [target] = await db.select({ title: posts.title, deletedAt: posts.deletedAt }).from(posts).where(eq(posts.id, postId)).limit(1);
   if (!target || target.deletedAt) return { success: false, error: "휴지통에 있는 공지는 다시 알릴 수 없습니다." };
@@ -181,7 +184,7 @@ export async function remindPostUnread(
   await notifyPush(
     { kind: "profiles", profileIds: summary.unread.map((student) => student.id) },
     pushMessages.announcementReminder({ postId, title: target.title }),
-    { excludeProfileId: session.user.id },
+    { excludeProfileId: session.user.id, community: { postId } },
   );
   return { success: true, sentTo: summary.unread.length, remindedAt: new Date(now * 1000) };
 }

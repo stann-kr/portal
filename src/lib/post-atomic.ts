@@ -1,5 +1,6 @@
 import { canPostSql } from "@/lib/student-status";
 import { and, eq, sql } from "drizzle-orm";
+import { audienceAccess, type CommunityAudience } from "@/lib/community-audience";
 import type { DbContext } from "@/db/client";
 import {
   postRevisions,
@@ -39,7 +40,10 @@ import {
   postMediaPurgeStatements,
 } from "@/lib/media-lifecycle-atomic";
 
+type PostActor = DocumentAtomicActor & { membership?: "community" };
+
 type PostHead = {
+  audience: CommunityAudience;
   id: string;
   authorId: string;
   category: string;
@@ -88,7 +92,8 @@ export type PostMutationResult =
     };
 
 export type CreatePostWrite = {
-  actor: DocumentAtomicActor;
+  audience?: CommunityAudience;
+  actor: PostActor;
   postId: string;
   operationId: string;
   snapshot: Omit<PostCanonicalSnapshot, "deletedAt">;
@@ -96,7 +101,8 @@ export type CreatePostWrite = {
 };
 
 export type UpdatePostWrite = {
-  actor: DocumentAtomicActor;
+  audience?: CommunityAudience;
+  actor: PostActor;
   postId: string;
   operationId: string;
   baseRevision: number;
@@ -115,7 +121,7 @@ export type UpdatePostWrite = {
 };
 
 export type SetPostPinWrite = {
-  actor: DocumentAtomicActor;
+  actor: PostActor;
   postId: string;
   operationId: string;
   baseRevision: number;
@@ -124,7 +130,7 @@ export type SetPostPinWrite = {
 };
 
 export type PostLifecycleWrite = {
-  actor: DocumentAtomicActor;
+  actor: PostActor;
   postId: string;
   operationId: string;
   baseRevision: number;
@@ -164,11 +170,12 @@ function snapshotsEqual(
   );
 }
 
-async function findPost(context: DbContext, postId: string): Promise<PostHead | null> {
+async function findPost(context: DbContext, postId: string, actor: PostActor): Promise<PostHead | null> {
   const [post] = await asDocumentReadDb(context)
     .select({
       id: posts.id,
       authorId: posts.authorId,
+      audience: posts.audience,
       category: posts.category,
       boardType: posts.boardType,
       isPinned: posts.isPinned,
@@ -183,17 +190,17 @@ async function findPost(context: DbContext, postId: string): Promise<PostHead | 
       deletedById: posts.deletedById,
     })
     .from(posts)
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), audienceAccess(posts.audience, actor)))
     .limit(1);
   return post ?? null;
 }
 
-function canMutatePost(actor: DocumentAtomicActor, post: PostHead): boolean {
+function canMutatePost(actor: PostActor, post: PostHead): boolean {
   return actor.isAdmin || actor.id === post.authorId;
 }
 
 function canAccessPostTombstone(
-  actor: DocumentAtomicActor,
+  actor: PostActor,
   tombstone: { ownerId: string },
 ): boolean {
   return actor.isAdmin || actor.id === tombstone.ownerId;
@@ -245,7 +252,7 @@ function postRevisionInsertStatement(input: {
 async function resolvePostReceiptReplay(
   context: DbContext,
   input: {
-    actor: DocumentAtomicActor;
+    actor: PostActor;
     operationId: string;
     operationType: PostCanonicalRequest["operationType"];
     request: PostCanonicalRequest;
@@ -275,7 +282,7 @@ async function resolvePostReceiptReplay(
     };
   }
 
-  const post = await findPost(context, receipt.resourceId);
+  const post = await findPost(context, receipt.resourceId, input.actor);
   const tombstone = post
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", receipt.resourceId);
@@ -331,6 +338,7 @@ function createPostCreateRequest(
     subjectId: write.actor.id,
     baseRevision: null,
     snapshot: { ...write.snapshot, deletedAt: null },
+    audience: write.audience,
   };
 }
 
@@ -408,12 +416,12 @@ async function isCollabEpochStale(
 
 async function classifyPostMutation(
   context: DbContext,
-  actor: DocumentAtomicActor,
+  actor: PostActor,
   postId: string,
   baseRevision?: number,
   collabEpoch?: number,
 ): Promise<PostMutationResult> {
-  const post = await findPost(context, postId);
+  const post = await findPost(context, postId, actor);
   if (post) {
     if (!canMutatePost(actor, post)) {
       return { ok: false, reason: "NOT_FOUND_OR_FORBIDDEN" };
@@ -449,6 +457,7 @@ export async function createPostAtomically(
 ): Promise<PostMutationResult> {
   const snapshot: PostCanonicalSnapshot = { ...write.snapshot, deletedAt: null };
   const request = createPostCreateRequest(write);
+  const audience = write.actor.isAdmin && snapshot.boardType === "ANNOUNCEMENT" ? write.audience ?? "ALL" : "ALL";
   const requestHash = createPostRequestHash(request);
   const replay = await resolvePostReceiptReplay(context, {
     actor: write.actor,
@@ -469,7 +478,7 @@ export async function createPostAtomically(
       : { ok: false, reason: "NOT_FOUND_OR_FORBIDDEN" };
   }
 
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const recordId = deriveDocumentOperationRecordId(write.actor.id, write.operationId);
   if (existing) {
     if (existing.authorId !== write.actor.id) {
@@ -483,7 +492,7 @@ export async function createPostAtomically(
         currentRevision: existing.version,
       };
     }
-    if (!snapshotsEqual(postSnapshot(existing), snapshot)) {
+    if (audience !== existing.audience || !snapshotsEqual(postSnapshot(existing), snapshot)) {
       return {
         ok: false,
         reason: "OPERATION_PAYLOAD_CONFLICT",
@@ -503,7 +512,7 @@ export async function createPostAtomically(
             SELECT ?, ?, ?, author_id, 'COMMUNITY_POST', 'CREATE', id, ?, ?, version, ?
             FROM posts
             WHERE id = ? AND author_id = ? AND deleted_at IS NULL
-              AND category = ? AND board_type = ? AND is_pinned = ?
+              AND category = ? AND board_type = ? AND is_pinned = ? AND audience = ?
               AND media_url IS ? AND media_object_id IS ?
               AND title = ? AND content_html = ?
           `,
@@ -519,6 +528,7 @@ export async function createPostAtomically(
             snapshot.category,
             snapshot.boardType,
             Number(snapshot.isPinned),
+            audience,
             snapshot.mediaUrl,
             snapshot.mediaObjectId,
             snapshot.title,
@@ -584,9 +594,9 @@ export async function createPostAtomically(
           INSERT INTO posts (
             id, author_id, category, title, content_html, board_type,
             is_pinned, media_url, media_object_id, created_at, updated_at, version,
-            deleted_at, deleted_by_id
+            deleted_at, deleted_by_id, audience
           )
-          SELECT ?, profile.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL
+          SELECT ?, profile.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?
           FROM profiles AS profile
           WHERE profile.id = ? AND ${canPostSql("profile")} AND (? <> 'ANNOUNCEMENT' OR ? = 1)
         `,
@@ -601,6 +611,7 @@ export async function createPostAtomically(
           snapshot.mediaObjectId,
           documentEpochSeconds(write.now),
           documentEpochSeconds(write.now),
+          audience,
           write.actor.id,
           snapshot.boardType,
           Number(write.actor.isAdmin),
@@ -651,11 +662,14 @@ export async function updatePostAtomically(
   context: DbContext,
   write: UpdatePostWrite,
 ): Promise<PostMutationResult> {
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const tombstone = existing
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", write.postId);
   const subjectId = existing?.authorId ?? tombstone?.subjectId ?? "unknown";
+  const audience = existing?.boardType === "ANNOUNCEMENT"
+    ? (write.actor.isAdmin ? write.audience : undefined) ?? existing.audience
+    : "ALL";
   const nextSnapshot = existing
     ? {
         ...postSnapshot(existing, null),
@@ -672,6 +686,7 @@ export async function updatePostAtomically(
     baseRevision: write.baseRevision,
     title: write.title,
     contentHtml: write.contentHtml,
+    audience: write.audience,
     ...(write.mediaLinkUrl === undefined ? {} : { mediaLinkUrl: write.mediaLinkUrl }),
     ...(write.category === undefined ? {} : { category: write.category }),
   };
@@ -712,7 +727,7 @@ export async function updatePostAtomically(
 
   const recordId = deriveDocumentOperationRecordId(write.actor.id, write.operationId);
   const collabCondition = collabEpochCondition(write.collabEpoch);
-  if (snapshotsEqual(postSnapshot(existing, null), nextSnapshot)) {
+  if (audience === existing.audience && snapshotsEqual(postSnapshot(existing, null), nextSnapshot)) {
     try {
       await executeDocumentStatementsAtomically(context, [
         {
@@ -787,7 +802,7 @@ export async function updatePostAtomically(
       {
         query: `
           UPDATE posts
-          SET title = ?, content_html = ?, media_url = ?, category = ?, updated_at = ?, version = version + 1
+          SET title = ?, content_html = ?, media_url = ?, category = ?, audience = ?, updated_at = ?, version = version + 1
           WHERE id = ? AND version = ? AND deleted_at IS NULL
             AND (author_id = ? OR ? = 1)${collabCondition.clause}
         `,
@@ -796,6 +811,7 @@ export async function updatePostAtomically(
           write.contentHtml,
           nextSnapshot.mediaUrl,
           nextSnapshot.category,
+          audience,
           documentEpochSeconds(write.now),
           write.postId,
           write.baseRevision,
@@ -848,7 +864,7 @@ export async function setPostPinAtomically(
   context: DbContext,
   write: SetPostPinWrite,
 ): Promise<PostMutationResult> {
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const tombstone = existing
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", write.postId);
@@ -1000,7 +1016,7 @@ async function mutatePostTrashState(
   write: PostLifecycleWrite,
   operationType: "TRASH" | "RESTORE_TRASH",
 ): Promise<PostMutationResult> {
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const tombstone = existing
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", write.postId);
@@ -1150,7 +1166,7 @@ export async function restorePostRevisionAtomically(
   context: DbContext,
   write: RestorePostRevisionWrite,
 ): Promise<PostMutationResult> {
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const tombstone = existing
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", write.postId);
@@ -1324,7 +1340,7 @@ export async function purgePostAtomically(
   context: DbContext,
   write: PostLifecycleWrite,
 ): Promise<PostMutationResult> {
-  const existing = await findPost(context, write.postId);
+  const existing = await findPost(context, write.postId, write.actor);
   const tombstone = existing
     ? null
     : await findDocumentTombstone(context, "COMMUNITY_POST", write.postId);

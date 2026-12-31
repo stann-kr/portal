@@ -24,7 +24,8 @@ import {
 import { communityAuthorName, groupDisplayName } from "@/lib/public-author-name";
 import { notifyPush } from "@/lib/push/notify";
 import { isSilentPush } from "@/lib/push/silent";
-import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { audienceAccess, type CommunityAudience } from "@/lib/community-audience";
+import { signedUpRecipients } from "@/lib/push-notice-audience";
 import { createSecureUuid } from "@/lib/secure-uuid";
 import { planSurveyEdit, surveyEditStatements } from "@/lib/survey-edit";
 import {
@@ -53,6 +54,7 @@ import {
 type ActionResult<T = object> = ({ success: true } & T) | { success: false; error: string; refreshQuestions?: boolean };
 
 export type SurveyListItem = {
+  audience: CommunityAudience;
   id: string;
   title: string;
   publicResults: boolean;
@@ -68,6 +70,7 @@ export type SurveyListItem = {
 };
 
 export type SurveyEditData = {
+  audience: CommunityAudience;
   id: string;
   version: number;
   title: string;
@@ -81,6 +84,7 @@ export type SurveyEditData = {
 };
 
 export type SurveyResults = {
+  audience: CommunityAudience;
   hasOpened: boolean;
   id: string;
   version: number;
@@ -91,7 +95,7 @@ export type SurveyResults = {
   status: SurveyStatus;
   closesAt: Date | null;
   responseCount: number;
-  /** 지금 수강 중이고 가입한 학생 수. */
+  /** 지금 설문을 받을 수 있는 인원. */
   targetCount: number;
   people: { responseId?: string; acked?: boolean; name: string; submittedAt: Date; answers: Record<string, SurveyAnswerValue> }[];
   anonymousCount: number;
@@ -181,9 +185,11 @@ async function countResponses(surveyId: string): Promise<number> {
   return row?.value ?? 0;
 }
 
-async function findSurvey(surveyId: unknown) {
+async function findSurvey(surveyId: unknown, session: AuthSession) {
   if (typeof surveyId !== "string" || !surveyId) return null;
-  const [row] = await createDb().select().from(surveys).where(and(eq(surveys.id, surveyId), isNull(surveys.deletedAt))).limit(1);
+  const [row] = await createDb().select().from(surveys).where(and(
+    eq(surveys.id, surveyId), isNull(surveys.deletedAt), audienceAccess(surveys.audience, session),
+  )).limit(1);
   return row ?? null;
 }
 
@@ -237,7 +243,8 @@ export async function createSurvey(input: {
     const [saved] = await db.select().from(surveys).where(eq(surveys.requestId, requestId)).limit(1);
     if (!saved) return null;
     if (saved.deletedAt) return { success: false, error: "앞서 저장한 설문이 휴지통에 있습니다." };
-    const same = saved.title === parsed.value.title
+    const same = saved.audience === (parsed.value.audience ?? "ALL")
+      && saved.title === parsed.value.title
       && saved.repeatable === (parsed.value.repeatable ?? false)
       && saved.publicResults === (parsed.value.publicResults ?? false)
       && saved.description === parsed.value.description
@@ -251,10 +258,10 @@ export async function createSurvey(input: {
   try {
     await executeDocumentStatementsAtomically(createDbContext(), [
       {
-        query: `INSERT INTO surveys (id, request_id, title, description, show_names, public_results, repeatable, status, closes_at, created_by_id, created_at, updated_at, version)
-          VALUES (?, ?, ?, ?, 1, ?, ?, 'DRAFT', ?, ?, ?, ?, 1)`,
+        query: `INSERT INTO surveys (id, request_id, audience, title, description, show_names, public_results, repeatable, status, closes_at, created_by_id, created_at, updated_at, version)
+          VALUES (?, ?, ?, ?, ?, 1, ?, ?, 'DRAFT', ?, ?, ?, ?, 1)`,
         params: [
-          surveyId, requestId, parsed.value.title, parsed.value.description, parsed.value.publicResults ? 1 : 0, parsed.value.repeatable ? 1 : 0,
+          surveyId, requestId, parsed.value.audience ?? "ALL", parsed.value.title, parsed.value.description, parsed.value.publicResults ? 1 : 0, parsed.value.repeatable ? 1 : 0,
           closesAt.value ? seconds(closesAt.value.getTime()) : null, session.user.id, seconds(now), seconds(now),
         ],
       },
@@ -279,9 +286,9 @@ export async function updateSurvey(input: {
   survey: unknown;
   closesAt: unknown;
 }): Promise<ActionResult<{ version: number }>> {
-  await requireAdmin();
+  const session = await requireAdmin();
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const survey = await findSurvey(input?.surveyId);
+  const survey = await findSurvey(input?.surveyId, session);
   if (!survey) return { success: false, error: "설문을 찾을 수 없습니다." };
   if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 저장해 주세요." };
   const parsed = normalizeSurveyInput(input.survey);
@@ -312,10 +319,10 @@ export async function updateSurvey(input: {
   const nextVersion = survey.version + 1;
   const statements: DocumentAtomicStatement[] = [
     {
-      query: `UPDATE surveys SET title = ?, description = ?, show_names = 1, public_results = ?, repeatable = ?, closes_at = ?, updated_at = ?, version = ?
+      query: `UPDATE surveys SET audience = ?, title = ?, description = ?, show_names = 1, public_results = ?, repeatable = ?, closes_at = ?, updated_at = ?, version = ?
         WHERE id = ? AND deleted_at IS NULL AND version = ?${requiresEmpty ? " AND NOT EXISTS (SELECT 1 FROM survey_responses WHERE survey_id = ?)" : ""}`,
       params: [
-        parsed.value.title, parsed.value.description, publicResults ? 1 : 0, repeatable ? 1 : 0,
+        parsed.value.audience ?? survey.audience, parsed.value.title, parsed.value.description, publicResults ? 1 : 0, repeatable ? 1 : 0,
         closesAt.value ? seconds(closesAt.value.getTime()) : null,
         seconds(now), nextVersion, survey.id, survey.version, ...(requiresEmpty ? [survey.id] : []),
       ],
@@ -345,7 +352,7 @@ export async function updateSurvey(input: {
   return { success: true, version: nextVersion };
 }
 
-/** 관리자: 설문을 열거나 닫는다. 처음 열 때만 수강 중 학생에게 알린다. */
+/** 관리자: 설문을 열거나 닫는다. 처음 열 때만 받는 사람에게 알린다. */
 export async function setSurveyStatus(input: {
   surveyId: unknown;
   version: unknown;
@@ -354,7 +361,7 @@ export async function setSurveyStatus(input: {
 }): Promise<ActionResult<{ version: number }>> {
   const session = await requireAdmin();
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const survey = await findSurvey(input?.surveyId);
+  const survey = await findSurvey(input?.surveyId, session);
   if (!survey) return { success: false, error: "설문을 찾을 수 없습니다." };
   const status = input.status === "OPEN" || input.status === "CLOSED" ? input.status : null;
   if (!status) return { success: false, error: "바꿀 상태를 확인하지 못했습니다." };
@@ -381,7 +388,7 @@ export async function setSurveyStatus(input: {
     return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
   }
   if (firstOpen && !isSilentPush(session, input.pushMode)) {
-    const students = await createDb().select({ id: profiles.id }).from(profiles).where(activeSignedUpStudent);
+    const students = await createDb().select({ id: profiles.id }).from(profiles).where(signedUpRecipients(survey.audience));
     if (students.length > 0) {
       await notifyPush(
         { kind: "profiles", profileIds: students.map((student) => student.id) },
@@ -392,7 +399,7 @@ export async function setSurveyStatus(input: {
           url: `/community/surveys/${encodeURIComponent(survey.id)}`,
           tag: `survey:${survey.id}`,
         },
-        { excludeProfileId: session.user.id },
+        { excludeProfileId: session.user.id, community: { surveyId: survey.id } },
       );
     }
   }
@@ -402,9 +409,9 @@ export async function setSurveyStatus(input: {
 
 /** 휴지통 이동·복구·영구 삭제는 확인한 버전에서만 가능하다. */
 export async function deleteSurvey(input: { surveyId: unknown; version: unknown }): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
   if (await isReadOnlyRequest()) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
-  const survey = await findSurvey(input?.surveyId);
+  const survey = await findSurvey(input?.surveyId, session);
   if (!survey) return { success: true };
   if (input.version !== survey.version) return { success: false, error: "다른 곳에서 설문을 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요." };
   const now = new Date();
@@ -421,7 +428,7 @@ export async function deleteSurvey(input: { surveyId: unknown; version: unknown 
 export async function getTrashedSurveys() {
   await requireAdmin();
   return createDb().select({
-    id: surveys.id, title: surveys.title, status: surveys.status, deletedAt: surveys.deletedAt, version: surveys.version,
+    id: surveys.id, audience: surveys.audience, title: surveys.title, status: surveys.status, deletedAt: surveys.deletedAt, version: surveys.version,
     responseCount: sql<number>`(SELECT count(*) FROM survey_responses r WHERE r.survey_id = "surveys"."id")`.mapWith(Number),
   }).from(surveys).where(isNotNull(surveys.deletedAt)).orderBy(desc(surveys.deletedAt));
 }
@@ -446,8 +453,8 @@ export async function changeTrashedSurvey(id: string, version: number, action: "
 
 /** 편집기는 화면 순번으로 조건을 편집하고, 저장할 때 원래 순번을 함께 보낸다. */
 export async function getSurveyForEdit(surveyId: string): Promise<SurveyEditData | null> {
-  await requireAdmin();
-  const survey = await findSurvey(surveyId);
+  const session = await requireAdmin();
+  const survey = await findSurvey(surveyId, session);
   if (!survey) return null;
   const [stored, responseCount, answers] = await Promise.all([
     loadQuestions(survey.id), countResponses(survey.id),
@@ -478,6 +485,7 @@ export async function getSurveyForEdit(surveyId: string): Promise<SurveyEditData
   });
   return {
     id: survey.id,
+    audience: survey.audience,
     version: survey.version,
     title: survey.title,
     description: survey.description,
@@ -515,8 +523,8 @@ export async function setSurveyResponseAck(responseId: string, updatedAt: number
 
 /** 공개 여부와 답을 한 문장으로 읽어 다시 내는 중에도 익명 답이 이전 이름에 붙지 않게 한다. */
 export async function getSurveyResults(surveyId: string): Promise<SurveyResults | null> {
-  await requireAdmin();
-  const survey = await findSurvey(surveyId);
+  const session = await requireAdmin();
+  const survey = await findSurvey(surveyId, session);
   if (!survey) return null;
   return readSurveyResults(survey, false);
 }
@@ -526,7 +534,7 @@ export async function getPublicSurveyResults(surveyId: string): Promise<PublicSu
   const session = await requirePortalAuth();
   const studentId = requireStudent(session);
   if (session.studentView) return null;
-  const survey = await findSurvey(surveyId);
+  const survey = await findSurvey(surveyId, session);
   if (!survey || survey.status === "DRAFT" || !survey.publicResults) return null;
   if (isSurveyAccepting(survey.status, survey.closesAt, Date.now())) {
     const [mine] = await createDb().select({ id: surveyResponses.id }).from(surveyResponses)
@@ -535,7 +543,7 @@ export async function getPublicSurveyResults(surveyId: string): Promise<PublicSu
   }
   const { repeatable, responseCount, people, questions, hasAnonymousAnswers } = await readSurveyResults(survey, true);
   // 조회 중 비공개로 바뀌거나 다시 열린 설문의 결과도 보내지 않는다.
-  const latest = await findSurvey(survey.id);
+  const latest = await findSurvey(survey.id, session);
   if (!latest?.publicResults || latest.version !== survey.version || hasAnonymousAnswers) return null;
   return { repeatable, responseCount, people, questions };
 }
@@ -547,7 +555,7 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
     forStudents ? [] : db.select({ id: profiles.id, name: communityAuthorName(true), at: surveyViews.firstViewedAt })
       .from(profiles)
       .leftJoin(surveyViews, and(eq(surveyViews.profileId, profiles.id), eq(surveyViews.surveyId, survey.id)))
-      .where(activeSignedUpStudent)
+      .where(signedUpRecipients(survey.audience))
       .orderBy(asc(surveyViews.firstViewedAt), asc(profiles.id)),
     db.select({
       responseId: surveyResponses.id,
@@ -604,6 +612,7 @@ async function readSurveyResults(survey: typeof surveys.$inferSelect, forStudent
   });
   return {
     id: survey.id,
+    audience: survey.audience,
     version: survey.version,
     title: survey.title,
     description: survey.description,
@@ -643,15 +652,15 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
   const found = await db
     .select({
       ...(isAdmin ? { readCount: sql<number>`(
-        SELECT count(*) FROM profiles WHERE ${activeSignedUpStudent} AND (
+        SELECT count(*) FROM profiles WHERE ${signedUpRecipients(sql`"surveys"."audience"`)} AND (
           EXISTS (SELECT 1 FROM survey_views AS v WHERE v.survey_id = "surveys"."id" AND v.profile_id = profiles.id)
           OR (EXISTS (SELECT 1 FROM survey_responses AS r WHERE r.survey_id = "surveys"."id" AND r.student_id = profiles.id AND r.named = 1)))
       )`.mapWith(Number) } : {}),
-      id: surveys.id, title: surveys.title, publicResults: surveys.publicResults, repeatable: surveys.repeatable,
+      id: surveys.id, audience: surveys.audience, title: surveys.title, publicResults: surveys.publicResults, repeatable: surveys.repeatable,
       status: surveys.status, closesAt: surveys.closesAt, createdAt: surveys.createdAt,
     })
     .from(surveys)
-    .where(and(isNull(surveys.deletedAt), isAdmin ? undefined : ne(surveys.status, "DRAFT")))
+    .where(and(isNull(surveys.deletedAt), audienceAccess(surveys.audience, session), isAdmin ? undefined : ne(surveys.status, "DRAFT")))
     .orderBy(desc(surveys.createdAt), desc(surveys.id))
     .limit(SURVEY_LIST_LIMIT + 1);
   const rows = found.slice(0, SURVEY_LIST_LIMIT);
@@ -693,11 +702,12 @@ export async function listSurveys(): Promise<{ surveys: SurveyListItem[]; trunca
 /** 미리 받기와 분리해 학생 화면이 실제로 보일 때만 호출한다. */
 export async function recordSurveyView(surveyId: string): Promise<void> {
   if (await isReadOnlyRequest()) return;
-  const { user, studentView } = await requirePortalAuth();
+  const { user, studentView, membership } = await requirePortalAuth();
   if (studentView || user.role !== "student" || !user.id || typeof surveyId !== "string" || !surveyId) return;
   await createDb().run(sql`
     INSERT OR IGNORE INTO survey_views (survey_id, profile_id, first_viewed_at)
     SELECT id, ${user.id}, ${seconds(Date.now())} FROM surveys WHERE id = ${surveyId} AND deleted_at IS NULL AND status <> 'DRAFT'
+      AND ${audienceAccess(surveys.audience, { membership })}
   `);
 }
 
@@ -705,7 +715,7 @@ export async function recordSurveyView(surveyId: string): Promise<void> {
 export async function getSurveyForStudent(surveyId: string): Promise<StudentSurvey | null> {
   const session = await requirePortalAuth();
   const studentId = requireStudent(session);
-  const survey = await findSurvey(surveyId);
+  const survey = await findSurvey(surveyId, session);
   if (!survey || survey.status === "DRAFT") return null;
   const db = createDb();
   const [stored, rows] = await Promise.all([
@@ -781,7 +791,7 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
   const session = await requirePortalAuth();
   if (session.studentView) return { success: false, error: STUDENT_VIEW_WRITE_MESSAGE };
   const studentId = requireStudent(session);
-  const survey = await findSurvey(input?.surveyId);
+  const survey = await findSurvey(input?.surveyId, session);
   if (!survey || survey.status === "DRAFT") return { success: false, error: "설문을 찾을 수 없습니다." };
   const now = Date.now();
   if (!isSurveyAccepting(survey.status, survey.closesAt, now)) return { success: false, error: "마감된 설문입니다." };
@@ -832,7 +842,7 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
         SELECT ?, ?, ?, request_key, ?,
           max(?, coalesce((SELECT max(updated_at) FROM survey_responses WHERE survey_id = ? AND entry_key = ''), 0)),
           1 FROM (SELECT ? AS request_key) WHERE EXISTS (
-          SELECT 1 FROM surveys WHERE id = ? AND deleted_at IS NULL AND version = ? AND public_results = ? AND repeatable = ?
+          SELECT 1 FROM surveys WHERE id = ? AND deleted_at IS NULL AND version = ? AND public_results = ? AND repeatable = ? AND audience = ?
             AND ((repeatable = 0 AND request_key = '') OR (repeatable = 1
               AND request_key GLOB '????????-????-4???-[89ab]???-????????????'
               AND length(replace(request_key, '-', '')) = 32
@@ -843,7 +853,7 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
           updated_at = max(survey_responses.updated_at + 1, excluded.updated_at), named = excluded.named, acked_at = NULL
           WHERE excluded.entry_key = ''`,
       params: [responseId, survey.id, studentId, seconds(now), updatedAt, survey.id, entryKey,
-        survey.id, survey.version, survey.publicResults ? 1 : 0, survey.repeatable ? 1 : 0,
+        survey.id, survey.version, survey.publicResults ? 1 : 0, survey.repeatable ? 1 : 0, survey.audience,
         seconds(now)],
     },
     DOCUMENT_CONDITIONAL_WRITE_SENTINEL,
@@ -872,7 +882,7 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
   try {
     await executeDocumentStatementsAtomically(createDbContext(), statements);
   } catch {
-    if (survey.repeatable && await findSurvey(survey.id)) {
+    if (survey.repeatable && await findSurvey(survey.id, session)) {
       const [saved] = await db.select({ id: surveyResponses.id, named: surveyResponses.named }).from(surveyResponses).where(match);
       if (saved) {
         const rows = await db.select().from(surveyAnswers).where(eq(surveyAnswers.responseId, saved.id));
@@ -881,7 +891,7 @@ export async function submitSurveyResponse(input: { version?: number; surveyId: 
         return same ? { success: true, updated: false } : { success: false, error: "앞서 보낸 답과 내용이 다릅니다. 쓴 답을 확인한 뒤 새로 보내 주세요." };
       }
     }
-    const latest = await findSurvey(survey.id);
+    const latest = await findSurvey(survey.id, session);
     if (!latest || !isSurveyAccepting(latest.status, latest.closesAt, Date.now())) return { success: false, error: "마감된 설문입니다." };
     if (latest.repeatable !== survey.repeatable) return { success: false, error: modeChanged };
     if (latest.publicResults !== survey.publicResults) return { success: false, error: changed };

@@ -1,17 +1,18 @@
 /**
  * 커뮤니티 멘션 기록(0045 `community_mentions`, 캔버스 Mentions1213) — 서버 action에서만 부른다.
  *
- * - 부를 수 있는 사람: 가입한 학생·커뮤니티 멤버과 관리자(Stann). 나 자신은 없다.
+ * - 부를 수 있는 사람: 가입한 수강생·커뮤니티 멤버와 관리자(Stann). 나 자신은 없다.
  * - 서버는 넘어온 id를 다시 확인한다. 글 본문 HTML의 멘션 표식도 같은 기준으로 맞춰(rewriteMentionSpans)
- *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(나중에 수강을 마친 학생 등)은
+ *   저장 HTML의 표식과 기록이 어긋나지 않게 한다. 앞서 저장된 본문에 이미 있던 표식(지금은 보관된 계정 등)은
  *   글자를 그대로 두되 새로 기록·알림하지 않는다.
  * - 글·댓글을 고치면 새로 불린 사람의 줄만 더하고(알림 대상), 빠진 사람의 줄은 지운다.
  */
-import { and, desc, eq, inArray, isNull, ne, notLike, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { profileAudienceAccess, type CommunityAudience } from "@/lib/community-audience";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { DrizzleDb } from "@/db/client";
 import { comments, communityMentions, posts, profiles } from "@/db/schema";
-import { INVITE_HASH_PREFIX } from "@/lib/password-storage";
+import { signedUpRecipients } from "@/lib/push-notice-audience";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import {
   commentEditableText,
@@ -31,11 +32,12 @@ const ID_CHUNK = 90;
 /** 학생 홈 카드·업무함 줄에 보이는 최대 수. */
 export const MENTION_INBOX_LIMIT = 20;
 
-const mentionableProfile = or(
-  and(eq(profiles.role, "admin"), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)),
-  and(eq(profiles.role, "student"), inArray(profiles.accountStatus, ["ACTIVE", "COMMUNITY"]),
-    or(isNull(profiles.passwordHash), notLike(profiles.passwordHash, `${INVITE_HASH_PREFIX}%`))),
-);
+function mentionableProfile(audience: CommunityAudience) {
+  return or(
+    and(eq(profiles.role, "admin"), eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS)),
+    signedUpRecipients(audience),
+  );
+}
 
 type MentionProfile = { displayName: string | null; nickname: string | null; email: string };
 
@@ -76,28 +78,30 @@ export async function publicMentionHtml(db: DrizzleDb, contentHtml: string) {
 }
 
 /** 이 사람이 부를 수 있는 사람(이름순). */
-export async function listMentionCandidates(db: DrizzleDb, viewerId: string, isAdmin = false): Promise<MentionCandidate[]> {
+export async function listMentionCandidates(db: DrizzleDb, viewerId: string, isAdmin = false, audience: CommunityAudience = "ALL"): Promise<MentionCandidate[]> {
   const rows = await db
-    .select({ ...nameColumns, role: profiles.role })
+    .select({ ...nameColumns, role: profiles.role, status: profiles.accountStatus })
     .from(profiles)
-    .where(and(ne(profiles.id, viewerId), mentionableProfile));
+    .where(and(ne(profiles.id, viewerId), mentionableProfile(audience)));
   return sortMentionCandidates(rows.map((row) => ({
     id: row.id,
     name: profileName(row, isAdmin),
+    // 관리자가 작성 중에 공개 범위를 바꿀 때만 후보를 다시 거른다. 학생에게는 계정 상태를 보내지 않는다.
+    ...(isAdmin && row.status === "COMMUNITY" ? { community: true as const } : {}),
     ...(isAdmin && row.nickname ? { mentionName: row.nickname } : {}),
     role: row.role === "admin" ? "admin" as const : "student" as const,
   })));
 }
 
 /** 넘어온 id 중 actor가 지금 부를 수 있는 사람(id → 서버 이름). 모양이 틀린 id·나 자신은 뺀다. */
-export async function resolveMentionTargets(db: DrizzleDb, ids: readonly string[], actorId: string): Promise<Map<string, string>> {
+export async function resolveMentionTargets(db: DrizzleDb, ids: readonly string[], actorId: string, audience: CommunityAudience): Promise<Map<string, string>> {
   const wanted = [...new Set(ids)].filter((id) => MENTION_ID_PATTERN.test(id) && id !== actorId).slice(0, MENTION_MAX_PER_TARGET);
   const resolved = new Map<string, string>();
   for (let start = 0; start < wanted.length; start += ID_CHUNK) {
     const rows = await db
       .select(nameColumns)
       .from(profiles)
-      .where(and(inArray(profiles.id, wanted.slice(start, start + ID_CHUNK)), mentionableProfile));
+      .where(and(inArray(profiles.id, wanted.slice(start, start + ID_CHUNK)), mentionableProfile(audience)));
     for (const row of rows) resolved.set(row.id, profileName(row));
   }
   return resolved;
@@ -112,10 +116,11 @@ export async function reconcilePostMentions(
   sanitizedHtml: string,
   actorId: string,
   previousHtml: string | null,
+  audience: CommunityAudience,
 ): Promise<{ html: string; targets: Map<string, string> }> {
   const ids = mentionIdsInHtml(sanitizedHtml);
   if (ids.length === 0) return { html: sanitizedHtml, targets: new Map() };
-  const targets = await resolveMentionTargets(db, ids, actorId);
+  const targets = await resolveMentionTargets(db, ids, actorId, audience);
   const kept = new Set(previousHtml ? mentionIdsInHtml(previousHtml) : []);
   const html = rewriteMentionSpans(sanitizedHtml, (id, label) => {
     const name = targets.get(id);
@@ -136,8 +141,9 @@ export async function buildCommentMentionHtml(
   requestedIds: readonly string[],
   actorId: string,
   previousHtml: string | null,
+  audience: CommunityAudience,
 ): Promise<{ html: string; targets: Map<string, string> }> {
-  const targets = await resolveMentionTargets(db, requestedIds, actorId);
+  const targets = await resolveMentionTargets(db, requestedIds, actorId, audience);
   const previous = previousHtml ? commentEditableText(previousHtml).mentions : [];
   const picked: PickedMention[] = [];
   for (const id of new Set(requestedIds)) {
@@ -226,7 +232,7 @@ export async function listUnreadMentions(db: DrizzleDb, profileId: string, isAdm
       createdAt: communityMentions.createdAt,
     })
     .from(communityMentions)
-    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt), profileAudienceAccess(posts.audience, profileId)))
     .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
     .leftJoin(comments, eq(comments.id, communityMentions.commentId))
     .where(and(eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)))
@@ -253,7 +259,7 @@ export async function countUnreadMentions(db: DrizzleDb, profileId: string): Pro
   const [row] = await db
     .select({ value: sql<number>`count(*)` })
     .from(communityMentions)
-    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt)))
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt), profileAudienceAccess(posts.audience, profileId)))
     .innerJoin(mentionAuthor, eq(mentionAuthor.id, communityMentions.authorId))
     .leftJoin(comments, eq(comments.id, communityMentions.commentId))
     .where(and(
@@ -269,7 +275,9 @@ export async function markMentionRead(db: DrizzleDb, profileId: string, mentionI
   await db
     .update(communityMentions)
     .set({ readAt: now })
-    .where(and(eq(communityMentions.id, mentionId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+    .where(and(eq(communityMentions.id, mentionId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt),
+      sql`EXISTS (SELECT 1 FROM posts WHERE posts.id = community_mentions.post_id AND posts.deleted_at IS NULL
+        AND ${profileAudienceAccess(posts.audience, profileId)})`));
 }
 
 /** 게시물을 열면 그 글·댓글에서 나를 부른 멘션을 모두 읽음으로. */
@@ -277,5 +285,7 @@ export async function markPostMentionsRead(db: DrizzleDb, profileId: string, pos
   await db
     .update(communityMentions)
     .set({ readAt: now })
-    .where(and(eq(communityMentions.postId, postId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt)));
+    .where(and(eq(communityMentions.postId, postId), eq(communityMentions.mentionedId, profileId), isNull(communityMentions.readAt),
+      sql`EXISTS (SELECT 1 FROM posts WHERE posts.id = community_mentions.post_id AND posts.deleted_at IS NULL
+        AND ${profileAudienceAccess(posts.audience, profileId)})`));
 }

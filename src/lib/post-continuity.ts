@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
+import type { CommunityAudience } from "@/lib/community-audience";
 import type { BoardType, DocumentOperationType } from "@/db/schema";
 import { deriveCreationResourceId } from "@/lib/creation-operation";
 
@@ -38,6 +39,7 @@ export type PostCanonicalRequest = {
   subjectId: string;
   baseRevision: number | null;
   snapshot?: PostCanonicalSnapshot;
+  audience?: CommunityAudience;
   title?: string;
   contentHtml?: string;
   isPinned?: boolean;
@@ -162,6 +164,8 @@ function createPostRequestHashV4(request: PostCanonicalRequest): string {
       request.mediaLinkUrl === undefined ? ["unchanged"] : ["set", request.mediaLinkUrl],
       // 채널을 그대로 두는 요청과 옮기는 요청을 구분한다.
       request.category === undefined ? ["unchanged"] : ["set", request.category],
+      // 이전 요청의 바이트열은 보존한다. 공지의 공개 범위를 지정한 저장만 구별한다.
+      ...(request.audience === undefined ? [] : [["audience", request.audience]]),
     ]),
   );
 }
@@ -170,6 +174,9 @@ export function createPostRequestHashForVersion(
   request: PostCanonicalRequest,
   version: number,
 ): string | null {
+  if (version >= 1 && version <= 3 && request.audience !== undefined) {
+    return sha256Hex(JSON.stringify(["portal-community-post-request", version, "audience-not-recordable", request.audience]));
+  }
   // V1~V3 영수증은 채널 이동을 기록하지 않았으므로 채널을 옮기는 요청은 그 영수증과 일치하지 않는 hash로 계산한다.
   if (version >= 1 && version <= 3 && request.category !== undefined) {
     return sha256Hex(JSON.stringify(["portal-community-post-request", version, "category-not-recordable", request.category]));

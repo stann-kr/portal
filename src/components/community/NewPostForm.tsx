@@ -10,6 +10,8 @@
  */
 "use client";
 
+import { MentionAudience } from "@/components/community/MentionCandidates";
+import { AudienceChoice } from "@/components/community/AudienceChoice";
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { StudentViewWriteShape } from "@/components/student-view/StudentViewLock";
@@ -84,6 +86,7 @@ function NewPostFormContent({
     room: { draftKind: "post", ownerId: actorId, scope: "new" },
     fields: {
       boardType: defaultBoardType,
+      audience: "ALL",
       category: defaultCategory,
       isPinned: "false",
       title: "",
@@ -100,6 +103,7 @@ function NewPostFormContent({
       : draft.fields.boardType === "ANNOUNCEMENT" || draft.fields.boardType === "FEEDBACK" || draft.fields.boardType === "GENERAL"
         ? draft.fields.boardType
         : defaultBoardType;
+  const audience = draft.fields.audience === "ENROLLED" ? "ENROLLED" : "ALL";
   const category = draft.fields.category;
   const isPinned = draft.fields.isPinned === "true";
   const title = draft.fields.title;
@@ -208,6 +212,7 @@ function NewPostFormContent({
       setMixsetLinkUrl("");
       setLinkError("");
     }
+    if (value !== "ANNOUNCEMENT") draft.setField("audience", "ALL");
     setBoardType(value);
   };
   const changeMixsetMediaMode = (value: MixsetMediaMode) => {
@@ -481,22 +486,31 @@ function NewPostFormContent({
 
         <ComposerBody>
           {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
-            <FullEditor
-              collaboration={draft.collaboration}
-              allowImageUpload={canSubmit}
-              onUploadingChange={setIsEditorUploading}
-              placeholder="게시물 내용을 작성하세요…"
-              disabled={!draft.canEdit || isFormBusy}
-              minHeight={POST_HEIGHT}
-              pendingView={<ComposerPendingEditor />}
-              ariaLabel="커뮤니티 게시물 내용"
-              toolbar="none"
-              footer={<CollabDraftStatus draft={draft} />}
-            />
+            <MentionAudience.Provider value={isAdmin && boardType === "ANNOUNCEMENT" ? audience : "ALL"}>
+              <FullEditor
+                collaboration={draft.collaboration}
+                allowImageUpload={canSubmit}
+                onUploadingChange={setIsEditorUploading}
+                placeholder="게시물 내용을 작성하세요…"
+                disabled={!draft.canEdit || isFormBusy}
+                minHeight={POST_HEIGHT}
+                pendingView={<ComposerPendingEditor />}
+                ariaLabel="커뮤니티 게시물 내용"
+                toolbar="none"
+                footer={<CollabDraftStatus draft={draft} />}
+              />
+            </MentionAudience.Provider>
           ) : (
             <ComposerPendingEditor><CollabEditorPending collab={draft.collab} variant="bare" /></ComposerPendingEditor>
           )}
         </ComposerBody>
+
+        {isAdmin && boardType === "ANNOUNCEMENT" ? (
+          <>
+            <input type="hidden" name="audience" value={audience} />
+            <AudienceChoice value={audience} onChange={(value) => draft.setField("audience", value)} disabled={!draft.canEdit || isFormBusy} />
+          </>
+        ) : null}
 
         {/* 좁은 화면은 아래 고정 막대의 48px 주 버튼, 넓은 화면은 오른쪽 정렬 취소·게시 */}
         <ComposerActions
@@ -504,7 +518,7 @@ function NewPostFormContent({
           isFormBusy={isFormBusy}
           disabled={isSubmitDisabled}
           pending={isPending || isRedirecting}
-          option={isAdmin ? <NotifyStudentsOption choice={push} disabled={isFormBusy} /> : null}
+          option={isAdmin ? <NotifyStudentsOption label="알림 보내기" choice={push} disabled={isFormBusy} /> : null}
           hint={isSubmitBlocked ? undefined : missingFieldsHint(title, isRichTextEmpty(contentHtml), "게시")}
         >
           {isUploading || isEditorUploading ? "업로드 완료 대기…" : isPending || isRedirecting ? "게시 중…" : "게시하기"}

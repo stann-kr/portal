@@ -9,6 +9,7 @@
 "use server";
 
 import { canPostSql } from "@/lib/student-status";
+import { audienceAccess } from "@/lib/community-audience";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import { revalidatePath } from "next/cache";
@@ -53,7 +54,7 @@ export async function getPostCommentSnapshot(postId: string) {
   const [post] = await db
     .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
     .from(posts)
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), audienceAccess(posts.audience, session)))
     .limit(1);
   if (!post) return { comments: [], readAt: 0 };
   if (post.deletedAt) assertOwnerOrAdmin(session, post.authorId);
@@ -75,6 +76,7 @@ export async function getPostCommentSnapshot(postId: string) {
       authorRole: profiles.role,
     })
     .from(comments)
+    .innerJoin(posts, and(eq(posts.id, comments.postId), audienceAccess(posts.audience, session)))
     .leftJoin(profiles, eq(comments.authorId, profiles.id))
     .where(eq(comments.postId, postId))
     .orderBy(asc(comments.createdAt));
@@ -119,7 +121,7 @@ async function notifyCommentAdded(
       await notifyPush(
         { kind: "profiles", profileIds: [...mentioned] },
         pushMessages.mentioned({ postId, commentId, authorName, excerpt: mentionExcerpt(mention.contentHtml) }),
-        { excludeProfileId: actorId },
+        { excludeProfileId: actorId, community: { postId } },
       );
     }
     const replyAuthorIds = reply ? [reply.rootAuthorId] : [];
@@ -137,14 +139,14 @@ async function notifyCommentAdded(
       await notifyPush(
         { kind: "profiles", profileIds: replyRecipients },
         pushMessages.commentReplied({ postId, commentId, authorName, title: post.title }),
-        { excludeProfileId: actorId },
+        { excludeProfileId: actorId, community: { postId } },
       );
     }
     if (post.authorId !== actorId && !replyRecipients.includes(post.authorId) && !mentioned.has(post.authorId)) {
       await notifyPush(
         { kind: "profiles", profileIds: [post.authorId] },
         pushMessages.commentAdded({ postId, commentId, authorName, title: post.title, toPostAuthor: true }),
-        { excludeProfileId: actorId },
+        { excludeProfileId: actorId, community: { postId } },
       );
     }
     const participants = await db
@@ -158,7 +160,7 @@ async function notifyCommentAdded(
       await notifyPush(
         { kind: "profiles", profileIds: others },
         pushMessages.commentAdded({ postId, commentId, authorName, title: post.title, toPostAuthor: false }),
-        { excludeProfileId: actorId },
+        { excludeProfileId: actorId, community: { postId } },
       );
     }
   } catch {
@@ -201,6 +203,14 @@ export async function createComment(
   const replyToId = requestedParentId !== null && typeof rawReplyToId === "string" && rawReplyToId.trim() ? rawReplyToId.trim() : null;
 
   const db = createDb();
+  const [activePost] = await db
+    .select({ id: posts.id, audience: posts.audience, boardType: posts.boardType, mediaUrl: posts.mediaUrl, title: posts.title, authorId: posts.authorId })
+    .from(posts)
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
+    .limit(1);
+  if (!activePost) {
+    return { error: "휴지통에 있거나 존재하지 않는 게시물에는 댓글을 남길 수 없습니다." };
+  }
   let contentHtml: string;
   let mentionTargets: Map<string, string>;
   try {
@@ -210,6 +220,7 @@ export async function createComment(
       requestedMentionIds(formData.get(COMMENT_MENTIONS_FIELD)),
       session.user.id!,
       null,
+      activePost.audience,
     ));
   } catch {
     return { error: "댓글을 저장하지 못했습니다. 다시 시도해 주세요." };
@@ -250,14 +261,6 @@ export async function createComment(
   const rootId = root?.id ?? null;
   const commentId = deriveCommentId(rootId);
   try {
-    const [activePost] = await db
-      .select({ id: posts.id, boardType: posts.boardType, mediaUrl: posts.mediaUrl, title: posts.title, authorId: posts.authorId })
-      .from(posts)
-      .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
-      .limit(1);
-    if (!activePost) {
-      return { error: "휴지통에 있거나 존재하지 않는 게시물에는 댓글을 남길 수 없습니다." };
-    }
     if (timeMarkerSeconds !== null && (activePost.boardType !== "FEEDBACK" || !activePost.mediaUrl)) {
       return { error: "재생 시점은 오디오나 링크가 있는 믹스셋 게시물의 댓글에만 남길 수 있습니다." };
     }
@@ -266,10 +269,10 @@ export async function createComment(
     // 답글은 같은 자리에서 원 댓글이 아직 이 게시물의 원 댓글인지도 확인한다. 아니면 post_id가 NULL이 되어 저장되지 않는다
     // (parent_id만 비면 원 댓글로 잘못 저장되므로 post_id 쪽에 묶는다). 상관 subquery는 별칭을 직접 쓴다.
     const postGuard = rootId !== null
-      ? sql`(SELECT reply_post.id FROM posts AS reply_post WHERE reply_post.id = ${postId} AND reply_post.deleted_at IS NULL AND EXISTS (SELECT 1 FROM comments AS reply_root WHERE reply_root.id = ${rootId} AND reply_root.post_id = reply_post.id AND reply_root.parent_id IS NULL))`
+      ? sql`(SELECT reply_post.id FROM posts AS reply_post WHERE reply_post.id = ${postId} AND reply_post.deleted_at IS NULL AND ${audienceAccess(sql`reply_post.audience`, session)} AND EXISTS (SELECT 1 FROM comments AS reply_root WHERE reply_root.id = ${rootId} AND reply_root.post_id = reply_post.id AND reply_root.parent_id IS NULL))`
       : timeMarkerSeconds === null
-        ? sql`(SELECT ${posts.id} FROM ${posts} WHERE ${posts.id} = ${postId} AND ${posts.deletedAt} IS NULL)`
-        : sql`(SELECT ${posts.id} FROM ${posts} WHERE ${posts.id} = ${postId} AND ${posts.deletedAt} IS NULL AND ${posts.boardType} = 'FEEDBACK' AND ${posts.mediaUrl} IS NOT NULL)`;
+        ? sql`(SELECT ${posts.id} FROM ${posts} WHERE ${posts.id} = ${postId} AND ${posts.deletedAt} IS NULL AND ${audienceAccess(posts.audience, session)})`
+        : sql`(SELECT ${posts.id} FROM ${posts} WHERE ${posts.id} = ${postId} AND ${posts.deletedAt} IS NULL AND ${audienceAccess(posts.audience, session)} AND ${posts.boardType} = 'FEEDBACK' AND ${posts.mediaUrl} IS NOT NULL)`;
     let inserted: { id: string }[];
     try {
       inserted = await db.insert(comments).values({
@@ -305,7 +308,7 @@ export async function createComment(
         await notifyPush(
           { kind: "profiles", profileIds: mentioned },
           pushMessages.mentioned({ postId, commentId, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(contentHtml) }),
-          { excludeProfileId: session.user.id },
+          { excludeProfileId: session.user.id, community: { postId } },
         );
       }
     } else {
@@ -376,6 +379,12 @@ export async function updateComment(
     return { error: COMMENT_CHANGED_ERROR, changed: true };
   }
   const db = createDb();
+  const [activePost] = await db
+    .select({ id: posts.id, audience: posts.audience })
+    .from(posts)
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
+    .limit(1);
+  if (!activePost) return { error: "휴지통으로 옮겨진 게시물의 댓글은 고칠 수 없습니다." };
   // 표식의 표시 이름만 달라진 경우에도 실제 저장본에 대해 조건부로 갱신한다.
   let expectedStored = input.expectedHtml;
   if (expectedStored.includes("data-mention-id")) {
@@ -391,13 +400,8 @@ export async function updateComment(
     Array.isArray(input.mentionIds) ? requestedMentionIds(JSON.stringify(input.mentionIds)) : [],
     session.user.id!,
     input.expectedHtml,
+    activePost.audience,
   );
-  const [activePost] = await db
-    .select({ id: posts.id })
-    .from(posts)
-    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
-    .limit(1);
-  if (!activePost) return { error: "휴지통으로 옮겨진 게시물의 댓글은 고칠 수 없습니다." };
   // 같은 내용으로 다시 보낸 요청(재시도)은 성공으로 본다.
   if (contentHtml === input.expectedHtml) return { success: true, contentHtml };
   const updated = await db
@@ -408,6 +412,7 @@ export async function updateComment(
       eq(comments.postId, postId),
       eq(comments.authorId, session.user.id!),
       eq(comments.contentHtml, expectedStored),
+      sql`EXISTS (SELECT 1 FROM posts WHERE id = ${postId} AND deleted_at IS NULL AND ${audienceAccess(posts.audience, session)})`,
     ))
     .returning({ id: comments.id });
   if (updated.length === 0) {
@@ -427,7 +432,7 @@ export async function updateComment(
       await notifyPush(
         { kind: "profiles", profileIds: mentioned },
         pushMessages.mentioned({ postId, commentId, authorName: session.user.nickname || session.user.name || null, excerpt: mentionExcerpt(contentHtml) }),
-        { excludeProfileId: session.user.id },
+        { excludeProfileId: session.user.id, community: { postId } },
       );
     }
   } catch {
@@ -456,7 +461,7 @@ export async function deleteComment(commentId: string, postId: string): Promise<
   const [activePost] = await db
     .select({ id: posts.id })
     .from(posts)
-    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)))
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .limit(1);
   if (!activePost) {
     revalidatePath(`/community/${postId}`);
@@ -466,6 +471,7 @@ export async function deleteComment(commentId: string, postId: string): Promise<
   const condition = and(
     eq(comments.id, commentId),
     eq(comments.postId, postId),
+    sql`EXISTS (SELECT 1 FROM posts WHERE id = ${postId} AND deleted_at IS NULL AND ${audienceAccess(posts.audience, session)})`,
     session.user.role === "admin"
       ? undefined
       : eq(comments.authorId, session.user.id!),

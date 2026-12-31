@@ -5,7 +5,8 @@ import { createDb } from "@/db/client";
 import { profiles, surveyResponses, surveys } from "@/db/schema";
 import { requireAdmin, requirePortalAuth } from "@/lib/auth-guard";
 import { notifyPush } from "@/lib/push/notify";
-import { activeSignedUpStudent } from "@/lib/push-notice-audience";
+import { audienceAccess } from "@/lib/community-audience";
+import { signedUpRecipients } from "@/lib/push-notice-audience";
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { STUDENT_VIEW_WRITE_MESSAGE } from "@/lib/student-view";
 import type { HomeSurvey } from "@/lib/student-today";
@@ -32,6 +33,7 @@ export async function getMyHomeSurveys(): Promise<HomeSurvey[]> {
     .from(surveys)
     .where(and(
       acceptingOnce(now),
+      audienceAccess(surveys.audience, session),
       or(isNotNull(surveys.closesAt), gte(surveys.openedAt, cutoff)),
       notExists(db.select({ id: surveyResponses.id }).from(surveyResponses).where(and(
         eq(surveyResponses.surveyId, surveys.id), eq(surveyResponses.studentId, session.user.id),
@@ -51,7 +53,7 @@ export async function remindUnansweredStudents(surveyId: string): Promise<
   // 설문 상태와 대상자를 한 번에 확인한다. 이름 없는 답이 있으면 대상자도 인원도 돌려주지 않는다.
   const targets = await db.select({ id: profiles.id, title: surveys.title })
     .from(surveys)
-    .innerJoin(profiles, activeSignedUpStudent)
+    .innerJoin(profiles, signedUpRecipients(surveys.audience))
     .where(and(
       eq(surveys.id, surveyId), acceptingOnce(new Date()),
       notExists(db.select({ id: surveyResponses.id }).from(surveyResponses).where(and(
@@ -70,7 +72,7 @@ export async function remindUnansweredStudents(surveyId: string): Promise<
       url: `/community/surveys/${encodeURIComponent(surveyId)}`,
       tag: `survey:${surveyId}:reminder`,
     },
-    { excludeProfileId: session.user.id },
+    { excludeProfileId: session.user.id, community: { surveyId } },
   );
   return { success: true, sentTo: targets.length };
 }

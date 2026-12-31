@@ -1228,6 +1228,7 @@ export const mediaDeletionOutbox = sqliteTable(
 export const posts = sqliteTable(
   "posts",
   {
+    audience: text("audience", { enum: ["ALL", "ENROLLED"] }).default("ALL").notNull(),
     id: text("id").primaryKey(),
     authorId: text("author_id")
       .references(() => profiles.id, { onDelete: "cascade" })
@@ -2585,6 +2586,7 @@ export const postReminders = sqliteTable("post_reminders", {
 export const surveys = sqliteTable(
   "surveys",
   {
+    audience: text("audience", { enum: ["ALL", "ENROLLED"] }).default("ALL").notNull(),
     deletedAt: integer("deleted_at", { mode: "timestamp" }),
     publicResults: integer("public_results", { mode: "boolean" }).default(false).notNull(),
     repeatable: integer("repeatable", { mode: "boolean" }).default(false).notNull(),

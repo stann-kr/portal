@@ -62,7 +62,9 @@ test("학생 등록표는 학생이 여는 화면만 받고 관리자 화면은 
   assert.ok(STUDENT_WORK_ROUTE_REGISTRY.every((item) => item.role === "student"));
   assert.doesNotMatch(STUDENT_WORK_ROUTE_REGISTRY.map(({ pattern }) => pattern.source).join(" "), /admin|memos|snapshot/u);
   const member = { role: "student" as const, member: true, documents: true };
-  assert.equal(restorableWorkRoute("/dashboard/student?section=workspace&view=assignments", member), null);
+  for (const href of ["/dashboard/student?section=workspace&view=assignments", "/dashboard/student?view=calendar", "/dashboard/qna/new"]) {
+    assert.equal(restorableWorkRoute(href, member), null);
+  }
   assert.equal(restorableWorkRoute("/dashboard/guide/page", member)?.resource, "guide");
   assert.equal(restorableWorkRoute("/dashboard/records?tab=qna", member)?.label, "지난 기록");
   const label = (href: string) => restorableWorkRoute(href, { role: "student", documents: true })?.label;

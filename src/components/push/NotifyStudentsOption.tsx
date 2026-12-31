@@ -14,7 +14,8 @@ export function useNotifyStudents(initial = true) {
   };
 }
 
-export function NotifyStudentsOption({ choice, disabled }: {
+export function NotifyStudentsOption({ choice, disabled, label = "학생에게 알림 보내기" }: {
+  label?: string;
   choice: ReturnType<typeof useNotifyStudents>;
   disabled?: boolean;
 }) {
@@ -28,7 +29,7 @@ export function NotifyStudentsOption({ choice, disabled }: {
         disabled={disabled}
         className="size-4 shrink-0 accent-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
-      학생에게 알림 보내기
+      {label}
     </label>
   );
 }

@@ -24,6 +24,7 @@ const ROW = "flex items-center gap-3 px-3.5 py-3.5 text-foreground transition-co
 function rowMeta(survey: SurveyListItem, isAdmin: boolean, now: number): string {
   const parts = [surveyStatusLabel(survey.status, survey.closesAt, now)];
   if (survey.closesAt && isSurveyAccepting(survey.status, survey.closesAt, now)) parts.push(`${formatKstMonthDayTime(survey.closesAt)} 마감`);
+  if (isAdmin && survey.audience === "ENROLLED") parts.push("수강생만");
   if (survey.repeatable) parts.push("여러 번");
   if (isAdmin && survey.status !== "DRAFT") parts.push(`응답 ${survey.responseCount}`, `읽음 ${survey.readCount}`);
   parts.push(formatKstShortDate(survey.createdAt));

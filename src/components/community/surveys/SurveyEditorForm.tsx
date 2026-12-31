@@ -36,6 +36,8 @@ import {
   type SurveyQuestionInput,
   type SurveyQuestionKind,
 } from "@/lib/survey";
+import { AudienceChoice } from "@/components/community/AudienceChoice";
+import type { CommunityAudience } from "@/lib/community-audience";
 import { cn } from "@/lib/utils";
 import { COMMUNITY_SURVEYS_HREF } from "@/components/community/CommunityLayout";
 
@@ -45,7 +47,7 @@ type DraftQuestion = Omit<SurveyQuestionInput, "showIf"> & {
   optionKeys: string[];
   condition?: DraftCondition;
 };
-type Values = { removedQuestionIds: string[]; repeatable: boolean; publicResults: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
+type Values = { audience: CommunityAudience; removedQuestionIds: string[]; repeatable: boolean; publicResults: boolean; title: string; description: string; closesAt: string; questions: DraftQuestion[] };
 
 const LABEL = "flex flex-col gap-1.5 text-body font-medium text-secondary-foreground md:text-ui";
 const STALE_EDIT_DRAFT =
@@ -152,6 +154,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   survey?: {
     id: string;
     version: number;
+    audience: CommunityAudience;
     repeatable: boolean;
     publicResults: boolean;
     title: string;
@@ -169,6 +172,7 @@ export function SurveyEditorForm({ actorId, survey }: {
   const privateLocked = locked && !survey?.publicResults;
   const repeatLocked = locked && survey?.repeatable;
   const initial: Values = {
+    audience: survey?.audience ?? "ALL",
     removedQuestionIds: [],
     repeatable: survey?.repeatable ?? false,
     publicResults: survey?.publicResults ?? false,
@@ -210,6 +214,7 @@ export function SurveyEditorForm({ actorId, survey }: {
         if (savedOperation) setOperationId(savedOperation);
       }
       setValues({
+        audience: saved.audience === "ALL" || saved.audience === "ENROLLED" ? saved.audience : initial.audience,
         repeatable: repeatLocked || (typeof saved.repeatable === "boolean" ? saved.repeatable : initial.repeatable),
         publicResults: !privateLocked && (typeof saved.publicResults === "boolean" ? saved.publicResults : initial.publicResults),
         title: typeof saved.title === "string" ? saved.title : "",
@@ -270,6 +275,7 @@ export function SurveyEditorForm({ actorId, survey }: {
     draft.flush();
     setError(null);
     const payload = {
+      audience: values.audience,
       removedQuestionIds: values.removedQuestionIds,
       repeatable: values.repeatable,
       publicResults: values.publicResults,
@@ -333,6 +339,7 @@ export function SurveyEditorForm({ actorId, survey }: {
             placeholder="무엇을 왜 묻는지 적어 두면 답하기 쉽습니다."
           />
         </label>
+        <AudienceChoice value={values.audience} onChange={(audience) => update({ audience })} disabled={disabled} />
         <div className="flex flex-col gap-2">
           <ChoiceGroup
             label="답을 보는 사람"
@@ -344,7 +351,7 @@ export function SurveyEditorForm({ actorId, survey }: {
           />
           <p className="text-ui text-secondary-foreground">
             {privateLocked ? "이미 받은 답은 다른 레슨생에게 공개할 수 없습니다. 새 설문을 만들어 주세요."
-              : values.publicResults ? "레슨생은 답을 보내거나 설문이 마감되면 이름과 답을 볼 수 있습니다."
+              : values.publicResults ? "설문을 받은 사람은 응답하거나 마감된 뒤에 이름과 답을 볼 수 있습니다."
               : locked && survey?.publicResults ? "저장하면 다시 모두에게 공개할 수 없습니다." : "Stann만 이름과 답을 볼 수 있습니다."}
           </p>
         </div>

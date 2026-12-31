@@ -7,7 +7,8 @@
 import { isReadOnlyRequest } from "@/lib/request-write-gate";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { createDb } from "@/db/client";
-import { communityMentions } from "@/db/schema";
+import { audienceAccess, type CommunityAudience } from "@/lib/community-audience";
+import { communityMentions, posts } from "@/db/schema";
 import { requirePortalAuth } from "@/lib/auth-guard";
 import type { MentionCandidate } from "@/lib/mentions";
 import {
@@ -19,10 +20,11 @@ import {
   type MentionInboxItem,
 } from "@/lib/mention-records";
 
-/** 커뮤니티 글·댓글에서 내가 부를 수 있는 사람(수강 중 학생·커뮤니티 멤버·Stann, 나는 빼고). */
-export async function getMentionCandidates(): Promise<MentionCandidate[]> {
+/** 커뮤니티 글·댓글에서 내가 부를 수 있는 사람(수강생·커뮤니티 멤버·Stann, 나는 빼고). */
+export async function getMentionCandidates(audience: CommunityAudience = "ALL"): Promise<MentionCandidate[]> {
   const session = await requirePortalAuth();
-  return listMentionCandidates(createDb(), session.user.id!, session.user.role === "admin");
+  if (audience !== "ALL" && audience !== "ENROLLED") return [];
+  return listMentionCandidates(createDb(), session.user.id!, session.user.role === "admin", audience);
 }
 
 /** 아직 확인하지 않은, 나를 부른 멘션(최신 위). 학생 홈 카드·관리자 업무함 줄. */
@@ -38,6 +40,7 @@ export async function countMyUnreadPostMentions(postId: string): Promise<number>
   const [row] = await createDb()
     .select({ value: count() })
     .from(communityMentions)
+    .innerJoin(posts, and(eq(posts.id, communityMentions.postId), isNull(posts.deletedAt), audienceAccess(posts.audience, session)))
     .where(and(
       eq(communityMentions.postId, postId),
       eq(communityMentions.mentionedId, session.user.id!),

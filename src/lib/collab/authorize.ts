@@ -27,7 +27,7 @@ export type CollabDocumentLoaders = {
     deletedAt: Date | null;
     lifecycle: number;
   } | null>;
-  findPost(id: string): Promise<{ authorId: string; deletedAt: Date | null; lifecycle: number } | null>;
+  findPost(id: string, profileId: string): Promise<{ authorId: string; deletedAt: Date | null; lifecycle: number } | null>;
   findGuidePage(id: string): Promise<{ id: string; deletedAt: Date | null; lifecycle: number } | null>;
   findQnaThread(id: string): Promise<{ studentId: string; deletedAt: Date | null } | null>;
   /** 답글 작성자와 그 질문의 휴지통 상태(답글 고치기 작성본). */
@@ -81,7 +81,7 @@ async function authorizeKey(
       return { mode: "write", lifecycle: page.lifecycle };
     }
     case "post": {
-      const post = await loaders.findPost(key.id);
+      const post = await loaders.findPost(key.id, actor.id);
       if (!post) return null;
       if (!actor.isAdmin && actor.id !== post.authorId) return null;
       if (post.deletedAt) return TRASHED;

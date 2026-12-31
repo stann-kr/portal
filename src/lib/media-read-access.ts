@@ -3,6 +3,7 @@
  * @description 인증형 media 읽기 권한의 단일 판단. 전달 경로(`/api/media/[id]`)와 파형 경로
  * (`/api/media/[id]/peaks`)가 같은 규칙으로 "이 사람이 이 매체를 읽을 수 있는가"를 판단한다.
  */
+import { profileAudienceAccess } from "@/lib/community-audience";
 import { and, eq, isNull } from "drizzle-orm";
 import type { createDb } from "@/db/client";
 import {
@@ -39,8 +40,9 @@ async function loadDocumentImageResource(
   db: Db,
   resourceType: string | null,
   resourceId: string,
-  memberId?: string,
+  principal: MediaDeliveryPrincipal,
 ): Promise<MediaDeliveryResourceContext> {
+  const memberId = principal.membership ? principal.id : undefined;
   if (resourceType === "PRIVATE_NOTE") {
     const [note] = await db
       .select({ studentId: privateNotes.studentId, groupId: privateNotes.groupId })
@@ -59,12 +61,12 @@ async function loadDocumentImageResource(
   }
   if (resourceType === "COMMUNITY_POST") {
     const [post] = await db
-      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
+      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt, audience: posts.audience })
       .from(posts)
-      .where(eq(posts.id, resourceId))
+      .where(and(eq(posts.id, resourceId), profileAudienceAccess(posts.audience, principal.id)))
       .limit(1);
     return post
-      ? { kind: "COMMUNITY_POST", authorId: post.authorId, deleted: post.deletedAt !== null }
+      ? { kind: "COMMUNITY_POST", authorId: post.authorId, audience: post.audience, deleted: post.deletedAt !== null }
       : null;
   }
   if (resourceType === "QNA_REPLY") {
@@ -110,12 +112,12 @@ export async function loadReadableMedia(
   if (media.state === "ATTACHED" && media.purpose === "COMMUNITY_POST_AUDIO") {
     if (media.resourceType !== "COMMUNITY_POST" || !media.resourceId) return null;
     const [post] = await db
-      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
+      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt, audience: posts.audience })
       .from(posts)
-      .where(and(eq(posts.id, media.resourceId), eq(posts.mediaObjectId, media.id)))
+      .where(and(eq(posts.id, media.resourceId), eq(posts.mediaObjectId, media.id), profileAudienceAccess(posts.audience, principal.id)))
       .limit(1);
     if (post) {
-      resource = { kind: "COMMUNITY_POST", authorId: post.authorId, deleted: post.deletedAt !== null };
+      resource = { kind: "COMMUNITY_POST", authorId: post.authorId, audience: post.audience, deleted: post.deletedAt !== null };
     }
   } else if (media.state === "ATTACHED" && media.purpose === "QNA_ATTACHMENT") {
     if (media.resourceType !== "QNA_REPLY" || !media.resourceId) return null;
@@ -129,7 +131,7 @@ export async function loadReadableMedia(
     if (thread) resource = { kind: "QNA_REPLY", studentId: thread.studentId };
   } else if (media.state === "ATTACHED" && media.purpose === "DOCUMENT_IMAGE") {
     if (!media.resourceId) return null;
-    resource = await loadDocumentImageResource(db, media.resourceType, media.resourceId, principal.membership ? principal.id : undefined);
+    resource = await loadDocumentImageResource(db, media.resourceType, media.resourceId, principal);
   }
   return canAccessMediaDelivery(principal, media, resource) ? media : null;
 }

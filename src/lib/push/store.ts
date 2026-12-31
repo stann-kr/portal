@@ -1,8 +1,9 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DrizzleDb } from "@/db/client";
 import { profiles, pushMutedCategories, pushSubscriptions } from "@/db/schema";
 import type { DocumentAtomicStatement } from "@/lib/document-lifecycle-atomic";
 import { isMemberPushCategory, type PushCategory } from "./messages";
+import { signedUpRecipients } from "@/lib/push-notice-audience";
 import { ACTIVE_ACCOUNT_STATUS } from "@/lib/student-status";
 import type { PushSendOutcome, PushTarget } from "./send";
 
@@ -99,12 +100,42 @@ export type PushAudience =
   | { kind: "role"; role: "admin" | "student" }
   | { kind: "everyone" };
 
+/** 커뮤니티 알림만 멤버에게 연다. 전송 직전에 글·설문 공개 범위나 발송 당시의 명단을 다시 확인한다. */
+export type CommunityPushSource = { postId: string } | { surveyId: string } | { noticeId: string };
+
+type PushRecipientScope =
+  | { kind: "enrolled-students" }
+  | { kind: "community-eligible"; source: CommunityPushSource };
+
+/** 계정 지정·role·전체 발송 모두 같은 기본값이다. 커뮤니티 종류와 출처가 함께 있을 때만 멤버를 포함한다. */
+function pushRecipientScope(category?: PushCategory, source?: CommunityPushSource): PushRecipientScope {
+  if (source && isMemberPushCategory(category)) {
+    return { kind: "community-eligible", source };
+  }
+  return { kind: "enrolled-students" };
+}
+
+function pushRecipientCondition(scope: PushRecipientScope) {
+  if (scope.kind === "enrolled-students") return eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS);
+  const { source } = scope;
+  if ("noticeId" in source) {
+    return and(signedUpRecipients("ALL"), sql`EXISTS (SELECT 1 FROM push_notice_recipients r
+      WHERE r.notice_id = ${source.noticeId} AND r.student_id = profiles.id)`);
+  }
+  if ("surveyId" in source) {
+    return sql`EXISTS (SELECT 1 FROM surveys s WHERE s.id = ${source.surveyId}
+      AND s.deleted_at IS NULL AND s.status = 'OPEN' AND ${signedUpRecipients(sql`s.audience`)})`;
+  }
+  return sql`EXISTS (SELECT 1 FROM posts p WHERE p.id = ${source.postId} AND p.deleted_at IS NULL
+    AND ((profiles.role = 'admin' AND profiles.account_status = 'ACTIVE') OR ${signedUpRecipients(sql`p.audience`)}))`;
+}
+
 /** 받는 사람 id를 한 statement에 싣는 수(D1 bind 상한 100보다 작게). */
 const PUSH_TARGET_ID_CHUNK = 90;
 
 /**
  * 받는 사람의 구독. 보낸 사람 본인(excludeProfileId)과 이 종류(category)를 끈 계정은 빼고, 지금 있는 계정만 고른다.
- * 커뮤니티 멤버는 공지·커뮤니티만 받고, 수강 종료 계정은 구독만 남겨 둔다.
+ * 커뮤니티 외에는 ACTIVE만 받는다. 구독은 지우지 않는다.
  * category가 없으면(테스트 알림) 끈 종류를 보지 않는다.
  */
 export async function listPushTargets(
@@ -112,7 +143,9 @@ export async function listPushTargets(
   audience: PushAudience,
   excludeProfileId?: string,
   category?: PushCategory,
+  community?: CommunityPushSource,
 ): Promise<StoredPushTarget[]> {
+  const eligible = pushRecipientCondition(pushRecipientScope(category, community));
   const columns = {
     id: pushSubscriptions.id,
     profileId: pushSubscriptions.profileId,
@@ -120,9 +153,6 @@ export async function listPushTargets(
     p256dh: pushSubscriptions.p256dh,
     auth: pushSubscriptions.auth,
   };
-  const eligible = isMemberPushCategory(category)
-    ? or(eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS), and(eq(profiles.role, "student"), eq(profiles.accountStatus, "COMMUNITY")))
-    : eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS);
   let rows: StoredPushTarget[];
   if (audience.kind === "profiles") {
     const ids = [...new Set(audience.profileIds)].filter((id) => id && id !== excludeProfileId);

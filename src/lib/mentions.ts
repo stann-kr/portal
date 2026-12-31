@@ -7,7 +7,7 @@
  * 그 사람의 이름("@이름")이 나오는 자리를 표식으로 바꾼다(clientside 이름을 믿지 않는다).
  */
 
-export type MentionCandidate = { id: string; name: string; mentionName?: string; role: "student" | "admin" };
+export type MentionCandidate = { id: string; name: string; mentionName?: string; community?: true; role: "student" | "admin" };
 
 /** 입력 칸이 기억하는 고른 사람(이름은 고를 때 본 이름). */
 export type PickedMention = { id: string; name: string };

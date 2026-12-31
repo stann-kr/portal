@@ -689,11 +689,17 @@ test("커뮤니티 멤버 전환 네 가지는 조건부이며 종료 시각·�
   assert.equal((await changeMemberStatus("admin-1", "finish")).ok, false);
   const path = await (await import("@/lib/actions/calendarFeed")).issueStudentCalendarFeedUrl(memberId);
   const feed = await import("@/app/api/calendar/feed/route");
-  const subscribe = async () => (await feed.GET(new Request(new URL(path, "https://portal.test")))).status;
-  assert.equal(await subscribe(), 200);
+  const legacyFeed = await import("@/app/api/calendar/[studentId]/route");
+  const { NextRequest } = await import("next/server");
+  const subscribe = async () => [
+    (await feed.GET(new Request(new URL(path, "https://portal.test")))).status,
+    (await legacyFeed.GET(new NextRequest(new URL(path.replace("/feed", "/" + memberId), "https://portal.test")),
+      { params: Promise.resolve({ studentId: memberId }) })).status,
+  ];
+  assert.deepEqual(await subscribe(), [200, 200]);
   assert.ok((await changeMemberStatus(memberId, "finish")).ok);
   assert.ok((await profile()).archivedAt);
-  assert.equal(await subscribe(), 404);
+  assert.deepEqual(await subscribe(), [404, 404]);
   assert.equal((await changeMemberStatus(memberId, "finish", true)).ok, false);
   assert.equal((await db.select().from(lessons).where(eq(lessons.id, "next"))).length, 1);
   assert.equal((await db.select().from(guideAccess)).length, 0);
@@ -732,7 +738,7 @@ test("커뮤니티 멤버 전환 네 가지는 조건부이며 종료 시각·�
   assert.equal((await sweep(31)).processed, 1);
 });
 
-test("커뮤니티 멤버는 학생 선택·업무함·캘린더에서 빠지고 공지와 커뮤니티 알림만 받는다", async (context) => {
+test("커뮤니티 멤버는 학생 선택·업무함·캘린더와 출처 없는 알림에서 빠진다", async (context) => {
   const db = await setupDatabase(context);
   assert.ok((await studentActions.changeMemberStatus(memberId, "finish")).ok);
   assert.deepEqual((await studentActions.getStudentOptions()).map((row) => row.id).sort(), ["student-b", "student-c"]);
@@ -742,10 +748,8 @@ test("커뮤니티 멤버는 학생 선택·업무함·캘린더에서 빠지고
   assert.deepEqual((await assignmentActions.getPendingFeedbackAssignments()).map((row) => row.id), ["submission-c"]);
   assert.deepEqual((await groupActions.getLessonGroups())[0]?.memberIds, ["student-b"]);
   assert.deepEqual(await mappingSync.listAllActiveMappingIds(ctx()), []);
-  for (const category of ["announcement", "mention", "community_comment", "community_post", "qna", "lesson", "assignment", "feedback"] as const) {
-    const targets = await pushStore.listPushTargets(db, { kind: "profiles", profileIds: [memberId] }, undefined, category);
-    assert.equal(targets.length, ["announcement", "mention", "community_comment", "community_post"].includes(category) ? 1 : 0, category);
-  }
+  // 글·설문 출처가 확인된 전송은 push-notices.integration.ts에서 따로 검증한다.
+  assert.deepEqual(await pushStore.listPushTargets(db, { kind: "profiles", profileIds: [memberId] }, undefined, "mention"), []);
 });
 
 test("커뮤니티 멤버의 공동 편집은 자기 게시물과 게시물 작성본으로 한정한다", async (context) => {

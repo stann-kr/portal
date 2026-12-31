@@ -87,8 +87,8 @@ function ResponseNotice({ survey, statusId, previouslyNamed }: {
           ? survey.closesAt ? `${formatKstMonthDayTime(survey.closesAt)}에 마감합니다. ` : "Stann이 닫을 때까지 응답을 받습니다. "
           : "마감된 설문입니다. "}
         {survey.publicResults
-          ? "답과 이름(활동명)이 다른 레슨생에게도 보입니다."
-          : "답은 Stann만 이름과 함께 봅니다. 다른 레슨생에게는 보이지 않습니다."}
+          ? "설문을 받은 사람에게 답과 이름(활동명)이 보입니다."
+          : "Stann만 이름과 답을 볼 수 있습니다."}
         {editable && survey.publicResults ? " 답을 보내거나 설문이 마감되면 결과를 볼 수 있습니다." : ""}
         {editable ? survey.repeatable ? " 여러 번 보낼 수 있습니다. 보낸 답은 고칠 수 없습니다." : " 응답은 마감 전까지 고칠 수 있습니다." : ""}
       </p>

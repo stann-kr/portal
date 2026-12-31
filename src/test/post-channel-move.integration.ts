@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { before, mock, test, type TestContext } from "node:test";
 import { eq } from "drizzle-orm";
 import type { AuthSession } from "@/lib/auth-guard";
-import { categories, documentOperationLedger, postRevisions, posts, profiles } from "@/db/schema";
+import { queryCommunityUnread } from "@/lib/community-unread";
+import { createDocumentSnapshotFingerprint } from "@/lib/document-snapshot-fingerprint";
+import { categories, comments, communityMentions, communityPostViews, postReads, documentOperationLedger, postRevisions, posts, profiles } from "@/db/schema";
 import { CREATION_OPERATION_FIELD } from "@/lib/creation-operation";
 import { createIsolatedPortalD1, type IsolatedPortalD1 } from "@/test/isolated-d1";
 
@@ -150,4 +152,93 @@ test("채널 옮기기: 자유 게시판 글이 아니거나 휴지통 글이면
   const [{ version }] = await db.select({ version: posts.version }).from(posts).where(eq(posts.id, postId));
   assert.equal((await postActions.movePostToChannel(postId, "gear", crypto.randomUUID(), version)).success, false);
   assert.equal((await readPost(db, postId)).category, "free");
+});
+
+test("받는 사람은 관리자 공지만 지정하고 채널을 옮기면 모두로 돌아간다", async (context) => {
+  const { db } = await setup(context);
+  const created = await postActions.createPost({}, form({
+    operationId: crypto.randomUUID(), boardType: "GENERAL", category: "free", audience: "ENROLLED",
+    title: "자유", contentHtml: "<p>본문</p>", returnTo: "community-editor",
+  }));
+  assert.ok(created.postId);
+  assert.equal((await postActions.getPostIncludingTrash(created.postId))?.audience, "ALL");
+  // 잘못 남은 제한이 있더라도 게시판을 옮기면서 해제한다.
+  await db.update(posts).set({ audience: "ENROLLED" }).where(eq(posts.id, created.postId));
+  const reads = await import("@/lib/actions/postReads");
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-2"));
+  activeSession = createSession("student-2", "student");
+  const now = Math.floor(Date.now() / 1000);
+  await reads.recordCommunityPostView(created.postId, now, []);
+  await reads.clearCommunityUnread(now, [{ postId: created.postId, boundaryIds: "[]" }]);
+  assert.deepEqual(await db.select().from(communityPostViews), []);
+  activeSession = createSession("student-1", "student");
+  assert.ok((await postActions.movePostToChannel(created.postId, "gear", crypto.randomUUID(), 1)).success);
+  activeSession = createSession("student-2", "student");
+  assert.equal((await postActions.getPostIncludingTrash(created.postId))?.audience, "ALL");
+  await reads.clearCommunityUnread(now, [{ postId: created.postId, boundaryIds: "[]" }]);
+  assert.equal((await db.select().from(communityPostViews)).length, 1);
+});
+
+test("커뮤니티 멤버에게 수강생만 공지·댓글·멘션은 없는 글과 같고 수강을 재개하면 보인다", async (context) => {
+  const { db } = await setup(context);
+  const replies = await import("@/lib/actions/comments");
+  const reads = await import("@/lib/actions/postReads");
+  const mentions = await import("@/lib/actions/mentions");
+  activeSession = createSession("admin-1", "admin");
+  const created = await postActions.createPost({}, form({
+    operationId: crypto.randomUUID(), boardType: "ANNOUNCEMENT", audience: "ENROLLED",
+    title: "수강 안내", contentHtml: "<p>본문</p>", returnTo: "community-editor",
+  }));
+  const id = created.postId!;
+  assert.ok(id);
+  const member = "student-2";
+  await db.insert(comments).values({ id: "own", postId: id, authorId: member, contentHtml: "<p>댓글</p>" });
+  await db.insert(communityMentions).values({ id: "mention", postId: id, mentionedId: member, authorId: "admin-1", createdAt: new Date() });
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, member));
+  assert.equal((await reads.getPostReadSummary(id))?.unread.length, 1);
+  activeSession = createSession(member, "student");
+  const page = () => postActions.getCommunityPostPage({ boardType: "ANNOUNCEMENT" });
+  const unread = async () => (await queryCommunityUnread(db, member)).some((row) => row.postId === id);
+  assert.deepEqual((await page()).posts, []);
+  assert.deepEqual(await postActions.getAnnouncementSummaries(), []);
+  assert.deepEqual((await postActions.searchCommunityPosts({ boardType: "GENERAL", scope: "all", query: "수강" })).posts, []);
+  assert.equal(await postActions.getPostIncludingTrash(id), null);
+  assert.equal(await postActions.getPostCollabSeed(id), null);
+  assert.equal(await unread(), false);
+  assert.deepEqual(await mentions.getMyUnreadMentions(), []);
+  assert.equal(await mentions.countMyUnreadMentions(), 0);
+  assert.equal(await mentions.countMyUnreadPostMentions(id), 0);
+  await mentions.markMyPostMentionsRead(id);
+  assert.deepEqual(await replies.getCommentsByPost(id), []);
+  const add = (postId: string) => replies.createComment(postId, {}, form({ operationId: crypto.randomUUID(), content: "답글" }));
+  assert.deepEqual(await add(id), await add("missing"));
+  assert.ok("error" in await replies.updateComment("own", id, { content: "수정", expectedHtml: "<p>댓글</p>" }));
+  assert.ok("error" in await replies.deleteComment("own", id));
+  await reads.recordPostRead(id);
+  assert.deepEqual(await db.select().from(postReads), []);
+  await db.update(profiles).set({ accountStatus: "ACTIVE" }).where(eq(profiles.id, member));
+  activeSession = createSession(member, "student");
+  assert.equal((await page()).posts[0]?.id, id);
+  assert.equal((await replies.getCommentsByPost(id)).length, 1);
+  assert.equal(await mentions.countMyUnreadMentions(), 1);
+  assert.equal(await unread(), true);
+});
+
+test("공지의 받는 사람만 고쳐도 판이 올라가고 이전 판·휴지통 복원 뒤에도 유지된다", async (context) => {
+  await setup(context);
+  activeSession = createSession("admin-1", "admin");
+  const data = { title: "공지", contentHtml: "<p>공지입니다</p>" };
+  const { postId } = await postActions.createPost({}, form({
+    ...data, operationId: crypto.randomUUID(), boardType: "ANNOUNCEMENT", returnTo: "community-editor",
+  }));
+  assert.ok(postId);
+  const updated = await postActions.updatePostContent(postId, {}, form({
+    ...data, operationId: crypto.randomUUID(), baseRevision: "1", audience: "ENROLLED",
+    baseFingerprint: createDocumentSnapshotFingerprint({ ...data, id: postId, kind: "community-post", noteDate: null }),
+  }));
+  assert.equal(updated.currentRevision, 2);
+  assert.ok((await postActions.restorePostRevision(postId, crypto.randomUUID(), 2, 1)).success);
+  assert.ok((await postActions.trashPost(postId, crypto.randomUUID(), 3)).success);
+  assert.ok((await postActions.restorePost(postId, crypto.randomUUID(), 4)).success);
+  assert.equal((await postActions.getPostIncludingTrash(postId))?.audience, "ENROLLED");
 });

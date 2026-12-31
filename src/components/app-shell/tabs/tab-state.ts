@@ -53,8 +53,11 @@ export function workResource(href: string, { role = "admin", member, guideClosed
     if (member) {
       if (path === "/dashboard/records") return "records";
       if (path === "/dashboard/student") {
-        const section = new URLSearchParams(search).get("section");
-        return !section || section === "today" ? "home:today" : null;
+        const params = new URLSearchParams(search);
+        for (const [key, value] of params) {
+          if (key !== "notice" && key !== "notifications" && !(key === "section" && value === "today")) return null;
+        }
+        return "home:today";
       }
       if (path !== "/dashboard/drafts" && path !== "/community" && !path.startsWith("/community/") &&
           (guideClosed || !(path === GUIDE_ROOT || path.startsWith(GUIDE_ROOT + "/")))) return null;
