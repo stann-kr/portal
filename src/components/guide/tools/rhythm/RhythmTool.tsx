@@ -30,6 +30,8 @@ import {
   type DrumPattern,
   type DrumTrackId,
 } from "./logic";
+import { useGuideStage } from "../../GuideStage";
+import style from "./drum.module.css";
 import { PhraseTool } from "./PhraseTool";
 
 export function RhythmTool(props: GuideToolProps) {
@@ -38,6 +40,8 @@ export function RhythmTool(props: GuideToolProps) {
 
 function PatternTool({ onMission }: GuideToolProps) {
   const bpmSliderId = useId();
+  const closed = useGuideStage() === "closed";
+  const [selected, setSelected] = useState<DrumTrackId>("kick");
 
   const [pattern, setPattern] = useState<DrumPattern>(createDefaultPattern);
   const [mutes, setMutes] = useState<DrumMutes>(createDefaultMutes);
@@ -67,7 +71,12 @@ function PatternTool({ onMission }: GuideToolProps) {
   const modePlayingRef = useRef<"pattern" | null>(null);
 
   // 드럼 재생 위치
-  const stepIndicatorRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const patternRoot = useRef<HTMLDivElement>(null);
+  const showStep = useCallback((step: number, active: boolean) => {
+    patternRoot.current?.querySelectorAll<HTMLElement>(`[data-drum-step="${step}"]`).forEach((node) => {
+      node.dataset.active = String(active);
+    });
+  }, []);
   const lastVisualStepRef = useRef<number>(-1);
   const patternStartTimeRef = useRef<number>(0);
   const patternNextStepRef = useRef<number>(0);
@@ -75,12 +84,9 @@ function PatternTool({ onMission }: GuideToolProps) {
   const patternQueueRef = useRef<{ step: number; time: number }[]>([]);
 
   const clearPatternPlayhead = useCallback(() => {
-    for (let index = 0; index < STEP_COUNT; index += 1) {
-      const node = stepIndicatorRefs.current[index];
-      if (node) node.dataset.active = "false";
-    }
+    showStep(lastVisualStepRef.current, false);
     lastVisualStepRef.current = -1;
-  }, []);
+  }, [showStep]);
 
   // 소리를 준비하는 동안 멈췄거나 다시 시작했으면 앞 시작은 버린다.
   const runRef = useRef(0);
@@ -110,8 +116,9 @@ function PatternTool({ onMission }: GuideToolProps) {
     releaseGuideAudio(stopRef.current);
   }, [stopAll]);
 
-  // 화면 이탈 및 언마운트 시 정지
+  // 무대를 닫거나 화면을 나갈 때 예약한 재생을 해제한다.
   useEffect(() => {
+    if (closed) return;
     const onVisibility = () => {
       if (document.hidden) stopAndRelease();
     };
@@ -120,7 +127,7 @@ function PatternTool({ onMission }: GuideToolProps) {
       document.removeEventListener("visibilitychange", onVisibility);
       stopAndRelease();
     };
-  }, [stopAndRelease]);
+  }, [closed, stopAndRelease]);
 
   // 과제 판정: 킥 단독 · 클랩 2·4박
   const checkPatternMissions = useCallback((nextPattern: DrumPattern, nextMutes: DrumMutes, playing: boolean) => {
@@ -189,18 +196,14 @@ function PatternTool({ onMission }: GuideToolProps) {
         step = Math.floor(elapsed / stepDuration) % STEP_COUNT;
       }
       if (step >= 0 && step !== lastVisualStepRef.current) {
-        if (lastVisualStepRef.current >= 0) {
-          const prev = stepIndicatorRefs.current[lastVisualStepRef.current];
-          if (prev) prev.dataset.active = "false";
-        }
-        const curr = stepIndicatorRefs.current[step];
-        if (curr) curr.dataset.active = "true";
+        showStep(lastVisualStepRef.current, false);
+        showStep(step, true);
         lastVisualStepRef.current = step;
       }
       rafRef.current = window.requestAnimationFrame(animate);
     };
     rafRef.current = window.requestAnimationFrame(animate);
-  }, [checkPatternMissions, stopAll]);
+  }, [checkPatternMissions, showStep, stopAll]);
 
   const handleToggleStep = useCallback(
     async (track: DrumTrackId, step: number) => {
@@ -262,8 +265,8 @@ function PatternTool({ onMission }: GuideToolProps) {
   }, []);
 
   return (
-    <div className="@container flex w-full min-w-0 flex-col gap-4 bg-panel p-4 text-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div ref={patternRoot} className={cn(style.root, "@container flex w-full min-w-0 flex-col gap-4 bg-panel p-4 text-foreground")}>
+      <div className={cn(style.bpm, "flex flex-wrap items-center justify-between gap-3")}>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={bpmSliderId} className="text-xs font-medium text-secondary-foreground">
             BPM
@@ -303,8 +306,8 @@ function PatternTool({ onMission }: GuideToolProps) {
         </div>
       </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className={cn(style.pattern, "flex min-w-0 flex-col gap-3")}>
+          <div className={cn(style.actions, "flex flex-wrap items-center justify-between gap-2")}>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -323,9 +326,9 @@ function PatternTool({ onMission }: GuideToolProps) {
                   </>
                 )}
               </Button>
-              <Button type="button" variant="secondary" onClick={handleResetPattern}>
+              <Button type="button" variant="secondary" aria-label="처음 패턴으로" onClick={handleResetPattern}>
                 <RotateCcw className="size-3.5" aria-hidden="true" />
-                처음 패턴으로
+                <span>처음 패턴으로</span>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -334,7 +337,7 @@ function PatternTool({ onMission }: GuideToolProps) {
           </div>
 
           {/* 재생 위치 표시 띠 (드럼 칸 열과 수직 정렬) */}
-          <div className="flex flex-col px-2.5 @min-[560px]:flex-row @min-[560px]:items-end @min-[560px]:gap-3" aria-hidden="true">
+          <div className={cn(style.strip, "flex flex-col px-2.5 @min-[560px]:flex-row @min-[560px]:items-end @min-[560px]:gap-3")} aria-hidden="true">
             <span className="hidden @min-[560px]:block @min-[560px]:w-32 @min-[560px]:shrink-0" />
             <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 @min-[400px]:grid-cols-8 @min-[560px]:fine-hover:grid-cols-16">
               {Array.from({ length: STEP_COUNT }, (_, step) => {
@@ -345,9 +348,7 @@ function PatternTool({ onMission }: GuideToolProps) {
                       {isBeatStart ? `${step / 4 + 1}박` : step + 1}
                     </span>
                     <span
-                      ref={(element) => {
-                        stepIndicatorRefs.current[step] = element;
-                      }}
+                      data-drum-step={step}
                       data-active="false"
                       className="h-1.5 w-full bg-muted data-[active=true]:bg-highlight"
                     />
@@ -358,19 +359,32 @@ function PatternTool({ onMission }: GuideToolProps) {
           </div>
 
           {/* 4개 드럼 줄 */}
-          <div className="flex flex-col gap-2">
+          <div className={cn(style.tracks, "flex flex-col gap-2")}>
             {DRUM_TRACKS.map((track) => {
               const muted = mutes[track.id];
               const row = pattern[track.id];
               return (
                 <div
                   key={track.id}
-                  className="flex flex-col gap-1.5 bg-background p-2.5 @min-[560px]:flex-row @min-[560px]:items-center @min-[560px]:gap-3"
+                  data-selected={selected === track.id}
+                  className={cn(style.track, "flex flex-col gap-1.5 bg-background p-2.5 @min-[560px]:flex-row @min-[560px]:items-center @min-[560px]:gap-3")}
                 >
                   <div className="flex items-center justify-between gap-2 @min-[560px]:w-32 @min-[560px]:shrink-0">
+                    <button type="button" aria-pressed={selected === track.id} aria-label={`${track.label} 편집`}
+                      className={style.preview} onClick={() => {
+                        setSelected(track.id);
+                        setPatternNote(track.description);
+                      }}>
+                      <span className={muted ? "line-through" : undefined}>{track.label}</span>
+                      <span aria-hidden="true" className={cn(style.steps, muted && "opacity-50")}>
+                        {row.map((active, step) => (
+                          <span key={step} data-drum-step={step} className={active ? "bg-foreground" : "bg-muted"} />
+                        ))}
+                      </span>
+                    </button>
                     <span
                       className={cn(
-                        "text-ui font-medium",
+                        style.label, "text-ui font-medium",
                         muted ? "text-muted-foreground line-through" : "text-foreground",
                       )}
                     >
@@ -396,7 +410,7 @@ function PatternTool({ onMission }: GuideToolProps) {
                     </button>
                   </div>
 
-                  <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 @min-[400px]:grid-cols-8 @min-[560px]:fine-hover:grid-cols-16">
+                  <div className={cn(style.editor, "grid min-w-0 flex-1 grid-cols-4 gap-1 @min-[400px]:grid-cols-8 @min-[560px]:fine-hover:grid-cols-16")}>
                     {row.map((active, step) => {
                       const isBeatStart = step % 4 === 0;
                       const isSecondHalf = step >= 8;
@@ -404,6 +418,7 @@ function PatternTool({ onMission }: GuideToolProps) {
                         <button
                           key={step}
                           type="button"
+                          data-drum-step={step}
                           aria-pressed={active}
                           aria-label={`${track.label} ${step + 1}칸 ${active ? "켜짐" : "꺼짐"}`}
                           onClick={() => handleToggleStep(track.id, step)}
@@ -420,6 +435,7 @@ function PatternTool({ onMission }: GuideToolProps) {
                                   : "bg-muted text-muted-foreground hover:bg-plate-hi",
                           )}
                         >
+                          {isBeatStart && <span className={style.beat}>{step / 4 + 1}박</span>}
                           {step + 1}
                         </button>
                       );

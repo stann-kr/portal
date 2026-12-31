@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceGroup, type ChoiceOption } from "@/components/ui/choice-group";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import style from "./set.module.css";
 import type { GuideToolProps } from "../types";
 import {
   createInitialTracks,
@@ -35,7 +36,7 @@ function EnergyCurve({ tracks, firstPeakIndex }: { tracks: readonly SetTrack[]; 
 
   if (tracks.length === 0) {
     return (
-      <div className="flex h-[104px] items-center justify-center bg-background text-xs text-muted-foreground">
+      <div className={cn(style.curve, "flex h-[104px] items-center justify-center bg-background text-xs text-muted-foreground")}>
         곡을 넣으면 에너지 곡선이 나타납니다.
       </div>
     );
@@ -51,7 +52,7 @@ function EnergyCurve({ tracks, firstPeakIndex }: { tracks: readonly SetTrack[]; 
   const midX = padX + innerW / 2;
 
   return (
-    <div className="bg-background px-3 py-2">
+    <div className={cn(style.curve, "bg-background px-3 py-2")}>
       <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
         <span>에너지 곡선 (1–5)</span>
         <span>점선: 셋 가운데</span>
@@ -151,8 +152,9 @@ function writeSavedSet(role: SetRole, tracks: SetTrack[]) {
   storageListeners.forEach((listener) => listener());
 }
 
-export function SetTool({ onMission }: GuideToolProps) {
-  const savedSet = useSyncExternalStore(subscribeSavedSet, getSavedSetSnapshot, () => SERVER_SNAPSHOT);
+export function SetTool({ onMission, storageKey }: GuideToolProps) {
+  // GuideReader는 학생 시선에서 저장 권한을 주지 않는다. 기존 기기 셋도 읽지 않는다.
+  const savedSet = useSyncExternalStore(subscribeSavedSet, storageKey ? getSavedSetSnapshot : () => null, () => SERVER_SNAPSHOT);
   const [fallbackRole, setFallbackRole] = useState<SetRole>("peak");
   const [fallbackTracks, setFallbackTracks] = useState<SetTrack[]>(() => createInitialTracks());
   const role = savedSet?.role ?? fallbackRole;
@@ -173,7 +175,7 @@ export function SetTool({ onMission }: GuideToolProps) {
   const updateSet = (nextRole: SetRole, nextTracks: SetTrack[]) => {
     setFallbackRole(nextRole);
     setFallbackTracks(nextTracks);
-    writeSavedSet(nextRole, nextTracks);
+    if (storageKey) writeSavedSet(nextRole, nextTracks);
   };
 
   const evaluation = useMemo(() => evaluateSet(tracks, role), [tracks, role]);
@@ -270,7 +272,7 @@ export function SetTool({ onMission }: GuideToolProps) {
   );
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4">
+    <div className={cn(style.root, "@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4")}>
       {/* 역할 선택 + 초기화 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChoiceGroup
@@ -296,9 +298,9 @@ export function SetTool({ onMission }: GuideToolProps) {
       </div>
 
       {/* 핵심 지표 + 한 줄 조언 */}
-      <div className="grid grid-cols-1 gap-2 @[460px]:grid-cols-3">
+      <div className={cn(style.totals, "grid grid-cols-1 gap-2 @[460px]:grid-cols-3")} aria-live="polite">
         <div className="bg-background px-3 py-2">
-          <span className="text-xs text-muted-foreground">전체 길이 (5분 · 전환 1분 겹침)</span>
+          <span className="text-xs text-muted-foreground">전체 길이<span className={style.detail}> (5분 · 전환 1분 겹침)</span></span>
           <p className="mt-0.5 font-mono text-md font-semibold text-foreground">
             약 {evaluation.durationMinutes}분{" "}
             <span className="text-xs font-normal text-muted-foreground">({tracks.length}곡)</span>
@@ -308,7 +310,7 @@ export function SetTool({ onMission }: GuideToolProps) {
           <span className="text-xs text-muted-foreground">가장 센 곡 위치</span>
           <p className="mt-0.5 text-md font-semibold text-foreground">
             {evaluation.firstPeakIndex >= 0 ? `${evaluation.firstPeakIndex + 1}번째` : "—"}
-            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+            <span className={cn(style.detail, "ml-1.5 text-xs font-normal text-muted-foreground")}>
               {evaluation.peakAfterMidpoint ? "가운데 뒤" : "가운데 이전"}
             </span>
           </p>
@@ -323,24 +325,25 @@ export function SetTool({ onMission }: GuideToolProps) {
         </div>
       </div>
 
-      <div className="bg-background px-3 py-2.5">
+      <div className={cn(style.advice, "bg-background px-3 py-2.5")}>
         <p className="text-body text-foreground">{evaluation.advice}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          예시 곡은 연습용 가상 이름입니다. 바꾼 순서와 곡은 이 기기에만 저장합니다.
+          예시 곡은 연습용 가상 이름입니다. {storageKey ? "바꾼 순서와 곡은 이 기기에만 저장합니다." : "학생 시선에서는 저장하지 않습니다."}
         </p>
       </div>
 
       {/* 에너지 곡선 */}
       <EnergyCurve tracks={tracks} firstPeakIndex={evaluation.firstPeakIndex} />
 
-      <div className="sticky top-[var(--guide-top)] z-10 flex flex-wrap justify-between gap-2 bg-row px-3 py-2 text-ui tabular-nums" aria-live="polite">
+      <div className={cn(style.detail, "sticky top-[var(--guide-top)] z-10 flex flex-wrap justify-between gap-2 bg-row px-3 py-2 text-ui tabular-nums")}>
         <span>약 {evaluation.durationMinutes}분 · {tracks.length}곡</span>
         <span>정점 {evaluation.firstPeakIndex < 0 ? "—" : `${evaluation.firstPeakIndex + 1}번째`}</span>
       </div>
+      <div className={style.list}>
       {/* 현재 셋 목록 */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-ui font-semibold text-secondary-foreground">셋 순서</span>
+          <span className="text-ui font-semibold text-secondary-foreground">셋 순서<span className={style.timing}> · 곡당 5분, 전환 1분 겹침</span></span>
           <Button
             type="button"
             variant="secondary"
@@ -430,7 +433,7 @@ export function SetTool({ onMission }: GuideToolProps) {
                           : "bg-background",
                   )}
                 >
-                  <div className="flex flex-col gap-1.5 @[480px]:flex-row @[480px]:items-center @[480px]:gap-2">
+                  <div className={cn(style.track, "flex flex-col gap-1.5 @[480px]:flex-row @[480px]:items-center @[480px]:gap-2")}>
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <button
                         type="button"
@@ -438,7 +441,10 @@ export function SetTool({ onMission }: GuideToolProps) {
                         onPointerDown={(event) => handleHandlePointerDown(event, index)}
                         onPointerMove={handleHandlePointerMove}
                         onPointerUp={handleHandlePointerUp}
-                        onPointerCancel={handleHandlePointerUp}
+                        onPointerCancel={() => {
+                          setDraggingIndex(null);
+                          setDragTargetIndex(null);
+                        }}
                         className="flex min-h-11 min-w-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
                       >
                         <GripVertical className="size-4" aria-hidden="true" />
@@ -457,7 +463,7 @@ export function SetTool({ onMission }: GuideToolProps) {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center justify-end gap-0.5 pl-11 @[480px]:pl-0">
+                    <div className={cn(style.buttons, "flex shrink-0 items-center justify-end gap-0.5 pl-11 @[480px]:pl-0")}>
                       <Button
                         type="button"
                         variant="ghost"
@@ -595,6 +601,7 @@ export function SetTool({ onMission }: GuideToolProps) {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

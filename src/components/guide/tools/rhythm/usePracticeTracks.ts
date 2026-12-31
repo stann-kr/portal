@@ -25,7 +25,7 @@ function latency(context: AudioContext) {
 }
 
 /** 같은 기준 박으로 한 구간 또는 두 구간을 재생한다. 선택이 바뀌면 같은 곡이어도 이전 구간을 버린다. */
-export function usePracticeTracks<T extends readonly Clip[]>(initial: T, onStop: () => void) {
+export function usePracticeTracks<T extends readonly Clip[]>(initial: T, onStop: () => void, closed: boolean) {
   const root = useRef<HTMLDivElement>(null);
   const visible = useRef(false);
   const selected = useRef(initial);
@@ -72,9 +72,15 @@ export function usePracticeTracks<T extends readonly Clip[]>(initial: T, onStop:
   }, []);
 
   useEffect(() => {
+    if (closed) stop();
+  }, [closed, stop]);
+
+  useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
       visible.current = entry.isIntersecting;
       if (visible.current) load();
+      // 무대 닫기는 같은 구간을 곧바로 다시 재생할 수 있게 디코딩 결과를 남긴다.
+      else if (entry.target.closest('[data-stage="closed"]')) stop();
       else unload();
     });
     if (root.current) observer.observe(root.current);
@@ -90,7 +96,7 @@ export function usePracticeTracks<T extends readonly Clip[]>(initial: T, onStop:
       window.removeEventListener("pagehide", unload);
       unload();
     };
-  }, [load, unload]);
+  }, [load, stop, unload]);
 
   function select(next: T) {
     if (next === selected.current) return;
