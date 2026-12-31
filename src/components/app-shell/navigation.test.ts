@@ -285,3 +285,20 @@ test("주소가 결정하는 작성·분석의 머리와 기록의 뒤로 동작
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/guide/example/history")).back?.href, "/dashboard/guide/example");
   assert.equal(resolveMobileTopBar("admin", at("/dashboard/guide/trash")).back?.href, "/dashboard/guide");
 });
+
+test("모바일 머리줄은 내릴 때 숨고 조금 올리면 다시 보인다", async () => {
+  const { mobileBarScroll } = await import("./mobile-topbar");
+  let state = { hidden: false, edge: 0 };
+  const move = (top: number) => (state = mobileBarScroll(state, top, 600, false)).hidden;
+  assert.deepEqual([5, 10, 16, 60, 55, 58, 52, 59, 68].map(move),
+    [false, false, true, true, true, true, false, false, true]);
+});
+
+test("입력·메뉴, 짧은 문서, 양끝의 튕김에서는 머리줄을 보인다", async () => {
+  const { mobileBarScroll } = await import("./mobile-topbar");
+  const hidden = { hidden: true, edge: 30 };
+  assert.equal(mobileBarScroll(hidden, 40, 500, true).hidden, false);
+  assert.equal(mobileBarScroll(hidden, 40, 90, false).hidden, false);
+  assert.equal(mobileBarScroll(hidden, -10, 500, false).hidden, false);
+  assert.deepEqual(mobileBarScroll(hidden, 520, 500, false), { hidden: false, edge: 500 });
+});

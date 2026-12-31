@@ -1,0 +1,63 @@
+.list { display: contents; }
+.timing { display: none; }
+
+:global([data-stage="open"]) .root {
+  height: 100%;
+  padding: 8px 12px;
+  gap: 6px;
+  touch-action: manipulation;
+  & button { min-width: 44px; min-height: 44px; user-select: none; }
+  & input { min-height: 44px; font-size: 16px; }
+  & .totals { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  & .totals > div, & .advice { padding: 6px 8px; line-height: 16px; }
+  & .totals p { font-size: 16px; }
+  & .detail { display: none; }
+  & .timing { display: inline; font-size: 11px; font-weight: 400; }
+  & .advice p { font-size: 12px; line-height: 16px; }
+  & .advice p + p { font-size: 11px; }
+  & .curve { padding: 4px 8px 8px; }
+  & .curve svg { height: clamp(64px, 13cqh, 102px); }
+  & .curve text { font-size: 18px; transform: translateY(6px); }
+  & .curve svg { overflow: visible; }
+  & .list {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    scroll-padding-block: 4px;
+  }
+  & .track { flex-direction: row; gap: 2px; align-items: center; }
+  & .track > div:first-child { gap: 4px; }
+  & .track > div:first-child span { font-size: 12px; }
+  & .track > div:first-child span:last-child { white-space: normal; }
+  & .buttons { display: grid; grid-template-columns: 44px 44px; padding: 0; gap: 0; }
+  & .list li, & .list ol { gap: 2px; }
+  & .list li > div:first-child { padding: 0 4px; }
+}
+
+@container stage (height < 580px) {
+  :global([data-stage="open"]) .root {
+    gap: 4px;
+    padding-block: 4px;
+    & .advice, & .totals > div { padding-block: 4px; }
+    & .advice p + p { margin-top: 0; }
+    & .curve { height: 74px; display: flex; align-items: center; }
+    & .curve > div { flex-direction: column; align-items: start; min-width: 100px; gap: 4px; }
+    & .curve svg { width: min(65%, 210px); }
+  }
+}
+
+@container stage (min-width: 600px) and (height < 440px) {
+  :global([data-stage="open"]) .root {
+    display: grid;
+    grid-template-columns: minmax(308px, 2fr) 3fr;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 12px;
+    & .list { grid-column: 2; grid-row: 1 / -1; }
+    & .curve { height: auto; padding-block: 0 4px; }
+    & .buttons { display: flex; }
+  }
+}

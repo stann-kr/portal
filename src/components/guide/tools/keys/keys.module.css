@@ -1,0 +1,41 @@
+:global([data-stage="open"]) .root {
+  height: 100%;
+  padding: 6px 12px;
+  touch-action: manipulation;
+  user-select: none;
+  & > div { gap: 6px; justify-items: center; }
+  & .wheel { gap: 2px; }
+  & .wheel svg { max-width: min(100%, 60cqh, 376px); }
+  & .wheel [role="button"]:focus-visible path { stroke: var(--color-ring); stroke-width: 4; }
+  & .wheel text:not(:first-of-type), & .wheel g text { font-size: 14px; }
+  & .legend { gap: 8px; font-size: 11px; }
+  & .panel { width: 100%; gap: 6px; }
+  & .panel > div:not(.candidates) { padding: 4px 8px; }
+  & .panel > div:not(.candidates) p { margin: 0; line-height: 16px; }
+  & .panel > div:first-child p:first-child { display: none; }
+  & .candidates { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  & .candidates > div { display: contents; }
+  & .candidates button { grid-row: 1; padding: 5px 0; justify-content: center; }
+  & .candidates button > div { flex-direction: column; gap: 2px; }
+  & .candidates button > div span:last-child { font-size: 11px; line-height: 16px; }
+  & .candidates button > span { display: none; }
+  & .candidates [role="status"] { grid-column: 1 / -1; grid-row: 2; font-size: 13px; line-height: 18px; padding: 6px 8px; }
+}
+
+@container stage (height < 575px) {
+  :global([data-stage="open"]) .root .panel > div:first-child { display: none; }
+}
+
+@container stage (min-width: 600px) and (height < 440px) {
+  :global([data-stage="open"]) .root {
+    padding-block: 0;
+    & > div { grid-template-columns: 1fr 1.3fr; align-items: center; }
+    /* 가로 화면에서는 원판 둘레의 SVG 여백까지 쓴다. */
+    & .wheel svg { max-width: min(100%, 100cqh); transform: scale(1.06); }
+    & .wheel { overflow: hidden; }
+    & .legend { display: none; }
+    & .panel > div:first-child { display: block; }
+    & .panel { gap: 12px; }
+    & .candidates button { padding-block: 12px; }
+  }
+}

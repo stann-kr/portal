@@ -1,3 +1,4 @@
+import { MobileDiggingPosition } from "@/components/digging/MobileDiggingList";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
 import { renderStudentHubContent } from "../../StudentHubContent";
@@ -96,6 +97,7 @@ async function DiggingTabContent({ actorId, studentId }: { actorId: string; stud
   ]);
 
   return (
+    <MobileDiggingPosition key={studentId} scope={`${actorId}:${studentId}`}>
     <div className={DIGGING_TAB_BODY}>
       {/* 날짜별 피드백을 맨 위에 둔다(관리자 디깅 화면·알림이 이 날짜 줄로 바로 온다, 캔버스 FlowGaps1123 ④). */}
       <DiggingFeedbackPanel actorId={actorId} studentId={studentId} days={days} truncated={truncated} />
@@ -118,6 +120,7 @@ async function DiggingTabContent({ actorId, studentId }: { actorId: string; stud
         </>
       </DiggingTabs>
     </div>
+    </MobileDiggingPosition>
   );
 }
 
@@ -383,6 +386,7 @@ export default async function StudentDetailPage({
           studentId={studentId}
           name={name}
           email={student.email}
+          nickname={activeTab === "overview" ? student.nickname : null}
           activeTab={activeTab}
           counts={{ assignments: workCounts.pendingFeedbackCount, qna: workCounts.openQnaCount }}
           switcherStudents={switcherStudents}
@@ -390,7 +394,7 @@ export default async function StudentDetailPage({
         />
       }
     >
-      {activeTab === "overview" && student.nickname ? <p className="break-words text-ui text-secondary-foreground">활동명 · {student.nickname}</p> : null}
+      {activeTab === "overview" && student.nickname ? <p className="hidden break-words text-ui text-secondary-foreground sm:block">활동명 · {student.nickname}</p> : null}
       {activeTab === "overview" && (
         <OverviewTab
           studentId={studentId}

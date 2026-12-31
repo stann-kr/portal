@@ -835,7 +835,7 @@ export function InstructorLessonPanel({
         )}
       >
         <div className="flex items-center gap-1.5">
-          <div className="scroll-row flex min-w-0 flex-1 gap-1.5 touch:gap-2">{tagButtons("h-8")}</div>
+          <div className="sm:scroll-row max-sm:flex-wrap flex min-w-0 flex-1 gap-1.5 touch:gap-2">{tagButtons("h-8")}</div>
           {onFoldLiveBar ? (
             <Button
               type="button"

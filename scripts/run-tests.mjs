@@ -4,6 +4,7 @@ import { integrationSuites, testInventory, workspaceIntegrationSuites } from "./
 
 const require = createRequire(import.meta.url);
 const tsx = require.resolve("tsx/cli");
+const cssHook = JSON.stringify(require.resolve("./test-css.cjs"));
 const [mode, ...args] = process.argv.slice(2);
 const integrationConcurrency = { dom: 3, d1: 3 };
 
@@ -33,7 +34,10 @@ function run(label, files, { integration = true, namePattern, extraArgs = [], co
   if (namePattern) flags.push(`--test-name-pattern=${namePattern}`);
   console.log(`[${label}] ${files.length}개 파일${integration ? ` · 동시 실행 ${limit}` : ""}`);
   const started = performance.now();
-  const result = spawnSync(process.execPath, [tsx, ...flags, ...forwarded, ...files], { stdio: "inherit" });
+  const result = spawnSync(process.execPath, [tsx, ...flags, ...forwarded, ...files], {
+    stdio: "inherit",
+    env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${cssHook}`.trim() },
+  });
   console.log(`[${label}] ${(performance.now() - started).toFixed(0)}ms · 종료 코드 ${result.status ?? 1}`);
   if (result.error) throw result.error;
   if (result.signal) console.error(`테스트 프로세스가 ${result.signal} 신호로 종료되었습니다.`);

@@ -588,7 +588,7 @@
   max-width: 35cqw;
   border-right: 1px solid var(--color-border);
 }
-@container guide (width < 680px) {
+@container guide (width < 748px) {
   table.guide-parts, .guide-parts :is(thead, tbody, tfoot) { display: block; }
   .guide-parts tr {
     display: grid;
@@ -625,6 +625,95 @@
 .guide-reader[data-view="lesson"] { min-height: calc(100dvh - var(--guide-bar-top) - 1rem); }
 
 .guide-reader [data-guide-step] :is(h3, tr) { scroll-margin-top: var(--guide-top); }
+/* 노트는 줄바꿈처럼 붙여 쓰지만, 가이드의 긴 글은 문단을 띄워 읽는다. */
+.guide-reader .rich-text > :is(p, ul, ol, table, img) + p { margin-top: 0.75em; }
+
+/* 좁은 읽기 화면에서는 목차 버튼이 제목 역할도 한다. 원래 h1은 낭독기에 남긴다. */
+@container guide (width < 748px) {
+  .guide-pages { margin-top: -0.75rem; margin-bottom: -1rem; }
+  article:has(> .guide-reader) { gap: 0.25rem; }
+  article:has(> .guide-reader) > header > h1 {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  article:has(> .guide-reader) > header > div > div { gap: 0.25rem; }
+  article:has(> .guide-reader) > header :is(button, a) { padding-inline: 0.375rem; }
+  /* 수정 시각은 학생은 목차에서, 관리자는 페이지 관리에서 확인한다. */
+  .guide-pages:not(:has(> [aria-expanded="true"])) ~ * article:has(> .guide-reader) > header > div,
+  .guide-pages:has(> .guide-manage[aria-expanded="false"]) ~ * article:has(> .guide-reader) > header > div { display: none; }
+
+  .guide-reader { --guide-top: var(--guide-bar-top); overflow-wrap: anywhere; }
+  .guide-reader[data-view="lesson"], .guide-reader:has([data-selecting]) {
+    --guide-top: calc(var(--guide-bar-top) + 3rem);
+  }
+  .guide-reader > [data-guide-bar]:not([data-selecting]) { position: static; }
+  .guide-reader > [data-guide-bar] + * { margin-top: -2.25rem; }
+  .guide-steps {
+    position: sticky;
+    top: var(--guide-bar-top);
+    z-index: 20;
+    background: var(--color-background);
+    padding-block: 2px;
+  }
+  [data-scrolled-away] ~ .app-content .guide-steps { top: -3rem; }
+  .guide-steps + * { margin-top: -2rem; scroll-margin-top: calc(var(--guide-top) + 0.5rem); }
+  .guide-steps > [id] {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    max-height: min(48dvh, calc(100dvh - var(--guide-top)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-background);
+    flex-direction: column;
+  }
+  .guide-reader [data-guide-step] [data-block-id] { scroll-margin-top: var(--guide-top); }
+  .guide-reader [data-selecting] + .guide-steps { position: static; }
+  .guide-reader .rich-text pre { white-space: pre-wrap; }
+  .guide-reader .rich-text :is(td, th) { min-width: 0; white-space: normal; }
+  .guide-reader .rich-text table:not(.guide-parts) :is(td, th) { padding: 0.375rem; }
+  .guide-compare table, .guide-compare :is(thead, tbody, tfoot, tr) { display: block; }
+  .guide-reader .guide-compare table tr > :is(td, th) {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.5rem;
+    max-width: none;
+    border: 0;
+  }
+  .guide-compare table tr > [data-column]::before {
+    content: attr(data-column);
+    color: var(--color-muted-foreground);
+    font-size: 0.875em;
+    grid-column: 1;
+  }
+  .guide-compare [data-column] > * { grid-column: 2; }
+  .guide-picture {
+    position: static;
+    --guide-picture-space: calc(var(--guide-top) + 13.5rem);
+    --guide-picture-floor: 14rem;
+  }
+  .guide-picture [data-figure-index] { --spot-edge: 0.625rem; }
+  .guide-picture [data-guide-control] { flex-direction: column; align-items: stretch; }
+  .guide-picture [aria-live] { flex: none; height: 5.5rem; overflow-y: auto; }
+  .guide-picture [aria-live] p { max-height: none; overflow: visible; }
+  .guide-compare table tr:not(:has([data-column])) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 100%;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (width < 48rem) {
+  [data-app-topbar][data-scrolled-away] {
+    top: calc(-1 * var(--app-topbar-height));
+  }
+  [data-scrolled-away] ~ .app-content .guide-reader [data-selecting] { top: var(--student-view-band, 0px); }
+}
 
 .ProseMirror table .selectedCell { background: var(--color-accent); }
 .ProseMirror table .column-resize-handle {
@@ -675,10 +764,10 @@
     --app-sidebar-width: 4rem;
   }
 }
-/* 문서 편집 중(좁은 화면): 화면에 고정한 서식 줄(44px)이 본문 끝을 가리지 않게 아래 여백을 둔다. keyboard-inset.ts가 표시한다. */
+/* 문서 편집 중(좁은 화면): 화면에 고정한 서식 줄이 본문 끝을 가리지 않게 아래 여백을 둔다. keyboard-inset.ts가 표시한다. */
 @media (max-width: 47.999rem) {
   html[data-editor-dock] main {
-    padding-bottom: 3.5rem;
+    padding-bottom: calc(var(--editor-dock-height, 3rem) + 0.5rem);
   }
 }
 @utility h-app {
@@ -904,18 +993,18 @@
   line-height: 1.625rem;
 }
 
-/* 수업 도구 아래 막대(좁은 화면): 휴대폰에서 편집 중이면 키보드 위 서식 줄(44px) 바로 위로 올린다. */
+/* 수업 도구 아래 막대(좁은 화면): 휴대폰에서 편집 중이면 키보드 위 서식 줄 바로 위로 올린다. */
 @media (max-width: 47.999rem) {
   html[data-editor-dock] .lesson-live-bar {
-    bottom: calc(var(--keyboard-inset, 0px) + 3rem);
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem));
     padding-bottom: 0.5rem;
   }
   /* 수업 녹음 칸도 서식 줄 위로, 수업 막대가 있는 관리자 노트는 실측한 막대 위로 올린다. */
   html[data-editor-dock] .lesson-recording-dock {
-    bottom: calc(var(--keyboard-inset, 0px) + 3.75rem);
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem) + 0.75rem);
   }
   html[data-editor-dock] .lesson-recording-dock-above-bar {
-    bottom: calc(var(--keyboard-inset, 0px) + 3.5rem + var(--lesson-live-height));
+    bottom: calc(var(--keyboard-inset, 0px) + var(--editor-dock-height, 3rem) + 0.5rem + var(--lesson-live-height));
   }
 }
 

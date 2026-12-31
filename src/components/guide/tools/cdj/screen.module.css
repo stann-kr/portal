@@ -77,3 +77,27 @@
   .center .panel { bottom: -43px; }
   .screen[data-model="XDJ-1000MK2"] .panel { justify-content: start; overflow-y: auto; }
 }
+
+:global([data-stage="open"]) .screen {
+  & .title b { font-size: 12px; }
+  & .title span, & .state { font-size: 11px; }
+  & .head button { width: 48px; padding: 1px; font-size: 10px; }
+  & .player, & .xdj { display: none; }
+  & .info { padding: 1px 4px; }
+  & .info b { font-size: 17px; }
+  & .time b, & .bpm b { font-size: 20px; }
+  & .overview { margin: 0 4px; }
+  & .center:has(.panel) + .info { visibility: hidden; }
+  & .center .panel { bottom: -37px; justify-content: center; gap: 1px; }
+  & .grid { gap: 1px; }
+  & .panel small { display: none; }
+  & .panel button { font-size: 11px; }
+}
+:global([data-stage="open"]) .screen[data-model="XDJ-1000MK2"] .head button { width: 66px; }
+:global([data-stage="open"]) .screen .xdj + .zoom { width: 100%; margin: 0; }
+@container stage (height < 506px) {
+  :global([data-stage="open"]) .screen:has(.panel) {
+    & .info { display: none; }
+    & .center .panel { inset: 0; overflow-y: auto; justify-content: safe center; }
+  }
+}

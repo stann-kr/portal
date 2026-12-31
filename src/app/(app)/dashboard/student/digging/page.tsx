@@ -1,3 +1,4 @@
+import { MobileDiggingPosition } from "@/components/digging/MobileDiggingList";
 import { DiggingLayout, TrackHeading } from "@/components/digging/DiggingLayout";
 /**
  * @file src/app/(app)/dashboard/student/digging/page.tsx
@@ -44,6 +45,7 @@ export default async function StudentDiggingPage({
 
   return (
     <WorkPage role={session.user.role} actorId={studentId} pathname="/dashboard/student/digging" title="디깅" skeleton="board" readAt={getRequestNow()} params={query}>
+    <MobileDiggingPosition key={studentId} scope={studentId}>
     <DiggingLayout>
       {/* Stann이 날짜별로 남긴 피드백(알림을 누르면 그 날짜 줄로 온다, 캔버스 FlowGaps1123 ④). */}
       <DiggingFeedbackList feedbacks={feedbacks} />
@@ -67,6 +69,7 @@ export default async function StudentDiggingPage({
         }}
       />
     </DiggingLayout>
+    </MobileDiggingPosition>
     </WorkPage>
   );
 }

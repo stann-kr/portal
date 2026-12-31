@@ -3,13 +3,14 @@
 /**
  * 가이드 장비 그림 화면: 기종 탭 · 그림 · 누른 번호의 설명을 한자리에 둔다.
  * 설명 표는 본문 그대로 곁에 두어(세로 그림은 오른쪽, 가로 그림은 아래) 질문 위치와 노트 인용이 그대로 동작한다.
- * 그림은 표를 읽는 동안 화면에 남는다. 좁은 화면의 세로 그림만 고정하지 않고 바로 아래 설명 칸을 쓴다.
+ * 그림은 표를 읽는 동안 화면에 남는다. 좁은 화면에서는 그림을 고정하지 않고 바로 아래 설명 칸을 쓴다.
  */
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { RichTextContent } from "@/components/editor/RichTextContent";
 import { ImageViewer } from "@/components/image-viewer/ImageViewer";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { guidePartKey, type GuideFigure, type GuidePart, type GuideSegment } from "@/lib/guide-figures";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
   useLayoutEffect(() => {
     const box = controlRef.current;
     if (!box || !active) return;
+    box.querySelector("[aria-live]")?.scrollTo(0, 0);
     const chosen = box.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (chosen && chosen.parentElement) {
       const strip = chosen.parentElement;
@@ -69,9 +71,11 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
     }
     if (!revealNumber.current) return;
     revealNumber.current = false;
-    if (!portrait || (rootRef.current?.clientWidth ?? 0) >= 680) return;
+    const compact = box.querySelector("select")?.getClientRects().length;
+    if (!compact && (!portrait || (rootRef.current?.clientWidth ?? 0) >= 680)) return;
     const spot = rootRef.current?.querySelector<HTMLElement>('[data-figure-index]:not([hidden]) button[aria-pressed="true"]');
-    const top = (rootRef.current?.closest(".guide-reader")?.querySelector("[data-guide-bar]")?.getBoundingClientRect().bottom ?? 52) + 8;
+    const top = compact ? parseFloat(getComputedStyle(rootRef.current!).scrollMarginTop) + 8
+      : (rootRef.current?.closest(".guide-reader")?.querySelector("[data-guide-bar]")?.getBoundingClientRect().bottom ?? 52) + 8;
     const delta = box.getBoundingClientRect().bottom + 8 - window.innerHeight;
     if (delta > 0) scrollGuide(box, Math.min(delta, Math.max(0, (spot?.getBoundingClientRect().top ?? Infinity) - top)));
     else if (spot && spot.getBoundingClientRect().top < top) scrollGuide(box, spot.getBoundingClientRect().top - top);
@@ -117,7 +121,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
     const found = row ? rows().find((item) => item.row === row) : undefined;
     if (!found || !parts.some((part) => part.key === found.key)) return;
     setActiveKey(found.key);
-    if (!portrait || (rootRef.current?.clientWidth ?? 0) >= 680) return;
+    if (!controlRef.current?.querySelector("select")?.getClientRects().length && (!portrait || (rootRef.current?.clientWidth ?? 0) >= 680)) return;
     if (preview?.row === found.row) { closePreview(); return; }
     setPreview({ row: found.row, top: found.row.getBoundingClientRect().top });
     requestAnimationFrame(() => found.row.scrollIntoView({ block: "nearest" }));
@@ -145,13 +149,13 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
       <div className={cn("flex flex-col gap-4", portrait && companionHtml && "@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] @min-[680px]:items-start @min-[680px]:gap-6")}>
         <div
           className={cn(
-            "z-[5] flex min-w-0 flex-col gap-2 bg-background pb-2",
+            "guide-picture z-[5] flex min-w-0 flex-col gap-2 bg-background pb-2",
             companionHtml && (portrait ? "@min-[680px]:[@media(min-height:640px)]:sticky @min-[680px]:top-[var(--guide-top)] @min-[680px]:pt-3" : "[@media(min-height:640px)]:sticky top-[var(--guide-top)] pt-2 md:pt-3"),
           )}
         >
           <div className="flex items-start justify-between gap-2">
             {tabbed ? (
-              <div role="tablist" aria-label="기종" className="flex min-w-0 gap-0.5 overflow-x-auto md:flex-wrap">
+              <div role="tablist" aria-label="기종" className="flex min-w-0 flex-wrap gap-0.5">
                 {figures.map((item, order) => (
                   <button
                     key={order}
@@ -165,7 +169,7 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
                     onClick={() => setIndex(order)}
                     onKeyDown={(event) => moveTab(event, order)}
                     className={cn(
-                      "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-3 text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:min-h-8",
+                      "inline-flex min-h-11 max-w-full items-center wrap-anywhere px-3 text-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:fine-hover:min-h-8",
                       order === index ? "bg-foreground font-medium text-background" : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",
                     )}
                   >
@@ -193,9 +197,9 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
                 style={item.spots ? {
                   aspectRatio: `${item.spots.width} / ${item.spots.height}`,
                   width: companionHtml
-                    ? `min(100%, calc((100dvh - ${portrait ? "11rem" : "31rem"}) * ${(item.spots.width / item.spots.height).toFixed(4)}))`
+                    ? `min(100%, calc((100dvh - var(--guide-picture-space, ${portrait ? "11rem" : "31rem"})) * ${(item.spots.width / item.spots.height).toFixed(4)}))`
                     : "100%",
-                  minWidth: "min(100%, 18rem)",
+                  minWidth: "min(100%, var(--guide-picture-floor, 18rem))",
                 } : undefined}
               >
                 {/* 가이드 이미지는 권한을 확인하는 /api 경로라 next/image 최적화를 쓰지 않는다. */}
@@ -211,13 +215,16 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
                       type="button"
                       aria-pressed={pressed}
                       aria-label={`${number}번 ${part.name}`}
-                      title={part.name}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === "mouse") event.currentTarget.title = part.name;
+                        else event.currentTarget.removeAttribute("title");
+                      }}
                       onClick={() => selectNumber(pressed ? null : part.key)}
                       className={cn(
                         "absolute flex aspect-square min-w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black",
                         pressed ? "ring-[3px] ring-black ring-offset-2 ring-offset-white" : "hover:ring-2 hover:ring-black/60",
                       )}
-                      style={{ left: `${x}%`, top: `${y}%`, width: `${size}%` }}
+                      style={{ left: `clamp(var(--spot-edge, 0px), ${x}%, 100% - var(--spot-edge, 0px))`, top: `${y}%`, width: `${size}%` }}
                     />
                   );
                 })}
@@ -242,7 +249,13 @@ export function GuideFigureViewer({ segment }: { segment: Extract<GuideSegment, 
                 )}
               </div>
               <div className="flex min-w-0 shrink-0">
-                <div className="mr-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto @min-[680px]:hidden" role="group" aria-label="그림 번호 선택">
+                <NativeSelect aria-label="그림 번호 선택" value={position < 0 ? "" : activeKey ?? ""}
+                  onChange={(event) => selectNumber(event.target.value || null)}
+                  className="mr-1 h-11 min-w-0 flex-1 @min-[748px]/guide:hidden">
+                  <option value="">그림 번호 선택</option>
+                  {here.map((part) => <option key={part.key} value={part.key}>{part.number} {part.name}</option>)}
+                </NativeSelect>
+                <div className="mr-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto @max-[748px]/guide:hidden @min-[680px]:hidden" role="group" aria-label="그림 번호 선택">
                   {here.map((part) => (
                     <button key={part.key} type="button" aria-pressed={part === active}
                       aria-label={`${part.number} ${part.name}`}

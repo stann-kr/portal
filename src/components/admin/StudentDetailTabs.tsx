@@ -43,7 +43,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
     <ActiveTabRow
       active={activeTab}
       label="학생 상세"
-      className={cn("scroll-row flex gap-0.5 overflow-x-auto pb-1 text-body", className)}
+      className={cn("sm:scroll-row max-sm:flex-wrap flex gap-0.5 sm:overflow-x-auto pb-1 text-body", className)}
     >
       {TABS.map(({ key, label }) => {
         const isActive = activeTab === key;
@@ -55,7 +55,7 @@ export function StudentDetailTabs({ studentId, activeTab, counts, className }: S
             aria-current={isActive ? "page" : undefined}
             // 탭: 키 칸 사이 2px 틈, 지금 있는 탭은 뒤집어 보인다(캔버스 FamilyLook1217 ③).
             className={cn(
-              "relative flex h-11 shrink-0 items-center whitespace-nowrap px-4 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-10",
+              "relative flex h-11 shrink-0 items-center whitespace-nowrap px-4 max-sm:flex-1 max-sm:px-1 transition-colors duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none touch:min-w-11 touch:justify-center md:fine-hover:h-10",
               isActive
                 ? "bg-foreground font-medium text-background"
                 : "bg-plate-key text-secondary-foreground hover:bg-plate-key-hi hover:text-foreground",

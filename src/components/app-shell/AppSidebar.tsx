@@ -28,6 +28,7 @@ import { CreateMenu, CreateMenuPlaceholder } from "./CreateMenu";
 import { useLayoutLocation } from "./LoadingRole";
 import { workResource, type WorkFlags } from "./tabs/tab-state";
 import { useOptionalPanelPreferences } from "./PanelPreferencesProvider";
+import { useMobileTopBarScroll } from "./mobile-topbar";
 import { RailTooltip } from "./RailTooltip";
 import { writePanelPreference } from "./panel-preferences";
 import {
@@ -702,6 +703,7 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
   const registered = useSyncExternalStore(store.subscribe, store.read, emptyTopBarStore.read);
   const override = preferredOverride ?? registered;
   const location = useLayoutLocation(role);
+  const barRef = useMobileTopBarScroll(`${location.pathname}?${location.searchParams}`, pending);
   const routeTopBar = resolveMobileTopBar(role, location);
   const title = override?.title ?? routeTopBar.title;
   const back = override?.back ?? routeTopBar.back;
@@ -720,7 +722,7 @@ export function ShellTopBar({ role, override: preferredOverride, pending, create
   const lessonTools = role === "admin" && (kind === "note" || kind === "new-note");
 
   return (
-    <header inert={pending} aria-hidden={pending} className="sticky top-[var(--student-view-band,0px)] z-30 box-content flex h-[3.25rem] shrink-0 pt-[var(--app-safe-top,env(safe-area-inset-top))] items-center justify-between gap-1 bg-panel px-1 md:hidden">
+    <header ref={barRef} data-app-topbar="" inert={pending} aria-hidden={pending} className="sticky top-[var(--student-view-band,0px)] z-30 box-content flex h-[3.25rem] shrink-0 pt-[var(--app-safe-top,env(safe-area-inset-top))] items-center justify-between gap-1 bg-panel px-1 md:hidden">
       {override?.returnToPrimary ? (
         <button type="button" onClick={override.returnToPrimary} className={cn(TOPBAR_BUTTON, "w-auto gap-1 px-2 text-ui")}>
           <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden="true" />

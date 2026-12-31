@@ -1177,7 +1177,7 @@ export function FullEditor({
           aria-label="서식"
           className="sticky-dock editor-dock fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 hidden min-w-0 items-center gap-0.5 bg-panel px-2 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)-var(--keyboard-inset,0px)))] pt-1 [--dock-pad:0.25rem] max-md:group-focus-within/editor:flex disabled:opacity-60"
         >
-          <div className="scroll-row flex min-w-0 flex-1 items-center gap-0.5">
+          <div className="sm:scroll-row flex max-sm:flex-wrap min-w-0 flex-1 items-center gap-0.5">
             <MobileToolbarButton
               label="블록 추가"
               onClick={() => {

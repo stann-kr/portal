@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { GUIDE_TRACKS } from "@/lib/guide-tracks";
+import { StageMessage, useGuideStage } from "../../GuideStage";
 import type { GuideToolProps } from "../types";
 import { tempoStep } from "../cdj/deck";
 import { Jog } from "../cdj/Jog";
 import { Key } from "../cdj/Key";
 import { gapPct, HOLD, levels, LIMIT, nextPair, PAIRS, press, push, start, type Level, type Pair } from "./match";
-import { begin, best, firstLevel, launchText, outcome, passed, QUESTIONS, tick, type Round } from "./practice";
+import { begin, best, firstLevel, launchText, outcome, passed, pauseForStage, QUESTIONS, tick, type Round } from "./practice";
 import { goals, History, Meter, Summary, type Paint } from "./Display";
 import { useDecks } from "./useDecks";
 import hardware from "../hardware.module.css";
@@ -25,6 +26,9 @@ const listening = [
 const STEP = tempoStep(6);
 
 export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps) {
+  const stage = useGuideStage();
+  const staged = stage !== "inline";
+  const [paused, setPaused] = useState(false);
   const [selected, select] = useState<Level | null>(null);
   const level = selected ?? firstLevel(results);
   const history = results.filter(r => r.level === level);
@@ -64,6 +68,7 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
 
   function clear() {
     round.current = null;
+    setPaused(false);
     hands.current = { jog: false, turned: false, tempo: false, angle: 0 };
     indicator.current?.removeAttribute("transform");
     render(null);
@@ -88,7 +93,15 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
   }
 
   const engine = useDecks(root, pair, round, balance, split, {
-    interrupt() { if (round.current && !round.current.feedback) clear(); },
+    interrupt(stageClosed) {
+      const r = round.current;
+      if (!r || r.feedback) return;
+      if (!stageClosed) { clear(); return; }
+      round.current = pauseForStage(r);
+      hands.current.jog = hands.current.tempo = false;
+      setPaused(true);
+      render({ ...round.current });
+    },
     update(r, seconds, delay) {
       if (!r.ready) {
         r.ready = true;
@@ -119,6 +132,7 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
     setPair(tracks);
   }
   function run(r: Round) {
+    setPaused(false);
     round.current = r;
     select(r.level);
     setPair(r.pair);
@@ -201,6 +215,12 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
     render({ ...r });
   }
 
+  const state = finished ? "result" : view ? "playing" : "start";
+  useEffect(() => {
+    if (stage === "open" && document.activeElement === document.body && root.current?.closest("dialog:modal")) {
+      root.current.querySelector<HTMLButtonElement>("[data-action]")?.focus({ preventScroll: true });
+    }
+  }, [stage, state]);
   const help = !view ? goals[level] : !view.ready ? "곡을 준비하고 있습니다."
     : quiz ? view.feedback || `${view.answered + 1} / ${QUESTIONS}문제 · B가 더 빠른가요, 느린가요?`
       : preview ? "누른 채 PLAY로 끌거나 P를 눌러 이어 가세요."
@@ -208,36 +228,49 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
           : blind ? "두 킥이 붙으면 손을 떼고 들어 보세요." : launchText(match.offset);
   const audioIssue = engine.failed || engine.silent;
   const switchPair = () => choose(level, nextPair(pair, Math.random()));
-  return <div className={`${style.panel} ${hardware.hardware} bg-panel`} ref={root} onPointerUp={engine.prime} onKeyUp={engine.prime}>
-    <ChoiceGroup label="연습 단계" labelHidden variant="segment" options={steps} value={level} onChange={choose} />
-    <div className={style.row}>
+  const startButton = view ? <>
+    {paused && <Button type="button" onClick={() => { if (round.current) run(round.current); }}>이어 하기</Button>}
+    <Button type="button" data-action="" variant="secondary" onClick={stop}>그만하기</Button>
+  </> : !finished && <Button type="button" data-action="" onClick={() => run(begin(level, pair))}>시작하기</Button>;
+  const switchButton = !quiz && !view && <Button type="button" variant="secondary" onClick={switchPair}>곡 바꾸기</Button>;
+  const tracks = !quiz && <div className={style.tracks}>
+    <span>A · {GUIDE_TRACKS[pair[0]].title}</span>
+    <span>B · {GUIDE_TRACKS[pair[1]].title}</span>
+  </div>;
+  const revealButton = view && blind && <Button type="button" variant="secondary" onClick={reveal}>화면으로 확인</Button>;
+  const message = paused ? "이어 하기를 누르면 멈춘 곳부터 시작합니다."
+    : hint ? "이어폰을 끼면 양쪽이 나뉘어 들립니다."
+      : view?.revealed ? "화면을 확인해 이번 판은 기록하지 않습니다."
+        : audioIssue && view?.ready && !quiz ? (engine.failed ? "곡을 받지 못했습니다. " : "소리를 쓸 수 없습니다. ") + (blind ? "화면으로 확인해 보세요." : "화면으로 연습하세요.")
+          : help;
+  return <div data-state={state} className={`${style.panel} ${hardware.hardware} bg-panel`} ref={root} onPointerUp={engine.prime} onKeyUp={engine.prime}>
+    {(!staged || !view) && <ChoiceGroup label="연습 단계" labelHidden variant="segment" options={steps} value={level} onChange={choose} />}
+    {staged && !finished ? <>
+      <StageMessage><p role="status">{message}</p></StageMessage>
+      <div className={style.actions}>
+        {tracks || <b>템포</b>}
+        {switchButton}{revealButton}{startButton}
+      </div>
+    </> : <div className={style.row}>
       <b>{levels.find(item => item.id === level)?.title}</b>
-      {view ? <Button type="button" variant="secondary" onClick={stop}>그만하기</Button>
-        : !finished && <Button type="button" onClick={() => run(begin(level, pair))}>시작하기</Button>}
-    </div>
+      {startButton}
+    </div>}
     {finished ? <>
       <Summary {...finished} />
       <div className={style.buttons}>
-        <Button type="button" onClick={() => run(begin(level, pair))}>다시 하기</Button>
+        <Button type="button" data-action="" onClick={() => run(begin(level, pair))}>다시 하기</Button>
         <Button type="button" variant="secondary" onClick={switchPair}>곡 바꾸기</Button>
         {next && <Button type="button" variant="secondary" onClick={() => choose(next.id)}>다음 단계</Button>}
       </div>
     </> : <>
-      {!quiz && <div className={style.row}>
-        <div className={style.tracks}>
-          <span>A · {GUIDE_TRACKS[pair[0]].title}</span>
-          <span>B · {GUIDE_TRACKS[pair[1]].title}</span>
-        </div>
-        {!view && <Button type="button" variant="secondary" onClick={switchPair}>곡 바꾸기</Button>}
-      </div>}
-      <div className={style.row}>
-        <p role="status">{help}</p>
-        {view && blind && <Button type="button" variant="secondary" onClick={reveal}>화면으로 확인</Button>}
-      </div>
-      {view?.revealed && <p role="status">화면을 확인해 이번 판은 기록하지 않습니다.</p>}
-      {audioIssue && view?.ready && <p role="status">
-        {engine.failed ? "곡을 받지 못했습니다." : "소리를 쓸 수 없습니다."} {blind ? "화면으로 확인해 보세요." : "화면으로 연습하세요."}
-      </p>}
+      {!staged && <>
+        {!quiz && <div className={style.row}>{tracks}{switchButton}</div>}
+        <div className={style.row}><p role="status">{help}</p>{revealButton}</div>
+        {view?.revealed && <p role="status">화면을 확인해 이번 판은 기록하지 않습니다.</p>}
+        {audioIssue && view?.ready && <p role="status">
+          {engine.failed ? "곡을 받지 못했습니다." : "소리를 쓸 수 없습니다."} {blind ? "화면으로 확인해 보세요." : "화면으로 연습하세요."}
+        </p>}
+      </>}
       {quiz ? view && <>
         {audioIssue && !view.feedback && <b className={style.pulses}>{pulses}</b>}
         <div className={style.buttons}>
@@ -254,7 +287,7 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
               slide={{ to: "PLAY", press: () => key("play") }}>CUE</Key>
             <Key name="PLAY" down={() => key("play")} up={() => {}} active={playing}>PLAY</Key>
           </fieldset>
-          <fieldset disabled={!playing} className={style.wheel}>
+          <fieldset disabled={!playing || paused} className={style.wheel}>
             <Jog label="B 조그 바깥쪽" mode="B" indicator={indicator} turn={nudge}
               touch={() => { hands.current.jog = true; hands.current.turned = false; }}
               lift={() => { hands.current.jog = false; }} />
@@ -287,8 +320,8 @@ export function Beatmatch({ onMission, onResult, results = [] }: GuideToolProps)
           aria-valuetext={`A ${Math.round((1 - balance) * 100)}%, B ${Math.round(balance * 100)}%`}
           onChange={e => setBalance(e.target.valueAsNumber / 100)} />B</label>
       </div>
-      {hint && <p role="status">이어폰을 끼면 양쪽이 나뉘어 들립니다.</p>}
+      {!staged && hint && <p role="status">이어폰을 끼면 양쪽이 나뉘어 들립니다.</p>}
     </>}
-    {!view && <History results={history} />}
+    {(!staged || finished) && !view && <History results={history} />}
   </div>;
 }

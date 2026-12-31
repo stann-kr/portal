@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import style from "./practice.module.css";
 import { Button } from "@/components/ui/button";
 
 /** CDJ 전체 파형과 같은 대역 비율로 선택한 범위만 그린다. 진행선은 별도로 옮긴다. */
@@ -38,7 +39,7 @@ export function TrackStatus({ message, canRetry, retry }: {
   retry: () => void;
 }) {
   return message ? (
-    <div role="status" className="flex flex-wrap items-center gap-2 text-ui text-secondary-foreground">
+    <div role="status" className={`${style.status} flex flex-wrap items-center gap-2 text-ui text-secondary-foreground`}>
       {message}
       {canRetry && <Button type="button" variant="secondary" onClick={retry}>다시 받기</Button>}
     </div>

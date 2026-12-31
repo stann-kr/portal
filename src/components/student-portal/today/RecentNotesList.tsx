@@ -26,10 +26,10 @@ export function RecentNotesList({
                 href={`/dashboard/notes/${encodeURIComponent(item.id)}?returnTo=${encodeURIComponent(returnTo)}`}
                 className={RECENT_ROW_CLASS}
               >
-                <span className="min-w-0 truncate text-md font-medium md:max-w-[55%] md:shrink-0 md:text-body">
+                <span className="min-w-0 max-sm:line-clamp-2 max-sm:break-words sm:truncate text-md font-medium md:max-w-[55%] md:shrink-0 md:text-body">
                   {item.title || "제목 없음"}
                 </span>
-                <span className="col-span-2 row-start-2 min-w-0 truncate text-ui text-muted-foreground max-md:empty:hidden md:flex-1">
+                <span className="col-span-2 row-start-2 min-w-0 max-sm:line-clamp-2 max-sm:break-words sm:truncate text-ui text-muted-foreground max-md:empty:hidden md:flex-1">
                   {preview}
                 </span>
                 <span className="col-start-2 row-start-1 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">

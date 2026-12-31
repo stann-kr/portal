@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useStudentView } from "@/components/student-view/StudentViewContext";
 import { ChoiceGroup } from "@/components/ui/choice-group";
+import style from "./practice.module.css";
 import type { CountMode } from "./logic";
 
 const key = "portal:guide-phrase-count";
@@ -52,7 +53,7 @@ export function CountChoice({ mode, change }: ReturnType<typeof useCountMode>) {
     return () => window.clearTimeout(timer);
   }, [notice]);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className={`${style.choice} flex flex-wrap items-center gap-x-3 gap-y-1`}>
       <span className="text-ui text-secondary-foreground">세는 방식</span>
       <ChoiceGroup label="세는 방식" labelHidden variant="segment" options={options} value={mode}
         onChange={(next) => { change(next); setNotice(next); }} />

@@ -284,6 +284,10 @@ test("digging board opens the inline add row from its link prompt and the read-o
   assert.ok(link instanceof browser.HTMLInputElement);
   assert.equal(browser.document.activeElement, link, "the link cell takes focus");
   assert.ok(button("디깅 트랙 추가"));
+  const { innerWidth: width, innerHeight: height } = browser;
+  await act(async () => browser.happyDOM.setWindowSize({ width: 390, height: 664 }));
+  await act(async () => browser.happyDOM.setWindowSize({ width, height }));
+  assert.equal(browser.document.querySelector('table input[aria-label="링크"]'), link, "회전해도 추가 중인 칸이 유지된다");
   await act(async () => { link.dispatchEvent(new browser.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   assert.equal(browser.document.querySelector('table input[aria-label="링크"]'), null);
   assert.equal(browser.document.activeElement, button("링크를 붙여넣어 트랙 추가"), "Escape returns to the prompt");
@@ -423,4 +427,53 @@ test("digging board deletes a track at once and the undo toast puts it back at t
   await settle();
   assert.equal(restored.length, 1);
   assert.deepEqual(titles(), ["Intro", "Peak"], "원래 자리로 돌아온다");
+});
+
+test("휴대폰 디깅은 전체에서 찾고 20곡씩 펼치며 열어 둔 칸을 회전 뒤에도 유지한다", async (context) => {
+  const { innerWidth: width, innerHeight: height } = browser;
+  browser.happyDOM.setWindowSize({ width: 390, height: 664 });
+  context.after(async () => { await act(async () => browser.happyDOM.setWindowSize({ width, height })); });
+  const tracks = Array.from({ length: 42 }, (_, i) => ({
+    id: String(i), linkUrl: null, createdAt: new Date(Date.UTC(2026, 10, 30 - Math.floor(i / 3))),
+    values: { title: `트랙 ${i}` },
+  }));
+  const { MobileDiggingPosition } = await import("@/components/digging/MobileDiggingList");
+  const board = (studentId: string) => (
+    <MobileDiggingPosition key={studentId} scope={studentId}>
+      <DiggingBoard
+        initialColumns={[{ id: "title", name: "트랙명", columnType: "text", options: null, isDefault: true, sortOrder: 0 }]}
+        initialTracks={tracks}
+      />
+    </MobileDiggingPosition>
+  );
+  const root = await render(context, board("first"));
+  const cards = () => browser.document.querySelectorAll("article[data-digging-track]");
+  assert.equal(cards().length, 20);
+  assert.equal(browser.document.querySelector("table, article input"), null);
+  const search = browser.document.querySelector('input[type="search"]');
+  assert.ok(search instanceof browser.HTMLInputElement);
+  const find = (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, "value")!.set!.call(search, text);
+    search.dispatchEvent(new browser.Event("input", { bubbles: true }));
+  });
+  await find("트랙 41");
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent ?? "", /트랙 41/u);
+  await find("");
+  await press("20곡 더 보기 · 남은 22");
+  assert.equal(cards().length, 40);
+  await press("트랙 21");
+  const field = () => browser.document.querySelector('article[data-digging-track="21"] input');
+  assert.ok(field());
+  await act(async () => browser.happyDOM.setWindowSize({ width: 844, height: 390 }));
+  assert.equal(cards().length, 42);
+  assert.ok(browser.document.querySelector("table"));
+  await act(async () => browser.happyDOM.setWindowSize({ width: 390, height: 664 }));
+  assert.equal(cards().length, 40);
+  assert.ok(field());
+  await act(async () => root.render(board("second")));
+  assert.equal(cards().length, 20, "다른 학생에게 펼침을 옮기지 않는다");
+  await act(async () => root.render(board("first")));
+  assert.equal(cards().length, 40);
+  assert.ok(field(), "다시 연 화면에 펼쳐 둔 칸이 보인다");
 });

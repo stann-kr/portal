@@ -8,11 +8,13 @@ import { CountChoice, useCountMode } from "../rhythm/CountChoice";
 import { formatPhraseCount } from "../rhythm/logic";
 import { PracticeWave, TrackStatus } from "../rhythm/PracticeWave";
 import { usePracticeTracks } from "../rhythm/usePracticeTracks";
+import { useGuideStage } from "../../GuideStage";
 import type { GuideToolProps } from "../types";
 import { MixerAudioEngine } from "./MixerAudioEngine";
 import { ChannelFader, EqKnob, LevelMeter } from "./MixerControls";
 import { cn } from "@/lib/utils";
 import hardware from "../hardware.module.css";
+import practice from "../rhythm/practice.module.css";
 import style from "./mixer.module.css";
 import {
   MIX_PAIRS,
@@ -57,6 +59,7 @@ const lit = (level: number) => `inset(${(1 - Math.min(1, level)) * 100}% 0 0 0)`
 export function MixerTool({ onMission, initial }: GuideToolProps) {
   const mode: MixerMode = initial === "eq-swap" ? "eq-swap" : "fader";
   const [mixer, setMixer] = useState<MixerState>(() => createInitialMixerState(mode));
+  const closed = useGuideStage() === "closed";
   const choice = useCountMode();
   const [isDemo, setIsDemo] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
@@ -96,7 +99,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
     if (meterARef.current) meterARef.current.style.clipPath = "inset(95% 0 0 0)";
     if (meterBRef.current) meterBRef.current.style.clipPath = "inset(95% 0 0 0)";
   }, []);
-  const { root, clips, select, phase, start, stop: stopAndRelease, waves, status } = usePracticeTracks(MIX_PAIRS[0]!, onStop);
+  const { root, clips, select, phase, start, stop: stopAndRelease, waves, status } = usePracticeTracks(MIX_PAIRS[0]!, onStop, closed);
   const isPlaying = phase !== "idle";
   const bpm = GUIDE_TRACKS[clips[0].track]!.bpm;
 
@@ -279,13 +282,15 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
   const count = formatPhraseCount(evaluation ? MIXER_TOTAL_BEATS : currentBeat, choice.mode);
 
   return (
-    <div ref={root} className="@container flex w-full min-w-0 flex-col gap-4 bg-panel p-3 text-foreground @min-[480px]:p-4">
+    <div ref={root} data-mode={mode} data-retry={status.canRetry} data-run={evaluation ? "result" : isPlaying ? "playing" : "idle"}
+      className={cn(practice.root, style.root, "@container flex w-full min-w-0 flex-col gap-4 bg-panel p-3 text-foreground @min-[480px]:p-4")}>
       <CountChoice {...choice} />
-      <div className="flex flex-col gap-2">
+      <div className={cn(style.transport, "flex flex-col gap-2")}>
         {!evaluation && <p className="text-body text-secondary-foreground" role="status">{note}</p>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn(style.actions, "flex flex-wrap items-center gap-2")}>
           <Button
             type="button"
+            className={isDemo ? style.setup : undefined}
             variant={isPlaying && !isDemo ? "secondary" : "default"}
             onClick={() => (isPlaying && !isDemo ? stopAndRelease() : startRun(false))}
           >
@@ -303,49 +308,51 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           </Button>
           <Button
             type="button"
+            className={!isDemo ? style.setup : undefined}
             variant={isDemo ? "default" : "secondary"}
             onClick={() => (isDemo ? stopAndRelease() : startRun(true))}
           >
             <Sparkles className="size-3.5" aria-hidden="true" />
             {isDemo ? "시범 멈춤" : "시범 보기"}
           </Button>
-          <Button type="button" variant="secondary" onClick={changePair}>
+          <Button type="button" variant="secondary" className={style.setup} onClick={changePair}>
             <Shuffle className="size-3.5" aria-hidden="true" />
             곡 바꾸기
           </Button>
-          <Button type="button" variant="secondary" onClick={() => resetForMode(mode)}>
+          <Button type="button" variant="secondary" aria-label="다시 하기" onClick={() => resetForMode(mode)}>
             <RotateCcw className="size-3.5" aria-hidden="true" />
-            다시 하기
+            <span className={style.resetLabel}>다시 하기</span>
           </Button>
         </div>
       </div>
 
       <TrackStatus {...status} />
-      <div className="flex flex-col gap-1.5 bg-background p-3">
+      <div className={cn(style.timeline, "flex flex-col gap-1.5 bg-background p-3")}>
         <p className="text-ui text-secondary-foreground">두 곡의 박은 맞춰 두었습니다.</p>
         {clips.map((clip, index) => (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-ui" key={clip.track}>
+          <div className={cn(style.track, "flex flex-wrap items-baseline justify-between gap-x-2 text-ui")} key={clip.track}>
             <span><b>{index === 0 ? "A" : "B"}</b> · {GUIDE_TRACKS[clip.track]!.title}</span>
             <span className="font-mono text-xs tabular-nums">{bpm} BPM</span>
           </div>
         ))}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-ui font-medium tabular-nums">
+        <div className={cn(style.count, "flex flex-wrap items-center justify-between gap-2 text-ui font-medium tabular-nums")}>
           <span>{evaluation ? "16마디 완료" : phase === "playing"
             ? `${count.barIndex + 1}마디 ${count.beatInBar}박` : "16마디 연습"}</span>
+          <span className={style.bpm}>{bpm} BPM</span>
           <span aria-live="off" className="font-mono text-base">
             <span className="sr-only">세는 소리 </span>{phase === "playing" || evaluation ? count.main : "–"}
           </span>
         </div>
         <div className="relative w-full overflow-hidden">
           {clips.map((clip, index) => (
-            <div className="relative h-9" key={clip.track}>
+            <div className={cn(style.wave, "relative h-9")} key={clip.track}>
               <PracticeWave wave={waves[index]} start={clip.start} end={clip.end} />
               <span className="absolute left-0 top-0 bg-background px-1 font-mono text-xs">{index === 0 ? "A" : "B"}</span>
             </div>
           ))}
           <div className="absolute inset-y-0 left-1/2 w-px bg-foreground" aria-hidden="true" />
           <div className="absolute inset-y-0 right-0 w-px bg-foreground" aria-hidden="true" />
-          <div className="relative h-14 bg-panel">
+          <div className={cn(style.trace, "relative h-14 bg-panel")}>
             <svg
               viewBox="0 0 100 52"
               preserveAspectRatio="none"
@@ -414,7 +421,7 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           <span className="text-right">17마디 첫 박</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className={cn(style.legend, "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground")}>
           <span>실선: A·B 페이더</span>
           <span>점선: A·B LOW</span>
           <span className="inline-flex items-center gap-1">
@@ -467,15 +474,15 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
       {lowOverlapNow ? (
         <p
           role="alert"
-          className="bg-warning-muted px-3 py-2 text-body font-medium text-warning"
+          className={cn(style.warning, "bg-warning-muted px-3 py-2 text-body font-medium text-warning")}
         >
-          저음이 겹칩니다. 두 곡의 LOW가 함께 올라가면 킥과 베이스가 뭉개집니다.
+          저음이 겹칩니다.<span> 두 곡의 LOW가 함께 올라가면 킥과 베이스가 뭉개집니다.</span>
         </p>
       ) : null}
 
       {/* 종료 뒤 한 줄 평가 + 다시 하기 */}
       {evaluation ? (
-        <div role="status" className="flex flex-col gap-2 bg-row p-3 text-body">
+        <div role="status" className={cn(style.result, "flex flex-col gap-2 bg-row p-3 text-body")}>
           <p className="text-foreground">
             <strong className="font-medium">잘 된 점:</strong> {evaluation.good}
           </p>
@@ -484,13 +491,14 @@ export function MixerTool({ onMission, initial }: GuideToolProps) {
           </p>
           <div className="pt-1">
             <Button type="button" variant="secondary" size="sm" onClick={() => resetForMode(mode)}>
-              다시 하기
+              <span className={style.resetLabel}>다시 하기</span>
             </Button>
           </div>
         </div>
       ) : (
-        <p className="bg-row px-3 py-2 text-body text-secondary-foreground">
-          노브는 위아래로 끌거나 화살표로 조절하고, 두 번 누르면 12시로 돌아갑니다.
+        <p className={cn(style.help, "bg-row px-3 py-2 text-body text-secondary-foreground")}>
+          <span className={style.keyHint}>노브는 위아래로 끌거나 화살표로 조절하고, 두 번 누르면 12시로 돌아갑니다.</span>
+          <span className={style.touchHint}>노브를 위아래로 끌고 두 번 눌러 12시로 돌려놓으세요.</span>
         </p>
       )}
     </div>

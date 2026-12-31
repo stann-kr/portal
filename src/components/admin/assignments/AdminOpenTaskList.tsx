@@ -58,12 +58,12 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
       <ul className="@container">
         {rows.map((task) => (
           <li key={task.id} className="even:bg-row press-row">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-0">
               <Link
                 href={task.href}
-                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0"
+                className="flex min-w-0 flex-1 flex-wrap max-sm:flex-none max-sm:pb-0 items-center gap-x-3 gap-y-0.5 px-3.5 py-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[680px]:h-13 @min-[680px]:flex-nowrap @min-[680px]:py-0"
               >
-                <span className="min-w-0 basis-full truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>
+                <span className="min-w-0 basis-full max-sm:line-clamp-2 max-sm:break-words sm:truncate text-md font-medium @min-[680px]:flex-1 @min-[680px]:basis-auto @min-[680px]:text-body">{task.title}</span>
                 <span className="truncate text-ui text-secondary-foreground @max-[680px]:basis-full @min-[680px]:order-first @min-[680px]:w-32 @min-[680px]:shrink-0">{task.studentLabel}</span>
                 {/* 좁은 화면 셋째 줄: 상태 · 마감. 이름 길이와 무관하게 둘은 늘 한 줄에 있다. */}
                 {task.dueLabel ? <span className="label-ko shrink-0 text-muted-foreground @max-[680px]:order-last @min-[680px]:w-26">{task.dueLabel}<span className="@max-[680px]:hidden"> 마감</span></span> : null}
@@ -72,7 +72,7 @@ export function AdminOpenTaskList({ rows }: { rows: AdminOpenTaskRow[] }) {
                   {task.status.label}
                 </span>
               </Link>
-              <RowActions className="pr-2">
+              <RowActions className="pr-2 max-sm:self-end">
                 <button
                   type="button"
                   disabled={isPending}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import style from "./keys.module.css";
 import type { GuideToolProps } from "../types";
 import {
   CAMELOT_NUMBERS,
@@ -99,15 +100,19 @@ export function KeysTool({ onMission }: GuideToolProps) {
       handleWheelSelect(formatCamelotKey(num, letter));
       return;
     }
+    const move = (next: CamelotKey) => {
+      handleWheelSelect(next);
+      event.currentTarget.ownerSVGElement?.querySelector<SVGGElement>(`[data-key="${next}"]`)?.focus();
+    };
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      handleWheelSelect(formatCamelotKey(wrapCamelotNumber(num + 1), letter));
+      move(formatCamelotKey(wrapCamelotNumber(num + 1), letter));
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      handleWheelSelect(formatCamelotKey(wrapCamelotNumber(num - 1), letter));
+      move(formatCamelotKey(wrapCamelotNumber(num - 1), letter));
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      handleWheelSelect(formatCamelotKey(num, letter === "A" ? "B" : "A"));
+      move(formatCamelotKey(num, letter === "A" ? "B" : "A"));
     }
   };
 
@@ -149,6 +154,7 @@ export function KeysTool({ onMission }: GuideToolProps) {
     return (
       <g
         key={key}
+        data-key={key}
         role="button"
         tabIndex={key === baseKey ? 0 : -1}
         aria-label={`${key} ${letter === "A" ? "단조" : "장조"}${kind === "same" ? ", 선택됨" : kind === "boost" ? ", 실험용 +2" : kind !== "other" ? ", 어울리는 후보" : ""}`}
@@ -178,10 +184,10 @@ export function KeysTool({ onMission }: GuideToolProps) {
   };
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4">
+    <div className={`${style.root} @container flex min-w-0 flex-col gap-4 bg-panel p-3.5 @[480px]:p-4`}>
       <div className="grid grid-cols-1 items-start gap-4 @[560px]:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         {/* 카멜롯 원판 */}
-        <div className="flex flex-col items-center gap-2">
+        <div className={cn(style.wheel, "flex flex-col items-center gap-2")}>
           <svg
             viewBox="0 0 360 360"
             className="h-auto w-full max-w-[320px]"
@@ -213,7 +219,7 @@ export function KeysTool({ onMission }: GuideToolProps) {
             </text>
           </svg>
 
-          <div className="flex flex-wrap justify-center gap-3 text-xs text-secondary-foreground">
+          <div className={cn(style.legend, "flex flex-wrap justify-center gap-3 text-xs text-secondary-foreground")}>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block size-2.5 bg-highlight" aria-hidden="true" />
               기준 키
@@ -230,7 +236,7 @@ export function KeysTool({ onMission }: GuideToolProps) {
         </div>
 
         {/* 기준 키와 후보 설명 */}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className={cn(style.panel, "flex min-w-0 flex-col gap-3")}>
           <div className="bg-background px-3 py-2.5">
             <p className="text-ui font-semibold text-foreground">
               {baseKey} · {baseParsed.letter === "A" ? "단조(마이너)" : "장조(메이저)"}
@@ -240,7 +246,7 @@ export function KeysTool({ onMission }: GuideToolProps) {
             </p>
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className={cn(style.candidates, "flex flex-col gap-1")}>
             {relations.map((entry) => {
               const active = comparedKey === entry.key;
               return (

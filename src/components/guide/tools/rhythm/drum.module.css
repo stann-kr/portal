@@ -1,0 +1,80 @@
+.preview, .beat { display: none; }
+
+:global([data-stage="open"]) .root {
+  display: grid;
+  height: 100%;
+  padding: 8px 12px;
+  grid-template-rows: auto auto minmax(380px, 1fr) auto;
+  gap: 6px;
+  user-select: none;
+  touch-action: manipulation;
+  & button { min-width: 44px; min-height: 44px; }
+  & .pattern, & .track { display: contents; }
+  & .label, & .strip, & .actions p, & .bpm label { display: none; }
+  & .bpm > div, & .actions > div { width: 100%; }
+  & .bpm input { flex: 1; touch-action: none; }
+  & .actions button { flex: 1; }
+  & .tracks { display: grid; grid-template-rows: repeat(4, 44px) minmax(188px, 1fr); gap: 4px; }
+  & .track > div:first-child { gap: 4px; width: auto; }
+  & .preview {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: center;
+    flex: 1;
+    height: 44px;
+    padding-inline: 8px;
+    text-align: left;
+    font-size: 13px;
+    background: var(--color-background);
+  }
+  & .preview[aria-pressed="true"] {
+    background: var(--color-selected);
+    border-inline-start: 3px solid var(--color-highlight);
+    padding-inline-start: 5px;
+    font-weight: 600;
+  }
+  & .steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+  & .steps > span { height: 16px; }
+  & .steps > span:nth-child(4n+1):not(:first-child) { margin-left: 3px; }
+  & .steps [data-active="true"] { background: var(--color-highlight); }
+  & .editor { display: none; }
+  & [data-selected="true"] .editor {
+    display: grid;
+    grid-row: 5;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+  }
+  & .editor button { gap: 6px; min-height: 44px; font-size: 14px; }
+  & .editor [aria-pressed="false"] { background: var(--color-muted); }
+  & .editor [data-active="true"] { outline: 3px solid var(--color-highlight); outline-offset: -3px; }
+  & .beat { display: inline; font-size: 12px; }
+  & [role="status"] { font-size: 12px; line-height: 16px; padding: 4px 8px; }
+}
+
+@container stage (height < 565px) {
+  :global([data-stage="open"]) .root {
+    padding-block: 4px;
+    gap: 4px;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto minmax(380px, 1fr) auto;
+    & .tracks, & [role="status"] { grid-column: 1 / -1; grid-row: auto; }
+    & .bpm, & .bpm > div { min-width: 0; gap: 3px; }
+    & .bpm input { min-width: 44px; width: 44px; }
+    & .actions > div { gap: 4px; }
+    & .actions button { padding: 0 8px; }
+    & .actions button:last-child span { display: none; }
+  }
+}
+
+@container stage (min-width: 600px) and (height < 440px) {
+  :global([data-stage="open"]) .root {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto repeat(4, minmax(44px, 1fr)) auto;
+    column-gap: 12px;
+    & .tracks { display: contents; }
+    & .track > div:first-child { grid-column: 1; }
+    & [data-selected="true"] .editor { grid-column: 2; grid-row: 2 / span 4; align-self: stretch; }
+    & .actions button:last-child span { display: inline; }
+    & [role="status"] { grid-row: 6; }
+  }
+}

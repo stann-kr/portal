@@ -12,6 +12,7 @@
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { DIGGING_DAY_ACTION, DIGGING_DAY_HEAD, DIGGING_DAY_ROW, DiggingDays } from "@/components/admin/StudentTabLayout";
 
+import { useMobileDiggingList } from "./MobileDiggingList";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useTabLocation, useTabRefresh } from "@/components/app-shell/tabs/tab-location";
 import { Check } from "lucide-react";
@@ -66,37 +67,49 @@ function FeedbackBody({ feedback, plain = false }: { feedback: DiggingFeedback; 
  * 다른 화면(관리자 디깅·알림·홈 "오늘 할 것")에서 날짜 자리(`#digging-day-날짜`)로 왔으면 그 줄을 보이게 한다.
  * 브라우저의 자체 hash 이동은 목록이 그려지기 전에 끝나 맨 위에 머무르므로 화면이 붙은 뒤 한 번 더 옮긴다.
  */
-function useScrollToHashOnMount<T extends HTMLElement>() {
+function useScrollToHashOnMount<T extends HTMLElement>(rows: { dugOn: string }[]) {
   const root = useRef<T>(null);
   const tab = useTabLocation();
   const scoped = Boolean(tab);
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    if (scoped) return;
+    const sync = () => setHash(window.location.hash.slice(1));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [scoped]);
+  const anchor = tab ? tab.href.split("#")[1] : hash;
+  const targetIndex = rows.findIndex((row) => diggingFeedbackAnchorId(row.dugOn) === anchor);
+  const { limit, more } = useMobileDiggingList(rows.length, "feedback", targetIndex + 1);
   useEffect(() => {
     // 작업 탭에서는 호스트가 자기 본문의 data-work-anchor만 찾는다.
     if (scoped) return;
-    const hash = window.location.hash.slice(1);
+
     const target = [...(root.current?.querySelectorAll<HTMLElement>("[id]") ?? [])]
       .find((element) => element.id === hash);
     if (hash) target?.scrollIntoView({ block: "start" });
-  }, [scoped]);
-  return { root, scoped };
+  }, [scoped, hash, targetIndex]);
+  return { root, scoped, limit, more };
 }
 
 /** 학생 디깅 화면: Stann이 남긴 피드백. 없으면 아무것도 그리지 않는다. */
 export function DiggingFeedbackList({ feedbacks }: { feedbacks: DiggingFeedback[] }) {
   const headingId = useId();
-  const { root, scoped } = useScrollToHashOnMount<HTMLElement>();
+  const { root, scoped, limit, more } = useScrollToHashOnMount<HTMLElement>(feedbacks);
   if (feedbacks.length === 0) return null;
   return (
     <section ref={root} aria-labelledby={headingId} className="flex flex-col">
       <SectionHeader title="Stann의 디깅 피드백" titleId={headingId} count={feedbacks.length} />
       <ul className="rows-alt flex flex-col">
-        {feedbacks.map((feedback) => (
+        {feedbacks.slice(0, limit).map((feedback) => (
           <li key={feedback.dugOn} id={scoped ? undefined : diggingFeedbackAnchorId(feedback.dugOn)} data-work-anchor={scoped ? diggingFeedbackAnchorId(feedback.dugOn) : undefined} className="flex scroll-mt-24 flex-col gap-1.5 px-3.5 py-3">
             <h3 className="text-body font-semibold text-foreground">{formatDiggingDay(feedback.dugOn)}</h3>
             <FeedbackBody feedback={feedback} plain />
           </li>
         ))}
       </ul>
+      {more}
     </section>
   );
 }
@@ -122,7 +135,7 @@ export function DiggingFeedbackPanel({
   const deleteConfirm = useConfirmAction<string>();
   useBusyNavigationGuard(isDeleting);
 
-  const { root, scoped } = useScrollToHashOnMount<HTMLUListElement>();
+  const { root, scoped, limit, more } = useScrollToHashOnMount<HTMLUListElement>(days);
 
   const remove = (day: DiggingDay) => {
     if (!day.feedback) return;
@@ -148,7 +161,7 @@ export function DiggingFeedbackPanel({
         </p>
       ) : (
         <ul ref={root} className="flex flex-col">
-          {days.map((day) => {
+          {days.slice(0, limit).map((day) => {
             const label = formatDiggingDay(day.dugOn);
             const isEditing = editing === day.dugOn;
             return (
@@ -216,6 +229,7 @@ export function DiggingFeedbackPanel({
           })}
         </ul>
       )}
+      {more}
       {truncated ? <TruncatedNote>최근 디깅한 날 {days.length}일만 보입니다.</TruncatedNote> : null}
     </DiggingDays>
   );
