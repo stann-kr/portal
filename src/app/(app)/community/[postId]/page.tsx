@@ -47,7 +47,7 @@ export default async function PostDetailPage({
     missingWhenAccessDenied(getPostCommentSnapshot(postId)),
     getCategories(),
     isAdmin ? getPostReadSummary(postId) : Promise.resolve(null),
-    getMentionCandidates(),
+    getMentionCandidates(postId),
     countMyUnreadPostMentions(postId),
   ]);
   const commentList = comments?.comments ?? [];

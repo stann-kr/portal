@@ -8,7 +8,7 @@
  * - 글·댓글을 고치면 새로 불린 사람의 줄만 더하고(알림 대상), 빠진 사람의 줄은 지운다.
  */
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { profileAudienceAccess } from "@/lib/community-audience";
+import { profileAudienceAccess, type CommunityAudience } from "@/lib/community-audience";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { DrizzleDb } from "@/db/client";
 import { comments, communityMentions, posts, profiles } from "@/db/schema";
@@ -75,12 +75,18 @@ export async function publicMentionHtml(db: DrizzleDb, contentHtml: string) {
   return (await displayMentions(db, [{ contentHtml }]))[0]!.contentHtml;
 }
 
-/** 이 사람이 부를 수 있는 사람(이름순). */
-export async function listMentionCandidates(db: DrizzleDb, viewerId: string, isAdmin = false): Promise<MentionCandidate[]> {
+/** 이 사람이 부를 수 있는 사람(이름순). 수강생만 보는 공지에서는 볼 수 없는 커뮤니티 멤버를 뺀다. */
+export async function listMentionCandidates(
+  db: DrizzleDb, viewerId: string, isAdmin = false, audience: CommunityAudience = "ALL",
+): Promise<MentionCandidate[]> {
   const rows = await db
     .select({ ...nameColumns, role: profiles.role })
     .from(profiles)
-    .where(and(ne(profiles.id, viewerId), mentionableProfile));
+    .where(and(
+      ne(profiles.id, viewerId),
+      mentionableProfile,
+      audience === "ENROLLED" ? eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS) : undefined,
+    ));
   return sortMentionCandidates(rows.map((row) => ({
     id: row.id,
     name: profileName(row, isAdmin),
