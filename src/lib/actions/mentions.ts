@@ -20,12 +20,10 @@ import {
   type MentionInboxItem,
 } from "@/lib/mention-records";
 
-/** 커뮤니티 글·댓글에서 내가 부를 수 있는 사람(수강생·커뮤니티 멤버·Stann, 나는 빼고). 글을 주면 그 글을 볼 수 있는 사람만. */
-export async function getMentionCandidates(postId?: string): Promise<MentionCandidate[]> {
+/** 커뮤니티 글·댓글에서 내가 부를 수 있는 사람(수강생·커뮤니티 멤버·Stann, 나는 빼고). */
+export async function getMentionCandidates(): Promise<MentionCandidate[]> {
   const session = await requireAuth();
-  const db = createDb();
-  const [post] = postId ? await db.select({ audience: posts.audience }).from(posts).where(eq(posts.id, postId)).limit(1) : [];
-  return listMentionCandidates(db, session.user.id!, session.user.role === "admin", post?.audience);
+  return listMentionCandidates(createDb(), session.user.id!, session.user.role === "admin");
 }
 
 /** 아직 확인하지 않은, 나를 부른 멘션(최신 위). 학생 홈 카드·관리자 업무함 줄. */
