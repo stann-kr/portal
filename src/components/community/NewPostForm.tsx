@@ -10,6 +10,7 @@
  */
 "use client";
 
+import { MentionAudience } from "@/components/community/MentionCandidates";
 import { AudienceChoice } from "@/components/community/AudienceChoice";
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
@@ -485,18 +486,20 @@ function NewPostFormContent({
 
         <ComposerBody>
           {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
-            <FullEditor
-              collaboration={draft.collaboration}
-              allowImageUpload={canSubmit}
-              onUploadingChange={setIsEditorUploading}
-              placeholder="게시물 내용을 작성하세요…"
-              disabled={!draft.canEdit || isFormBusy}
-              minHeight={POST_HEIGHT}
-              pendingView={<ComposerPendingEditor />}
-              ariaLabel="커뮤니티 게시물 내용"
-              toolbar="none"
-              footer={<CollabDraftStatus draft={draft} />}
-            />
+            <MentionAudience.Provider value={isAdmin && boardType === "ANNOUNCEMENT" ? audience : "ALL"}>
+              <FullEditor
+                collaboration={draft.collaboration}
+                allowImageUpload={canSubmit}
+                onUploadingChange={setIsEditorUploading}
+                placeholder="게시물 내용을 작성하세요…"
+                disabled={!draft.canEdit || isFormBusy}
+                minHeight={POST_HEIGHT}
+                pendingView={<ComposerPendingEditor />}
+                ariaLabel="커뮤니티 게시물 내용"
+                toolbar="none"
+                footer={<CollabDraftStatus draft={draft} />}
+              />
+            </MentionAudience.Provider>
           ) : (
             <ComposerPendingEditor><CollabEditorPending collab={draft.collab} variant="bare" /></ComposerPendingEditor>
           )}

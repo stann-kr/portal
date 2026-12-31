@@ -59,12 +59,12 @@ async function loadDocumentImageResource(
   }
   if (resourceType === "COMMUNITY_POST") {
     const [post] = await db
-      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
+      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt, audience: posts.audience })
       .from(posts)
       .where(and(eq(posts.id, resourceId), profileAudienceAccess(posts.audience, profileId)))
       .limit(1);
     return post
-      ? { kind: "COMMUNITY_POST", authorId: post.authorId, deleted: post.deletedAt !== null }
+      ? { kind: "COMMUNITY_POST", authorId: post.authorId, audience: post.audience, deleted: post.deletedAt !== null }
       : null;
   }
   if (resourceType === "QNA_REPLY") {
@@ -109,12 +109,12 @@ export async function loadReadableMedia(
   if (media.state === "ATTACHED" && media.purpose === "COMMUNITY_POST_AUDIO") {
     if (media.resourceType !== "COMMUNITY_POST" || !media.resourceId) return null;
     const [post] = await db
-      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt })
+      .select({ authorId: posts.authorId, deletedAt: posts.deletedAt, audience: posts.audience })
       .from(posts)
       .where(and(eq(posts.id, media.resourceId), eq(posts.mediaObjectId, media.id), profileAudienceAccess(posts.audience, principal.id)))
       .limit(1);
     if (post) {
-      resource = { kind: "COMMUNITY_POST", authorId: post.authorId, deleted: post.deletedAt !== null };
+      resource = { kind: "COMMUNITY_POST", authorId: post.authorId, audience: post.audience, deleted: post.deletedAt !== null };
     }
   } else if (media.state === "ATTACHED" && media.purpose === "QNA_ATTACHMENT") {
     if (media.resourceType !== "QNA_REPLY" || !media.resourceId) return null;

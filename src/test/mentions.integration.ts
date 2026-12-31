@@ -134,7 +134,7 @@ async function mentionRows(db: PortalTestDb) {
 }
 
 test("후보: 수강 중이고 가입한 학생과 Stann, 나 자신·수강 종료·가입 전 학생은 없다", { concurrency: false }, async (context) => {
-  await setup(context);
+  const db = await setup(context);
   activeSession = createSession("student-1", "student", "김학생");
   assert.deepEqual(
     (await mentionActions.getMentionCandidates()).map((candidate) => [candidate.id, candidate.name, candidate.role]),
@@ -145,6 +145,17 @@ test("후보: 수강 중이고 가입한 학생과 Stann, 나 자신·수강 종
     (await mentionActions.getMentionCandidates()).map((candidate) => candidate.id).sort(),
     ["student-1", "student-2", "student-3"],
   );
+  await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "student-2"));
+  assert.ok((await mentionActions.getMentionCandidates("ALL")).some((row) => row.id === "student-2"));
+  assert.deepEqual((await mentionActions.getMentionCandidates("ENROLLED")).map((row) => row.id).sort(), ["student-1", "student-3"]);
+  const posted = await postActions.createPost({}, form({
+    operationId: crypto.randomUUID(), title: "공지", boardType: "ANNOUNCEMENT", audience: "ENROLLED",
+    contentHtml: '<p><span data-mention-id="student-2">@박학생</span> 안녕하세요</p>', returnTo: "community-editor",
+  }));
+  assert.ok(posted.postId);
+  assert.ok((await commentActions.createComment(posted.postId, {}, commentForm("@박학생 확인", ["student-2"]))).success);
+  assert.deepEqual(await mentionRows(db), []);
+  assert.equal(sent.some((row) => row.message.category === "mention"), false);
 });
 
 test("댓글: 서버가 id를 다시 확인해 위조·부를 수 없는 id는 버리고, 같은 사람을 두 번 불러도 한 줄·한 알림", { concurrency: false }, async (context) => {

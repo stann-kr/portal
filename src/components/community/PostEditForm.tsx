@@ -1,6 +1,7 @@
 "use client";
 
 import { mentionIdsInHtml } from "@/lib/mentions";
+import { MentionAudience } from "@/components/community/MentionCandidates";
 import { AudienceChoice } from "@/components/community/AudienceChoice";
 import { NotifyStudentsOption, useNotifyStudents } from "@/components/push/NotifyStudentsOption";
 import type { CommunityAudience } from "@/lib/community-audience";
@@ -420,18 +421,20 @@ function PostEditFormContent({ isAdmin, actorId, post, onCancel, onSaved, onBusy
 
       <CollabNotices collab={draft.collab} />
       {!isCollabEditorPending(draft.collab) && draft.collaboration ? (
-        <FullEditor
-          collaboration={draft.collaboration}
-          allowImageUpload={canSubmit}
-          onUploadingChange={setIsEditorUploading}
-          minHeight="min(60dvh, 42rem)"
-          placeholder="게시물 내용을 이어서 작성하세요…"
-          ariaLabel="커뮤니티 게시물 내용"
-          toolbar="none"
-          disabled={locked || isPending || isReverting}
-          footer={<CollabDraftStatus draft={draft} />}
-          saveShortcutLabel={isSubmitBlocked ? undefined : "변경 저장"}
-        />
+        <MentionAudience.Provider value={hasAudience ? audience : "ALL"}>
+          <FullEditor
+            collaboration={draft.collaboration}
+            allowImageUpload={canSubmit}
+            onUploadingChange={setIsEditorUploading}
+            minHeight="min(60dvh, 42rem)"
+            placeholder="게시물 내용을 이어서 작성하세요…"
+            ariaLabel="커뮤니티 게시물 내용"
+            toolbar="none"
+            disabled={locked || isPending || isReverting}
+            footer={<CollabDraftStatus draft={draft} />}
+            saveShortcutLabel={isSubmitBlocked ? undefined : "변경 저장"}
+          />
+        </MentionAudience.Provider>
       ) : (
         <CollabEditorPending
           collab={draft.collab}

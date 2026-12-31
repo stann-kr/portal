@@ -56,7 +56,7 @@ after(() => {
 
 const candidates: MentionCandidate[] = [
   { id: "s-kim", name: "김학생", role: "student" },
-  { id: "s-minji", name: "김민지", role: "student" },
+  { id: "s-minji", name: "김민지", role: "student", community: true },
   { id: "admin", name: "Stann", role: "admin" },
 ];
 
@@ -113,7 +113,10 @@ async function render(context: TestContext) {
   ));
   const input = container.querySelector("input");
   assert.ok(input instanceof browser.HTMLInputElement);
-  return { container, input };
+  const setAudience = (audience: "ALL" | "ENROLLED") => act(async () => root.render(
+    <MentionCandidatesProvider candidates={candidates} audience={audience}><Field /></MentionCandidatesProvider>,
+  ));
+  return { container, input, setAudience };
 }
 
 async function type(input: FieldElement, value: string) {
@@ -140,8 +143,11 @@ function options(container: ContainerElement) {
 }
 
 test("@ 다음 글자로 거른 목록을 ↑↓로 고르고 Enter로 '@이름 '을 넣는다, 조합 중 Enter는 넣지 않는다", async (context) => {
-  const { container, input } = await render(context);
+  const { container, input, setAudience } = await render(context);
   await type(input, "좋아요 @김");
+  await setAudience("ENROLLED");
+  assert.deepEqual(options(container), [["김김학생", "true"]]);
+  await setAudience("ALL");
   assert.deepEqual(options(container), [["김김학생", "true"], ["김김민지", "false"]]);
   assert.equal(input.getAttribute("aria-expanded"), "true");
 

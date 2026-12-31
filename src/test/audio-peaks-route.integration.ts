@@ -29,6 +29,7 @@ mock.module("@/db/client", {
 });
 mock.module("@/lib/r2", {
   namedExports: {
+    getR2ObjectContent: async () => ({ body: "test", etag: "etag" }),
     getAudioPeaksStorage: async () => ({
       async get(audioObjectKey: string) {
         return stored.get(`${audioObjectKey}.peaks.json`) ?? null;
@@ -216,10 +217,17 @@ test("오디오를 읽을 수 있는 다른 학생도 아직 없는 파형을 �
   await db.update(profiles).set({ accountStatus: "COMMUNITY" }).where(eq(profiles.id, "other"));
   activeSession = { ...session("other"), membership: "community" };
   const image = () => loadReadableMedia(db, { id: "other", role: "student" }, "20000000-0000-4000-8000-000000000023");
+  const delivery = await import("@/app/api/media/[mediaObjectId]/route");
+  const download = (id: string) => delivery.GET(new Request(`https://portal.test/api/media/${id}`), context(id));
+  const attachedImageId = "20000000-0000-4000-8000-000000000023";
+  assert.equal((await download(ATTACHED_ID)).status, 200);
+  assert.equal((await download(attachedImageId)).status, 200);
   assert.ok(await image());
   assert.equal((await get(ATTACHED_ID)).status, 200);
   await db.update(posts).set({ audience: "ENROLLED" }).where(eq(posts.id, "post-live"));
   assert.equal(await image(), null);
+  assert.equal((await download(ATTACHED_ID)).status, 404);
+  assert.equal((await download(attachedImageId)).status, 404);
   assert.equal((await get(ATTACHED_ID)).status, 404);
   assert.equal((await put(ATTACHED_ID, JSON.stringify(samplePeaks()))).status, 404);
 });

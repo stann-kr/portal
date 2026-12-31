@@ -452,18 +452,18 @@ export async function createPost(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
-  // 멘션 표식은 서버가 다시 확인한 사람만 남긴다(위조·나 자신·부를 수 없는 사람은 글자만).
-  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(createDb(), sanitizeHtml(rawHtml), authorId, null);
-  if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
-  if (!isPostContentWithinLimit(contentHtml)) {
-    return { error: `게시물 본문은 ${POST_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
-  }
   if (boardType === "ANNOUNCEMENT" && session.user.role !== "admin") {
     return { error: "공지 작성은 Stann만 가능합니다." };
   }
   const audience = boardType === "ANNOUNCEMENT" ? formData.get("audience") : null;
   if (audience !== null && audience !== "ALL" && audience !== "ENROLLED") {
     return { error: "받는 사람을 다시 골라 주세요." };
+  }
+  // 멘션 표식은 서버가 다시 확인한 사람만 남긴다(위조·나 자신·부를 수 없는 사람은 글자만).
+  const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(createDb(), sanitizeHtml(rawHtml), authorId, null, audience ?? "ALL");
+  if (isRichTextEmpty(contentHtml)) return { error: "유효한 내용을 입력해 주세요." };
+  if (!isPostContentWithinLimit(contentHtml)) {
+    return { error: `게시물 본문은 ${POST_MAX_CONTENT_LABEL} 이하로 저장할 수 있습니다.` };
   }
   const operationId = resolveCreationOperationId(formData.get(CREATION_OPERATION_FIELD));
   if (!operationId) {
@@ -697,12 +697,16 @@ export async function updatePostContent(
   if (title.length > POST_MAX_TITLE_LENGTH) {
     return { error: `제목은 ${POST_MAX_TITLE_LENGTH}자 이하로 입력해 주세요.` };
   }
+  const rawAudience = formData.get("audience");
+  const audience = existing.boardType === "ANNOUNCEMENT" && session.user.role === "admin"
+    && (rawAudience === "ENROLLED" || rawAudience === "ALL") ? rawAudience : undefined;
   // 고치기 전 본문에 있던 멘션(나중에 수강을 마친 학생 등)은 글자 그대로 남기고, 새로 넣은 표식만 다시 확인한다.
   const { html: contentHtml, targets: mentionTargets } = await reconcilePostMentions(
     createDb(),
     sanitizeHtml(rawHtml),
     session.user.id!,
     existing.contentHtml,
+    audience ?? existing.audience,
   );
   if (isRichTextEmpty(contentHtml)) return { error: "유효한 게시물 내용을 입력해 주세요." };
   if (!isPostContentWithinLimit(contentHtml)) {
@@ -719,9 +723,6 @@ export async function updatePostContent(
     mediaLinkUrl = normalized.url;
   }
 
-  const rawAudience = formData.get("audience");
-  const audience = existing.boardType === "ANNOUNCEMENT" && session.user.role === "admin"
-    && (rawAudience === "ENROLLED" || rawAudience === "ALL") ? rawAudience : undefined;
   const result = await updatePostAtomically(createDbContext(), {
     audience,
     actor: actor(session),
@@ -937,9 +938,9 @@ export async function restorePostRevision(
     if (typeof restoredRevision === "number" && head) await applyCollabRestore(roomKey, operationId, restoredRevision, head);
     else if (mayRestore) await abortCollabRestore(roomKey, operationId);
     // 되돌린 본문의 멘션에 기록을 맞춘다(되돌려서 다시 불린 사람에게만 알린다).
-    const [restored] = await createDb().select({ contentHtml: posts.contentHtml }).from(posts).where(and(eq(posts.id, postId), audienceAccess(posts.audience, session))).limit(1);
+    const [restored] = await createDb().select({ contentHtml: posts.contentHtml, audience: posts.audience }).from(posts).where(and(eq(posts.id, postId), audienceAccess(posts.audience, session))).limit(1);
     if (restored) {
-      const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!).catch(() => new Map<string, string>());
+      const targets = await resolveMentionTargets(createDb(), mentionIdsInHtml(restored.contentHtml), session.user.id!, restored.audience).catch(() => new Map<string, string>());
       await recordPostMentions(postId, restored.contentHtml, targets, session, isSilentPush(session, pushMode));
     }
     revalidatePostPaths(postId);

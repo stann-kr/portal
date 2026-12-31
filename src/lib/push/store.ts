@@ -103,8 +103,22 @@ export type PushAudience =
 /** 커뮤니티 알림만 멤버에게 연다. 전송 직전에 글·설문 공개 범위나 발송 당시의 명단을 다시 확인한다. */
 export type CommunityPushSource = { postId: string } | { surveyId: string } | { noticeId: string };
 
-function pushRecipientCondition(source?: CommunityPushSource) {
-  if (!source) return eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS);
+type PushRecipientScope =
+  | { kind: "enrolled-students" }
+  | { kind: "community-eligible"; source: CommunityPushSource };
+
+/** 계정 지정·role·전체 발송 모두 같은 기본값이다. 커뮤니티 종류와 출처가 함께 있을 때만 멤버를 포함한다. */
+function pushRecipientScope(category?: PushCategory, source?: CommunityPushSource): PushRecipientScope {
+  if (source && (category === "announcement" || category === "community_post" ||
+      category === "community_comment" || category === "mention")) {
+    return { kind: "community-eligible", source };
+  }
+  return { kind: "enrolled-students" };
+}
+
+function pushRecipientCondition(scope: PushRecipientScope) {
+  if (scope.kind === "enrolled-students") return eq(profiles.accountStatus, ACTIVE_ACCOUNT_STATUS);
+  const { source } = scope;
   if ("noticeId" in source) {
     return and(signedUpRecipients("ALL"), sql`EXISTS (SELECT 1 FROM push_notice_recipients r
       WHERE r.notice_id = ${source.noticeId} AND r.student_id = profiles.id)`);
@@ -132,7 +146,7 @@ export async function listPushTargets(
   category?: PushCategory,
   community?: CommunityPushSource,
 ): Promise<StoredPushTarget[]> {
-  const eligible = pushRecipientCondition(community);
+  const eligible = pushRecipientCondition(pushRecipientScope(category, community));
   const columns = {
     id: pushSubscriptions.id,
     profileId: pushSubscriptions.profileId,

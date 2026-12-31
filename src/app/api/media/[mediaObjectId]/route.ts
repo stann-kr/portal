@@ -31,7 +31,7 @@ export async function GET(
   // 읽기 권한 판단은 파형 경로와 같은 helper가 맡는다.
   const media = await loadReadableMedia(
     createDb(),
-    { id: session.user.id, role: session.user.role },
+    { id: session.user.id, role: session.user.role, membership: session.membership },
     mediaObjectId,
   );
   if (!media) return unavailable();
