@@ -12,6 +12,7 @@ import { formatNoteUpdated } from "./note-display";
 import { NoteReferenceButton } from "./NoteReferencePicker";
 import { NoteDateMemoButton } from "./NoteDateMemoButton";
 import { NoteStudentViewsProperty, type NoteStudentViews } from "./NoteStudentViewsProperty";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 /**
  * 노트 문서 편집 화면(NoteDoc·MobileNoteDoc 보드). 넓은 화면은 위치·저장 상태·변경 이력·더 보기 줄을,
@@ -60,7 +61,7 @@ export function NoteDocEditor({
   canOpenReference?: boolean;
 }) {
   // 자동 저장은 route를 다시 렌더하지 않으므로 "수정" 줄은 저장 응답의 시각으로 여기서 맞춘다.
-  const [updatedLabel, setUpdatedLabel] = useState(initialUpdatedLabel);
+  const [updatedLabel, setUpdatedLabel] = useServerState(initialUpdatedLabel);
   const [memoDateState, setMemoDateState] = useState<NoteMemoDateState>();
   return (
     <NoteLessonFrame noteId={note.id} actorId={actorId} instructor={instructor ? { ...instructor, memo: { ...instructor.memo, dateState: memoDateState } } : undefined}>

@@ -11,6 +11,7 @@ import { toggleModuleComplete } from "@/lib/actions/curriculum";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageFrame, PageHeader } from "@/components/ui/page-frame";
 import { cn } from "@/lib/utils";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 type Module = {
   id: string;
@@ -39,8 +40,8 @@ function summarizeWeeks(modules: Module[]) {
 }
 
 export function CurriculumView({ initialModules, pageHeader = false }: CurriculumViewProps) {
-  const [modules, setModules] = useState<Module[]>(initialModules);
   const [isPending, startTransition] = useTransition();
+  const [modules, setModules] = useServerState<Module[]>(initialModules, isPending);
   const [error, setError] = useState<string | null>(null);
 
   const completed = modules.filter((m) => m.isCompleted).length;

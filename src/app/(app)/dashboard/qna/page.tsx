@@ -5,6 +5,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getActiveAuthSession } from "@/lib/auth-guard";
 import { redirectPage } from "@/components/student-view/redirect-page";
@@ -69,6 +70,7 @@ export default async function QnaPage({
 
   return (
     <WorkPage role={session.user.role} actorId={session.user.id} pathname="/dashboard/qna" title="1:1 질문" skeleton="qna" readAt={readAt} params={query}>
+      <RouteAutoRefresh />
       <QnaLayout isAdmin={isAdmin} context={context}>
         <ThreadList
           variant="tabs"

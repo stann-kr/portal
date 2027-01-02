@@ -9,6 +9,9 @@
 
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import { BubbleButton } from "./BubbleButton";
+import { EditorLinkMenu } from "./EditorLinkMenu";
+import { resolveEditorLink } from "./editor-link";
 import { type MarkdownStorage } from "tiptap-markdown";
 import type { Editor } from "@tiptap/core";
 import type { Fragment, Slice } from "@tiptap/pm/model";
@@ -137,39 +140,6 @@ const ICON = "size-4";
 /** 도구 묶음 사이: 선 대신 8px 틈(패밀리룩은 묶음을 선으로 나누지 않는다). */
 function Divider() {
   return <span aria-hidden="true" className="w-2 shrink-0" />;
-}
-
-/** 선택 영역 위에 떠 있는 서식 메뉴(NoteDoc 보드): 먹색 면, 28px 칸. 누르는 동안 본문 선택을 유지한다. */
-function BubbleButton({
-  onClick,
-  active,
-  label,
-  children,
-  className,
-}: {
-  onClick: () => void;
-  active?: boolean;
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={cn(
-        "inline-flex size-7 items-center justify-center rounded-sm text-ui text-primary-foreground transition-colors duration-[var(--duration-fast)] hover:bg-primary-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        active && "bg-primary-foreground/20",
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
 }
 
 /** 좁은 화면 아래쪽 서식 줄(MobileNoteDoc 보드): 44px 칸. 누르는 동안 본문 초점을 유지한다. */
@@ -414,6 +384,16 @@ export function FullEditor({
         "aria-description": "편집 영역에서 나가려면 Esc를 누른 뒤 Tab을 누르세요.",
       },
       handleDOMEvents: {
+        // ⌘/Ctrl+클릭은 편집 중에도 링크를 새 창으로 연다. 그냥 클릭은 커서를 두고 링크 메뉴(EditorLinkMenu)를 띄운다.
+        click: (view: { editable: boolean }, event: MouseEvent) => {
+          if (!view.editable || event.button !== 0 || !(event.metaKey || event.ctrlKey)) return false;
+          const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+          const target = resolveEditorLink(anchor?.getAttribute("href"), window.location.origin);
+          if (!target) return false;
+          event.preventDefault();
+          window.open(target.href, "_blank", "noopener,noreferrer");
+          return true;
+        },
         cut: (view: { state: { selection: { content: () => Slice } } }) => {
           if (copyPastedMedia) cutPartsRef.current.push(view.state.selection.content().content);
           return false;
@@ -493,6 +473,7 @@ export function FullEditor({
       highlight: currentEditor?.isActive("highlight") ?? false,
       italic: currentEditor?.isActive("italic") ?? false,
       link: currentEditor?.isActive("link") ?? false,
+      linkHref: currentEditor?.getAttributes("link").href as unknown,
       orderedList: currentEditor?.isActive("orderedList") ?? false,
       paragraph: currentEditor?.isActive("paragraph") ?? false,
       strike: currentEditor?.isActive("strike") ?? false,
@@ -867,6 +848,7 @@ export function FullEditor({
               </BubbleButton>
             ) : null}
           </BubbleMenu>
+          <EditorLinkMenu editor={editor} href={toolbarState?.linkHref} onEdit={() => openInsertPanel("link")} />
           <BlockCommandMenu editor={editor} context={commandContext} />
           {mentionCandidates && mentionCandidates.length > 0 ? <EditorMentionMenu editor={editor} candidates={mentionCandidates} /> : null}
         </>

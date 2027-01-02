@@ -28,6 +28,7 @@ import { CommunityPostRow, PendingPosts } from "@/components/community/Community
 import { communityHeaderActions, type CommunityBoardType } from "@/lib/community-location";
 import { defaultCommunityBoardType } from "@/components/community/default-board";
 import { communitySearchHref, communitySearchSummary, type CommunitySearchScope } from "@/lib/community-search";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 type Category = Awaited<ReturnType<typeof getCategories>>[number];
 type Post = Awaited<ReturnType<typeof getCommunityPostPage>>["posts"][number];
@@ -53,6 +54,14 @@ interface CommunityClientProps {
 function appendPage(current: Post[], next: Post[]): Post[] {
   const seen = new Set(current.map((post) => post.id));
   return [...current, ...next.filter((post) => !seen.has(post.id))];
+}
+
+/** 다시 받은 첫 쪽으로 바꾸되, "더 보기"로 이어 읽은 뒤쪽은 남긴다. 이어지는 자리를 못 찾으면 첫 쪽만 보인다. */
+function replaceFirstPage(current: Post[], first: Post[], hasMore: boolean): { posts: Post[]; extended: boolean } {
+  const last = hasMore ? first.at(-1) : undefined;
+  const index = last ? current.findIndex((post) => post.id === last.id) : -1;
+  const rest = index < 0 ? [] : current.slice(index + 1);
+  return { posts: appendPage(first, rest), extended: rest.length > 0 };
 }
 
 /** 지금 화면에 필요한 목록의 식별자. 받은 목록의 key와 다르면 skeleton을 보인다. */
@@ -90,9 +99,23 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const [notices, setNotices] = useState<PushNoticeList>(initialNotices);
+  const [notices, setNotices] = useServerState<PushNoticeList>(initialNotices);
   const [composerOpen, setComposerOpen] = useState(false);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  // 작업 탭은 이 화면을 마운트한 채 두므로, 다시 받은 목록을 지금 보이는 목록에 반영한다.
+  const [appliedInitial, setAppliedInitial] = useState(initial);
+  if (appliedInitial !== initial) {
+    setAppliedInitial(initial);
+    setCategories(initial.categories);
+    if (loadedKey !== null && loadedKey === listKey(initial.boardType, initial.category) && loadedKey === listKey(activeTab, activeCategory)) {
+      const [shown, setShown] = initial.boardType === "GENERAL" ? [generalPosts, setGeneralPosts] as const
+        : initial.boardType === "ANNOUNCEMENT" ? [announcementPosts, setAnnouncementPosts] as const
+          : [feedbackPosts, setFeedbackPosts] as const;
+      const next = replaceFirstPage(shown, initial.posts, initial.nextCursor !== null);
+      setShown(next.posts);
+      if (!next.extended) setNextCursor(initial.nextCursor);
+    }
+  }
   const loadedKeyRef = useRef(loadedKey);
   const handledReloadRef = useRef(reloadToken);
   const requestedKeyRef = useRef<string | null>(loadedKey);
@@ -246,7 +269,7 @@ export default function CommunityClient({ isAdmin, initial, search = null, initi
   const refreshNotices = useCallback(() => {
     if (!isAdmin) return;
     listPushNotices().then(setNotices).catch(() => undefined);
-  }, [isAdmin]);
+  }, [isAdmin, setNotices]);
 
   // 보냈습니다 안내는 잠시 뒤 걷는다.
   useEffect(() => {
