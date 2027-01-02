@@ -6,6 +6,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { getPortalSession } from "@/lib/auth-guard";
 import { redirectPage } from "@/components/student-view/redirect-page";
@@ -48,6 +49,7 @@ export default async function CommunityPage({
 
   return (
     <WorkPage role={session.user.role} actorId={session.user.id} pathname="/community" title="커뮤니티" skeleton="community" readAt={readAt} params={params}>
+      <RouteAutoRefresh />
       <CommunityClient
         key={session.user.nickname ?? ""}
         isAdmin={isAdmin}

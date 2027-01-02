@@ -36,6 +36,7 @@ import { formatKst } from "@/lib/kst-format";
 import { toKstDateInputValue } from "@/lib/date-input";
 import { cn } from "@/lib/utils";
 import { FIELD_SURFACE_CLASS } from "@/components/ui/input";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 type Column = {
   id: string;
@@ -417,7 +418,7 @@ export function DiggingBoard({
   const { titleId, linkId } = findDiggingImportColumns(columns);
   const router = useRouter();
   const [edits] = useState(createTrackEdits);
-  const ownTracksState = useState<Track[]>(initialTracks);
+  const ownTracksState = useServerState<Track[]>(initialTracks);
   const [tracks, setTracks] = tracksState ?? ownTracksState;
   const handleCellSaved = useCallback((trackId: string, columnId: string, value: unknown) => {
     setTracks((previous) => previous.map((track) => (

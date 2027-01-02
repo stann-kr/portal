@@ -1,3 +1,4 @@
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { WorkRouteUnavailable } from "@/components/app-shell/tabs/RouteEntry";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
@@ -121,6 +122,7 @@ export default async function AssignmentDetailPage({
     <WorkPage feature="admin" role={session.user.role} actorId={session.user.id}
       pathname={`/dashboard/student/assignments/${encodeURIComponent(assignmentId)}`} params={query}
       studentId={assignment.studentId} title={student ? `${getUnifiedItemSpaceLabel(student)} · ${title}` : title} skeleton="assignment" readAt={getRequestNow()}>
+    <RouteAutoRefresh />
     <AssignmentDetailClient
       key={assignmentId}
       assignmentId={assignmentId}

@@ -45,6 +45,7 @@ import { useBusyNavigationGuard } from "@/lib/hooks/useBusyNavigationGuard";
 import { useUnsavedUnloadGuard } from "@/lib/hooks/useUnsavedUnloadGuard";
 import { useMarkUnsaved } from "./unsaved-mark";
 import { cn } from "@/lib/utils";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 const PLAYLIST_PREVIEW_COUNT = 3;
 
@@ -111,7 +112,7 @@ interface PlaylistSectionProps {
 export function PlaylistSection({ studentId, initialPlaylists, viewer = "student", trackImport }: PlaylistSectionProps) {
   const headingId = useId();
   const listId = `${headingId}-list`;
-  const [playlists, setPlaylists] = useState<DiggingPlaylist[]>(initialPlaylists);
+  const [playlists, setPlaylists] = useServerState<DiggingPlaylist[]>(initialPlaylists);
   const [expanded, setExpanded] = useState(false);
   // 새로 추가·수정·되돌린 줄은 목록을 접어도 사라지지 않게 남긴다.
   const [pinnedIds, setPinnedIds] = useState<ReadonlySet<string>>(() => new Set());

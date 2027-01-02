@@ -471,6 +471,30 @@ test("FullEditor 고정 서식 줄은 compact에서 네 칸만 두고, none·bar
   assert.equal(tools?.querySelector("button")?.textContent, "마크다운");
 });
 
+test("FullEditor는 링크에 커서를 두면 열기 메뉴를 띄우고, 수정은 링크 전체를 골라 새 글자를 넣지 않는다", { concurrency: false }, async (context) => {
+  await render(context, <FullEditor initialContent={'<p>앞 <a href="https://example.com/a">참고 글</a> 뒤</p>'} ariaLabel="본문" toolbar="none" />);
+  await settleEditor();
+  const editor = (browser.document.querySelector(".ProseMirror") as unknown as { editor: Editor }).editor;
+  const menu = () => browser.document.querySelector('[role="group"][aria-label="링크"]');
+  const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+  await act(async () => { editor.commands.focus(1); });
+  await wait();
+  assert.equal(menu(), null, "링크 밖에서는 띄우지 않는다");
+  await act(async () => { editor.commands.setTextSelection(5); });
+  await wait();
+  const open = menu()?.querySelector("a");
+  assert.equal(open?.getAttribute("href"), "https://example.com/a");
+  assert.equal(open?.getAttribute("target"), "_blank");
+
+  await press("링크 수정");
+  const input = browser.document.querySelector('[data-editor-insert-panel] input[type="url"]') as unknown as HTMLInputElement | null;
+  assert.equal(input?.value, "https://example.com/a", "지금 주소를 채워 연다");
+  await press("삽입");
+  await settleEditor();
+  assert.equal(editor.getText(), "앞 참고 글 뒤", "새 글자를 넣지 않는다");
+  assert.match(editor.getHTML(), /href="https:\/\/example.com\/a"[^>]*>참고 글<\/a>/u);
+});
+
 test("FileUploader composer 버튼은 클립 아이콘과 '파일 첨부' 이름을 쓰고 업로드 진행을 버튼 아래 막대로 보인다", { concurrency: false }, async (context) => {
   const xhrs = mockUploadTransport(context);
   const uploaded: string[] = [];

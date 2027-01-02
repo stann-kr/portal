@@ -1,3 +1,4 @@
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { MobileDiggingPosition } from "@/components/digging/MobileDiggingList";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
@@ -448,6 +449,7 @@ export default async function StudentDetailPage({
   return <WorkPage feature="admin" role={session.user.role} actorId={session.user.id!}
     pathname={`/dashboard/admin/students/${encodeURIComponent(studentId)}`} params={rawSearchParams}
     title={name} skeleton="student-detail" readAt={referenceTime.getTime()}>
+    <RouteAutoRefresh intervalMs={60_000} />
     {await renderStudentHubContent(body, switcherGroups)}
   </WorkPage>;
 }

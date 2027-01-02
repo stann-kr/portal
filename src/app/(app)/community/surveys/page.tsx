@@ -4,6 +4,7 @@
  */
 export const dynamic = "force-dynamic";
 
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { redirectPage } from "@/components/student-view/redirect-page";
 import { getPortalSession } from "@/lib/auth-guard";
@@ -21,6 +22,7 @@ export default async function SurveysPage() {
   const now = getRequestNow();
   return (
     <WorkPage role={session.user.role} actorId={session.user.id} pathname="/community/surveys" title="설문" skeleton="surveys" readAt={now}>
+    <RouteAutoRefresh />
     <SurveyListClient
       isAdmin={session.user.role === "admin"}
       categories={categories.map(({ id, slug, name }) => ({ id, slug, name }))}

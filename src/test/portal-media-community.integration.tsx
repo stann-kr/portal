@@ -1203,7 +1203,7 @@ test("community load-more appends the next page once and stops at the last page"
   context.after(() => browser.history.replaceState({}, "", previousUrl));
   browser.history.replaceState({}, "", "/community?boardType=GENERAL&category=general");
   const category = { id: "category-1", slug: "general", name: "자유", description: null, sortOrder: 0, createdAt: null };
-  await render(context, <CommunityClient isAdmin={false} initial={{ boardType: "GENERAL", category: "general", categories: [category], posts: [makePost(1), makePost(2)], nextCursor: "cursor-1" }} />);
+  const root = await render(context, <CommunityClient isAdmin={false} initial={{ boardType: "GENERAL", category: "general", categories: [category], posts: [makePost(1), makePost(2)], nextCursor: "cursor-1" }} />);
   // "더 보기"가 설명으로 가리키는 표시 개수 안내(useId).
   const listCount = () => {
     const more = [...browser.document.querySelectorAll("button")].find((element) => element.textContent === "게시물 더 보기");
@@ -1216,6 +1216,12 @@ test("community load-more appends the next page once and stops at the last page"
   const titles = [...browser.document.querySelectorAll("a")].map((anchor) => anchor.textContent ?? "").filter((text) => text.includes("기록"));
   assert.equal(titles.length, 3, "post-2 is not duplicated");
   assert.equal(listCount(), null, "no more button after the last page");
+
+  // 탭을 연 채 서버 목록을 다시 받으면 새 글이 보이고, 이어 읽은 뒤쪽은 남는다.
+  await act(async () => root.render(<CommunityClient isAdmin={false} initial={{ boardType: "GENERAL", category: "general", categories: [category], posts: [makePost(0), makePost(1)], nextCursor: "cursor-0" }} />));
+  const refreshed = [...browser.document.querySelectorAll("a")].flatMap((anchor) => /기록 \d/u.exec(anchor.textContent ?? "")?.[0] ?? []);
+  assert.deepEqual(refreshed, ["기록 0", "기록 1", "기록 2", "기록 3"]);
+  assert.equal(listCount(), null, "이어 읽은 끝 위치를 되돌리지 않는다");
 });
 
 test("댓글 칸은 5,000자에서 멈추고 4,500자부터 글자 수를 보이며, 잘린 붙여넣기는 따로 알린다", async (context) => {

@@ -6,11 +6,12 @@
  */
 "use client";
 
-import { useCallback, useMemo, useState, type ComponentProps } from "react";
+import { useCallback, useMemo, type ComponentProps } from "react";
 import { DiggingBoard, type DiggingBoardTrack } from "@/components/digging/DiggingBoard";
 import { DiggingTabs } from "@/components/digging/DiggingTabs";
 import { PlaylistSection } from "@/components/digging/PlaylistSection";
 import type { DiggingTrackImportBoard, ImportedDiggingTrack } from "@/components/digging/PlaylistTrackImport";
+import { useServerState } from "@/lib/hooks/useServerState";
 
 type BoardProps = Omit<ComponentProps<typeof DiggingBoard>, "tracksState" | "readonly">;
 
@@ -25,7 +26,7 @@ export function StudentDiggingWorkspace({
   playlists: ComponentProps<typeof PlaylistSection>["initialPlaylists"];
   board: BoardProps;
 }) {
-  const tracksState = useState<DiggingBoardTrack[]>(board.initialTracks);
+  const tracksState = useServerState<DiggingBoardTrack[]>(board.initialTracks);
   const [tracks, setTracks] = tracksState;
   const onImported = useCallback((created: ImportedDiggingTrack[]) => {
     // 보드 맨 위(오늘 묶음)에 고른 순서대로 놓는다.

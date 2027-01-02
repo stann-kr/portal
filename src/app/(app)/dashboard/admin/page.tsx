@@ -1,3 +1,4 @@
+import { RouteAutoRefresh } from "@/components/app-shell/RouteAutoRefresh";
 import { NotificationLink } from "@/components/push/NotificationLink";
 import { WorkPage } from "@/components/app-shell/tabs/WorkPage";
 import { isAdminWorkspaceEnabled } from "@/lib/work-tabs-rollout";
@@ -142,6 +143,7 @@ export default async function AdminPortalPage({ searchParams }: { searchParams: 
       activeStudentIds={students.map((student) => student.id)}
       title={titles[initialLocation.section]} skeleton={skeletons[initialLocation.section]} readAt={referenceTime.getTime()}>
     <NotificationLink />
+    <RouteAutoRefresh intervalMs={60_000} />
     <AdminPortalClient
       initialLocation={initialLocation}
       initialStudentId={initialStudentId}
